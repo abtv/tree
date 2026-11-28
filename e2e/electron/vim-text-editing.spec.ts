@@ -905,6 +905,16 @@ test.describe('Vim editing: text editing', () => {
       await window.keyboard.press('e')
 
       await expect(editor).toHaveJSProperty('selectionStart', 6)
+
+      await window.keyboard.press('0')
+      await window.keyboard.press('t')
+      await window.keyboard.press('.')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 2)
+
+      await window.keyboard.press(';')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 11)
     })
 
     // @requirement PRODUCT.md §20.2.4

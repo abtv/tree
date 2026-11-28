@@ -124,29 +124,45 @@ export function textMotion(
       end = Math.min(length, end + 1)
     // Mutation triage: a motion is at most two characters, so removing the `^` anchor cannot make a
     // non-find motion match `[fFtT].`.
-  } else if (/^[fFtT]./u.test(motion)) {
-    const kind = motion[0]
+  } else if (/^;?[fFtT]./u.test(motion)) {
+    const repeat = motion.startsWith(';')
+    const find = repeat ? motion.slice(1) : motion
+    const kind = find[0]
+    const forward = kind === 'f' || kind === 't'
+    // Vim without `;` in 'cpoptions': an uncounted `;` or `,` repeating `t` or `T` skips the adjacent
+    // match, so the repeat moves on instead of staying in front of the same character.
+    const origin =
+      repeat && count === 1 && (kind === 't' || kind === 'T')
+        ? moveCharacterOffset(text, cursor, forward ? 1 : -1)
+        : cursor
     const found = findCharacter(
       text,
-      cursor,
-      motion.slice(1),
+      origin,
+      find.slice(1),
       // Mutation triage: `findCharacter` treats any direction other than `'forward'` as backward.
-      kind === 'f' || kind === 't' ? 'forward' : 'backward',
+      forward ? 'forward' : 'backward',
       count,
     )
     if (found === undefined) return undefined
-    target = kind === 't' ? found - 1 : kind === 'T' ? found + 1 : found
-    start = Math.min(cursor, target)
-    end = Math.max(cursor, target)
-    if (kind === 'f' || kind === 't') end = Math.min(length, end + 1)
+    // Targets and ranges step over whole characters, so a found character is never split.
+    const after = moveCharacterOffset(text, found, 1)
+    target = kind === 't' ? moveCharacterOffset(text, found, -1) : kind === 'T' ? after : found
+    if (forward) {
+      start = cursor
+      end = kind === 'f' ? after : found
+    } else {
+      start = target
+      end = cursor
+    }
   } else return undefined
   return { target, start, end }
 }
 
+/** The motion for `;` or `,`: the last find, marked with a leading `;` as a repeat for `textMotion`. */
 export function repeatedFindMotion(find: VimFindCommand | undefined, reverse: boolean): string | undefined {
   if (find === undefined) return undefined
   const kind = reverse ? (find.kind === 'f' ? 'F' : find.kind === 'F' ? 'f' : find.kind === 't' ? 'T' : 't') : find.kind
-  return kind + find.character
+  return ';' + kind + find.character
 }
 
 export function transformCase(text: string, mode: 'toggle' | 'lower' | 'upper'): string {

@@ -59,7 +59,7 @@ describe('Vim text command calculations', () => {
   })
 
   it('inverts the last character-find motion', () => {
-    expect(repeatedFindMotion({ kind: 't', character: 'x' }, true)).toBe('Tx')
+    expect(repeatedFindMotion({ kind: 't', character: 'x' }, true)).toBe(';Tx')
     expect(repeatedFindMotion(undefined, false)).toBeUndefined()
   })
 
@@ -231,12 +231,55 @@ describe('Vim motion ranges', () => {
 })
 
 describe('Vim repeated find motion', () => {
-  it('inverts both find directions and preserves the character', () => {
-    expect(repeatedFindMotion({ kind: 'f', character: 'x' }, true)).toBe('Fx')
-    expect(repeatedFindMotion({ kind: 'F', character: 'x' }, true)).toBe('fx')
-    expect(repeatedFindMotion({ kind: 'T', character: 'x' }, true)).toBe('tx')
-    expect(repeatedFindMotion({ kind: 't', character: 'x' }, false)).toBe('tx')
-    expect(repeatedFindMotion({ kind: 'f', character: 'x' }, false)).toBe('fx')
+  it('inverts both find directions, preserves the character and marks the motion as a repeat', () => {
+    expect(repeatedFindMotion({ kind: 'f', character: 'x' }, true)).toBe(';Fx')
+    expect(repeatedFindMotion({ kind: 'F', character: 'x' }, true)).toBe(';fx')
+    expect(repeatedFindMotion({ kind: 'T', character: 'x' }, true)).toBe(';tx')
+    expect(repeatedFindMotion({ kind: 't', character: 'x' }, false)).toBe(';tx')
+    expect(repeatedFindMotion({ kind: 'f', character: 'x' }, false)).toBe(';fx')
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it.each([
+    ['; after t. moves on to the next match', 'a.b.c', 0, ';t.', 1, 2],
+    ['; after T. moves on to the previous match', 'a.b.c', 4, ';T.', 1, 2],
+    [', after t. (as T) moves on to the previous match', '.a.b', 3, ';T.', 1, 1],
+    ['a counted ; counts the adjacent match, as in Vim', 'a.b.c', 0, ';t.', 2, 2],
+    ['; after f. is unchanged by the adjacent rule', 'a.b.c', 1, ';f.', 1, 3],
+  ] as const)('%s', (_name, text, cursor, motion, count, target) => {
+    expect(textMotion(text, cursor, motion, count)?.target).toBe(target)
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('deletes from a repeated t up to the next match instead of stopping at the adjacent one', () => {
+    expect(calculateTextChange('a.b.c', 0, { kind: 'delete', motion: ';t.', count: 1 })).toMatchObject({
+      nextText: '.c',
+    })
+  })
+
+  it('fails a repeated t that has no further match', () => {
+    expect(textMotion('a.b', 0, ';t.', 1)).toBeUndefined()
+  })
+})
+
+describe('Vim character finds and whole characters', () => {
+  // `1️⃣` is the digit 1 followed by two combining code points; `T1` and `f1` find its first one.
+  const keycap = '1️⃣'
+
+  // @requirement PRODUCT.md §4.3
+  it.each([
+    ['T stops after the whole character it found', `${keycap}ab`, 4, 'T1', { target: 3, start: 3, end: 4 }],
+    ['t stops before the whole character it found', `a${keycap}x`, 0, 'tx', { target: 1, start: 0, end: 4 }],
+    ['f covers the whole character it found', `a${keycap}x`, 0, 'f1', { target: 1, start: 0, end: 4 }],
+  ] as const)('%s', (_name, text, cursor, motion, expected) => {
+    expect(textMotion(text, cursor, motion, 1)).toEqual(expected)
+  })
+
+  // @requirement PRODUCT.md §4.3
+  it('never splits a character with dT', () => {
+    expect(calculateTextChange(`${keycap}ab`, 4, { kind: 'delete', motion: 'T1', count: 1 })).toMatchObject({
+      nextText: `${keycap}b`,
+    })
   })
 })
 

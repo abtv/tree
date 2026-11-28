@@ -100,7 +100,8 @@ Normal mode supports:
 * `W` and `B` to move between whitespace-delimited WORD starts, `E` to move to a WORD end, and `ge` to move backward to a word end.
 * Word and WORD motions stop at the beginning and end of the current node and never cross to another node.
 * `f{character}` and `F{character}` to find the next or previous occurrence of a character within the current node, and `t{character}` and `T{character}` to stop immediately before or after that occurrence; a failed search leaves the caret in place.
-* `;` to repeat the most recently issued `f`, `F`, `t`, or `T` motion and `,` to repeat it in the opposite direction; repeated finds support counts and never wrap or cross a node.
+* `;` to repeat the most recently issued `f`, `F`, `t`, or `T` motion and `,` to repeat it in the opposite direction; repeated finds support counts and never wrap or cross a node. As in Vim, an uncounted repeat of `t` or `T` skips a match adjacent to the caret, so it moves on to the next occurrence instead of staying in front of the same character.
+* Character finds step over whole characters: `t` and `T` stop before or after the whole character they found, and an `f` operator range includes all of it.
 * `0`, `^`, and `$` to move to the beginning, first non-whitespace character, and final text character; `$` stops at the end of the text row even when an image occupies a second row.
 
 #### 20.2.10 Insert, Node Creation and Character Edits
