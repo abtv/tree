@@ -98,11 +98,14 @@ function replaceLength(
   const keys = session.typedKeyLengths?.length ?? characterBoundaries(session.typed).length - 1
   // The first key replaces a pointer-selected word whole; every key overwrites one whole character,
   // so an emoji is replaced entirely and never split.
+  // As in Vim, Replace never overwrites a line break: typing past the line's end inserts before it.
+  const newline = baseline.indexOf('\n', position)
+  const lineEnd = newline === -1 ? baseline.length : newline
   const first =
     session.selectionEnd !== undefined && session.selectionEnd > position
       ? session.selectionEnd
-      : moveCharacterOffset(baseline, position, 1)
-  return Math.min(moveCharacterOffset(baseline, first, 1, keys - 1), baseline.length) - position
+      : Math.min(lineEnd, moveCharacterOffset(baseline, position, 1))
+  return Math.min(moveCharacterOffset(baseline, first, 1, keys - 1), Math.max(lineEnd, first)) - position
 }
 
 /**

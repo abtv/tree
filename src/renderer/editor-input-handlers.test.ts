@@ -4730,6 +4730,52 @@ describe('editor keyboard handler', () => {
     expect(fixture.input.selectionStart).toBe(1)
   })
 
+  // @requirement PRODUCT.md §20.2.33
+  it('keeps the caret off a final line break after x empties the last line', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'ab\nc', children: [] })
+    fixture.input.setSelectionRange(3, 3)
+
+    fixture.press('x')
+
+    expect(fixture.node().text).toBe('ab\n')
+    expect(fixture.input.selectionStart).toBe(1)
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('replaces the count of an uncounted Replace with the count before dot', async () => {
+    const fixture = await textFixture({ id: 'node', text: '123456789', children: [] })
+    fixture.vim.commandState.lastChange = { kind: 'overwrite', text: 'ab', replaced: 2, count: 1 }
+    fixture.input.setSelectionRange(4, 4)
+
+    fixture.press('3', '.')
+
+    expect(fixture.node().text).toBe('1234ababab')
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  it('surrounds with ys and w only up to the end of the caret line', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'ab cd\nef', children: [] })
+    fixture.input.setSelectionRange(3, 3)
+
+    fixture.press('y', 's', 'w', ')')
+
+    expect(fixture.node().text).toBe('ab (cd)\nef')
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('repeats a multiline character Visual case change over the same characters', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'ab\ncd\nef\ngh', children: [] })
+    fixture.input.setSelectionRange(0, 0)
+    fixture.press('v', 'w', 'U')
+
+    expect(fixture.node().text).toBe('AB\nCd\nef\ngh')
+
+    fixture.input.setSelectionRange(6, 6)
+    fixture.press('.')
+
+    expect(fixture.node().text).toBe('AB\nCd\nEF\nGh')
+  })
+
   // @requirement PRODUCT.md §20.2.4
   it('keeps the caret on its line when Escape leaves Insert at a line start', async () => {
     const fixture = await textFixture({ id: 'node', text: 'ab\ncd', children: [] }, 'insert')

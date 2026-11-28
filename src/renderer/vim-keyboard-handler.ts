@@ -280,7 +280,7 @@ export function handleVimKey(
       })
       return
     }
-    const range = textMotion(node.text, cursor, motion, motionTotal)
+    const range = textMotion(node.text, cursor, motion, motionTotal, false, true)
     if (range === undefined) return
     commandState.pending = {
       count: '',
@@ -1155,7 +1155,14 @@ function applyTextChange(
     vim.scheduleCaret(input, result.start)
   } else {
     const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
-    const next = editCaretTransition(prior, result.nextCursor, result.nextText.length, node.attachment !== undefined)
+    // Clamp to the last character before keeping the caret off a line break, so text that now ends
+    // with a line break leaves the caret on that line's last character.
+    const lastCharacter = characterStart(result.nextText, result.nextText.length)
+    const nextCursor =
+      node.attachment !== undefined && result.nextCursor >= result.nextText.length
+        ? result.nextCursor
+        : normalLineCursor(result.nextText, Math.min(result.nextCursor, lastCharacter))
+    const next = editCaretTransition(prior, nextCursor, result.nextText.length, node.attachment !== undefined)
     // An unchanged text produces no store update and no render to consume deferred work.
     vim.applyCaretState(node.id, next, false, result.nextText === node.text ? 'immediate' : 'after-edit')
     if (!replay && result.nextText !== node.text) recordRepeatChange(vim.commandState, change)
@@ -1194,9 +1201,11 @@ function applyVisualCase(
   vim.imageTextCursor.current = undefined
   // A case change that alters nothing keeps the saved change for `.`, like the operator forms.
   if (edits.length > 0)
+    // The unclamped character motion `x` repeats over the same characters, line breaks included.
     recordRepeatChange(vim.commandState, {
       kind: 'case',
       mode,
+      motion: 'x',
       count: characterCount(node.text, selection.start, selection.end),
     })
   // Vim leaves the cursor at the start of the operated range for a Visual-mode operator,

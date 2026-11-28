@@ -325,19 +325,20 @@ export function nodeVisualTransition(
       command === 'u' ? value.toLowerCase() : command === 'U' ? value.toUpperCase() : toggle(value)
     let changed = false
     const transform = (node: TreeNode): TreeNode => {
-      const text = changeCase(node.text)
-      if (text !== node.text) changed = true
+      // A hyperlink's text is its address, so it keeps its case and the link stays intact (§20.2.11);
+      // only the text between links changes, and the links shift by any change in its length.
+      let text = ''
       let originalOffset = 0
-      let nextOffset = 0
       // A node without links maps no ranges; a bogus fallback entry would be dropped by `normalizeLinks`.
       const mappedLinks = (node.links ?? []).map((link) => {
-        nextOffset += changeCase(node.text.slice(originalOffset, link.start)).length
-        const start = nextOffset
-        nextOffset += changeCase(node.text.slice(link.start, link.end)).length
-        const end = nextOffset
+        text += changeCase(node.text.slice(originalOffset, link.start))
+        const start = text.length
+        text += node.text.slice(link.start, link.end)
         originalOffset = link.end
-        return { start, end, url: text.slice(start, end) }
+        return { start, end: text.length, url: link.url }
       })
+      text += changeCase(node.text.slice(originalOffset))
+      if (text !== node.text) changed = true
       const links = normalizeLinks(mappedLinks, text)
       return {
         id: node.id,

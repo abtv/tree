@@ -2654,7 +2654,8 @@ describe('EditorStore', () => {
     expect(restored.document.roots.map((node) => node.id)).toEqual(['a', 'b'])
   })
 
-  it('keeps hyperlink offsets valid when subtree case conversion expands Unicode text', async () => {
+  // @requirement PRODUCT.md §20.2.11
+  it('keeps hyperlink offsets valid and the link unchanged when subtree case conversion expands Unicode text', async () => {
     const url = 'https://example.com'
     const services = loadedState(
       { roots: [{ id: 'a', text: `ß ${url}`, links: [{ start: 2, end: 2 + url.length, url }], children: [] }] },
@@ -2667,8 +2668,8 @@ describe('EditorStore', () => {
     const snapshot = store.getSnapshot()
     if (snapshot.status !== 'ready') throw new Error('Editor did not load')
 
-    expect(snapshot.document.roots[0]?.text).toBe('SS HTTPS://EXAMPLE.COM')
-    expect(snapshot.document.roots[0]?.links).toEqual([{ start: 3, end: 3 + url.length, url: 'HTTPS://EXAMPLE.COM' }])
+    expect(snapshot.document.roots[0]?.text).toBe(`SS ${url}`)
+    expect(snapshot.document.roots[0]?.links).toEqual([{ start: 3, end: 3 + url.length, url }])
   })
 
   it.each(['split', 'child', 'child with text'] as const)(

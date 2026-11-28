@@ -352,6 +352,21 @@ describe('whole-node Visual transitions', () => {
     expect(transition.transition.document.roots[0]?.children[0]?.text).toBe('Xy')
   })
 
+  // @requirement PRODUCT.md §20.2.11
+  it.each(['u', 'U', '~'] as const)('leaves hyperlink text and addresses unchanged for whole-node %s', (command) => {
+    const url = 'https://example.com/Path'
+    const document: Document = {
+      roots: [{ id: 'a', text: `See ${url} Now`, links: [{ start: 4, end: 4 + url.length, url }], children: [] }],
+    }
+
+    const transition = nodeVisualTransition(document, location, command, 'a', 'a', undefined, '', true, () => 'new')
+    if (transition.kind !== 'changed') throw new Error('Expected a changed transition.')
+    const root = transition.transition.document.roots[0]!
+
+    expect(root.text.slice(4, 4 + url.length)).toBe(url)
+    expect(root.links).toEqual([{ start: 4, end: 4 + url.length, url }])
+  })
+
   it('repairs an empty root and leaves an unchanged case operation alone', () => {
     const document: Document = { roots: [{ id: 'a', text: 'ABC', children: [] }] }
     let id = 0

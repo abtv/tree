@@ -331,6 +331,9 @@ export function calculateTextChange(
     // `replaced` counts whole characters, so a repeat never splits an emoji it overwrites.
     const replaced = change.replaced * (change.count ?? 1)
     end = replaced > 0 ? moveCharacterOffset(text, cursor, 1, replaced) : cursor
+    // A repeated Replace (it records a count) stops before a line break, as Replace itself does; a
+    // Visual put replaces exactly the characters it selected.
+    if (change.count !== undefined) end = Math.min(end, Math.max(cursor, lineEnd(text, cursor)))
     inserted = change.text.repeat(change.count ?? 1)
     nextCursor = cursor + (inserted === '' ? 0 : characterStart(inserted, inserted.length - 1))
     // Mutation triage: `case` is the last arm of an exhaustive union, so only `case` reaches it.

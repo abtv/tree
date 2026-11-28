@@ -1,6 +1,6 @@
 # Vim Conformance Fixes (EV5)
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
@@ -36,7 +36,14 @@ Every task is Moderate Risk (renderer behavior within one process): `npm run che
 | VC7 | T1: `{count}gg` = `{count}G`. T3: `gj`/`gk` = `j`/`k`, counts included, in Normal, whole-node Visual and Agenda rows (character Visual in Tree has no `g` prefix). | `vim-keyboard-handler.ts`, tests | Handler tests; E2E | Done |
 | VC8 | T2: whole-node Visual `~`, `D`, `X`, `Y`, `C`, `S`, `R`. | `vim-keyboard-handler.ts`, `src/application/editor-store.ts` (toggle case), tests | Store and handler tests; E2E | Done |
 
-Next task: independent review of VC5–VC8, then final owner acceptance.
+Next task: final owner acceptance of the delivered result (see Acceptance below). Closure follows explicit acceptance; a rejection records the issues here as repair tasks.
+
+## Acceptance
+
+* Delivered at the commit that records this status. Commits: `ca816c45` VC1, `6878f7f3` VC2, `4343e247` VC3, `e63ba5bc` VC4, `622341ec` VC1–VC4 review fixes, `a7f7535e` VC5, `57e28df0` VC6, `53393d7c` VC7, `857872ec` VC8, and the VC5–VC8 review-fix commit.
+* Evidence: `npm run check` passed for every task; the full `npm run test:e2e` passed 1212/1212 after VC6 and after the VC5–VC8 review fixes; two independent reviews ran, and their confirmed findings were fixed with regression tests.
+* Owner checks requested: confirm the PRODUCT §23.4 change (Vim Normal `Left`/`Right`/`Home`/`End`/`Backspace` on Agenda rows without an editor); real-keyboard check in `npm run dev` of Normal arrows, `3ia` then Escape, `;` after `t`, and line commands (`0`, `$`, `A`, `D`, `cc`, `f`) in a multiline Agenda entry.
+* Open limitations (not changed, reported for a decision): a text ending with a line break has no Normal position on its empty final line; a counted Insert stays one Undo step only within the typing session's idle boundary; reviewer recollections not verified against Vim's source — a count before `.` after a character Visual operator, and dropping an Insert count after cursor movement inside Insert.
 
 Independent review runs over committed tasks in two batches (after VC4 and after VC8); findings are fixed in follow-up commits before final acceptance.
 

@@ -125,6 +125,13 @@ describe('diffTypedText', () => {
   })
 })
 
+describe('Replace at a line break', () => {
+  // @requirement PRODUCT.md §20.2.33
+  it('appends before a line break instead of overwriting it', () => {
+    expect(resolveReplaceCommit({ baseline: 'abc\ndef', position: 0, typed: 'xyxy' })?.finalText).toBe('xyxy\ndef')
+  })
+})
+
 describe('countedReplaceSession', () => {
   const session = { nodeId: 'node', baseline: 'abcdef', position: 0, typed: 'xy' }
 

@@ -302,7 +302,8 @@ export function finishReplaceSession(
     kind: 'overwrite',
     text: typedSession.typed,
     replaced: characterBoundaries(typedSession.baseline.slice(once.replacedStart, once.replacedEnd)).length - 1,
-    ...(count > 1 ? { count } : {}),
+    // A Replace always records its count, so a count before `.` replaces it; a Visual put has none.
+    count,
   })
   const state = store.getSnapshot()
   const hasAttachment =

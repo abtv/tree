@@ -422,12 +422,12 @@ export function createEditorKeyDownHandler({
         // As in Vim, Escape steps back one character but never onto the previous line.
         const retreat = end > 0 && text[end - 1] !== '\n' ? end - 1 : end
         const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
-        const next = editCaretTransition(
-          prior,
-          normalLineCursor(text, retreat),
-          text.length,
-          node.attachment !== undefined,
-        )
+        // Clamp to the last character before keeping the caret off a line break (`ab` + Enter + Escape).
+        const caret =
+          node.attachment !== undefined && retreat >= text.length
+            ? retreat
+            : normalLineCursor(text, Math.min(retreat, characterStart(text, text.length)))
+        const next = editCaretTransition(prior, caret, text.length, node.attachment !== undefined)
         vim.applyCaretState(node.id, next)
         store.endTextSession()
         return

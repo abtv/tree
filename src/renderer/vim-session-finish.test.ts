@@ -168,7 +168,7 @@ describe('Replace completion', () => {
 
     expect(finishReplaceSession(f.deps, undefined, false)).toBe(true)
     expect(f.node().text).toBe('abXYo')
-    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'ab', replaced: 2 })
+    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'ab', replaced: 2, count: 1 })
   })
 
   it.each([false, true])('consumes absent or empty work without committing (empty: %s)', async (empty) => {
@@ -199,7 +199,7 @@ describe('Replace completion', () => {
 
       expect(finishReplaceSession(f.deps, element, retreat, preserve)).toBe(true)
       expect(f.node().text).toBe('hXYlo')
-      expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2 })
+      expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 1 })
       expect(f.applyCaretState).toHaveBeenCalledWith(
         'node',
         { cursor: retreat ? 2 : 3, imageActive: false },
@@ -307,7 +307,7 @@ describe('command interruption policy', () => {
     expect(f.session.replace).toBeUndefined()
     expect(f.vim.mode).toBe(expected.normal ? 'normal' : 'replace')
     expect(f.commandState.pending === undefined).toBe(expected.clear)
-    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'X', replaced: 1 })
+    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'X', replaced: 1, count: 1 })
     expect(f.applyCaretState).toHaveBeenCalledWith(
       'node',
       { cursor: expected.cursor, imageActive: false },
