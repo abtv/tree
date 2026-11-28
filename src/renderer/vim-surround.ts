@@ -85,6 +85,13 @@ function locateTarget(text: string, cursor: number, key: string, count: number):
   const resolved = surroundDelimiterKey(key)
   // Mutation triage: an unresolved key also makes both `textObjectRange` lookups undefined.
   if (resolved === undefined) return undefined
+  if (resolved === '"' || resolved === "'" || resolved === '`') {
+    // A quote pair has no nesting to count, and its around object also takes surrounding
+    // whitespace, so the pair is the inner object widened by its two quotes.
+    if (count !== 1) return undefined
+    const inner = textObjectRange(text, cursor, 'i', resolved, 1)
+    return inner === undefined ? undefined : { inner, around: { start: inner.start - 1, end: inner.end + 1 } }
+  }
   // Mutation triage: any modifier other than `'a'` is the inner form, so replacing `'i'` is a no-op.
   const around = textObjectRange(text, cursor, 'a', resolved, count)
   const inner = textObjectRange(text, cursor, 'i', resolved, count)

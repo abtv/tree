@@ -293,6 +293,22 @@ test.describe('Vim editing: text editing', () => {
       await window.keyboard.press('Escape')
 
       await expect(editor).toHaveValue('one  "four"')
+
+      await setCursor(editor, 0)
+      await window.keyboard.press('c')
+      await window.keyboard.press('i')
+      await window.keyboard.press('"')
+      await typeInto(editor, 'five')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('one  "five"')
+
+      await setCursor(editor, 0)
+      await window.keyboard.press('d')
+      await window.keyboard.press('a')
+      await window.keyboard.press('"')
+
+      await expect(editor).toHaveValue('one')
     })
 
     // @requirement PRODUCT.md §20.2.4

@@ -172,7 +172,7 @@ describe('Vim text objects', () => {
 
   it('selects quoted text and nested brackets, and ignores unmatched pairs', () => {
     expect(textObjectRange('say "a \\"b\\" c" now', 9, 'i', '"')).toEqual({ start: 5, end: 14 })
-    expect(textObjectRange('say "abc" now', 5, 'a', '"')).toEqual({ start: 4, end: 9 })
+    expect(textObjectRange('say "abc" now', 5, 'a', '"')).toEqual({ start: 4, end: 10 })
     expect(textObjectRange('a(b[c]d)e', 4, 'i', '[')).toEqual({ start: 4, end: 5 })
     expect(textObjectRange('a(b[c]d)e', 4, 'a', '[', 1)).toEqual({ start: 3, end: 6 })
     expect(textObjectRange('a(b[c]d)e', 4, 'a', '[', 2)).toBeUndefined()
@@ -352,10 +352,13 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange('one two', 0, 'i', 'w', 5)).toBeUndefined()
   })
 
-  it('honors backslash parity before a quote delimiter', () => {
-    expect(textObjectRange('a\\"b"c', 3, 'i', '"')).toBeUndefined()
+  // Vim's `current_quote` honors the escape when it searches backward and for the closing quote, but
+  // takes the next quote after the cursor as the opening one without checking for an escape.
+  it('honors backslash parity before a quote delimiter as Vim does', () => {
+    expect(textObjectRange('a\\"b"c', 3, 'i', '"')).toEqual({ start: 3, end: 4 })
     expect(textObjectRange('a\\\\"b"c', 4, 'i', '"')).toEqual({ start: 4, end: 5 })
-    expect(textObjectRange('\\"x"', 2, 'i', '"')).toBeUndefined()
+    expect(textObjectRange('\\"x"', 2, 'i', '"')).toEqual({ start: 2, end: 3 })
+    expect(textObjectRange('"a\\"b"', 2, 'i', '"')).toEqual({ start: 1, end: 5 })
   })
 
   it('treats the opening and closing bracket positions as inside the pair', () => {
@@ -375,14 +378,27 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange('"x"', 2, 'i', '"')).toEqual({ start: 1, end: 2 })
   })
 
-  it('does not select a quote pair from outside it', () => {
-    expect(textObjectRange('x"a"', 0, 'i', '"')).toBeUndefined()
-    expect(textObjectRange('"x" a', 4, 'i', '"')).toBeUndefined()
-    expect(textObjectRange('a "x"', 0, 'i', '"')).toBeUndefined()
+  // @requirement PRODUCT.md §20.2.17
+  it.each([
+    ['the first string after the caret', 'x "ab"', 0, 'i', 1, { start: 3, end: 5 }],
+    ['the gap between two strings, as in Vim', '"a" x "b"', 4, 'i', 1, { start: 3, end: 6 }],
+    ['trailing whitespace for an around object', 'x "ab"  y', 3, 'a', 1, { start: 2, end: 8 }],
+    ['leading whitespace when none follows', 'x  "ab"', 4, 'a', 1, { start: 1, end: 7 }],
+    ['the quotes without whitespace for a count of two', 'x "ab" y', 3, 'i', 2, { start: 2, end: 6 }],
+    ['an around object unchanged by a count', 'x "ab" y', 3, 'a', 3, { start: 2, end: 7 }],
+    ['an empty string', 'x "" y', 2, 'i', 1, { start: 3, end: 3 }],
+    ['only the current line of a multiline text', '"a\nb" "c"', 4, 'i', 1, { start: 5, end: 6 }],
+    ['a tab as whitespace but never a line break', '"a"\tb\n"c"', 1, 'a', 1, { start: 0, end: 4 }],
+  ] as const)('selects %s', (_name, text, cursor, modifier, count, expected) => {
+    expect(textObjectRange(text, cursor, modifier, '"', count)).toEqual(expected)
   })
 
-  it('ignores a quote object when the count is not one', () => {
-    expect(textObjectRange('"a" "b"', 5, 'i', '"', 2)).toBeUndefined()
+  it.each([
+    ['no quote after the caret', '"x" a', 4],
+    ['an unclosed quote', 'a "x', 0],
+    ['a quote only on another line', '"a"\nb', 4],
+  ] as const)('selects nothing for %s', (_name, text, cursor) => {
+    expect(textObjectRange(text, cursor, 'i', '"')).toBeUndefined()
   })
 
   it('extends a count across a following punctuation run and spaces', () => {

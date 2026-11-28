@@ -73,25 +73,8 @@ export function textObjectRange(
     }
     return { start, end }
   }
-  // Mutation triage: bounds that read one past the end see a non-quote character; the backslash
-  // accumulator's sign does not change its parity; and a missing pair falls through to `undefined`
-  // whether or not the explicit guards run.
-  if (object === '"' || object === "'" || object === '`') {
-    const delimiters: number[] = []
-    for (let index = 0; index < text.length; index += 1) {
-      if (text[index] !== object) continue
-      let backslashes = 0
-      for (let before = index - 1; before >= 0 && text[before] === '\\'; before -= 1) backslashes += 1
-      if (backslashes % 2 === 0) delimiters.push(index)
-    }
-    for (let index = 0; index + 1 < delimiters.length; index += 2) {
-      const open = delimiters[index]!
-      const close = delimiters[index + 1]!
-      if (open <= position && position <= close && count === 1)
-        return modifier === 'a' ? { start: open, end: close + 1 } : { start: open + 1, end: close }
-    }
-    return undefined
-  }
+  if (object === '"' || object === "'" || object === '`')
+    return quoteObjectRange(text, position, modifier, object, count)
   // Mutation triage: a stray close pops an injected or empty stack element, whose numeric
   // comparison is false; past-end reads cannot equal a bracket; and the redundant open guard is
   // covered by that numeric comparison.
@@ -111,6 +94,77 @@ export function textObjectRange(
   const match = enclosing[count - 1]
   if (match === undefined) return undefined
   return modifier === 'a' ? match : { start: match.start + 1, end: match.end - 1 }
+}
+
+/** The next unescaped `quote` from `from` within `line`, as Vim's `find_next_quote`; -1 when none. */
+function nextQuote(line: string, from: number, quote: string, escape: boolean): number {
+  for (let index = from; index < line.length; index += 1) {
+    if (escape && line[index] === '\\') index += 1
+    else if (line[index] === quote) return index
+  }
+  return -1
+}
+
+/** The previous unescaped `quote` before `from`, or 0 when none, as Vim's `find_prev_quote`. */
+function previousQuote(line: string, from: number, quote: string): number {
+  let index = from
+  while (index > 0) {
+    index -= 1
+    let escapes = 0
+    while (index - escapes > 0 && line[index - escapes - 1] === '\\') escapes += 1
+    if (escapes % 2 === 1) index -= escapes
+    else if (line[index] === quote) break
+  }
+  return index
+}
+
+const isBlank = (character: string | undefined): boolean => character === ' ' || character === '\t'
+
+/**
+ * A quote text object on the caret's line, following Vim's `current_quote`: on a quote, the pair is
+ * found by counting from the line start; elsewhere the nearest quote before the caret opens the pair,
+ * or the first quote after it when none precedes it. An around object adds the whitespace after the
+ * closing quote, or before the opening quote when none follows; a count of two or more includes the
+ * quotes without whitespace.
+ */
+function quoteObjectRange(
+  text: string,
+  position: number,
+  modifier: 'i' | 'a',
+  quote: string,
+  count: number,
+): VimTextObjectRange | undefined {
+  const lineStart = text.lastIndexOf('\n', position - 1) + 1
+  const newline = text.indexOf('\n', lineStart)
+  const line = text.slice(lineStart, newline === -1 ? text.length : newline)
+  const cursor = position - lineStart
+  let open: number
+  let close: number
+  if (line[cursor] === quote) {
+    open = 0
+    for (;;) {
+      open = nextQuote(line, open, quote, false)
+      if (open < 0 || open > cursor) return undefined
+      close = nextQuote(line, open + 1, quote, true)
+      if (close < 0) return undefined
+      if (open <= cursor && cursor <= close) break
+      open = close + 1
+    }
+  } else {
+    open = previousQuote(line, cursor, quote)
+    if (line[open] !== quote) {
+      open = nextQuote(line, open, quote, false)
+      if (open < 0) return undefined
+    }
+    close = nextQuote(line, open + 1, quote, true)
+    if (close < 0) return undefined
+  }
+  if (modifier === 'a') {
+    if (isBlank(line[close + 1])) while (isBlank(line[close + 1])) close += 1
+    else while (open > 0 && isBlank(line[open - 1])) open -= 1
+  }
+  const inner = modifier === 'i' && count < 2
+  return { start: lineStart + open + (inner ? 1 : 0), end: lineStart + close + (inner ? 0 : 1) }
 }
 
 // Mutation triage: entering the run on whitespace consumes the same run before the whitespace

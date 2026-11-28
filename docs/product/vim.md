@@ -197,7 +197,8 @@ Normal mode also supports:
 * `iw`, `aw`, `iW`, and `aW` select a word or whitespace-delimited WORD, with `a` including adjacent whitespace where available.
 * Counts follow Vim: `iw` and `iW` count each word/WORD run and each intervening whitespace run. `aw` and `aW` count only words/WORDs. Starting an around object in whitespace includes that leading run and the requested following words without adding trailing whitespace. Otherwise, around objects prefer trailing whitespace and include preceding whitespace when none follows. If the requested count is unavailable within the node, the command makes no change.
 * Inner and around quote objects use `"`, `'`, or backtick; bracket objects use either delimiter of `()`, `[]`, `{}`, or `<>`.
-* Inner objects exclude delimiters; around objects include them.
+* Quote objects follow Vim on the caret's line: on a quote, the pair is found by counting quotes from the line start; elsewhere the nearest quote before the caret opens the pair, or the first quote after the caret when none precedes it, so the object between two quoted strings is the text between them. A backslash escapes a quote. An around quote object also includes the whitespace after the closing quote, or before the opening quote when none follows; a count of two or more on an inner quote object includes the quotes without whitespace.
+* Inner objects exclude delimiters; around objects include them. Surround commands act on the quote pair itself, without its surrounding whitespace.
 * Bracket objects choose the nearest enclosing matched pair and counts choose successively outer pairs.
 * Unmatched objects make no change.
 * Text objects stay within the current node.
