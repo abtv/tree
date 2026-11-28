@@ -397,6 +397,7 @@ describe('Vim text-object boundaries', () => {
     ['no quote after the caret', '"x" a', 4],
     ['an unclosed quote', 'a "x', 0],
     ['a quote only on another line', '"a"\nb', 4],
+    ['an empty first line before a quoted line', '\n"ab"', 0],
   ] as const)('selects nothing for %s', (_name, text, cursor) => {
     expect(textObjectRange(text, cursor, 'i', '"')).toBeUndefined()
   })

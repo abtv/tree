@@ -134,7 +134,8 @@ function quoteObjectRange(
   quote: string,
   count: number,
 ): VimTextObjectRange | undefined {
-  const lineStart = text.lastIndexOf('\n', position - 1) + 1
+  // `lastIndexOf` reads a negative start as 0, so the first position needs its own case.
+  const lineStart = position === 0 ? 0 : text.lastIndexOf('\n', position - 1) + 1
   const newline = text.indexOf('\n', lineStart)
   const line = text.slice(lineStart, newline === -1 ? text.length : newline)
   const cursor = position - lineStart

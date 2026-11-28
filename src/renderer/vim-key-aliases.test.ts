@@ -42,6 +42,9 @@ describe('Vim special-key aliases', () => {
       { count: '', motionCount: '', surround: { stage: 'target', operation: 'delete', count: 1 } },
     ],
     ['a Leader continuation', { count: '', motionCount: '', prefix: 'leader' }],
+    ['a text-object prefix', { count: '', motionCount: '', operator: 'd', prefix: 'i' }],
+    ['a g prefix', { count: '2', motionCount: '', prefix: 'g' }],
+    ['a z prefix', { count: '', motionCount: '', prefix: 'z' }],
   ] as const)('keeps the key for %s', (_name, pending) => {
     const original = event('ArrowLeft')
 

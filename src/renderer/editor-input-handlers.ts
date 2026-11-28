@@ -192,8 +192,11 @@ export function createEditorKeyDownHandler({
         }
         if (block('strikethrough')) return
       }
+      // In Vim Normal and Visual, Backspace is the `h` motion and reaches the Vim handler below.
       if (
         event.key === 'Backspace' &&
+        vim?.mode !== 'normal' &&
+        vim?.mode !== 'visual' &&
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey &&

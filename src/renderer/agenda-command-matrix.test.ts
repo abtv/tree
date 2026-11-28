@@ -376,6 +376,31 @@ describe.each(platforms.flatMap((profile) => elements.map((element) => [profile,
   },
 )
 
+// @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §23.10
+it.each(['Backspace', 'h'])('moves off an empty direct match with Vim Normal %s and keeps the node', async (key) => {
+  const f = await fixture('match')
+  f.store.replaceTextRange('match', 0, f.node('match').text.length, '')
+  const key15 = `node:${day(15)}:match`
+  f.store.applyAgenda({ kind: 'select', key: key15 })
+  const input = document.createElement('textarea')
+  const { vim } = createVimKeyboardDouble('match')
+  const keyboard = createEditorKeyDownHandler({
+    store: f.store,
+    node: f.node('match'),
+    isComposing: () => false,
+    setSelectAllNodeId: vi.fn(),
+    onPreviewAttachment: vi.fn(),
+    shiftFocusedNode: vi.fn(),
+    vim,
+  })
+
+  keyboard({ key, currentTarget: input, preventDefault: vi.fn() } as unknown as KeyboardEvent<HTMLElement>)
+
+  expect(f.node('match').text).toBe('')
+  expect(f.snapshot().agenda?.selectedKey).not.toBe(key15)
+})
+
 // @requirement PRODUCT.md §23.10
 it.each([false, true])('empty direct match is retained with children=%s', async (children) => {
   const f = await fixture('match', true, children)

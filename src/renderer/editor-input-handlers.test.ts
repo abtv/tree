@@ -4598,6 +4598,13 @@ describe('editor keyboard handler', () => {
     ['d with ArrowLeft deletes like dh', ['d', 'ArrowLeft'], 4, 'foobar', 3],
     ['d with End deletes like d$', ['d', 'End'], 3, 'foo', 2],
     ['f followed by an arrow cancels the find', ['f', 'ArrowLeft', 'x'], 0, 'oo bar', 0],
+    [
+      'g followed by Delete cancels the prefix instead of removing a count digit',
+      ['2', 'g', 'Delete', 'e'],
+      4,
+      'foo bar',
+      6,
+    ],
   ] as const)('%s in Normal mode', async (_name, keys, cursor, text, caret) => {
     const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
     fixture.input.setSelectionRange(cursor, cursor)
@@ -4638,6 +4645,18 @@ describe('editor keyboard handler', () => {
     fixture.press('2', '.')
 
     expect(fixture.node().text).toBe('axxxxx')
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('cancels a pending text object when Shift+ArrowRight follows di', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
+    fixture.input.setSelectionRange(1, 1)
+
+    fixture.press('d', 'i')
+    fixture.dispatch('ArrowRight', { shiftKey: true })
+
+    expect(fixture.node().text).toBe('foo bar')
+    expect(fixture.vim.commandState.pending).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.20
