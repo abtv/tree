@@ -339,6 +339,19 @@ describe('whole-node Visual transitions', () => {
     expect(transition.location.selectedNodeId).toBe('copy')
   })
 
+  // @requirement PRODUCT.md §20.2.23
+  it('toggles the case of every selected subtree with ~', () => {
+    const document: Document = {
+      roots: [{ id: 'a', text: 'Abc', children: [{ id: 'child', text: 'xY', children: [] }] }],
+    }
+
+    const transition = nodeVisualTransition(document, location, '~', 'a', 'a', undefined, '', true, () => 'new')
+    if (transition.kind !== 'changed') throw new Error('Expected a changed transition.')
+
+    expect(transition.transition.document.roots[0]?.text).toBe('aBC')
+    expect(transition.transition.document.roots[0]?.children[0]?.text).toBe('Xy')
+  })
+
   it('repairs an empty root and leaves an unchanged case operation alone', () => {
     const document: Document = { roots: [{ id: 'a', text: 'ABC', children: [] }] }
     let id = 0

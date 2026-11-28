@@ -22,7 +22,7 @@ import {
 } from '../domain/document'
 import type { RejectedTransition, StructuralTransition } from './editor-command-transitions'
 
-export type NodeVisualCommand = 'y' | 'd' | 'x' | 'c' | 's' | 'u' | 'U' | 'p' | 'P'
+export type NodeVisualCommand = 'y' | 'd' | 'x' | 'c' | 's' | 'u' | 'U' | '~' | 'p' | 'P'
 
 export interface NodeForest {
   nodes: readonly TreeNode[]
@@ -315,8 +315,14 @@ export function nodeVisualTransition(
     replacements = Array.from({ length: repeat }, () =>
       source!.nodes.map((node) => cloneNodeWithNewIds(node, createId)),
     ).flat()
-  else if (command === 'u' || command === 'U') {
-    const changeCase = (value: string): string => (command === 'u' ? value.toLowerCase() : value.toUpperCase())
+  else if (command === 'u' || command === 'U' || command === '~') {
+    // `~` toggles each character's case, as Vim's linewise Visual `~` does.
+    const toggle = (value: string): string =>
+      Array.from(value, (character) =>
+        character === character.toUpperCase() ? character.toLowerCase() : character.toUpperCase(),
+      ).join('')
+    const changeCase = (value: string): string =>
+      command === 'u' ? value.toLowerCase() : command === 'U' ? value.toUpperCase() : toggle(value)
     let changed = false
     const transform = (node: TreeNode): TreeNode => {
       const text = changeCase(node.text)

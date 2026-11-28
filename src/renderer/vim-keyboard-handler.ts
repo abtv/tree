@@ -69,6 +69,16 @@ export const FOLD_COMMANDS: Readonly<Record<string, VimFoldCommand>> = {
   R: 'open-all',
 }
 
+/** Whole-node Visual keys that name another command, as in Vim's linewise Visual mode. */
+const NODE_VISUAL_ALIASES: Readonly<Record<string, NodeVisualCommand>> = {
+  D: 'd',
+  X: 'd',
+  Y: 'y',
+  C: 'c',
+  S: 'c',
+  R: 'c',
+}
+
 /** The case operators after the `g` prefix: `gu`, `gU`, and `g~` (`docs/PRODUCT.md` §20.2.11). */
 const CASE_OPERATOR_MODES = { u: 'lower', U: 'upper', '~': 'toggle' } as const
 
@@ -203,10 +213,12 @@ export function handleVimKey(
       clearPending(commandState)
       vim.nodeVisual.move('first')
     } else if (event.key === 'o') vim.nodeVisual.swap()
-    else if ('ydxcspPuU'.includes(event.key) && event.key.length === 1) {
-      if ((event.key === 'p' || event.key === 'P') && commandState.pending?.prefix === undefined)
-        vim.nodeVisual.command(event.key, parseCount(commandState.pending?.count ?? ''))
-      else vim.nodeVisual.command(event.key as NodeVisualCommand)
+    else if ('ydxcspPuU~DXYCSR'.includes(event.key) && event.key.length === 1) {
+      // As in Vim's linewise Visual mode, `D` and `X` delete, `Y` yanks, and `C`, `S` and `R` change.
+      const command = (NODE_VISUAL_ALIASES[event.key] ?? event.key) as NodeVisualCommand
+      if ((command === 'p' || command === 'P') && commandState.pending?.prefix === undefined)
+        vim.nodeVisual.command(command, parseCount(commandState.pending?.count ?? ''))
+      else vim.nodeVisual.command(command)
     }
     // Counts belong to shifts, puts and vertical motions here; any other key discards them.
     // A `g` prefix keeps the count for `gj` and `gk`.

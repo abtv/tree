@@ -603,6 +603,26 @@ describe('editor keyboard handler', () => {
     expect(vim.syncImageCaretToFocus).toHaveBeenCalledOnce()
   })
 
+  // @requirement PRODUCT.md §20.2.23
+  it('runs whole-node Visual ~ and the linewise aliases D, X, Y, C, S and R', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'node'
+    const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
+
+    for (const key of ['~', 'D', 'X', 'Y', 'C', 'S', 'R']) handle(keyEvent(input, key))
+
+    expect(vi.mocked(vim.nodeVisual.command).mock.calls.map(([command]) => command)).toEqual([
+      '~',
+      'd',
+      'd',
+      'y',
+      'c',
+      'c',
+      'c',
+    ])
+  })
+
   it('routes whole-node Visual > and < with a count, and discards a count or prefix for anything else', () => {
     const store = createStore()
     const input = document.createElement('textarea')

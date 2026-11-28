@@ -1503,6 +1503,19 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await window.keyboard.press('d')
 
       await expect(node(window, 1)).toHaveValue('MIXED')
+
+      // Whole-node Visual `~` toggles case, and `Y` yanks the range like `y`.
+      await window.keyboard.press('V')
+      await pressShifted(window, '~')
+
+      await expect(node(window, 1)).toHaveValue('mixed')
+
+      await window.keyboard.press('V')
+      await pressShifted(window, 'Y')
+      await pressShifted(window, 'P')
+
+      await expect(node(window, 1)).toHaveValue('mixed')
+      await expect(node(window, 2)).toHaveValue('mixed')
     })
   })
 
