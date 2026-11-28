@@ -264,16 +264,16 @@ it('keeps the menu appearance check after an earlier Leader write finishes', asy
   await f.press(input, ' ')
   await f.press(input, 't')
   await f.press(input, 't')
-  expect(setAppearance).toHaveBeenCalledWith('dark')
-  await act(async () => changeAppearance('white'))
+  expect(setAppearance).toHaveBeenCalledWith('white')
+  await act(async () => changeAppearance('dark'))
   await f.press(input, ':', { shiftKey: true })
   fireEvent.change(screen.getByRole('combobox', { name: 'Command' }), { target: { value: 'set-appearance' } })
-  expect(checkedAppearance('white')).toHaveTextContent('✓')
+  expect(checkedAppearance('dark')).toHaveTextContent('✓')
 
   await act(async () => finishWrite())
 
-  expect(checkedAppearance('white')).toHaveTextContent('✓')
-  expect(checkedAppearance('dark')).toBeEmptyDOMElement()
+  expect(checkedAppearance('dark')).toHaveTextContent('✓')
+  expect(checkedAppearance('white')).toBeEmptyDOMElement()
 })
 
 // @requirement PRODUCT.md §9
@@ -370,7 +370,49 @@ it('does not apply a stale Leader appearance read over a newer menu choice', asy
   await f.press(editor, 't')
   await f.press(editor, 't')
 
-  expect(setAppearance).toHaveBeenCalledExactlyOnceWith('system')
+  // The stale read of Automatic would have written White; the new cycle continues from White.
+  expect(setAppearance).toHaveBeenCalledExactlyOnceWith('light')
+})
+
+// @requirement PRODUCT.md §20.2.32
+it('opens the marked and starred lists and quits through Leader', async () => {
+  const quit = vi.fn(async () => undefined)
+  Object.assign(window.treeApi, { quit })
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'marked', text: 'Marked note', marked: true, children: [] },
+        { id: 'starred', text: 'Starred note', starred: true, children: [] },
+      ],
+    },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  const titles = () =>
+    screen.getAllByRole('option').map((option) => option.querySelector('.recent-node-text')?.textContent)
+
+  await f.press(input, ' ')
+  await f.press(input, 'm')
+
+  expect(screen.getByRole('dialog', { name: 'Marked nodes' })).toBeInTheDocument()
+  expect(screen.getByRole('searchbox')).toHaveFocus()
+  expect(titles()).toEqual(['Marked note'])
+  expect(f.node('marked').marked).toBe(true)
+  await f.press(screen.getByRole('searchbox'), 'Escape')
+  expect(input).toHaveFocus()
+
+  await f.press(input, ' ')
+  await f.press(input, 's')
+
+  expect(screen.getByRole('dialog', { name: 'Starred nodes' })).toBeInTheDocument()
+  expect(titles()).toEqual(['Starred note'])
+  expect(f.node('starred').starred).toBe(true)
+  await f.press(screen.getByRole('searchbox'), 'Escape')
+
+  await f.press(input, ' ')
+  await f.press(input, 'q')
+
+  expect(quit).toHaveBeenCalledOnce()
 })
 
 // @requirement PRODUCT.md §20.2.32

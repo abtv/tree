@@ -15,11 +15,11 @@ const names = (query: string, history: readonly string[] = []): string[] =>
 describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.32
   it.each([
-    ['system', 'dark'],
-    ['dark', 'gray'],
-    ['gray', 'light'],
-    ['light', 'white'],
-    ['white', 'system'],
+    ['system', 'white'],
+    ['white', 'light'],
+    ['light', 'gray'],
+    ['gray', 'dark'],
+    ['dark', 'white'],
   ] as const)('cycles Appearance from %s to %s', (current, next) => {
     expect(nextAppearance(current)).toBe(next)
   })

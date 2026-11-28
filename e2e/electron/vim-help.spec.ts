@@ -49,7 +49,7 @@ test('uses the usual Search from Help and only leaves Help when opening a note',
   const helpRow = help.getByText('Space h — Help', { exact: true })
   const query = window.getByRole('searchbox', { name: 'Search query' })
   await expect(node(window, 1)).toBeFocused()
-  await keys(window, 'Space', 'm', 'Space', 'h', 'h')
+  await keys(window, 'Space', 't', 'm', 'Space', 'h', 'h')
   await expect(help.getByRole('heading', { name: 'Vim shortcuts' })).toBeFocused()
   await helpRow.click()
   await expect(helpRow).toBeFocused()
@@ -183,7 +183,7 @@ test('switches from Help in either direction without repeating the last Leader k
   await expect(help.getByText('Move and find', { exact: true })).toHaveCount(0)
   await expect(help.locator('[contenteditable], textarea')).toHaveCount(0)
 
-  await keys(window, 'Space', 'm', 'Space', 's', 'i', 'd', 'd', 'x', 'Space', 'p')
+  await keys(window, 'Space', 't', 'm', 'Space', 't', 's', 'i', 'd', 'd', 'x', 'Space', 'p')
   await expect(help).toHaveCount(0)
   await expect(agenda).toBeFocused()
   await keys(window, 'Space', 'h', 'h')

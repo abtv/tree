@@ -165,7 +165,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Typing that reuses the completed result list, such as adding whitespace or repeating an identical term, does not reset its scroll position or selected result. Explicitly accepting a suggestion reveals the first result even when reusing the list.
 * Nonempty whitespace text is preserved like other node content.
 * Top-level nodes show a small muted tree icon beside the title, with the accessible label `Top level`; they have no path line.
-* Every marked entry, in the marked and starred list and in Results, has a 3 px stripe at the leading edge of the list in the mark color of §2.7, spanning its path heading and row. Consecutive marked entries form one uninterrupted stripe, so the marked part reads as one block; starred and other entries have no stripe. The stripe stays visible on the selected entry.
+* Entries have no leading stripe. Each marked or starred entry is identified by its mark or star indicator only.
 * Titles use the 15 px tree font. Group headings use 12 px secondary text. Thin dividers mark group boundaries, including runs of top-level results. They span the selection width without adding height.
 * Single-line group headings, marked and starred entries, search results and tag suggestions use the same 25 px height as Tree rows. Wrapped rows grow with their text and keep equal vertical padding. Nodes at the root reserve no heading space. Tag suggestions keep full-width separators between unselected neighbors.
 * Selected nodes, group headings and tag suggestions use a distinct fill with 4 px rounded corners. Light and Dark include a complete inset frame. Gray and White use the same muted gray-violet fill as the current Tree row, without a frame. Selection does not change row geometry or text alignment.
@@ -204,3 +204,13 @@ Query preparation and matching retain only the current terms, result list and an
 * All parts use the consecutive-parent grouping of §20.14.2. The first result is selected.
 * The heading names the flags that the listed nodes carry: `Marked and starred`, `Marked`, or `Starred`; a list that contains only nodes with both flags uses `Marked and starred`. An empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
 * Typing replaces the heading text with `Results` in the same heading row, so the list does not shift. Clearing the query restores this list. Titles and paths follow edits and moves.
+
+#### 20.14.6 Marked List and Starred List
+
+Vim Normal `<Leader>m` and `<Leader>s` (§20.2.32) open Search limited to one flag: the marked list shows only marked nodes (§2.7), and the starred list only starred nodes (§2.6). `Cmd+;` always opens the unlimited Search.
+
+* Each list uses the Search popup, keys, focus, dismissal and opening rules of §20.14, with its own accessible name: `Marked nodes` or `Starred nodes`.
+* With empty input the list shows every node with its flag, in the order of §20.14.5; nodes with both flags appear in both lists.
+* Typing filters the list with the query rules of §20.14.3 and marker completion of §20.14.4. Only nodes with the list's flag appear, in the Results order of §20.14.3.
+* The heading reads `Marked` or `Starred` with empty and nonempty input. The input placeholder reads `Filter marked nodes` or `Filter starred nodes`.
+* An empty list displays `No marked nodes` or `No starred nodes`. A query without matches displays `No results`.

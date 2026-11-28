@@ -99,27 +99,11 @@ test.describe('Mark presentation', () => {
         'Write the report',
         'Collect figures\nSecond line',
       ])
-      // Each marked entry, including its path heading, carries a full-height stripe in the mark color.
-      const stripes = await popup.locator('.recent-node-entry').evaluateAll((entries) =>
-        entries.map((entry) => {
-          const stripe = getComputedStyle(entry, '::before')
-          return {
-            color: stripe.backgroundColor,
-            width: stripe.width,
-            height: stripe.height,
-            entryHeight: `${entry.getBoundingClientRect().height}px`,
-          }
-        }),
-      )
-      expect(stripes).toHaveLength(3)
-      for (const stripe of stripes) {
-        expect(stripe).toEqual({
-          color: markColor,
-          width: '3px',
-          height: stripe.entryHeight,
-          entryHeight: stripe.entryHeight,
-        })
-      }
+      // Marked entries carry no leading stripe; the mark indicator alone identifies them.
+      const stripes = await popup
+        .locator('.recent-node-entry')
+        .evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content))
+      expect(stripes).toEqual(['none', 'none', 'none'])
       const textEdges = await popup
         .locator('.recent-node-text')
         .evaluateAll((texts) => texts.map((text) => Math.round(text.getBoundingClientRect().x)))
@@ -188,7 +172,9 @@ describeForEachEditingMode('Marked nodes @linux', () => {
     const markedEntries = () =>
       popup
         .locator('.recent-node-entry')
-        .evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content !== 'none'))
+        .evaluateAll((entries) =>
+          entries.map((entry) => entry.querySelector('.node-mark, .node-star[data-marked="true"]') !== null),
+        )
     await expect(heading.locator('> span')).toHaveText('Marked and starred')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])

@@ -324,15 +324,16 @@ Normal mode also supports:
 In Vim Normal mode, `Space` is Tree's Leader. These sequences work when focus is on a Tree node editor or an Agenda editor or row:
 
 * `<Leader><Leader>` opens Global Search (§20.14).
-* `<Leader>m` toggles the selected node's mark (§2.7). `<Leader>tm` does the same.
-* `<Leader>s` toggles the selected node's star (§2.6). `<Leader>ts` does the same.
+* `<Leader>m` opens the list of marked nodes, and `<Leader>s` opens the list of starred nodes (§20.14.6).
+* `<Leader>tm` toggles the selected node's mark (§2.7), and `<Leader>ts` toggles its star (§2.6).
+* `<Leader>q` quits Tree like the `quit` command (§20.2.30), including save-before-quit; in the browser it uses that command's save-and-close behavior.
 * `<Leader>p` switches between Tree and Agenda using the same opening and focus restoration as `Cmd+P` (§23.1). Holding `p` does not switch views again.
 * `<Leader>e` toggles the selected Tree node's fold (§2.4) or the selected Agenda day's fold (§23.5), with the same behavior as `Cmd+E`.
 * `<Leader>ha` opens About Tree (§9.4) and returns focus to the same editor or Agenda row when closed.
 * `<Leader>hh` opens a read-only outline of Leader shortcuts in the same window, with all branches expanded. Tree navigation, folding, text selection and copy work on the reference, without editing it or the notes. Press `<Leader>hh` again in Normal mode to return to the originating Tree or Agenda selection. Escape clears pending keys, exits Visual or dismisses Find before returning. `<Leader>p` or `Cmd+P` leaves the reference and switches from the underlying view. The Tree and Agenda menu items can also leave the reference and select their named view.
 * `<Leader>fe` starts Export Notes… and `<Leader>fi` starts Import Notes… (§24.3, §24.4, §25). Each uses the same availability, file selection and confirmation as its menu action.
 * `<Leader>tf` toggles Float on Top in the desktop app (§2.2, §9.3). In the browser this sequence does nothing.
-* `<Leader>tt` selects the next Appearance choice by name: Automatic → Dark → Gray → Light → White → Automatic. It uses the same saved setting as View > Appearance (§20.5). A newer menu choice is not replaced by the reply to an earlier Leader read.
+* `<Leader>tt` selects the next Appearance choice from lightest to darkest: White → Light → Gray → Dark → White. Automatic is not in this cycle; from Automatic, the first press selects White. Automatic stays available in View > Appearance and the command panel. It uses the same saved setting as View > Appearance (§20.5). A newer menu choice is not replaced by the reply to an earlier Leader read.
 
 Mark and star have the same target and availability as the corresponding command-panel actions (§20.2.30). Leader commands do not enter the command-panel history or replace the edit remembered for dot repeat.
 
@@ -343,7 +344,7 @@ Mark and star have the same target and availability as the corresponding command
 
 Leader starts only when no Vim command is pending, so a command such as `f` or `r` can still take a space as its character. Outside Normal mode, in popups, and on other controls, Space retains its existing behavior.
 
-On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader><Leader>` opens the ordinary notes Search (§20.14), not a search of the reference. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, and Appearance keep their usual effects. Mark, star and Import Notes via Leader require returning to the notes.
+On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader><Leader>` opens the ordinary notes Search (§20.14), not a search of the reference; `<Leader>m` and `<Leader>s` likewise open the notes' marked and starred lists. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star and Import Notes via Leader require returning to the notes.
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 

@@ -18,7 +18,7 @@ import { AgendaView } from './AgendaView'
 import { AgendaSearchText } from './AgendaSearchText'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
-import { GlobalSearchPopup } from './GlobalSearchPopup'
+import { GlobalSearchPopup, type SearchScope } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { agendaDecorations, localToday, treeDecorations } from './date-decorations'
 import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
@@ -308,7 +308,7 @@ export function App({
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
-  const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
+  const openGlobalSearch = useRef<((scope?: SearchScope) => void) | undefined>(undefined)
   const readAgendaCaret = useCallback(() => {
     const synthetic = searchCaret.current?.()
     if (synthetic !== undefined) return synthetic
@@ -674,6 +674,9 @@ export function App({
       if (command === 'toggle-mark' || command === 'toggle-star' || command === 'import-notes') return
     } else store.search.interruptNavigation()
     if (command === 'global-search') openGlobalSearch.current?.()
+    else if (command === 'show-marked') openGlobalSearch.current?.('marked')
+    else if (command === 'show-starred') openGlobalSearch.current?.('starred')
+    else if (command === 'quit') void window.treeApi.quit()
     else if (command === 'toggle-mark') store.toggleMarkNode()
     else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()

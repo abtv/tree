@@ -16,7 +16,7 @@ import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration } from './editor-dom'
-import { GlobalSearchSession, hasGroupHeading, startsSearchGroup } from './global-search-session'
+import { GlobalSearchSession, hasGroupHeading, startsSearchGroup, type SearchScope } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
@@ -29,6 +29,8 @@ import { AttachmentThumbnail } from './AttachmentPreview'
 import { computeSearchResultWindow, SEARCH_RESULT_VIEWPORT_ROWS } from './search-result-window'
 import { SearchResultLayout } from './search-result-layout'
 import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
+
+export type { SearchScope }
 
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
@@ -201,7 +203,7 @@ export function GlobalSearchPopup({
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   beforeVisit(): void
-  openRef?: { current: (() => void) | undefined }
+  openRef?: { current: ((scope?: SearchScope) => void) | undefined }
   attachmentImages?: AttachmentImageCache
 }): React.JSX.Element | null {
   const session = useMemo(
@@ -215,6 +217,7 @@ export function GlobalSearchPopup({
   )
   const {
     items,
+    scope,
     selected,
     selectedPart,
     query,
@@ -325,7 +328,7 @@ export function GlobalSearchPopup({
     const close = (): void => {
       if (session.close()) restore.current()
     }
-    const show = (): void => {
+    const show = (nextScope: SearchScope = 'all'): void => {
       if (
         blocked ||
         isEditorComposing(document.activeElement) ||
@@ -335,7 +338,7 @@ export function GlobalSearchPopup({
         return
       beforeOpen()
       restore.current = captureFocusRestoration()
-      session.open()
+      session.open(nextScope)
     }
     if (openRef !== undefined) openRef.current = show
     const keydown = (event: KeyboardEvent): void => {
@@ -591,15 +594,33 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
+  const scopeTitle = scope === 'marked' ? 'Marked' : scope === 'starred' ? 'Starred' : undefined
+  const heading = scopeTitle ?? (query === '' ? initialHeading : 'Results')
+  const emptyText =
+    completedQuery !== ''
+      ? 'No results'
+      : scope === 'marked'
+        ? 'No marked nodes'
+        : scope === 'starred'
+          ? 'No starred nodes'
+          : 'No marked or starred nodes'
 
   return (
-    <div ref={popup} className="global-search-popup" role="dialog" aria-modal="true" aria-label="Search">
+    <div
+      ref={popup}
+      className="global-search-popup"
+      role="dialog"
+      aria-modal="true"
+      aria-label={scopeTitle === undefined ? 'Search' : `${scopeTitle} nodes`}
+    >
       <SearchQueryInput
         ref={input}
         type="search"
         className="node-search-input"
         aria-label="Search query"
-        placeholder="Search text, #tag, @person or &event"
+        placeholder={
+          scopeTitle === undefined ? 'Search text, #tag, @person or &event' : `Filter ${scopeTitle.toLowerCase()} nodes`
+        }
         value={query}
         data-editor-focus-borrow=""
         onChange={(event) => {
@@ -641,7 +662,7 @@ export function GlobalSearchPopup({
       )}
       {(!suggestionsActive || items.length > 0) && (
         <div className="node-search-section-title node-search-results-heading">
-          <span>{query === '' ? initialHeading : 'Results'}</span>
+          <span>{heading}</span>
           {items.length > 0 && (
             <output
               className="node-search-position"
@@ -666,7 +687,13 @@ export function GlobalSearchPopup({
       <div
         ref={panel}
         role="listbox"
-        aria-label={query === '' ? 'Marked and starred nodes' : 'Search results'}
+        aria-label={
+          scopeTitle !== undefined
+            ? `${scopeTitle} nodes`
+            : query === ''
+              ? 'Marked and starred nodes'
+              : 'Search results'
+        }
         aria-busy={pending}
         className="node-search-results"
         style={{
@@ -685,9 +712,7 @@ export function GlobalSearchPopup({
       >
         {items.length === 0 ? (
           suggestionsActive ? null : (
-            <div className="recent-node-empty">
-              {completedQuery === '' ? 'No marked or starred nodes' : 'No results'}
-            </div>
+            <div className="recent-node-empty">{emptyText}</div>
           )
         ) : (
           <div
@@ -720,7 +745,6 @@ export function GlobalSearchPopup({
                     className="recent-node-entry"
                     data-result-id={item.id}
                     data-result-index={index}
-                    data-marked={item.marked ? '' : undefined}
                     onMouseDown={(event) => event.preventDefault()}
                     style={{
                       position: 'absolute',

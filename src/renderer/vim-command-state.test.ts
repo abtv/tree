@@ -175,8 +175,9 @@ describe('pending command input', () => {
 describe('Normal-mode Leader assembly', () => {
   it.each([
     [[' ', ' '], 'global-search'],
-    [[' ', 'm'], 'toggle-mark'],
-    [[' ', 's'], 'toggle-star'],
+    [[' ', 'm'], 'show-marked'],
+    [[' ', 's'], 'show-starred'],
+    [[' ', 'q'], 'quit'],
     [[' ', 'p'], 'toggle-agenda'],
     [[' ', 'e'], 'toggle-fold'],
     [[' ', 'h', 'a'], 'show-about'],
@@ -202,6 +203,8 @@ describe('Normal-mode Leader assembly', () => {
     ['Escape', 'leader'],
     ['x', 'leader-toggle'],
     ['p', 'leader-toggle'],
+    ['q', 'leader-toggle'],
+    ['q', 'leader-help'],
     ['m', 'leader-help'],
     ['s', 'leader-help'],
     ['t', 'leader-help'],

@@ -11,6 +11,14 @@ interface SearchSource {
   search(query: string, publish: (results: readonly NodeResult[]) => void): () => void
 }
 
+/** `all` is global Search; `marked` and `starred` list and filter only nodes with that flag. */
+export type SearchScope = 'all' | 'marked' | 'starred'
+
+function inScope(scope: SearchScope, items: readonly NodeResult[]): readonly NodeResult[] {
+  if (scope === 'all') return items
+  return items.filter((item) => (scope === 'marked' ? item.marked : item.starred) === true)
+}
+
 type CompletionTerm = NonNullable<ReturnType<typeof nodeSearchCompletionTerm>>
 
 function replaceCompletionTerm(query: string, term: CompletionTerm, name: string): string {
@@ -35,6 +43,7 @@ interface ResolvedQuery extends ResultPresentation {
 
 interface GlobalSearchSnapshot extends ResultPresentation {
   readonly items: readonly NodeResult[] | undefined
+  readonly scope: SearchScope
   readonly query: string
   readonly pending: boolean
   readonly selected: number
@@ -48,6 +57,7 @@ const firstResult = { selected: 0, selectedPart: 'node' } as const
 
 const closed: GlobalSearchSnapshot = {
   items: undefined,
+  scope: 'all',
   query: '',
   completedQuery: '',
   highlightQuery: '',
@@ -96,14 +106,14 @@ export class GlobalSearchSession {
     return () => this.listeners.delete(listener)
   }
 
-  public open(): void {
+  public open(scope: SearchScope = 'all'): void {
     this.cancel()
     this.markerNames.clear()
     this.composing = false
     this.completionAccepted = false
     this.selectionStart = 0
     this.selectionEnd = 0
-    this.set({ ...closed, items: this.source.initial() })
+    this.set({ ...closed, scope, items: inScope(scope, this.source.initial()) })
   }
 
   public close(): boolean {
@@ -123,7 +133,8 @@ export class GlobalSearchSession {
     if (query === '') {
       this.cancel()
       this.markerNames.clear()
-      this.set({ ...closed, items: this.source.initial() })
+      const { scope } = this.snapshot
+      this.set({ ...closed, scope, items: inScope(scope, this.source.initial()) })
       return
     }
 
@@ -333,7 +344,8 @@ export class GlobalSearchSession {
     if (this.request !== request) return
     const cancel = this.source.search(effectiveQuery, (items) => {
       if (this.request !== request) return
-      this.set({ ...this.snapshot, items, ...request.presentation, ...firstResult, pending: false })
+      const scoped = inScope(this.snapshot.scope, items)
+      this.set({ ...this.snapshot, items: scoped, ...request.presentation, ...firstResult, pending: false })
     })
     if (this.request === request) request.cancel = cancel
     else cancel()

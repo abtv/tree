@@ -10,11 +10,12 @@ export const appearanceCommands = [
 
 export type CommandAppearance = (typeof appearanceCommands)[number][1]
 
-const alphabeticalAppearances = [...appearanceCommands].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+// From lightest to darkest; `system` is not in the cycle, and the cycle starts from `white`.
+const appearanceCycle: readonly CommandAppearance[] = ['white', 'light', 'gray', 'dark']
 
 export function nextAppearance(current: CommandAppearance): CommandAppearance {
-  const index = alphabeticalAppearances.findIndex(([, value]) => value === current)
-  return alphabeticalAppearances[(index + 1) % alphabeticalAppearances.length]![1]
+  const index = appearanceCycle.indexOf(current)
+  return appearanceCycle[(index + 1) % appearanceCycle.length]!
 }
 
 export interface CommandCapabilities {

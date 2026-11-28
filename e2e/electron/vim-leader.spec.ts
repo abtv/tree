@@ -35,7 +35,7 @@ test('runs Leader actions on the focused node without stealing literal spaces', 
   await window.keyboard.down('Space')
   await window.keyboard.up('Space')
   await expect(search).toHaveCount(0)
-  await keys(window, 'Escape', 'Space', 'm', 'Space', 's')
+  await keys(window, 'Escape', 'Space', 't', 'm', 'Space', 't', 's')
   await expect(marker).toHaveAttribute('data-marked', 'true')
   await expect(marker).toHaveAttribute('data-starred', 'true')
   await expect(editor).toBeFocused()
@@ -67,6 +67,52 @@ test('runs Leader actions on the focused node without stealing literal spaces', 
 
   await keys(window, 'Space', 'Control+l', 't', 'm')
   await expect(marker).not.toHaveAttribute('data-marked', 'true')
+})
+
+// @requirement PRODUCT.md §20.2.32
+// @requirement PRODUCT.md §20.14.6
+test('opens the marked and starred lists, filters one and quits after saving', async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    document: {
+      roots: [
+        { id: 'plain', text: 'plain note', children: [] },
+        { id: 'report', text: 'report draft', marked: true, children: [] },
+        { id: 'review', text: 'review notes', marked: true, starred: true, children: [] },
+        { id: 'reading', text: 'reading list', starred: true, children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'plain' },
+  })
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  const editor = node(window, 1)
+  const titles = (dialog: string) => window.getByRole('dialog', { name: dialog }).locator('.recent-node-text')
+  await expect(editor).toBeFocused()
+
+  await keys(window, 'Space', 'm')
+  const search = window.getByRole('searchbox', { name: 'Search query' })
+  await expect(search).toBeFocused()
+  await expect(titles('Marked nodes')).toHaveText(['review notes', 'report draft'])
+  await window.keyboard.type('re')
+  await expect(titles('Marked nodes')).toHaveText(['review notes', 'report draft'])
+  await window.keyboard.type('p')
+  await expect(titles('Marked nodes')).toHaveText(['report draft'])
+  await keys(window, 'Enter')
+  await expect(node(window, 2)).toBeFocused()
+
+  await keys(window, 'Space', 's')
+  await expect(titles('Starred nodes')).toHaveText(['review notes', 'reading list'])
+  await keys(window, 'Escape')
+  await expect(node(window, 2)).toBeFocused()
+
+  await keys(window, 'A')
+  await window.keyboard.type(' final')
+  await keys(window, 'Escape')
+  const closed = app.waitForEvent('close')
+  await keys(window, 'Space', 'q')
+  await closed
+
+  const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
+  await expect(node(restarted.window, 2)).toHaveValue('report draft final')
 })
 
 // @requirement PRODUCT.md §20.2.32
@@ -193,19 +239,19 @@ test('toggles the focused Tree branch and Agenda day with Leader e', async ({ us
 })
 
 // @requirement PRODUCT.md §20.2.32
-test('cycles every appearance in alphabetical order and saves the choice', async ({ userDataDir }) => {
+test('cycles the explicit appearances from White to Dark and saves the choice', async ({ userDataDir }) => {
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   const editor = node(window, 1)
   await expect(editor).toBeFocused()
   await expect(window.locator('html')).toHaveAttribute('data-appearance', 'system')
 
   for (const [label, value] of [
-    ['Dark', 'dark'],
-    ['Gray', 'gray'],
-    ['Light', 'light'],
     ['White', 'white'],
-    ['Automatic', 'system'],
+    ['Light', 'light'],
+    ['Gray', 'gray'],
     ['Dark', 'dark'],
+    ['White', 'white'],
+    ['Light', 'light'],
   ] as const) {
     await keys(window, 'Space', 't', 't')
 
@@ -218,7 +264,7 @@ test('cycles every appearance in alphabetical order and saves the choice', async
 
   await closeApp(app)
   const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
-  await expect(restarted.window.locator('html')).toHaveAttribute('data-appearance', 'dark')
+  await expect(restarted.window.locator('html')).toHaveAttribute('data-appearance', 'light')
 })
 
 // @requirement PRODUCT.md §20.2.32
@@ -242,22 +288,22 @@ test('keeps the newer menu appearance check after a delayed Leader reply', async
   await expect(editor).toBeFocused()
 
   await keys(window, 'Space', 't', 't')
-  await expect(html).toHaveAttribute('data-appearance', 'dark')
-  await clickApplicationSubmenuItem(app, { ...menu, label: 'White' })
   await expect(html).toHaveAttribute('data-appearance', 'white')
-  await expect.poll(() => checkedApplicationSubmenuItems(app, menu)).toEqual(['White'])
+  await clickApplicationSubmenuItem(app, { ...menu, label: 'Dark' })
+  await expect(html).toHaveAttribute('data-appearance', 'dark')
+  await expect.poll(() => checkedApplicationSubmenuItems(app, menu)).toEqual(['Dark'])
 
   await keys(window, ':')
   await window.getByRole('combobox', { name: 'Command' }).fill('set-appearance')
   const white = window.locator('#command-set-appearance-white .command-state')
   const dark = window.locator('#command-set-appearance-dark .command-state')
-  await expect(white).toHaveText('✓')
+  await expect(dark).toHaveText('✓')
   await gate.evaluate(({ release }) => release())
   const actual = await window.evaluate(() => globalThis.window.treeApi.getAppearance())
 
-  expect(actual).toBe('white')
-  await expect(white).toHaveText('✓')
-  await expect(dark).toHaveText('')
+  expect(actual).toBe('dark')
+  await expect(dark).toHaveText('✓')
+  await expect(white).toHaveText('')
   await gate.dispose()
 })
 
@@ -291,14 +337,15 @@ test('keeps the newer menu appearance when a Leader read returns an older value'
 
   await keys(window, 'Space', 't', 't')
   expect(await gate.evaluate(({ previous }) => previous)).toBe('system')
-  await clickApplicationSubmenuItem(app, { ...menu, label: 'White' })
-  await expect(html).toHaveAttribute('data-appearance', 'white')
+  await clickApplicationSubmenuItem(app, { ...menu, label: 'Gray' })
+  await expect(html).toHaveAttribute('data-appearance', 'gray')
   await gate.evaluate(({ release }) => release())
   await keys(window, 'Space', 't', 't')
 
-  // Only the new cycle runs, starting with White rather than the discarded read of Automatic.
-  await expect(html).toHaveAttribute('data-appearance', 'system')
-  await expect.poll(() => checkedApplicationSubmenuItems(app, menu)).toEqual(['Automatic'])
+  // Only the new cycle runs, starting with Gray rather than the discarded read of Automatic,
+  // which would have written White.
+  await expect(html).toHaveAttribute('data-appearance', 'dark')
+  await expect.poll(() => checkedApplicationSubmenuItems(app, menu)).toEqual(['Dark'])
   await gate.dispose()
 })
 

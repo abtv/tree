@@ -2365,18 +2365,6 @@ span.search-thumbnail {
   line-height: 20px;
 }
 
-/* Consecutive marked entries join into one continuous teal stripe. */
-.recent-node-entry[data-marked]::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 3px;
-  background: var(--color-node-mark);
-  pointer-events: none;
-  z-index: 1;
-}
-
 .recent-node-group-divider {
   position: absolute;
   inset: 0 0 auto;

@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { GlobalSearchPopup } from './GlobalSearchPopup'
+import { GlobalSearchPopup, type SearchScope } from './GlobalSearchPopup'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import type { NodeResult } from '../application/node-result'
@@ -149,6 +149,82 @@ it('names the list parts once per result list instead of rescanning it while the
   expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Star 5')
   // Mounted rows still read their own mark; a rescan per move would read all 2000 items five times.
   expect(markReads).toBeLessThan(starred.length)
+})
+
+// @requirement PRODUCT.md §20.14.6
+it('lists and filters only the nodes with the requested flag', () => {
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  const both: NodeResult = { id: 'both', text: 'Both flags', path: null, marked: true, starred: true }
+  const marked: NodeResult = { id: 'marked', text: 'Marked only', path: null, marked: true }
+  const starred: NodeResult = { id: 'starred', text: 'Starred only', path: null, starred: true }
+  const plain: NodeResult = { id: 'plain', text: 'Plain match', path: null }
+  vi.mocked(store.initialSearchResults).mockReturnValue([both, marked, starred])
+  let publish: (results: readonly NodeResult[]) => void = () => undefined
+  vi.mocked(store.searchNodes).mockImplementation((_query, callback) => {
+    publish = callback
+    return vi.fn()
+  })
+  const open: { current: ((scope?: SearchScope) => void) | undefined } = { current: undefined }
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={vi.fn()}
+        beforeVisit={vi.fn()}
+        openRef={open}
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  const titles = () =>
+    screen.queryAllByRole('option').map((option) => option.querySelector('.recent-node-text')?.textContent)
+
+  act(() => open.current!('marked'))
+
+  const dialog = screen.getByRole('dialog', { name: 'Marked nodes' })
+  const input = screen.getByRole('searchbox')
+  expect(input).toHaveFocus()
+  expect(input).toHaveAttribute('placeholder', 'Filter marked nodes')
+  expect(dialog.querySelector('.node-search-results-heading > span')).toHaveTextContent('Marked')
+  expect(titles()).toEqual(['Both flags', 'Marked only'])
+
+  fireEvent.change(input, { target: { value: 'only' } })
+  act(() => publish([marked, starred, plain]))
+
+  expect(store.searchNodes).toHaveBeenLastCalledWith('only', expect.any(Function))
+  expect(dialog.querySelector('.node-search-results-heading > span')).toHaveTextContent('Marked')
+  expect(titles()).toEqual(['Marked only'])
+
+  fireEvent.change(input, { target: { value: 'missing' } })
+  act(() => publish([plain]))
+
+  expect(screen.getByText('No results')).toBeInTheDocument()
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(editor).toHaveFocus()
+  act(() => open.current!('starred'))
+
+  expect(screen.getByRole('dialog', { name: 'Starred nodes' })).toBeInTheDocument()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+  expect(titles()).toEqual(['Both flags', 'Starred only'])
+
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+  vi.mocked(store.initialSearchResults).mockReturnValue([starred])
+  act(() => open.current!('marked'))
+
+  expect(screen.getByText('No marked nodes')).toBeInTheDocument()
+
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+
+  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+  expect(titles()).toEqual(['Starred only'])
 })
 
 function setup(empty = false) {
