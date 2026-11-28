@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Vim conformance fixes (EV5)](vim-conformance-ev5.md) | In progress | VC7 |
+| [Vim conformance fixes (EV5)](vim-conformance-ev5.md) | In progress | VC8 |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

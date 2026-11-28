@@ -590,7 +590,14 @@ export function createAgendaKeyDownHandler({
         store.enter()
       }
     } else if (normal && event.key === 'u' && pending?.prefix === undefined) store.undo()
-    else if (event.key === 'ArrowDown' || (normal && ['j', 'J'].includes(event.key) && pending?.prefix === undefined)) {
+    else if (normal && pending?.prefix === 'g' && (event.key === 'j' || event.key === 'k')) {
+      // `j` and `k` already move by displayed line, so `gj` and `gk` are the same motions.
+      finishClickReplace()
+      vertical(event.key === 'j' ? 'down' : 'up', count)
+    } else if (
+      event.key === 'ArrowDown' ||
+      (normal && ['j', 'J'].includes(event.key) && pending?.prefix === undefined)
+    ) {
       finishClickReplace()
       // Arrow keys reach another row, so they end a row's Visual selection like a click on it.
       leaveRowVisual()

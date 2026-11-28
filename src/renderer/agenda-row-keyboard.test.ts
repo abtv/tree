@@ -132,6 +132,26 @@ describe('read-only Agenda keyboard', () => {
     }
   })
 
+  // @requirement PRODUCT.md §20.2.9
+  it.each(['j', 'k'])('moves with g%s like %s on Agenda rows, keeping the count', async (key) => {
+    const document = {
+      roots: Array.from({ length: 6 }, (_, i) => ({ id: `n${i}`, text: `2026-10-15 Row ${i}`, children: [] })),
+    }
+    const viaG = await fixture(document)
+    const plain = await fixture(document)
+    for (const f of [viaG, plain]) {
+      const rows = f.store.getAgendaRows()
+      f.store.applyAgenda({ kind: 'select', key: rows[3]!.key, cursor: 4 })
+    }
+
+    for (const press of ['2', 'g', key]) viaG.press(press)
+    for (const press of ['2', key]) plain.press(press)
+
+    expect(viaG.snapshot().agenda).toEqual(plain.snapshot().agenda)
+    expect(viaG.snapshot().agenda?.selectedKey).not.toBe(viaG.store.getAgendaRows()[3]!.key)
+    expect(viaG.vim.commandState.pending).toBeUndefined()
+  })
+
   it.each([
     ['ArrowDown', {}],
     ['ArrowUp', {}],

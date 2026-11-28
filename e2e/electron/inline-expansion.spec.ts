@@ -1092,6 +1092,18 @@ test.describe('inline node expansion (Vim editing only)', () => {
 
     await expect(node(window, 4)).toBeFocused()
     await expect(node(window, 4)).toHaveValue('Bravo')
+
+    // {count}gg selects the counted visible row like {count}G, and gk moves up like k.
+    await window.keyboard.press('3')
+    await window.keyboard.press('g')
+    await window.keyboard.press('g')
+
+    await expect(node(window, 3)).toBeFocused()
+
+    await window.keyboard.press('g')
+    await window.keyboard.press('k')
+
+    await expect(node(window, 2)).toBeFocused()
   })
 
   test('ends whole-node Visual mode when an ancestor collapses and hides its anchor and focus', async ({

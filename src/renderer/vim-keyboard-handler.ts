@@ -187,14 +187,18 @@ export function handleVimKey(
     } else if ((event.key === 'J' || event.key === 'K') && commandState.pending?.prefix !== undefined) {
       clearPending(commandState)
     } else if (['j', 'k', 'J', 'K'].includes(event.key)) {
+      // `gj` and `gk` are `j` and `k` with the count typed before the `g`.
+      const prefixed = commandState.pending?.prefix !== undefined
+      const typedCount = commandState.pending?.count ?? ''
+      clearPending(commandState)
       vim.nodeVisual.move(
         event.key.toLowerCase() === 'j' ? 'down' : 'up',
-        (commandState.pending?.prefix === undefined ? parseCount(commandState.pending?.count ?? '') : 1) *
-          (event.key === 'J' || event.key === 'K' ? 10 : 1),
+        parseCount(typedCount) * (event.key === 'J' || event.key === 'K' ? 10 : 1),
       )
+      if (prefixed) return handled()
     } else if (event.key === 'G') vim.nodeVisual.move('last')
     else if (event.key === 'g' && commandState.pending?.prefix !== 'g') {
-      commandState.pending = { count: '', motionCount: '', prefix: 'g' }
+      commandState.pending = { count: commandState.pending?.count ?? '', motionCount: '', prefix: 'g' }
     } else if (event.key === 'g' && commandState.pending?.prefix === 'g') {
       clearPending(commandState)
       vim.nodeVisual.move('first')
@@ -205,7 +209,8 @@ export function handleVimKey(
       else vim.nodeVisual.command(event.key as NodeVisualCommand)
     }
     // Counts belong to shifts, puts and vertical motions here; any other key discards them.
-    if (commandState.pending !== undefined && commandState.pending.count !== '')
+    // A `g` prefix keeps the count for `gj` and `gk`.
+    if (commandState.pending !== undefined && commandState.pending.count !== '' && commandState.pending.prefix !== 'g')
       commandState.pending = { ...commandState.pending, count: '' }
     return handled()
   }
@@ -457,9 +462,15 @@ export function handleVimKey(
     ) {
       // `gu`, `gU`, and `g~` wait for a motion; a count typed before the `g` stays with the operator.
       commandState.pending = { count: pending.count, motionCount: '', operator: event.key }
-    } else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'g')
-      vim.moveBoundary('parent', cursor)
-    else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'd') {
+    } else if (!visual && pending.operator === undefined && event.key === 'g') {
+      // As in Vim, `{count}gg` goes to the counted row like `{count}G`.
+      if (pending.count === '') vim.moveBoundary('parent', cursor)
+      else vim.moveBoundary('last', cursor, count)
+    } else if (!visual && pending.operator === undefined && (event.key === 'j' || event.key === 'k')) {
+      // `j` and `k` already move by displayed line, so `gj` and `gk` are the same motions.
+      commandState.pending = { count: pending.count, motionCount: '' }
+      return handleVimKey(event, store, node, vim, shortcuts)
+    } else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'd') {
       store.enter()
       vim.syncImageCaretToFocus()
     }

@@ -33,10 +33,10 @@ Every task is Moderate Risk (renderer behavior within one process): `npm run che
 | VC4 | D10: Normal and character Visual `←`/`→`/`Home`/`End`/`Backspace` act as `h`/`l`/`0`/`$`/`h`; Normal `Delete` acts as `x`, and removes the last count digit while a count is typed. | `vim-keyboard-handler.ts`, tests | Handler tests; E2E native key dispatch | Done |
 | VC5 | D7: counts on `i`, `a`, `I`, `A`, `R` repeat the typed text at Escape. D8: a count before `.` replaces the count of a repeated text change. | `vim-keyboard-handler.ts`, `vim-keyboard-state.ts`, `vim-session-finish.ts`, `vim-text-commands.ts`, `vim-keyboard-types.ts`, PRODUCT §20.2.19, tests | Unit and hook tests; E2E counted insert and counted dot | Done |
 | VC6 | D9/D12: logical lines in multiline nodes for `0 ^ $ I A D C Y cc S guu gUU g~~ yss f F t T ; , x X r s ~ p`, Insert Escape, `w`/`b`/`ge` empty-line stops, `dw` at a line end, word objects; counted `$`, `D`, `C`, `Y`. | `vim-text-commands.ts`, `vim-editing.ts`, `vim-keyboard-handler.ts`, `editor-input-handlers.ts`, `src/domain/text-characters.ts` or a new line helper, tests | Unit and property tests; E2E in a multiline Agenda entry | Done |
-| VC7 | T1: `{count}gg` = `{count}G`. T3: `gj`/`gk` = `j`/`k`, counts included, also in Visual modes. | `vim-keyboard-handler.ts`, tests | Handler tests; E2E | Planned |
+| VC7 | T1: `{count}gg` = `{count}G`. T3: `gj`/`gk` = `j`/`k`, counts included, in Normal, whole-node Visual and Agenda rows (character Visual in Tree has no `g` prefix). | `vim-keyboard-handler.ts`, tests | Handler tests; E2E | Done |
 | VC8 | T2: whole-node Visual `~`, `D`, `X`, `Y`, `C`, `S`, `R`. | `vim-keyboard-handler.ts`, `src/application/editor-store.ts` (toggle case), tests | Store and handler tests; E2E | Planned |
 
-Next task: VC7.
+Next task: VC8.
 
 Independent review runs over committed tasks in two batches (after VC4 and after VC8); findings are fixed in follow-up commits before final acceptance.
 

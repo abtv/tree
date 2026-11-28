@@ -704,6 +704,22 @@ describe('editor keyboard handler', () => {
     expect(vim.verticalOperator).not.toHaveBeenCalled()
   })
 
+  // @requirement PRODUCT.md §20.2.23
+  it('moves a whole-node Visual range with gj and gk like j and k, keeping the count typed before g', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'node'
+    const { handle, vim } = vimHandler(store, { id: 'node', text: 'node', children: [] }, 'visual-node')
+
+    for (const key of ['g', 'j', '2', 'g', 'k']) handle(keyEvent(input, key))
+
+    expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
+      ['down', 1],
+      ['up', 2],
+    ])
+    expect(vim.commandState.pending).toBeUndefined()
+  })
+
   it('routes whole-node Visual J and K as counted motions and keeps gJ as joining', () => {
     const store = createStore()
     const input = document.createElement('textarea')
@@ -4646,6 +4662,30 @@ describe('editor keyboard handler', () => {
     fixture.press('2', '.')
 
     expect(fixture.node().text).toBe('axxxxx')
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('selects the counted row with {count}gg like {count}G, and the current parent with gg', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
+    const moveBoundary = vi.spyOn(fixture.vim, 'moveBoundary').mockImplementation(() => undefined)
+
+    fixture.press('3', 'g', 'g')
+    fixture.press('g', 'g')
+
+    expect(moveBoundary).toHaveBeenNthCalledWith(1, 'last', expect.any(Number), 3)
+    expect(moveBoundary).toHaveBeenNthCalledWith(2, 'parent', expect.any(Number))
+    expect(fixture.vim.commandState.pending).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it.each(['j', 'k'] as const)('runs g%s as the vertical motion %s', async (key) => {
+    const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })
+    const reveal = vi.spyOn(fixture.vim, 'revealVerticalCaret')
+
+    fixture.press('2', 'g', key)
+
+    expect(reveal).toHaveBeenCalledOnce()
+    expect(fixture.vim.commandState.pending).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §20.2.9

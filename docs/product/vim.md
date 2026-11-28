@@ -75,7 +75,8 @@
 
 Normal mode supports:
 
-* `gg` to focus the current parent when one exists, or the first displayed root node at the root level, and `G` to select the last visible row of the location (or the counted visible row).
+* `gg` to focus the current parent when one exists, or the first displayed root node at the root level, and `G` to select the last visible row of the location (or the counted visible row). As in Vim, `{count}gg` selects the counted visible row like `{count}G`.
+* `gj` and `gk` are the same motions as `j` and `k`, which already move by displayed line, including a count typed before `g`, in Normal mode, whole-node Visual mode and on Agenda rows.
 * `gg`, `G`, `H`, `M`, `L`, `Ctrl+d`, and `Ctrl+u` place the caret on the destination's first non-whitespace text character. An attached image is the destination only when the node has no text; an empty node without an image uses its sole insertion position. These commands clear any saved image return position.
 * `h` and `l` to move by character, continuing across visible Tree nodes (§4.3) or Agenda rows (§23.4) at either end. When the node has an image, it acts as a final character after the text, and an image-only node's sole character is its image. **Vim divergence:** crossing row boundaries keeps navigation continuous.
 * **Vim divergence:** in Tree and Agenda Normal mode, `j` and `k` move down and up by visible text line, like Vim's `gj` and `gk`, so wrapped notes can be traversed without leaving the node. A count takes the same steps as repeating the motion, so `3j` is `j j j`: each visible text line is a step, and the attached image of every node the motion reaches, including an intervening node, is one step in either direction. At a text boundary they continue through the view's visible rows, including an expanded node's children in Tree; downward entry uses the first text line and upward entry the last.
