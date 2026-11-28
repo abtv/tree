@@ -5,7 +5,7 @@ import type { VimCommandState } from './vim-command-state'
 const event = (key: string, shiftKey = false) => ({ key, shiftKey })
 
 describe('Vim special-key aliases', () => {
-  // @requirement PRODUCT.md §20.2.9
+  // @requirement PRODUCT.md §20.2.33
   it.each([
     ['ArrowLeft', false, 'h'],
     ['ArrowRight', false, 'l'],

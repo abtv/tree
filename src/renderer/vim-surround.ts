@@ -1,4 +1,4 @@
-import { firstNonWhitespace, textObjectRange } from './vim-editing'
+import { lineEnd, lineFirstNonBlank, textObjectRange } from './vim-editing'
 
 export interface VimSurroundPair {
   open: string
@@ -70,10 +70,9 @@ export function surroundWrapEdits(start: number, end: number, key: string): VimS
   }
 }
 
-/** The whole-node range used by `yss`, which ignores leading whitespace as Vim's line range does. */
-export function surroundLineRange(text: string): { start: number; end: number } {
-  // Mutation triage: `firstNonWhitespace('')` is `0`, so the empty-text guard is redundant.
-  return { start: text.length === 0 ? 0 : firstNonWhitespace(text), end: text.length }
+/** The range `yss` surrounds: the caret's logical line from its first non-blank character. */
+export function surroundLineRange(text: string, cursor = 0): { start: number; end: number } {
+  return { start: lineFirstNonBlank(text, cursor), end: lineEnd(text, cursor) }
 }
 
 interface SurroundTarget {

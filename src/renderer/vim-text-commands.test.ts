@@ -188,7 +188,7 @@ describe('Vim motion ranges', () => {
   it('covers horizontal motions with counts and clamping', () => {
     expect(textMotion('abc', 1, 'l', 1)).toEqual({ target: 2, start: 1, end: 2 })
     expect(textMotion('abc', 1, 'h', 1)).toEqual({ target: 0, start: 0, end: 1 })
-    expect(textMotion('abc', 1, 'l', 9)).toEqual({ target: 3, start: 1, end: 3 })
+    expect(textMotion('abc', 1, 'l', 9)).toEqual({ target: 2, start: 1, end: 3 })
     expect(textMotion('abc', 2, 'h', 9)).toEqual({ target: 0, start: 0, end: 2 })
   })
 
@@ -259,6 +259,77 @@ describe('Vim repeated find motion', () => {
 
   it('fails a repeated t that has no further match', () => {
     expect(textMotion('a.b', 0, ';t.', 1)).toBeUndefined()
+  })
+})
+
+describe('Vim logical lines in a multiline node', () => {
+  // Lines: "ab cd" [0, 5), "  ef gh" [6, 13), an empty line at 14, "ij" [15, 17).
+  const text = 'ab cd\n  ef gh\n\nij'
+
+  // @requirement PRODUCT.md §20.2.33
+  it.each([
+    ['0 to the line start', 9, '0', 1, 6],
+    ['^ to the first non-blank', 12, '^', 1, 8],
+    ['$ to the line end', 8, '$', 1, 12],
+    ['2$ to the end of the next line', 0, '2$', 1, 12],
+    ['w stops on an empty line', 11, 'w', 1, 14],
+    ['b stops on an empty line', 15, 'b', 1, 14],
+    ['l stops on the last character', 11, 'l', 5, 12],
+    ['h stops at the line start', 7, 'h', 5, 6],
+  ] as const)('moves %s', (_name, cursor, motion, count, target) => {
+    const name = motion === '2$' ? '$' : motion
+    expect(textMotion(text, cursor, name, motion === '2$' ? 2 : count)?.target).toBe(target)
+  })
+
+  it.each([
+    ['2$ on the last line', 15, '$', 2],
+    ['f to a character on another line', 0, 'fe', 1],
+    ['F to a character on another line', 9, 'Fa', 1],
+    ['a repeated T at the line start', 6, ';Tb', 1],
+  ] as const)('fails %s', (_name, cursor, motion, count) => {
+    expect(textMotion(text, cursor, motion, count)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.10
+  // @requirement PRODUCT.md §20.2.11
+  it.each([
+    ['D', 9, { kind: 'delete', motion: '$', count: 1 }, 'ab cd\n  e\n\nij'],
+    ['d2$', 3, { kind: 'delete', motion: '$', count: 2 }, 'ab \n\nij'],
+    ['x at the line end', 12, { kind: 'delete', motion: 'l', count: 1 }, 'ab cd\n  ef g\n\nij'],
+    ['x with a count past the line end', 11, { kind: 'delete', motion: 'l', count: 9 }, 'ab cd\n  ef \n\nij'],
+    ['X at the line start', 6, { kind: 'delete', motion: 'X', count: 1 }, text],
+    ['s with a count past the line end', 11, { kind: 'substitute', count: 9 }, 'ab cd\n  ef \n\nij'],
+    ['cc', 9, { kind: 'change', motion: 'all', count: 1 }, 'ab cd\n\n\nij'],
+    ['2cc', 0, { kind: 'change', motion: 'all', count: 2 }, '\n\nij'],
+    ['dw on the last word of a line', 11, { kind: 'delete', motion: 'w', count: 1 }, 'ab cd\n  ef \n\nij'],
+    ['~ with a count past the line end', 11, { kind: 'case', mode: 'toggle', count: 9 }, 'ab cd\n  ef GH\n\nij'],
+    ['guu', 9, { kind: 'case', mode: 'upper', motion: 'all', count: 1 }, 'ab cd\n  EF GH\n\nij'],
+    ['p on an empty line', 14, { kind: 'paste', after: true, text: 'z' }, 'ab cd\n  ef gh\nz\nij'],
+    ['A text after the line', 8, { kind: 'insert', entry: 'A', insertedText: '!' }, 'ab cd\n  ef gh!\n\nij'],
+    ['I text at the first non-blank', 12, { kind: 'insert', entry: 'I', insertedText: '!' }, 'ab cd\n  !ef gh\n\nij'],
+  ] as const)('edits the caret line for %s', (_name, cursor, change, nextText) => {
+    const result = calculateTextChange(text, cursor, change)
+
+    expect(result?.kind === 'edit' ? result.nextText : text).toBe(nextText)
+  })
+
+  it.each([
+    ['r with a count past the line end', 11, { kind: 'replace', character: 'z', count: 3 }],
+    ['x on an empty line', 14, { kind: 'delete', motion: 'l', count: 1 }],
+  ] as const)('changes nothing for %s', (_name, cursor, change) => {
+    const result = calculateTextChange(text, cursor, change)
+
+    expect(result === undefined || (result.kind === 'edit' && result.nextText === text)).toBe(true)
+  })
+
+  it('never leaves the caret on the line break after x deletes a line’s last character', () => {
+    expect(calculateTextChange(text, 12, { kind: 'delete', motion: 'l', count: 1 })).toMatchObject({ nextCursor: 11 })
+  })
+
+  it('surrounds only the caret line with yss', () => {
+    expect(
+      calculateSurround(text, 9, { kind: 'surround-add', motion: 'line', count: 1, delimiter: ')' })?.nextText,
+    ).toBe('ab cd\n  (ef gh)\n\nij')
   })
 })
 

@@ -2,6 +2,28 @@ import { characterStart, moveCharacterOffset } from '../domain/text-characters'
 
 export type VimMode = 'insert' | 'normal' | 'replace' | 'visual' | 'visual-node'
 
+/** The start of the logical line holding `position`: the offset after the previous line break. */
+export function lineStart(text: string, position: number): number {
+  // `lastIndexOf` reads a negative start as 0, so the first position needs its own case.
+  return position <= 0 ? 0 : text.lastIndexOf('\n', position - 1) + 1
+}
+
+/** The end of the logical line holding `position`: the offset of its line break, or the text length. */
+export function lineEnd(text: string, position: number): number {
+  const newline = text.indexOf('\n', Math.max(0, position))
+  return newline === -1 ? text.length : newline
+}
+
+/**
+ * The Normal caret for `position`: as in Vim, the caret never rests on the line break that ends a
+ * nonempty line, so such a position moves to that line's last character. An empty line keeps its
+ * only position.
+ */
+export function normalLineCursor(text: string, position: number): number {
+  if (text[position] !== '\n' || position === 0 || text[position - 1] === '\n') return position
+  return characterStart(text, position - 1)
+}
+
 export function moveCharacterCursor(
   cursor: number,
   direction: 'left' | 'right',
@@ -46,6 +68,12 @@ export function textObjectRange(
 ): VimTextObjectRange | undefined {
   if (text.length === 0 || count < 1) return undefined
   const position = Math.max(0, Math.min(cursor, text.length - 1))
+  if ((object === 'w' || object === 'W') && text.includes('\n')) {
+    // Word objects stay on the caret's logical line, so `aw` never takes a line break as its space.
+    const start = lineStart(text, position)
+    const range = textObjectRange(text.slice(start, lineEnd(text, start)), position - start, modifier, object, count)
+    return range === undefined ? undefined : { start: start + range.start, end: start + range.end }
+  }
   if (object === 'w' || object === 'W') {
     const classify = (character: string): string =>
       object === 'W' ? (/\s/u.test(character) ? 'space' : 'WORD') : characterClass(character)
@@ -134,11 +162,9 @@ function quoteObjectRange(
   quote: string,
   count: number,
 ): VimTextObjectRange | undefined {
-  // `lastIndexOf` reads a negative start as 0, so the first position needs its own case.
-  const lineStart = position === 0 ? 0 : text.lastIndexOf('\n', position - 1) + 1
-  const newline = text.indexOf('\n', lineStart)
-  const line = text.slice(lineStart, newline === -1 ? text.length : newline)
-  const cursor = position - lineStart
+  const start = lineStart(text, position)
+  const line = text.slice(start, lineEnd(text, start))
+  const cursor = position - start
   let open: number
   let close: number
   if (line[cursor] === quote) {
@@ -165,24 +191,35 @@ function quoteObjectRange(
     else while (open > 0 && isBlank(line[open - 1])) open -= 1
   }
   const inner = modifier === 'i' && count < 2
-  return { start: lineStart + open + (inner ? 1 : 0), end: lineStart + close + (inner ? 0 : 1) }
+  return { start: start + open + (inner ? 1 : 0), end: start + close + (inner ? 0 : 1) }
 }
 
 // Mutation triage: entering the run on whitespace consumes the same run before the whitespace
 // skip, and an inclusive or forced-true bound reads the empty string at the node edge.
+/** Whether `position` is the only position of an empty logical line, which Vim treats as a word. */
+function isEmptyLine(text: string, position: number): boolean {
+  return text[position] === '\n' && (position === 0 || text[position - 1] === '\n')
+}
+
 export function moveWordForward(text: string, cursor: number): number {
   let next = Math.max(0, Math.min(cursor, text.length))
   if (next < text.length && characterClass(text[next] ?? '') !== 'space') {
     const kind = characterClass(text[next] ?? '')
     while (next < text.length && characterClass(text[next] ?? '') === kind) next += 1
   }
-  while (next < text.length && characterClass(text[next] ?? '') === 'space') next += 1
+  while (next < text.length && characterClass(text[next] ?? '') === 'space') {
+    if (next > cursor && isEmptyLine(text, next)) return next
+    next += 1
+  }
   return next
 }
 
 export function moveWordBackward(text: string, cursor: number): number {
   let next = Math.max(cursor - 1, 0)
-  while (next > 0 && characterClass(text[next] ?? '') === 'space') next -= 1
+  while (next > 0 && characterClass(text[next] ?? '') === 'space') {
+    if (isEmptyLine(text, next)) return next
+    next -= 1
+  }
   const kind = characterClass(text[next] ?? '')
   while (next > 0 && characterClass(text[next - 1] ?? '') === kind) next -= 1
   return next
@@ -207,13 +244,19 @@ export function moveWordEnd(text: string, cursor: number): number {
 export function moveWORDForward(text: string, cursor: number): number {
   let next = Math.max(0, Math.min(cursor, text.length))
   while (next < text.length && !/\s/u.test(text[next] ?? '')) next += 1
-  while (next < text.length && /\s/u.test(text[next] ?? '')) next += 1
+  while (next < text.length && /\s/u.test(text[next] ?? '')) {
+    if (next > cursor && isEmptyLine(text, next)) return next
+    next += 1
+  }
   return next
 }
 
 export function moveWORDBackward(text: string, cursor: number): number {
   let next = Math.max(cursor - 1, 0)
-  while (next > 0 && /\s/u.test(text[next] ?? '')) next -= 1
+  while (next > 0 && /\s/u.test(text[next] ?? '')) {
+    if (isEmptyLine(text, next)) return next
+    next -= 1
+  }
   while (next > 0 && !/\s/u.test(text[next - 1] ?? '')) next -= 1
   return next
 }
@@ -240,7 +283,7 @@ export function moveWordEndBackward(text: string, cursor: number): number {
   if (currentKind !== 'space' && characterClass(text[next] ?? '') === currentKind) {
     while (next >= 0 && characterClass(text[next] ?? '') === currentKind) next -= 1
   }
-  while (next > 0 && /\s/u.test(text[next] ?? '')) next -= 1
+  while (next > 0 && /\s/u.test(text[next] ?? '') && !isEmptyLine(text, next)) next -= 1
   return Math.max(0, next)
 }
 
@@ -268,12 +311,15 @@ export function findCharacter(
   direction: 'forward' | 'backward',
   count = 1,
 ): number | undefined {
+  // Finds stay on the caret's logical line, as in Vim.
+  const first = lineStart(text, cursor)
+  const last = lineEnd(text, cursor)
   let position = cursor
   for (let index = 0; index < count; index += 1) {
-    if (direction === 'backward' && position <= 0) return undefined
+    if (direction === 'backward' && position <= first) return undefined
     position =
       direction === 'forward' ? text.indexOf(character, position + 1) : text.lastIndexOf(character, position - 1)
-    if (position < 0) return undefined
+    if (position < first || position >= last) return undefined
   }
   return position
 }
@@ -282,10 +328,25 @@ export function firstNonWhitespace(text: string): number {
   return text.search(/\S/u) === -1 ? 0 : text.search(/\S/u)
 }
 
+/** The first non-blank character of the logical line holding `position`, or its start when blank. */
+export function lineFirstNonBlank(text: string, position: number): number {
+  const start = lineStart(text, position)
+  const offset = text.slice(start, lineEnd(text, start)).search(/[^ \t]/u)
+  return offset === -1 ? start : start + offset
+}
+
+/** The last character of the logical line holding `position`, or its only position when empty. */
+export function lineLastCharacter(text: string, position: number): number {
+  const start = lineStart(text, position)
+  const end = lineEnd(text, start)
+  return end === start ? start : characterStart(text, end - 1)
+}
+
 /** Where `p` (after) or `P` (before) inserts: after puts past the whole character under the cursor. */
 export function vimPastePosition(text: string, cursor: number, after: boolean): number {
   const boundedCursor = Math.max(0, Math.min(cursor, text.length))
-  if (!after || boundedCursor >= text.length) return boundedCursor
+  // On an empty line the only position is its line break, so `p` puts the text on that line.
+  if (!after || boundedCursor >= text.length || text[boundedCursor] === '\n') return boundedCursor
   return moveCharacterOffset(text, boundedCursor, 1)
 }
 

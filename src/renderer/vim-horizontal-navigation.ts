@@ -1,6 +1,7 @@
 import type { TreeNode } from '../domain/document'
 import { characterBoundaries, characterStart } from '../domain/text-characters'
 import { horizontalCaretTransition, type VimCaretState } from './vim-caret-transition'
+import { normalLineCursor } from './vim-editing'
 
 interface CharacterRow {
   text: string
@@ -35,12 +36,22 @@ export function horizontalNavigation<T extends CharacterRow>({
       continue
     }
     const boundaries = characterBoundaries(node.text)
-    const index = Math.max(0, boundaries.indexOf(caret.cursor))
-    const lastIndex = Math.max(0, boundaries.length - (node.attachment === undefined ? 2 : 1))
-    const distance = direction === 'left' ? index : lastIndex - index
+    const last = boundaries.length - (node.attachment === undefined ? 2 : 1)
+    // Caret stops: every character, the image, and an empty line, but not the line break that ends a
+    // nonempty line, which `h` and `l` cross like Vim's `whichwrap+=h,l`.
+    const stops = boundaries.filter(
+      (boundary, index) => index <= Math.max(0, last) && normalLineCursor(node.text, boundary) === boundary,
+    )
+    const index = Math.max(
+      0,
+      stops.findLastIndex((stop) => stop <= caret.cursor),
+    )
+    const distance = direction === 'left' ? index : stops.length - 1 - index
     if (distance > 0) {
       const steps = Math.min(remaining, distance)
-      caret = horizontalCaretTransition(caret, direction, steps, node.text, node.attachment !== undefined)
+      const target = stops[direction === 'left' ? index - steps : index + steps]!
+      const graphemes = Math.abs(boundaries.indexOf(target) - Math.max(0, boundaries.indexOf(caret.cursor)))
+      caret = horizontalCaretTransition(caret, direction, graphemes, node.text, node.attachment !== undefined)
       remaining -= steps
       if (remaining === 0) break
     }
@@ -51,7 +62,7 @@ export function horizontalNavigation<T extends CharacterRow>({
       cursor:
         direction === 'left'
           ? node.attachment === undefined
-            ? characterStart(node.text, node.text.length)
+            ? normalLineCursor(node.text, characterStart(node.text, node.text.length))
             : node.text.length
           : 0,
       imageActive: node.attachment !== undefined && (direction === 'left' || node.text.length === 0),

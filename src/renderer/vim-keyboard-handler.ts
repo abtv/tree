@@ -52,6 +52,7 @@ import {
 import { editCaretTransition } from './vim-caret-transition'
 import { navigateVertically } from './vim-vertical-navigation'
 import { horizontalNavigation } from './vim-horizontal-navigation'
+import { normalLineCursor } from './vim-editing'
 import { agendaAllows } from './agenda-key-policy'
 import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -220,7 +221,11 @@ export function handleVimKey(
       allowAttachment && !visual && node.attachment !== undefined
         ? node.text.length
         : characterStart(node.text, node.text.length)
-    const clamped = moveCharacterOffset(node.text, Math.max(0, Math.min(target, maximum)), 1, 0)
+    // A motion never leaves the caret on the line break of a nonempty line.
+    const clamped = normalLineCursor(
+      node.text,
+      moveCharacterOffset(node.text, Math.max(0, Math.min(target, maximum)), 1, 0),
+    )
     if (visual) {
       const anchor = commandState.visualAnchor ?? cursor
       setVisualRange(commandState, node.id, anchor, clamped, node.text.length > 0)
@@ -312,7 +317,8 @@ export function handleVimKey(
     const applied = applySurround(store, node, input, node.text, surround.start, vim, {
       kind: 'surround-add',
       motion: 'x',
-      count: surround.end - surround.start,
+      // `x` counts whole characters, so the range is measured in characters, not code units.
+      count: characterCount(node.text, surround.start, surround.end),
       delimiter: event.key,
     })
     // A failed Visual surround keeps the selection so the delimiter can be retyped, matching how
@@ -490,8 +496,8 @@ export function handleVimKey(
     if (pending.operator !== 's' && event.key === pending.operator && pending.motionCount === '') {
       clearPending(commandState)
       if (pending.operator === 'u' || pending.operator === 'U' || pending.operator === '~') {
-        // `guu`, `gUU`, and `g~~` act on the whole text of the node; a count does not extend them.
-        applyOperatorMotion(pending.operator, 'all', 1)
+        // `guu`, `gUU`, and `g~~` act on the caret's line and, with a count, the following lines.
+        applyOperatorMotion(pending.operator, 'all', parseCount(pending.count))
       } else if (pending.operator === 'd') {
         const imageCaret = vim.getCaretState(
           node.id,
@@ -532,7 +538,12 @@ export function handleVimKey(
               ),
             )
             .catch((error: unknown) => store.reportError(error))
-      } else applyTextChange(store, node, input, cursor, vim, { kind: 'change', motion: 'all', count: 1 })
+      } else
+        applyTextChange(store, node, input, cursor, vim, {
+          kind: 'change',
+          motion: 'all',
+          count: parseCount(pending.count),
+        })
       return handled()
     }
     // `s` after a case operator is not a surround; it falls through and cancels the command.
@@ -552,7 +563,7 @@ export function handleVimKey(
         clearPending(commandState)
         return handled()
       }
-      const range = surroundLineRange(node.text)
+      const range = surroundLineRange(node.text, cursor)
       commandState.pending = {
         count: '',
         motionCount: '',
@@ -847,7 +858,11 @@ export function handleVimKey(
     if (event.key !== 'y' && selection.start !== selection.end) {
       store.replaceTextRange(node.id, selection.start, selection.end, '')
       vim.imageTextCursor.current = undefined
-      recordRepeatChange(commandState, { kind: 'delete', motion: 'x', count: selection.end - selection.start })
+      recordRepeatChange(commandState, {
+        kind: 'delete',
+        motion: 'x',
+        count: characterCount(node.text, selection.start, selection.end),
+      })
     }
     leaveVisual(
       vim,
@@ -864,7 +879,7 @@ export function handleVimKey(
       vim.beginInsert(node.id, nextText, selection.start, {
         kind: 'change',
         motion: 'x',
-        count: selection.end - selection.start,
+        count: characterCount(node.text, selection.start, selection.end),
       })
       vim.scheduleCaret(input, selection.start)
     }
@@ -919,27 +934,26 @@ export function handleVimKey(
     // Moves the whole current subtree; the character selection stays selected afterwards.
     vim.shiftCurrentNode(node.id, event.key === '>' ? 'in' : 'out', count, selection, cursor)
   } else if (!visual && event.key === 'x') {
-    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'x', count })
+    // `x` is `dl`: it deletes characters up to the end of the caret's line, never its line break.
+    applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'l', count })
   } else if (!visual && event.key === 'X') {
     applyTextChange(store, node, input, cursor, vim, { kind: 'delete', motion: 'X', count })
   } else if (!visual && event.key === 's') {
     applyTextChange(store, node, input, cursor, vim, { kind: 'substitute', count })
   } else if (!visual && (event.key === 'D' || event.key === 'C')) {
+    // `D` and `C` are `d$` and `c$`, so a count reaches the end of a following line.
     applyTextChange(store, node, input, cursor, vim, {
       kind: event.key === 'D' ? 'delete' : 'change',
       motion: '$',
-      count: 1,
+      count,
     })
   } else if (!visual && event.key === 'Y') {
     // `Y` is `y$`: it has the same no-op on an image caret and never replaces the repeatable change.
     if (node.attachment === undefined || cursor !== node.text.length)
-      applyTextChange(store, node, input, cursor, vim, { kind: 'yank', motion: '$', count: 1 })
+      applyTextChange(store, node, input, cursor, vim, { kind: 'yank', motion: '$', count })
   } else if (!visual && event.key === 'S') {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
-    applyTextChange(store, node, input, cursor, vim, { kind: 'change', motion: 'all', count: 1 })
+    // `S` is `cc`: it clears the caret's line and, with a count, the following lines.
+    applyTextChange(store, node, input, cursor, vim, { kind: 'change', motion: 'all', count })
   } else if (!visual && event.key === '~') {
     applyTextChange(store, node, input, cursor, vim, { kind: 'case', mode: 'toggle', count })
   } else if (!visual && (event.key === 'p' || event.key === 'P')) {
@@ -1056,18 +1070,19 @@ function applySurround(
 }
 
 /**
- * The change `.` replays when a count precedes it: the same command with that count. Changes Vim
- * repeats without a count of their own — a Visual put, a whole-text case command such as `gUU` —
- * return undefined and repeat the given number of times instead.
+ * The change `.` replays when a count precedes it: the same command with that count, so `3.` after
+ * `cc` changes three lines. A character Visual put has no count of its own and returns undefined, so
+ * it repeats the given number of times instead.
  */
 function withRepeatCount(change: VimTextChange, count: number): VimTextChange | undefined {
   if (change.kind === 'number') return undefined
   if (change.kind === 'overwrite') return change.count === undefined ? undefined : { ...change, count }
-  if (change.kind === 'case' && change.motion === 'all') return undefined
-  if (change.kind === 'paste' || change.kind === 'insert') return { ...change, count }
-  if ((change.kind === 'delete' || change.kind === 'change' || change.kind === 'yank') && change.motion === 'all')
-    return undefined
   return { ...change, count }
+}
+
+/** The whole characters in `[start, end)`, the count the character motion `x` replays. */
+function characterCount(text: string, start: number, end: number): number {
+  return characterBoundaries(text.slice(start, end)).length - 1
 }
 
 function selectedSiblingForest(
@@ -1156,7 +1171,11 @@ function applyVisualCase(
   vim.imageTextCursor.current = undefined
   // A case change that alters nothing keeps the saved change for `.`, like the operator forms.
   if (edits.length > 0)
-    recordRepeatChange(vim.commandState, { kind: 'case', mode, count: selection.end - selection.start })
+    recordRepeatChange(vim.commandState, {
+      kind: 'case',
+      mode,
+      count: characterCount(node.text, selection.start, selection.end),
+    })
   // Vim leaves the cursor at the start of the operated range for a Visual-mode operator,
   // independent of the selection direction and of any length change from the case transform.
   leaveVisual(vim, node, input, selection.start, recasedLength)

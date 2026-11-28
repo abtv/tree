@@ -435,10 +435,16 @@ describe('Agenda row text keys', () => {
 
     f.press('0')
     f.press('v')
-    f.press('2')
     f.press('$')
 
     expect(f.caret()).toMatchObject({ anchor: 0, focus: 3 })
+
+    // As in Vim, `2$` on the last (here the only) line fails and leaves the selection as it was.
+    f.press('0')
+    f.press('2')
+    f.press('$')
+
+    expect(f.caret()).toMatchObject({ anchor: 0, focus: 0 })
   })
 
   // @requirement PRODUCT.md §23.4

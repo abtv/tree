@@ -624,6 +624,50 @@ test.describe('Vim editing: text editing', () => {
     )
 
     // @requirement PRODUCT.md §20.2.9
+    // @requirement PRODUCT.md §20.2.10
+    test('applies line commands to the caret line of a multiline node', async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text: 'ab cd\nef gh', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await editor.focus()
+      await setCursor(editor, 8)
+
+      await window.keyboard.press('0')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 6)
+
+      await pressShifted(window, '$')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 10)
+
+      await window.keyboard.press('0')
+      await window.keyboard.press('f')
+      await window.keyboard.press('a')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 6)
+
+      await window.keyboard.press('l')
+      await pressShifted(window, 'D')
+
+      await expect(editor).toHaveValue('ab cd\ne')
+
+      await setCursor(editor, 1)
+      await pressShifted(window, 'A')
+      await window.keyboard.type('!')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('ab cd!\ne')
+      await expect(editor).toHaveJSProperty('selectionStart', 5)
+
+      await window.keyboard.press('l')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 7)
+    })
+
+    // @requirement PRODUCT.md §20.2.9
     test('moves with the arrow keys, Home and End and deletes with Delete in Normal mode', async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {

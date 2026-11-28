@@ -4581,9 +4581,10 @@ describe('editor keyboard handler', () => {
 
     fixture.input.setSelectionRange(4, 4)
 
+    // As in Vim, `2Y` (`y2$`) fails on the last line, so a single-line node keeps the register.
     fixture.press('2', 'Y')
 
-    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'ar' })
+    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'bar' })
   })
 
   // @requirement PRODUCT.md §20.2.9
@@ -4645,6 +4646,39 @@ describe('editor keyboard handler', () => {
     fixture.press('2', '.')
 
     expect(fixture.node().text).toBe('axxxxx')
+  })
+
+  // @requirement PRODUCT.md §20.2.9
+  it('crosses a line break inside a node with h and l without resting on it', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'ab\ncd\n\nef', children: [] })
+    fixture.input.setSelectionRange(1, 1)
+
+    fixture.press('l')
+
+    expect(fixture.input.selectionStart).toBe(3)
+
+    fixture.press('l', 'l')
+
+    expect(fixture.input.selectionStart).toBe(6)
+
+    fixture.press('h', 'h')
+
+    expect(fixture.input.selectionStart).toBe(3)
+
+    fixture.press('h')
+
+    expect(fixture.input.selectionStart).toBe(1)
+  })
+
+  // @requirement PRODUCT.md §20.2.4
+  it('keeps the caret on its line when Escape leaves Insert at a line start', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'ab\ncd', children: [] }, 'insert')
+    fixture.input.setSelectionRange(3, 3)
+    fixture.vim.beginInsert('node', 'ab\ncd', 3, { kind: 'insert', entry: 'i' })
+
+    fixture.press('Escape')
+
+    expect(fixture.input.selectionStart).toBe(3)
   })
 
   // @requirement PRODUCT.md §20.2.9

@@ -18,6 +18,7 @@ import {
 import { characterStart } from '../domain/text-characters'
 import { handleVimKey, handleVimNumberKey, isNeutralKeydown } from './vim-keyboard-handler'
 import { aliasVimKeyEvent } from './vim-key-aliases'
+import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { agendaAllows } from './agenda-key-policy'
 import { agendaWeekDirection } from './agenda-week-shortcut'
@@ -411,16 +412,22 @@ export function createEditorKeyDownHandler({
         clearCommandAssembly(vim.commandState)
         vim.setMode('normal')
         let end = cursor
-        let textLength = node.text.length
+        let text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
         if (copies !== undefined && store.insertInTextSession(copies.nodeId, copies.position, copies.text)) {
           // The copies join the typing's undo step; the editor shows them before the caret is drawn.
-          const typed = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-          setEditableText(input, typed.slice(0, copies.position) + copies.text + typed.slice(copies.position))
+          text = text.slice(0, copies.position) + copies.text + text.slice(copies.position)
+          setEditableText(input, text)
           end = copies.position + copies.text.length
-          textLength = typed.length + copies.text.length
         }
+        // As in Vim, Escape steps back one character but never onto the previous line.
+        const retreat = end > 0 && text[end - 1] !== '\n' ? end - 1 : end
         const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
-        const next = editCaretTransition(prior, Math.max(0, end - 1), textLength, node.attachment !== undefined)
+        const next = editCaretTransition(
+          prior,
+          normalLineCursor(text, retreat),
+          text.length,
+          node.attachment !== undefined,
+        )
         vim.applyCaretState(node.id, next)
         store.endTextSession()
         return
