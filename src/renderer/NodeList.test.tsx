@@ -383,6 +383,39 @@ describe('NodeList', () => {
 
     expect(container.querySelectorAll('.node-focus-marker')).toHaveLength(0)
   })
+
+  // @requirement PRODUCT.md §2.8
+  it('draws a horizontal line only for a row whose whole text is ---, showing the text while it is current', () => {
+    const list: TreeNode[] = [
+      { id: 'rule', text: '---', children: [] },
+      { id: 'longer', text: '----', children: [] },
+      { id: 'spaced', text: '--- ', children: [] },
+    ]
+    const element = (focusedNodeId?: string): React.JSX.Element => (
+      <NodeList
+        dragFreeze={stubDragFreeze()}
+        focusedNodeId={focusedNodeId}
+        nodes={list}
+        onEnter={() => undefined}
+        onDrop={() => undefined}
+        renderInput={(node, label) => <span>{`${label}:${node.text}`}</span>}
+      />
+    )
+    const rule = (container: HTMLElement): Element => container.querySelector('[data-node-id="rule"]')!
+
+    const { container, rerender } = render(element())
+
+    expect(rule(container)).toHaveClass('node-row-rule')
+    expect(rule(container)).not.toHaveClass('node-row-rule-active')
+    expect(rule(container).querySelector('.node-rule')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelectorAll('.node-rule')).toHaveLength(1)
+    expect(container.querySelector('[data-node-id="longer"]')).not.toHaveClass('node-row-rule')
+    expect(container.querySelector('[data-node-id="spaced"]')).not.toHaveClass('node-row-rule')
+
+    rerender(element('rule'))
+
+    expect(rule(container)).toHaveClass('node-row-rule-active')
+  })
 })
 
 describe('NodeList inline expansion', () => {

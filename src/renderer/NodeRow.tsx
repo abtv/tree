@@ -5,6 +5,9 @@ import type { TextMatch } from '../domain/text-search'
 import { TouchDragSurface } from './TouchDragSurface'
 import { nodeFlagsLabel } from './node-flags'
 
+/** A node whose whole text is this string is drawn as a horizontal line. */
+const HORIZONTAL_RULE_TEXT = '---'
+
 interface NodeRowProps {
   readOnly?: boolean
   lineNumber?: number | undefined
@@ -61,10 +64,13 @@ export const NodeRow = memo(function NodeRow({
   const attach = useCallback((element: HTMLDivElement | null) => rowRef?.(node.id, element), [node.id, rowRef])
 
   const hasChildren = node.children.length > 0
+  const horizontalRule = node.text === HORIZONTAL_RULE_TEXT && node.attachment === undefined
   const enterClass = `node-enter-control${hasChildren ? ' node-enter-control-has-children' : ''}`
   const className = [
     pinned ? 'node-row node-row-pinned' : 'node-row',
     node.text.length === 0 && node.attachment !== undefined ? 'node-row-image-only' : '',
+    horizontalRule ? 'node-row-rule' : '',
+    horizontalRule && focused === true ? 'node-row-rule-active' : '',
     dragging ? 'node-row-dragging' : '',
     dropBefore ? 'node-row-drop-before' : '',
     dropAfter ? 'node-row-drop-after' : '',
@@ -103,6 +109,12 @@ export const NodeRow = memo(function NodeRow({
       style={style}
     >
       {readOnly ? null : <TouchDragSurface />}
+      {horizontalRule ? (
+        <span aria-hidden="true" className="node-rule">
+          <span className="node-rule-text">{node.text}</span>
+          <span className="node-rule-tail" />
+        </span>
+      ) : null}
       {lineNumber === undefined ? null : (
         <span aria-hidden="true" className="line-number">
           {lineNumber}

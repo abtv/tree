@@ -15,7 +15,7 @@ Each section number is listed once, with the file that holds its heading.
 | Sections | File |
 | --- | --- |
 | 1, 1.1, 1.2, 1.3 | [overview.md](product/overview.md) |
-| 2, 2.1, 2.1.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3, 18, 19 | [tree-model.md](product/tree-model.md) |
+| 2, 2.1, 2.1.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 3, 18, 19 | [tree-model.md](product/tree-model.md) |
 | 4, 4.1, 4.2, 4.3, 5, 5.1, 6, 6.1, 7, 7.1, 8, 8.1, 8.2, 8.3, 10, 11 | [editing.md](product/editing.md) |
 | 12, 13, 13.1, 13.2, 14 | [clipboard-and-paste.md](product/clipboard-and-paste.md) |
 | 15, 15.1, 17, 17.1 | [images.md](product/images.md) |

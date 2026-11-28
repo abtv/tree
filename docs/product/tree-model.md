@@ -249,6 +249,15 @@ A marked node's circular marker is drawn in a calm teal in Tree and Agenda: `#4a
 
 The mark is document content and follows the star's rules (§2.6): a toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle. Undo/Redo uses the changed node's beginning as its change site (§10). Marks survive restart, content edits and moves. Subtree copies retain each copied node's mark. Newly created nodes start without a mark; splitting retains it on the original identity and joining retains the surviving identity's mark. Older documents load without marks. Text-only clipboard copies contain no mark metadata.
 
+### 2.8 Horizontal Line Nodes
+
+A Tree row whose whole text is exactly `---` and that has no attached image is drawn as a horizontal line. The line has the color and thickness of the Agenda day separator (§23) and sits at the height of that separator within the first text line. It starts at the text column of the row, right of the circular marker, so the marker and its ring stay untouched, and it reaches the right edge of the row.
+
+* While the node is not the current node, only the line is shown; the `---` text is hidden.
+* While the node is the current node, its `---` text is shown and the line continues 3px to the right of that text.
+
+Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading and Agenda rows show `---` as ordinary text.
+
 ## 3. Initial State
 
 On first launch, when no document exists:

@@ -618,6 +618,37 @@ body:not(.node-drag-active) .location-link:hover {
   border-top: 1px solid var(--color-location-border);
   pointer-events: none;
 }
+/* A node whose whole text is `---` draws a line like the Agenda day separator (docs/PRODUCT.md §2.8).
+   While the node is current, the line continues right of the visible `---` text. */
+.node-rule {
+  --rule-line: linear-gradient(var(--color-location-border), var(--color-location-border)) 0 10px / 100% 1px no-repeat;
+  position: absolute;
+  top: 0;
+  right: -28px;
+  /* Start at the text column (18px + 6px input padding), so the line aligns with sibling text. */
+  left: 24px;
+  display: flex;
+  height: 20px;
+  pointer-events: none;
+}
+.node-rule-text {
+  flex: none;
+  padding-right: 3px;
+  color: transparent;
+  font-size: 15px;
+  line-height: 20px;
+  white-space: pre;
+}
+.node-rule-tail {
+  flex: 1;
+  background: var(--rule-line);
+}
+.node-row-rule:not(.node-row-rule-active) .node-rule-text {
+  background: var(--rule-line);
+}
+.node-row-rule:not(.node-row-rule-active) :is(.node-input, .node-text) {
+  color: transparent;
+}
 /* Retain the painted window while native scrolling waits for its range update. The inner offset
    and rows change together; the compositor never scrolls the old window into an empty spacer. */
 .agenda-list-windowed {
