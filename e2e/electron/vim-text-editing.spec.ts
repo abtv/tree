@@ -793,6 +793,27 @@ test.describe('Vim editing: text editing', () => {
       await window.keyboard.press('.')
 
       await expect(editor).toHaveValue('QQdef')
+
+      await window.keyboard.press('0')
+      await window.keyboard.press('2')
+      await window.keyboard.press('i')
+      await window.keyboard.type('xy')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('xyxyQQdef')
+      await expect(editor).toHaveJSProperty('selectionStart', 3)
+
+      await window.keyboard.press('u')
+
+      await expect(editor).toHaveValue('QQdef')
+
+      await window.keyboard.press('0')
+      await window.keyboard.press('2')
+      await pressShifted(window, 'R')
+      await window.keyboard.type('ab')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('ababf')
     })
 
     test(

@@ -5,6 +5,7 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import { beginStructuralOpen, clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
 import { beginInsertSession, beginReplaceSession, createVimEditSessionState } from './vim-edit-session'
 import {
+  countedInsertCopies,
   finishInsertSession,
   finishPendingEditSessions,
   finishReplaceSession,
@@ -118,7 +119,58 @@ describe('structural and plain Insert completion', () => {
   )
 })
 
+describe('counted Insert copies', () => {
+  // @requirement PRODUCT.md §20.2.10
+  it.each([false, true])('adds the typed text count - 1 more times at the caret (rich: %s)', (rich) => {
+    const session = createVimEditSessionState()
+    beginInsertSession(session, {
+      nodeId: 'node',
+      baseline: 'ab',
+      position: 1,
+      change: { kind: 'insert', entry: 'i', count: 3 },
+    })
+    const element = input('axyb', rich)
+    if (element instanceof HTMLTextAreaElement) element.setSelectionRange(3, 3)
+
+    const copies = countedInsertCopies(session, element)
+
+    expect(copies?.nodeId).toBe('node')
+    expect(copies?.text).toBe('xyxy')
+    if (!rich) expect(copies?.position).toBe(3)
+  })
+
+  it.each([
+    ['no session', undefined, 'abc'],
+    ['a change session', { kind: 'change', motion: 'w', count: 3 } as const, 'abc'],
+    ['an uncounted Insert', { kind: 'insert', entry: 'i' } as const, 'abc'],
+    ['a counted Insert that inserted nothing', { kind: 'insert', entry: 'i', count: 2 } as const, 'ab'],
+  ])('adds nothing for %s', (_name, change, text) => {
+    const session = createVimEditSessionState()
+    if (change !== undefined) beginInsertSession(session, { nodeId: 'node', baseline: 'ab', position: 1, change })
+
+    expect(countedInsertCopies(session, input(text))).toBeUndefined()
+  })
+})
+
 describe('Replace completion', () => {
+  // @requirement PRODUCT.md §20.2.4
+  it('commits a counted Replace repeated only when Escape applies the count', async () => {
+    const f = await fixture()
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0, count: 2 })
+    f.session.replace!.typed = 'XY'
+
+    expect(finishReplaceSession(f.deps, undefined, true, false, true)).toBe(true)
+    expect(f.node().text).toBe('XYXYo')
+    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 2 })
+
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'XYXYo', position: 0, count: 2 })
+    f.session.replace!.typed = 'ab'
+
+    expect(finishReplaceSession(f.deps, undefined, false)).toBe(true)
+    expect(f.node().text).toBe('abXYo')
+    expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'ab', replaced: 2 })
+  })
+
   it.each([false, true])('consumes absent or empty work without committing (empty: %s)', async (empty) => {
     const f = await fixture()
     if (empty) beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 1 })

@@ -12,6 +12,7 @@ import {
   nodeTextLength,
   readEditableContent,
   selectAll,
+  setEditableText,
   setSelectionRange,
 } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
@@ -316,7 +317,7 @@ export function createEditorKeyDownHandler({
     if (vim !== undefined && vim.mode === 'replace' && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault()
       if (event.key === 'Escape') {
-        const committed = vim.finishReplace(event.currentTarget, true)
+        const committed = vim.finishReplace(event.currentTarget, true, false, true)
         vim.setMode('normal')
         if (!committed) {
           const prior = vim.getCaretState(node.id, cursor, node.attachment !== undefined && cursor === node.text.length)
@@ -398,19 +399,25 @@ export function createEditorKeyDownHandler({
     if (vim !== undefined && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (vim.mode === 'insert' && event.key === 'Escape') {
         event.preventDefault()
+        const input = event.currentTarget
+        // A counted `3i` adds the remaining copies of its typed text, read before the session ends.
+        const copies = vim.countedInsertCopies(input)
         // Escape is the one completion that records the plain session's diff for `.`; every other
         // finish path below consumes it without recording (PRODUCT §20.2.19).
-        vim.finishInsert(event.currentTarget, true)
+        vim.finishInsert(input, true)
         clearCommandAssembly(vim.commandState)
         vim.setMode('normal')
-        const input = event.currentTarget
+        let end = cursor
+        let textLength = node.text.length
+        if (copies !== undefined && store.insertInTextSession(copies.nodeId, copies.position, copies.text)) {
+          // The copies join the typing's undo step; the editor shows them before the caret is drawn.
+          const typed = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+          setEditableText(input, typed.slice(0, copies.position) + copies.text + typed.slice(copies.position))
+          end = copies.position + copies.text.length
+          textLength = typed.length + copies.text.length
+        }
         const prior = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
-        const next = editCaretTransition(
-          prior,
-          Math.max(0, cursor - 1),
-          node.text.length,
-          node.attachment !== undefined,
-        )
+        const next = editCaretTransition(prior, Math.max(0, end - 1), textLength, node.attachment !== undefined)
         vim.applyCaretState(node.id, next)
         store.endTextSession()
         return

@@ -205,7 +205,7 @@ describe('session and command ports', () => {
     expect(element.selectionStart).toBe(2)
     expect(element.selectionEnd).toBe(2)
     expect(f.vim.finishReplace(element, true, true)).toBe(true)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, true, true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, true, true, undefined)
   })
 
   it.each([false, true])(

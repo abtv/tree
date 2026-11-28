@@ -563,7 +563,7 @@ export function useNodeInputBindings({
   )
 
   const finishVimReplace = useCallback(
-    (input?: HTMLElement, retreatCursor = false, preserveDomSelection = false): boolean => {
+    (input?: HTMLElement, retreatCursor = false, preserveDomSelection = false, applyCount = false): boolean => {
       return sessionFinish.finishReplaceSession(
         {
           store,
@@ -575,6 +575,7 @@ export function useNodeInputBindings({
         input,
         retreatCursor,
         preserveDomSelection,
+        applyCount,
       )
     },
     [store, applyCaretState, vimSession, vimCommandState],

@@ -119,6 +119,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     editText: vi.fn(),
     editContent: vi.fn(),
     replaceTextRange: vi.fn(),
+    insertInTextSession: vi.fn(() => true),
     replaceTextRanges: vi.fn(),
     deleteLink: vi.fn(() => false),
     copy: vi.fn(async () => false),

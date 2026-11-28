@@ -22,6 +22,8 @@ it('keeps context and ownership mutations outside the consumer interfaces', () =
 
 // These omissions describe the current generator's scope, not claimed property coverage.
 const exclusions: Record<string, string> = {
+  insertInTextSession:
+    'A text insertion through the same editContent path as typing; editor-store.test.ts covers its shared undo step.',
   initialSearchResults: 'Read-only marked/starred projection has focused ordering and exclusion tests.',
   starTarget: 'Read-only active node guard covered by star command tests.',
   reindexAllImages: 'Hidden recognition has focused deduplication, scale, failure and history coverage.',

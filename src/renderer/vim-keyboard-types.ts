@@ -26,6 +26,8 @@ export type VimTextChange =
   | {
       kind: 'insert'
       entry: 'i' | 'a' | 'I' | 'A'
+      /** A counted `3i` inserts the typed text that many times. */
+      count?: number
       insertedText?: string
       insertOffset?: number
       deleteCount?: number
@@ -33,12 +35,17 @@ export type VimTextChange =
   | {
       kind: 'paste'
       after: boolean
+      /** The register text, inserted `count` times. */
       text: string
+      count?: number
       /** Set for `gp` and `gP`: the caret goes to the character after the inserted text. */
       past?: boolean
     }
-  /** `replaced` counts whole characters (grapheme clusters), not UTF-16 code units. */
-  | { kind: 'overwrite'; text: string; replaced: number }
+  /**
+   * `replaced` counts whole characters (grapheme clusters), not UTF-16 code units. A counted
+   * Replace (`3R`) records its typed text once with `count`; both `text` and `replaced` repeat.
+   */
+  | { kind: 'overwrite'; text: string; replaced: number; count?: number }
   | {
       kind: 'case'
       mode: 'toggle' | 'lower' | 'upper'
@@ -173,15 +180,27 @@ export interface VimKeyboardState {
    * previous repeatable change (PRODUCT §20.2.19). Structural sessions follow the same rule.
    */
   finishInsert: (input: HTMLElement, completed?: boolean) => void
-  beginReplace: (nodeId: string, input: HTMLElement, baseline: string, position: number) => void
+  /**
+   * The copies Escape adds to a counted `i`, `a`, `I`, or `A` session: its typed text the remaining
+   * number of times, at the caret. Undefined when the session has no count or inserted nothing.
+   */
+  countedInsertCopies: (input: HTMLElement) => { nodeId: string; position: number; text: string } | undefined
+  /** `count` is the count of a counted `R`, whose typed text Escape repeats. */
+  beginReplace: (nodeId: string, input: HTMLElement, baseline: string, position: number, count?: number) => void
   handleReplaceKey: (input: HTMLElement, key: string) => boolean
   /**
    * Commit and consume a pending Replace session. `retreatCursor` mirrors the Escape/undo retreat;
    * `preserveDomSelection` commits only to the store and leaves the DOM text, selection, and caret
    * untouched, because a text-editing command that interrupts the session (paste/cut) must act on
-   * what the user still sees selected.
+   * what the user still sees selected. `applyCount` is set only by Escape, which completes a
+   * counted `R` with its repetitions.
    */
-  finishReplace: (input?: HTMLElement, retreatCursor?: boolean, preserveDomSelection?: boolean) => boolean
+  finishReplace: (
+    input?: HTMLElement,
+    retreatCursor?: boolean,
+    preserveDomSelection?: boolean,
+    applyCount?: boolean,
+  ) => boolean
   imageTextCursor: { current: number | undefined }
   getCaretState: (nodeId: string, cursor: number, imageActive: boolean) => VimCaretState
   /** Publish the complete Normal intent and project it through the hook's registered input. */

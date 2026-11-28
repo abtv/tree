@@ -283,18 +283,19 @@ export function calculateTextChange(
   } else if (change.kind === 'insert') {
     start = insertPosition(text, cursor, change.entry)
     end = start
-    inserted = change.insertedText ?? ''
+    inserted = (change.insertedText ?? '').repeat(change.count ?? 1)
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'paste') {
     start = vimPastePosition(text, cursor, change.after)
     end = start
-    inserted = change.text
+    inserted = change.text.repeat(change.count ?? 1)
     // `gp` and `gP` leave the caret on the character after the text; the Normal caret clamps it.
     nextCursor = start + inserted.length - (change.past === true ? 0 : 1)
   } else if (change.kind === 'overwrite') {
     // `replaced` counts whole characters, so a repeat never splits an emoji it overwrites.
-    end = change.replaced > 0 ? moveCharacterOffset(text, cursor, 1, change.replaced) : cursor
-    inserted = change.text
+    const replaced = change.replaced * (change.count ?? 1)
+    end = replaced > 0 ? moveCharacterOffset(text, cursor, 1, replaced) : cursor
+    inserted = change.text.repeat(change.count ?? 1)
     nextCursor = cursor + (inserted === '' ? 0 : characterStart(inserted, inserted.length - 1))
     // Mutation triage: `case` is the last arm of an exhaustive union, so only `case` reaches it.
   } else if (change.kind === 'case') {
@@ -326,10 +327,10 @@ export function calculateTextChange(
       inserted +
       baseline.slice(Math.min(baseline.length, position + (change.deleteCount ?? 0)))
     const edit = textDifference(text, finalText)
+    nextCursor = Math.max(0, position + inserted.length - 1)
     start = edit.start
     end = edit.end
     inserted = edit.inserted
-    nextCursor = Math.max(0, position + (change.insertedText ?? '').length - 1)
   }
   return {
     kind: 'edit',

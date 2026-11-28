@@ -5,7 +5,7 @@ import {
   takeReplaceClick,
   type VimEditSessionState,
 } from './vim-edit-session'
-import { startVimReplace } from './vim-session-finish'
+import { countedInsertCopies, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
@@ -90,9 +90,15 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       beginInsertSession(session, { nodeId, baseline, position, change })
     },
     finishInsert: finishVimInsert,
-    beginReplace: (nodeId, _input, baseline, position) => {
-      startVimReplace(store, session, { nodeId, baseline, position })
+    beginReplace: (nodeId, _input, baseline, position, count) => {
+      startVimReplace(store, session, {
+        nodeId,
+        baseline,
+        position,
+        ...(count !== undefined && count > 1 ? { count } : {}),
+      })
     },
+    countedInsertCopies: (input) => countedInsertCopies(session, input),
     handleReplaceKey: (input, key) => {
       // A key can arrive before the row-click release timer. Start from the now-focused editor
       // synchronously so the first typed character is never lost while waiting for that timer.
@@ -113,8 +119,8 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       setCaret(input, result.cursor)
       return true
     },
-    finishReplace: (input, retreatCursor, preserveDomSelection) => {
-      return finishVimReplace(input, retreatCursor, preserveDomSelection)
+    finishReplace: (input, retreatCursor, preserveDomSelection, applyCount) => {
+      return finishVimReplace(input, retreatCursor, preserveDomSelection, applyCount)
     },
     imageTextCursor: {
       get current() {

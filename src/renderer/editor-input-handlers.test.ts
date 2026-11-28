@@ -4609,6 +4609,37 @@ describe('editor keyboard handler', () => {
     expect(fixture.vim.mode).toBe('normal')
   })
 
+  // @requirement PRODUCT.md §20.2.19
+  it.each([
+    ['3x then 2. deletes two characters, and . keeps the new count', 'abcdefgh', ['3', 'x', '2', '.', '.'], 'h'],
+    ['2dw then 3. deletes three words', 'a b c d e f g', ['2', 'd', 'w', '3', '.'], 'f g'],
+    ['2~ then 3. toggles three characters', 'abcdef', ['2', '~', '3', '.'], 'ABCDEf'],
+    ['3. after an uncounted x deletes three characters', 'abcdef', ['x', '3', '.'], 'ef'],
+  ] as const)('%s', async (_name, text, keys, expected) => {
+    const fixture = await textFixture({ id: 'node', text, children: [] })
+    fixture.input.setSelectionRange(0, 0)
+
+    fixture.press(...keys)
+
+    expect(fixture.node().text).toBe(expected)
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('replaces the count of a counted text put with the count before dot', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'a', children: [] })
+    fixture.vim.register.current = { kind: 'text', value: 'x' }
+    fixture.input.setSelectionRange(0, 0)
+
+    fixture.press('3', 'p')
+
+    expect(fixture.node().text).toBe('axxx')
+
+    fixture.input.setSelectionRange(0, 0)
+    fixture.press('2', '.')
+
+    expect(fixture.node().text).toBe('axxxxx')
+  })
+
   // @requirement PRODUCT.md §20.2.20
   it('extends and deletes a character Visual selection with the arrow keys and Delete', async () => {
     const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })

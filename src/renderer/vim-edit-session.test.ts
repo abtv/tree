@@ -7,6 +7,7 @@ import {
   beginInsertSession,
   beginReplaceSession,
   beginReplaceClick,
+  countedReplaceSession,
   createVimEditSessionState,
   diffTypedText,
   insertRepeatChange,
@@ -121,6 +122,27 @@ describe('diffTypedText', () => {
 
   it('handles typing that ends empty as a pure deletion', () => {
     expect(diffTypedText('abc', '', 0)).toEqual({ insertedText: '', insertOffset: 0, deleteCount: 3 })
+  })
+})
+
+describe('countedReplaceSession', () => {
+  const session = { nodeId: 'node', baseline: 'abcdef', position: 0, typed: 'xy' }
+
+  // @requirement PRODUCT.md §20.2.10
+  it('repeats the typed text and its key lengths for a counted R', () => {
+    expect(countedReplaceSession({ ...session, count: 3 })).toMatchObject({ typed: 'xyxyxy' })
+    expect(countedReplaceSession({ ...session, count: 2, typedKeyLengths: [1, 2] })).toMatchObject({
+      typed: 'xyxy',
+      typedKeyLengths: [1, 2, 1, 2],
+    })
+  })
+
+  it.each([
+    ['no count', session],
+    ['a count of one', { ...session, count: 1 }],
+    ['nothing typed', { ...session, typed: '', count: 3 }],
+  ])('keeps the session for %s', (_name, input) => {
+    expect(countedReplaceSession(input)).toBe(input)
   })
 })
 

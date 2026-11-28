@@ -409,7 +409,8 @@ export function handleVimKey(
       applyTextChange(store, node, input, cursor, vim, {
         kind: 'paste',
         after: key === 'p',
-        text: register.value.repeat(count),
+        text: register.value,
+        ...(count > 1 ? { count } : {}),
         ...(past ? { past } : {}),
       })
     }
@@ -672,20 +673,17 @@ export function handleVimKey(
     const range = textMotion(node.text, motionCursor, event.key, count)
     if (range !== undefined) move(range.target)
   } else if (!visual && (event.key === 'i' || event.key === 'a' || event.key === 'I' || event.key === 'A')) {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
+    // A count repeats the typed text when Escape completes the session (`3ia<Esc>` inserts `aaa`).
     const entry = event.key
-    vim.beginInsert(node.id, node.text, insertPosition(node.text, cursor, entry), { kind: 'insert', entry })
+    vim.beginInsert(node.id, node.text, insertPosition(node.text, cursor, entry), {
+      kind: 'insert',
+      entry,
+      ...(count > 1 ? { count } : {}),
+    })
     vim.setMode('insert')
     setCaret(input, insertPosition(node.text, cursor, entry))
   } else if (!visual && event.key === 'R') {
-    if (pending.count !== '') {
-      clearPending(commandState)
-      return handled()
-    }
-    vim.beginReplace(node.id, input, node.text, cursor)
+    vim.beginReplace(node.id, input, node.text, cursor, count)
     vim.setMode('replace')
     setCaret(input, cursor)
   } else if (!visual && (event.key === 'o' || event.key === 'O')) {
@@ -973,6 +971,14 @@ export function handleVimKey(
         }
         return handled()
       }
+      // As in Vim, a count before `.` replaces the count of a counted text change instead of
+      // repeating the change (`3x` then `2.` deletes two characters), and later dots keep it.
+      const recounted = pending.count === '' ? undefined : withRepeatCount(last as VimTextChange, count)
+      if (recounted !== undefined) {
+        if (applyTextChange(store, node, input, cursor, vim, recounted, true) !== undefined)
+          recordRepeatChange(commandState, recounted)
+        return handled()
+      }
       // A completed Insert-session change (insert/change/substitute) replays at the current caret in
       // whatever node is current, including another one (PRODUCT §20.2.19). Whether the session was
       // recorded at all is decided when it finishes, so no origin-node guard belongs here.
@@ -1047,6 +1053,21 @@ function applySurround(
   )
   recordRepeatChange(vim.commandState, change)
   return { text: result.nextText, cursor: result.cursor }
+}
+
+/**
+ * The change `.` replays when a count precedes it: the same command with that count. Changes Vim
+ * repeats without a count of their own — a Visual put, a whole-text case command such as `gUU` —
+ * return undefined and repeat the given number of times instead.
+ */
+function withRepeatCount(change: VimTextChange, count: number): VimTextChange | undefined {
+  if (change.kind === 'number') return undefined
+  if (change.kind === 'overwrite') return change.count === undefined ? undefined : { ...change, count }
+  if (change.kind === 'case' && change.motion === 'all') return undefined
+  if (change.kind === 'paste' || change.kind === 'insert') return { ...change, count }
+  if ((change.kind === 'delete' || change.kind === 'change' || change.kind === 'yank') && change.motion === 'all')
+    return undefined
+  return { ...change, count }
 }
 
 function selectedSiblingForest(

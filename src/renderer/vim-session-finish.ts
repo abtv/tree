@@ -15,6 +15,8 @@ import {
   beginReplaceClick,
   beginReplaceSession,
   continueReplaceClickAfterBlur,
+  countedReplaceSession,
+  diffTypedText,
   insertRepeatChange,
   resolveReplaceCommit,
   takeInsertSession,
@@ -244,6 +246,25 @@ export function finishStructuralInsertSession(deps: { commandState: VimCommandSt
   recordRepeatChange(commandState, structuralRepeatChange(session, text))
 }
 
+/**
+ * The copies a counted `i`, `a`, `I`, or `A` session (`3ia<Esc>`) adds when Escape completes it: its
+ * typed text the remaining number of times, inserted at the caret. Read before the session finishes,
+ * so `.` records the typed text once with its count.
+ */
+export function countedInsertCopies(
+  session: VimEditSessionState,
+  input: HTMLElement,
+): { nodeId: string; position: number; text: string } | undefined {
+  const pending = session.insert
+  if (pending === undefined || pending.change.kind !== 'insert') return undefined
+  const count = pending.change.count ?? 1
+  if (count <= 1) return undefined
+  const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+  const { insertedText } = diffTypedText(pending.baseline, text, pending.position)
+  if (insertedText === '') return undefined
+  return { nodeId: pending.nodeId, position: getCaret(input), text: insertedText.repeat(count - 1) }
+}
+
 export function startVimReplace(
   store: EditorStore,
   session: VimEditSessionState,
@@ -264,18 +285,24 @@ export function finishReplaceSession(
   input?: HTMLElement,
   retreatCursor = false,
   preserveDomSelection = false,
+  applyCount = false,
 ): boolean {
   const { store, session: sessionState, commandState, readAuthority, applyCaretState } = deps
-  const session = takeReplaceSession(sessionState)
-  if (session === undefined) return false
-  const commit = resolveReplaceCommit(session)
-  if (commit === undefined) return false
+  const typedSession = takeReplaceSession(sessionState)
+  if (typedSession === undefined) return false
+  const once = resolveReplaceCommit(typedSession)
+  if (once === undefined) return false
+  // Only Escape completes a counted `R` with its repetitions, as in Vim.
+  const session = applyCount ? countedReplaceSession(typedSession) : typedSession
+  const commit = resolveReplaceCommit(session)!
   const { finalText, replacedStart, replacedEnd, rawCursor } = commit
   store.replaceTextRange(session.nodeId, replacedStart, replacedEnd, session.typed)
+  const count = session === typedSession ? 1 : (typedSession.count ?? 1)
   recordRepeatChange(commandState, {
     kind: 'overwrite',
-    text: session.typed,
-    replaced: characterBoundaries(session.baseline.slice(replacedStart, replacedEnd)).length - 1,
+    text: typedSession.typed,
+    replaced: characterBoundaries(typedSession.baseline.slice(once.replacedStart, once.replacedEnd)).length - 1,
+    ...(count > 1 ? { count } : {}),
   })
   const state = store.getSnapshot()
   const hasAttachment =

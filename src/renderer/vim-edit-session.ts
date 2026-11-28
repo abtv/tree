@@ -73,6 +73,21 @@ export interface VimReplaceSession {
   typedKeyLengths?: number[]
   /** A pointer-selected word is replaced by the first character, before overwrite continues. */
   selectionEnd?: number
+  /** The count of a counted `R`: Escape repeats the typed text that many times. */
+  count?: number
+}
+
+/** The session a counted `R` commits at Escape: its typed text repeated `count` times. */
+export function countedReplaceSession(session: VimReplaceSession): VimReplaceSession {
+  const count = session.count ?? 1
+  if (count <= 1 || session.typed === '') return session
+  return {
+    ...session,
+    typed: session.typed.repeat(count),
+    ...(session.typedKeyLengths === undefined
+      ? {}
+      : { typedKeyLengths: Array.from({ length: count }, () => session.typedKeyLengths!).flat() }),
+  }
 }
 
 function replaceLength(

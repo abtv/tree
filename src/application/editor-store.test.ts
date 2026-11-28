@@ -5894,6 +5894,23 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'aXcd' }] } })
   })
 
+  // @requirement PRODUCT.md §20.2.10
+  it('inserts into the ongoing typing session so one undo removes the typing and the insertion', async () => {
+    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
+
+    await store.initialize()
+    store.editText('root', 'ab')
+    store.endTextSession()
+    store.editText('root', 'axb')
+
+    expect(store.insertInTextSession('root', 2, 'xx')).toBe(true)
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'axxxb' }] } })
+
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'ab' }] } })
+  })
+
   // @requirement PRODUCT.md §10
   it('keeps an unchanged disjoint replacement inside the ongoing typing session', async () => {
     const store = new EditorStore(createServices(), ids('root'), new FakeClock())

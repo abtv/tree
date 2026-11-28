@@ -858,6 +858,20 @@ export class EditorStore {
     return true
   }
 
+  /**
+   * Insert text at `position` as part of the node's active typing session, so it shares that
+   * session's undo step (Vim's counted Insert repeats the typed text this way). Without an active
+   * session for the node it starts one, like ordinary typing.
+   */
+  public insertInTextSession(nodeId: NodeId, position: number, text: string): boolean {
+    const state = this.runtime.ready()
+    if (this.isPersistenceLocked()) return false
+    const node = requireNode(state.document, nodeId).node
+    const replacement = replaceLinkedText(node.text, node.links ?? [], position, position, text)
+    this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
+    return true
+  }
+
   /** Apply disjoint edits to one node's text as a single undoable change. */
   public replaceTextRanges(nodeId: NodeId, edits: readonly LinkedTextEdit[]): void {
     const state = this.runtime.ready()

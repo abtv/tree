@@ -2999,6 +2999,65 @@ describe('useNodeInputBindings', () => {
     expect(f.node('b').text).toBe('Xb')
   })
 
+  // @requirement PRODUCT.md §20.2.10
+  it('repeats the typed text of a counted Insert at Escape in one undo step', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'ab')] } })
+    f.input().setSelectionRange(1, 1)
+
+    f.press('3')
+    f.press('i')
+    f.type('axyb')
+    f.input().setSelectionRange(3, 3)
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe('axyxyxyb')
+    expect(getCaret(f.input())).toBe(6)
+    expect(f.result.current.vimMode).toBe('normal')
+
+    act(() => f.store.undo())
+
+    expect(f.node('a').text).toBe('ab')
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('replays a counted Insert with its count, and with the count given to dot', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'a'), node('b', 'b')] } })
+    f.input().setSelectionRange(0, 0)
+
+    f.press('2')
+    f.press('A')
+    f.type('a-')
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe('a--')
+
+    f.input('b').setSelectionRange(0, 0)
+    act(() => f.store.selectNode('b', 0))
+    f.press('.')
+
+    expect(f.node('b').text).toBe('b--')
+
+    f.press('3')
+    f.press('.')
+
+    expect(f.node('b').text).toBe('b-----')
+  })
+
+  // @requirement PRODUCT.md §20.2.4
+  it('repeats the typed text of a counted Replace at Escape', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'abcdefg')] } })
+    f.input().setSelectionRange(0, 0)
+
+    f.press('2')
+    f.press('R')
+    f.press('x')
+    f.press('y')
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe('xyxyefg')
+    expect(getCaret(f.input())).toBe(3)
+  })
+
   it('replays a completed change in another node', async () => {
     const f = await fixture({ document: { roots: [node('a', 'one two'), node('b', 'three four')] } })
     f.input().setSelectionRange(0, 0)
