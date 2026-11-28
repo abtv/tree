@@ -1,5 +1,6 @@
 import { changeVimNumber } from '../domain/vim-number'
 import {
+  currentWORDEnd,
   currentWordEnd,
   findCharacter,
   firstNonWhitespace,
@@ -104,6 +105,8 @@ export function textMotion(
     motion === 'E' ||
     motion === 'ge'
   ) {
+    // `cw` and `cW` on a nonblank change through the word end, like `ce` and `cE` (Vim's special case).
+    const changeToEnd = changeWord && (motion === 'w' || motion === 'W') && /\S/u.test(text[cursor] ?? '')
     for (let index = 0; index < count; index += 1) {
       const before = target
       if (motion === 'b') target = moveWordBackward(text, target)
@@ -111,17 +114,19 @@ export function textMotion(
       else if (motion === 'e') target = moveWordEnd(text, target)
       else if (motion === 'E') target = moveWORDEnd(text, target)
       else if (motion === 'ge') target = moveWordEndBackward(text, target)
+      else if (changeToEnd && index === count - 1)
+        target = motion === 'w' ? currentWordEnd(text, target) : currentWORDEnd(text, target)
       else if (motion === 'W') target = moveWORDForward(text, target)
-      // Mutation triage: only `w` reaches this arm, so forcing `motion === 'w'` true is equivalent.
-      else if (motion === 'w' && changeWord && /\S/u.test(text[cursor] ?? '') && index === count - 1)
-        target = currentWordEnd(text, target)
       else target = moveWordForward(text, target)
       if (target === before) break
     }
+    // `ge` cannot move from the first character, so its operator fails there as in Vim.
+    if (motion === 'ge' && target === cursor) return undefined
     start = Math.min(cursor, target)
     end = Math.max(cursor, target)
-    if (motion === 'e' || motion === 'E' || (motion === 'w' && changeWord && /\S/u.test(text[cursor] ?? '')))
-      end = Math.min(length, end + 1)
+    // `e`, `E`, and `ge` are inclusive: the range also covers the character at its far end.
+    if (motion === 'e' || motion === 'E' || changeToEnd) end = Math.min(length, end + 1)
+    else if (motion === 'ge') end = moveCharacterOffset(text, end, 1)
     // Mutation triage: a motion is at most two characters, so removing the `^` anchor cannot make a
     // non-find motion match `[fFtT].`.
   } else if (/^;?[fFtT]./u.test(motion)) {
@@ -220,7 +225,8 @@ export function textDifference(before: string, after: string): { start: number; 
 }
 
 export type CalculatedTextChange =
-  | { kind: 'yank'; registerText?: string }
+  /** `start` is where Vim leaves the caret: the first yanked character. */
+  | { kind: 'yank'; start: number; registerText?: string }
   | {
       kind: 'edit'
       start: number
@@ -259,7 +265,7 @@ export function calculateTextChange(
     start = range.start
     end = range.end
     if (change.kind === 'yank') {
-      return { kind: 'yank', ...(start === end ? {} : { registerText: text.slice(start, end) }) }
+      return { kind: 'yank', start, ...(start === end ? {} : { registerText: text.slice(start, end) }) }
     }
     inserted = change.insertedText ?? ''
     nextCursor = start + Math.max(0, inserted.length - 1)

@@ -199,7 +199,7 @@ describe('Vim motion ranges', () => {
     expect(textMotion('one.two baz', 0, 'W', 1)).toEqual({ target: 8, start: 0, end: 8 })
     expect(textMotion('one two', 4, 'B', 1)).toEqual({ target: 0, start: 0, end: 4 })
     expect(textMotion('one.two baz', 0, 'E', 1)).toEqual({ target: 6, start: 0, end: 7 })
-    expect(textMotion('one two', 2, 'ge', 1)).toEqual({ target: 0, start: 0, end: 2 })
+    expect(textMotion('one two', 2, 'ge', 1)).toEqual({ target: 0, start: 0, end: 3 })
     expect(textMotion('one two', 0, 'w', 1, true)).toEqual({ target: 2, start: 0, end: 3 })
     expect(textMotion('one two three', 0, 'w', 2, true)).toEqual({ target: 6, start: 0, end: 7 })
     expect(textMotion('one two', 3, 'w', 1, true)).toEqual({ target: 4, start: 3, end: 4 })
@@ -262,6 +262,31 @@ describe('Vim repeated find motion', () => {
   })
 })
 
+describe('Vim operator ranges', () => {
+  // @requirement PRODUCT.md §20.2.11
+  it.each([
+    ['dge includes the character under the caret', 'foo bar', 5, 'delete', 'ge', 1, 'for'],
+    ['dge from inside the first word reaches its start', 'foo bar', 2, 'delete', 'ge', 1, ' bar'],
+    ['cW changes through the end of the WORD', 'a.b c', 0, 'change', 'W', 1, ' c'],
+    ['c2W changes through the end of the second WORD', 'a.b c.d e', 0, 'change', 'W', 2, ' e'],
+    ['cW on whitespace changes the whitespace like dW', 'a  b', 1, 'change', 'W', 1, 'ab'],
+  ] as const)('%s', (_name, text, cursor, kind, motion, count, nextText) => {
+    expect(calculateTextChange(text, cursor, { kind, motion, count })).toMatchObject({ nextText })
+  })
+
+  it('makes no change for ge at the first character', () => {
+    expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge', count: 1 })).toBeUndefined()
+  })
+
+  it('reports where a yank starts', () => {
+    expect(calculateTextChange('foo bar', 5, { kind: 'yank', motion: 'iw', count: 1 })).toEqual({
+      kind: 'yank',
+      registerText: 'bar',
+      start: 4,
+    })
+  })
+})
+
 describe('Vim character finds and whole characters', () => {
   // `1️⃣` is the digit 1 followed by two combining code points; `T1` and `f1` find its first one.
   const keycap = '1️⃣'
@@ -307,8 +332,12 @@ describe('Vim text changes beyond deletion', () => {
     expect(calculateTextChange('one two', 0, { kind: 'yank', motion: 'w', count: 1 })).toEqual({
       kind: 'yank',
       registerText: 'one ',
+      start: 0,
     })
-    expect(calculateTextChange('one two', 3, { kind: 'yank', motion: 'x', count: 0 })).toEqual({ kind: 'yank' })
+    expect(calculateTextChange('one two', 3, { kind: 'yank', motion: 'x', count: 0 })).toEqual({
+      kind: 'yank',
+      start: 3,
+    })
   })
 
   it('changes a range and records the removed text for the register', () => {

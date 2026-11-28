@@ -607,6 +607,46 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
+    // @requirement PRODUCT.md §20.2.11
+    test('yanks back to the start of the text, deletes inclusively with dge, and changes a WORD with cW', async ({
+      userDataDir,
+    }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text: 'foo bar a.b c', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await editor.focus()
+      await setCursor(editor, 5)
+
+      await window.keyboard.press('y')
+      await window.keyboard.press('i')
+      await window.keyboard.press('w')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 4)
+
+      await pressShifted(window, 'P')
+
+      await expect(editor).toHaveValue('foo barbar a.b c')
+
+      await window.keyboard.press('u')
+      await setCursor(editor, 5)
+      await window.keyboard.press('d')
+      await window.keyboard.press('g')
+      await window.keyboard.press('e')
+
+      await expect(editor).toHaveValue('for a.b c')
+
+      await setCursor(editor, 4)
+      await window.keyboard.press('c')
+      await pressShifted(window, 'W')
+      await window.keyboard.type('X')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('for X c')
+    })
+
     test(
       'changes words, finds characters, and repeats the completed change',
       { tag: '@linux' },

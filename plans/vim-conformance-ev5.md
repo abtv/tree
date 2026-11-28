@@ -28,7 +28,7 @@ Every task is Moderate Risk (renderer behavior within one process): `npm run che
 | ID | Outcome | Expected files | Acceptance evidence | Status |
 | --- | --- | --- | --- | --- |
 | VC1 | D1: `;`/`,` after `t`/`T` with count 1 skip the adjacent match. D11: `f`/`F`/`t`/`T` ranges and targets keep a grapheme cluster whole. | `src/renderer/vim-text-commands.ts`, `vim-keyboard-handler.ts`, tests | Unit regressions fail before the fix; E2E repeated find case | Done |
-| VC2 | D2: `ge` is inclusive for operators. D3: `cW` changes through the WORD end. D6: a characterwise yank leaves the caret at the start of the yanked text. | `vim-text-commands.ts`, `vim-editing.ts`, `vim-keyboard-handler.ts`, tests | Unit regressions; E2E for yank caret | Planned |
+| VC2 | D2: `ge` is inclusive for operators. D3: `cW` changes through the WORD end. D6: a characterwise yank leaves the caret at the start of the yanked text. | `vim-text-commands.ts`, `vim-editing.ts`, `vim-keyboard-handler.ts`, tests | Unit regressions; E2E for yank caret | Done |
 | VC3 | D4/D5: quote objects follow Vim `current_quote` on the current line: forward search, gap between strings, surrounding whitespace for `a`, quotes included for counts of 2 or more. | `vim-editing.ts`, tests | Unit table; E2E text-object case | Planned |
 | VC4 | D10: Normal and character Visual `←`/`→`/`Home`/`End`/`Backspace` act as `h`/`l`/`0`/`$`/`h`; Normal `Delete` acts as `x`, and removes the last count digit while a count is typed. | `vim-keyboard-handler.ts`, tests | Handler tests; E2E native key dispatch | Planned |
 | VC5 | D7: counts on `i`, `a`, `I`, `A`, `R` repeat the typed text at Escape. D8: a count before `.` replaces the count of a repeated text change. | `vim-keyboard-handler.ts`, `vim-keyboard-state.ts`, `vim-session-finish.ts`, `vim-text-commands.ts`, `vim-keyboard-types.ts`, PRODUCT §20.2.19, tests | Unit and hook tests; E2E counted insert and counted dot | Planned |
@@ -36,7 +36,7 @@ Every task is Moderate Risk (renderer behavior within one process): `npm run che
 | VC7 | T1: `{count}gg` = `{count}G`. T3: `gj`/`gk` = `j`/`k`, counts included, also in Visual modes. | `vim-keyboard-handler.ts`, tests | Handler tests; E2E | Planned |
 | VC8 | T2: whole-node Visual `~`, `D`, `X`, `Y`, `C`, `S`, `R`. | `vim-keyboard-handler.ts`, `src/application/editor-store.ts` (toggle case), tests | Store and handler tests; E2E | Planned |
 
-Next task: VC2.
+Next task: VC3.
 
 Independent review runs over committed tasks in two batches (after VC4 and after VC8); findings are fixed in follow-up commits before final acceptance.
 

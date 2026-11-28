@@ -1076,7 +1076,11 @@ function applyTextChange(
   const result = calculateTextChange(node.text, cursor, change, replay, node.links ?? [])
   if (result === undefined) return undefined
   if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
-  if (result.kind === 'yank') return undefined
+  if (result.kind === 'yank') {
+    // Vim leaves the caret on the first yanked character, so `yiw` and `yb` move it back.
+    if (result.start !== cursor) syncImageCaretAtCursor(vim, node, input, result.start)
+    return undefined
+  }
   if (replay && result.nextText === node.text) return undefined
   if (result.nextText !== node.text) {
     // A case change rewrites around hyperlinks as one edit list; every other change is one range.

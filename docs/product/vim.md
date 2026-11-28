@@ -186,7 +186,8 @@ Normal mode also supports:
 * `0` remains the beginning-of-text motion when no count is pending.
 * Counts do not extend in-node text edits across nodes. They apply to the Normal commands described above and to Normal `gJ` (§20.2.14). In whole-node Visual mode, counts apply to `>`, `<`, `p`, `P`, `j`, `k`, `J`, and `K` (§20.2.23). Sibling creation and fold commands do not take a count.
 * `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` do not accept a count. Each of them discards a command that is still being assembled — a pending count, operator, prefix, or a command awaiting a character or delimiter — and makes no change; a command awaiting a character or delimiter takes `u` as that character instead, and the `g` prefix takes it as the `gu` operator.
-* Word-motion deletion and yanking stop at the next word start, while `cw` changes through the current word end when the caret is on non-whitespace; `$` ranges include the final character.
+* Word-motion deletion and yanking stop at the next word start, while `cw` and `cW` change through the current word or WORD end when the caret is on non-whitespace; `$`, `e`, `E`, and `ge` ranges include the character at their far end, as in Vim, and `ge` from the first character makes no change.
+* A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
 * Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
 * `dd` and `yy` remain whole-subtree commands, with counted forms operating on a forward sibling range.
 

@@ -198,6 +198,14 @@ export function currentWordEnd(text: string, cursor: number): number {
   return next
 }
 
+/** The last character of the WORD under the cursor, which `cW` changes through like `cE`. */
+export function currentWORDEnd(text: string, cursor: number): number {
+  if (text.length === 0) return 0
+  let next = Math.max(0, Math.min(cursor, text.length - 1))
+  while (next + 1 < text.length && !/\s/u.test(text[next + 1] ?? '')) next += 1
+  return next
+}
+
 export function findCharacter(
   text: string,
   cursor: number,

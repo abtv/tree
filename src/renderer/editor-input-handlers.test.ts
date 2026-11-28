@@ -461,7 +461,7 @@ describe('editor keyboard handler', () => {
     expect(vim.register.current).toEqual({ kind: 'text', value: 'one.two  ' })
     expect(node().text).toBe('one.two  three')
     expect(vim.mode).toBe('normal')
-    expect(input.selectionStart).toBe(1)
+    expect(input.selectionStart).toBe(0)
   })
 
   // @requirement PRODUCT.md §20.2.17
@@ -4409,7 +4409,7 @@ describe('editor keyboard handler', () => {
     { keys: ['g', 'U', 'i', 'w'], cursor: 5, text: 'foo bar baz', expected: 'foo BAR baz', caret: 4 },
     { keys: ['g', 'u', 'a', '"'], cursor: 2, text: 'x "AB" y', expected: 'x "ab" y', caret: 2 },
     { keys: ['g', 'U', 'f', 'r'], cursor: 0, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
-    { keys: ['g', 'U', 'g', 'e'], cursor: 4, text: 'foo bar', expected: 'foO bar', caret: 2 },
+    { keys: ['g', 'U', 'g', 'e'], cursor: 4, text: 'foo bar', expected: 'foO Bar', caret: 2 },
     { keys: ['g', 'U', 'U'], cursor: 3, text: 'foo bar', expected: 'FOO BAR', caret: 0 },
     { keys: ['g', 'u', 'u'], cursor: 3, text: 'Foo BAR', expected: 'foo bar', caret: 0 },
     { keys: ['g', '~', '~'], cursor: 3, text: 'Foo bAR', expected: 'fOO Bar', caret: 0 },
@@ -4584,6 +4584,24 @@ describe('editor keyboard handler', () => {
     fixture.press('2', 'Y')
 
     expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'ar' })
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it.each([
+    ['yiw', ['y', 'i', 'w'], 5, 4, 'bar'],
+    ['yb', ['y', 'b'], 6, 4, 'ba'],
+    ['y0', ['y', '0'], 5, 0, 'foo b'],
+    ['yFo', ['y', 'F', 'o'], 5, 2, 'o b'],
+    ['yw', ['y', 'w'], 4, 4, 'bar'],
+  ] as const)('leaves the caret at the start of the yanked text for %s', async (_name, keys, cursor, caret, value) => {
+    const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
+    fixture.input.setSelectionRange(cursor, cursor)
+
+    fixture.press(...keys)
+
+    expect(fixture.vim.register.current).toEqual({ kind: 'text', value })
+    expect(fixture.input.selectionStart).toBe(caret)
+    expect(fixture.node().text).toBe('foo bar')
   })
 
   it('does nothing for Y on an image caret or an empty node', async () => {
