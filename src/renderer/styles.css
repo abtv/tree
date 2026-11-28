@@ -586,6 +586,12 @@ body:not(.node-drag-active) .location-link:hover {
   padding-bottom: 5px;
 }
 
+/* A row with an attachment keeps its own image-driven height. */
+.node-row[data-has-attachment='true'] {
+  min-height: var(--node-row-min-height);
+  padding-bottom: 0;
+}
+
 .agenda-shell {
   padding-top: 10px;
 }
