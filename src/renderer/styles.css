@@ -580,6 +580,10 @@ body:not(.node-drag-active) .location-link:hover {
 .node-row {
   /* Bound layout invalidation during structural edits without clipping gutter or focus paint. */
   contain: layout;
+  /* Keep the 5px gap below the text for every line count: a one-line row stays at the 25px row
+     height, and a wrapped row (n * 20px) no longer touches the row below. */
+  min-height: calc(var(--node-row-min-height) - 5px);
+  padding-bottom: 5px;
 }
 
 .agenda-shell {
@@ -624,7 +628,9 @@ body:not(.node-drag-active) .location-link:hover {
   --rule-line: linear-gradient(var(--color-location-border), var(--color-location-border)) 0 10px / 100% 1px no-repeat;
   position: absolute;
   top: 0;
-  right: -28px;
+  /* End at the row's right edge, leaving the 28px right gutter empty (the same gutter the touch drag
+     surface uses), so the line does not run into the window edge. */
+  right: 0;
   /* Start at the text column (18px + 6px input padding), so the line aligns with sibling text. */
   left: 24px;
   display: flex;
@@ -660,6 +666,10 @@ body:not(.node-drag-active) .location-link:hover {
   padding-right: 28px;
 }
 
+/* A pinned row is absolutely positioned, so `right: 0` would reach the padding edge of the windowed
+   list; keep its right edge where the in-flow rows end, so a horizontal rule (which extends
+   -28px past the row) stops at the same x in both cases. */
+.node-list-windowed .node-row-pinned,
 .agenda-list-windowed .agenda-row-pinned {
   right: 28px;
 }
