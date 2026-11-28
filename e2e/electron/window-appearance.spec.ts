@@ -74,6 +74,18 @@ for (const appearance of ['dark', 'light'] as const) {
       })
     })
     const cdp = await window.context().newCDPSession(window)
+    const expectedTone = appearance === 'dark' ? 63 : 248
+    const readTones = (data: string[]) =>
+      app.evaluate(
+        ({ nativeImage }, frames) =>
+          frames.map((frame) => {
+            const image = nativeImage.createFromBuffer(Buffer.from(frame, 'base64'))
+            const { width } = image.getSize()
+            // The right side of the title strip has no glyphs or controls. Sample the green channel.
+            return image.toBitmap()[(12 * width + width - 20) * 4 + 1]
+          }),
+        data,
+      )
     const frames: string[] = []
     const acknowledgements: Promise<unknown>[] = []
     let overflow = false
@@ -84,7 +96,15 @@ for (const appearance of ['dark', 'light'] as const) {
     })
     try {
       await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
-      await expect.poll(() => frames.length).toBeGreaterThan(0)
+      let baseline = -1
+      // Computed CSS can change before the compositor presents the new appearance.
+      await expect
+        .poll(async () => {
+          baseline = frames.length - 1
+          const frame = frames[baseline]
+          return frame === undefined ? undefined : (await readTones([frame]))[0]
+        })
+        .toBe(expectedTone)
       const before = frames.length
 
       await window.reload()
@@ -95,22 +115,13 @@ for (const appearance of ['dark', 'light'] as const) {
       await cdp.send('Page.stopScreencast')
       await Promise.all(acknowledgements)
       expect(overflow).toBe(false)
-      const tones = await app.evaluate(
-        ({ nativeImage }, data) =>
-          data.map((frame) => {
-            const image = nativeImage.createFromBuffer(Buffer.from(frame, 'base64'))
-            const { width } = image.getSize()
-            // The right side of the title strip has no glyphs or controls. Sample the green channel.
-            return image.toBitmap()[(12 * width + width - 20) * 4 + 1]
-          }),
-        frames,
-      )
+      const tones = await readTones(frames)
       for (const [index, frame] of frames.entries()) {
         writeFileSync(info.outputPath(`reload-${index}.png`), Buffer.from(frame, 'base64'))
       }
-      writeFileSync(info.outputPath('reload-tones.json'), JSON.stringify({ before, tones }))
-      const expectedTone = appearance === 'dark' ? 63 : 248
-      expect(tones).toEqual(tones.map(() => expectedTone))
+      writeFileSync(info.outputPath('reload-tones.json'), JSON.stringify({ baseline, before, tones }))
+      const reloadTones = tones.slice(baseline)
+      expect(reloadTones).toEqual(reloadTones.map(() => expectedTone))
     } finally {
       await cdp.detach()
     }
