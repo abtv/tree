@@ -623,6 +623,41 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
+    // @requirement PRODUCT.md §20.2.9
+    test('moves with the arrow keys, Home and End and deletes with Delete in Normal mode', async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'first', text: 'abc', children: [] },
+            { id: 'second', text: 'foo bar', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'second' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 2)
+      await editor.focus()
+      await setCursor(editor, 4)
+
+      await window.keyboard.press('ArrowLeft')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 3)
+
+      await window.keyboard.press('End')
+
+      await expect(editor).toHaveJSProperty('selectionStart', 6)
+
+      await window.keyboard.press('Home')
+      await window.keyboard.press('Delete')
+
+      await expect(editor).toHaveValue('oo bar')
+
+      await window.keyboard.press('ArrowLeft')
+
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveJSProperty('selectionStart', 2)
+    })
+
     // @requirement PRODUCT.md §20.2.11
     test('yanks back to the start of the text, deletes inclusively with dge, and changes a WORD with cW', async ({
       userDataDir,

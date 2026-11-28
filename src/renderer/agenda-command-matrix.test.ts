@@ -344,19 +344,34 @@ describe.each(platforms.flatMap((profile) => elements.map((element) => [profile,
         expect(f.snapshot().document).toBe(before.document)
         expect(f.snapshot().agenda?.selectedKey).toBe(f.selected.key)
       })
-      it.each(['i', 'a', 'R', 'x', 'Backspace'])(
-        'day row never edits with %s or enters Insert/Replace',
-        async (key) => {
-          const f = await fixture(element)
-          const before = f.snapshot()
+      it.each(['i', 'a', 'R', 'x'])('day row never edits with %s or enters Insert/Replace', async (key) => {
+        const f = await fixture(element)
+        const before = f.snapshot()
 
-          f.press(key)
+        f.press(key)
 
-          expect(f.snapshot().document).toBe(before.document)
-          expect(f.snapshot().agenda?.selectedKey).toBe(f.selected.key)
-          expect(f.vim.mode).toBe('normal')
-        },
-      )
+        expect(f.snapshot().document).toBe(before.document)
+        expect(f.snapshot().agenda?.selectedKey).toBe(f.selected.key)
+        expect(f.vim.mode).toBe('normal')
+      })
+
+      // @requirement PRODUCT.md §20.2.9
+      it.each([
+        ['Backspace', 'h'],
+        ['ArrowLeft', 'h'],
+        ['ArrowRight', 'l'],
+      ])('row %s moves like %s without editing', async (key, motion) => {
+        const aliased = await fixture(element)
+        const direct = await fixture(element)
+        const before = aliased.snapshot()
+
+        aliased.press(key)
+        direct.press(motion)
+
+        expect(aliased.snapshot().document).toBe(before.document)
+        expect(aliased.snapshot().agenda?.selectedKey).toBe(direct.snapshot().agenda?.selectedKey)
+        expect(aliased.vim.mode).toBe('normal')
+      })
     }
   },
 )

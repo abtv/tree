@@ -287,20 +287,28 @@ describe('Agenda row text keys', () => {
   })
 
   // @requirement PRODUCT.md §23.4
-  it('leaves arrows and Cmd+arrows inert in Vim Normal and Visual', async () => {
+  // @requirement PRODUCT.md §20.2.9
+  it('moves with arrows, Home and End as with l, h, 0 and $ in Vim Normal and Visual, and leaves Cmd+arrows inert', async () => {
     const f = await fixture(true)
 
     f.selectKind('label')
-    for (const key of ['ArrowRight', 'End']) f.press(key)
-
-    f.press('ArrowRight', { metaKey: true })
-
-    expect(f.caret().focus).toBe(0)
-
-    f.press('v')
     f.press('ArrowRight')
 
-    expect(f.caret().focus).toBe(0)
+    expect(f.caret().focus).toBe(1)
+
+    f.press('End')
+    f.press('ArrowRight', { metaKey: true })
+
+    expect(f.caret().focus).toBe(3)
+
+    f.press('v')
+    f.press('ArrowLeft')
+
+    expect(f.caret()).toMatchObject({ anchor: 3, focus: 2 })
+
+    f.press('Home')
+
+    expect(f.caret()).toMatchObject({ anchor: 3, focus: 0 })
   })
 
   // @requirement PRODUCT.md §23.4

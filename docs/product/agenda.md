@@ -73,7 +73,7 @@ Headers scroll with the content; none is sticky. Transitions between Agenda and 
 * `v` starts a character Visual selection (both end characters are selected), `o` exchanges its ends, `v` or `Esc` leaves it with the caret at the active endpoint, and `y` copies the selected text to the system clipboard and the Vim register. As in Tree (§20.2.6), undo or redo, `Cmd+.`, `Cmd+,`, `Cmd+P`, a week shift, `Up` or `Down` to another row and a click on another row end it for Normal mode, while `Cmd+E` keeps it.
 * In standard editing and Vim Insert, `Left`, `Right`, `Home`, `End`, `Option+Left`, `Option+Right`, `Cmd+Left`, `Cmd+Right` and `Shift` with any of them move or extend a selection, clamped at both ends, and an arrow with a selection collapses it to the matching end.
 * `Cmd+C` copies the selection, or in Vim Normal the character under the block; `Cmd+A` selects the whole text, entering Visual in Vim.
-* `Left`, `Right`, `Home` and `End` do nothing in Vim Normal and Visual. Up and Down retain the row-navigation behavior above.
+* Vim Normal and Visual give `Left`, `Right`, `Home`, `End` and `Backspace` their Vim meaning (§20.2.9). Up and Down keep the row navigation above.
 * Day text is copied as displayed, in its original case.
 * A pointer click on another row selects it with the caret at offset zero, and a click on the row that is already selected leaves its caret where it is.
 * Every command that would insert, change, delete, put, join, indent, surround or repeat text does nothing on these rows and keeps document, caret and mode unchanged.

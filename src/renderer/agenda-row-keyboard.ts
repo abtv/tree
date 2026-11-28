@@ -16,6 +16,7 @@ import { agendaWeekDirection } from './agenda-week-shortcut'
 import { firstNonWhitespace } from './vim-editing'
 import { focusCaretTransition, verticalCaretTransition, type VimCaretState } from './vim-caret-transition'
 import { horizontalNavigation } from './vim-horizontal-navigation'
+import { aliasVimKeyEvent } from './vim-key-aliases'
 import { parseCount } from './vim-text-commands'
 import { APPLE_SHORTCUTS, isMappedPrimaryKey, isVimCtrlKey, type ShortcutProfile } from './shortcut-profile'
 
@@ -48,8 +49,16 @@ export function createAgendaKeyDownHandler({
   shortcuts = APPLE_SHORTCUTS,
   measureRow = measureAgendaRow,
 }: Dependencies): (event: KeyboardEvent<HTMLElement>) => void {
-  return (event) => {
-    if (event.nativeEvent?.isComposing || ['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return
+  return (originalEvent) => {
+    if (originalEvent.nativeEvent?.isComposing || ['Shift', 'Control', 'Meta', 'Alt'].includes(originalEvent.key))
+      return
+    // Modified keys keep their application meaning; only plain special keys name Vim commands.
+    const plain = !originalEvent.metaKey && !originalEvent.ctrlKey && !originalEvent.altKey
+    const event = plain ? aliasVimKeyEvent(originalEvent, vim?.mode, vim?.commandState) : originalEvent
+    if (event === undefined) {
+      originalEvent.preventDefault()
+      return
+    }
     // Meta is only ever the primary modifier (Cmd); where it is not, the combination has no command.
     if (event.metaKey && !shortcuts.isPrimary(event)) return
     const state = store.getSnapshot()

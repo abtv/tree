@@ -382,7 +382,9 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
     await expect(path).toHaveAttribute('aria-selected', 'true')
     await expect(path.locator('.node-input, [contenteditable], .line-number')).toHaveCount(0)
     await window.keyboard.type('x')
-    for (const key of ['Backspace', 'Enter', 'Meta+e', 'Meta+.']) await window.keyboard.press(key)
+    // In Vim Normal, Backspace is the `h` motion and may select another row (PRODUCT.md §20.2.9).
+    const editKeys = mode === 'vim' ? ['Enter', 'Meta+e', 'Meta+.'] : ['Backspace', 'Enter', 'Meta+e', 'Meta+.']
+    for (const key of editKeys) await window.keyboard.press(key)
 
     await expect(path).toBeFocused()
     await expect(path).toHaveText('Work › Tree › Search')

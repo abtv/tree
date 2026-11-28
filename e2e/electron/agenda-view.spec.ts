@@ -592,9 +592,10 @@ describeForEachEditingMode('Agenda timeline', ({ mode, screenshotName }) => {
 
       await window.keyboard.press('ArrowUp')
       const selected = await window.locator('[aria-selected="true"]').getAttribute('data-agenda-key')
-      // `Enter` is excluded: on a direct match it splits the node (PRODUCT.md §23.11).
-      for (const key of ['Tab', 'Shift+Tab', 'Meta+Backspace', 'Meta+Enter', 'Meta+z', 'Backspace'])
-        await window.keyboard.press(key)
+      // `Enter` is excluded: on a direct match it splits the node (PRODUCT.md §23.11). In Vim Normal,
+      // `Backspace` is the `h` motion and may select another row (PRODUCT.md §20.2.9).
+      const editKeys = ['Tab', 'Shift+Tab', 'Meta+Backspace', 'Meta+Enter', 'Meta+z']
+      for (const key of mode === 'vim' ? editKeys : [...editKeys, 'Backspace']) await window.keyboard.press(key)
 
       expect(await window.locator('[aria-selected="true"]').getAttribute('data-agenda-key')).toBe(selected)
 

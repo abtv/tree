@@ -4586,6 +4586,41 @@ describe('editor keyboard handler', () => {
     expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'ar' })
   })
 
+  // @requirement PRODUCT.md §20.2.9
+  it.each([
+    ['ArrowLeft moves like h', ['ArrowLeft'], 4, 'foo bar', 3],
+    ['ArrowRight moves like l, with a count', ['2', 'ArrowRight'], 1, 'foo bar', 3],
+    ['Home moves like 0 and ignores a count', ['3', 'Home'], 5, 'foo bar', 0],
+    ['End moves like $', ['End'], 1, 'foo bar', 6],
+    ['Backspace moves like h', ['Backspace'], 4, 'foo bar', 3],
+    ['Delete deletes like x', ['Delete'], 0, 'oo bar', 0],
+    ['Delete removes the last count digit', ['2', '1', 'Delete', 'x'], 0, 'o bar', 0],
+    ['d with ArrowLeft deletes like dh', ['d', 'ArrowLeft'], 4, 'foobar', 3],
+    ['d with End deletes like d$', ['d', 'End'], 3, 'foo', 2],
+    ['f followed by an arrow cancels the find', ['f', 'ArrowLeft', 'x'], 0, 'oo bar', 0],
+  ] as const)('%s in Normal mode', async (_name, keys, cursor, text, caret) => {
+    const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
+    fixture.input.setSelectionRange(cursor, cursor)
+
+    fixture.press(...keys)
+
+    expect(fixture.node().text).toBe(text)
+    expect(fixture.input.selectionStart).toBe(caret)
+    expect(fixture.vim.mode).toBe('normal')
+  })
+
+  // @requirement PRODUCT.md §20.2.20
+  it('extends and deletes a character Visual selection with the arrow keys and Delete', async () => {
+    const fixture = await textFixture({ id: 'node', text: 'foo bar', children: [] })
+    fixture.input.setSelectionRange(1, 1)
+
+    fixture.press('v', 'ArrowRight', 'Delete')
+
+    expect(fixture.node().text).toBe('f bar')
+    expect(fixture.vim.register.current).toEqual({ kind: 'text', value: 'oo' })
+    expect(fixture.vim.mode).toBe('normal')
+  })
+
   // @requirement PRODUCT.md §20.2.11
   it.each([
     ['yiw', ['y', 'i', 'w'], 5, 4, 'bar'],

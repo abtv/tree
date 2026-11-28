@@ -1,0 +1,45 @@
+import type { VimMode } from './vim-editing'
+import type { VimCommandState } from './vim-command-state'
+
+/**
+ * The Vim command a special key stands for in Normal and character Visual mode (`:help <Left>`,
+ * `<S-Right>`, `<Home>`, `<End>`, `<BS>`, `<Del>`), so these keys reuse the command they name.
+ */
+function aliasFor(key: string, shiftKey: boolean): string | undefined {
+  if (key === 'ArrowLeft') return shiftKey ? 'b' : 'h'
+  if (key === 'ArrowRight') return shiftKey ? 'w' : 'l'
+  if (key === 'Home') return '0'
+  if (key === 'End') return '$'
+  if (key === 'Backspace') return 'h'
+  if (key === 'Delete') return 'x'
+  return undefined
+}
+
+/**
+ * Return the event to dispatch for a Vim key: an alias event whose `key` is the named command, the
+ * original event when no alias applies, or `undefined` when the key was consumed here. Awaited
+ * characters, surround delimiters and Leader continuations keep the original key, so `f` followed by
+ * an arrow still cancels instead of finding `h`. `Delete` while a count is typed removes its last digit,
+ * and `Home` ignores a typed count, as in Vim.
+ */
+export function aliasVimKeyEvent<E extends { key: string; shiftKey: boolean }>(
+  event: E,
+  mode: VimMode | undefined,
+  state: VimCommandState | undefined,
+): E | undefined {
+  if (mode !== 'normal' && mode !== 'visual') return event
+  const alias = aliasFor(event.key, event.shiftKey)
+  if (alias === undefined || state === undefined) return event
+  const pending = state.pending
+  if (pending?.awaiting !== undefined || pending?.surround !== undefined) return event
+  if (pending?.prefix?.startsWith('leader') === true) return event
+  // The count being typed is the motion count once an operator waits, and the command count before.
+  const typing = pending?.operator === undefined ? 'count' : 'motionCount'
+  if (event.key === 'Delete' && pending !== undefined && pending[typing] !== '') {
+    state.pending = { ...pending, [typing]: pending[typing].slice(0, -1) }
+    return undefined
+  }
+  if (event.key === 'Delete' && pending?.operator !== undefined) return event
+  if (event.key === 'Home' && pending !== undefined) state.pending = { ...pending, count: '', motionCount: '' }
+  return Object.create(event, { key: { value: alias, enumerable: true } }) as E
+}

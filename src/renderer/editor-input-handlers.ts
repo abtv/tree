@@ -16,6 +16,7 @@ import {
 } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
 import { handleVimKey, handleVimNumberKey, isNeutralKeydown } from './vim-keyboard-handler'
+import { aliasVimKeyEvent } from './vim-key-aliases'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { agendaAllows } from './agenda-key-policy'
 import { agendaWeekDirection } from './agenda-week-shortcut'
@@ -415,7 +416,8 @@ export function createEditorKeyDownHandler({
         return
       }
       if (vim.mode !== 'insert') {
-        if (handleVimKey(event, store, node, vim, shortcuts)) return
+        const vimEvent = aliasVimKeyEvent(event, vim.mode, vim.commandState)
+        if (vimEvent !== undefined && handleVimKey(vimEvent, store, node, vim, shortcuts)) return
         event.preventDefault()
         return
       }

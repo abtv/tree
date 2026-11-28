@@ -16,7 +16,9 @@ function commands(role: Role, vimEnabled: boolean): Command[] {
     { keys: ['Backspace'], modifiers: { metaKey: true } },
   ]
   if (role !== 'match') {
-    result.push({ keys: ['Enter'], modifiers: { metaKey: true } }, { keys: ['Backspace'] })
+    result.push({ keys: ['Enter'], modifiers: { metaKey: true } })
+    // In Vim Normal, Backspace is the `h` motion, which may select another row.
+    if (!vimEnabled) result.push({ keys: ['Backspace'] })
     result.push({ keys: ['Enter'] })
     if (vimEnabled) {
       result.push(...['i', 'a', 'R', 'dd', 'p', 'P'].map((sequence) => ({ keys: [...sequence] })))
