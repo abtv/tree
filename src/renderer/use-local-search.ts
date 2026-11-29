@@ -60,7 +60,7 @@ export function useLocalSearch({
   )
 
   const navigate = useCallback(
-    (direction: -1 | 1) => {
+    (direction: -1 | 1, count = 1) => {
       if (blocked || store.getSnapshot().status !== 'ready') return
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
       const snapshot = store.search.session.getSnapshot()
@@ -74,7 +74,7 @@ export function useLocalSearch({
       } else if (snapshot.confirmed) {
         const position = origin()
         beforeJump()
-        store.search.navigate(position, direction, 1)
+        store.search.navigate(position, direction, count)
       } else return
       if (vimEnabled) restoreEditor()
     },

@@ -338,6 +338,14 @@ test.describe('Vim editing only: keyword heading history', () => {
     await window.keyboard.press('N')
 
     await expect(row('last')).toBeFocused()
+
+    // A count moves by that many matches from the heading, as it does from a row.
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    for (const key of ['2', 'n']) await window.keyboard.press(key)
+    await expect(row('last')).toBeFocused()
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    for (const key of ['2', 'N']) await window.keyboard.press(key)
+    await expect(row('first')).toBeFocused()
   })
 
   // @requirement PRODUCT.md §20.16.4

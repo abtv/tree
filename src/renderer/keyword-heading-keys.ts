@@ -17,8 +17,8 @@ interface HeadingDependencies {
   persistenceLocked: boolean
   /** Opens local Find, as Vim `/` does on a row. */
   openFind: () => void
-  /** Continues a confirmed Find, as Vim `n` and `N` do on a row. */
-  navigateFind: (direction: -1 | 1) => void
+  /** Continues a confirmed Find by `count` matches, as Vim `n` and `N` do on a row. */
+  navigateFind: (direction: -1 | 1, count: number) => void
 }
 
 /**
@@ -84,7 +84,7 @@ export function handleKeywordHeadingKey(
     openFind()
   } else if (normal && unmodified && (event.key === 'n' || event.key === 'N')) {
     handled()
-    navigateFind(event.key === 'n' ? 1 : -1)
+    navigateFind(event.key === 'n' ? 1 : -1, count === '' ? 1 : parseCount(count))
   } else if (
     (normal && event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'o') ||
     (shortcuts.isPrimary(event) && event.key === ',')
