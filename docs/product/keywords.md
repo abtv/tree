@@ -65,7 +65,7 @@ Selection and creation:
 
 Tree and Agenda editors offer keyword completion in standard editing and Vim Insert:
 
-* After two or more characters that begin a keyword, ignoring case and whitespace runs of any length, the popup lists matching keywords in alphabetical order. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered.
+* After two or more characters that begin a keyword, ignoring case, Unicode composition and whitespace runs of any length, the popup lists matching keywords in alphabetical order; a decomposed spelling, such as NFD Hangul, completes as its composed form does. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered.
 * The fragment stays on the caret's line and after every hyperlink, so accepting a keyword never replaces a line break or link text. A longer fragment that would reach into a hyperlink therefore leaves the shorter one after it to complete.
 * An explicit `:` emoji fragment (§20.12) takes precedence and keywords are not offered inside it, even when no emoji matches it. When date completion (§20.9) also matches, one list shows the dates first, then the keywords, labeled `Date and keyword suggestions`; otherwise the list is labeled `Keyword suggestions`.
 * In the combined list, further edits in the same fragment keep the selected suggestion, a keyword as well as a date, while it is still listed, as date completion does (§20.9.3). A list of keywords alone selects its first keyword again after each edit.

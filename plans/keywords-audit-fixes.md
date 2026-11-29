@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Fix the recheck findings R5–R8 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement).
+Fix the recheck findings R6–R8 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement).
 
 ## Review follow-ups
 
@@ -43,7 +43,7 @@ Fix the recheck findings R5–R8 below, then owner confirmation that no tasks re
 | R1 | Self-review | A fold that hides the row the selected keyword heading left keeps the heading focused. | Done |
 | R2 | Product verification | On the keyword heading, `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9). | Done |
 | R4 | Recheck at `2d28f3fc`, finding 1 | On the keyword heading, `{count}n` and `{count}N` move by the count, as on a row (§20.2.26). | Done |
-| R5 | Recheck, finding 2 | Completion offers a keyword for any canonically equivalent prefix, such as NFD Hangul, by bounding the scan on the fragment's normalized length (§20.16.5). | Planned |
+| R5 | Recheck, finding 2 | Completion offers a keyword for any canonically equivalent prefix, such as NFD Hangul, by bounding the scan on the fragment's normalized length (§20.16.5). | Done |
 | R6 | Recheck, finding 3 | Keyword identity, prefix lookup, filtering and completion fold case as recognition does (Unicode simple case folding), so `Maſſ` is the keyword `Mass` everywhere (§20.16.1–§20.16.3, §20.16.5). | Planned |
 | R7 | Recheck, finding 4 | The Keyword List highlights a match of a canonically equivalent query (§20.16.3). | Planned |
 | R8 | Recheck, finding 5 | Overlapping keywords rank by whole characters, not UTF-16 code units (§20.16.1, §20.16.2). | Planned |

@@ -585,21 +585,24 @@ export function suggestKeywords(
   if (!words.wordBefore(caret) || words.insideWord(caret)) return undefined
   if (links.some((link) => link.start < caret && link.end >= caret)) return undefined
   const keys = keywords.map((keyword) => [keyword, foldKeywordText(keyword)] as const)
-  const longest = Math.max(...keywords.map((keyword) => keyword.length))
+  const longest = Math.max(...keys.map(([, key]) => key.length))
   const floor = Math.max(
     text.lastIndexOf('\n', caret - 1) + 1,
     ...links.filter((link) => link.end <= caret).map((link) => link.end),
   )
   let best: KeywordCompletion | undefined
-  // The fragment's length with each whitespace run counted once, as it compares with keywords. A decomposed
-  // letter takes more code units than its stored form, so the scan allows twice the longest keyword.
+  // The fragment's length with each whitespace run counted once, as it compares with keywords. Composition
+  // shrinks text at most fourfold, as an NFD `ᾄ` shows, so a fragment longer than four times the longest
+  // keyword is longer than any keyword once normalized. Within that bound, the normalized fragment decides.
   let collapsed = 0
   for (let start = caret - 1; start >= floor; start -= 1) {
     const continuesRun = WHITESPACE.test(text[start]!) && start + 1 < caret && WHITESPACE.test(text[start + 1]!)
     if (!continuesRun) collapsed += 1
-    if (collapsed > longest * 2) break
+    if (collapsed > longest * 4) break
     if (!words.wordAt(start) || words.insideWord(start)) continue
     const fragment = foldKeywordText(text.slice(start, caret).replace(/\s+/gu, ' '))
+    // A fragment that starts further back only grows.
+    if (fragment.length > longest) break
     if ([...fragment].length < 2) continue
     const suggestions = keys
       .filter(([, key]) => key.startsWith(fragment) && key !== fragment)

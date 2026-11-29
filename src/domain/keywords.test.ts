@@ -391,6 +391,22 @@ describe('completing keywords', () => {
     })
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.5
+  it('completes from a fragment in any canonically equivalent spelling, however many code units it takes', () => {
+    // A decomposed Hangul syllable takes three code units and a decomposed `ᾄ` four, for one stored character.
+    const station = '강남역점'
+    const hangul = '강남역'.normalize('NFD')
+    const greek = 'ᾄᾄ'.normalize('NFD')
+
+    expect(suggestKeywords([station], hangul, hangul.length)).toEqual({
+      start: 0,
+      end: hangul.length,
+      suggestions: [station],
+    })
+    expect(suggestKeywords(['ᾄᾄα'], greek, greek.length)?.suggestions).toEqual(['ᾄᾄα'])
+  })
+
   // @requirement PRODUCT.md §20.16.5
   it('takes no fragment that reaches into a link or a previous line, so a shorter fragment completes', () => {
     const links = [{ start: 0, end: 4, url: 'https://example.com/team' }]
