@@ -1,5 +1,6 @@
 import type { DateTextRange } from './date-recognition'
 import type { Document, LinkRange, NodeId, TreeNode } from './document-types'
+import { characterBoundaries } from './text-characters'
 
 /** A recognized keyword occurrence. `key` is the case-insensitive identity of the keyword. */
 export interface KeywordRange extends DateTextRange {
@@ -34,6 +35,11 @@ function characterBefore(text: string, offset: number): string | undefined {
   return offset >= 2 && isLowSurrogate(text.charCodeAt(offset - 1)) && isHighSurrogate(text.charCodeAt(offset - 2))
     ? text.slice(offset - 2, offset)
     : text[offset - 1]
+}
+
+/** How many characters `text` holds as the caret moves over them, so a letter with its marks counts once. */
+function characterCount(text: string): number {
+  return characterBoundaries(text).length - 1
 }
 
 /** The offset after the combining marks that start at `offset`. */
@@ -427,7 +433,7 @@ export class KeywordMatcher {
   private readonly pattern: RegExp | undefined
   /** The stored phrase of each alternative of `pattern`, longest first. */
   private readonly phrases: readonly string[] = []
-  /** The length of each alternative in whole characters, which ranks overlapping keywords (§20.16.1). */
+  /** The length of each alternative in whole characters (`characterCount`), which ranks overlaps (§20.16.1). */
   private readonly lengths: readonly number[] = []
   /** The identity of each alternative, in the same order. */
   private readonly keys: readonly string[] = []
@@ -444,9 +450,10 @@ export class KeywordMatcher {
   public constructor(keywords: readonly string[]) {
     this.keywords = keywords
     if (keywords.length === 0) return
-    // Alternation tries longer phrases first, so the longest keyword wins at each position.
-    const measured = keywords.map((phrase) => ({ phrase, length: [...phrase].length }))
-    measured.sort((first, second) => second.length - first.length)
+    // Alternation tries longer phrases first, so the longest keyword wins at each position. Of two with as
+    // many characters, the one with more code units tries first, so `1̃` is tried before `1` where both match.
+    const measured = keywords.map((phrase) => ({ phrase, length: characterCount(phrase) }))
+    measured.sort((first, second) => second.length - first.length || second.phrase.length - first.phrase.length)
     this.phrases = measured.map(({ phrase }) => phrase)
     this.lengths = measured.map(({ length }) => length)
     this.keys = this.phrases.map(keywordKey)
@@ -667,7 +674,7 @@ export function suggestKeywords(
     const fragment = foldKeywordText(text.slice(start, caret).replace(/\s+/gu, ' '))
     // A fragment that starts further back only grows.
     if (fragment.length > longest) break
-    if ([...fragment].length < 2) continue
+    if (characterCount(fragment) < 2) continue
     const suggestions = keys
       .filter(([, key]) => key.startsWith(fragment) && key !== fragment)
       .map(([keyword]) => keyword)

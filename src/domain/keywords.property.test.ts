@@ -16,6 +16,8 @@ const emojiSelector = String.fromCodePoint(0xfe0f)
 const keycap = String.fromCodePoint(0x20e3)
 // A letter outside the Basic Multilingual Plane, which takes two UTF-16 code units.
 const deseret = String.fromCodePoint(0x10400)
+// Keyword lengths count characters as the caret moves over them: grapheme clusters.
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' })
 
 function randomCase(text: string, flips: readonly boolean[]): string {
   return [...text]
@@ -81,7 +83,7 @@ function referenceOccurrences(
     return [...text.matchAll(pattern)].map((match) => ({
       start: match.index,
       end: match.index + match[1]!.length + match[2]!.length,
-      length: [...keyword].length,
+      length: [...graphemes.segment(keyword)].length,
       key: keywordKey(keyword),
     }))
   })

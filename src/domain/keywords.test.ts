@@ -154,6 +154,16 @@ describe('recognizing keywords', () => {
     expect(texts(text, new KeywordMatcher([`AB ${deseret}`, 'X AB']).find(text))).toEqual(['X AB'])
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  it('counts a letter with its combining mark as one character when ranking overlaps', () => {
+    // `q` with a dot above has no composed form: two code points, one character as the caret moves.
+    const dotted = `q${String.fromCodePoint(0x307)}`
+    const text = `X AB ${dotted}`
+
+    expect(texts(text, new KeywordMatcher(['X AB', `AB ${dotted}`]).find(text))).toEqual(['X AB'])
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('lets no phrase that reaches into a link hide a shorter occurrence beside it', () => {
     const matcher = new KeywordMatcher(['Team', 'Team Alex', 'Alex today'])
@@ -432,6 +442,14 @@ describe('completing keywords', () => {
       end: text.length,
       suggestions: ['Foo Bar'],
     })
+  })
+
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.5
+  it('counts the two characters before completion as the caret moves over them', () => {
+    // `कि` is one character of two code points; `किता` is two.
+    expect(suggestKeywords(['किताब'], 'कि', 2)).toBeUndefined()
+    expect(suggestKeywords(['किताब'], 'किता', 4)).toEqual({ start: 0, end: 4, suggestions: ['किताब'] })
   })
 
   // @requirement PRODUCT.md §20.16.1
