@@ -11,7 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
-import { sortedKeywords } from '../domain/keywords'
+import { keywordKey, sortedKeywords } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -213,7 +213,7 @@ export function GlobalSearchPopup({
         search: (query, publish) => store.searchNodes(query, publish),
         keywords: () =>
           sortedKeywords(store.keywordMatcher().keywords).map((keyword) => ({
-            id: keyword.toLowerCase(),
+            id: keywordKey(keyword),
             text: keyword,
             path: null,
           })),

@@ -6,21 +6,40 @@ export interface KeywordRange extends DateTextRange {
   readonly key: string
 }
 
-const WORD_CLASS = '[\\p{L}\\p{N}_]'
+/** A letter with its combining marks, a digit or an underscore (§20.16.1). */
+const WORD_CLASS = '[\\p{L}\\p{M}\\p{N}_]'
 /** A hyphen-minus or U+2010 HYPHEN. Between two word characters it joins them into one word. */
 const HYPHEN_CLASS = '[-\\u2010]'
 const WORD_CHARACTER = new RegExp(WORD_CLASS, 'u')
 const HYPHEN = new RegExp(HYPHEN_CLASS, 'u')
 
 const isWord = (character: string | undefined): boolean => character !== undefined && WORD_CHARACTER.test(character)
+const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff
+const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
+
+/** The whole character that starts at `offset`, so a letter outside the Basic Multilingual Plane is one. */
+function characterAt(text: string, offset: number): string | undefined {
+  const code = text.codePointAt(offset)
+  return code === undefined ? undefined : String.fromCodePoint(code)
+}
+
+/** The whole character that ends at `offset`. */
+function characterBefore(text: string, offset: number): string | undefined {
+  if (offset <= 0) return undefined
+  return offset >= 2 && isLowSurrogate(text.charCodeAt(offset - 1)) && isHighSurrogate(text.charCodeAt(offset - 2))
+    ? text.slice(offset - 2, offset)
+    : text[offset - 1]
+}
 
 /** Whether `offset` lies inside one word, so `Non-Vim` is one word and `Vim` does not end inside it (§20.16.2). */
 function insideWord(text: string, offset: number): boolean {
-  const before = text[offset - 1]
-  const after = text[offset]
+  // An offset between the two halves of one character lies inside that character.
+  if (isLowSurrogate(text.charCodeAt(offset)) && isHighSurrogate(text.charCodeAt(offset - 1))) return true
+  const before = characterBefore(text, offset)
+  const after = characterAt(text, offset)
   if (isWord(before) && isWord(after)) return true
-  if (after !== undefined && HYPHEN.test(after)) return isWord(before) && isWord(text[offset + 1])
-  if (before !== undefined && HYPHEN.test(before)) return isWord(after) && isWord(text[offset - 2])
+  if (after !== undefined && HYPHEN.test(after)) return isWord(before) && isWord(characterAt(text, offset + 1))
+  if (before !== undefined && HYPHEN.test(before)) return isWord(after) && isWord(characterBefore(text, offset - 1))
   return false
 }
 
@@ -34,9 +53,17 @@ export function normalizeKeyword(phrase: string): string | undefined {
   return /[\p{L}\p{N}]/u.test(normalized) ? normalized : undefined
 }
 
+/**
+ * Text as keywords compare it: Unicode NFC and lowercase, with Greek final sigma as `σ`, because
+ * case-insensitive matching treats `Σ`, `σ` and `ς` as one letter while lowercasing does not.
+ */
+export function foldKeywordText(text: string): string {
+  return text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ')
+}
+
 /** The case-insensitive identity of a phrase, so `Foo  Bar` and `foo bar` are one keyword. */
 export function keywordKey(phrase: string): string {
-  return (normalizeKeyword(phrase) ?? '').toLowerCase()
+  return foldKeywordText(normalizeKeyword(phrase) ?? '')
 }
 
 /** Normalizes a stored list and keeps the first spelling of each identity. */
@@ -46,7 +73,7 @@ export function normalizeKeywordList(phrases: readonly string[]): readonly strin
   for (const phrase of phrases) {
     const normalized = normalizeKeyword(phrase)
     if (normalized === undefined) continue
-    const key = normalized.toLowerCase()
+    const key = foldKeywordText(normalized)
     if (seen.has(key)) continue
     seen.add(key)
     result.push(normalized)
@@ -65,16 +92,16 @@ export function sortedKeywords(keywords: readonly string[]): readonly string[] {
 
 /** The stored spelling of the document's keyword with this identity. */
 export function findKeyword(document: Document, key: string): string | undefined {
-  return documentKeywords(document).find((keyword) => keyword.toLowerCase() === key)
+  return documentKeywords(document).find((keyword) => foldKeywordText(keyword) === key)
 }
 
 /** Adds the phrase, or removes it when the document already has a keyword with the same identity. */
 export function toggleKeyword(document: Document, phrase: string): Document {
   const normalized = normalizeKeyword(phrase)
   if (normalized === undefined) return document
-  const key = normalized.toLowerCase()
+  const key = foldKeywordText(normalized)
   const keywords = documentKeywords(document)
-  const remaining = keywords.filter((keyword) => keyword.toLowerCase() !== key)
+  const remaining = keywords.filter((keyword) => foldKeywordText(keyword) !== key)
   const next = remaining.length === keywords.length ? [...keywords, normalized] : remaining
   return next.length === 0 ? { roots: document.roots } : { roots: document.roots, keywords: next }
 }
@@ -83,8 +110,21 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 }
 
+/**
+ * The expression of a stored, NFC phrase. Each composed character also matches its decomposed form, so
+ * `Café` matches `Cafe` followed by a combining acute accent, and the note text stays as written.
+ */
 function phrasePattern(phrase: string): string {
-  return phrase.split(' ').map(escapeRegExp).join('\\s+')
+  const characterPattern = (character: string): string => {
+    const decomposed = character.normalize('NFD')
+    return decomposed === character
+      ? escapeRegExp(character)
+      : `(?:${escapeRegExp(character)}|${escapeRegExp(decomposed)})`
+  }
+  return phrase
+    .split(' ')
+    .map((word) => [...word].map(characterPattern).join(''))
+    .join('\\s+')
 }
 
 // The guards are `insideWord` as lookarounds: no word character, and no joining hyphen, at either end.
@@ -285,11 +325,12 @@ export function keywordPhraseAt(text: string, start: number, end: number): strin
   let from = Math.max(0, Math.min(start, end))
   let to = Math.min(text.length, Math.max(start, end))
   if (from === to) {
-    if (!isWord(text[from]) && !insideWord(text, from + 1)) {
-      if (isWord(text[from - 1])) from -= 1
+    if (!isWord(characterAt(text, from)) && !insideWord(text, from + 1)) {
+      const previous = characterBefore(text, from)
+      if (isWord(previous)) from -= previous!.length
       else return undefined
     }
-    to = from + 1
+    to = from + (characterAt(text, from)?.length ?? 1)
   }
   while (from > 0 && insideWord(text, from)) from -= 1
   while (to < text.length && insideWord(text, to)) to += 1
@@ -313,20 +354,19 @@ export function suggestKeywords(
   links: readonly LinkRange[] = [],
 ): KeywordCompletion | undefined {
   if (keywords.length === 0 || caret <= 0 || caret > text.length) return undefined
-  if (!isWord(text[caret - 1]) || insideWord(text, caret)) return undefined
+  if (!isWord(characterBefore(text, caret)) || insideWord(text, caret)) return undefined
   if (links.some((link) => link.start < caret && link.end >= caret)) return undefined
+  const keys = keywords.map((keyword) => [keyword, foldKeywordText(keyword)] as const)
   const longest = Math.max(...keywords.map((keyword) => keyword.length))
   const lineStart = text.lastIndexOf('\n', caret - 1) + 1
   let best: KeywordCompletion | undefined
   for (let start = caret - 1; start >= lineStart && caret - start <= longest * 2; start -= 1) {
-    if (!isWord(text[start]) || insideWord(text, start)) continue
-    const fragment = text.slice(start, caret).replace(/\s+/gu, ' ').toLowerCase()
-    if (fragment.length < 2) continue
-    const suggestions = keywords
-      .filter((keyword) => {
-        const key = keyword.toLowerCase()
-        return key.startsWith(fragment) && key !== fragment
-      })
+    if (!isWord(characterAt(text, start)) || insideWord(text, start)) continue
+    const fragment = foldKeywordText(text.slice(start, caret).replace(/\s+/gu, ' '))
+    if ([...fragment].length < 2) continue
+    const suggestions = keys
+      .filter(([, key]) => key.startsWith(fragment) && key !== fragment)
+      .map(([keyword]) => keyword)
       .toSorted((first, second) => first.localeCompare(second))
     if (suggestions.length > 0) best = { start, end: caret, suggestions }
   }

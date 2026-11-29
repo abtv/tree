@@ -63,7 +63,7 @@ function referenceOccurrences(
   text: string,
   links: readonly { start: number; end: number }[],
 ): { start: number; end: number; key: string }[] {
-  const word = '[\\p{L}\\p{N}_]'
+  const word = '[\\p{L}\\p{M}\\p{N}_]'
   const hyphen = '[-\\u2010]'
   const matches = keywords.flatMap((keyword) => {
     const phrase = keyword.split(' ').join('\\s+')

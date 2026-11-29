@@ -1,4 +1,5 @@
 import type { NodeResult } from '../application/node-result'
+import { foldKeywordText } from '../domain/keywords'
 import { moveSuggestionIndex } from './completion-controller'
 
 interface SearchSource {
@@ -84,14 +85,15 @@ export class GlobalSearchSession {
   }
 
   /**
-   * The keyword list filters locally by a case-insensitive substring of each word of the query. The
-   * completed query is lowercase, so smart-case highlighting ignores case as the filter does.
+   * The keyword list filters locally by a substring of each word of the query, compared as keywords
+   * compare text (`foldKeywordText`). The completed query is lowercase, so smart-case highlighting ignores
+   * case as the filter does.
    */
   private filterKeywords(query: string): void {
     const completedQuery = query.toLowerCase()
-    const terms = completedQuery.split(/\s+/u).filter(Boolean)
+    const terms = foldKeywordText(completedQuery).split(/\s+/u).filter(Boolean)
     const items = (this.source.keywords?.() ?? []).filter((item) =>
-      terms.every((term) => item.text.toLowerCase().includes(term)),
+      terms.every((term) => foldKeywordText(item.text).includes(term)),
     )
     this.set({ ...closed, scope: 'keywords', query, completedQuery, items })
   }

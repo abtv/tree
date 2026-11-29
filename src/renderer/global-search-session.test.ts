@@ -257,4 +257,25 @@ describe('global Search session', () => {
 
     expect(changed).toHaveBeenCalledOnce()
   })
+
+  // @requirement PRODUCT.md §20.16.3
+  it('filters keywords as keywords compare text, so a final sigma matches a medial one', () => {
+    const session = new GlobalSearchSession({
+      initial: () => initial,
+      search: () => () => undefined,
+      keywords: () => [
+        { id: 'μοσχα', text: 'ΜΟΣΧΑ', path: null },
+        { id: 'café', text: 'Café', path: null },
+      ],
+    })
+    session.open('keywords')
+
+    session.edit('ΜΟΣ')
+
+    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['ΜΟΣΧΑ'])
+
+    session.edit('café')
+
+    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Café'])
+  })
 })

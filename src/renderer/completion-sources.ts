@@ -2,7 +2,7 @@ import { calendarDateOf, formatCanonicalDate, weekdayOf, type DayNumber } from '
 import type { DateTextRange } from '../domain/date-recognition'
 import { suggestEmoji, type EmojiSuggestion } from '../domain/emoji-completion'
 import { suggestDates } from '../domain/natural-date'
-import type { KeywordCompletion } from '../domain/keywords'
+import { keywordKey, type KeywordCompletion } from '../domain/keywords'
 
 export interface CompletionSuggestion {
   readonly id: string
@@ -50,7 +50,7 @@ export function recognizeCompletion(
   // A keyword-only list starts where the keyword fragment starts, so its suggestions need no own start.
   const keywordSuggestions: CompletionSuggestion[] =
     keywordMatch?.suggestions.map((keyword) => ({
-      id: `keyword:${keyword.toLowerCase()}`,
+      id: `keyword:${keywordKey(keyword)}`,
       replacement: keyword,
       label: keyword,
       description: 'keyword',

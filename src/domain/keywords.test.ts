@@ -39,6 +39,13 @@ describe('keyword normalization', () => {
     expect(normalizeKeywordList(['Foo  Bar', 'foo bar', '  ', 'Baz', 'BAZ', '!'])).toEqual(['Foo Bar', 'Baz'])
     expect(keywordKey(' FOO\tbar ')).toBe('foo bar')
   })
+
+  // @requirement PRODUCT.md §20.16.1
+  it('treats Greek final and medial sigma and canonically equivalent spellings as one identity', () => {
+    expect(normalizeKeywordList(['Σ', 'σ', 'ς'])).toEqual(['Σ'])
+    expect(keywordKey('Οςμή')).toBe(keywordKey('ΟΣΜΉ'))
+    expect(normalizeKeywordList(['Café', 'café'])).toEqual(['Café'])
+  })
 })
 
 describe('toggling keywords', () => {
@@ -120,6 +127,16 @@ describe('recognizing keywords', () => {
 
     expect(texts(text, matcher.find(text))).toEqual(['ς', 'Σ', 'maſſ'])
     expect(matcher.find(text).map(({ key }) => key)).toEqual(['σ', 'σ', 'mass'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('recognizes canonically equivalent text and whole characters without changing offsets', () => {
+    const text = 'Café and Café'
+
+    expect(texts(text, new KeywordMatcher(['Café']).find(text))).toEqual(['Café', 'Café'])
+    // A combining mark belongs to its letter, so `Cafe` does not end before it.
+    expect(new KeywordMatcher(['Cafe']).find(text)).toEqual([])
+    expect(texts('a 𐐀 b 𐐀𐐁', new KeywordMatcher(['𐐀']).find('a 𐐀 b 𐐀𐐁'))).toEqual(['𐐀'])
   })
 
   // @requirement PRODUCT.md §20.16.2
@@ -268,6 +285,15 @@ describe('choosing a phrase to mark', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it('takes a letter with its combining marks and a letter outside the Basic Multilingual Plane whole', () => {
+    expect(keywordPhraseAt('Café at home', 2, 2)).toBe('Café')
+    expect(keywordPhraseAt('Café at home', 5, 5)).toBe('Café')
+    expect(keywordPhraseAt('𐐀 next', 0, 0)).toBe('𐐀')
+    expect(keywordPhraseAt('say 𐐀𐐁', 8, 8)).toBe('𐐀𐐁')
+    expect(keywordPhraseAt('say 𐐀𐐁 x', 5, 5)).toBe('𐐀𐐁')
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it('finds no word under a Normal caret on a space or between punctuation', () => {
     expect(keywordPhraseAt('hello wonderful', 5, 6)).toBeUndefined()
     expect(keywordPhraseAt('a -- b', 2, 3)).toBeUndefined()
@@ -300,6 +326,16 @@ describe('completing keywords', () => {
     expect(suggestKeywords(keywords, 'xfo', 3)).toBeUndefined()
     expect(suggestKeywords(keywords, 'fo', 2, [{ start: 0, end: 2, url: 'https://example.com' }])).toBeUndefined()
     expect(suggestKeywords([], 'fo', 2)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.16.5
+  it('compares fragments as keywords compare text: final sigma, composition and whole characters', () => {
+    expect(suggestKeywords(['ΜΟΣΧΑ'], 'ΜΟΣ', 3)?.suggestions).toEqual(['ΜΟΣΧΑ'])
+    expect(suggestKeywords(['Οσμή'], 'Ος', 2)?.suggestions).toEqual(['Οσμή'])
+    expect(suggestKeywords(['Café au lait'], 'café a', 7)).toEqual({ start: 0, end: 7, suggestions: ['Café au lait'] })
+    // One letter outside the Basic Multilingual Plane is one character, too short to complete.
+    expect(suggestKeywords(['𐐀𐐁𐐂'], '𐐀', 2)).toBeUndefined()
+    expect(suggestKeywords(['𐐀𐐁𐐂'], '𐐀𐐁', 4)?.suggestions).toEqual(['𐐀𐐁𐐂'])
   })
 
   // @requirement PRODUCT.md §20.16.5
