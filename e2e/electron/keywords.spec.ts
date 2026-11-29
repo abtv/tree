@@ -158,6 +158,27 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect(rows.locator('.node-input')).toHaveText('Call Bob now')
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Bob$/)
   })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('returns from the selected heading with Ctrl+O and creates nothing', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'bob', text: 'Call Bob now', children: [] }], keywords: ['Bob'] },
+      location: { currentParentId: null, selectedNodeId: 'bob' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await window.keyboard.press('k')
+    await expect(heading).toBeFocused()
+
+    await window.keyboard.press('Control+o')
+
+    await expect(heading).toHaveCount(0)
+    await expect(window.locator('.node-list .node-row')).toHaveCount(1)
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+  })
 })
 
 test.describe('Keyword view in the dark appearance', () => {

@@ -689,7 +689,12 @@ export function App({
       event.preventDefault()
       event.stopPropagation()
     }
-    if ((normal && (event.key === 'o' || event.key === 'O')) || (!normal && plain && event.key === 'Enter')) {
+    // `O` carries Shift, so only Cmd and Ctrl are excluded: `Ctrl+O` leaves the view below.
+    const unmodified = !event.metaKey && !event.ctrlKey
+    if (
+      (normal && unmodified && (event.key === 'o' || event.key === 'O')) ||
+      (!normal && plain && event.key === 'Enter')
+    ) {
       handled()
       if (persistenceLocked) return
       if (store.createFromKeywordHeading() && vimEnabled) vimTextCommandState.setMode('insert')

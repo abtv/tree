@@ -140,6 +140,23 @@ it('selects the heading above the first row and creates a mentioning node from i
 })
 
 // @requirement PRODUCT.md §20.16.4
+it('returns from the heading with Ctrl+O without creating a node', async () => {
+  const { f, input } = await markCarol()
+  await f.focus(input, 7)
+  await f.press(input, 'Enter')
+  const row = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(row, 0)
+  await f.press(row, 'k')
+  const before = ready(f).document
+
+  await f.press(screen.getByRole('heading', { name: 'Carol' }), 'o', { ctrlKey: true })
+
+  expect(ready(f).keywordView).toBeUndefined()
+  expect(ready(f).document).toBe(before)
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
+// @requirement PRODUCT.md §20.16.4
 it('opens an unused keyword with its heading selected and removes it with Leader t k there', async () => {
   const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Bob'] } })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
