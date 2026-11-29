@@ -600,33 +600,31 @@ export function GlobalSearchPopup({
       aria-modal="true"
       aria-label={scopeTitle === undefined ? 'Search' : scopeLabel}
     >
-      <div className="node-search-input-wrap">
-        <input
-          ref={input}
-          type="search"
-          className="node-search-input"
-          aria-label="Search query"
-          placeholder={
-            scopeTitle === undefined
-              ? 'Search text'
-              : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
-          }
-          value={query}
-          data-editor-focus-borrow=""
-          onChange={(event) => {
-            const { value } = event.currentTarget
-            if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent)) session.endComposition(value)
-            else session.edit(value)
-          }}
-          onCompositionStart={() => {
-            session.beginComposition()
-          }}
-          onCompositionEnd={(event) => {
-            if (!session.isComposing()) return
-            session.endComposition(event.currentTarget.value)
-          }}
-        />
-      </div>
+      <input
+        ref={input}
+        type="search"
+        className="node-search-input"
+        aria-label="Search query"
+        placeholder={
+          scopeTitle === undefined
+            ? 'Search text'
+            : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
+        }
+        value={query}
+        data-editor-focus-borrow=""
+        onChange={(event) => {
+          const { value } = event.currentTarget
+          if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent)) session.endComposition(value)
+          else session.edit(value)
+        }}
+        onCompositionStart={() => {
+          session.beginComposition()
+        }}
+        onCompositionEnd={(event) => {
+          if (!session.isComposing()) return
+          session.endComposition(event.currentTarget.value)
+        }}
+      />
       <div className="node-search-section-title node-search-results-heading">
         <span>{heading}</span>
         {items.length > 0 && (

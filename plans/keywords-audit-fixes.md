@@ -28,13 +28,13 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Done |
 | A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/keyword-view.ts`, tests | High (history state, memory bound) | Done |
 | A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Low (docs and a test) | Done |
-| A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Planned |
+| A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Done |
 
 Acceptance evidence for every task: the owning requirement states the behavior, a test fails without the change and passes with it, `npm run check` passes and the affected Electron specs pass. After the last task, an independent review of the batch and product verification of A2–A6.
 
 ## Next task
 
-A13.
+Independent review of the batch and product verification of A2–A6; then fix the self-review follow-up below and any findings. After that, owner confirmation that no tasks remain.
 
 ## Decisions and findings
 
@@ -47,6 +47,7 @@ A13.
 - A8 settled three minor gaps by recorded principles: combining marks belong to their letter's word (a word is a run of letters, and NFC storage already treats canonical equivalents as one phrase); recognition matches canonically equivalent text without rewriting it (recognition changes no text); Greek final sigma folds to `σ` (keywords are case-insensitive). A saved list that holds two keywords differing only in final and medial sigma loads as one, as any case-only duplicate does.
 - A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
 - A11 reuses the departure records `EditorHistory` keeps for expansion views: a deleted member stays while an undo or redo state can restore it. Validated at the High Risk tier: full `npm run test:e2e` (1,217 passed), browser suite, `npm run audit` (20 moderate development-only `minimatch` advisories; `--omit=dev` clean).
+- A13 removed the wrapper and moved `flex-shrink: 0` to the input; the Search popup screenshots (`keywords-list`, `gray-search`, `gray-literal-search`, `search-results-presentation-*`, `search-selected-fragment-*`, `search-image-thumbnails-*`) match their baselines unchanged.
 - Open follow-up from self-review: a fold that hides the row the selected keyword heading left blurs the heading (pre-existing); to fix with the batch review's findings.
 
 ## Owner involvement
