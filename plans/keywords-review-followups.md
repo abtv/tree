@@ -30,7 +30,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Batch review and product verification of F1–F9, full validation, then the owner's confirmation that no tasks remain.
+Owner confirmation that no tasks remain; then retire this plan. Batch review, product verification and full validation are done. The review found two F9 boundary gaps (switching Vim editing, macOS Ctrl caret keys) and a README wording error, fixed in follow-up commits. Reserved for the owner: whether to change PRODUCT §20.2.6 so that every Leader command ends character Visual (F8).
 
 ## Owner involvement
 
