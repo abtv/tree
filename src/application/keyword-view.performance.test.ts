@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { buildNodeIndex, type Document, type TreeNode } from '../domain/document'
-import { keywordMatcherFor } from '../domain/keywords'
+import { KeywordMatcher, keywordMatcherFor } from '../domain/keywords'
 import { COLLAPSED_EXPANSION_STATE } from './expansion-state'
 import { createdRoots, keywordViewRows, type KeywordViewState } from './keyword-view'
+import { EditorStore } from './editor-store'
+import { createServices, firstLocation, freshIds } from './test/editor-store-arbitraries'
 
 function countedRoots(count: number, onRead: () => void): TreeNode[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -67,6 +69,37 @@ it('finds the nodes a command created without walking the path of each unchanged
 
   // One read of each of the 22,200 unchanged nodes; a path lookup would add one per ancestor of each.
   expect(reads).toBe(22_200)
+})
+
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §22.1
+it('walks the document once for a keystroke in an open keyword view', async () => {
+  const roots: TreeNode[] = Array.from({ length: 5_000 }, (_, index) => ({
+    id: `n${index}`,
+    text: index % 100 === 0 ? `ask Alex ${index}` : `item ${index}`,
+    children: [],
+  }))
+  const document: Document = { roots, keywords: ['Alex'] }
+  const store = new EditorStore(
+    createServices({ version: 7, document, location: firstLocation(document), view: { expandedIds: [] } }, () => ({
+      kind: 'text',
+      text: '',
+    })),
+    freshIds(),
+  )
+  await store.initialize()
+  store.openKeyword('alex')
+  store.getVisibleRows()
+  // A traversal for the view asks the matcher about every node once.
+  const visits = vi.spyOn(KeywordMatcher.prototype, 'nodeKeywords')
+
+  // One keystroke in a listed row publishes the edit and the renderer reads the rows again.
+  store.editText('n0', 'ask Alex 0!')
+  store.getVisibleRows()
+
+  // One traversal visits every unlisted node once (4,950 here); a second traversal doubles the count.
+  expect(visits.mock.calls.length).toBeLessThanOrEqual(roots.length)
+  visits.mockRestore()
 })
 
 // @requirement PRODUCT.md §20.16.2

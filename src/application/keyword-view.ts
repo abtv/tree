@@ -40,9 +40,17 @@ export function openKeywordView(
   }
 }
 
+// The listed nodes of the last document each view was derived for. Keeping the rows of a document change
+// listed asks again for the nodes the rows were built from, so a keystroke walks the document once.
+const listedNodes = new WeakMap<KeywordViewState, { document: Document; nodes: readonly TreeNode[] }>()
+
 /** Listed nodes in document order: every current occurrence and every node listed before. */
 export function keywordViewNodes(document: Document, view: KeywordViewState): readonly TreeNode[] {
-  return nodesWithKeyword(document, view.key, view.members)
+  const cached = listedNodes.get(view)
+  if (cached?.document === document) return cached.nodes
+  const nodes = nodesWithKeyword(document, view.key, view.members)
+  listedNodes.set(view, { document, nodes })
+  return nodes
 }
 
 /**
