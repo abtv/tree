@@ -149,6 +149,20 @@ describe('recognizing keywords', () => {
     expect(nodesWithKeyword(document, 'alex').map(({ id }) => id)).toEqual(['a', 'c'])
     expect(nodesWithKeyword(document, 'bob')).toEqual([])
   })
+
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.4
+  it('lists a node only where the keyword itself occurs, not inside a longer keyword that wins', () => {
+    const document: Document = {
+      roots: [node('both', 'foo bar'), node('short', 'foo baz'), node('long', 'say foo bar, then foo')],
+      keywords: ['foo', 'foo bar'],
+    }
+
+    expect(nodesWithKeyword(document, 'foo').map(({ id }) => id)).toEqual(['short', 'long'])
+    expect(nodesWithKeyword(document, 'foo bar').map(({ id }) => id)).toEqual(['both', 'long'])
+    // A node listed before stays listed even without an occurrence.
+    expect(nodesWithKeyword(document, 'foo', new Set(['both'])).map(({ id }) => id)).toEqual(['both', 'short', 'long'])
+  })
 })
 
 describe('recognizing keywords in a text prefix', () => {

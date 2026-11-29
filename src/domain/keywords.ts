@@ -200,29 +200,20 @@ export function keywordAt(ranges: readonly KeywordRange[], offset: number): Keyw
   return ranges.find((range) => range.start <= offset && offset < range.end)
 }
 
-let lastSingleMatcher: KeywordMatcher | undefined
-
 /**
- * The recognizer of one keyword, kept while the same keyword is asked for again, so a view rebuilt on
- * every keystroke rescans only the edited node rather than all node text.
- */
-function singleKeywordMatcher(keyword: string): KeywordMatcher {
-  if (lastSingleMatcher?.keywords[0] !== keyword) lastSingleMatcher = new KeywordMatcher([keyword])
-  return lastSingleMatcher
-}
-
-/**
- * Nodes whose text contains the keyword in full, and nodes that `listed` names, in document order. A
- * listed node stays in the result after its occurrence or the keyword itself is removed.
+ * Nodes with an occurrence of the keyword, and nodes that `listed` names, in document order. An occurrence
+ * follows §20.16.2, so text that a longer keyword wins does not count. A listed node stays in the result
+ * after its occurrence or the keyword itself is removed. The document's shared matcher caches each node's
+ * occurrences, so a view rebuilt on every keystroke rescans only the edited node.
  */
 export function nodesWithKeyword(document: Document, key: string, listed?: ReadonlySet<NodeId>): readonly TreeNode[] {
-  const keyword = findKeyword(document, key)
-  const matcher = keyword === undefined ? undefined : singleKeywordMatcher(keyword)
+  const matcher = findKeyword(document, key) === undefined ? undefined : keywordMatcherFor(document)
   const found: TreeNode[] = []
   const stack = [...document.roots].reverse()
   while (stack.length > 0) {
     const node = stack.pop()!
-    if (listed?.has(node.id) === true || (matcher?.nodeKeywords(node).length ?? 0) > 0) found.push(node)
+    if (listed?.has(node.id) === true || matcher?.nodeKeywords(node).some((range) => range.key === key) === true)
+      found.push(node)
     for (let index = node.children.length - 1; index >= 0; index -= 1) stack.push(node.children[index]!)
   }
   return found
