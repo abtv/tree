@@ -24,7 +24,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Done |
 | A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Done |
 | A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Done |
-| A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Planned |
+| A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Planned |
 | A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/editor-history.ts`, tests | Moderate | Planned |
 | A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Minimal | Planned |
@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A9.
+A10.
 
 ## Decisions and findings
 
@@ -45,6 +45,7 @@ A9.
 - A7 settled the audit's hyperlink question by the recorded principle that hyperlink text is never an occurrence: a phrase reaching into a link is not a candidate, so it cannot hide a shorter occurrence. Recognition now costs about 10% more for separate occurrences and up to 3.5 times more where every occurrence overlaps another keyword (measured in `docs/architecture/search.md` §13.3.5).
 - A7: `docs/architecture/application.md` §7.7 still describes neither the A2 path-group wrapper nor A11; A12 adds both.
 - A8 settled three minor gaps by recorded principles: combining marks belong to their letter's word (a word is a run of letters, and NFC storage already treats canonical equivalents as one phrase); recognition matches canonically equivalent text without rewriting it (recognition changes no text); Greek final sigma folds to `σ` (keywords are case-insensitive). A saved list that holds two keywords differing only in final and medial sigma loads as one, as any case-only duplicate does.
+- A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
 
 ## Owner involvement
 

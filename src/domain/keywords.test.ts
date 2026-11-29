@@ -320,6 +320,34 @@ describe('completing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.5
+  it('continues a phrase across a whitespace run of any length', () => {
+    const text = `say foo${' '.repeat(40)}ba`
+
+    expect(suggestKeywords(keywords, text, text.length)).toEqual({
+      start: 4,
+      end: text.length,
+      suggestions: ['Foo Bar'],
+    })
+  })
+
+  // @requirement PRODUCT.md §20.16.5
+  it('takes no fragment that reaches into a link or a previous line, so a shorter fragment completes', () => {
+    const links = [{ start: 0, end: 4, url: 'https://example.com/team' }]
+
+    expect(suggestKeywords(['Team Alex', 'Alpha'], 'Team al', 7, links)).toEqual({
+      start: 5,
+      end: 7,
+      suggestions: ['Alpha'],
+    })
+    expect(suggestKeywords(['Team Alex', 'Alpha'], 'Team al', 7)?.start).toBe(0)
+    expect(suggestKeywords(['Foo Bar', 'Bar baz'], 'foo\nba', 6)).toEqual({
+      start: 4,
+      end: 6,
+      suggestions: ['Bar baz'],
+    })
+  })
+
+  // @requirement PRODUCT.md §20.16.5
   it('offers nothing inside a word, after a space, inside a link or without keywords', () => {
     expect(suggestKeywords(keywords, 'fox', 2)).toBeUndefined()
     expect(suggestKeywords(keywords, 'fo ', 3)).toBeUndefined()

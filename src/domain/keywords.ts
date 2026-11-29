@@ -343,9 +343,13 @@ export interface KeywordCompletion {
   readonly suggestions: readonly string[]
 }
 
+const WHITESPACE = /\s/u
+
 /**
- * Keywords that the text before the caret begins, ignoring case and whitespace runs. The fragment
- * starts at a word boundary, has at least two characters and ends a word at the caret.
+ * Keywords that the text before the caret begins, ignoring case, Unicode composition and whitespace runs
+ * (§20.16.5). The fragment starts at a word boundary, has at least two characters and ends a word at the
+ * caret. It stays on the caret's line and after every hyperlink, so accepting a keyword never replaces a
+ * line break or link text; of the fragments that remain, the longest that begins a keyword wins.
  */
 export function suggestKeywords(
   keywords: readonly string[],
@@ -358,9 +362,18 @@ export function suggestKeywords(
   if (links.some((link) => link.start < caret && link.end >= caret)) return undefined
   const keys = keywords.map((keyword) => [keyword, foldKeywordText(keyword)] as const)
   const longest = Math.max(...keywords.map((keyword) => keyword.length))
-  const lineStart = text.lastIndexOf('\n', caret - 1) + 1
+  const floor = Math.max(
+    text.lastIndexOf('\n', caret - 1) + 1,
+    ...links.filter((link) => link.end <= caret).map((link) => link.end),
+  )
   let best: KeywordCompletion | undefined
-  for (let start = caret - 1; start >= lineStart && caret - start <= longest * 2; start -= 1) {
+  // The fragment's length with each whitespace run counted once, as it compares with keywords. A decomposed
+  // letter takes more code units than its stored form, so the scan allows twice the longest keyword.
+  let collapsed = 0
+  for (let start = caret - 1; start >= floor; start -= 1) {
+    const continuesRun = WHITESPACE.test(text[start]!) && start + 1 < caret && WHITESPACE.test(text[start + 1]!)
+    if (!continuesRun) collapsed += 1
+    if (collapsed > longest * 2) break
     if (!isWord(characterAt(text, start)) || insideWord(text, start)) continue
     const fragment = foldKeywordText(text.slice(start, caret).replace(/\s+/gu, ' '))
     if ([...fragment].length < 2) continue
