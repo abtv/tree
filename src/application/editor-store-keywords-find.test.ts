@@ -92,6 +92,32 @@ it('keeps the first Find result when navigation starts from the selected heading
   expect(store.search.getResult()?.destination?.nodeId).toBe('vim')
 })
 
+// @requirement PRODUCT.md §20.16.4
+it('finds forward from the heading from before the first row and backward from it by wrapping', async () => {
+  const store = await setup()
+  store.openKeyword('alex')
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('Alex')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  // The heading keeps the row it left as the location's node; Find must not start from that row.
+  store.selectNode('vim', 0)
+  store.selectKeywordHeading()
+
+  store.search.navigate(store.searchOrigin(0), 1, 1)
+  await vi.runAllTimersAsync()
+
+  // The first row starts with the match, which an origin on that row's first character would skip.
+  expect(store.search.getResult()?.destination).toMatchObject({ nodeId: 'vim', start: 0 })
+
+  store.selectNode('notes', 0)
+  store.selectKeywordHeading()
+  store.search.navigate(store.searchOrigin(0), -1, 1)
+  await vi.runAllTimersAsync()
+
+  expect(store.search.getResult()?.destination).toMatchObject({ nodeId: 'notes', start: 0 })
+})
+
 // @requirement PRODUCT.md §20.2.31
 // @requirement PRODUCT.md §20.16.4
 it('closes the folds Find opened at the root level when a keyword view opens', async () => {

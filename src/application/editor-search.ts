@@ -170,6 +170,13 @@ export class EditorSearch {
         return row.kind === 'node' ? { nodeId: row.nodeId, day: row.day, offset } : { beforeDay: row.day, offset: 0 }
       }
     }
+    // The keyword heading stands above the first row, so Find from it starts before every displayed match:
+    // an offset before the first row's text puts even a match at its start after the origin.
+    const view = state.keywordView
+    if (view?.headingSelected === true) {
+      const first = keywordViewRows(state.document, view)[0]
+      if (first !== undefined) return { nodeId: first.node.id, offset: -1 }
+    }
     return { nodeId: state.location.selectedNodeId, offset }
   }
 

@@ -680,6 +680,8 @@ export function App({
       normal: vimEnabled && vimMode === 'normal',
       vim: vimEnabled ? vimTextCommandState : undefined,
       persistenceLocked,
+      openFind: () => localSearch.open(),
+      navigateFind: localSearch.navigate,
     })
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {

@@ -19,7 +19,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A1 | 7, creation wording | A node created on a keyword-view row stays listed after its real parent folds. §20.16.4 states that `o` and `Enter` create as in Tree: a sibling, or a first child of an expanded row with children. | `src/application/editor-store.ts`, keyword store tests, `docs/product/keywords.md` | Moderate | Done |
 | A2 | 8 | Toggling a fold in a keyword view decides focus from the view's displayed rows, and a still-displayed editor keeps focus and caret when its path heading changes. | `src/renderer/App.tsx`, `src/application/editor-store.ts`, `e2e/electron/keywords.spec.ts` | Moderate | Done |
 | A3 | 2, 3 | `Cmd+click` resolves the occurrence from the clicked keyword text, so its right edge and read-only Agenda text open the keyword; the pointer shows a hand over Agenda occurrences. | `src/renderer/node-input-pointer-handlers.ts`, `src/renderer/editor-dom.ts`, `src/renderer/styles.css`, `e2e/electron/keywords.spec.ts` | Moderate (pixels) | Done |
-| A4 | 12 | On the keyword heading, Vim `G` selects the last row and `/`, `n` and `N` open and continue Find from before the first row. | `src/renderer/keyword-heading-keys.ts`, `src/application/editor-search.ts`, `src/renderer/App.tsx`, tests, `docs/product/keywords.md` | Moderate | Planned |
+| A4 | 12 | On the keyword heading, Vim `G` selects the last row and `/`, `n` and `N` open and continue Find from before the first row. | `src/renderer/keyword-heading-keys.ts`, `src/application/editor-search.ts`, `src/renderer/App.tsx`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A5 | 13 | A keyword opened from the Keyword List started in Vim Help returns with `Ctrl+O` to the notes caret. | `src/renderer/GlobalSearchPopup.tsx`, `e2e/electron/keywords.spec.ts` | Moderate | Planned |
 | A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Planned |
 | A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Planned |
@@ -34,13 +34,14 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A4.
+A5.
 
 ## Decisions and findings
 
 - A2: pressing any disclosure triangle cleared the document selection, which reset the caret of a focused decorated editor to the start, in Tree as well as in a keyword view. The triangle now keeps the focused editor's own caret or selection and still clears any other selection (commit `1af79910` introduced the clearing for right-clicks).
 - A2 was committed before the browser suite ran; `npm run test:web:chromium` passed afterwards on the A3 working tree, which contains A2.
 - A3: a press on the very last pixel of an occurrence hit-tests to the editor rather than the keyword text and shows no hand, so it is not an occurrence click; the defect was the right half of the last letter, where the native caret lands after the occurrence.
+- A4: Find from the heading starts before the first displayed row (offset −1 on that row), so a match at the very start of the first row comes first and `N` wraps to the last match. The owner's real-keyboard check of `G`, `/`, `n` and `N` on the heading is still open.
 
 ## Owner involvement
 

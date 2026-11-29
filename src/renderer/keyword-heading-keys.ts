@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { getCaret } from './editor-dom'
+import { firstNonWhitespace } from './vim-editing'
 import type { ShortcutProfile } from './shortcut-profile'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
@@ -12,15 +13,20 @@ interface HeadingDependencies {
   /** The Vim session while Vim editing is enabled; a node created from the heading enters Insert. */
   vim: VimTextCommandState | undefined
   persistenceLocked: boolean
+  /** Opens local Find, as Vim `/` does on a row. */
+  openFind: () => void
+  /** Continues a confirmed Find, as Vim `n` and `N` do on a row. */
+  navigateFind: (direction: -1 | 1) => void
 }
 
 /**
- * Keys of the read-only keyword heading (`docs/PRODUCT.md` §20.16.4): creation, moving to the first
- * row, leaving the view, and Undo and Redo. Leader sequences reach it through the window capture handler.
+ * Keys of the read-only keyword heading (`docs/PRODUCT.md` §20.16.4): creation, moving to the first or
+ * last row, Find, leaving the view, and Undo and Redo. Leader sequences reach it through the window
+ * capture handler.
  */
 export function handleKeywordHeadingKey(
   event: KeyboardEvent<HTMLElement>,
-  { store, shortcuts, normal, vim, persistenceLocked }: HeadingDependencies,
+  { store, shortcuts, normal, vim, persistenceLocked, openFind, navigateFind }: HeadingDependencies,
 ): void {
   if (event.nativeEvent.isComposing || event.altKey) return
   const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey
@@ -44,6 +50,16 @@ export function handleKeywordHeadingKey(
   ) {
     handled()
     store.moveSelection('down', 0)
+  } else if (normal && unmodified && event.key === 'G') {
+    handled()
+    const last = store.getVisibleRows().at(-1)?.node
+    if (last !== undefined) store.selectNode(last.id, firstNonWhitespace(last.text))
+  } else if (normal && unmodified && event.key === '/') {
+    handled()
+    openFind()
+  } else if (normal && unmodified && (event.key === 'n' || event.key === 'N')) {
+    handled()
+    navigateFind(event.key === 'n' ? 1 : -1)
   } else if (
     (normal && event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'o') ||
     (shortcuts.isPrimary(event) && event.key === ',')

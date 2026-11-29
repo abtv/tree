@@ -269,6 +269,53 @@ test.describe('Vim editing only: keyword heading history', () => {
     for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
     await expect(window.locator('.node-row[data-node-id="bob"] .keyword-text')).toHaveCount(0)
   })
+
+  // @requirement PRODUCT.md §20.2.9
+  // @requirement PRODUCT.md §20.2.26
+  // @requirement PRODUCT.md §20.16.4
+  test('moves to the last row with G and finds from before the first row on the heading', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'first', text: 'target Alex first', children: [] },
+          { id: 'middle', text: 'Alex middle', children: [] },
+          { id: 'last', text: 'Alex target last', children: [] },
+        ],
+        keywords: ['Alex'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'first' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const heading = window.getByRole('heading', { name: 'Alex', exact: true })
+    const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"] .node-input`)
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await window.keyboard.press('k')
+    await expect(heading).toBeFocused()
+
+    await window.keyboard.press('G')
+
+    await expect(row('last')).toBeFocused()
+
+    // Find opened from the heading starts before the first row, so its match at the start of that row comes first.
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    await expect(heading).toBeFocused()
+    await window.keyboard.press('/')
+    await window.keyboard.type('target')
+    await window.keyboard.press('Enter')
+    await expect(row('first')).toBeFocused()
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    await expect(heading).toBeFocused()
+
+    await window.keyboard.press('n')
+
+    await expect(row('first')).toBeFocused()
+
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    await window.keyboard.press('N')
+
+    await expect(row('last')).toBeFocused()
+  })
 })
 
 test.describe('Keyword view in the dark appearance', () => {
