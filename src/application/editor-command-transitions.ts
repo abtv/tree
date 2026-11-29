@@ -107,15 +107,17 @@ export function createFirstChildTransition(
  * Vim `o` on a selected node (`docs/PRODUCT.md` §20.2.10): an expanded node with children gets an empty first child
  * in place, without changing the displayed location; a collapsed node, leaf, or current-parent heading keeps the
  * plain sibling-below creation. `expandId` names the node whose fold must open to show the new child.
+ * `outdentEmptyLeaf` is false where the real parent above is not displayed, such as a keyword view.
  */
 export function openBelowTransition(
   document: Document,
   location: Location,
   createId: () => NodeId,
   expanded = false,
+  outdentEmptyLeaf = true,
 ): StructuralTransition & { expandId?: NodeId } {
   const selected = requireNode(document, location.selectedNodeId)
-  const outdented = outdentEmptyLeafTransition(document, location, selected)
+  const outdented = outdentEmptyLeaf ? outdentEmptyLeafTransition(document, location, selected) : undefined
   if (outdented !== undefined) return outdented
   if (!expanded || selected.node.children.length === 0 || location.currentParentId === location.selectedNodeId) {
     return createSiblingTransition(document, location, 'after', createId)
@@ -167,6 +169,7 @@ export function createSiblingOrFirstChildTransition(
   cursor: number,
   createId: () => NodeId,
   expanded = false,
+  outdentEmptyLeaf = true,
 ): StructuralTransition | RejectedTransition {
   const current = requireNode(document, location.selectedNodeId)
   if (location.currentParentId === location.selectedNodeId) {
@@ -182,7 +185,8 @@ export function createSiblingOrFirstChildTransition(
     }
   }
 
-  if (cursor === current.node.text.length) return openBelowTransition(document, location, createId, expanded)
+  if (cursor === current.node.text.length)
+    return openBelowTransition(document, location, createId, expanded, outdentEmptyLeaf)
 
   const id = createId()
   if (cursor === 0) {

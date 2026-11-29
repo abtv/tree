@@ -1476,6 +1476,7 @@ export class EditorStore {
       cursor,
       this.createId,
       isNodeExpanded(this.displayedExpansion(state), state.location.selectedNodeId),
+      state.keywordView === undefined,
     )
     if (transition.kind === 'rejected') {
       this.reportError(new Error(transition.message))
@@ -1516,7 +1517,7 @@ export class EditorStore {
   }
 
   private openTransition(
-    state: { document: Document; location: Location; expansion: ExpansionState },
+    state: { document: Document; location: Location; expansion: ExpansionState; keywordView?: KeywordViewState },
     position: 'before' | 'after',
   ): StructuralTransition & { expandId?: NodeId } {
     return position === 'after'
@@ -1525,6 +1526,8 @@ export class EditorStore {
           state.location,
           this.createId,
           isNodeExpanded(state.expansion, state.location.selectedNodeId),
+          // A keyword view does not display the real parent that an empty last child would move to.
+          state.keywordView === undefined,
         )
       : createSiblingTransition(state.document, state.location, position, this.createId)
   }

@@ -166,6 +166,30 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it.each(['o', 'Enter', 'a repeated o'] as const)(
+    'creates a sibling with %s on an empty last child of a row instead of moving it out',
+    async (command) => {
+      const { store } = await setup({
+        roots: [node('tree', 'Tree', [node('row', 'alex row', [node('empty', '')])])],
+        keywords: ['Alex'],
+      })
+      store.openKeyword('alex')
+      store.toggleExpansion('row')
+      store.selectNode('empty', 0)
+
+      if (command === 'o') store.createSibling('after')
+      else if (command === 'Enter') store.createSiblingOrFirstChild(0)
+      else store.createSiblingWithText('after', 'again')
+
+      const row = ready(store).document.roots[0]!.children
+      expect(row.map(({ id }) => id)).toEqual(['row'])
+      expect(row[0]!.children.map(({ id }) => id)).toEqual(['empty', 'new-0'])
+      expect(store.getVisibleRows().map((visible) => visible.node.id)).toEqual(['row', 'empty', 'new-0'])
+      expect(ready(store).location.selectedNodeId).toBe('new-0')
+    },
+  )
+
+  // @requirement PRODUCT.md §20.16.4
   it('moves the selection after a deletion to the next row, the previous row, then the heading', async () => {
     const { store } = await setup()
     store.openKeyword('alex')
