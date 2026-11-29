@@ -419,9 +419,7 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
 
   // @requirement PRODUCT.md §20.16.4
   // @requirement PRODUCT.md §23.1
-  test('returns from Agenda opened in a keyword view to the node the view was opened from', async ({
-    userDataDir,
-  }) => {
+  test('returns from Agenda opened in a keyword view to the node the view was opened from', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots, keywords: ['Alex'] },
       location: { currentParentId: 'tree', selectedNodeId: 'vim' },
