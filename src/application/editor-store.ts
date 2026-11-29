@@ -117,6 +117,7 @@ import {
   type AgendaCommand,
 } from './agenda-state'
 import { dayNumberOf } from '../domain/calendar-date'
+import { moveCharacterOffset } from '../domain/text-characters'
 import {
   agendaHistorySelection,
   agendaOriginLocation,
@@ -360,11 +361,13 @@ export class EditorStore {
     if (node === undefined) return false
     const ranges = this.keywordMatcher().nodeKeywords(node)
     const caret = Math.min(start, end)
-    // A collapsed caret just after an occurrence is on it, as it is on the word it follows when marking.
-    const occurrence =
-      Math.abs(end - start) > 1
-        ? undefined
-        : (keywordAt(ranges, caret) ?? (start === end ? keywordAt(ranges, caret - 1) : undefined))
+    // A selection of at most one whole character, as editor motions count it, stands on that character
+    // (§20.16.1). A collapsed caret just after an occurrence is on it, as it is on the word it follows
+    // when marking.
+    const oneCharacter = Math.max(start, end) <= moveCharacterOffset(node.text, caret, 1)
+    const occurrence = !oneCharacter
+      ? undefined
+      : (keywordAt(ranges, caret) ?? (start === end ? keywordAt(ranges, caret - 1) : undefined))
     const phrase = occurrence === undefined ? keywordPhraseAt(node.text, start, end) : occurrence.key
     return phrase !== undefined && this.toggleKeywordPhrase(phrase)
   }

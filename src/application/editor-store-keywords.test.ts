@@ -105,6 +105,23 @@ describe('marking keywords', () => {
     expect(ready(store).document.keywords).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  it('removes the keyword under a selection of one whole character, also outside the BMP or decomposed', async () => {
+    // The Deseret letter takes two UTF-16 code units, the decomposed `é` a letter and a combining accent.
+    const deseret = String.fromCodePoint(0x10400)
+    const decomposed = `Cafe${String.fromCodePoint(0x301)}`
+    const { store } = await setup({
+      roots: [node('a', `${deseret} team`), node('b', `${decomposed} open`)],
+      keywords: [`${deseret} team`, 'Café'],
+    })
+
+    expect(store.toggleKeyword('a', 0, 2)).toBe(true)
+    expect(ready(store).document.keywords).toEqual(['Café'])
+
+    expect(store.toggleKeyword('b', 3, 5)).toBe(true)
+    expect(ready(store).document.keywords).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('opens and removes a keyword from an occurrence that case folding matches', async () => {
     const { store } = await setup({ roots: [node('a', 'ς end')], keywords: ['σ'] })

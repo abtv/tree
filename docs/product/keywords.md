@@ -11,7 +11,7 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * In Vim Normal mode, `<Leader>tk` (§20.2.32) marks the word under the caret as a keyword.
 * In character Visual mode, `<Leader>tk` marks the selected text, extended at both ends to whole words, and returns to Normal mode.
 * On an existing occurrence, `<Leader>tk` removes that keyword instead, so every occurrence loses its bold weight.
-* In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection. A caret directly after a word or an occurrence acts on that word or occurrence.
+* In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection. A caret directly after a word or an occurrence acts on that word or occurrence, and a selection of one character, also one outside the Basic Multilingual Plane or with combining marks, acts as a caret on that character.
 * A word is a run of Unicode letters with their combining marks, digits and underscores, counted by whole characters, so a decomposed `é` or a letter outside the Basic Multilingual Plane is part of its word. A mark after anything else, such as the variation selector of an emoji in `⚠️Deadline` or the keycap mark in `1️⃣Deadline`, is no part of a word. A hyphen (`-` or U+2010) between two such characters joins them into one word, so `Non-Vim` and `e-mail` are each one word; a hyphen next to a space or another hyphen does not. Marking text without a letter or digit does nothing.
 
 * The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space.
