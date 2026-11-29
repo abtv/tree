@@ -213,6 +213,44 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('keeps a node created under an expanded row listed after that row folds', async () => {
+    const { store } = await setup({
+      roots: [node('top', 'Alex top', [node('child', 'Alex child')])],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.toggleExpansion('top')
+    store.selectNode('child', 0)
+    store.createSibling('after')
+    store.editText('new-0', 'created sibling')
+    store.endTextSession()
+
+    store.toggleExpansion('top')
+
+    expect(rows(store)).toEqual([
+      ['top', undefined],
+      ['child', 'Alex top'],
+      ['new-0', undefined],
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('creates a first child of an expanded row with children under the view folds, as Tree does', async () => {
+    const { store } = await setup({
+      roots: [node('top', 'Alex top', [node('child', 'child')])],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.toggleExpansion('top')
+
+    store.createSibling('after')
+
+    expect(ready(store).document.roots[0]!.children.map(({ id }) => id)).toEqual(['new-0', 'child'])
+    store.toggleExpansion('top')
+    expect(rows(store).map(([id]) => id)).toEqual(['top', 'new-0'])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it.each(['o', 'Enter', 'a repeated o'] as const)(
     'creates a sibling with %s on an empty last child of a row instead of moving it out',
     async (command) => {

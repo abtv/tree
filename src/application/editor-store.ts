@@ -690,9 +690,10 @@ export class EditorStore {
       ...view.members,
       ...keywordViewNodes(previous.document, view).map(({ id }) => id),
     ])
+    // A created node becomes a member even when an expanded row already shows it as a child, so it stays
+    // listed after that row folds.
     if (listCreated) {
-      const shown = keywordRowIds(keywordViewRows(next.document, view))
-      const created = createdRoots(previous.document, next.document).filter((id) => !shown.has(id))
+      const created = createdRoots(previous.document, next.document)
       if (created.length > 0) members = new Set([...members, ...created])
     }
     const settled = { ...view, members }

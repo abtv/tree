@@ -1,0 +1,41 @@
+# Keywords Audit Fixes
+
+## Objective and source
+
+An audit of the keywords feature and of the retired `#tag`, `@person` and `&event` markers at `48b626ed` (2026-11-29) confirmed 13 defects and five observations. On 2026-11-29 the Product Owner asked to fix what is relevant. Every confirmed defect contradicts a recorded requirement and is relevant. Of the observations, two documentation discrepancies and the leftover Search input wrapper are relevant; a standard-editing route to the Keyword List is a new capability and is excluded; the scale measurements are not defects. The batch closes when the Product Owner confirms that no further tasks remain.
+
+Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/completion.md` (§20.9, §20.12), `docs/product/vim.md` (§20.2.9, §20.2.10), `docs/product/search.md` (§20.2.26), `docs/architecture/completion.md` §8.8.1.
+
+## Authorization
+
+- Scope: tasks A1–A13 as recorded here, in Claude Code; each task updates the owning requirement when behavior is settled, adds a regression test that fails without the fix and is committed on its own.
+- Delegated: implementation details and minor gaps settled by a recorded principle, reported in the delivery report. Reserved: any new capability, including a standard-editing command for the Keyword List.
+- Budget: 13 tasks; recovery budget two fix cycles per task (procedure §12).
+
+## Tasks
+
+| ID | Audit item | Outcome | Files | Tier | Status |
+| --- | --- | --- | --- | --- | --- |
+| A1 | 7, creation wording | A node created on a keyword-view row stays listed after its real parent folds. §20.16.4 states that `o` and `Enter` create as in Tree: a sibling, or a first child of an expanded row with children. | `src/application/editor-store.ts`, keyword store tests, `docs/product/keywords.md` | Moderate | Done |
+| A2 | 8 | Toggling a fold in a keyword view decides focus from the view's displayed rows, and a still-displayed editor keeps focus and caret when its path heading changes. | `src/renderer/App.tsx`, `src/application/editor-store.ts`, `e2e/electron/keywords.spec.ts` | Moderate | Planned |
+| A3 | 2, 3 | `Cmd+click` resolves the occurrence from the clicked keyword text, so its right edge and read-only Agenda text open the keyword; the pointer shows a hand over Agenda occurrences. | `src/renderer/node-input-pointer-handlers.ts`, `src/renderer/editor-dom.ts`, `src/renderer/styles.css`, `e2e/electron/keywords.spec.ts` | Moderate (pixels) | Planned |
+| A4 | 12 | On the keyword heading, Vim `G` selects the last row and `/`, `n` and `N` open and continue Find from before the first row. | `src/renderer/keyword-heading-keys.ts`, `src/application/editor-search.ts`, `src/renderer/App.tsx`, tests, `docs/product/keywords.md` | Moderate | Planned |
+| A5 | 13 | A keyword opened from the Keyword List started in Vim Help returns with `Ctrl+O` to the notes caret. | `src/renderer/GlobalSearchPopup.tsx`, `e2e/electron/keywords.spec.ts` | Moderate | Planned |
+| A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Planned |
+| A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Planned |
+| A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Planned |
+| A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Planned |
+| A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Planned |
+| A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/editor-history.ts`, tests | Moderate | Planned |
+| A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Minimal | Planned |
+| A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Planned |
+
+Acceptance evidence for every task: the owning requirement states the behavior, a test fails without the change and passes with it, `npm run check` passes and the affected Electron specs pass. After the last task, an independent review of the batch and product verification of A2–A6.
+
+## Next task
+
+A2.
+
+## Owner involvement
+
+No owner check is required before the commits. A4 changes keyboard handling: the Product Owner checks `G`, `/`, `n` and `N` on the keyword heading with the real keyboard in `npm run dev` (one round, after A4). Closure: the Product Owner confirms that no further tasks remain.

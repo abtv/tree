@@ -51,7 +51,7 @@ Opening a keyword shows it as the current parent of the nodes that contain it. O
 Selection and creation:
 
 * Up from the first row, `k` there, and `gg` select the heading; down from the heading selects the first row.
-* On a row, `o` and `O` in Vim and `Enter` in standard editing create a sibling in the row's real parent, as in Tree. It appears in the same path group and stays listed. On an empty last child of a row they also create a sibling: unlike Tree (§5.1, §20.2.10), they never move that child one level left, because the view does not display the real parent it would join.
+* On a row, `o` and `O` in Vim and `Enter` in standard editing create a node as in Tree (§5.1, §20.2.10), under the view's folds: a sibling in the row's real parent, which appears in the same path group, or a first child of an expanded row with children. A created node stays listed, also after its parent folds. On an empty last child of a row they also create a sibling: unlike Tree, they never move that child one level left, because the view does not display the real parent it would join.
 * Cancelling Find opened from the selected heading keeps the heading selected.
 * On the heading, `o` and `O` in Vim and `Enter` in standard editing create a new last root node whose text is the keyword followed by a space, with the caret after the space and Vim in Insert mode. A node created there mentions the keyword, so it stays among its rows.
 * `<Leader>tk` and the `toggle-keyword` command (§20.2.30) on the selected heading remove the keyword, in either editing mode; the view stays open.
