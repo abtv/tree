@@ -62,6 +62,12 @@ it('lists keywords alone, after dates that the same text begins, and never insid
   expect(recognizeCompletion(':to', 3, today, undefined, suggestKeywords(keywords, ':to', 3))?.listLabel).toBe(
     'Emoji suggestions',
   )
+  // An explicit emoji fragment without emoji matches offers nothing, not the keywords after its colon.
+  const unmatched = ['qzxqzx project']
+  expect(recognizeCompletion(':qzxqzx', 7, today, undefined, suggestKeywords(unmatched, ':qzxqzx', 7))).toBeUndefined()
+  expect(recognizeCompletion('qzxqzx', 6, today, undefined, suggestKeywords(unmatched, 'qzxqzx', 6))?.listLabel).toBe(
+    'Keyword suggestions',
+  )
   expect(recognizeCompletion('x to', 4, today, undefined, suggestKeywords(keywords, 'x to', 4))).toEqual({
     start: 2,
     end: 4,

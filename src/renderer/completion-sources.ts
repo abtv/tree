@@ -1,6 +1,6 @@
 import { calendarDateOf, formatCanonicalDate, weekdayOf, type DayNumber } from '../domain/calendar-date'
 import type { DateTextRange } from '../domain/date-recognition'
-import { suggestEmoji, type EmojiSuggestion } from '../domain/emoji-completion'
+import { emojiFragmentStart, suggestEmoji, type EmojiSuggestion } from '../domain/emoji-completion'
 import { suggestDates } from '../domain/natural-date'
 import { keywordKey, type KeywordCompletion } from '../domain/keywords'
 
@@ -24,14 +24,18 @@ export interface CompletionMatch extends DateTextRange {
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** Adapts domain recognizers to popup data. An explicit emoji fragment takes precedence over dates. */
+/**
+ * Adapts domain recognizers to popup data. An explicit emoji fragment takes precedence over dates, and
+ * keywords are never offered inside one, even when no emoji matches it (§20.16.5).
+ */
 export function recognizeCompletion(
   text: string,
   caret: number,
   today: DayNumber,
   initialEmoji?: readonly EmojiSuggestion[],
-  keywordMatch?: KeywordCompletion,
+  completedKeywords?: KeywordCompletion,
 ): CompletionMatch | undefined {
+  const keywordMatch = emojiFragmentStart(text, caret) === undefined ? completedKeywords : undefined
   const emoji = suggestEmoji(text, caret, initialEmoji)
   if (emoji !== undefined)
     return {

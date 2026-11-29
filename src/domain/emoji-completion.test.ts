@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { normalizeEmojiHistory, suggestEmoji } from './emoji-completion'
+import { emojiFragmentStart, normalizeEmojiHistory, suggestEmoji } from './emoji-completion'
 import catalog from './emoji-catalog.json'
 
 it('keeps only the first 100 distinct known history names', () => {
@@ -48,6 +48,16 @@ it('matches English shortcode prefixes at whitespace boundaries without consumin
   }
   expect(suggestEmoji(':rocket', 4)).toBeUndefined()
   for (const caret of [-1, 99, 2.5, NaN]) expect(suggestEmoji(':roc', caret)).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.12
+// @requirement PRODUCT.md §20.16.5
+it('finds an explicit shortcode fragment at the caret whether or not any emoji matches it', () => {
+  expect(emojiFragmentStart('Plan :qzxqzx', 12)).toBe(5)
+  expect(emojiFragmentStart(':', 1)).toBe(0)
+  expect(emojiFragmentStart('word:roc', 8)).toBeUndefined()
+  expect(emojiFragmentStart(':roc ', 5)).toBeUndefined()
+  expect(emojiFragmentStart(':rocket', 4)).toBeUndefined()
 })
 
 // @requirement PRODUCT.md §20.12

@@ -25,7 +25,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Done |
 | A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Done |
 | A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Done |
-| A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Planned |
+| A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Done |
 | A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/editor-history.ts`, tests | Moderate | Planned |
 | A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Minimal | Planned |
 | A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Planned |
@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A10.
+A11.
 
 ## Decisions and findings
 
