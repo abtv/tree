@@ -14,6 +14,7 @@ export interface SmokeDriver {
     selector: string,
     key:
       | 'Enter'
+      | 'Space'
       | 'Tab'
       | 'Shift+Tab'
       | 'Shift+ArrowRight'
@@ -36,7 +37,11 @@ export interface SmokeDriver {
       | 'a'
       | 'k'
       | 'j'
+      | 'm'
+      | 's'
+      | 't'
       | 'u'
+      | 'w'
       | 'Escape'
       | ':'
       | '/',
@@ -312,6 +317,45 @@ export async function happyPath(driver: SmokeDriver) {
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
     Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
       ${editorText}(input) === ${JSON.stringify(agendaText)})`)
+
+  // The empty query lists saved categories, not the matches from a text search.
+  const runToggle = async (key: 'm' | 's' | 'k') => {
+    await restored.press(focused, 'Space')
+    await restored.press(focused, 't')
+    await restored.press(focused, key)
+  }
+  const keyword = 'Vim'
+  await runToggle('m')
+  await restored.press(focused, 'j')
+  await restored.waitFor(selectedText(agendaText))
+  await runToggle('s')
+  await restored.press(focused, '0')
+  await restored.press(focused, 'w')
+  await runToggle('k')
+  await restored.click('.current-parent .node-input')
+  await restored.waitFor(selectedText(parentText))
+
+  await restored.press(focused, 'Primary+;')
+  const expectedEntries = [
+    ['Marked', parentText],
+    ['Starred', agendaText],
+    [null, keyword],
+  ]
+  await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&
+    JSON.stringify(Array.from(document.querySelectorAll('${popup} .recent-node-row'), row => [
+      row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
+      row.querySelector('.recent-node-text')?.textContent,
+    ])) === ${JSON.stringify(JSON.stringify(expectedEntries))}`)
+  await restored.press(query, 'ArrowUp')
+  await restored.waitFor(selectedResult(keyword))
+  await restored.press(query, 'Enter')
+  await restored.waitFor(`return !document.querySelector('${popup}') &&
+    document.querySelector('.keyword-location-bar .location-current')?.textContent === ${JSON.stringify(keyword)} &&
+    ${textAt('.node-row .node-input:focus')} === ${JSON.stringify(agendaText)}`)
+  await restored.press(focused, 'Control+o')
+  await restored.waitFor(`return !document.querySelector('.keyword-location-bar') &&
+    ${textAt('.current-parent .node-input:focus')} === ${JSON.stringify(parentText)}`)
+
   await restored.waitFor(`return !document.querySelector('.save-error, .error-boundary')`)
   return restored
 }

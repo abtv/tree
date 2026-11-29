@@ -1,18 +1,23 @@
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
+const SMOKE_BUDGET_MS = 30_000
+const SMOKE_KILL_TIMEOUT_MS = SMOKE_BUDGET_MS + 5_000
+
 function command(executable: string, args: string[], smoke = false) {
   const started = performance.now()
   const result = spawnSync(executable, args, {
     stdio: 'inherit',
-    ...(smoke ? { env: { ...process.env, CI: '1' }, timeout: 25_000, killSignal: 'SIGKILL' as const } : {}),
+    ...(smoke
+      ? { env: { ...process.env, CI: '1' }, timeout: SMOKE_KILL_TIMEOUT_MS, killSignal: 'SIGKILL' as const }
+      : {}),
   })
   if (result.error) console.error(`${executable} ${args.join(' ')}: ${result.error.message}`)
   if (smoke) {
     const elapsed = performance.now() - started
     console.log(`${args.at(-1)} including runner startup and cleanup: ${(elapsed / 1000).toFixed(2)}s`)
-    if (elapsed > 20_000) {
-      console.error('Linux smoke exceeded the 20-second budget')
+    if (elapsed > SMOKE_BUDGET_MS) {
+      console.error(`Linux smoke exceeded the ${SMOKE_BUDGET_MS / 1000}-second budget`)
       return 1
     }
   }

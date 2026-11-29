@@ -83,7 +83,7 @@ it('builds both production targets before checking Electron under Xvfb and Chrom
   for (const index of [2, 3]) {
     const options = spawn.mock.calls[index]![2]!
 
-    expect(options).toMatchObject({ env: { CI: '1' }, timeout: 25_000, killSignal: 'SIGKILL', stdio: 'inherit' })
+    expect(options).toMatchObject({ env: { CI: '1' }, timeout: 35_000, killSignal: 'SIGKILL', stdio: 'inherit' })
   }
 })
 
@@ -120,17 +120,21 @@ it.each(['missing Xvfb', 'timed out'])(
   },
 )
 
-it('fails a successful child that exceeds the complete 20-second smoke budget', () => {
+it.each([
+  [30_000, 0],
+  [30_001, 1],
+])('reports a successful child taking %i ms as status %i', (elapsed, status) => {
   vi.spyOn(performance, 'now')
     .mockReturnValueOnce(0)
     .mockReturnValueOnce(0)
     .mockReturnValueOnce(0)
-    .mockReturnValueOnce(20_001)
-    .mockReturnValueOnce(20_001)
-    .mockReturnValueOnce(20_002)
+    .mockReturnValueOnce(elapsed)
+    .mockReturnValueOnce(elapsed)
+    .mockReturnValueOnce(elapsed + 1)
 
-  expect(run(['smoke'])).toBe(1)
-  expect(console.error).toHaveBeenCalledWith('Linux smoke exceeded the 20-second budget')
+  expect(run(['smoke'])).toBe(status)
+  if (status === 0) expect(console.error).not.toHaveBeenCalled()
+  else expect(console.error).toHaveBeenCalledWith('Linux smoke exceeded the 30-second budget')
 })
 
 it('prepares the locked Electron binary in the owner-built dependency image', () => {

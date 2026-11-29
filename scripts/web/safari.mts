@@ -18,7 +18,7 @@ import {
   stopOwnedSafari,
 } from './safari-startup.mts'
 
-export const SAFARI_SMOKE_TIMEOUT_MS = 100_000
+export const SAFARI_SMOKE_TIMEOUT_MS = 110_000
 
 export function validateArguments(args: string[]) {
   if (args.length === 1 && args[0] === '--help') return 'help'
@@ -315,6 +315,7 @@ async function runSafariAttempt(smoke: boolean, signal: AbortSignal, ci: boolean
           await elementId(selector)
           const specialKeys: Record<string, string> = {
             Enter: '\uE007',
+            Space: '\uE00D',
             Tab: '\uE004',
             Escape: '\uE00C',
             Backspace: '\uE003',
