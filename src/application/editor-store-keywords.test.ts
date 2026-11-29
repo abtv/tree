@@ -293,6 +293,38 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('keeps the selection on a child that still shows as its own row after its parent folds', async () => {
+    const { store } = await setup({
+      roots: [node('parent', 'Alex parent', [node('child', 'child'), node('other', 'other')])],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.toggleExpansion('parent')
+    store.selectNode('child', 0)
+    // The child gains the keyword, so it is listed in its own right from now on.
+    store.editText('child', 'child alex')
+    store.endTextSession()
+
+    store.toggleExpansion('parent')
+
+    expect(rows(store).map(([id]) => id)).toEqual(['parent', 'child'])
+    expect(ready(store).location.selectedNodeId).toBe('child')
+
+    store.toggleExpansion('parent')
+    store.applyFold('close-all')
+
+    expect(ready(store).location.selectedNodeId).toBe('child')
+
+    store.toggleExpansion('parent')
+    store.selectNode('other', 0)
+    store.applyFold('close-all')
+
+    // A child that no fold shows any more still moves the selection to its listed row.
+    expect(rows(store).map(([id]) => id)).toEqual(['parent', 'child'])
+    expect(ready(store).location.selectedNodeId).toBe('parent')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('moves between the heading and the first row', async () => {
     const { store } = await setup()
     store.openKeyword('alex')

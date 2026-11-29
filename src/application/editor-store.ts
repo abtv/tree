@@ -493,6 +493,16 @@ export class EditorStore {
     return state.keywordView?.expansion ?? state.expansion
   }
 
+  /**
+   * Whether the selected node would stop showing as a row under these keyword view folds. A node with
+   * an occurrence of its own keeps a row when its parent folds, whether or not it was listed at opening.
+   */
+  private keywordSelectionHidden(state: ReadySnapshot, view: KeywordViewState, expansion: ExpansionState): boolean {
+    if (view.headingSelected) return false
+    const rows = keywordRowIds(keywordViewRows(state.document, { ...view, expansion }))
+    return !rows.has(state.location.selectedNodeId)
+  }
+
   /** Publishes a fold change to the keyword view's own folds, which are never saved. */
   private replaceKeywordExpansion(state: ReadySnapshot, expansion: ExpansionState, location?: Location): void {
     const view = state.keywordView!
@@ -754,17 +764,13 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (state.keywordView !== undefined) {
       const view = state.keywordView
-      const collapsing = isNodeExpanded(view.expansion, nodeId)
+      const expansion = toggleNodeExpansion(view.expansion, nodeId)
+      // Only a collapse can hide a row, and then only a row inside the collapsed node.
       const hidesSelection =
-        collapsing &&
-        !view.headingSelected &&
-        requireNode(state.document, state.location.selectedNodeId).ancestors.some(
-          (ancestor) => ancestor.id === nodeId,
-        ) &&
-        !view.members.has(state.location.selectedNodeId)
+        isNodeExpanded(view.expansion, nodeId) && this.keywordSelectionHidden(state, view, expansion)
       this.replaceKeywordExpansion(
         state,
-        toggleNodeExpansion(view.expansion, nodeId),
+        expansion,
         hidesSelection ? { ...state.location, selectedNodeId: nodeId } : undefined,
       )
       return
@@ -800,7 +806,7 @@ export class EditorStore {
         const selected = state.location.selectedNodeId
         // Closing every fold leaves only the listed rows; a selected descendant moves to its listed row.
         const owner =
-          command === 'close-all' && !view.headingSelected && !view.members.has(selected)
+          command === 'close-all' && this.keywordSelectionHidden(state, view, expansion)
             ? listed.find((node) => locateNode(state.document, selected)?.ancestors.some(({ id }) => id === node.id))
             : undefined
         this.replaceKeywordExpansion(
