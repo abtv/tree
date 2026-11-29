@@ -87,11 +87,45 @@ function phrasePattern(phrase: string): string {
   return phrase.split(' ').map(escapeRegExp).join('\\s+')
 }
 
+// The guards are `insideWord` as lookarounds: no word character, and no joining hyphen, at either end.
+const LEADING_BOUNDARY = `(?<!${WORD_CLASS}|${WORD_CLASS}${HYPHEN_CLASS})`
+const TRAILING_BOUNDARY = `(?!${WORD_CLASS}|${HYPHEN_CLASS}${WORD_CLASS})`
+
+/** A keyword match before overlaps are settled; `alternative` indexes the matcher's longest-first phrases. */
+interface Candidate {
+  readonly start: number
+  readonly end: number
+  readonly alternative: number
+}
+
+/**
+ * Whether each candidate, in start order, overlaps one of the `excluded` ranges, which must be sorted by
+ * start and disjoint, as a node's links are. One cursor walks the ranges once.
+ */
+function overlapsExcluded(candidates: readonly Candidate[], excluded: readonly DateTextRange[]): readonly boolean[] {
+  let next = 0
+  return candidates.map(({ start, end }) => {
+    // A range that ends at or before this start ends before every later start too.
+    while (next < excluded.length && excluded[next]!.end <= start) next += 1
+    return next < excluded.length && excluded[next]!.start < end
+  })
+}
+
 /** Recognizes the keywords of one document in node text. */
 export class KeywordMatcher {
+  /** At every position where a keyword starts, the longest keyword that starts there. */
   private readonly pattern: RegExp | undefined
-  /** The identity of each alternative of `pattern`, in group order. */
+  /** The stored phrase of each alternative of `pattern`, longest first. */
+  private readonly phrases: readonly string[] = []
+  /** The identity of each alternative, in the same order. */
   private readonly keys: readonly string[] = []
+  /**
+   * For each alternative, the shorter alternatives that are a whole-word prefix of it, such as `foo` of
+   * `foo bar`: the only keywords that can also match where it starts.
+   */
+  private readonly prefixes: readonly (readonly number[])[] = []
+  /** Matches one alternative at a given position; built when a longer keyword loses there. */
+  private readonly prefixPatterns = new Map<number, RegExp>()
   private readonly cache = new WeakMap<TreeNode, readonly KeywordRange[]>()
   public readonly keywords: readonly string[]
 
@@ -99,15 +133,22 @@ export class KeywordMatcher {
     this.keywords = keywords
     if (keywords.length === 0) return
     // Alternation tries longer phrases first, so the longest keyword wins at each position.
-    const ordered = keywords.toSorted((first, second) => second.length - first.length)
-    this.keys = ordered.map(keywordKey)
+    this.phrases = keywords.toSorted((first, second) => second.length - first.length)
+    this.keys = this.phrases.map(keywordKey)
+    const alternatives = new Map(this.keys.map((key, index) => [key, index]))
+    this.prefixes = this.keys.map((key) => {
+      const shorter: number[] = []
+      for (let end = 1; end < key.length; end += 1) {
+        const index = insideWord(key, end) ? undefined : alternatives.get(key.slice(0, end))
+        if (index !== undefined) shorter.push(index)
+      }
+      return shorter
+    })
     // One group per keyword names the matched keyword: case-insensitive matching folds letters such as
-    // `ς` and `σ` together, which lowercasing the matched text does not.
-    // The guards are `insideWord` as lookarounds: no word character, and no joining hyphen, at either end.
+    // `ς` and `σ` together, which lowercasing the matched text does not. The lookahead reports a match at
+    // every start, also inside another match, so a longer keyword that starts later can win (§20.16.2).
     this.pattern = new RegExp(
-      `(?<!${WORD_CLASS}|${WORD_CLASS}${HYPHEN_CLASS})` +
-        `(?:${ordered.map((keyword) => `(${phrasePattern(keyword)})`).join('|')})` +
-        `(?!${WORD_CLASS}|${HYPHEN_CLASS}${WORD_CLASS})`,
+      `${LEADING_BOUNDARY}(?=(?:${this.phrases.map((phrase) => `(${phrasePattern(phrase)})`).join('|')})${TRAILING_BOUNDARY})`,
       'giu',
     )
   }
@@ -117,27 +158,73 @@ export class KeywordMatcher {
   }
 
   /**
-   * Occurrences in `text` outside the `excluded` ranges, which must be sorted by start and disjoint, as a
-   * node's links are. Occurrences come in text order, so one cursor walks the ranges once.
+   * Occurrences in `text`, in text order, outside the `excluded` ranges, which must be sorted by start and
+   * disjoint, as a node's links are. Where keywords overlap, the longest wins (§20.16.2).
    */
   public find(text: string, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
     if (this.pattern === undefined) return []
-    const ranges: KeywordRange[] = []
-    let next = 0
+    const candidates: Candidate[] = []
     for (const match of text.matchAll(this.pattern)) {
-      const start = match.index
-      const end = start + match[0].length
-      // A range that ends at or before this occurrence ends before every later one too.
-      while (next < excluded.length && excluded[next]!.end <= start) next += 1
-      if (next < excluded.length && excluded[next]!.start < end) continue
-      ranges.push({ start, end, key: this.keyOf(match) })
+      const alternative = match.findIndex((group, index) => index > 0 && group !== undefined) - 1
+      candidates.push({ start: match.index, end: match.index + match[alternative + 1]!.length, alternative })
     }
-    return ranges
+    const linked = overlapsExcluded(candidates, excluded)
+    // Sorted by start, candidates overlap exactly when two consecutive ones do.
+    const separate = candidates.every(
+      (candidate, index) => !linked[index] && (index === 0 || candidates[index - 1]!.end <= candidate.start),
+    )
+    const occurrences = separate ? candidates : this.settle(text, candidates, linked, excluded)
+    return occurrences.map(({ start, end, alternative }) => ({ start, end, key: this.keys[alternative]! }))
   }
 
-  /** The identity of the keyword alternative that matched. */
-  private keyOf(match: RegExpMatchArray): string {
-    return this.keys[match.indexOf(match[0], 1) - 1]!
+  /**
+   * Settles overlapping candidates: the longest keyword wins wherever it starts, and of two of equal length
+   * the earlier one. A candidate that loses or reaches into an excluded range leaves its text to the shorter
+   * keywords that also match where it starts and fit beside the winners.
+   */
+  private settle(
+    text: string,
+    primary: readonly Candidate[],
+    primaryLinked: readonly boolean[],
+    excluded: readonly DateTextRange[],
+  ): readonly Candidate[] {
+    const candidates: Candidate[] = []
+    for (const candidate of primary) {
+      candidates.push(candidate)
+      for (const alternative of this.prefixes[candidate.alternative]!) {
+        const end = this.prefixEnd(text, candidate.start, alternative)
+        if (end !== undefined) candidates.push({ start: candidate.start, end, alternative })
+      }
+    }
+    // Shorter keywords share their start with the longer one, so the list stays in start order.
+    const linked = candidates.length === primary.length ? primaryLinked : overlapsExcluded(candidates, excluded)
+    const ranked = candidates
+      .filter((_, index) => !linked[index])
+      .sort(
+        (first, second) =>
+          this.phrases[second.alternative]!.length - this.phrases[first.alternative]!.length ||
+          first.start - second.start,
+      )
+    const covered = new Uint8Array(text.length)
+    const occurrences: Candidate[] = []
+    for (const candidate of ranked) {
+      if (covered.subarray(candidate.start, candidate.end).includes(1)) continue
+      covered.fill(1, candidate.start, candidate.end)
+      occurrences.push(candidate)
+    }
+    return occurrences.sort((first, second) => first.start - second.start)
+  }
+
+  /** Where `alternative` ends when it matches at `start`, if it does there. */
+  private prefixEnd(text: string, start: number, alternative: number): number | undefined {
+    let pattern = this.prefixPatterns.get(alternative)
+    if (pattern === undefined) {
+      pattern = new RegExp(`(?:${phrasePattern(this.phrases[alternative]!)})${TRAILING_BOUNDARY}`, 'iuy')
+      this.prefixPatterns.set(alternative, pattern)
+    }
+    pattern.lastIndex = start
+    const match = pattern.exec(text)
+    return match === null ? undefined : start + match[0].length
   }
 
   /** Occurrences outside hyperlinks. */

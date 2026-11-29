@@ -90,6 +90,30 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
+  it('lets the longest keyword win an overlap wherever it starts and keeps shorter ones beside it', () => {
+    const text = 'Project Alpha meeting notes'
+
+    expect(texts(text, new KeywordMatcher(['Project Alpha', 'Alpha meeting notes']).find(text))).toEqual([
+      'Alpha meeting notes',
+    ])
+    expect(texts(text, new KeywordMatcher(['Project', 'Project Alpha', 'Alpha meeting notes']).find(text))).toEqual([
+      'Project',
+      'Alpha meeting notes',
+    ])
+    // Of two overlapping keywords of equal length, the earlier one wins.
+    expect(texts('ab cd ef', new KeywordMatcher(['ab cd', 'cd ef']).find('ab cd ef'))).toEqual(['ab cd'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('lets no phrase that reaches into a link hide a shorter occurrence beside it', () => {
+    const matcher = new KeywordMatcher(['Team', 'Team Alex', 'Alex today'])
+    const text = 'Team Alex today'
+
+    expect(texts(text, matcher.find(text, [{ start: 5, end: 9 }]))).toEqual(['Team'])
+    expect(texts(text, matcher.find(text, [{ start: 0, end: 4 }]))).toEqual(['Alex today'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
   it('identifies an occurrence by its keyword when case folding differs from lowercase', () => {
     const matcher = new KeywordMatcher(['σ', 'Mass'])
     const text = 'ς Σ maſſ'

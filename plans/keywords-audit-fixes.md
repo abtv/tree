@@ -22,7 +22,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A4 | 12 | On the keyword heading, Vim `G` selects the last row and `/`, `n` and `N` open and continue Find from before the first row. | `src/renderer/keyword-heading-keys.ts`, `src/application/editor-search.ts`, `src/renderer/App.tsx`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A5 | 13 | A keyword opened from the Keyword List started in Vim Help returns with `Ctrl+O` to the notes caret. | `src/renderer/GlobalSearchPopup.tsx`, `e2e/electron/keywords.spec.ts` | Moderate | Done |
 | A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Done |
-| A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Planned |
+| A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Done |
 | A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Planned |
 | A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Planned |
 | A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Planned |
@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A7.
+A8.
 
 ## Decisions and findings
 
@@ -42,6 +42,8 @@ A7.
 - A2 was committed before the browser suite ran; `npm run test:web:chromium` passed afterwards on the A3 working tree, which contains A2.
 - A3: a press on the very last pixel of an occurrence hit-tests to the editor rather than the keyword text and shows no hand, so it is not an occurrence click; the defect was the right half of the last letter, where the native caret lands after the occurrence.
 - A4: Find from the heading starts before the first displayed row (offset −1 on that row), so a match at the very start of the first row comes first and `N` wraps to the last match. The owner's real-keyboard check of `G`, `/`, `n` and `N` on the heading is still open.
+- A7 settled the audit's hyperlink question by the recorded principle that hyperlink text is never an occurrence: a phrase reaching into a link is not a candidate, so it cannot hide a shorter occurrence. Recognition now costs about 10% more for separate occurrences and up to 3.5 times more where every occurrence overlaps another keyword (measured in `docs/architecture/search.md` §13.3.5).
+- A7: `docs/architecture/application.md` §7.7 still describes neither the A2 path-group wrapper nor A11; A12 adds both.
 
 ## Owner involvement
 

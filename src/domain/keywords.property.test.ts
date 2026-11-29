@@ -53,9 +53,45 @@ it('never recognizes a phrase that continues into an adjacent word character', (
   )
 })
 
+/**
+ * The occurrences §20.16.2 defines, found the slow way: every match of every keyword at every start, outside
+ * the links, then the longest first, an earlier start first among equals, each kept unless it overlaps one
+ * kept before.
+ */
+function referenceOccurrences(
+  keywords: readonly string[],
+  text: string,
+  links: readonly { start: number; end: number }[],
+): { start: number; end: number; key: string }[] {
+  const word = '[\\p{L}\\p{N}_]'
+  const hyphen = '[-\\u2010]'
+  const matches = keywords.flatMap((keyword) => {
+    const phrase = keyword.split(' ').join('\\s+')
+    const pattern = new RegExp(`(?<!${word}|${word}${hyphen})(?=(${phrase})(?!${word}|${hyphen}${word}))`, 'giu')
+    return [...text.matchAll(pattern)].map((match) => ({
+      start: match.index,
+      end: match.index + match[1]!.length,
+      length: keyword.length,
+      key: keywordKey(keyword),
+    }))
+  })
+  const overlap = (first: { start: number; end: number }, second: { start: number; end: number }): boolean =>
+    first.start < second.end && second.start < first.end
+  const kept: typeof matches = []
+  for (const match of matches
+    .filter((candidate) => !links.some((link) => overlap(link, candidate)))
+    .sort((first, second) => second.length - first.length || first.start - second.start))
+    if (!kept.some((other) => overlap(other, match))) kept.push(match)
+  return kept.sort((first, second) => first.start - second.start).map(({ start, end, key }) => ({ start, end, key }))
+}
+
 // @requirement PRODUCT.md §20.16.2
-it('leaves out exactly the occurrences that overlap a link', () => {
-  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀')
+it('lets the longest keyword win each overlap wherever it starts, outside links', () => {
+  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀', 'b a', 'a b')
+  const keywords = fc.uniqueArray(fc.constantFrom('a', 'b', 'ab', 'a b', 'b a', 'a b a', 'ab b', 'b a b'), {
+    minLength: 1,
+    maxLength: 5,
+  })
   // Links are sorted and disjoint, as a node stores them: gaps and lengths build them in order.
   const links = fc.array(fc.tuple(fc.nat({ max: 6 }), fc.nat({ max: 6 })), { maxLength: 5 }).map((parts) => {
     let at = 0
@@ -66,13 +102,10 @@ it('leaves out exactly the occurrences that overlap a link', () => {
     })
   })
   fc.assert(
-    fc.property(fc.array(piece, { maxLength: 30 }), links, (pieces, excluded) => {
+    fc.property(fc.array(piece, { maxLength: 30 }), keywords, links, (pieces, phrases, excluded) => {
       const text = pieces.join('')
-      const matcher = new KeywordMatcher(['a', 'a b', 'b'])
-      const overlaps = (start: number, end: number): boolean =>
-        excluded.some((link) => link.start < end && link.end > start)
 
-      expect(matcher.find(text, excluded)).toEqual(matcher.find(text).filter(({ start, end }) => !overlaps(start, end)))
+      expect(new KeywordMatcher(phrases).find(text, excluded)).toEqual(referenceOccurrences(phrases, text, excluded))
     }),
     { numRuns: propertyRuns(500) },
   )
