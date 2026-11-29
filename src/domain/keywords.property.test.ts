@@ -148,6 +148,25 @@ it('recognizes the same occurrences in canonically equivalent spellings of a tex
 })
 
 // @requirement PRODUCT.md §20.16.1
+// @requirement PRODUCT.md §20.16.2
+it('gives two texts one identity exactly when case-insensitive recognition matches one with the other', () => {
+  // Letters whose case classes hold more than two members, or none beyond themselves.
+  const letter = fc.constantFrom(
+    ...['a', 'A', 's', 'S', 'ſ', 'σ', 'ς', 'Σ', 'ß', 'ẞ', 'ı', 'i', 'I', 'İ', 'k', 'K', 'é', 'É', 'μ', 'Μ'],
+    ...[String.fromCodePoint(0x212a), String.fromCodePoint(0xb5), String.fromCodePoint(0x10400)],
+  )
+  const text = fc.array(letter, { minLength: 1, maxLength: 4 }).map((letters) => letters.join(''))
+  fc.assert(
+    fc.property(text, text, (first, second) => {
+      const matches = new RegExp(`^${first.normalize('NFC')}$`, 'iu').test(second.normalize('NFC'))
+
+      expect(keywordKey(first) === keywordKey(second)).toBe(matches)
+    }),
+    { numRuns: propertyRuns(500) },
+  )
+})
+
+// @requirement PRODUCT.md §20.16.1
 it('normalizes idempotently and toggles a keyword back to the original document', () => {
   fc.assert(
     fc.property(fc.string(), fc.array(fc.string(), { maxLength: 4 }), (phrase, existing) => {

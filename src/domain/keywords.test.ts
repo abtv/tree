@@ -48,6 +48,25 @@ describe('keyword normalization', () => {
   })
 })
 
+describe('folding keyword case', () => {
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.5
+  it('folds case as recognition does, so one keyword is one identity everywhere', () => {
+    const kelvin = String.fromCodePoint(0x212a)
+    const micro = String.fromCodePoint(0xb5)
+    const linked = 'Mass https://example.com'
+
+    expect(normalizeKeywordList(['Mass', 'Maſſ', `${kelvin}ilo`, 'kilo', micro, 'μ'])).toEqual(['Mass', 'Kilo', micro])
+    expect(suggestKeywords(['Massachusetts'], 'Maſſ', 4)?.suggestions).toEqual(['Massachusetts'])
+    expect(new KeywordMatcher(['Mass', 'Maſſ https://example.com']).find(linked, [{ start: 5, end: 24 }])).toEqual([
+      { start: 0, end: 4, key: keywordKey('Mass') },
+    ])
+    // Neither the dotless `ı` and `i` nor `ß` and `ss` match each other in recognition.
+    expect(normalizeKeywordList(['ı', 'i', 'ß', 'ss'])).toEqual(['ı', 'i', 'ß', 'ss'])
+  })
+})
+
 describe('toggling keywords', () => {
   const document: Document = { roots: [node('a', 'text')] }
 

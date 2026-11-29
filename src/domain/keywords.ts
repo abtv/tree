@@ -267,12 +267,39 @@ export function normalizeKeyword(phrase: string): string | undefined {
   return /[\p{L}\p{N}]/u.test(normalized) ? normalized : undefined
 }
 
+/** Text of printable ASCII characters, whose case classes lowercasing already represents. */
+const PRINTABLE_ASCII = /^[ -~]*$/u
+
+/** The representative of each character outside ASCII under `foldCharacter`, filled as characters occur. */
+const foldedCharacters = new Map<string, string>()
+
 /**
- * Text as keywords compare it: Unicode NFC and lowercase, with Greek final sigma as `σ`, because
- * case-insensitive matching treats `Σ`, `σ` and `ς` as one letter while lowercasing does not.
+ * The representative of a character's class under Unicode simple case folding, which case-insensitive
+ * recognition uses (§20.16.1): `S`, `s` and `ſ` share one, as do `Σ`, `σ` and `ς` or `µ` and `μ`, while `ß`
+ * stays apart from `ss` and `ı` from `i`. The lowercase of the uppercase represents a class where recognition
+ * matches it with the character; otherwise the lowercase does, or the character itself.
+ */
+function foldCharacter(character: string): string {
+  let folded = foldedCharacters.get(character)
+  if (folded === undefined) {
+    const sameClass = new RegExp(`^${escapeRegExp(character)}$`, 'iu')
+    const candidates = [character.toUpperCase().toLowerCase(), character.toLowerCase()]
+    folded = candidates.find((candidate) => [...candidate].length === 1 && sameClass.test(candidate)) ?? character
+    foldedCharacters.set(character, folded)
+  }
+  return folded
+}
+
+/**
+ * Text as keywords compare it: Unicode NFC with each character folded as case-insensitive recognition folds
+ * it, so identity, filtering and completion agree with which text recognition finds (§20.16.1).
  */
 export function foldKeywordText(text: string): string {
-  return text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ')
+  const composed = text.normalize('NFC')
+  if (PRINTABLE_ASCII.test(composed)) return composed.toLowerCase()
+  let folded = ''
+  for (const character of composed) folded += foldCharacter(character)
+  return folded
 }
 
 /** The case-insensitive identity of a phrase, so `Foo  Bar` and `foo bar` are one keyword. */

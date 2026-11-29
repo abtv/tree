@@ -278,4 +278,21 @@ describe('global Search session', () => {
 
     expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Café'])
   })
+
+  // @requirement PRODUCT.md §20.16.3
+  it('filters keywords with the case folding of recognition, so the long s filters as s', () => {
+    const session = new GlobalSearchSession({
+      initial: () => initial,
+      search: () => () => undefined,
+      keywords: () => [
+        { id: 'mass', text: 'Mass', path: null },
+        { id: 'other', text: 'Other', path: null },
+      ],
+    })
+    session.open('keywords')
+
+    session.edit('Maſſ')
+
+    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Mass'])
+  })
 })

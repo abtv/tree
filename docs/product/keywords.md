@@ -14,7 +14,10 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection. A caret directly after a word or an occurrence acts on that word or occurrence.
 * A word is a run of Unicode letters with their combining marks, digits and underscores, counted by whole characters, so a decomposed `é` or a letter outside the Basic Multilingual Plane is part of its word. A mark after anything else, such as the variation selector of an emoji in `⚠️Deadline` or the keycap mark in `1️⃣Deadline`, is no part of a word. A hyphen (`-` or U+2010) between two such characters joins them into one word, so `Non-Vim` and `e-mail` are each one word; a hyphen next to a space or another hyphen does not. Marking text without a letter or digit does nothing.
 
-The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space. Keywords are case-insensitive, including Greek final sigma, which counts as `σ`: marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked. Canonically equivalent spellings, such as a precomposed `é` and `e` followed by a combining acute accent, or a partly composed `ệ`, are one keyword too. Marking, recognition and completion change no note text.
+* The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space.
+* Keywords are case-insensitive by Unicode simple case folding, the same in recognition, marking, the Keyword List and completion: Greek final sigma counts as `σ` and the long `ſ` as `s`, while `ß` stays distinct from `ss` and the dotless `ı` from `i`. Marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked, and a saved list that holds two spellings of one keyword loads as one.
+* Canonically equivalent spellings, such as a precomposed `é` and `e` followed by a combining acute accent, or a partly composed `ệ`, are one keyword too.
+* Marking, recognition and completion change no note text.
 
 #### 20.16.2 Recognition and Presentation
 
