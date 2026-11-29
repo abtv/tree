@@ -420,7 +420,7 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
 it('highlights a Keyword List match wherever the filter finds it, in any spelling of the query', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
-    document: { ...document_, keywords: ['Café', 'Maſſ', 'Other'] },
+    document: { ...document_, keywords: ['Café', 'Maſſ', 'İzmir', 'Other'] },
   })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
@@ -439,6 +439,12 @@ it('highlights a Keyword List match wherever the filter finds it, in any spellin
   await settleApp()
 
   expect(highlights()).toEqual(['Maſſ'])
+
+  // Lowercasing `İ` would add a combining dot that keyword folding never adds.
+  fireEvent.change(within(list).getByRole('searchbox'), { target: { value: 'İz' } })
+  await settleApp()
+
+  expect(highlights()).toEqual(['İz'])
 })
 
 // @requirement PRODUCT.md §20.16.2

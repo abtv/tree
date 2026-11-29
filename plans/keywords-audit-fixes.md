@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Awaiting owner confirmation that no tasks remain, and the owner's real-keyboard check of the keyword heading (Owner involvement).
+Fix the review findings R10–R12 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement). The review's performance observation on `keywordQueryMatches` (85 ms for a synthetic 80,000-character keyword and 120 query terms) is left unchanged by the owner's decision on 2026-11-29.
 
 ## Review follow-ups
 
@@ -47,6 +47,10 @@ Awaiting owner confirmation that no tasks remain, and the owner's real-keyboard 
 | R6 | Recheck, finding 3 | Keyword identity, prefix lookup, filtering and completion fold case as recognition does (Unicode simple case folding), so `Maſſ` is the keyword `Mass` everywhere (§20.16.1–§20.16.3, §20.16.5). | Done |
 | R7 | Recheck, finding 4 | The Keyword List highlights a match of a canonically equivalent query (§20.16.3). | Done |
 | R8 | Recheck, finding 5 | Overlapping keywords rank by whole characters, not UTF-16 code units (§20.16.1, §20.16.2). | Done |
+| R9 | Review at `8990fada`, finding 2 | The Keyword List filters and highlights with the query folded once, as keywords are, so `İz` finds `İzmir` (an R6 regression; §20.16.1, §20.16.3). | Done |
+| R10 | Review at `8990fada`, finding 1 | A Keyword List query whose folded words do not change keeps the list and its selection, as Search does (§20.14.2, §20.16.3). | Planned |
+| R11 | Review at `8990fada`, finding 3 | A selection of one character, also outside the BMP, on an occurrence removes that keyword (§20.16.1). | Planned |
+| R12 | Review at `8990fada`, finding 4 | A whole character is a grapheme, as editor motions count it: overlap ranking and the two-character completion threshold count graphemes (§20.16.1, §20.16.2, §20.16.5). | Planned |
 | R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Done |
 
 The independent review found no other issue in A1–A13. Product verification passed 24 further scenarios around A2–A6 in both editing modes.

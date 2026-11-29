@@ -295,4 +295,21 @@ describe('global Search session', () => {
 
     expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Mass'])
   })
+
+  // @requirement PRODUCT.md §20.16.3
+  it('filters keywords by the query folded once, so a dotted capital I finds its own spelling', () => {
+    const session = new GlobalSearchSession({
+      initial: () => initial,
+      search: () => () => undefined,
+      keywords: () => [
+        { id: 'izmir', text: 'İzmir', path: null },
+        { id: 'other', text: 'Other', path: null },
+      ],
+    })
+    session.open('keywords')
+
+    session.edit('İz')
+
+    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['İzmir'])
+  })
 })

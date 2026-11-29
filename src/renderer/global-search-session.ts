@@ -86,16 +86,16 @@ export class GlobalSearchSession {
 
   /**
    * The keyword list filters locally by a substring of each word of the query, compared as keywords
-   * compare text (`foldKeywordText`). The popup highlights with `keywordQueryMatches`, which finds the
-   * same substrings.
+   * compare text (`foldKeywordText`). The query is folded once, as is: lowercasing it first would turn `İ`
+   * into `i` with a combining dot, which keyword folding never produces. The popup highlights with
+   * `keywordQueryMatches`, which finds the same substrings.
    */
   private filterKeywords(query: string): void {
-    const completedQuery = query.toLowerCase()
-    const terms = foldKeywordText(completedQuery).split(/\s+/u).filter(Boolean)
+    const terms = foldKeywordText(query).split(/\s+/u).filter(Boolean)
     const items = (this.source.keywords?.() ?? []).filter((item) =>
       terms.every((term) => foldKeywordText(item.text).includes(term)),
     )
-    this.set({ ...closed, scope: 'keywords', query, completedQuery, items })
+    this.set({ ...closed, scope: 'keywords', query, completedQuery: query, items })
   }
 
   public close(): boolean {
