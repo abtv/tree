@@ -39,12 +39,12 @@ In Vim Normal mode, `Enter` on an occurrence opens that keyword (§20.16.4); `En
 
 Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as `Cmd+P` does (§23.1).
 
-* The location bar reads `Keyword › <keyword>`, without the top-level icon.
+* The location bar reads `Keyword › <keyword>`, without the root glyph.
 * The heading is the keyword in its stored spelling, bold and read-only, in the current-parent heading position (§6.1). The first row is selected; with no rows, the heading is.
-* Rows are the real, editable nodes containing the keyword, in document order. Consecutive rows with the same parent share one passive ancestor-path heading in small secondary text, like Agenda (§23); top-level nodes have none. Path headings cannot be selected or edited.
+* Rows are the real, editable nodes containing the keyword, in document order. Consecutive rows with the same parent share one passive ancestor-path heading in small secondary text, like Agenda (§23); root nodes have none. Path headings cannot be selected or edited.
 * A listed row stays listed until the view closes, even after an edit removes the keyword from it or the keyword is removed.
 * Folds in the view are its own: they start closed, are forgotten when the view closes, and never change or save Tree's folds (§2.4).
-* `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. When that node no longer exists, Tree keeps the view's selected node at the top level; a selection that a Tree fold hides moves to its nearest displayed ancestor with the caret at the beginning (§2.4). Entering a node, a breadcrumb, a Search result and Agenda also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`.
+* `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. When that node no longer exists, Tree keeps the view's selected node at the root level; a selection that a Tree fold hides moves to its nearest displayed ancestor with the caret at the beginning (§2.4). Entering a node, a location path segment, a Search result and Agenda also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`.
 * While the view is open, a save records the location it was opened from; the view does not survive a restart.
 
 Selection and creation:
@@ -52,7 +52,7 @@ Selection and creation:
 * Up from the first row, `k` there, and `gg` select the heading; down from the heading selects the first row.
 * On a row, `o` and `O` in Vim and `Enter` in standard editing create a sibling in the row's real parent, as in Tree. It appears in the same path group and stays listed. On an empty last child of a row they also create a sibling: unlike Tree (§5.1, §20.2.10), they never move that child one level left, because the view does not display the real parent it would join.
 * Cancelling Find opened from the selected heading keeps the heading selected.
-* On the heading, `o` and `O` in Vim and `Enter` in standard editing create a new last top-level node whose text is the keyword followed by a space, with the caret after the space and Vim in Insert mode. A node created there mentions the keyword, so it stays among its rows.
+* On the heading, `o` and `O` in Vim and `Enter` in standard editing create a new last root node whose text is the keyword followed by a space, with the caret after the space and Vim in Insert mode. A node created there mentions the keyword, so it stays among its rows.
 * `<Leader>tk` on the heading removes the keyword; the view stays open.
 * Deletion works as in Tree for the selected row. A deleted row's selection moves to the next listed row, then the previous one, then the heading.
 * Commands that would act on real siblings the view does not show do nothing, as in Agenda (§23.10, §23.14): `Tab`, `Shift+Tab`, Vim `>` and `<`, `gJ`, a joining `Backspace` at the start of a row, dragging, whole-node Visual `V` and `gv`, and Vim `dj`, `dk`, `yj`, `yk`, `cj`, `ck` and their dot repeats. A counted `dd` deletes only the selected row.
