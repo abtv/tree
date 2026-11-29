@@ -172,3 +172,20 @@ Commands used often in Vim mode through Leader sequences or single keys that nee
 ### What would settle it
 
 A list of those commands, and for each a single-modifier shortcut checked to be free in macOS, the Electron menu and the main browsers, or an accepted alternative such as a mode switch inside an open popup.
+
+## PD-016: Leader commands started in character Visual mode
+
+Kind: product
+Status: Idea
+
+### Question
+
+Repository fact: §20.2.6 keeps character Visual mode for commands that neither replace the selection nor reach another node, and §20.2.32 applies that rule to Leader commands, so `<Leader>tk` returns to Normal mode while a list, Search, a mark or star toggle or `<Leader>e` keeps the selection. A keywords review (2026-11-29) recommended that every Leader command started in character Visual mode end it; the Product Owner approved its recommendations, but this one assumed the behavior was unspecified, so it was not implemented and the change was left for the Product Owner. Should Leader commands keep following §20.2.6, or should every Leader command end character Visual mode?
+
+### What we are watching
+
+Leader commands started from character Visual mode where keeping the selection afterwards helps, or where it has to be dismissed with `Escape`.
+
+### What would settle it
+
+The Product Owner's choice. Keeping the current rule needs no change. Agent inference: ending Visual mode for every Leader command would make Leader sequences differ from strikethrough, fold, Find and the command panel, which follow §20.2.6, unless §20.2.6 changes for all of them.
