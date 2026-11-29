@@ -75,13 +75,19 @@ export function scrollViewportAfterMeasurement(deltaY: number, beforeTop: number
  * centered. An element that is already fully visible stays put, unless `keepContext` also requires
  * the context on both sides: keyboard motion asks for it, a pointer press does not.
  */
-export function revealInViewport(element: Element, keepContext = false): void {
+export function revealInViewport(element: Element, keepContext = false, clickedLine?: () => DOMRect): void {
   const rect = element.getBoundingClientRect()
-  revealRectInViewport(rect, keepContext, element)
+  revealRectInViewport(rect, keepContext, element, 0, clickedLine)
 }
 
 /** Apply the same context policy to a measured text line instead of a whole row. */
-export function revealRectInViewport(rect: DOMRect, keepContext = false, element?: Element, topInset = 0): void {
+export function revealRectInViewport(
+  rect: DOMRect,
+  keepContext = false,
+  element?: Element,
+  topInset = 0,
+  clickedLine?: () => DOMRect,
+): void {
   const { top: viewportTop, bottom } = viewportBounds()
   const list = element?.closest<HTMLElement>('[data-window-start]')
   if (list !== undefined && list !== null) {
@@ -106,7 +112,15 @@ export function revealRectInViewport(rect: DOMRect, keepContext = false, element
     // Elsewhere its start takes priority over centering or reaching the document end.
     const atStart = (viewportScroller()?.scrollTop ?? 0) === 0
     if (atStart && rect.top >= top + inset && rect.top < bottom - inset) return
-    scrollRevealBy(rect.top - (top + margin), margin, false)
+    const delta = rect.top - (top + margin)
+    const line = delta === 0 ? undefined : clickedLine?.()
+    // Aligning an oversized row can hide its caret. Keep an already visible text line in view,
+    // even when document-edge snapping would have moved farther.
+    const limit =
+      line !== undefined && line.top < bottom && line.bottom > top
+        ? { min: Math.min(0, Math.ceil(line.bottom - bottom)), max: Math.max(0, Math.floor(line.top - top)) }
+        : undefined
+    scrollRevealBy(delta, margin, false, limit)
     return
   }
   if (rect.bottom < top - height / 2 || rect.top > bottom + height / 2) {
@@ -134,17 +148,20 @@ export function centerRectInViewport(rect: DOMRect): void {
  * than two margins goes all the way there, so every way of reaching the document edge — walking,
  * `gg`, `G` — ends at the same offset instead of leaving a sliver of the margin unscrolled.
  */
-function scrollRevealBy(deltaY: number, margin: number, snapEnd = true): void {
+function scrollRevealBy(deltaY: number, margin: number, snapEnd = true, limit?: { min: number; max: number }): void {
   const element = viewportScroller()
-  if (element === undefined || typeof element.scrollBy !== 'function') return scrollViewportBy(deltaY)
-  const max = element.scrollHeight - element.clientHeight
-  const target = element.scrollTop + deltaY
-  // The document has its own padding beyond the first and last row, so the sliver is measured in
-  // two margins. The snap only follows the direction of travel: scrolling down never returns to
-  // the start.
-  if (deltaY < 0 && target < margin * 2) scrollViewportBy(-element.scrollTop)
-  else if (snapEnd && deltaY > 0 && target > max - margin * 2) scrollViewportBy(max - element.scrollTop)
-  else scrollViewportBy(deltaY)
+  let distance = deltaY
+  if (element !== undefined && typeof element.scrollBy === 'function') {
+    const max = element.scrollHeight - element.clientHeight
+    const target = element.scrollTop + deltaY
+    // The document has its own padding beyond the first and last row, so the sliver is measured in
+    // two margins. The snap only follows the direction of travel: scrolling down never returns to
+    // the start.
+    if (deltaY < 0 && target < margin * 2) distance = -element.scrollTop
+    else if (snapEnd && deltaY > 0 && target > max - margin * 2) distance = max - element.scrollTop
+  }
+  if (limit !== undefined) distance = Math.max(limit.min, Math.min(limit.max, distance))
+  if (distance !== 0 || limit === undefined) scrollViewportBy(distance)
 }
 
 /** The context kept beyond an element: one one-line row, capped at a quarter of the content area. */

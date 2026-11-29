@@ -10,7 +10,10 @@ import {
 } from './scroll-viewport'
 import { caretLineRect } from './editor-dom'
 
-vi.mock('./editor-dom', () => ({ caretLineRect: vi.fn(() => new DOMRect(0, 700, 400, 20)) }))
+vi.mock('./editor-dom', () => ({
+  caretLineRect: vi.fn(() => new DOMRect(0, 700, 400, 20)),
+  getSelectionEndpoints: vi.fn(() => ({ anchor: 7, focus: 8 })),
+}))
 
 vi.mock('./scroll-viewport', async (original) => ({
   ...(await original<typeof import('./scroll-viewport')>()),
@@ -44,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   dispose?.()
+  vi.useRealTimers()
   document.body.replaceChildren()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -68,6 +72,85 @@ function fixture() {
 }
 
 describe('viewport reveal lifecycle', () => {
+  it('reveals new text focus after the matching mouse release settles', () => {
+    vi.useFakeTimers()
+    const { row, reveal } = fixture()
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    row.append(input)
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))
+    input.focus()
+    reveal.begin(row, false, () => true)
+    notifyViewportLayout()
+    row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2 }))
+    vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).not.toHaveBeenCalled()
+
+    row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    notifyViewportLayout()
+
+    expect(revealInViewport).not.toHaveBeenCalled()
+
+    vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).toHaveBeenCalledExactlyOnceWith(row, false, expect.any(Function))
+    vi.mocked(revealInViewport).mock.calls[0]![2]!()
+    expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 7)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }))
+    notifyViewportLayout()
+
+    expect(revealInViewport).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    'pointercancel',
+    'blur',
+    'focusout',
+    'contextmenu',
+    'keyboard',
+    'wheel',
+    'manual scroll',
+    'stale focus',
+    'unmount',
+  ])('discards a deferred text reveal after %s', (interruption) => {
+    vi.useFakeTimers()
+    const { row, reveal, viewport } = fixture()
+    const input = document.createElement('div')
+    input.className = 'node-input'
+    input.tabIndex = 0
+    row.append(input)
+    let current = true
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))
+    input.focus()
+    reveal.begin(row, false, () => current)
+
+    if (interruption === 'pointercancel')
+      input.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }))
+    else if (interruption === 'blur') window.dispatchEvent(new Event('blur'))
+    else if (interruption === 'focusout') input.blur()
+    else if (interruption === 'contextmenu') input.dispatchEvent(new Event('contextmenu', { bubbles: true }))
+    else if (interruption === 'keyboard') input.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }))
+    else if (interruption === 'wheel') input.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+    else if (interruption === 'manual scroll') viewport.scrollTop += 25
+    else if (interruption === 'stale focus') current = false
+    input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    if (interruption === 'unmount') dispose()
+    vi.advanceTimersToNextFrame()
+
+    expect(revealInViewport).not.toHaveBeenCalled()
+    if (interruption !== 'unmount') {
+      const next = document.createElement('div')
+      viewport.append(next)
+      reveal.begin(next, true, () => true)
+
+      expect(revealInViewport).toHaveBeenCalledExactlyOnceWith(next, true)
+    }
+  })
+
   it.each(['wheel', 'ArrowLeft'])('keeps a Tree Find match reveal through layout until %s takes over', (action) => {
     const { viewport, row, reveal } = fixture()
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600)

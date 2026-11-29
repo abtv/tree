@@ -150,7 +150,7 @@ While a reveal remains current, image loading, row measurement and viewport resi
 
 #### Pointer
 
-A click or press that selects a node does not move a node that is fully visible, even next to an edge, so the content never shifts under the pointer. A node that is not fully visible scrolls into view by the same rules.
+A click or press that selects a node does not move a node that is fully visible, even next to an edge. A node that is not fully visible scrolls into view by the same rules. In Tree and Agenda text editors, automatic scrolling to the clicked row waits until a primary mouse press without `Cmd`, `Ctrl`, or `Option` ends and the click or text selection has settled. A stationary click must not become a text selection because the application moved a different character under the pointer. When the row cannot fit, the reveal stops before it would hide the visible line with the placed cursor or active end of a text selection.
 
 #### `H`, `M`, and `L`
 

@@ -145,7 +145,10 @@ describe('scroll viewport', () => {
         scrollTop?: number
         scrollHeight?: number
       } = {},
-    ): { scrollBy: ReturnType<typeof vi.fn>; place: (top: number, keepContext?: boolean) => void } {
+    ): {
+      scrollBy: ReturnType<typeof vi.fn>
+      place: (top: number, keepContext?: boolean, clickedLine?: () => DOMRect) => void
+    } {
       const { height = 20, area = { top: 30, bottom: 630 }, scrollTop = 5_000, scrollHeight = 10_000 } = options
       const element = mountScroller(area)
       const scrollBy = vi.fn()
@@ -158,17 +161,31 @@ describe('scroll viewport', () => {
       const row = document.createElement('div')
       return {
         scrollBy,
-        place: (top: number, keepContext?: boolean) => {
+        place: (top: number, keepContext?: boolean, clickedLine?: () => DOMRect) => {
           vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({
             top,
             bottom: top + height,
             height,
             width: height === 0 ? 0 : 100,
           } as DOMRect)
-          revealInViewport(row, keepContext)
+          revealInViewport(row, keepContext, clickedLine)
         },
       }
     }
+
+    it.each([
+      { lineTop: 100, scroll: -70 },
+      { lineTop: 595.5, scroll: -14 },
+      { lineTop: 610, scroll: undefined },
+      { lineTop: 650, scroll: -70 },
+    ])('limits oversized row snapping to protect an already visible line at $lineTop', ({ lineTop, scroll }) => {
+      const { scrollBy, place } = mountRow({ height: 900, scrollTop: 70 })
+
+      place(5, false, () => new DOMRect(0, lineTop, 400, 20))
+
+      if (scroll === undefined) expect(scrollBy).not.toHaveBeenCalled()
+      else expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, scroll)
+    })
 
     it('leaves a fully visible element alone, even one inside the margin', () => {
       const { scrollBy, place } = mountRow()

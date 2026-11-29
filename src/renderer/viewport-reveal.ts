@@ -11,7 +11,7 @@ import {
   viewportContent,
   viewportScroller,
 } from './scroll-viewport'
-import { caretLineRect } from './editor-dom'
+import { caretLineRect, getSelectionEndpoints } from './editor-dom'
 
 function fitsWithContext(rect: DOMRect): boolean {
   const { top, bottom } = viewportBounds()
@@ -43,6 +43,7 @@ interface RevealIntent {
   cursor?: number
   wholeRowIfFits?: boolean
   region?: () => DOMRect | undefined
+  clickedInput?: HTMLElement
   /** A remembered distance of the row from the top of the window (`docs/PRODUCT.md` §7.1). */
   top?: number
 }
@@ -54,6 +55,15 @@ export function createViewportReveal() {
   let expectedScroll = 0
   let expectedMax = 0
   let observedElement: Element | undefined
+  let pressedText: { pointerId: number; input: HTMLElement } | undefined
+  let releaseFrame: number | undefined
+
+  const deferringForTextPress = (): boolean => pressedText !== undefined || releaseFrame !== undefined
+  const clearTextPress = (): void => {
+    pressedText = undefined
+    if (releaseFrame !== undefined) globalThis.cancelAnimationFrame(releaseFrame)
+    releaseFrame = undefined
+  }
 
   const metrics = () => {
     const viewport = viewportScroller()
@@ -84,6 +94,9 @@ export function createViewportReveal() {
     if (intent === undefined) return
     // Resize/layout can arrive before the scroll event that relinquishes an older reveal.
     if (!intent.isCurrent() || !scrollIsCurrent()) return cancel()
+    // New focus can request a reveal during the press that gave it focus. Scrolling now moves
+    // another character under a stationary pointer and turns a click into a selection.
+    if (deferringForTextPress()) return
     const element = intent.element()
     // A counted motion can end outside the mounted window. Retain its intent until React mounts it.
     if (element === undefined) return
@@ -94,8 +107,16 @@ export function createViewportReveal() {
       if (rect === undefined) return
       centerRectInViewport(rect)
     } else if (intent.top !== undefined) alignRowAt(element, intent.top)
-    else if (intent.cursor === undefined) revealInViewport(element, intent.keepContext)
-    else {
+    else if (intent.cursor === undefined) {
+      const input = intent.clickedInput
+      if (input !== undefined && input === document.activeElement && element.contains(input)) {
+        revealInViewport(element, intent.keepContext, () => {
+          const { anchor, focus } = getSelectionEndpoints(input)
+          // A forward selection ends just after its last character, possibly at the next wrapped line.
+          return caretLineRect(input, focus > anchor ? focus - 1 : focus)
+        })
+      } else revealInViewport(element, intent.keepContext)
+    } else {
       const wholeRow = treeRow?.getBoundingClientRect()
       if (wholeRow !== undefined && fitsWithContext(wholeRow)) {
         revealRectInViewport(wholeRow, intent.keepContext, treeRow)
@@ -151,7 +172,46 @@ export function createViewportReveal() {
       if (intent === undefined) return
       if (metrics().top !== expectedScroll) correct()
     }
+    const interruptTextPress = (): void => {
+      if (!deferringForTextPress()) return
+      clearTextPress()
+      cancel()
+    }
+    const onPointerDown = (event: PointerEvent): void => {
+      cancel()
+      if (event.pointerType !== 'mouse' || event.button !== 0) return
+      clearTextPress()
+      if (event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof Element)) return
+      const input = event.target.closest<HTMLElement>('.node-input')
+      if (input !== null) pressedText = { pointerId: event.pointerId, input }
+    }
+    const onPointerUp = (event: PointerEvent): void => {
+      if (pressedText === undefined || event.pointerId !== pressedText.pointerId) return
+      const { input } = pressedText
+      if (input !== document.activeElement) return interruptTextPress()
+      pressedText = undefined
+      // Let native selection and the click handlers finish before changing what is under the pointer.
+      releaseFrame = globalThis.requestAnimationFrame(() => {
+        releaseFrame = undefined
+        if (intent !== undefined) intent.clickedInput = input
+        correct()
+      })
+    }
+    const onPointerCancel = (event: PointerEvent): void => {
+      if (pressedText !== undefined && event.pointerId === pressedText.pointerId) interruptTextPress()
+    }
+    const onFocusOut = (event: FocusEvent): void => {
+      // A node drag blurs its source. Its drop can focus that same editor again, but it is not a text click.
+      if (event.target === pressedText?.input) interruptTextPress()
+    }
     const onKey = (event: KeyboardEvent): void => {
+      if (
+        (deferringForTextPress() || intent?.clickedInput !== undefined) &&
+        !['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)
+      ) {
+        clearTextPress()
+        cancel()
+      }
       if (intent === undefined) return
       if (
         intent.region !== undefined ||
@@ -170,16 +230,29 @@ export function createViewportReveal() {
     }
     const unsubscribeLayout = onViewportLayout(correct)
     const unsubscribeScroll = onViewportScroll(onScroll)
-    for (const type of ['wheel', 'touchstart', 'pointerdown'])
+    for (const type of ['wheel', 'touchstart'])
       document.addEventListener(type, cancel, { capture: true, passive: true })
+    document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })
     document.addEventListener('keydown', onKey, true)
+    document.addEventListener('focusout', onFocusOut, true)
+    document.addEventListener('contextmenu', interruptTextPress, true)
+    globalThis.addEventListener('pointerup', onPointerUp, true)
+    globalThis.addEventListener('pointercancel', onPointerCancel, true)
+    globalThis.addEventListener('blur', interruptTextPress)
     globalThis.addEventListener('resize', onResize)
     return () => {
+      clearTextPress()
       cancel()
       unsubscribeLayout()
       unsubscribeScroll()
-      for (const type of ['wheel', 'touchstart', 'pointerdown']) document.removeEventListener(type, cancel, true)
+      for (const type of ['wheel', 'touchstart']) document.removeEventListener(type, cancel, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('focusout', onFocusOut, true)
+      document.removeEventListener('contextmenu', interruptTextPress, true)
+      globalThis.removeEventListener('pointerup', onPointerUp, true)
+      globalThis.removeEventListener('pointercancel', onPointerCancel, true)
+      globalThis.removeEventListener('blur', interruptTextPress)
       globalThis.removeEventListener('resize', onResize)
     }
   }

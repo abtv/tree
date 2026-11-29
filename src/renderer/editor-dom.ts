@@ -161,11 +161,15 @@ export function caretLineRect(element: HTMLElement, cursor: number): DOMRect {
   if (bounds.width === 0 && bounds.height === 0) return bounds
   const style = getComputedStyle(element)
   const height = Number.parseFloat(style.lineHeight) || bounds.height
+  const text = nodeText(element)
   const geometry = visualTextGeometry(element)
   try {
     const position = geometry.position(cursor)
-    const top = bounds.top + (nodeText(element).length === 0 ? Number.parseFloat(style.paddingTop) || 0 : position.top)
-    return new DOMRect(bounds.left, top - element.scrollTop, bounds.width, height)
+    const offsetTop = text.length === 0 ? Number.parseFloat(style.paddingTop) || 0 : position.top
+    // The text area's final newline is measured on the line it ends, not the empty line after it.
+    const trailingLine = element instanceof HTMLTextAreaElement && cursor === text.length && text.endsWith('\n')
+    const top = bounds.top + offsetTop + (trailingLine ? height : 0) - element.scrollTop
+    return new DOMRect(bounds.left, top, bounds.width, height)
   } finally {
     geometry.dispose()
   }

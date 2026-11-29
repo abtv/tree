@@ -16,6 +16,7 @@ import {
   setCursor,
 } from './fixtures'
 import { characterBoxes, dragText } from './text-pointer'
+import { caretGeometry } from './caret-line-geometry'
 
 const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
 const dayNumber = (month: number, day: number): number => Math.round(Date.UTC(2026, month - 1, day) / 86_400_000)
@@ -485,6 +486,56 @@ function seedPending(userDataDir: string): void {
       ],
     },
     location: { currentParentId: null, selectedNodeId: 'context' },
+  })
+}
+
+for (const part of ['upper', 'lower'] as const) {
+  // @requirement PRODUCT.md §20.2.6
+  // @requirement PRODUCT.md §20.8
+  test(`defers revealing an oversized Agenda row clicked in the ${part} part of the viewport`, async ({
+    userDataDir,
+  }, testInfo) => {
+    const text = `2026-10-10 ${'Synthetic wrapped Agenda text. '.repeat(120)}`
+    seedDocument(userDataDir, {
+      document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
+      location: { currentParentId: null, selectedNodeId: 'wrapped' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowContentSize(app, { width: 640, height: 420 })
+    await setAgendaToday(window)
+    await window.keyboard.press('Meta+p')
+    const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
+    const viewport = window.locator('.scroll-viewport')
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+    await expect(input).not.toBeFocused()
+    const [{ top, bottom }, before] = await input.evaluate((element) => {
+      const viewport = element.closest('.scroll-viewport')!
+      const { top, bottom } = viewport.getBoundingClientRect()
+      viewport.scrollTop += element.getBoundingClientRect().top - top + 25
+      return [{ top, bottom }, viewport.scrollTop] as const
+    })
+    const boxes = await characterBoxes(input)
+    const inViewport = (box: (typeof boxes)[number]) => box.left > 120 && box.top > top + 80 && box.bottom <= bottom - 4
+    const offset = part === 'upper' ? boxes.findIndex(inViewport) : boxes.findLastIndex(inViewport)
+    expect(offset).toBeGreaterThan(0)
+    const box = boxes[offset]!
+    if (part === 'lower') expect(bottom - box.bottom).toBeLessThan(30)
+    await window.mouse.move((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+
+    await window.mouse.down()
+    await expect(input).toBeFocused()
+    const whileHeld = await scrollTop()
+    await window.mouse.up()
+
+    expect(whileHeld).toBe(before)
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect.poll(scrollTop).toBeLessThan(before)
+    const caret = await caretGeometry(window)
+    expect(caret.offset).toBe(offset)
+    expect(caret.top).toBeGreaterThanOrEqual(0)
+    expect(caret.bottom).toBeGreaterThanOrEqual(0)
+    expect(await window.evaluate(() => getSelection()?.toString())).toBe(text[offset])
+    await window.screenshot({ path: testInfo.outputPath(`agenda-click-${part}-after-reveal.png`) })
   })
 }
 

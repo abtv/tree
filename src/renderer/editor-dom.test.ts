@@ -27,9 +27,12 @@ import {
 } from './editor-dom'
 
 describe('visual text geometry', () => {
-  it('measures the textarea caret line in viewport coordinates and disposes its mirror', () => {
+  it.each([
+    { text: 'wrapped text', cursor: 3, top: 135 },
+    { text: 'wrapped text\n', cursor: 13, top: 155 },
+  ])('measures textarea offset $cursor in viewport coordinates and disposes its mirror', ({ text, cursor, top }) => {
     const input = document.createElement('textarea')
-    input.value = 'wrapped text'
+    input.value = text
     input.style.lineHeight = '20px'
     input.scrollTop = 5
     input.setSelectionRange(3, 4)
@@ -39,7 +42,7 @@ describe('visual text geometry', () => {
     const bounds = vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(new DOMRect(30, 100, 200, 80))
     const children = document.body.childElementCount
     try {
-      expect(caretLineRect(input, 3)).toEqual(new DOMRect(30, 135, 200, 20))
+      expect(caretLineRect(input, cursor)).toEqual(new DOMRect(30, top, 200, 20))
       expect(getSelectionRange(input)).toEqual({ start: 3, end: 4 })
       expect(document.body.childElementCount).toBe(children)
     } finally {

@@ -26,11 +26,13 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
   for (const view of ['tree', 'agenda']) {
     if (view === 'agenda') {
       await window.keyboard.press('Meta+p')
-      await window.locator('.agenda-row[data-node-id="c0"]').first().click()
+      // Move from Today through the parent path to the first entry without a pointer press.
+      await window.keyboard.type('2j')
     }
     const input = window.getByRole('textbox', { name: view === 'tree' ? 'Node 1' : 'Agenda node c0', exact: true })
-    await input.focus()
+    if (view === 'tree') await input.focus()
     await expect(input).toBeFocused()
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
     for (const position of ['start', 'middle', 'end']) {
       await window.keyboard.press('0')
@@ -41,15 +43,13 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
       await window.evaluate(() => {
         const probe = globalThis as unknown as {
           longRowMotion: number[]
-          longRowListener?: (event: KeyboardEvent) => void
+          longRowListener: (event: KeyboardEvent) => void
         }
-        if (probe.longRowListener) document.removeEventListener('keydown', probe.longRowListener, true)
-        probe.longRowMotion = []
+        const samples: number[] = []
+        probe.longRowMotion = samples
         probe.longRowListener = (event) => {
           if (!['j', 'k'].includes(event.key)) return
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => probe.longRowMotion.push(performance.now() - event.timeStamp)),
-          )
+          requestAnimationFrame(() => requestAnimationFrame(() => samples.push(performance.now() - event.timeStamp)))
         }
         document.addEventListener('keydown', probe.longRowListener, true)
       })
@@ -67,9 +67,16 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
       await window.waitForFunction(
         () => (globalThis as unknown as { longRowMotion: number[] }).longRowMotion.length === 40,
       )
-      const samples = await window.evaluate(() =>
-        (globalThis as unknown as { longRowMotion: number[] }).longRowMotion.toSorted((a, b) => a - b),
-      )
+      const samples = await window.evaluate(() => {
+        const { longRowListener, longRowMotion } = globalThis as unknown as {
+          longRowListener: (event: KeyboardEvent) => void
+          longRowMotion: number[]
+        }
+        // Setup keys for the next position or view are not part of this measurement.
+        document.removeEventListener('keydown', longRowListener, true)
+        return longRowMotion.toSorted((a, b) => a - b)
+      })
+      expect(samples).toHaveLength(40)
 
       await expect(input).toHaveText(text)
       await expect(input).toBeFocused()
