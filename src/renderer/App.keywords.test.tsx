@@ -416,6 +416,26 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
   expect(screen.getByRole('dialog', { name: 'Keywords' })).toHaveTextContent('No keywords')
 })
 
+// @requirement PRODUCT.md §20.14.2
+// @requirement PRODUCT.md §20.16.3
+it('opens the selected keyword after a trailing space leaves the query words unchanged', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Alpha', 'Alpine'] } })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  for (const key of [' ', 'k']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  const searchbox = within(list).getByRole('searchbox')
+  fireEvent.change(searchbox, { target: { value: 'Al' } })
+  await settleApp()
+  await f.press(searchbox, 'ArrowDown')
+
+  fireEvent.change(searchbox, { target: { value: 'Al ' } })
+  await settleApp()
+  await f.press(searchbox, 'Enter')
+
+  expect(screen.getByRole('heading', { name: 'Alpine' })).toBeInTheDocument()
+})
+
 // @requirement PRODUCT.md §20.16.3
 it('highlights a Keyword List match wherever the filter finds it, in any spelling of the query', async () => {
   const f = await createAppHarness({

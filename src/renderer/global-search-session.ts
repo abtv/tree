@@ -58,6 +58,11 @@ export function effectiveQuery(query: string): string {
   return [...new Set(query.match(/\S+/gu))].join(' ')
 }
 
+/** The distinct words of a Keyword List query, folded as keywords compare text; they alone decide the list. */
+function keywordTerms(query: string): readonly string[] {
+  return [...new Set(foldKeywordText(query).split(/\s+/u).filter(Boolean))]
+}
+
 /** Owns one global Search session; DOM focus and result geometry remain with its adapter. */
 export class GlobalSearchSession {
   private snapshot = closed
@@ -90,8 +95,14 @@ export class GlobalSearchSession {
    * into `i` with a combining dot, which keyword folding never produces. The popup highlights with
    * `keywordQueryMatches`, which finds the same substrings.
    */
-  private filterKeywords(query: string): void {
-    const terms = foldKeywordText(query).split(/\s+/u).filter(Boolean)
+  private filterKeywords(query: string, change: 'edit' | 'refresh'): void {
+    const terms = keywordTerms(query)
+    // As in Search, spacing and repeated words keep the list and its selection (§20.14.2); a document
+    // change still rebuilds it.
+    if (change === 'edit' && terms.join(' ') === keywordTerms(this.snapshot.completedQuery).join(' ')) {
+      this.set({ ...this.snapshot, query, completedQuery: query })
+      return
+    }
     const items = (this.source.keywords?.() ?? []).filter((item) =>
       terms.every((term) => foldKeywordText(item.text).includes(term)),
     )
@@ -109,7 +120,7 @@ export class GlobalSearchSession {
   public edit(query: string): void {
     if (this.snapshot.items === undefined) return
     if (this.snapshot.scope === 'keywords') {
-      this.filterKeywords(query)
+      this.filterKeywords(query, 'edit')
       return
     }
     if (query === '') {
@@ -125,7 +136,8 @@ export class GlobalSearchSession {
   public refresh(): void {
     const { items, query } = this.snapshot
     if (items === undefined) return
-    if (query === '' || this.snapshot.scope === 'keywords') this.edit(query)
+    if (this.snapshot.scope === 'keywords') this.filterKeywords(query, 'refresh')
+    else if (query === '') this.edit(query)
     else this.search(query, 'refresh')
   }
 

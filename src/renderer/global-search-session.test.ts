@@ -296,6 +296,42 @@ describe('global Search session', () => {
     expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Mass'])
   })
 
+  // @requirement PRODUCT.md §20.14.2
+  // @requirement PRODUCT.md §20.16.3
+  it('keeps the keyword list and its selection when only spacing or repeated words change', () => {
+    let keywords = [
+      { id: 'alpha', text: 'Alpha', path: null },
+      { id: 'alpine', text: 'Alpine', path: null },
+    ]
+    const session = new GlobalSearchSession({
+      initial: () => initial,
+      search: () => () => undefined,
+      keywords: () => keywords,
+    })
+    session.open('keywords')
+    session.edit('Al')
+    session.moveResult(1)
+    const items = session.getSnapshot().items
+
+    session.edit('Al ')
+    session.edit(' al  AL ')
+
+    expect(session.getSnapshot().items).toBe(items)
+    expect(session.getSnapshot().query).toBe(' al  AL ')
+
+    // A document change still rebuilds the list.
+    keywords = [...keywords, { id: 'alps', text: 'Alps', path: null }]
+    session.refresh()
+
+    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Alpha', 'Alpine', 'Alps'])
+    session.edit('Al')
+    session.moveResult(1)
+
+    session.edit('Al ')
+
+    expect(session.takeResult()).toBe('alpine')
+  })
+
   // @requirement PRODUCT.md §20.16.3
   it('filters keywords by the query folded once, so a dotted capital I finds its own spelling', () => {
     const session = new GlobalSearchSession({
