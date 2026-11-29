@@ -174,7 +174,9 @@ export function createPointerHandlers(
       // Placing a caret in a contenteditable focuses it before React re-renders this handler, so the
       // store's live selection, not the rendered prop, decides whether focus selects another node.
       if (snapshot.status !== 'ready') return
-      if (snapshot.location.selectedNodeId !== node.id) store.selectNode(node.id, getCaret(event.currentTarget))
+      // The keyword heading keeps the row it left as the selected node, so focusing that row takes the selection back.
+      if (snapshot.location.selectedNodeId !== node.id || snapshot.keywordView?.headingSelected === true)
+        store.selectNode(node.id, getCaret(event.currentTarget))
       else if (
         getMode() === 'normal' &&
         node.attachment !== undefined &&

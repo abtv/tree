@@ -140,6 +140,24 @@ it('selects the heading above the first row and creates a mentioning node from i
 })
 
 // @requirement PRODUCT.md §20.16.4
+it('gives the selection back to the row the heading took it from when that row is focused', async () => {
+  const { f, input } = await markCarol()
+  await f.focus(input, 7)
+  await f.press(input, 'Enter')
+  const row = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(row, 0)
+  await f.press(row, 'k')
+
+  await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
+
+  expect(ready(f).keywordView?.headingSelected).toBe(false)
+
+  for (const key of [' ', 't', 'k']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
+
+  expect(ready(f).document.keywords).toEqual(['Carol', 'call'])
+})
+
+// @requirement PRODUCT.md §20.16.4
 it('returns from the heading with Ctrl+O without creating a node', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
