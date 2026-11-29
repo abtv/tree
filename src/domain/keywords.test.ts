@@ -165,31 +165,9 @@ describe('recognizing keywords', () => {
   })
 })
 
-describe('recognizing keywords in a text prefix', () => {
+describe('excluding hyperlinks', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  // @requirement PRODUCT.md §20.16.2
-  it.each([
-    ['a longer phrase that crosses the limit', ['foo', 'foo bar'], `${'x'.repeat(154)} foo   bar`],
-    ['a phrase that starts earlier and crosses the limit', ['a b c', 'b'], `${'x'.repeat(156)} a b c`],
-    ['a word that an astral letter after the limit continues', ['Lau'], `${'x '.repeat(78)}Lau\u{1D400}`],
-  ])('leaves out an occurrence that only the cut would create: %s', (_case, keywords, text) => {
-    const matcher = new KeywordMatcher(keywords)
-
-    expect(matcher.find(text).filter(({ end }) => end <= 160)).toEqual([])
-    expect(matcher.findInPrefix(text, 160)).toEqual([])
-  })
-
-  // @requirement PRODUCT.md §20.16.2
-  it('keeps an occurrence that ends at the limit before a non-letter and skips one inside a link', () => {
-    const matcher = new KeywordMatcher(['Lau'])
-    const text = `Lau ${'x '.repeat(76)}Lau😀 Lau`
-    const link = { start: 0, end: 3, url: 'https://example.com' }
-
-    expect(texts(text, matcher.findInPrefix(text, 159))).toEqual(['Lau', 'Lau'])
-    expect(matcher.findInPrefix(text, 159, [link])).toEqual([{ start: 156, end: 159, key: 'lau' }])
   })
 
   // @requirement PRODUCT.md §20.16.2
@@ -216,16 +194,17 @@ describe('recognizing keywords in a text prefix', () => {
     )
     const linked: TreeNode = { id: 'a', text: 'Launch '.repeat(30), links, children: [] }
 
-    const first = matcher.nodePrefixKeywords(linked, 160)
+    const first = matcher.nodeKeywords(linked)
 
-    expect(first).toHaveLength(22)
+    // Of 30 occurrences, the first link covers one and the dense links from offset 200 cover the last two.
+    expect(first).toHaveLength(27)
     expect(first[0]).toEqual({ start: 7, end: 13, key: 'launch' })
-    // A per-occurrence link check reads every link for each of the 22 occurrences.
-    expect(linkReads).toBeLessThanOrEqual(linkCount + 10)
+    // One cursor walks the sorted links; a check per occurrence reads every link for each of the 30.
+    expect(linkReads).toBeLessThanOrEqual(linkCount + 100)
 
     linkReads = 0
     const exec = vi.spyOn(RegExp.prototype, 'exec')
-    const second = matcher.nodePrefixKeywords(linked, 160)
+    const second = matcher.nodeKeywords(linked)
 
     expect(second).toBe(first)
     expect(exec).not.toHaveBeenCalled()

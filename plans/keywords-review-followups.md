@@ -19,8 +19,8 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/se
 | F1 | A keyword view lists only nodes with an occurrence of the keyword under §20.16.2, so text where a longer keyword wins (`foo` inside `foo bar`) is not listed; listed nodes still stay listed. | `src/domain/keywords.ts`, `src/application/keyword-view.ts`, keyword tests, `docs/product/keywords.md` | Moderate | Done |
 | F2 | The word `Keyword` in the keyword view's location bar is plain text: no pointer cursor or hover color. | `src/renderer/KeywordLocationBar.tsx`, `src/renderer/styles.css`, `e2e/electron/keywords.spec.ts` | Moderate (pixels) | Done |
 | F3 | Agenda opened from a keyword view returns, when it closes, to the location, selection and caret from which the view was opened, as `Ctrl+O` does. | `src/application/editor-store.ts`, keyword store tests, `docs/product/keywords.md` | Moderate | Done |
-| F4 | Search paths take keyword occurrences from each ancestor's cached whole-text occurrences that end within its label; the prefix-only recognizer is removed. | `src/domain/keywords.ts`, `src/application/node-result.ts`, keyword tests, `docs/architecture/search.md` | Moderate | Ready |
-| F5 | The `toggle-keyword` command on the selected keyword heading removes that keyword in standard editing, as `<Leader>tk` does. | `src/renderer/use-command-panel.ts`, tests, `docs/product/keywords.md` | Moderate | Planned |
+| F4 | Search paths take keyword occurrences from each ancestor's cached whole-text occurrences that end within its label; the prefix-only recognizer is removed. | `src/domain/keywords.ts`, `src/application/node-result.ts`, keyword tests, `docs/architecture/search.md` | Moderate | Done |
+| F5 | The `toggle-keyword` command on the selected keyword heading removes that keyword in standard editing, as `<Leader>tk` does. | `src/renderer/use-command-panel.ts`, tests, `docs/product/keywords.md` | Moderate | Ready |
 | F6 | README mentions `<Leader>tk`, `<Leader>k` and Cmd+click on a keyword in one line, without a new image. | `README.md` | Minimal | Planned |
 | F7 | `e2e/electron/marker-like-text.spec.ts` keeps only checks that need the real application (typing and composition in Tree, click and Tab acceptance of completion); cases repeated by focused tests are removed with their mapping in the commit. | `e2e/electron/marker-like-text.spec.ts` | Low | Planned |
 | F8 | Every Leader command started in character Visual mode ends Visual for Normal mode, as `<Leader>tk` does. | `src/renderer/App.tsx`, renderer tests, `docs/product/vim.md` §20.2.32 | Moderate | Planned |
@@ -30,7 +30,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-F4.
+F5.
 
 ## Owner involvement
 

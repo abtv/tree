@@ -71,22 +71,12 @@ function phrasePattern(phrase: string): string {
   return phrase.split(' ').map(escapeRegExp).join('\\s+')
 }
 
-/** A Unicode search moves past a whole surrogate pair, never into its second half. */
-function isSurrogatePair(text: string, index: number): boolean {
-  const high = text.charCodeAt(index)
-  const low = text.charCodeAt(index + 1)
-  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff
-}
-
 /** Recognizes the keywords of one document in node text. */
 export class KeywordMatcher {
   private readonly pattern: RegExp | undefined
-  /** `pattern` tried at one position only, so a search can stop before the end of a long text. */
-  private readonly sticky: RegExp | undefined
   /** The identity of each alternative of `pattern`, in group order. */
   private readonly keys: readonly string[] = []
   private readonly cache = new WeakMap<TreeNode, readonly KeywordRange[]>()
-  private readonly prefixCache = new WeakMap<TreeNode, { limit: number; ranges: readonly KeywordRange[] }>()
   public readonly keywords: readonly string[]
 
   public constructor(keywords: readonly string[]) {
@@ -101,66 +91,28 @@ export class KeywordMatcher {
       `(?<![\\p{L}\\p{N}_])(?:${ordered.map((keyword) => `(${phrasePattern(keyword)})`).join('|')})(?![\\p{L}\\p{N}_])`,
       'giu',
     )
-    this.sticky = new RegExp(this.pattern.source, 'iuy')
   }
 
   public get empty(): boolean {
     return this.pattern === undefined
   }
 
+  /**
+   * Occurrences in `text` outside the `excluded` ranges, which must be sorted by start and disjoint, as a
+   * node's links are. Occurrences come in text order, so one cursor walks the ranges once.
+   */
   public find(text: string, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
     if (this.pattern === undefined) return []
     const ranges: KeywordRange[] = []
+    let next = 0
     for (const match of text.matchAll(this.pattern)) {
       const start = match.index
       const end = start + match[0].length
-      if (excluded.some((range) => range.start < end && range.end > start)) continue
+      // A range that ends at or before this occurrence ends before every later one too.
+      while (next < excluded.length && excluded[next]!.end <= start) next += 1
+      if (next < excluded.length && excluded[next]!.start < end) continue
       ranges.push({ start, end, key: this.keyOf(match) })
     }
-    return ranges
-  }
-
-  /**
-   * The occurrences `find` reports in the whole text that end within its first `limit` UTF-16 units.
-   * Only positions before `limit` are tried, so a long text costs no more than its start.
-   */
-  public findInPrefix(text: string, limit: number, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
-    const sticky = this.sticky
-    if (sticky === undefined) return []
-    // A range that starts at the limit or later cannot overlap an occurrence that ends within it.
-    const nearby = excluded.filter((range) => range.start < limit)
-    const ranges: KeywordRange[] = []
-    let start = 0
-    // Tries each position in order, as a global search does, with the whole text in view: a phrase or
-    // word that continues past the limit is still seen whole, as `find` sees it.
-    while (start < limit && start < text.length) {
-      sticky.lastIndex = start
-      const match = sticky.exec(text)
-      if (match === null) {
-        start += isSurrogatePair(text, start) ? 2 : 1
-        continue
-      }
-      const end = start + match[0].length
-      // Every later occurrence starts after this one, which already ends past the limit.
-      if (end > limit) break
-      if (!nearby.some((range) => range.start < end && range.end > start)) {
-        ranges.push({ start, end, key: this.keyOf(match) })
-      }
-      start = end
-    }
-    return ranges
-  }
-
-  /**
-   * A node's occurrences outside hyperlinks that end within its first `limit` UTF-16 units, kept until
-   * the node changes, so a view that redraws the same short label does not search its text again.
-   */
-  public nodePrefixKeywords(node: TreeNode, limit: number): readonly KeywordRange[] {
-    if (this.pattern === undefined) return []
-    const cached = this.prefixCache.get(node)
-    if (cached?.limit === limit) return cached.ranges
-    const ranges = this.findInPrefix(node.text, limit, node.links)
-    this.prefixCache.set(node, { limit, ranges })
     return ranges
   }
 

@@ -54,27 +54,26 @@ it('never recognizes a phrase that continues into an adjacent word character', (
 })
 
 // @requirement PRODUCT.md §20.16.2
-it('recognizes in a prefix exactly the whole-text occurrences that end within it', () => {
-  // A long whitespace run lets `a b` cross the limit by more than any fixed look-ahead, where `a` alone
-  // would end before it.
-  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a    \n   b', '\n', '-', 'é', '\u{1D400}', '😀')
-  const keywords = fc.subarray(['b', 'b a b', 'ab']).map((extra) => ['a', 'a b', ...extra])
+it('leaves out exactly the occurrences that overlap a link', () => {
+  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀')
+  // Links are sorted and disjoint, as a node stores them: gaps and lengths build them in order.
+  const links = fc.array(fc.tuple(fc.nat({ max: 6 }), fc.nat({ max: 6 })), { maxLength: 5 }).map((parts) => {
+    let at = 0
+    return parts.map(([gap, length]) => {
+      const start = at + gap
+      at = start + length + 1
+      return { start, end: at }
+    })
+  })
   fc.assert(
-    fc.property(
-      fc.array(piece, { maxLength: 40 }),
-      keywords,
-      fc.nat({ max: 50 }),
-      fc.option(fc.tuple(fc.nat({ max: 50 }), fc.nat({ max: 10 })), { nil: undefined }),
-      (pieces, phrases, limit, link) => {
-        const text = pieces.join('')
-        const matcher = new KeywordMatcher(phrases)
-        const excluded = link === undefined ? [] : [{ start: link[0], end: link[0] + link[1] + 1 }]
+    fc.property(fc.array(piece, { maxLength: 30 }), links, (pieces, excluded) => {
+      const text = pieces.join('')
+      const matcher = new KeywordMatcher(['a', 'a b', 'b'])
+      const overlaps = (start: number, end: number): boolean =>
+        excluded.some((link) => link.start < end && link.end > start)
 
-        expect(matcher.findInPrefix(text, limit, excluded)).toEqual(
-          matcher.find(text, excluded).filter(({ end }) => end <= limit),
-        )
-      },
-    ),
+      expect(matcher.find(text, excluded)).toEqual(matcher.find(text).filter(({ start, end }) => !overlaps(start, end)))
+    }),
     { numRuns: propertyRuns(500) },
   )
 })
