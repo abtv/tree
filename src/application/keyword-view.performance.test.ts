@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import type { Document, TreeNode } from '../domain/document'
+import { buildNodeIndex, type Document, type TreeNode } from '../domain/document'
 import { keywordMatcherFor } from '../domain/keywords'
 import { COLLAPSED_EXPANSION_STATE } from './expansion-state'
-import { keywordViewRows, type KeywordViewState } from './keyword-view'
+import { createdRoots, keywordViewRows, type KeywordViewState } from './keyword-view'
 
 function countedRoots(count: number, onRead: () => void): TreeNode[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -40,6 +40,33 @@ it('rebuilds a keyword view after an edit without rescanning unchanged node text
   }
 
   expect(reads).toBe(0)
+})
+
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §22.1
+it('finds the nodes a command created without walking the path of each unchanged node', () => {
+  let reads = 0
+  const counted = (id: string, children: readonly TreeNode[]): TreeNode => ({
+    id,
+    text: id,
+    get children() {
+      reads++
+      return children
+    },
+  })
+  const level = (prefix: string, count: number, below: (id: string) => readonly TreeNode[]): TreeNode[] =>
+    Array.from({ length: count }, (_, index) => counted(`${prefix}.${index}`, below(`${prefix}.${index}`)))
+  const roots = level('n', 200, (parent) => level(parent, 10, (child) => level(child, 10, () => [])))
+  const previous: Document = { roots }
+  const next: Document = { roots: [...roots, { id: 'new', text: '', children: [] }] }
+  // A command starts from the published document, whose index already exists.
+  buildNodeIndex(previous)
+  reads = 0
+
+  expect(createdRoots(previous, next)).toEqual(['new'])
+
+  // One read of each of the 22,200 unchanged nodes; a path lookup would add one per ancestor of each.
+  expect(reads).toBe(22_200)
 })
 
 // @requirement PRODUCT.md §20.16.2

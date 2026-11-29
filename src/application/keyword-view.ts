@@ -1,4 +1,11 @@
-import { locateNode, type Document, type Location, type NodeId, type TreeNode } from '../domain/document'
+import {
+  buildNodeIndex,
+  locateNode,
+  type Document,
+  type Location,
+  type NodeId,
+  type TreeNode,
+} from '../domain/document'
 import { nodesWithKeyword } from '../domain/keywords'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded, type ExpansionState } from './expansion-state'
 import { pathText } from './node-result'
@@ -73,11 +80,13 @@ export function keywordViewRows(document: Document, view: KeywordViewState): rea
  * the lines of a multi-line paste or the roots of a put forest.
  */
 export function createdRoots(previous: Document, next: Document): readonly NodeId[] {
+  // Membership needs no path: the index answers it without rebuilding each node's ancestors.
+  const existing = buildNodeIndex(previous)
   const created: NodeId[] = []
   const stack = [...next.roots]
   while (stack.length > 0) {
     const node = stack.pop()!
-    if (locateNode(previous, node.id) === undefined) created.push(node.id)
+    if (!existing.has(node.id)) created.push(node.id)
     else stack.push(...node.children)
   }
   return created
