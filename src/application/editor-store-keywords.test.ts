@@ -384,6 +384,20 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('saves the view selection at the root level once the origin node is deleted', async () => {
+    const { store, saves } = await setup({
+      roots: [node('origin', 'Alex origin'), node('next', 'alex next')],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.deleteSelected()
+    await store.flushPersistence()
+
+    // The origin no longer exists, so a restart opens where leaving the view would: the selected row.
+    expect(saves.at(-1)?.location).toEqual({ currentParentId: null, selectedNodeId: 'next' })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   // @requirement PRODUCT.md §2.4
   it('returns to the displayed ancestor of a folded row after the origin was deleted', async () => {
     const { store } = await setup({
