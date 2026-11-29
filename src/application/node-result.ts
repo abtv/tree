@@ -80,8 +80,10 @@ export function pathKeywords(ancestors: readonly TreeNode[], matcher: KeywordMat
     const occurrences = matcher.nodeKeywords(ancestor)
     if (occurrences.length > 0) {
       const offsets = labelOffsets(ancestor.text)
+      // Occurrences are sorted and disjoint, so every one after the first the label cuts off is hidden too.
       for (const { start, end, key } of occurrences) {
-        if (end < offsets.length) ranges.push({ start: offset + offsets[start]!, end: offset + offsets[end]!, key })
+        if (end >= offsets.length) break
+        ranges.push({ start: offset + offsets[start]!, end: offset + offsets[end]!, key })
       }
     }
     offset += label(ancestor).length + 3
