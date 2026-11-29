@@ -34,14 +34,14 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Fix the review findings R2 and R3 below, then owner confirmation that no tasks remain.
+Fix the review finding R3 below, then owner confirmation that no tasks remain.
 
 ## Review follow-ups
 
 | ID | Source | Outcome | Status |
 | --- | --- | --- | --- |
 | R1 | Self-review | A fold that hides the row the selected keyword heading left keeps the heading focused. | Done |
-| R2 | Product verification | On the keyword heading, `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9). | Planned |
+| R2 | Product verification | On the keyword heading, `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9). | Done |
 | R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Planned |
 
 The independent review found no other issue in A1–A13. Product verification passed 24 further scenarios around A2–A6 in both editing modes.

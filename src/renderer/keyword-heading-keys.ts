@@ -1,7 +1,9 @@
 import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { getCaret } from './editor-dom'
+import { appendVimCount, clearPending } from './vim-command-state'
 import { firstNonWhitespace } from './vim-editing'
+import { parseCount } from './vim-text-commands'
 import type { ShortcutProfile } from './shortcut-profile'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
@@ -36,6 +38,30 @@ export function handleKeywordHeadingKey(
   }
   // `O` carries Shift, so only Cmd and Ctrl are excluded: `Ctrl+O` leaves the view below.
   const unmodified = !event.metaKey && !event.ctrlKey
+  // `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9); `gg` keeps the heading.
+  const selectRow = (count: number | undefined): void => {
+    const rows = store.getVisibleRows()
+    const row = count === undefined ? rows.at(-1) : rows[Math.min(count, rows.length) - 1]
+    if (row !== undefined) store.selectNode(row.node.id, firstNonWhitespace(row.node.text))
+  }
+  const command = vim?.commandState
+  if (normal && command !== undefined && plain) {
+    if (command.pending?.prefix === undefined && appendVimCount(command, event.key, 'agenda-row')) {
+      handled()
+      return
+    }
+    if (event.key === 'g') {
+      handled()
+      const pending = command.pending
+      if (pending?.prefix === 'g') {
+        clearPending(command)
+        if (pending.count !== '') selectRow(parseCount(pending.count))
+      } else command.pending = { count: pending?.count ?? '', motionCount: '', prefix: 'g' }
+      return
+    }
+  }
+  const count = command?.pending?.count ?? ''
+  if (command !== undefined) clearPending(command)
   if (
     (normal && unmodified && (event.key === 'o' || event.key === 'O')) ||
     (!normal && plain && event.key === 'Enter')
@@ -52,8 +78,7 @@ export function handleKeywordHeadingKey(
     store.moveSelection('down', 0)
   } else if (normal && unmodified && event.key === 'G') {
     handled()
-    const last = store.getVisibleRows().at(-1)?.node
-    if (last !== undefined) store.selectNode(last.id, firstNonWhitespace(last.text))
+    selectRow(count === '' ? undefined : parseCount(count))
   } else if (normal && unmodified && event.key === '/') {
     handled()
     openFind()

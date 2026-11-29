@@ -5,7 +5,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 | Plan | Status | Next task |
 | --- | --- | --- |
 | [Keywords review follow-ups](keywords-review-followups.md) | In progress (review batch, whole batch authorized) | Awaiting owner confirmation that no tasks remain |
-| [Keywords audit fixes](keywords-audit-fixes.md) | In progress (review batch, whole batch authorized) | R2 |
+| [Keywords audit fixes](keywords-audit-fixes.md) | In progress (review batch, whole batch authorized) | R3 |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

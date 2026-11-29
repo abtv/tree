@@ -310,6 +310,16 @@ test.describe('Vim editing only: keyword heading history', () => {
 
     await expect(row('last')).toBeFocused()
 
+    // A count selects the counted row from the heading, as it does from a row.
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    await expect(heading).toBeFocused()
+    for (const key of ['2', 'G']) await window.keyboard.press(key)
+    await expect(row('middle')).toBeFocused()
+    for (const key of ['g', 'g']) await window.keyboard.press(key)
+    await expect(heading).toBeFocused()
+    for (const key of ['3', 'g', 'g']) await window.keyboard.press(key)
+    await expect(row('last')).toBeFocused()
+
     // Find opened from the heading starts before the first row, so its match at the start of that row comes first.
     for (const key of ['g', 'g']) await window.keyboard.press(key)
     await expect(heading).toBeFocused()
