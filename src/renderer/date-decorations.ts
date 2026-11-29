@@ -3,9 +3,16 @@ import { dayNumberOf } from '../domain/calendar-date'
 import { findCanonicalDates } from '../domain/date-recognition'
 import { dateLikeDecorations, type TextDecoration } from './editor-dom'
 import type { KeywordMatcher } from '../domain/keywords'
+import { underlinedKeywords } from './keyword-decoration'
 
 function keywordDecorations(node: TreeNode, keywords: KeywordMatcher | undefined): TextDecoration[] {
-  return (keywords?.nodeKeywords(node) ?? []).map(({ start, end }) => ({ start, end, className: 'keyword-text' }))
+  const ranges = keywords?.nodeKeywords(node) ?? []
+  const underlined = underlinedKeywords(node.text, ranges)
+  return ranges.map((range) => ({
+    start: range.start,
+    end: range.end,
+    className: underlined?.has(range) ? 'keyword-text keyword-adjacent' : 'keyword-text',
+  }))
 }
 
 /** Local calendar day for presentation; Agenda supplies its captured Today instead. */

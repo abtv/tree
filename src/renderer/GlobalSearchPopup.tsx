@@ -13,6 +13,8 @@ import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
 import { keywordQueryMatches } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
+import type { KeywordRange } from '../domain/keywords'
+import { underlinedKeywords } from './keyword-decoration'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
@@ -65,7 +67,7 @@ function revealResult(row: HTMLElement, first: boolean): void {
   updateResultEdges(list)
 }
 
-const NO_MATCHES: readonly TextMatch[] = []
+const NO_MATCHES = [] as const
 
 function ImageExcerpt({
   excerpt,
@@ -129,8 +131,8 @@ function SearchResultText({
   revealKey?: symbol | undefined
   onReveal(): void
   struckMatches?: readonly TextMatch[] | undefined
-  /** Keyword occurrences drawn bold (`docs/PRODUCT.md` §20.16.2). */
-  keywordMatches?: readonly TextMatch[] | undefined
+  /** Keyword occurrences in a node's text or path (`docs/PRODUCT.md` §20.16.2). */
+  keywordMatches?: readonly KeywordRange[] | undefined
 }): React.JSX.Element {
   const searched = useSearchDecorations(text, queryMatcher === undefined ? query : '', true)
   const found = useMemo(() => queryMatcher?.(text, query), [queryMatcher, text, query])
@@ -153,12 +155,16 @@ function SearchResultText({
   }, [matches, onReveal, revealKey])
 
   // The spans below are rendered in text order, so one cursor walks each range list once.
-  const pieces = new ResultTextPieces(struckMatches, keywordMatches)
+  const pieces = new ResultTextPieces(struckMatches, keywordMatches, underlinedKeywords(text, keywordMatches))
 
   /** Splits a span at struck-through and keyword boundaries; each piece carries the classes covering it. */
   function renderText(start: number, end: number): React.ReactNode {
-    return pieces.split(start, end).map(({ start: from, end: to, struck, keyword }) => {
-      const classes = [...(struck ? ['node-text-struck'] : []), ...(keyword ? ['keyword-text'] : [])]
+    return pieces.split(start, end).map(({ start: from, end: to, struck, keyword, keywordUnderlined }) => {
+      const classes = [
+        ...(struck ? ['node-text-struck'] : []),
+        ...(keyword ? ['keyword-text'] : []),
+        ...(keywordUnderlined ? ['keyword-adjacent'] : []),
+      ]
       return classes.length === 0 ? (
         text.slice(from, to)
       ) : (

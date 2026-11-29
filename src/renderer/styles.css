@@ -1544,6 +1544,15 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   font-weight: 700;
 }
 
+.keyword-adjacent {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+
+.node-text-struck.keyword-adjacent {
+  text-decoration-line: underline line-through;
+}
+
 .left-command-down .node-input .keyword-text,
 .left-command-down .agenda-text .keyword-text {
   cursor: pointer;

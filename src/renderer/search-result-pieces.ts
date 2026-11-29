@@ -6,6 +6,7 @@ export interface ResultTextPiece {
   readonly end: number
   readonly struck: boolean
   readonly keyword: boolean
+  readonly keywordUnderlined: boolean
 }
 
 /** Reads sorted, disjoint ranges once, in step with a position that only moves forward. */
@@ -25,8 +26,8 @@ class RangeCursor {
     }
   }
 
-  public covers(position: number): boolean {
-    return this.current !== undefined && this.current.start <= position
+  public covering(position: number): TextMatch | undefined {
+    return this.current !== undefined && this.current.start <= position ? this.current : undefined
   }
 
   /** The next position after `position` where coverage changes, or `limit`. */
@@ -45,7 +46,11 @@ export class ResultTextPieces {
   private readonly struck: RangeCursor
   private readonly keywords: RangeCursor
 
-  public constructor(struck: readonly TextMatch[], keywords: readonly TextMatch[]) {
+  public constructor(
+    struck: readonly TextMatch[],
+    keywords: readonly TextMatch[],
+    private readonly underlined?: ReadonlySet<TextMatch>,
+  ) {
     this.struck = new RangeCursor(struck)
     this.keywords = new RangeCursor(keywords)
   }
@@ -57,11 +62,13 @@ export class ResultTextPieces {
       this.struck.advance(position)
       this.keywords.advance(position)
       const next = this.keywords.nextChange(position, this.struck.nextChange(position, end))
+      const keyword = this.keywords.covering(position)
       pieces.push({
         start: position,
         end: next,
-        struck: this.struck.covers(position),
-        keyword: this.keywords.covers(position),
+        struck: this.struck.covering(position) !== undefined,
+        keyword: keyword !== undefined,
+        keywordUnderlined: keyword !== undefined && this.underlined?.has(keyword) === true,
       })
       position = next
     }

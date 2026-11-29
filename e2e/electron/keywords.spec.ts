@@ -458,6 +458,72 @@ test.describe('Keywords in Search paths', () => {
   })
 })
 
+test.describe('Keyword underline presentation', () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.16.2
+  test('shows gaps between distinct keyword underlines in Tree, Agenda and Search', async ({
+    userDataDir,
+  }, testInfo) => {
+    const wrapped = `${'read the note '.repeat(7)}City Hall Alex`
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'dated', text: 'Team Alex 2000-01-01', marked: true, children: [] },
+          { id: 'phrase', text: 'City Hall', children: [] },
+          { id: 'punctuation', text: 'Team, Alex', children: [] },
+          { id: 'repeat', text: 'Alex alex', children: [] },
+          { id: 'wrapped', text: wrapped, children: [] },
+          {
+            id: 'parent',
+            text: 'City Hall Alex',
+            struckThrough: true,
+            children: [{ id: 'review', text: 'Review Team Alex', children: [] }],
+          },
+        ],
+        keywords: ['Team', 'Alex', 'City Hall'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'wrapped' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await setMainWindowBounds(app, { width: 700, height: 500 })
+    const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"] .node-input`)
+    const underlined = '.keyword-text.keyword-adjacent'
+    const pair = row('dated').locator(underlined)
+    await expect(pair).toHaveText(['Team', 'Alex'])
+    await expect(pair.first()).toHaveCSS('text-decoration-line', 'underline')
+    const first = (await pair.first().boundingBox())!
+    const second = (await pair.last().boundingBox())!
+    expect(second.x).toBeGreaterThan(first.x + first.width)
+    await expect(row('phrase').locator('.keyword-text')).toHaveCSS('text-decoration-line', 'none')
+    await expect(row('punctuation').locator(underlined)).toHaveCount(0)
+    await expect(row('repeat').locator(underlined)).toHaveCount(0)
+    await expect(row('wrapped').locator(underlined)).toHaveText(['City Hall', 'Alex'])
+    expect((await row('wrapped').boundingBox())!.height).toBeGreaterThan((await row('dated').boundingBox())!.height)
+    await setCursor(row('wrapped'), wrapped.indexOf('Alex'))
+    await expect.poll(() => caretOffset(row('wrapped'))).toBe(wrapped.indexOf('Alex'))
+    await expect(window).toHaveScreenshot('keyword-adjacent-tree.png')
+
+    await window.keyboard.press('Meta+p')
+    const agendaRow = window.locator('.agenda-row[data-node-id="dated"]').first()
+    const agendaKeywords = agendaRow.locator(`.agenda-text ${underlined}`)
+    await expect(agendaKeywords).toHaveText(['Team', 'Alex'])
+    await expect(agendaKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
+    await window.screenshot({ path: testInfo.outputPath('keyword-adjacent-agenda.png') })
+
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox', { name: 'Search query' }).fill('Review')
+    const results = window.getByRole('listbox', { name: 'Search results' })
+    const pathKeywords = results.locator(`.recent-node-path ${underlined}`)
+    await expect(pathKeywords).toHaveText(['City Hall', 'Alex'])
+    await expect(pathKeywords.first()).toHaveCSS('text-decoration-line', 'underline line-through')
+    const titleKeywords = results.locator(`.recent-node-text ${underlined}`)
+    await expect(titleKeywords).toHaveText(['Team', 'Alex'])
+    await expect(titleKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
+    await results.screenshot({ path: testInfo.outputPath('keyword-adjacent-search.png') })
+  })
+})
+
 test.describe('Keywords in standard editing', () => {
   test.use({ editingMode: 'standard' })
 

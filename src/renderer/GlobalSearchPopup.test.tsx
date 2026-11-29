@@ -409,9 +409,9 @@ it('reads each keyword range a bounded number of times while highlighting a resu
   const { store } = setup()
   const count = 2_000
   const occurrences = Array.from({ length: count }, (_, index) => ({
-    start: index * 8 + 1,
-    end: index * 8 + 7,
-    key: 'launch',
+    start: index * 7,
+    end: index * 7 + 6,
+    key: index % 2 === 0 ? 'launch' : 'branch',
   }))
   let reads = 0
   const counted = new Proxy(occurrences, {
@@ -422,17 +422,17 @@ it('reads each keyword range a bounded number of times while highlighting a resu
   })
   vi.mocked(store.keywordRanges).mockReturnValue(counted)
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
-    publish([{ id: 'long', text: '#Launch '.repeat(count), path: null }])
+    publish([{ id: 'long', text: 'Launch Branch '.repeat(count / 2), path: null }])
     return vi.fn()
   })
 
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '#' } })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ch' } })
   act(() => vi.runAllTimers())
 
   const list = screen.getByRole('listbox')
   expect(list.querySelectorAll('.node-search-match')).toHaveLength(count)
-  expect([...list.querySelectorAll('.keyword-text')].map((span) => span.textContent)).toEqual(
-    Array.from({ length: count }, () => 'Launch'),
+  expect([...list.querySelectorAll('.keyword-text.keyword-adjacent')].map((span) => span.textContent)).toEqual(
+    Array.from({ length: count / 2 }, () => ['Laun', 'ch', 'Bran', 'ch']).flat(),
   )
   // A few renders, each reading every range a constant number of times; a per-fragment rescan reads millions.
   expect(reads).toBeLessThan(count * 50)
