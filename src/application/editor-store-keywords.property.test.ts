@@ -3,7 +3,14 @@ import { expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
 import { EditorStore } from './editor-store'
 import { allIds, allNodes, createServices, freshIds, isDisplayed } from './test/editor-store-arbitraries'
-import { assertDocument, isValidLocation, locateNode, type Document, type TreeNode } from '../domain/document'
+import {
+  assertDocument,
+  cloneNode,
+  isValidLocation,
+  locateNode,
+  type Document,
+  type TreeNode,
+} from '../domain/document'
 
 // Texts that repeat two keywords and two dates, so keyword views and Agenda days share nodes.
 const vocabulary = ['alex', 'bob', 'alex bob', 'x', '2026-10-08 alex', '2026-10-09 bob', '', 'Alex and more']
@@ -32,9 +39,23 @@ const kinds = [
   'down',
   'openSearchResult',
   'mark',
+  'star',
   'strike',
   'selectRow',
+  'pasteLines',
+  'putForest',
+  'deleteRange',
+  'join',
+  'backspace',
+  'deleteEmpty',
+  'createChild',
+  'shift',
+  'moveTo',
+  'moveToParent',
+  'siblingWithText',
 ] as const
+
+type Step = { kind: (typeof kinds)[number]; a: number; b: number }
 
 const action = fc.record({ kind: fc.constantFrom(...kinds), a: fc.nat({ max: 50 }), b: fc.nat({ max: 50 }) })
 
@@ -55,11 +76,17 @@ function seededDocument(texts: readonly string[]): Document {
   }
 }
 
-function apply(store: EditorStore, step: { kind: (typeof kinds)[number]; a: number; b: number }): void {
+async function apply(store: EditorStore, step: Step, clipboard: { text: string }, index: number): Promise<void> {
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
   const nodes = allNodes(state.document)
   const node = nodes[step.a % nodes.length]!
+  const selected = state.location.selectedNodeId
+  // The renderer sends row commands only from a row: not from a heading, and in Agenda through its own keys.
+  const onRow =
+    state.agenda === undefined &&
+    selected !== state.location.currentParentId &&
+    state.keywordView?.headingSelected !== true
 
   switch (step.kind) {
     case 'openAlex':
@@ -90,16 +117,51 @@ function apply(store: EditorStore, step: { kind: (typeof kinds)[number]; a: numb
       store.deleteSelected()
       break
     case 'sibling':
-      // The renderer opens no sibling of the current-parent heading, of the keyword heading, or in Agenda.
-      if (
-        state.location.selectedNodeId !== state.location.currentParentId &&
-        state.keywordView?.headingSelected !== true &&
-        state.agenda === undefined
-      )
-        store.createSibling(step.b % 2 === 0 ? 'after' : 'before')
+      if (onRow) store.createSibling(step.b % 2 === 0 ? 'after' : 'before')
+      break
+    case 'siblingWithText':
+      if (onRow) store.createSiblingWithText(step.b % 2 === 0 ? 'after' : 'before', 'alex typed')
       break
     case 'split':
-      store.createSiblingOrFirstChild(step.b % 6)
+      // Enter on the keyword heading creates from the heading instead.
+      if (state.keywordView?.headingSelected !== true) store.createSiblingOrFirstChild(step.b % 6)
+      break
+    case 'createChild':
+      if (onRow) store.createChild()
+      break
+    case 'pasteLines':
+      clipboard.text = step.b % 2 === 0 ? 'alex line\nbob line\nplain' : 'one line alex'
+      if (onRow) await store.paste(selected, step.a % 4)
+      break
+    case 'putForest':
+      if (onRow)
+        store.pasteNodeForest(
+          selected,
+          step.b % 2 === 0 ? 'after' : 'before',
+          { nodes: [cloneNode(node, freshIds(`put${index}-`))], sourceIds: [] },
+          1 + (step.b % 2),
+        )
+      break
+    case 'deleteRange':
+      if (onRow) store.deleteSiblingRange(1 + (step.b % 3))
+      break
+    case 'join':
+      if (onRow) store.joinNodes({ count: 1 + (step.b % 3) }, step.b % 2 === 0)
+      break
+    case 'backspace':
+      if (onRow) store.backspaceAtStart(0)
+      break
+    case 'deleteEmpty':
+      if (onRow) store.deleteEmptySelected()
+      break
+    case 'shift':
+      if (onRow) store.shiftNodeVisual(step.b % 2 === 0 ? 'in' : 'out', selected, selected, 1)
+      break
+    case 'moveTo':
+      if (onRow) store.moveNodeTo(selected, step.b % 4)
+      break
+    case 'moveToParent':
+      if (onRow) store.moveNodeToParent(selected, step.b % 2 === 0 ? null : node.id, step.b % 3)
       break
     case 'toggleFold': {
       const rows = store.getVisibleRows().filter((row) => row.node.children.length > 0)
@@ -141,8 +203,11 @@ function apply(store: EditorStore, step: { kind: (typeof kinds)[number]; a: numb
     case 'mark':
       store.toggleMarkNode()
       break
+    case 'star':
+      store.toggleStarNode()
+      break
     case 'strike':
-      store.toggleStrikethrough(state.location.selectedNodeId, state.location.selectedNodeId)
+      store.toggleStrikethrough(selected, selected)
       break
     case 'selectRow': {
       const rows = store.getVisibleRows()
@@ -163,6 +228,7 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
       fc.array(action, { minLength: 1, maxLength: 40 }),
       async (texts, actions) => {
         const document = seededDocument(texts)
+        const clipboard = { text: '' }
         const store = new EditorStore(
           createServices(
             {
@@ -171,17 +237,17 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
               location: { currentParentId: null, selectedNodeId: document.roots[0]!.id },
               view: { expandedIds: [] },
             },
-            () => ({ kind: 'text', text: '' }),
+            () => ({ kind: 'text', text: clipboard.text }),
           ),
           freshIds(),
         )
         await store.initialize()
 
-        for (const step of actions) {
+        for (const [index, step] of actions.entries()) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') throw new Error('The store left the ready state.')
 
-          apply(store, step)
+          await apply(store, step, clipboard, index)
 
           const after = store.getSnapshot()
           if (after.status !== 'ready') throw new Error('The store left the ready state.')
@@ -198,6 +264,21 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
             const rows = store.getVisibleRows().map((row) => row.node.id)
             expect(after.location.currentParentId).toBeNull()
             expect(new Set(rows).size).toBe(rows.length)
+          }
+          const history = step.kind === 'undo' || step.kind === 'redo'
+          const reopened = step.kind === 'openAlex' || step.kind === 'openBob'
+          if (before.keywordView !== undefined && after.keywordView !== undefined && !history && !reopened) {
+            // No command inside a view moves an existing node to another real parent.
+            for (const node of allNodes(before.document)) {
+              const now = locateNode(after.document, node.id)
+              if (now !== undefined)
+                expect(now.parent?.id ?? null).toBe(locateNode(before.document, node.id)!.parent?.id ?? null)
+            }
+            // A listed node stays listed until the view closes, unless the command deleted it.
+            for (const member of before.keywordView.members) {
+              if (locateNode(after.document, member) !== undefined)
+                expect(after.keywordView.members.has(member)).toBe(true)
+            }
           }
           // Leaving the view closes it and returns to the origin while that is still a valid location.
           if (step.kind === 'leave' && before.keywordView !== undefined) {
