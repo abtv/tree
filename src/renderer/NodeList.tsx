@@ -45,6 +45,7 @@ interface EditableNodeListProps {
   focusedNodeId?: string | undefined
   structuralVersion?: number
   visualNodeSelection?: { anchorId: string; focusId: string } | undefined
+  /** Whether no row drag may start, while persistence is locked or where rows cannot move. */
   locked?: boolean
   breadcrumbTargets?: ReadonlyMap<string | null, DropTarget> | undefined
   onBreadcrumbTarget?: ((parentId: string | null | undefined) => void) | undefined

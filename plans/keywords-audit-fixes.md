@@ -21,7 +21,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A3 | 2, 3 | `Cmd+click` resolves the occurrence from the clicked keyword text, so its right edge and read-only Agenda text open the keyword; the pointer shows a hand over Agenda occurrences. | `src/renderer/node-input-pointer-handlers.ts`, `src/renderer/editor-dom.ts`, `src/renderer/styles.css`, `e2e/electron/keywords.spec.ts` | Moderate (pixels) | Done |
 | A4 | 12 | On the keyword heading, Vim `G` selects the last row and `/`, `n` and `N` open and continue Find from before the first row. | `src/renderer/keyword-heading-keys.ts`, `src/application/editor-search.ts`, `src/renderer/App.tsx`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A5 | 13 | A keyword opened from the Keyword List started in Vim Help returns with `Ctrl+O` to the notes caret. | `src/renderer/GlobalSearchPopup.tsx`, `e2e/electron/keywords.spec.ts` | Moderate | Done |
-| A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Planned |
+| A6 | 9 | Dragging a row in a keyword view does not start. | `src/renderer/App.tsx`, tests | Moderate | Done |
 | A7 | 4, hyperlink order | Where occurrences overlap, the longest wins wherever it starts; a phrase that crosses a hyperlink or loses to a longer occurrence does not hide a shorter occurrence. | `src/domain/keywords.ts`, keyword unit and property tests, `docs/product/keywords.md` | Moderate | Planned |
 | A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Planned |
 | A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Planned |
@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A6.
+A7.
 
 ## Decisions and findings
 

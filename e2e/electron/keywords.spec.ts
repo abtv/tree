@@ -597,6 +597,33 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
   })
 })
 
+test.describe('Keyword view dragging', () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('does not start a drag when a row is held', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'call', text: 'Call Alex now', children: [] }], keywords: ['Alex'] },
+      location: { currentParentId: null, selectedNodeId: 'call' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const row = window.locator('.node-row[data-node-id="call"] .node-input')
+    await row.locator('.keyword-text').click({ modifiers: ['Meta'] })
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+    const box = (await row.boundingBox())!
+    await window.mouse.move(box.x + 8, box.y + box.height / 2)
+
+    await window.mouse.down()
+    // Longer than the hold that starts a drag in Tree.
+    await window.waitForTimeout(500)
+
+    await expect(window.locator('.node-row-dragging')).toHaveCount(0)
+    await expect(window.locator('body')).not.toHaveClass(/node-drag-active/)
+    await window.mouse.up()
+    await expect(row).toBeFocused()
+  })
+})
+
 describeForEachEditingMode('Keyword view folds', () => {
   // @requirement PRODUCT.md §20.16.4
   test('keeps focus and caret in a listed child when its parent row expands in the view', async ({ userDataDir }) => {

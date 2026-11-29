@@ -935,7 +935,8 @@ export function App({
                 dragFreeze={dragFreeze}
                 focusedNodeId={keywordView?.headingSelected === true ? undefined : focus?.nodeId}
                 isExpanded={isExpanded}
-                locked={persistenceLocked}
+                // A keyword view does not display the real parents a drag would change, so no drag starts (§20.16.4).
+                locked={persistenceLocked || keywordView !== undefined}
                 nodes={nodes}
                 visibleRows={store.getVisibleRows()}
                 pathGroups={keywordView !== undefined}
