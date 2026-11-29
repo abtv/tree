@@ -143,6 +143,17 @@ describe('recognizing keywords', () => {
     expect(texts('ab cd ef', new KeywordMatcher(['ab cd', 'cd ef']).find('ab cd ef'))).toEqual(['ab cd'])
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  it('measures keywords in whole characters, so a letter outside the BMP counts once', () => {
+    // Both keywords have four characters; the Deseret letter takes two UTF-16 code units.
+    const deseret = String.fromCodePoint(0x10400)
+    const text = `X AB ${deseret}`
+
+    expect(texts(text, new KeywordMatcher(['X AB', `AB ${deseret}`]).find(text))).toEqual(['X AB'])
+    expect(texts(text, new KeywordMatcher([`AB ${deseret}`, 'X AB']).find(text))).toEqual(['X AB'])
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('lets no phrase that reaches into a link hide a shorter occurrence beside it', () => {
     const matcher = new KeywordMatcher(['Team', 'Team Alex', 'Alex today'])

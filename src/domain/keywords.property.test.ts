@@ -14,6 +14,8 @@ const acute = String.fromCodePoint(0x301)
 const tilde = String.fromCodePoint(0x303)
 const emojiSelector = String.fromCodePoint(0xfe0f)
 const keycap = String.fromCodePoint(0x20e3)
+// A letter outside the Basic Multilingual Plane, which takes two UTF-16 code units.
+const deseret = String.fromCodePoint(0x10400)
 
 function randomCase(text: string, flips: readonly boolean[]): string {
   return [...text]
@@ -79,7 +81,7 @@ function referenceOccurrences(
     return [...text.matchAll(pattern)].map((match) => ({
       start: match.index,
       end: match.index + match[1]!.length + match[2]!.length,
-      length: keyword.length,
+      length: [...keyword].length,
       key: keywordKey(keyword),
     }))
   })
@@ -100,12 +102,13 @@ it('lets the longest keyword win each overlap wherever it starts, outside links'
   // lone keycap mark belongs to a word only after a letter.
   const piece = fc.constantFrom(
     ...['a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀', 'b a', 'a b', '1'],
-    ...[`b${acute}`, `⚠${emojiSelector}`, `1${emojiSelector}${keycap}`, keycap],
+    ...[`b${acute}`, `⚠${emojiSelector}`, `1${emojiSelector}${keycap}`, keycap, deseret],
   )
-  const keywords = fc.uniqueArray(fc.constantFrom('a', 'b', 'ab', 'a b', 'b a', 'a b a', 'ab b', 'b a b', '1', 'a 1'), {
-    minLength: 1,
-    maxLength: 5,
-  })
+  // `b 𐐀` has as many whole characters as `a b` but one more code unit.
+  const keywords = fc.uniqueArray(
+    fc.constantFrom('a', 'b', 'ab', 'a b', 'b a', 'a b a', 'ab b', 'b a b', '1', 'a 1', `b ${deseret}`),
+    { minLength: 1, maxLength: 5 },
+  )
   // Links are sorted and disjoint, as a node stores them: gaps and lengths build them in order.
   const links = fc.array(fc.tuple(fc.nat({ max: 6 }), fc.nat({ max: 6 })), { maxLength: 5 }).map((parts) => {
     let at = 0

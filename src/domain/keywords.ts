@@ -427,6 +427,8 @@ export class KeywordMatcher {
   private readonly pattern: RegExp | undefined
   /** The stored phrase of each alternative of `pattern`, longest first. */
   private readonly phrases: readonly string[] = []
+  /** The length of each alternative in whole characters, which ranks overlapping keywords (§20.16.1). */
+  private readonly lengths: readonly number[] = []
   /** The identity of each alternative, in the same order. */
   private readonly keys: readonly string[] = []
   /**
@@ -443,7 +445,10 @@ export class KeywordMatcher {
     this.keywords = keywords
     if (keywords.length === 0) return
     // Alternation tries longer phrases first, so the longest keyword wins at each position.
-    this.phrases = keywords.toSorted((first, second) => second.length - first.length)
+    const measured = keywords.map((phrase) => ({ phrase, length: [...phrase].length }))
+    measured.sort((first, second) => second.length - first.length)
+    this.phrases = measured.map(({ phrase }) => phrase)
+    this.lengths = measured.map(({ length }) => length)
     this.keys = this.phrases.map(keywordKey)
     const alternatives = new Map(this.keys.map((key, index) => [key, index]))
     this.prefixes = this.keys.map((key) => {
@@ -525,8 +530,7 @@ export class KeywordMatcher {
       .filter((_, index) => !linked[index])
       .sort(
         (first, second) =>
-          this.phrases[second.alternative]!.length - this.phrases[first.alternative]!.length ||
-          first.start - second.start,
+          this.lengths[second.alternative]! - this.lengths[first.alternative]! || first.start - second.start,
       )
     const covered = new Uint8Array(textLength)
     const occurrences: Candidate[] = []

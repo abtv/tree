@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Fix the recheck finding R8 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement).
+Awaiting owner confirmation that no tasks remain, and the owner's real-keyboard check of the keyword heading (Owner involvement).
 
 ## Review follow-ups
 
@@ -46,7 +46,7 @@ Fix the recheck finding R8 below, then owner confirmation that no tasks remain a
 | R5 | Recheck, finding 2 | Completion offers a keyword for any canonically equivalent prefix, such as NFD Hangul, by bounding the scan on the fragment's normalized length (§20.16.5). | Done |
 | R6 | Recheck, finding 3 | Keyword identity, prefix lookup, filtering and completion fold case as recognition does (Unicode simple case folding), so `Maſſ` is the keyword `Mass` everywhere (§20.16.1–§20.16.3, §20.16.5). | Done |
 | R7 | Recheck, finding 4 | The Keyword List highlights a match of a canonically equivalent query (§20.16.3). | Done |
-| R8 | Recheck, finding 5 | Overlapping keywords rank by whole characters, not UTF-16 code units (§20.16.1, §20.16.2). | Planned |
+| R8 | Recheck, finding 5 | Overlapping keywords rank by whole characters, not UTF-16 code units (§20.16.1, §20.16.2). | Done |
 | R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Done |
 
 The independent review found no other issue in A1–A13. Product verification passed 24 further scenarios around A2–A6 in both editing modes.
@@ -68,4 +68,4 @@ The independent review found no other issue in A1–A13. Product verification pa
 
 ## Owner involvement
 
-No owner check is required before the commits. A4 changes keyboard handling: the Product Owner checks `G`, `/`, `n` and `N` on the keyword heading with the real keyboard in `npm run dev` (one round, after A4). Closure: the Product Owner confirms that no further tasks remain.
+No owner check is required before the commits. A4, R2 and R4 change keyboard handling: the Product Owner checks `G`, `{count}G`, `{count}gg`, `/`, `n`, `N`, `{count}n` and `{count}N` on the keyword heading with the real keyboard in `npm run dev` (one round, after R4). Closure: the Product Owner confirms that no further tasks remain.
