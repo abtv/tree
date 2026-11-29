@@ -81,6 +81,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     toggleKeyword: vi.fn(() => false),
     toggleKeywordPhrase: vi.fn(() => false),
     keywordRanges: vi.fn(() => []),
+    pathKeywordRanges: vi.fn(() => []),
     keywordOccurrence: vi.fn(() => undefined),
     openKeyword: vi.fn(() => false),
     selectKeywordHeading: vi.fn(() => false),

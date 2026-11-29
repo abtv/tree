@@ -583,7 +583,6 @@ export function GlobalSearchPopup({
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
   const keywordScope = scope === 'keywords'
-  const keywordMatcher = store.keywordMatcher()
   const scopeTitle =
     scope === 'marked' ? 'Marked' : scope === 'starred' ? 'Starred' : keywordScope ? 'Keywords' : undefined
   const scopeLabel = keywordScope ? 'Keywords' : `${scopeTitle} nodes`
@@ -725,7 +724,7 @@ export function GlobalSearchPopup({
                           text={item.path}
                           query={highlightQuery}
                           struckMatches={item.pathStruckMatches}
-                          keywordMatches={keywordMatcher.find(item.path)}
+                          keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
                           revealKey={headingSelected && !pending ? resultRevealKey : undefined}
                           onReveal={requestReveal}
                         />

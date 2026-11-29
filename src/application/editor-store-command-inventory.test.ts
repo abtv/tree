@@ -80,6 +80,7 @@ const exclusions: Record<string, string> = {
   searchOrigin: 'Read-only origin projection is covered by editor-search-agenda tests; it does not change state.',
   keywordMatcher: 'Read-only recognizer of the document keyword list; keywords.test.ts covers recognition.',
   keywordRanges: 'Read-only occurrence lookup for Search titles; keyword store tests cover link and label cases.',
+  pathKeywordRanges: 'Read-only occurrence lookup for Search paths; keyword store tests cover link and label cases.',
   keywordOccurrence: 'Read-only occurrence lookup at a caret; keyword store tests cover it.',
   getKeywordViewNodes: 'Read-only projection of the keyword view rows, which getVisibleRows already exposes.',
 }

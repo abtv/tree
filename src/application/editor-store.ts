@@ -126,7 +126,7 @@ import {
 } from './agenda-reconcile'
 import { EmojiHistory } from './emoji-history'
 import { runNodeSearch } from './node-search'
-import type { NodeResult } from './node-result'
+import { label, pathKeywords, type NodeResult } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { ImageToTextQueue } from './image-to-text-queue'
 import {
@@ -370,6 +370,19 @@ export class EditorStore {
     if (state.status !== 'ready') return []
     const node = locateNode(state.document, nodeId)?.node
     return node === undefined || node.text !== text ? [] : this.keywordMatcher().nodeKeywords(node)
+  }
+
+  /**
+   * Keyword occurrences in a Search path, as each ancestor shows them outside its hyperlinks, or none
+   * when `path` is not the current path to `parentId`.
+   */
+  public pathKeywordRanges(parentId: NodeId | undefined, path: string): readonly KeywordRange[] {
+    const state = this.runtime.snapshot
+    if (state.status !== 'ready' || parentId === undefined) return []
+    const located = locateNode(state.document, parentId)
+    if (located === undefined) return []
+    const ancestors = [...located.ancestors, located.node]
+    return ancestors.map(label).join(' › ') === path ? pathKeywords(ancestors, this.keywordMatcher()) : []
   }
 
   /** The keyword occurrence at `offset` in a node, if any. */

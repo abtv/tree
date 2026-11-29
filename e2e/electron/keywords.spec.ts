@@ -252,6 +252,49 @@ test.describe('Keyword view in the dark appearance', () => {
   })
 })
 
+test.describe('Keywords in Search paths', () => {
+  test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §20.16.2
+  test('shows path keywords as the parent shows them, outside its link text', async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          {
+            id: 'linked',
+            text: 'See https://example.com/Launch',
+            links: [{ start: 4, end: 30, url: 'https://example.com/Launch' }],
+            children: [{ id: 'draft', text: 'Review draft', children: [] }],
+          },
+          {
+            id: 'plain',
+            text: 'Launch  plan',
+            children: [{ id: 'list', text: 'Review list', children: [] }],
+          },
+        ],
+        keywords: ['Launch'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'linked' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"]`)
+    await expect(row('plain').locator('.keyword-text')).toHaveText(['Launch'])
+    await expect(row('linked').locator('.keyword-text')).toHaveCount(0)
+
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox', { name: 'Search query' }).fill('Review')
+
+    const paths = window
+      .getByRole('dialog', { name: 'Search' })
+      .getByRole('listbox', { name: 'Search results' })
+      .locator('.recent-node-path')
+    await expect(paths).toHaveText(['See https://example.com/Launch', 'Launch plan'])
+    await expect(paths.nth(0).locator('.keyword-text')).toHaveCount(0)
+    await expect(paths.nth(1).locator('.keyword-text')).toHaveText(['Launch'])
+    await window.screenshot({ path: testInfo.outputPath('keyword-search-paths.png') })
+  })
+})
+
 test.describe('Keywords in standard editing', () => {
   test.use({ editingMode: 'standard' })
 

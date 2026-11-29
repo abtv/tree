@@ -109,6 +109,44 @@ describe('marking keywords', () => {
   })
 })
 
+describe('keyword occurrences in a Search path', () => {
+  // @requirement PRODUCT.md §20.16.2
+  it('takes each ancestor occurrence outside its links and places it in the compact path', async () => {
+    const { store } = await setup({
+      roots: [
+        {
+          ...node('linked', 'See https://example.com/Launch now, Launch later', [
+            node('plan', '  Launch\n\n  plan  ', [node('leaf', 'x')]),
+          ]),
+          links: [{ start: 4, end: 30, url: 'https://example.com/Launch' }],
+        },
+      ],
+      keywords: ['Launch', 'Launch plan'],
+    })
+
+    const ranges = store.pathKeywordRanges('plan', 'See https://example.com/Launch now, Launch later › Launch plan')
+
+    expect(ranges).toEqual([
+      { start: 36, end: 42, key: 'launch' },
+      { start: 51, end: 62, key: 'launch plan' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('leaves out an occurrence the label cuts off and returns none for a stale or missing path', async () => {
+    const { store } = await setup({
+      roots: [node('long', `${'a'.repeat(156)} Launch`, [node('leaf', 'x')]), node('root', 'Launch')],
+      keywords: ['Launch', 'Lau'],
+    })
+
+    expect(store.pathKeywordRanges('long', `${'a'.repeat(156)} Lau`)).toEqual([])
+    expect(store.pathKeywordRanges('root', 'Launch')).toEqual([{ start: 0, end: 6, key: 'launch' }])
+    expect(store.pathKeywordRanges('root', 'Renamed')).toEqual([])
+    expect(store.pathKeywordRanges('missing', 'Launch')).toEqual([])
+    expect(store.pathKeywordRanges(undefined, 'Launch')).toEqual([])
+  })
+})
+
 describe('the keyword view', () => {
   // @requirement PRODUCT.md §20.16.4
   it('lists every node containing the keyword with shared path headings and selects the first row', async () => {
