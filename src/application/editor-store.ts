@@ -1323,7 +1323,8 @@ export class EditorStore {
 
   /**
    * Vim Insert mode holds the typing session: a pause does not end it, so the whole Insert session is one
-   * undo step, as in Vim (`docs/PRODUCT.md` §10, §20.2.10). The other boundaries still end it.
+   * undo step, as in Vim (`docs/PRODUCT.md` §10, §20.2.10). Releasing the hold ends the session; the other
+   * boundaries still end it too.
    */
   public setTextSessionHeld(held: boolean): void {
     this.textSession.setHeld(held)

@@ -42,11 +42,18 @@ export class EditorTextSession {
     this.timer = this.clock.setTimeout(() => this.end(), TEXT_SESSION_BOUNDARY_MILLISECONDS)
   }
 
-  /** Holding stops the pause boundary; releasing it arms the boundary again for an active session. */
+  /**
+   * Holding stops the pause boundary of the active session. Releasing the hold ends that session,
+   * because the end of Vim Insert mode, including Vim editing being disabled, ends its undo step.
+   */
   public setHeld(held: boolean): void {
     if (this.held === held) return
     this.held = held
-    if (this.activeNodeId !== undefined) this.scheduleBoundary()
+    if (held) {
+      if (this.activeNodeId !== undefined) this.scheduleBoundary()
+      return
+    }
+    this.end()
   }
 
   public endIfStandalone(): void {

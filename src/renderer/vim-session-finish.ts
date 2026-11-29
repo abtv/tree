@@ -410,6 +410,9 @@ export function switchVimEditing(
     changeVimMode(enabled ? 'normal' : 'insert')
     return
   }
+  // Typing before the switch is its own undo step: standard typing does not join a following Vim
+  // Insert session, and an Insert session ends with Vim editing (PRODUCT §10).
+  store.endTextSession()
   const node = requireNode(state.document, state.location.selectedNodeId).node
   const candidate = getInput(node.id)
   const input = candidate !== undefined && candidate.ownerDocument.activeElement === candidate ? candidate : undefined

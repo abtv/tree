@@ -523,10 +523,13 @@ describe('Vim editing switch', () => {
       f.element.setSelectionRange(1, selection ? 4 : 1)
       f.authority.caret = { cursor: 5, imageActive: image }
       if (!registered) f.switchDeps.getInput = () => undefined
+      const endTextSession = vi.spyOn(f.store, 'endTextSession')
 
       switchVimEditing(f.switchDeps, enabled)
 
       expect(f.switchDeps.changeVimMode).toHaveBeenCalledWith(enabled ? 'normal' : 'insert')
+      // Typing before the switch is its own undo step in either direction (PRODUCT §10).
+      expect(endTextSession).toHaveBeenCalledOnce()
 
       const cursor = image && !enabled ? 5 : focused ? 1 : f.snapshot().focus.cursor
 

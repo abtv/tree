@@ -285,3 +285,30 @@ describe('inert modifier combinations on non-Apple platforms', () => {
     }
   })
 })
+
+// @requirement PRODUCT.md §10
+describe('macOS caret keys while typing', () => {
+  it.each(['standard', 'insert'] as const)(
+    'ends the text session for a native Ctrl caret movement, without taking the key, in %s',
+    (mode) => {
+      for (const key of ['a', 'b', 'e', 'f', 'n', 'p', 'v', 'B']) {
+        const { press, store } = setup('apple', mode)
+
+        const event = press({ key, ctrl: true, shift: key === 'B' })
+
+        expect(vi.mocked(store.endTextSession), key).toHaveBeenCalledOnce()
+        expect(vi.mocked(event.preventDefault), key).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it('keeps the text session for Ctrl editing keys and for Ctrl on other platforms', () => {
+    const apple = setup('apple', 'standard')
+    for (const key of ['d', 'h', 'k', 't']) apple.press({ key, ctrl: true })
+    const other = setup('other', 'standard')
+    other.press({ key: 'b', ctrl: true })
+
+    expect(vi.mocked(apple.store.endTextSession)).not.toHaveBeenCalled()
+    expect(vi.mocked(other.store.endTextSession)).not.toHaveBeenCalled()
+  })
+})

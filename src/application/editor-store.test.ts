@@ -5868,7 +5868,7 @@ describe('EditorStore', () => {
 
   // @requirement PRODUCT.md §10
   // @requirement PRODUCT.md §20.2.10
-  it('keeps a held typing session past five seconds and restores the boundary when released', async () => {
+  it('keeps a held typing session past five seconds and ends it when released', async () => {
     vi.useFakeTimers()
     try {
       const store = new EditorStore(createServices(), ids('root'))
@@ -5888,13 +5888,20 @@ describe('EditorStore', () => {
       store.redo()
       store.endTextSession()
       store.editText('root', 'abcd')
-      // Releasing the hold, such as when Vim editing is disabled mid-session, arms the boundary again.
+      // Releasing the hold ends Insert mode's step, such as when Vim editing is disabled mid-session.
       store.setTextSessionHeld(false)
-      await vi.advanceTimersByTimeAsync(5_000)
       store.editText('root', 'abcde')
       store.undo()
 
       expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abcd' }] } })
+
+      // Released, the pause boundary applies again.
+      store.editText('root', 'abcdef')
+      await vi.advanceTimersByTimeAsync(5_000)
+      store.editText('root', 'abcdefg')
+      store.undo()
+
+      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abcdef' }] } })
     } finally {
       vi.useRealTimers()
     }

@@ -568,6 +568,18 @@ export function createEditorKeyDownHandler({
           (event.key === 'ArrowRight' && store.moveHorizontal('right', cursor)))
       if (moved) event.preventDefault()
       else store.endTextSession()
+    } else if (
+      shortcuts.platform === 'apple' &&
+      event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      APPLE_CTRL_CARET_KEYS.has(event.key.toLowerCase())
+    ) {
+      // macOS moves the caret natively for these keys, so they end the session as an arrow key does.
+      store.endTextSession()
     }
   }
 }
+
+/** The macOS text-system Ctrl bindings that move the caret: line edges, characters, lines and page. */
+const APPLE_CTRL_CARET_KEYS: ReadonlySet<string> = new Set(['a', 'b', 'e', 'f', 'n', 'p', 'v'])
