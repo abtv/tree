@@ -202,6 +202,29 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect(row.locator('.keyword-text')).toHaveText(['Call', 'Bob'])
     await expect(heading).toBeVisible()
   })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('keeps the heading selected after Find opened from it is cancelled', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'bob', text: 'Call Bob now', children: [] }], keywords: ['Bob'] },
+      location: { currentParentId: null, selectedNodeId: 'bob' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await window.keyboard.press('k')
+    await expect(heading).toBeFocused()
+
+    await window.keyboard.press('Meta+f')
+    await expect(window.locator('[aria-label="Find in current view"] :focus')).toHaveCount(1)
+    await window.keyboard.press('Escape')
+
+    await expect(heading).toBeFocused()
+    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await expect(window.locator('.node-row[data-node-id="bob"] .keyword-text')).toHaveCount(0)
+  })
 })
 
 test.describe('Keyword view in the dark appearance', () => {

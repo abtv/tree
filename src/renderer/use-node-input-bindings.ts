@@ -1501,6 +1501,11 @@ export function useNodeInputBindings({
           return
         }
       }
+      // The keyword heading keeps the row it left as the selected node; focusing that row would select it.
+      if (state.keywordView?.headingSelected === true) {
+        document.querySelector<HTMLElement>('.keyword-heading-text')?.focus({ preventScroll: true })
+        return
+      }
       const id = state.location.selectedNodeId
       const input = inputs.current.get(id)
       if (input === undefined) return

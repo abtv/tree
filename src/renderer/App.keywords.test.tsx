@@ -158,6 +158,25 @@ it('gives the selection back to the row the heading took it from when that row i
 })
 
 // @requirement PRODUCT.md §20.16.4
+it('keeps the heading selected after Find opened from it is cancelled', async () => {
+  const { f, input } = await markCarol()
+  await f.focus(input, 7)
+  await f.press(input, 'Enter')
+  const row = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(row, 0)
+  await f.press(row, 'k')
+
+  await f.press(screen.getByRole('heading', { name: 'Carol' }), 'f', { metaKey: true })
+
+  expect(document.activeElement?.closest('[aria-label="Find in current view"]')).not.toBeNull()
+
+  await f.press(document.activeElement as HTMLElement, 'Escape')
+
+  expect(ready(f).keywordView?.headingSelected).toBe(true)
+  expect(screen.getByRole('heading', { name: 'Carol' })).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.16.4
 it('returns from the heading with Ctrl+O without creating a node', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
