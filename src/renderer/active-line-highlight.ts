@@ -8,6 +8,7 @@ export function createActiveLineHighlight() {
   let resize: ResizeObserver | undefined
   let mounted = false
   let readRoot: () => HTMLElement | null = () => null
+  let typedCaret: { node: Text; offset: number } | undefined
 
   const clear = (): void => {
     previous?.removeAttribute('data-active-line')
@@ -102,6 +103,23 @@ export function createActiveLineHighlight() {
         else {
           range.collapse(selection.direction === 'backward')
           rect = range.getClientRects()[0]
+          const point = typedCaret
+          if (
+            rect !== undefined &&
+            point !== undefined &&
+            selection.isCollapsed &&
+            selection.focusNode === point.node &&
+            selection.focusOffset === point.offset &&
+            bounds.right - (Number.parseFloat(style.paddingRight) || 0) - rect.right <= height &&
+            /\S/u.test(point.node.data.charAt(point.offset - 1)) &&
+            /\S/u.test(point.node.data.charAt(point.offset))
+          ) {
+            // At an unbroken soft wrap Chromium's collapsed range can report the end of
+            // the previous line even though a newly typed caret paints on the next line.
+            range.setEnd(point.node, point.offset + 1)
+            const next = range.getClientRects()[0]
+            if (next !== undefined && next.top > rect.top && next.left < rect.left) rect = next
+          }
           // Chromium exposes no range rectangle after a rich editor's trailing BR.
           if (
             rect === undefined &&
@@ -130,6 +148,49 @@ export function createActiveLineHighlight() {
     })
   }
 
+  const clearTypedCaret = (): void => {
+    typedCaret = undefined
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const key = event.key
+    if (key.startsWith('Arrow') || key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown')
+      clearTypedCaret()
+  }
+
+  const onPointerDown = (event: PointerEvent): void => {
+    const target = event.target
+    if (
+      event.button === 0 &&
+      target instanceof Element &&
+      target.closest('.node-input') === target.ownerDocument.activeElement
+    )
+      clearTypedCaret()
+  }
+
+  const onInput = (event: Event): void => {
+    clearTypedCaret()
+    const input = event.target
+    if (
+      event instanceof InputEvent &&
+      event.inputType === 'insertText' &&
+      !event.isComposing &&
+      input instanceof HTMLElement &&
+      !(input instanceof HTMLTextAreaElement) &&
+      input.matches('.node-input')
+    ) {
+      const selection = input.ownerDocument.getSelection()
+      if (selection?.isCollapsed && selection.focusNode instanceof Text && input.contains(selection.focusNode))
+        typedCaret = { node: selection.focusNode, offset: selection.focusOffset }
+    }
+    schedule()
+  }
+
+  const onFocus = (): void => {
+    clearTypedCaret()
+    update()
+  }
+
   return {
     update,
     mount(root: () => HTMLElement | null): () => void {
@@ -138,8 +199,13 @@ export function createActiveLineHighlight() {
       resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule)
       observed = undefined
       const document = readRoot()?.ownerDocument ?? globalThis.document
-      for (const type of ['selectionchange', 'focusin']) document.addEventListener(type, updateEvent)
-      for (const type of ['focusout', 'pointerup', 'input', 'scroll']) document.addEventListener(type, schedule, true)
+      document.addEventListener('selectionchange', updateEvent)
+      document.addEventListener('focusin', onFocus)
+      document.addEventListener('input', onInput, true)
+      document.addEventListener('keydown', onKeyDown, true)
+      document.addEventListener('pointerdown', onPointerDown, true)
+      document.addEventListener('focusout', clearTypedCaret, true)
+      for (const type of ['focusout', 'pointerup', 'scroll']) document.addEventListener(type, schedule, true)
       globalThis.addEventListener('resize', schedule)
       update()
       return () => {
@@ -147,13 +213,18 @@ export function createActiveLineHighlight() {
         readRoot = () => null
         if (frame !== undefined) cancelAnimationFrame(frame)
         frame = undefined
-        for (const type of ['selectionchange', 'focusin']) document.removeEventListener(type, updateEvent)
-        for (const type of ['focusout', 'pointerup', 'input', 'scroll'])
-          document.removeEventListener(type, schedule, true)
+        document.removeEventListener('selectionchange', updateEvent)
+        document.removeEventListener('focusin', onFocus)
+        document.removeEventListener('input', onInput, true)
+        document.removeEventListener('keydown', onKeyDown, true)
+        document.removeEventListener('pointerdown', onPointerDown, true)
+        document.removeEventListener('focusout', clearTypedCaret, true)
+        for (const type of ['focusout', 'pointerup', 'scroll']) document.removeEventListener(type, schedule, true)
         globalThis.removeEventListener('resize', schedule)
         resize?.disconnect()
         resize = undefined
         observed = undefined
+        clearTypedCaret()
         clear()
       }
     },

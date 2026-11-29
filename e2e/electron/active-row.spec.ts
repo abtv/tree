@@ -335,6 +335,47 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
     }
   })
 
+  // @requirement PRODUCT.md §2.1
+  test('moves the active line to the newly wrapped rich-text caret before another keystroke', async ({
+    userDataDir,
+  }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'origin', text: 'Previous row', children: [] },
+          { id: 'rich', text: 'Wordtag ', children: [] },
+        ],
+        keywords: ['Wordtag'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'origin' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'insert' })
+    await setMainWindowContentSize(app, { width: 1000, height: 700 })
+    await window.evaluate(() => document.fonts.ready.then(() => undefined))
+    const row = window.locator('.node-row[data-node-id="rich"]')
+    const input = row.locator('.node-input[contenteditable="true"]')
+    await input.focus()
+    await setCursor(input, 0)
+
+    const prefix = 'abcdefghij'.repeat(10)
+    await input.pressSequentially(prefix)
+
+    await expect(input).toHaveText(`${prefix}Wordtag`)
+    await expect(input).toBeFocused()
+    await expect.poll(async () => (await highlight(row)).top).toBe(20)
+    await window.keyboard.press('Shift')
+    // A layout refresh after a modifier-only key must not change the unchanged caret's band.
+    await input.evaluate(async (element) => {
+      element.dispatchEvent(new Event('scroll', { bubbles: true }))
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    })
+    await expect.poll(async () => (await highlight(row)).top).toBe(20)
+    await row.screenshot({ path: testInfo.outputPath(screenshotName('rich-soft-wrap.png')) })
+    await input.pressSequentially('a')
+    await expect(input).toHaveText(`${prefix}aWordtag`)
+    await expect.poll(async () => (await highlight(row)).top).toBe(20)
+  })
+
   test('keeps line feedback aligned with intact emoji at soft-wrap boundaries', async ({ userDataDir }) => {
     const entries = ['😀', '👩‍💻'].flatMap((emoji, group) =>
       Array.from({ length: 41 }, (_, index) => ({

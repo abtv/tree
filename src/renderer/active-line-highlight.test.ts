@@ -260,3 +260,40 @@ it('projects a rich editor insertion point after the trailing BR without inserti
   expect(document.getSelection()!.focusNode).toBe(input)
   expect(document.getSelection()!.focusOffset).toBe(2)
 })
+
+it('uses the downstream wrap line for an inserted rich-text caret without changing its selection', () => {
+  const { root, row, input, owner } = fixture()
+  root.className = 'tree-app vim-state-insert'
+  const text = input.firstChild!
+  const selection = document.getSelection()!
+  selection.collapse(text, 3)
+  const before = selection.focusOffset
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    value(this: Range) {
+      return this.collapsed ? [new DOMRect(291, 102, 0, 16)] : [new DOMRect(100, 122, 9, 16)]
+    },
+  })
+
+  input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }))
+  owner.update()
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
+  expect(selection.focusNode).toBe(text)
+  expect(selection.focusOffset).toBe(before)
+
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }))
+  owner.update()
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
+
+  input.dispatchEvent(new MouseEvent('pointerdown', { button: 2, bubbles: true }))
+  owner.update()
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('20px')
+
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+  owner.update()
+
+  expect(row.style.getPropertyValue('--active-line-top')).toBe('0px')
+})
