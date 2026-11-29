@@ -86,8 +86,8 @@ export class GlobalSearchSession {
 
   /**
    * The keyword list filters locally by a substring of each word of the query, compared as keywords
-   * compare text (`foldKeywordText`). The completed query is lowercase, so smart-case highlighting ignores
-   * case as the filter does.
+   * compare text (`foldKeywordText`). The popup highlights with `keywordQueryMatches`, which finds the
+   * same substrings.
    */
   private filterKeywords(query: string): void {
     const completedQuery = query.toLowerCase()

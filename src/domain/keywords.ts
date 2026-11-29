@@ -302,6 +302,39 @@ export function foldKeywordText(text: string): string {
   return folded
 }
 
+/**
+ * Where each word of a Keyword List query occurs in a stored keyword, which is NFC, compared as the list
+ * filters (`foldKeywordText`), as sorted and merged ranges of the keyword's own spelling (§20.16.3).
+ */
+export function keywordQueryMatches(keyword: string, query: string): readonly DateTextRange[] {
+  const terms = foldKeywordText(query).split(/\s+/u).filter(Boolean)
+  if (terms.length === 0) return []
+  // Folding maps each character to one character, so a folded offset maps back character by character.
+  let folded = ''
+  const offsets: number[] = []
+  for (let offset = 0; offset < keyword.length;) {
+    const character = characterAt(keyword, offset)!
+    const fold = foldCharacter(character)
+    for (let unit = 0; unit < fold.length; unit += 1) offsets.push(offset)
+    folded += fold
+    offset += character.length
+  }
+  offsets.push(keyword.length)
+  const found: DateTextRange[] = []
+  for (const term of terms) {
+    for (let at = folded.indexOf(term); at !== -1; at = folded.indexOf(term, at + term.length)) {
+      found.push({ start: offsets[at]!, end: offsets[at + term.length]! })
+    }
+  }
+  const merged: DateTextRange[] = []
+  for (const range of found.toSorted((first, second) => first.start - second.start)) {
+    const last = merged.at(-1)
+    if (last === undefined || range.start > last.end) merged.push(range)
+    else merged[merged.length - 1] = { ...last, end: Math.max(last.end, range.end) }
+  }
+  return merged
+}
+
 /** The case-insensitive identity of a phrase, so `Foo  Bar` and `foo bar` are one keyword. */
 export function keywordKey(phrase: string): string {
   return foldKeywordText(normalizeKeyword(phrase) ?? '')

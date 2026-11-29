@@ -11,7 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
-import { keywordKey, sortedKeywords } from '../domain/keywords'
+import { keywordKey, keywordQueryMatches, sortedKeywords } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -124,6 +124,7 @@ interface SearchMeasurement {
 function SearchResultText({
   text,
   query,
+  queryMatcher,
   revealKey,
   onReveal,
   struckMatches = NO_MATCHES,
@@ -131,13 +132,17 @@ function SearchResultText({
 }: {
   text: string
   query: string
+  /** Finds the matches of `query` instead of Search highlighting, as the Keyword List filter compares text. */
+  queryMatcher?: ((text: string, query: string) => readonly TextMatch[]) | undefined
   revealKey?: symbol | undefined
   onReveal(): void
   struckMatches?: readonly TextMatch[] | undefined
   /** Keyword occurrences drawn bold (`docs/PRODUCT.md` §20.16.2). */
   keywordMatches?: readonly TextMatch[] | undefined
 }): React.JSX.Element {
-  const matches = useSearchDecorations(text, query, true)
+  const searched = useSearchDecorations(text, queryMatcher === undefined ? query : '', true)
+  const found = useMemo(() => queryMatcher?.(text, query), [queryMatcher, text, query])
+  const matches = found ?? searched
   const firstMatch = useRef<HTMLElement>(null)
   const reveal = useRef<{ key: symbol; ready: boolean }>(undefined)
   useEffect(() => {
@@ -684,6 +689,7 @@ export function GlobalSearchPopup({
                   <SearchResultText
                     text={item.text}
                     query={highlightQuery}
+                    queryMatcher={keywordScope ? keywordQueryMatches : undefined}
                     keywordMatches={keywordScope ? undefined : store.keywordRanges(item.id, item.text)}
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}

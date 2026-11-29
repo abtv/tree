@@ -6,6 +6,7 @@ import {
   keywordKey,
   keywordMatcherFor,
   keywordPhraseAt,
+  keywordQueryMatches,
   nodesWithKeyword,
   normalizeKeyword,
   normalizeKeywordList,
@@ -64,6 +65,18 @@ describe('folding keyword case', () => {
     ])
     // Neither the dotless `ı` and `i` nor `ß` and `ss` match each other in recognition.
     expect(normalizeKeywordList(['ı', 'i', 'ß', 'ss'])).toEqual(['ı', 'i', 'ß', 'ss'])
+  })
+
+  // @requirement PRODUCT.md §20.16.3
+  it('finds Keyword List query words in a keyword as the list filters, merging overlaps', () => {
+    const decomposedQuery = `CAFE${String.fromCodePoint(0x301)}`
+
+    expect(keywordQueryMatches('Maſſ Bobby', 'mass bo ob')).toEqual([
+      { start: 0, end: 4 },
+      { start: 5, end: 8 },
+    ])
+    expect(keywordQueryMatches('Café', decomposedQuery)).toEqual([{ start: 0, end: 4 }])
+    expect(keywordQueryMatches('Café', '  ')).toEqual([])
   })
 })
 

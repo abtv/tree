@@ -35,7 +35,7 @@ In Vim Normal mode, `Enter` on an occurrence opens that keyword (§20.16.4); `En
 
 * The heading and accessible name read `Keywords`, and the input placeholder reads `Filter keywords`.
 * Every keyword in the document is listed, including keywords no node mentions, in alphabetical order ignoring case. Rows are bold and show no path or location icon.
-* Typing filters the list to keywords containing every word of the query, ignoring case. Matches are highlighted as in Search (§20.14.2), also ignoring case. An empty document list displays `No keywords`; a query without matches displays `No results`.
+* Typing filters the list to keywords containing every word of the query, compared as keywords compare text (§20.16.1). Matches are highlighted as in Search (§20.14.2), wherever the filter finds a query word. An empty document list displays `No keywords`; a query without matches displays `No results`.
 * `Enter` or a click opens the selected keyword (§20.16.4).
 
 #### 20.16.4 Keyword View

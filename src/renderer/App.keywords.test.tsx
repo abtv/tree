@@ -416,6 +416,31 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
   expect(screen.getByRole('dialog', { name: 'Keywords' })).toHaveTextContent('No keywords')
 })
 
+// @requirement PRODUCT.md §20.16.3
+it('highlights a Keyword List match wherever the filter finds it, in any spelling of the query', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { ...document_, keywords: ['Café', 'Maſſ', 'Other'] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  for (const key of [' ', 'k']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  const highlights = (): string[] =>
+    [...list.querySelectorAll('.node-search-match')].map((match) => match.textContent ?? '')
+
+  // A decomposed query and the long s filter as the keyword list compares text, and highlight the same.
+  fireEvent.change(within(list).getByRole('searchbox'), { target: { value: `CAFE${String.fromCodePoint(0x301)}` } })
+  await settleApp()
+
+  expect(highlights()).toEqual(['Café'])
+
+  fireEvent.change(within(list).getByRole('searchbox'), { target: { value: 'mass' } })
+  await settleApp()
+
+  expect(highlights()).toEqual(['Maſſ'])
+})
+
 // @requirement PRODUCT.md §20.16.2
 it('draws keywords bold in Search titles and paths and in Agenda rows', async () => {
   const f = await createAppHarness({

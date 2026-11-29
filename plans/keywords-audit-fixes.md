@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Fix the recheck findings R7 and R8 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement).
+Fix the recheck finding R8 below, then owner confirmation that no tasks remain and the owner's real-keyboard check of the keyword heading (Owner involvement).
 
 ## Review follow-ups
 
@@ -45,7 +45,7 @@ Fix the recheck findings R7 and R8 below, then owner confirmation that no tasks 
 | R4 | Recheck at `2d28f3fc`, finding 1 | On the keyword heading, `{count}n` and `{count}N` move by the count, as on a row (§20.2.26). | Done |
 | R5 | Recheck, finding 2 | Completion offers a keyword for any canonically equivalent prefix, such as NFD Hangul, by bounding the scan on the fragment's normalized length (§20.16.5). | Done |
 | R6 | Recheck, finding 3 | Keyword identity, prefix lookup, filtering and completion fold case as recognition does (Unicode simple case folding), so `Maſſ` is the keyword `Mass` everywhere (§20.16.1–§20.16.3, §20.16.5). | Done |
-| R7 | Recheck, finding 4 | The Keyword List highlights a match of a canonically equivalent query (§20.16.3). | Planned |
+| R7 | Recheck, finding 4 | The Keyword List highlights a match of a canonically equivalent query (§20.16.3). | Done |
 | R8 | Recheck, finding 5 | Overlapping keywords rank by whole characters, not UTF-16 code units (§20.16.1, §20.16.2). | Planned |
 | R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Done |
 
