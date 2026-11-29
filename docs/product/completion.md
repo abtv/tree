@@ -1,4 +1,4 @@
-# Completion, Date Indicators, Emoji and Tags
+# Completion, Date Indicators and Emoji
 
 ### 20.9 Natural-Language Date Completion
 
@@ -87,7 +87,7 @@ When several alignments match a name, its best alignment determines its rank. As
 
 * The popup uses the date completion geometry, appearance, footer and lifecycle (§20.9), including modifier-only key handling.
 * Keyboard selection scrolls the selected option into view, and the popup height adapts to the available space above or below the edited row.
-* Pointer scrolling keeps the last painted suggestions visible until replacement options are ready. Rapid reversals and jumps do not flash an empty list or move focus away from the editor. Large lists render only nearby options plus any option needed for keyboard selection, even when names wrap. These rules also apply to tag, people and event completion.
+* Pointer scrolling keeps the last painted suggestions visible until replacement options are ready. Rapid reversals and jumps do not flash an empty list or move focus away from the editor. Large lists render only nearby options plus any option needed for keyboard selection, even when names wrap.
 * Plain `↓`/`↑` and `Ctrl+N`/`Ctrl+P` cycle suggestions; plain `Enter`, plain `Tab` or clicking an option replaces only the fragment with its complete Unicode emoji sequence as one undoable edit.
 * The caret sits after that sequence, focus stays in the editor and the editing mode remains unchanged.
 * These shortcuts override ordinary commands only while suggestions are open, following the keyboard-first completion interaction in standard editing and Vim Insert.
@@ -95,51 +95,3 @@ When several alignments match a name, its best alignment determines its rank. As
 Without a popup, Enter and Tab retain their ordinary actions; modified Enter always keeps its ordinary behavior. Modified Tab dismisses suggestions and retains its ordinary behavior, including Shift+Tab's structural action (§20.2.24, §23.10).
 
 Escape dismisses suggestions and preserves text, caret, focus and the editing mode, including the current Vim Insert session. Another Escape with no popup enters Normal (§20.2.4). Selection, caret movement outside the fragment, blur, row/view/mode changes, paste, Undo and external changes dismiss without acceptance. Composition suspends suggestions until the committed edit. Only a new qualifying edit opens suggestions; one Undo restores the accepted fragment without reopening them.
-
----
-
-### 20.13 Tags
-
-People (`@name`) and events (`&name`) follow all tag recognition, highlighting,
-completion, and lifecycle rules below, with independent name catalogs for `#`,
-`@`, and `&`. Names never contain spaces: `@Anna_Smith`, `@anna-smith`, and
-`&weekly-review` are valid. The literal prefix remains visible.
-
-Tags use muted
-violet, people muted teal, and events warm ochre in light appearance and peach in
-dark appearance, with the same subtle rounded background treatment. Light
-foregrounds are `#76517d`, `#306b74`, and `#8a522e`; dark foregrounds are `#d3afd7`,
-`#8cd0d3`, and `#dfaf8f` respectively, coordinated with the appearance palette.
-Completion labels are `Tag suggestions`,
-`People suggestions`, and `Events suggestions` respectively.
-
-People and events remain text markers, without separate entity records or calendar
-integration. Their names can identify either a specific event or a recurring activity;
-equal spellings within one prefix identify the same marker across dates. Typing an
-isolated `&` remains ordinary text. Email addresses and embedded prefixes are excluded
-by the same start-of-text or whitespace boundary as tags.
-
-Global search (§20.14) accepts `@` for people and `&` for events using the same
-rules as tags. Suggestions match continuous fragments regardless of case
-(§20.14.4). Node results match complete recognized names using per-term smart
-case and exclude hyperlinks (§20.14.3).
-Headings are `People` and `Events`; each prefix searches only its own catalog.
-The input placeholder is `Search text, #tag, @person or &event`.
-
-A word beginning with `#` at the start of text or after whitespace is a tag. Names contain one or more Unicode letters, decimal digits, hyphens or underscores. Other characters end the tag. A bare `#` is not a tag. Tags are case-sensitive: `#Work` and `#work` are distinct. Hyperlink ranges and hashes embedded in other words or URLs are excluded. Tags remain ordinary editable text; typing a new name creates a tag without accepting a suggestion. No separate tag record is persisted.
-
-* In Tree and Agenda, newly typed letters inside a `#`, `@`, or `&` name are automatically lowercased, including typing in the middle of an existing name and replacing selected text. Only the newly entered characters change; existing characters retain their spelling.
-* This applies to standard editing, Vim Insert and Vim Replace, and to committed composition text after native composition ends.
-* Text outside recognized marker names, including email addresses and hyperlinks, keeps its case. Existing documents are never normalized on load.
-* Paste, accepted suggestions, Undo/Redo, Vim puts and explicit case-changing commands preserve their text. Catalogs retain existing case variants as separate names; global Search applies per-term smart case (§20.14).
-* Automatic lowercasing is an owner-requested text-entry convention and a deliberate Vim divergence.
-
-In every appearance, Tree and Agenda highlight tags with a muted violet foreground and subtle rounded background, at ordinary font weight. The literal `#` remains visible. Recognized dates inside tags keep their date foreground. Highlighting does not add padding, change text size, or interfere with selection, caret placement, links or existing date interpretation. Whole-node selection retains its selection colors, and struck-through tags retain the muted completion color.
-
-Typing `#` in standard editing or Vim Insert offers all distinct tags from the entire current document, including folded nodes and nodes outside the current Tree or Agenda scope. The actively edited occurrence is excluded from suggestions; other occurrences in the same node still count. A tag disappears from suggestions after its last occurrence is removed; Undo and Redo restore the matching catalog. With no available matches, no popup is shown and the text remains literal.
-
-Matching ignores case and uses the emoji ordering: exact name, prefix, word prefix, substring, then ordered subsequences with gaps. Words start at the beginning or after `_` or `-`; remaining ties use deterministic lexical order of original names. Case variants remain separate suggestions and acceptance preserves their spelling.
-
-The popup initially selects the first result and resets selection on refinement. All matching names are reachable. Accepting with Enter, Tab or a click replaces only the fragment with the full `#name` as one undoable edit and leaves the caret after it. The geometry, keyboard controls, dismissal and composition lifecycle follow §20.12. Ignoring or dismissing suggestions preserves the typed tag.
-
-Getting the suggestion list from the prepared in-memory index must take less than 5 ms in the representative scale workload of `docs/DEVELOPMENT.md` §12. This budget covers recognition, active-occurrence exclusion and ranking; it excludes initial index construction and popup layout/painting.

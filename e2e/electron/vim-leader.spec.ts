@@ -431,7 +431,7 @@ test('keeps held Leader keys from editing a node or typing into the opened popup
   await expect(search).toHaveValue(' ')
 })
 
-// @requirement PRODUCT.md §20.14.4
+// @requirement PRODUCT.md §20.14
 test('keeps Leader Search safe through composition keys and the native clear button', async ({ userDataDir }) => {
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   const editor = node(window, 1)
@@ -455,7 +455,7 @@ test('keeps Leader Search safe through composition keys and the native clear but
   await window.mouse.click(field.x + field.width - 14, field.y + field.height / 2)
   await expect(search).toHaveValue('')
   await search.fill('#work')
-  await expect(window.locator('.node-search-input-mirror .node-search-match')).toHaveText('#work')
+  await expect(search).toHaveValue('#work')
   await keys(window, 'Escape')
   await expect(editor).toBeFocused()
   await ime.detach()

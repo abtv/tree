@@ -99,17 +99,11 @@ test('renders Gray tree, Visual selection, search and command surfaces consisten
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'Gray' })
   await expect(window.locator('html')).toHaveCSS('background-color', 'rgb(221, 221, 221)')
-  const tag = window.locator('.tag-text').filter({ hasText: '#design' })
-  const input = window.locator('.node-input').first()
-  await expect(tag).not.toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-  await expect(tag).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(window).toHaveScreenshot('gray-tree.png')
 
   await window.keyboard.press('V')
   await window.keyboard.press('j')
   await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
-  await expect(tag).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-  await expect(tag).toHaveCSS('background-color', await input.evaluate((el) => getComputedStyle(el).backgroundColor))
   await expect(window).toHaveScreenshot('gray-visual.png')
   await window.keyboard.press('Escape')
   await window.keyboard.press('j')
@@ -123,9 +117,8 @@ test('renders Gray tree, Visual selection, search and command surfaces consisten
   await window.getByRole('searchbox', { name: 'Search query', exact: true }).fill('#design')
   const popup = window.locator('.global-search-popup')
   await expect(popup.locator('.recent-node-row')).toHaveCount(1)
-  await expect(popup.locator('.tag-text')).toHaveCount(0)
   await expect(popup.locator('.recent-node-text .node-search-match')).toHaveText('#design')
-  await expect(popup).toHaveScreenshot('gray-tag-search.png')
+  await expect(popup).toHaveScreenshot('gray-literal-search.png')
   await window.keyboard.press('Escape')
 
   await window.keyboard.press('Meta+Shift+p')
@@ -192,9 +185,8 @@ test('switches to White, keeps its native background through close and restores 
   await closeApp(restarted.app)
 })
 
-// @requirement PRODUCT.md §20.12
-// @requirement PRODUCT.md §20.13
-test('highlights Gray tags and keeps date colors and weight in Tree and Agenda', async ({ userDataDir }) => {
+// @requirement PRODUCT.md §20.11
+test('keeps Gray date colors and weight after # and in plain text in Tree and Agenda', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -213,16 +205,9 @@ test('highlights Gray tags and keeps date colors and weight in Tree and Agenda',
       await window.keyboard.press('Meta+p')
     }
 
-    const taggedDate = window.locator('.tag-text.date-past').first()
-    const plainDate = window.locator('.date-past:not(.tag-text)').first()
-    const tag = window.locator('.tag-text').filter({ hasText: '#design' }).first()
-    await expect(tag).toBeVisible()
-    await expect(tag).not.toHaveCSS('color', await tag.evaluate((el) => getComputedStyle(el.parentElement!).color))
-    await expect(tag).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    await expect(plainDate).toBeVisible()
-    await expect(taggedDate).toHaveCSS('color', await plainDate.evaluate((el) => getComputedStyle(el).color))
-    await expect(taggedDate).toHaveCSS('font-weight', await plainDate.evaluate((el) => getComputedStyle(el).fontWeight))
-    await expect(window).toHaveScreenshot(`gray-date-tags-${view}.png`)
+    // Both dates, including the one after `#`, carry the past-date decoration.
+    await expect(window.locator('.date-past')).toHaveText(['2020-01-01', '2020-01-01'])
+    await expect(window).toHaveScreenshot(`gray-dates-${view}.png`)
   }
 
   await closeApp(app)

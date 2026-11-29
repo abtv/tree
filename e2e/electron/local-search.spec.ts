@@ -612,15 +612,14 @@ test.describe('Manual selection during a Find repeat', () => {
 test.describe('Local search standard editing', () => {
   test.use({ editingMode: 'standard' })
 
-  // @requirement PRODUCT.md §20.13
-  test('lets Escape dismiss tag suggestions before it hides visible Find', async ({ userDataDir }) => {
+  // @requirement PRODUCT.md §20.12
+  test('lets Escape dismiss emoji suggestions before it hides visible Find', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
           { id: 'start', text: 'start', children: [] },
           { id: 'one', text: 'apple one', children: [] },
           { id: 'two', text: 'apple two', children: [] },
-          { id: 'catalog', text: '#existing', children: [] },
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'start' },
@@ -635,8 +634,8 @@ test.describe('Local search standard editing', () => {
     const two = window.getByRole('textbox', { name: 'Node 3', exact: true })
     await expect(two).toBeFocused()
     await window.keyboard.press('End')
-    await window.keyboard.type(' #e')
-    const suggestions = window.getByRole('listbox', { name: 'Tag suggestions' })
+    await window.keyboard.type(' :roc')
+    const suggestions = window.getByRole('listbox', { name: 'Emoji suggestions' })
     await expect(suggestions).toHaveCount(1)
 
     await window.keyboard.press('Escape')
@@ -644,13 +643,13 @@ test.describe('Local search standard editing', () => {
     await expect(suggestions).toHaveCount(0)
     await expect(window.locator('.local-search-panel')).toHaveCount(1)
     await expect(two).toBeFocused()
-    await expect(two).toHaveText('apple two #e')
+    await expect(two).toHaveText('apple two :roc')
 
     await window.keyboard.press('Escape')
 
     await expect(window.locator('.local-search-panel')).toHaveCount(0)
     await expect(two).toBeFocused()
-    await expect(two).toHaveText('apple two #e')
+    await expect(two).toHaveText('apple two :roc')
   })
 
   // @requirement PRODUCT.md §20.2.26

@@ -39,7 +39,6 @@ function exhaustiveRank(name: string, query: string): readonly number[] | undefi
 }
 
 // @requirement PRODUCT.md §20.12
-// @requirement PRODUCT.md §20.13
 it('agrees with complete code-point alignments for repeated letters and word boundaries', () => {
   const alphabet = fc.constantFrom('a', 'b', 'c', '_', '-', '𐐀', '𐐁')
 

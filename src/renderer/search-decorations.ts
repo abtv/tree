@@ -1,5 +1,5 @@
-import { prepareSearch, searchText, type TextMatch } from '../domain/text-search'
-import { nodeSearchHighlights, type InferredSearchMarker } from '../domain/node-search-query'
+import { prepareSearch, searchText } from '../domain/text-search'
+import { nodeSearchHighlights } from '../domain/node-search-query'
 import type { TextDecoration } from './editor-dom'
 import { useEffect, useMemo, useState } from 'react'
 
@@ -13,35 +13,32 @@ function* localRanges(text: string, query: string): Generator<undefined, TextDec
   return ranges
 }
 
-/** Only mounted text is scanned. Oversized rows and pasted queries yield too. */
-export function useSearchDecorations(
-  text: string,
-  query: string,
-  tagMatches?: readonly TextMatch[],
-  markerFragments?: readonly InferredSearchMarker[],
-): readonly TextDecoration[] {
+/**
+ * Only mounted text is scanned. Oversized rows and pasted queries yield too. `perTerm` highlights each
+ * whitespace-separated term of a global Search query; otherwise the whole query is one literal.
+ */
+export function useSearchDecorations(text: string, query: string, perTerm = false): readonly TextDecoration[] {
   // Bound the synchronous pass across mounted rows. Long text, pasted queries and
   // global multi-term results keep their incremental path.
   const immediate = useMemo(() => {
     if (!query) return []
-    if (tagMatches !== undefined || text.length + query.length > 1024) return undefined
+    if (perTerm || text.length + query.length > 1024) return undefined
     const scan = localRanges(text, query)
     let step = scan.next()
     while (!step.done) step = scan.next()
     return step.value
-  }, [text, query, tagMatches])
+  }, [text, query, perTerm])
   const [result, setResult] = useState<{
     text: string
     query: string
-    tagMatches: readonly TextMatch[] | undefined
-    markerFragments: readonly InferredSearchMarker[] | undefined
+    perTerm: boolean
     ranges: TextDecoration[]
   }>()
   useEffect(() => {
     if (immediate !== undefined) return
     function* scan(): Generator<undefined, TextDecoration[]> {
-      if (tagMatches !== undefined) {
-        const matches = yield* nodeSearchHighlights(text, query, tagMatches, markerFragments)
+      if (perTerm) {
+        const matches = yield* nodeSearchHighlights(text, query)
         const ranges: TextDecoration[] = []
         for (const match of matches) {
           ranges.push({ ...match, className: 'search-match' })
@@ -57,7 +54,7 @@ export function useSearchDecorations(
       for (let step = 0; step < 2048; step++) {
         const next = work.next()
         if (next.done) {
-          setResult({ text, query, tagMatches, markerFragments, ranges: next.value })
+          setResult({ text, query, perTerm, ranges: next.value })
           return
         }
       }
@@ -68,16 +65,11 @@ export function useSearchDecorations(
       clearTimeout(timer)
       work.return([])
     }
-  }, [text, query, tagMatches, markerFragments, immediate])
+  }, [text, query, perTerm, immediate])
   if (immediate !== undefined) {
     // Release the previous oversized row and its ranges when the fast path takes over.
     if (result !== undefined) setResult(undefined)
     return immediate
   }
-  return result?.text === text &&
-    result.query === query &&
-    result.tagMatches === tagMatches &&
-    result.markerFragments === markerFragments
-    ? result.ranges
-    : []
+  return result?.text === text && result.query === query && result.perTerm === perTerm ? result.ranges : []
 }

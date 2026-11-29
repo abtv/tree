@@ -1,7 +1,6 @@
 import type { FormEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { reconcileLinkTextEdit, type LinkRange, type TreeNode } from '../domain/document'
-import { normalizeTypedInput } from './typed-marker-input'
 import type { NodeInputBindings } from './NodeInput'
 import type { PendingCaret } from './node-input-types'
 import { getCaret, readEditableContent } from './editor-dom'
@@ -48,15 +47,8 @@ export function createTextEditHandlers(
       // so link recognition waits for the first edit after the composition.
       const native = event.nativeEvent as Partial<InputEvent> | undefined
       const composingNow = composition.owns(event.currentTarget) || native?.isComposing === true
-      const { text, cursor } = normalizeTypedInput(
-        event.currentTarget.value,
-        event.currentTarget.selectionStart,
-        !composingNow && native?.inputType === 'insertText' ? native.data : undefined,
-      )
-      if (text !== event.currentTarget.value) {
-        event.currentTarget.value = text
-        event.currentTarget.setSelectionRange(cursor, cursor)
-      }
+      const text = event.currentTarget.value
+      const cursor = event.currentTarget.selectionStart
       // A textarea holds a node without links, so a link can only appear here when typing completes a URL.
       const edit = reconcileLinkTextEdit(node.text, node.links ?? [], text)
       if (composingNow || edit.links.length === 0) {
@@ -77,12 +69,8 @@ export function createTextEditHandlers(
       const agendaInput = event.currentTarget.closest('.agenda-row') !== null
       const native = event.nativeEvent as Partial<InputEvent> | undefined
       const composingNow = composition.owns(event.currentTarget) || native?.isComposing === true
-      const { text, cursor } = normalizeTypedInput(
-        content.text,
-        getCaret(event.currentTarget),
-        !composingNow && native?.inputType === 'insertText' ? native.data : undefined,
-        content.links,
-      )
+      const text = content.text
+      const cursor = getCaret(event.currentTarget)
       if (!agendaInput || !composingNow)
         schedulePendingCaret({
           nodeId: node.id,
@@ -111,23 +99,13 @@ export function createTextEditHandlers(
     onCompositionEnd: (event) => {
       const input = event.currentTarget
       const agendaInput = input.closest('.agenda-row') !== null
-      const content =
-        input instanceof HTMLTextAreaElement ? { text: input.value, links: [] } : readEditableContent(input)
-      const normalized = normalizeTypedInput(content.text, getCaret(input), event.data, content.links)
-      if (normalized.text !== content.text) {
-        if (input instanceof HTMLTextAreaElement) {
-          input.value = normalized.text
-          input.setSelectionRange(normalized.cursor, normalized.cursor)
-        }
-        schedulePendingCaret({ nodeId: node.id, input, cursor: normalized.cursor, refocus: true })
-        const edit = reconcileLinkTextEdit(node.text, node.links ?? [], normalized.text)
-        store.editContent(node.id, normalized.text, edit.links, edit.createsNewLink)
-      }
+      const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+      const cursor = getCaret(input)
       if (agendaInput) {
         schedulePendingCaret({
           nodeId: node.id,
           input,
-          cursor: normalized.cursor,
+          cursor,
           refocus: true,
         })
         // The committed text can equal the last pre-edit. Project this caret now even without a
@@ -138,8 +116,8 @@ export function createTextEditHandlers(
       if (getMode() === 'replace') {
         startVimReplace(store, session, {
           nodeId: node.id,
-          baseline: normalized.text,
-          position: normalized.cursor,
+          baseline: text,
+          position: cursor,
         })
       }
     },

@@ -66,7 +66,7 @@ The application has five appearance choices in the **View > Appearance** menu (�
 
 The command panel (§20.2.28) exposes the same five choices using `set-appearance-auto`, `set-appearance-light`, `set-appearance-dark`, `set-appearance-gray`, and `set-appearance-white`.
 
-Every appearance preserves the same semantic presentation rules across application surfaces. Palettes may change colors, but must not change completion, link operability, selection or search-match behavior. Struck-through nodes follow §2.5 everywhere, including hyperlinks and parent paths. Global Search query markers, suggestions and result matches follow §20.14; node-marker styling must not replace search emphasis. The palette-specific choices below apply only to their stated surfaces.
+Every appearance preserves the same semantic presentation rules across application surfaces. Palettes may change colors, but must not change completion, link operability, selection or search-match behavior. Struck-through nodes follow §2.5 everywhere, including hyperlinks and parent paths. Global Search result matches follow §20.14. The palette-specific choices below apply only to their stated surfaces.
 
 Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
 
@@ -94,7 +94,7 @@ The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/ni
 
 White uses the Gray palette and styling with a pure white (`#ffffff`) document and window background. Tints derived from the background use the white surface.
 
-Tags use muted violet `#5b496c` and the shared subtle background; people and event markers retain their semantic colors. Search and command results use the current Tree row's muted selection fill. Search focus uses a visible secondary-color border; paths, labels and hints use the secondary text color, and separators are subdued. Visual selections, text selections and the Visual badge share a stronger gray-violet highlight with the ordinary text color. These choices do not change the Light and Dark palettes. The palette's MIT attribution is retained in the distributed stylesheet.
+Search and command results use the current Tree row's muted selection fill. Search focus uses a visible secondary-color border; paths, labels and hints use the secondary text color, and separators are subdued. Visual selections, text selections and the Visual badge share a stronger gray-violet highlight with the ordinary text color. These choices do not change the Light and Dark palettes. The palette's MIT attribution is retained in the distributed stylesheet.
 
 In the dark appearance, Vim mode indicators share a dark gray background and use muted text colors from the document palette: green for Normal, cyan for Insert, sandy yellow for Visual and whole-node Visual, and red for Replace. The Visual indicators retain the shared selection highlight pair.
 

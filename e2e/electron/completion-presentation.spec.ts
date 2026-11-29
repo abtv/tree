@@ -2,9 +2,7 @@
 import { expect, launchTree, seedDocument, test } from './fixtures'
 
 // @requirement PRODUCT.md §2.5
-test('keeps completion after toggling a node and searching for its person marker', async ({
-  userDataDir,
-}, testInfo) => {
+test('keeps completion after toggling a node and searching for its text', async ({ userDataDir }, testInfo) => {
   seedDocument(userDataDir, {
     document: {
       roots: [

@@ -83,7 +83,7 @@ Attachment references may contain the optional image size `width` and `height`; 
 
 ### 5.2 Attachment Search Text
 
-Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global ordinary-term search reads it without exposing it to text editors, local search, tag/date parsers or result highlights.
+Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors, local search, date and keyword recognition, or title highlights.
 
 Automatic OCR after image paste uses the OCR queue and its native service (§17.1). It publishes metadata without a history entry and enriches retained undo/redo documents using one temporary node/document memo, preserving attachment summaries and subtree sharing. Removing an attachment removes its search text; canceled jobs cannot restore it. Automatic queued entries contain identities only and canceled pending entries are pruned. `reindex-all-images` scans the document once to enqueue unique image identities through the hidden OCR path. A reindex job can transfer to another node referencing the same image when its original node disappears; removal of the last owner cancels it permanently.
 

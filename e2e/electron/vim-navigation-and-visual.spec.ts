@@ -1812,13 +1812,17 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       expect(await caretOffset(editor)).toBe(5)
     })
 
+    // A link on the first word renders the rich editor without shifting any character offset.
+    const richPrefix = (rich: boolean, end = 5) =>
+      rich ? { links: [{ start: 0, end, url: 'https://example.com' }] } : {}
+
     for (const rich of [false, true]) {
       // @requirement PRODUCT.md §20.2.6
       test(`places the Normal block and drag ends on the ${rich ? 'rich' : 'plain'} characters under the pointer`, async ({
         userDataDir,
       }, testInfo) => {
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: `${rich ? '#note' : 'alpha'} beta gamma`, children: [] }] },
+          document: { roots: [{ id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
@@ -1882,7 +1886,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       }) => {
         const words = Array.from({ length: 40 }, (_, index) => `word${index}`).join(' ')
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: `${rich ? '#note' : 'note'} ${words}`, children: [] }] },
+          document: { roots: [{ id: 'first', text: `note ${words}`, ...richPrefix(rich, 4), children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
@@ -1910,7 +1914,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         seedDocument(userDataDir, {
           document: {
             roots: [
-              { id: 'first', text: `${rich ? '#note' : 'alpha'} beta gamma`, children: [] },
+              { id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] },
               { id: 'second', text: 'delta epsilon', children: [] },
             ],
           },
@@ -1983,7 +1987,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         userDataDir,
       }, testInfo) => {
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: `${rich ? '#note' : 'alpha'} beta gamma`, children: [] }] },
+          document: { roots: [{ id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] }] },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)

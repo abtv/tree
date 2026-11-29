@@ -198,7 +198,7 @@ it('indexes pasted images without visible text or undo steps and preserves metad
   expect(ready(store).document.roots[0]!.children).toEqual([])
   expect(results(store, 'secret')[0]!.text).toBe('Edited caption')
   expect(results(store, 'SECRET')).toEqual([])
-  expect(results(store, '#hidden')).toEqual([])
+  expect(results(store, '#hidden')).toHaveLength(1)
   const persisted = serializeState(ready(store).document, ready(store).location)
   expect(parsePersistedState(JSON.parse(JSON.stringify(persisted))).document).toEqual(persisted.document)
 

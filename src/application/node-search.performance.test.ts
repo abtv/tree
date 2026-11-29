@@ -76,7 +76,7 @@ it('scans long ancestor context once while matching many descendants', () => {
   expect(performance.now() - start).toBeLessThan(2000)
 })
 
-it('does not rebuild a shared path and its marker ranges for every sibling result', () => {
+it('does not rebuild a shared path and its struck ranges for every sibling result', () => {
   let labelReads = 0
   const text = '  Project\n  #work'
   const count = 2000
@@ -106,10 +106,9 @@ it('does not rebuild a shared path and its marker ranges for every sibling resul
   expect(step.value[0]).toMatchObject({
     parentId: 'root',
     path: 'Project #work',
-    pathTagMatches: [{ start: 8, end: 13 }],
     pathStruckMatches: [{ start: 0, end: 13 }],
   })
-  expect(step.value.at(-1)?.pathTagMatches).toEqual(step.value[0]?.pathTagMatches)
+  expect(step.value.at(-1)?.pathStruckMatches).toBe(step.value[0]?.pathStruckMatches)
   expect(labelReads).toBeLessThan(30)
 })
 

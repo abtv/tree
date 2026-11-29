@@ -44,7 +44,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Command panel** (product) — The input at the bottom of the window that lists and runs application commands. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 
-**Completion** (product) — A popup suggestion that replaces the text the user is typing: a date, an emoji or a marker. `PRODUCT.md §20.9`, `PRODUCT.md §20.12`, `PRODUCT.md §20.13`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
+**Completion** (product) — A popup suggestion that replaces the text the user is typing: a date, an emoji or a keyword. `PRODUCT.md §20.9`, `PRODUCT.md §20.12`, `PRODUCT.md §20.16.5`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
 
 **Current parent** (domain) — The node that the user has entered. Tree displays its children. `PRODUCT.md §2`, `ARCHITECTURE.md §10`. *Avoid:* zoomed node, focused parent. *In code:* `currentParentId`.
 
@@ -109,8 +109,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Location path** (product) — The root glyph, the ancestors and the current parent, in that order, shown in the location bar. `PRODUCT.md §2.2`. *Avoid:* breadcrumb. *In code:* `breadcrumbDropTargets`.
 
 **Marked node** (domain) — A node that has a mark. Agenda lists it under Today. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
-
-**Marker** (domain) — A word in the text of a node that starts with `#`, `@` or `&`: a tag, a person or an event. `PRODUCT.md §20.13`, `ARCHITECTURE.md §8.8.4`. *Avoid:* tag for all three kinds. *In code:* `tags.ts`, `TagCatalog`.
 
 **Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
 

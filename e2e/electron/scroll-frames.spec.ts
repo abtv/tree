@@ -220,94 +220,12 @@ test('Search paints continuous results during arrows, wheel reversal, refinement
   await expect(window.locator('.node-input:focus')).toContainText('Result node 0')
 })
 
-// @requirement PRODUCT.md §20.14.4
-test('Search keeps windowed marker suggestions painted through large scroll jumps and reversals', async ({
+// @requirement PRODUCT.md §20.12
+test('inline emoji completion retains painted options during rapid wheel reversals and jumps', async ({
   userDataDir,
 }, info) => {
-  const tag = (index: number) => `#project_${String(index).padStart(4, '0')}`
   seedDocument(userDataDir, {
-    document: {
-      roots: Array.from({ length: 1000 }, (_, index) => ({
-        id: `tag-${index}`,
-        text: `Task ${tag(index)}`,
-        children: [],
-      })),
-    },
-    location: { currentParentId: null, selectedNodeId: 'tag-0' },
-  })
-  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', appearance: 'light' })
-  await setMainWindowContentSize(app, { width: 800, height: 640 })
-  await window.keyboard.press('Meta+;')
-  const input = window.getByRole('searchbox')
-  const list = window.getByRole('listbox', { name: 'Tags', exact: true })
-  const selected = list.getByRole('option', { selected: true })
-  await input.fill('#')
-  await expect(selected).toHaveText(tag(0))
-  await expect(list.getByRole('option', { name: tag(0), exact: true })).toBeInViewport()
-
-  const region = await list.evaluate((element) => {
-    const rect = element.getBoundingClientRect()
-    return { left: Math.ceil(rect.left + 12), top: Math.ceil(rect.top + 24), width: 240, height: 96 }
-  })
-  const top = () => list.evaluate((element) => element.scrollTop)
-  await window.mouse.move(region.left + 100, region.top + 30)
-  await capture(
-    app,
-    window,
-    info,
-    'suggestion-wheel',
-    async () => {
-      for (const delta of [900, 900, -1000, 1200, -900]) {
-        const before = await top()
-        await window.mouse.wheel(0, delta)
-        if (delta > 0) await expect.poll(top).toBeGreaterThan(before)
-        else await expect.poll(top).toBeLessThan(before)
-      }
-    },
-    region,
-  )
-
-  // Change the native offset before the scroll event can run. The previously rendered options
-  // must still cover the viewport until the new range commits.
-  const retainedOptions = await list.evaluate((element) => {
-    element.scrollTop = element.scrollHeight
-    const viewport = element.getBoundingClientRect()
-    return [...element.querySelectorAll('[role="option"]')].filter((option) => {
-      const rect = option.getBoundingClientRect()
-      return rect.bottom > viewport.top && rect.top < viewport.bottom
-    }).length
-  })
-  expect(retainedOptions).toBeGreaterThanOrEqual(5)
-  const last = list.getByRole('option', { name: tag(999), exact: true })
-  await expect(last).toBeInViewport()
-  expect(await list.getByRole('option').count()).toBeLessThanOrEqual(16)
-  await expect(selected).toHaveText(tag(0))
-  await expect(input).toBeFocused()
-  await window.screenshot({ path: info.outputPath('suggestion-end.png') })
-
-  await input.press('ArrowUp')
-  await expect(last).toHaveAttribute('aria-selected', 'true')
-  await input.press('Enter')
-  await expect(input).toHaveValue(tag(999))
-  await expect(input).toBeFocused()
-})
-
-// @requirement PRODUCT.md §20.13
-test('inline tag completion retains painted options during rapid wheel reversals and jumps', async ({
-  userDataDir,
-}, info) => {
-  const tag = (index: number) => `#project_${String(index).padStart(4, '0')}`
-  seedDocument(userDataDir, {
-    document: {
-      roots: [
-        { id: 'draft', text: 'Plan ', children: [] },
-        ...Array.from({ length: 1000 }, (_, index) => ({
-          id: `tag-${index}`,
-          text: `Task ${tag(index)}`,
-          children: [],
-        })),
-      ],
-    },
+    document: { roots: [{ id: 'draft', text: 'Plan ', children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'draft' },
   })
   const { app, window } = await launchTree(userDataDir, { appearance: 'light', vimPreference: false })
@@ -315,12 +233,13 @@ test('inline tag completion retains painted options during rapid wheel reversals
   const input = window.locator('[data-node-id="draft"] .node-input')
   await expect(input).toBeFocused()
   await window.keyboard.press('Meta+ArrowRight')
-  await window.keyboard.type('#')
+  await window.keyboard.type(':')
   const popup = window.locator('.date-popup')
-  const options = window.getByRole('listbox', { name: 'Tag suggestions' }).getByRole('option')
-  await expect(options.first()).toHaveAttribute('aria-setsize', '1000')
+  const options = window.getByRole('listbox', { name: 'Emoji suggestions' }).getByRole('option')
+  const size = Number(await options.first().getAttribute('aria-setsize'))
+  expect(size).toBeGreaterThan(1000)
   const selected = popup.getByRole('option', { selected: true })
-  await expect(selected).toHaveText(tag(0))
+  await expect(selected).toHaveAttribute('aria-posinset', '1')
   const region = await popup.evaluate((element) => {
     const rect = element.getBoundingClientRect()
     return { left: Math.ceil(rect.left + 6), top: Math.ceil(rect.top + 24), width: 140, height: 96 }
@@ -331,7 +250,7 @@ test('inline tag completion retains painted options during rapid wheel reversals
     app,
     window,
     info,
-    'inline-tag-wheel',
+    'inline-emoji-wheel',
     async () => {
       for (const delta of [900, 900, -1000, 1200, -900]) {
         const before = await top()
@@ -352,13 +271,14 @@ test('inline tag completion retains painted options during rapid wheel reversals
     }).length
   })
   expect(retainedOptions).toBeGreaterThanOrEqual(5)
-  await expect(options.last()).toHaveText(tag(999))
+  await expect(options.last()).toHaveAttribute('aria-posinset', String(size))
   expect(await options.count()).toBeLessThanOrEqual(13)
   await expect(input).toBeFocused()
   await window.keyboard.press('ArrowUp')
-  await expect(selected).toHaveText(tag(999))
+  await expect(selected).toHaveAttribute('aria-posinset', String(size))
   await window.keyboard.press('Enter')
-  await expect(input).toHaveText(`Plan ${tag(999)}`)
+  await expect(popup).toHaveCount(0)
+  await expect(input).not.toHaveText('Plan :')
   await expect(input).toBeFocused()
 })
 

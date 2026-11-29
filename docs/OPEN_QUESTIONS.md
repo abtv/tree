@@ -137,23 +137,6 @@ Each time a typed, completed or displayed date in Tree or Agenda is unexpected o
 
 Research that compares the observed problems with the current date model, followed by a Product Owner choice: keep, change together with Agenda, or simplify.
 
-## PD-013: Whether `#` tags and `&` events are useful
-
-Kind: product
-Status: Idea
-
-### Question
-
-Product Owner statement (2026-11-21): `@` people are definitely used; `#` tags and `&` events were expected to be useful, but whether they are is not yet known. Each marker kind has its own completion catalog, highlighting and search terms (§20.13, §20.14.4).
-
-### What we are watching
-
-Whether `#` and `&` are typed or searched in ordinary use.
-
-### What would settle it
-
-A period of ordinary use. An unused marker kind becomes a removal candidate for a Product Owner decision; a used one stays.
-
 ## PD-014: Image to Text in the browser version
 
 Kind: product

@@ -12,23 +12,11 @@ Opening a direct match uses the selected Agenda occurrence regardless of the ori
 
 Completion popup Escape behavior is shared by Tree and Agenda: the first Escape dismisses date or emoji suggestions while preserving the Insert session; Escape without a popup enters Normal (PRODUCT §20.2.4, §20.9, §20.12). **Vim divergence:** this explicit popup dismissal lets users continue typing without leaving Insert. `src/renderer/use-node-input-bindings.test.tsx` and `e2e/electron/agenda-completion.spec.ts` / `e2e/electron/emoji-completion.spec.ts` cover dismissal, caret retention and the subsequent Normal transition.
 
-Tag, people and event completion (PRODUCT §20.13) share these deliberate Escape
-and Enter/Tab divergences. `e2e/electron/tag-completion.spec.ts` and
-`e2e/electron/people-events.spec.ts` cover real Tree/Agenda typing, acceptance,
-Undo, continued Insert editing and inspected light/dark marker rendering.
-
 Date and emoji completion use Enter or Tab to accept in Vim Insert, matching standard editing (PRODUCT §20.9, §20.12). **Vim divergence:** Enter and Tab accept the selected suggestion while the popup is open so completion has consistent controls in both editing modes; without a popup they keep their ordinary behavior. Shift+Tab dismisses the popup and retains its structural command. The same hook and Electron completion specs cover acceptance, Undo and ordinary keys after dismissal.
 
 Agenda direct matches reuse Tree text commands. Normal `Enter` opens the hyperlink or image under the caret without creating a node (PRODUCT §23.10); handler tests and “Normal Enter opens links and images without splitting or leaving Agenda” in `e2e/electron/agenda-vim.spec.ts` cover it. `src/renderer/agenda-command-matrix.test.ts` exercises the supported day/path/separator/match command matrix on both shortcut profiles through actual handlers. `App.agenda-policy.test.tsx`, `App.flat-agenda.test.tsx`, and `e2e/electron/agenda-editing.spec.ts` retain real App/store and native structural no-op coverage. **Vim divergence:** the owner requested existing-node editing only in Agenda, so `o`/`O`, `dd`, node-register puts and `V` do nothing (§23.10–14). Text-register puts and character Visual remain available. Enter in Insert adds a newline in that node. Day labels and parent paths support the read-only caret, character Visual selection and yank (§23.4); separators expose an empty caret position. `agenda-row-text-keys.test.ts`, `agenda-row-keyboard.test.ts`, its property suite and `agenda-caret.spec.ts` cover label/editor transitions and attached-image return positions. Populated days and the Overdue group fold independently of Tree (§23.3, §23.5).
 
 ## Mode and command families
-
-Typed letters inside marker names follow PRODUCT §20.13 in Insert and Replace.
-**Vim divergence:** the owner requested lowercase typing for `#`, `@`, and `&` names.
-Existing text, pasted or put text, accepted suggestions and explicit case commands keep
-their spelling. `src/domain/tags.test.ts`, `src/renderer/marker-typing.test.ts`,
-`src/renderer/vim-edit-session.test.ts` and `e2e/electron/tag-completion.spec.ts`
-cover the rule, Unicode overwrite width and native editor integration.
 
 `Ctrl+L` toggles visible-node line numbers in every editing mode (PRODUCT §2.1).
 **Vim divergence:** the owner requested this application shortcut instead of Vim's

@@ -124,8 +124,6 @@ import {
   reconcileAgendaSelection,
   selectedAgendaDay,
 } from './agenda-reconcile'
-import { TagCatalog, type TagMatch } from '../domain/tag-catalog'
-import { TAG_PREFIXES, tagPrefix, type TagPrefix } from '../domain/tags'
 import { EmojiHistory } from './emoji-history'
 import { runNodeSearch } from './node-search'
 import type { NodeResult } from './node-result'
@@ -174,7 +172,6 @@ interface PendingClipboardEdit {
 
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
-  private readonly tags = new Map<TagPrefix, TagCatalog>(TAG_PREFIXES.map((prefix) => [prefix, new TagCatalog(prefix)]))
   private readonly agendaRowsCache = new AgendaRowsCache()
   private readonly agendaFoldMemory = new AgendaFoldMemory()
   private readonly returnPositions = new ReturnPositions()
@@ -210,7 +207,6 @@ export class EditorStore {
       if (state.agenda === undefined) this.agendaRowsCache.releaseIfStale(state.document)
 
       this.imageToTextQueue.reconcile(state.document)
-      for (const catalog of this.tags.values()) catalog.update(state.document)
       this.searchOwner.update(state)
       // While Agenda is open, the Tree location it returns to is still the user's path.
       const treeLocation = state.agenda?.origin.location ?? state.location
@@ -366,7 +362,7 @@ export class EditorStore {
   }
 
   /**
-   * Keyword occurrences in a node's displayed text, outside its hyperlinks and tag names, or none when
+   * Keyword occurrences in a node's displayed text, outside its hyperlinks, or none when
    * `text` is not the node's own text, such as a substitute label.
    */
   public keywordRanges(nodeId: NodeId, text: string): readonly KeywordRange[] {
@@ -517,12 +513,6 @@ export class EditorStore {
     return true
   }
 
-  public searchNodeSuggestions(query: string, uniqueOnly = false): readonly string[] {
-    const prefix = tagPrefix(query)
-    if (prefix === undefined) return []
-    return this.tags.get(prefix)!.searchSuggestions(query, { suppressExactMatch: true, uniqueOnly })
-  }
-
   public searchNodes(query: string, publish: (results: readonly NodeResult[]) => void): () => void {
     if (query === '') {
       publish([])
@@ -530,19 +520,6 @@ export class EditorStore {
     }
     const state = this.runtime.ready()
     return runNodeSearch(state.document, query, publish)
-  }
-
-  public suggestTags(
-    nodeId: NodeId,
-    text: string,
-    caret: number,
-    links: readonly LinkRange[] = [],
-  ): TagMatch | undefined {
-    for (const catalog of this.tags.values()) {
-      const match = catalog.suggest(nodeId, text, caret, links)
-      if (match !== undefined) return match
-    }
-    return undefined
   }
 
   public openAgenda(cursor?: number): void {

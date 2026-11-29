@@ -5,77 +5,21 @@ import { suggestKeywords } from '../domain/keywords'
 
 const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
 
-// @requirement PRODUCT.md §20.13
-it('presents existing tags as literal suggestions without retaining date selection', () => {
-  const match = recognizeCompletion('Plan #to', 8, today, {
-    start: 5,
-    end: 8,
-    name: 'to',
-    suggestions: ['today', 'tomorrow'],
-  })
-
-  expect(match).toEqual({
-    start: 5,
-    end: 8,
-    listLabel: 'Tag suggestions',
-    retainsSelection: false,
-    preferredSuggestionId: 'tag:today',
-    suggestions: [
-      { id: 'tag:today', replacement: '#today', label: '#today', description: '' },
-      { id: 'tag:tomorrow', replacement: '#tomorrow', label: '#tomorrow', description: '' },
-    ],
-  })
-})
-
 // @requirement PRODUCT.md §20.9
-it('offers dates outside tag ranges even when another tag precedes or follows them', () => {
-  for (const [text, caret, start, end] of [
-    ['#work tomorrow', 14, 6, 14],
-    ['tomorrow #work', 8, 0, 8],
-  ] as const) {
-    const match = recognizeCompletion(text, caret, today)
+// @requirement PRODUCT.md §20.16.5
+it('completes dates and keywords after #, @ and & like after any other punctuation', () => {
+  for (const prefix of ['#', '@', '&']) {
+    const text = `${prefix}tomo`
 
-    expect(match).toMatchObject({ start, end, listLabel: 'Date suggestions' })
-    expect(match?.suggestions.map(({ replacement }) => replacement)).toEqual(['2026-10-09'])
+    expect(recognizeCompletion(text, text.length, today)).toMatchObject({
+      start: 1,
+      end: text.length,
+      listLabel: 'Date suggestions',
+    })
+    expect(
+      recognizeCompletion(text, text.length, today, undefined, suggestKeywords(['Tomorrow plan'], text, text.length)),
+    ).toMatchObject({ start: 1, listLabel: 'Date and keyword suggestions' })
   }
-})
-
-// @requirement PRODUCT.md §20.13
-it('keeps date-like tag names literal when no existing tag matches', () => {
-  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
-  for (const text of ['#today', '#tomorrow', 'Plan #mon', '@today', '&tomorrow', 'Plan @mon', 'Plan &fri']) {
-    expect(recognizeCompletion(text, text.length, today)).toBeUndefined()
-    expect(recognizeCompletion(text, text.length - 1, today)).toBeUndefined()
-  }
-})
-
-// @requirement PRODUCT.md §20.13
-it.each([
-  ['@', 'person', 'People suggestions'],
-  ['&', 'event', 'Events suggestions'],
-])('preserves the %s prefix and presents its own completion label', (prefix, kind, listLabel) => {
-  const match = recognizeCompletion(`${prefix}An`, 3, today, {
-    start: 0,
-    end: 3,
-    name: 'An',
-    suggestions: ['Anna_Smith'],
-  })
-
-  expect(match).toEqual({
-    start: 0,
-    end: 3,
-    listLabel,
-    retainsSelection: false,
-    preferredSuggestionId: `${kind}:Anna_Smith`,
-    suggestions: [
-      {
-        id: `${kind}:Anna_Smith`,
-        replacement: `${prefix}Anna_Smith`,
-        label: `${prefix}Anna_Smith`,
-        description: '',
-      },
-    ],
-  })
 })
 
 // @requirement PRODUCT.md §20.9
@@ -112,10 +56,13 @@ it('adapts date and emoji matches to shared suggestions with their selection pol
 })
 
 // @requirement PRODUCT.md §20.16.5
-it('lists keywords alone, after dates that the same text begins, and never inside a tag or emoji', () => {
+it('lists keywords alone, after dates that the same text begins, and never inside emoji', () => {
   const keywords = ['Tomorrow plan', 'Top Bob']
 
-  expect(recognizeCompletion('x to', 4, today, undefined, undefined, suggestKeywords(keywords, 'x to', 4))).toEqual({
+  expect(recognizeCompletion(':to', 3, today, undefined, suggestKeywords(keywords, ':to', 3))?.listLabel).toBe(
+    'Emoji suggestions',
+  )
+  expect(recognizeCompletion('x to', 4, today, undefined, suggestKeywords(keywords, 'x to', 4))).toEqual({
     start: 2,
     end: 4,
     listLabel: 'Keyword suggestions',
@@ -127,7 +74,7 @@ it('lists keywords alone, after dates that the same text begins, and never insid
     ],
   })
 
-  const combined = recognizeCompletion('x tomo', 6, today, undefined, undefined, suggestKeywords(keywords, 'x tomo', 6))
+  const combined = recognizeCompletion('x tomo', 6, today, undefined, suggestKeywords(keywords, 'x tomo', 6))
 
   expect(combined).toMatchObject({ start: 2, end: 6, listLabel: 'Date and keyword suggestions' })
   expect(combined?.suggestions.map(({ id, start }) => [id, start])).toEqual([
@@ -141,7 +88,6 @@ it('lists keywords alone, after dates that the same text begins, and never insid
     11,
     today,
     undefined,
-    undefined,
     suggestKeywords(['Meet tomorrow'], 'x meet tomo', 11),
   )
 
@@ -150,9 +96,6 @@ it('lists keywords alone, after dates that the same text begins, and never insid
     [`date:${today + 1}:tomorrow`, 7],
     ['keyword:meet tomorrow', undefined],
   ])
-  expect(
-    recognizeCompletion('#to', 3, today, undefined, undefined, suggestKeywords(keywords, '#to', 3)),
-  ).toBeUndefined()
 })
 
 // @requirement PRODUCT.md §20.9

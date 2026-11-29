@@ -9,7 +9,6 @@ import type { NodeInputBindings } from './NodeInput'
 import type { CompletionPopupPresentation } from './CompletionPopup'
 import type { VimMode } from './vim-editing'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
-import { normalizeTypedInput } from './typed-marker-input'
 import { keepsEditorFocusOnPress } from './blank-press-focus'
 import type { EditorComposition } from './editor-composition'
 
@@ -158,19 +157,14 @@ export function useCompletion(
       const today =
         (state.status === 'ready' ? state.agenda?.today : undefined) ??
         dayNumberOf({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() })
-      const { text, cursor: caret } = normalizeTypedInput(
-        content.text,
-        getCaret(element),
-        event?.inputType === 'insertText' || native?.type === 'compositionend' ? event.data : undefined,
-        content.links,
-      )
+      const { text } = content
+      const caret = getCaret(element)
       owner.current.edit(
         node.id,
         text,
         caret,
         today,
         content.links,
-        store.suggestTags(node.id, text, caret, content.links),
         store.emojiHistory.suggestions,
         suggestKeywords(store.keywordMatcher().keywords, text, caret, content.links),
       )

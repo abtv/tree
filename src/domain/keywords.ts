@@ -1,6 +1,5 @@
 import type { DateTextRange } from './date-recognition'
 import type { Document, LinkRange, TreeNode } from './document-types'
-import { findTags, nodeTags, TAG_PREFIXES } from './tags'
 
 /** A recognized keyword occurrence. `key` is the case-insensitive identity of the keyword. */
 export interface KeywordRange extends DateTextRange {
@@ -100,25 +99,12 @@ export class KeywordMatcher {
     return ranges
   }
 
-  /** Occurrences in plain display text, such as a Search path, outside tag, person and event names. */
-  public findOutsideTags(text: string): readonly KeywordRange[] {
-    if (this.pattern === undefined) return []
-    return this.find(
-      text,
-      TAG_PREFIXES.flatMap((prefix) => findTags(text, [], prefix)),
-    )
-  }
-
-  /** Occurrences outside hyperlinks and tag, person and event names. */
+  /** Occurrences outside hyperlinks. */
   public nodeKeywords(node: TreeNode): readonly KeywordRange[] {
     if (this.pattern === undefined) return []
     let ranges = this.cache.get(node)
     if (ranges === undefined) {
-      const excluded: DateTextRange[] = [
-        ...(node.links ?? []),
-        ...TAG_PREFIXES.flatMap((prefix) => nodeTags(node, prefix)),
-      ]
-      ranges = this.find(node.text, excluded)
+      ranges = this.find(node.text, node.links)
       this.cache.set(node, ranges)
     }
     return ranges

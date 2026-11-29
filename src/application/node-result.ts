@@ -14,8 +14,6 @@ export interface NodeResult {
   readonly text: string
   readonly path: string | null
   readonly parentId?: string
-  readonly tagMatches?: readonly TextMatch[]
-  readonly pathTagMatches?: readonly TextMatch[]
   readonly struckThrough?: true
   readonly starred?: true
   readonly marked?: true

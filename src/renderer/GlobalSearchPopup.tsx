@@ -11,12 +11,12 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
-import type { InferredSearchMarker } from '../domain/node-search-query'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import {
+  effectiveQuery,
   GlobalSearchSession,
   hasGroupHeading,
   keywordOfResult,
@@ -28,8 +28,6 @@ import { OutlineRootIcon } from './LocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
 import { computeListWindow, ROW_HEIGHT_ESTIMATE } from './list-window'
-import { GlobalSearchSuggestions } from './GlobalSearchSuggestions'
-import { SearchQueryInput } from './SearchQueryInput'
 import { isCommittedCompositionInput } from './editor-composition'
 import { initialSearchHeading } from './node-flags'
 import { AttachmentThumbnail } from './AttachmentPreview'
@@ -42,8 +40,6 @@ export type { SearchScope }
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
 const RESULT_KEYS = '↑↓ Select   ↵ Open   Esc Close'
-const SINGLE_SUGGESTION_KEYS = '↑↓ Select   ↵ Open   Tab Apply   Esc Close'
-const SUGGESTION_KEYS = '↑↓ Select   ↵/Tab Apply   Esc Close'
 
 function updateResultEdges(element: HTMLElement): void {
   element.toggleAttribute('data-scroll-before', element.scrollTop > 1)
@@ -128,24 +124,20 @@ interface SearchMeasurement {
 function SearchResultText({
   text,
   query,
-  markerFragments,
   revealKey,
   onReveal,
-  tagMatches = NO_MATCHES,
   struckMatches = NO_MATCHES,
   keywordMatches = NO_MATCHES,
 }: {
   text: string
   query: string
-  markerFragments?: readonly InferredSearchMarker[] | undefined
   revealKey?: symbol | undefined
   onReveal(): void
-  tagMatches?: readonly TextMatch[] | undefined
   struckMatches?: readonly TextMatch[] | undefined
   /** Keyword occurrences drawn bold (`docs/PRODUCT.md` §20.16.2). */
   keywordMatches?: readonly TextMatch[] | undefined
 }): React.JSX.Element {
-  const matches = useSearchDecorations(text, query, tagMatches, markerFragments)
+  const matches = useSearchDecorations(text, query, true)
   const firstMatch = useRef<HTMLElement>(null)
   const reveal = useRef<{ key: symbol; ready: boolean }>(undefined)
   useEffect(() => {
@@ -227,7 +219,6 @@ export function GlobalSearchPopup({
     () =>
       new GlobalSearchSession({
         initial: () => store.initialSearchResults(),
-        suggestions: (query, uniqueOnly) => store.searchNodeSuggestions(query, uniqueOnly),
         search: (query, publish) => store.searchNodes(query, publish),
         keywords: () =>
           store
@@ -241,22 +232,11 @@ export function GlobalSearchPopup({
       }),
     [store],
   )
-  const {
-    items,
-    scope,
-    selected,
-    selectedPart,
-    query,
-    completedQuery,
-    highlightQuery,
-    completedMarkerFragments,
-    completionQuery,
-    suggestions,
-    suggestionIndex,
-    pending,
-  } = useSyncExternalStore(session.subscribe, session.getSnapshot)
-  const suggestionsActive = suggestions.length > 1
-  const resultKeys = suggestions.length === 1 ? SINGLE_SUGGESTION_KEYS : RESULT_KEYS
+  const { items, scope, selected, selectedPart, query, completedQuery, pending } = useSyncExternalStore(
+    session.subscribe,
+    session.getSnapshot,
+  )
+  const highlightQuery = useMemo(() => effectiveQuery(completedQuery), [completedQuery])
   const [resultViewport, setResultViewport] = useState({ items, top: 0 })
   if (resultViewport.items !== items) {
     // Select the first window before committing replacement rows, not after measuring the old offset.
@@ -298,10 +278,9 @@ export function GlobalSearchPopup({
   const scrollAnchor = useRef<{ index: number; inset: number; measurement: SearchMeasurement } | undefined>(undefined)
   const revealPending = useRef(false)
   const [revealRevision, setRevealRevision] = useState(0)
-  const [acceptedSelectionRevision, setAcceptedSelectionRevision] = useState(0)
   const resultRevealKey = useMemo(
-    () => Symbol(`search-selection:${items?.length ?? 0}:${selected}:${selectedPart}:${acceptedSelectionRevision}`),
-    [items, selected, selectedPart, acceptedSelectionRevision],
+    () => Symbol(`search-selection:${items?.length ?? 0}:${selected}:${selectedPart}`),
+    [items, selected, selectedPart],
   )
   const requestReveal = useCallback(() => {
     revealPending.current = true
@@ -317,17 +296,6 @@ export function GlobalSearchPopup({
   )
   if (resultWindow.pinnedIndex !== undefined) renderedIndices.push(resultWindow.pinnedIndex)
 
-  const acceptSuggestion = (index?: number): void => {
-    let caret: number | undefined
-    flushSync(() => {
-      caret = session.acceptSuggestion(index)
-      if (caret !== undefined && !session.getSnapshot().pending) {
-        setAcceptedSelectionRevision((revision) => revision + 1)
-        requestReveal()
-      }
-    })
-    if (caret !== undefined) input.current?.setSelectionRange(caret, caret)
-  }
   const visit = (index?: number, part = selectedPart): void => {
     const id = session.takeResult(index, part)
     if (id === undefined) return
@@ -398,21 +366,8 @@ export function GlobalSearchPopup({
           input.current?.focus({ preventScroll: true })
           return
         }
-        const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-        const direction =
-          (plain && event.key === 'ArrowDown') ||
-          (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key === 'n')
-            ? 1
-            : (plain && event.key === 'ArrowUp') ||
-                (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key === 'p')
-              ? -1
-              : undefined
         if (event.key === 'Escape') close()
-        else if (suggestions.length > 0 && plain && event.key === 'Tab') acceptSuggestion()
-        else if (suggestionsActive && (direction !== undefined || (plain && event.key === 'Enter'))) {
-          if (event.key === 'Enter') acceptSuggestion()
-          else session.moveSuggestion(direction!)
-        } else if (pending && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        else if (pending && ['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
           event.preventDefault()
           event.stopImmediatePropagation()
           return
@@ -508,11 +463,11 @@ export function GlobalSearchPopup({
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
     observer?.observe(element)
     return () => observer?.disconnect()
-  }, [items, suggestions.length])
+  }, [items])
 
   useLayoutEffect(() => {
-    revealPending.current = !pending && !suggestionsActive
-  }, [items, selected, selectedPart, pending, suggestionsActive])
+    revealPending.current = !pending
+  }, [items, selected, selectedPart, pending])
 
   useLayoutEffect(() => {
     const element = panel.current
@@ -605,7 +560,7 @@ export function GlobalSearchPopup({
       if (top !== windowTop) setWindowTop(top)
       else revealPending.current = false
     }
-  }, [items, selected, selectedPart, pending, suggestionsActive, windowTop, layout, revealRevision, setWindowTop])
+  }, [items, selected, selectedPart, pending, windowTop, layout, revealRevision, setWindowTop])
 
   useEffect(() => {
     if (!open) return
@@ -652,79 +607,51 @@ export function GlobalSearchPopup({
       aria-modal="true"
       aria-label={scopeTitle === undefined ? 'Search' : scopeLabel}
     >
-      <SearchQueryInput
-        ref={input}
-        type="search"
-        className="node-search-input"
-        aria-label="Search query"
-        placeholder={
-          scopeTitle === undefined
-            ? 'Search text, #tag, @person or &event'
-            : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
-        }
-        value={query}
-        data-editor-focus-borrow=""
-        onChange={(event) => {
-          const target = event.currentTarget
-          const { value } = target
-          const start = target.selectionStart ?? value.length
-          const end = target.selectionEnd ?? value.length
-          if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent))
-            session.endComposition(value, start, end)
-          else session.edit(value, false, start, end)
-        }}
-        onSelect={(event) => {
-          const target = event.currentTarget
-          session.updateSelection(
-            target.selectionStart ?? target.value.length,
-            target.selectionEnd ?? target.value.length,
-          )
-        }}
-        onCompositionStart={() => {
-          session.beginComposition()
-        }}
-        onCompositionEnd={(event) => {
-          if (!session.isComposing()) return
-          const target = event.currentTarget
-          session.endComposition(
-            target.value,
-            target.selectionStart ?? target.value.length,
-            target.selectionEnd ?? target.value.length,
-          )
-        }}
-      />
-      {suggestionsActive && (
-        <GlobalSearchSuggestions
-          names={suggestions}
-          query={completionQuery}
-          selected={suggestionIndex}
-          accept={acceptSuggestion}
+      <div className="node-search-input-wrap">
+        <input
+          ref={input}
+          type="search"
+          className="node-search-input"
+          aria-label="Search query"
+          placeholder={
+            scopeTitle === undefined
+              ? 'Search text'
+              : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
+          }
+          value={query}
+          data-editor-focus-borrow=""
+          onChange={(event) => {
+            const { value } = event.currentTarget
+            if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent)) session.endComposition(value)
+            else session.edit(value)
+          }}
+          onCompositionStart={() => {
+            session.beginComposition()
+          }}
+          onCompositionEnd={(event) => {
+            if (!session.isComposing()) return
+            session.endComposition(event.currentTarget.value)
+          }}
         />
-      )}
-      {(!suggestionsActive || items.length > 0) && (
-        <div className="node-search-section-title node-search-results-heading">
-          <span>{heading}</span>
-          {items.length > 0 && (
-            <output
-              className="node-search-position"
-              aria-label={suggestionsActive ? 'Result count' : 'Result position'}
-              title={suggestionsActive ? `Results: ${resultTotal}` : `Result ${selected + 1} of ${resultTotal}`}
-            >
-              {!suggestionsActive && (
-                <>
-                  <span className="node-search-position-index" style={{ inlineSize: counterWidth }}>
-                    {selected + 1}
-                  </span>
-                  {' / '}
-                </>
-              )}
-              <span className="node-search-position-total" style={{ inlineSize: counterWidth }}>
-                {resultTotal}
-              </span>
-            </output>
-          )}
-        </div>
-      )}
+      </div>
+      <div className="node-search-section-title node-search-results-heading">
+        <span>{heading}</span>
+        {items.length > 0 && (
+          <output
+            className="node-search-position"
+            aria-label="Result position"
+            title={`Result ${selected + 1} of ${resultTotal}`}
+          >
+            <span className="node-search-position-index" style={{ inlineSize: counterWidth }}>
+              {selected + 1}
+            </span>
+            {' / '}
+            <span className="node-search-position-total" style={{ inlineSize: counterWidth }}>
+              {resultTotal}
+            </span>
+          </output>
+        )}
+      </div>
       <div
         ref={panel}
         role="listbox"
@@ -743,14 +670,10 @@ export function GlobalSearchPopup({
           flushSync(() => setWindowTop(event.currentTarget.scrollTop))
         }}
         data-editor-focus-borrow=""
-        aria-activedescendant={
-          suggestionsActive || items[selected] === undefined ? undefined : `recent-${selectedPart}-${selected}`
-        }
+        aria-activedescendant={items[selected] === undefined ? undefined : `recent-${selectedPart}-${selected}`}
       >
         {items.length === 0 ? (
-          suggestionsActive ? null : (
-            <div className="recent-node-empty">{emptyText}</div>
-          )
+          <div className="recent-node-empty">{emptyText}</div>
         ) : (
           <div
             style={{
@@ -763,15 +686,13 @@ export function GlobalSearchPopup({
               {renderedIndices.map((index) => {
                 const item = items[index]!
                 const startsGroup = startsSearchGroup(items, index)
-                const active = !suggestionsActive && index === selected
+                const active = index === selected
                 const headingSelected = active && selectedPart === 'heading'
                 const nodeSelected = active && selectedPart === 'node'
                 const title = item.imageExcerpt?.replacesTitle ? null : (
                   <SearchResultText
                     text={item.text}
                     query={highlightQuery}
-                    markerFragments={completedMarkerFragments}
-                    tagMatches={item.tagMatches}
                     keywordMatches={keywordScope ? undefined : store.keywordRanges(item.id, item.text)}
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
@@ -803,10 +724,8 @@ export function GlobalSearchPopup({
                         <SearchResultText
                           text={item.path}
                           query={highlightQuery}
-                          markerFragments={completedMarkerFragments}
-                          tagMatches={item.pathTagMatches}
                           struckMatches={item.pathStruckMatches}
-                          keywordMatches={keywordMatcher.findOutsideTags(item.path)}
+                          keywordMatches={keywordMatcher.find(item.path)}
                           revealKey={headingSelected && !pending ? resultRevealKey : undefined}
                           onReveal={requestReveal}
                         />
@@ -876,9 +795,7 @@ export function GlobalSearchPopup({
           </div>
         )}
       </div>
-      <div className="node-search-footer">
-        {suggestionsActive ? SUGGESTION_KEYS : pending ? <SearchPendingLabel previous={resultKeys} /> : resultKeys}
-      </div>
+      <div className="node-search-footer">{pending ? <SearchPendingLabel previous={RESULT_KEYS} /> : RESULT_KEYS}</div>
     </div>
   )
 }

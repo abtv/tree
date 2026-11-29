@@ -9,7 +9,6 @@ export const linuxFiles = [
   'vim-counters',
   'local-search',
   'agenda-search',
-  'tag-completion',
   'emoji-completion',
   'external-drop',
   'csp',

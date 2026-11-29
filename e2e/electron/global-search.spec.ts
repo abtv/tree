@@ -12,133 +12,7 @@ import {
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
-function isMarkerFullyVisible(row: Element): boolean {
-  const item = row.getBoundingClientRect()
-  const viewport = row.closest('[role=listbox]')!.getBoundingClientRect()
-  return item.top >= viewport.top - 1 && item.bottom <= viewport.bottom + 1
-}
-
 describeForEachEditingMode('Global Search @linux', (mode) => {
-  // @requirement PRODUCT.md §20.14.4
-  test('keeps distant wrapped marker suggestions reachable with bounded rows', async ({ userDataDir }, testInfo) => {
-    const last = `#z-last-${'wrap-'.repeat(15)}end`
-    const unbroken = `#y${'x'.repeat(146)}`
-    const names = [
-      ...Array.from({ length: 80 }, (_, i) => `#project_${String(i).padStart(3, '0')}`),
-      `${unbroken}a`,
-      `${unbroken}b`,
-      last,
-    ]
-    seedDocument(userDataDir, {
-      document: {
-        roots: names.map((name, index) => ({ id: `n${index}`, text: `Task ${name}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 500, height: 640 })
-    const editor = window.getByRole('textbox', { name: 'Node 1', exact: true })
-    const input = window.getByRole('searchbox')
-    const list = window.getByRole('listbox', { name: 'Tags', exact: true })
-    const selected = list.getByRole('option', { selected: true })
-    await expect(editor).toBeFocused()
-    await window.keyboard.press('Meta+;')
-    await input.fill('#')
-    await expect(selected).toHaveText(names[0]!)
-    const firstHeight = (await selected.boundingBox())!.height
-
-    expect(await list.getByRole('option').count()).toBeLessThanOrEqual(16)
-    await input.press('ArrowUp')
-    await expect(selected).toHaveText(last)
-    await expect(selected).toHaveAttribute('aria-posinset', String(names.length))
-    await expect(selected).toHaveAttribute('aria-setsize', String(names.length))
-    await expect.poll(() => selected.evaluate(isMarkerFullyVisible)).toBe(true)
-    expect((await selected.boundingBox())!.height).toBeGreaterThan(firstHeight)
-    await window.screenshot({ path: testInfo.outputPath(mode.screenshotName('global-marker-window-end.png')) })
-    await input.press('ArrowUp')
-    await expect(selected).toHaveText(`${unbroken}b`)
-    const horizontalTravel = await list.evaluate((element) => {
-      element.scrollLeft = element.scrollWidth
-      return element.scrollLeft
-    })
-    expect(horizontalTravel).toBeGreaterThan(0)
-    await window.screenshot({ path: testInfo.outputPath(mode.screenshotName('global-marker-horizontal-end.png')) })
-    await expect
-      .poll(() =>
-        selected.evaluate((row) => {
-          const tail = row.lastChild as Text
-          const range = document.createRange()
-          range.setStart(tail, tail.length - 1)
-          range.setEnd(tail, tail.length)
-          const letter = range.getBoundingClientRect()
-          const viewport = row.closest('[role=listbox]')!.getBoundingClientRect()
-          return Math.max(viewport.left - letter.left, letter.right - viewport.right)
-        }),
-      )
-      .toBeLessThanOrEqual(1)
-    await list.evaluate((element) => (element.scrollLeft = 0))
-    await input.press('ArrowDown')
-    await expect(selected).toHaveText(last)
-    await input.press('ArrowDown')
-    await expect(selected).toHaveText(names[0]!)
-
-    await list.evaluate((element) => (element.scrollTop = element.scrollHeight))
-
-    const lastRow = list.getByRole('option', { name: last, exact: true })
-    await expect(lastRow).toBeInViewport()
-    await expect(input).toBeFocused()
-    await lastRow.click()
-    await expect(input).toHaveValue(last)
-    await expect(input).toBeFocused()
-    await input.press('Escape')
-    await expect(editor).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §20.14.4
-  test('keeps the selected suggestion visible when wider names wrap on resize', async ({ userDataDir }, testInfo) => {
-    const anchors = Array.from({ length: 5 }, (_, index) => `#anchor-${index}-${'wrap-'.repeat(16)}end`)
-    const names = [...anchors, '#chosen', ...Array.from({ length: 75 }, (_, index) => `#project_${index}`)]
-    seedDocument(userDataDir, {
-      document: {
-        roots: names.map((name, index) => ({ id: `n${index}`, text: `Task ${name}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 1200, height: 640 })
-    const input = window.getByRole('searchbox')
-    const list = window.getByRole('listbox', { name: 'Tags', exact: true })
-    const selected = list.getByRole('option', { selected: true })
-    const first = list.getByRole('option', { name: anchors[0]!, exact: true })
-    await window.keyboard.press('Meta+;')
-    await input.fill('#')
-    await expect(first).toBeVisible()
-    const wide = (await list.boundingBox())!.width
-    const firstHeight = (await first.boundingBox())!.height
-    for (let index = 0; index < 5; index += 1) await input.press('ArrowDown')
-    await expect(selected).toHaveText('#chosen')
-    const selectedIsVisible = () => selected.evaluate(isMarkerFullyVisible)
-    await expect.poll(selectedIsVisible).toBe(true)
-
-    await setMainWindowBounds(app, { width: 640, height: 640 })
-    await expect.poll(async () => (await list.boundingBox())!.width).toBeLessThan(wide - 100)
-    await expect.poll(async () => (await first.boundingBox())!.height).toBeGreaterThan(firstHeight)
-
-    await expect.poll(selectedIsVisible).toBe(true)
-    await expect(input).toBeFocused()
-    await window.screenshot({ path: testInfo.outputPath(mode.screenshotName('global-marker-narrowed.png')) })
-
-    await list.evaluate((element) => (element.scrollTop = element.scrollHeight))
-    const end = list.getByRole('option', { name: '#project_9', exact: true })
-    await expect(end).toBeInViewport()
-    await setMainWindowBounds(app, { width: 1200, height: 640 })
-
-    await expect.poll(async () => (await list.boundingBox())!.width).toBeGreaterThan(wide - 1)
-    await expect(end).toBeInViewport()
-    await expect(selected).toHaveText('#chosen')
-    await expect.poll(selectedIsVisible).toBe(false)
-  })
-
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.2
   test('uses the enlarged viewport limits while keeping short result lists compact', async ({ userDataDir }) => {
@@ -192,58 +66,8 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
   })
 
   // @requirement PRODUCT.md §20.14
-  // @requirement PRODUCT.md §20.14.2
-  // @requirement PRODUCT.md §20.14.4
-  test('completes marker terms at the caret throughout a multi-term query', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'task', text: 'task @alex #work &meeting later', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'task' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const input = window.getByRole('searchbox', { name: 'Search query' })
-    const results = window.getByRole('listbox', { name: 'Search results' })
-
-    await input.fill('task @al later')
-    await expect(results.locator('.node-search-match')).toHaveText(['task', '@al', 'later'])
-    await input.press('Home')
-    for (let index = 0; index < 7; index++) await input.press('ArrowRight')
-    await expect(window.getByRole('listbox', { name: 'People' })).toHaveCount(0)
-    await input.press('Tab')
-
-    await expect(input).toHaveValue('task @alex later')
-    await expect(input).toBeFocused()
-    expect(await input.evaluate((element: HTMLInputElement) => [element.selectionStart, element.selectionEnd])).toEqual(
-      [10, 10],
-    )
-    await expect(window.getByRole('listbox', { name: 'People' })).toHaveCount(0)
-
-    await input.fill('#wo task')
-    await input.press('Home')
-    await input.press('ArrowRight')
-    await expect(results.locator('.node-search-match')).toHaveText(['task', '#wo'])
-    await expect(window.getByRole('listbox', { name: 'Tags' })).toHaveCount(0)
-    await input.press('Tab')
-
-    await expect(input).toHaveValue('#work task')
-    expect(await input.evaluate((element: HTMLInputElement) => element.selectionStart)).toBe(5)
-
-    await input.fill('task @al #wo &mee later')
-    await expect(results.locator('.node-search-match')).toHaveText(['task', '@al', '#wo', '&mee', 'later'])
-    await input.fill('task &mee')
-    await expect(window.getByRole('listbox', { name: 'Events' })).toHaveCount(0)
-    await input.press('Tab')
-
-    await expect(input).toHaveValue('task &meeting')
-    await expect(input).toBeFocused()
-    await window.screenshot({ path: `test-results/search-completion-anywhere-${mode.mode}.png` })
-  })
-
-  // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.3
-  test('combines text and marker terms through all ancestors without including unmatched siblings', async ({
-    userDataDir,
-  }) => {
+  test('combines literal terms through all ancestors without including unmatched siblings', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -344,64 +168,7 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('opens an exact tag result with one Enter and previews a unique fragment', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Origin', children: [] },
-          { id: 'b', text: 'First #p1', children: [] },
-          { id: 'c', text: 'Second #p1', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'a' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const input = popup.getByRole('searchbox')
-    const tags = popup.getByRole('listbox', { name: 'Tags' })
-    const results = popup.getByRole('listbox', { name: 'Search results' })
-
-    await input.fill('#p1')
-
-    await expect(tags).toHaveCount(0)
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await expect(results.locator('.recent-node-row').first()).toHaveAttribute('aria-selected', 'true')
-    await expect(results.locator('.recent-node-row').last()).toHaveAttribute('aria-selected', 'false')
-    await expect(popup.getByText('↑↓ Select ↵ Open Esc Close')).toBeVisible()
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
-    await expect(input).toBeFocused()
-    await window.screenshot({ path: `test-results/search-exact-tag-${mode.mode}.png` })
-    await window.keyboard.press('Enter')
-
-    await expect(popup).toHaveCount(0)
-    await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-
-    await window.keyboard.press('Meta+;')
-    await input.fill('#p1')
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await window.keyboard.press('Backspace')
-
-    await expect(input).toHaveValue('#p')
-    await expect(tags).toHaveCount(0)
-    await expect(results.locator('.node-search-match')).toHaveText(['#p', '#p'])
-    await window.keyboard.press('ArrowDown')
-    await expect(results.locator('.recent-node-row').last()).toHaveAttribute('aria-selected', 'true')
-    await window.keyboard.press('Tab')
-    await expect(tags).toHaveCount(0)
-    await expect(input).toHaveValue('#p1')
-    await expect(results).toHaveAttribute('aria-busy', 'false')
-    await expect(results.locator('.recent-node-row').first()).toHaveAttribute('aria-selected', 'true')
-    await window.keyboard.press('ArrowDown')
-    await expect(results.locator('.recent-node-row').last()).toHaveAttribute('aria-selected', 'true')
-    await window.keyboard.press('Escape')
-
-    await expect(popup).toHaveCount(0)
-    await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §20.14
-  test('searches all nodes as typed, completes existing tags and opens results from Agenda', async ({
+  test('searches all nodes as typed, matches marker-like text literally and opens results from Agenda', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -410,6 +177,7 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
           { id: 'a', text: 'Project', children: [{ id: 'child', text: 'Alpha #work #w', children: [] }] },
           { id: 'b', text: 'alpha #Work', children: [] },
           { id: 'c', text: 'Other #worker', children: [] },
+          { id: 'd', text: 'Ref x#work', children: [] },
         ],
       },
       location: { currentParentId: 'a', selectedNodeId: 'child' },
@@ -432,33 +200,33 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await input.fill('Alpha')
     await expect(results.locator('.recent-node-row')).toHaveCount(1)
     await expect(results.locator('.node-search-match')).toHaveText(['Alpha'])
-    await input.fill('#')
-    const tags = window.getByRole('listbox', { name: 'Tags' })
-    await expect(tags.getByRole('option')).toHaveText(['#Work', '#w', '#work', '#worker'])
     await input.fill('#wrk')
-    await expect(tags).toHaveCount(0)
     await expect(window.getByText('No results', { exact: true })).toBeVisible()
     await input.fill('#wor')
-    await expect(tags.getByRole('option')).toHaveText(['#Work', '#work', '#worker'])
-    await expect(tags.locator('.node-search-match')).toHaveText(['#Wor', '#wor', '#wor'])
-    await window.keyboard.press('Tab')
-    await expect(input).toHaveValue('#Work')
-    await expect(tags).toHaveCount(0)
+    await expect(results.locator('.recent-node-text')).toHaveText([
+      'Alpha #work #w',
+      'alpha #Work',
+      'Other #worker',
+      'Ref x#work',
+    ])
+    await expect(results.locator('.node-search-match')).toHaveText(['#wor', '#Wor', '#wor', '#wor'])
+    await input.fill('#Work')
     await expect(results.locator('.recent-node-text')).toHaveText(['alpha #Work'])
     await expect(results.locator('.node-search-match')).toHaveText(['#Work'])
     await input.fill('#WORK')
-    await expect(tags.getByRole('option')).toHaveText(['#Work', '#work', '#worker'])
-    await window.keyboard.press('ArrowDown')
-    await window.keyboard.press('Tab')
-    await expect(input).toHaveValue('#work')
-    await expect(tags).toHaveCount(0)
-    await expect(results.locator('.recent-node-text')).toHaveText(['Alpha #work #w', 'alpha #Work'])
+    await expect(window.getByText('No results', { exact: true })).toBeVisible()
+    await input.fill('#work')
+    await expect(results.locator('.recent-node-text')).toHaveText([
+      'Alpha #work #w',
+      'alpha #Work',
+      'Other #worker',
+      'Ref x#work',
+    ])
     await input.fill('#w')
-    await expect(tags).toHaveCount(0)
-    await expect(results.locator('.recent-node-row')).toHaveCount(1)
+    await expect(results.locator('.recent-node-row')).toHaveCount(4)
+    await expect(results.locator('.recent-node-row').first().locator('.node-search-match')).toHaveText(['#w', '#w'])
     await input.fill('#w ')
-    await expect(tags).toHaveCount(0)
-    await expect(results.locator('.recent-node-row')).toHaveCount(1)
+    await expect(results.locator('.recent-node-row')).toHaveCount(4)
     await window.keyboard.press('Escape')
 
     await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
@@ -470,14 +238,14 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await expect(input).toHaveValue('')
     await input.fill('#w')
     await expect(input).toHaveValue('#w')
-    await expect(results.locator('.recent-node-row')).toHaveCount(1)
+    await expect(results.locator('.recent-node-row')).toHaveCount(4)
     await input.fill('#new_tag')
     await expect(window.getByText('No results', { exact: true })).toBeVisible()
     await input.fill('#')
-    await expect(tags.getByRole('option')).toHaveCount(4)
+    await expect(results.locator('.recent-node-row')).toHaveCount(4)
     await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
     await window.emulateMedia({ colorScheme: 'dark' })
-    await window.screenshot({ path: `test-results/search-${mode.mode}-dark-tags.png` })
+    await window.screenshot({ path: `test-results/search-${mode.mode}-dark-literal.png` })
     await window.keyboard.press('Escape')
     await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
     await window.keyboard.press('Meta+p')
@@ -578,7 +346,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.14
     // @requirement PRODUCT.md §20.14.2
-    test(`presents separated results and aligned tags in ${appearance}`, async ({ userDataDir }) => {
+    test(`presents separated results and a selected fragment in ${appearance}`, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
           roots: [
@@ -653,28 +421,14 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(popup).toHaveCSS('width', '644px')
       await expect(window).toHaveScreenshot(`search-results-presentation-${appearance}.png`)
 
-      const resultBounds = (await results.boundingBox())!
       await input.fill('tes')
       await expect(results.locator('.recent-node-row')).toHaveCount(1)
       await expect(results.locator('.recent-node-row')).toHaveAttribute('aria-selected', 'true')
       await expect(popup).toHaveScreenshot(`search-selected-fragment-${appearance}.png`)
 
-      await input.fill('#')
-      const tags = popup.getByRole('listbox', { name: 'Tags' })
-      await expect(tags.getByRole('option')).toHaveCount(3)
-      const tagBounds = (await tags.boundingBox())!
-      expect(tagBounds.x).toBe(resultBounds.x)
-      expect(tagBounds.width).toBe(resultBounds.width)
-      await window.keyboard.press('ArrowDown')
-      await expect(tags.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
-      await expect(window).toHaveScreenshot(`search-tags-presentation-${appearance}.png`)
-
       await setMainWindowBounds(app, { width: 1904, height: 1194 })
       await expect(popup).toHaveCSS('width', '1040px')
       await window.screenshot({ path: `test-results/search-wide-${appearance}.png` })
-      await window.keyboard.press('Enter')
-      await expect(input).toHaveValue('#beta')
-      await expect(tags).toHaveCount(0)
       await expect(results.locator('.recent-node-row')).toHaveCount(1)
       await expect(input).toBeFocused()
       await window.keyboard.press('Escape')
@@ -972,45 +726,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('does not reveal a previously selected result again when only its marker highlight changes @linux', async ({
-    userDataDir,
-  }, info) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 160 }, (_, index) => ({
-          id: `marker-${index}`,
-          text: `Team @alex result ${index}`,
-          children: [],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'marker-0' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const input = window.getByRole('searchbox')
-    const list = window.getByRole('listbox', { name: 'Search results' })
-    const highlight = list.getByRole('option', { selected: true }).locator('.node-search-match')
-    await input.fill('@al')
-    await expect(highlight).toHaveText('@al')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 160')
-    await list.evaluate((element) => (element.scrollTop = 1000))
-    await expect(list.locator('[data-result-id="marker-45"]')).toBeInViewport()
-    const before = await list.evaluate((element) => element.scrollTop)
-
-    await input.press('e')
-
-    await expect(input).toHaveValue('@ale')
-    await expect(highlight).toHaveText('@ale')
-    await window.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    )
-    await window.screenshot({ path: info.outputPath('marker-reuse.png') })
-    expect(await list.evaluate((element) => element.scrollTop)).toBe(before)
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 160')
-    await expect(input).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §20.14
   test('keeps selection visible in every animation frame during repeated arrow scrolling @linux', async ({
     userDataDir,
   }) => {
@@ -1293,7 +1008,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('keeps the popup and input stationary while refining queries and avoids contradictory tag feedback @linux', async ({
+  test('keeps the popup and input stationary while refining queries and avoids contradictory feedback @linux', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -1335,18 +1050,16 @@ test.describe('Search popup geometry (mode-independent)', () => {
         .toEqual({ x: initialPopup.x, y: initialPopup.y, width: initialPopup.width })
       expect.soft(await input.boundingBox(), query).toEqual(initialInput)
       if (query === '#p') {
-        await expect(popup.getByLabel('Result position')).toHaveCount(0)
-        await expect(popup.getByRole('listbox', { name: 'Tags' })).toBeVisible()
+        await expect(popup.getByLabel('Result position')).toHaveText('1 / 12')
         await expect.soft(popup.getByText('No results', { exact: true })).toHaveCount(0)
-        await window.screenshot({ path: 'test-results/search-stable-tags-light.png' })
+        await window.screenshot({ path: 'test-results/search-stable-literal-light.png' })
       }
       if (query === '#p1') {
-        await expect(popup.getByText('Tags', { exact: true })).toHaveCount(0)
         await expect(popup.getByText('Results', { exact: true })).toBeVisible()
         await expect(popup.locator('[aria-selected="true"]')).toHaveCount(1)
         await expect(popup.getByText('↑↓ Select ↵ Open Esc Close')).toBeVisible()
         await expect(input).toHaveValue('#p1')
-        await expect(popup.getByLabel('Result position')).toHaveText('1 / 1')
+        await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
       }
     }
     await input.fill('Alpha')

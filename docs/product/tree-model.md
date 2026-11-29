@@ -217,7 +217,7 @@ The state belongs to the node and travels with it:
 * Copying and pasting text through the system clipboard does not transfer the node's struck-through state.
 * Saving and reopening the application keeps every node's state, including the parent states that earlier versions derived from their children. A document saved before struck-through nodes existed opens with every node normal.
 
-Struck-through nodes are always shown: Tree, Agenda, local Find, and global Search, including marked and starred results and marker suggestions, list them like any other node. The Agenda `Overdue` group still lists only nodes that are not struck through (§23.3).
+Struck-through nodes are always shown: Tree, Agenda, local Find, and global Search, including marked and starred results, list them like any other node. The Agenda `Overdue` group still lists only nodes that are not struck through (§23.3).
 
 ---
 

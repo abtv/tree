@@ -101,15 +101,14 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
-  it('excludes hyperlink text and tag, person and event names', () => {
+  it('excludes hyperlink text but recognizes a keyword after #, @ or &', () => {
     const matcher = new KeywordMatcher(['alex', 'review'])
     const linked: TreeNode = {
       ...node('n', 'alex #alex @alex &review review'),
       links: [{ start: 0, end: 4, url: 'https://example.com' }],
     }
 
-    expect(texts(linked.text, matcher.nodeKeywords(linked))).toEqual(['review'])
-    expect(texts('#alex alex', matcher.findOutsideTags('#alex alex'))).toEqual(['alex'])
+    expect(texts(linked.text, matcher.nodeKeywords(linked))).toEqual(['alex', 'alex', 'review', 'review'])
   })
 
   // @requirement PRODUCT.md §20.16.2

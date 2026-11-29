@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
 import { runNodeSearch, searchNodes } from './node-search'
-import { TagCatalog } from '../domain/tag-catalog'
 import type { Document } from '../domain/document'
 
 const document: Document = {
@@ -26,33 +25,6 @@ it.each(['', ' \t\n'])('finishes an empty query %j without traversing the docume
 
   expect(step.value).toEqual([])
   expect(roots).not.toHaveBeenCalled()
-})
-
-// @requirement PRODUCT.md §20.13
-// @requirement PRODUCT.md §20.14
-it.each(['@', '&'] as const)('searches only complete %s names and maps real matches in paths and text', (prefix) => {
-  const text = `${prefix}Anna ${prefix}Annabelle #Anna ${prefix}Anna`
-  const work = searchNodes(
-    {
-      roots: [
-        {
-          id: 'parent',
-          text: `Team ${prefix}Anna`,
-          children: [
-            { id: 'match', text, links: [{ start: 0, end: 5, url: 'https://example.com' }], children: [] },
-            { id: 'other', text: '#Anna @anna &anna email@Anna embedded&Anna', children: [] },
-          ],
-        },
-      ],
-    },
-    `${prefix}Anna`,
-  )
-  let next = work.next()
-  while (!next.done) next = work.next()
-
-  expect(next.value.map(({ id }) => id)).toEqual(['parent', 'match'])
-  expect(next.value[1]?.tagMatches?.map(({ start, end }) => text.slice(start, end))).toEqual([`${prefix}Anna`])
-  expect(next.value[1]?.pathTagMatches).toEqual([{ start: 5, end: 10 }])
 })
 
 it('restores ancestor paths after leaving nested branches and separates breadcrumb levels', () => {
@@ -230,7 +202,7 @@ it('shows bounded evidence for image terms, including additional matches and anc
 
 // @requirement PRODUCT.md §20.14.2
 // @requirement PRODUCT.md §20.14.3
-it('keeps OCR evidence on its ancestor path and never highlights a marker inside an image', () => {
+it('keeps OCR evidence on its ancestor path and highlights every literal term inside an image', () => {
   const source: Document = {
     roots: [
       {
@@ -266,12 +238,16 @@ it('keeps OCR evidence on its ancestor path and never highlights a marker inside
     text: 'tree @Project outer plan',
     matches: [
       { start: 0, end: 4 },
+      { start: 5, end: 13 },
       { start: 20, end: 24 },
     ],
   })
   expect(matches.find(({ id }) => id === 'own')?.imageExcerpt).toEqual({
     text: 'plan @Project own',
-    matches: [{ start: 0, end: 4 }],
+    matches: [
+      { start: 0, end: 4 },
+      { start: 5, end: 13 },
+    ],
   })
   expect(matches.find(({ id }) => id === 'visible')?.imageExcerpt).toBeUndefined()
 })
@@ -410,23 +386,15 @@ it('searches the complete tree once per node using literal smart case and parent
   expect(results('alpha')[1]).toMatchObject({ path: 'Alpha #work #w' })
 })
 
-it('matches complete smart-case tags, excluding links and prefixes', () => {
-  expect(results('#work').map(({ id }) => id)).toEqual(['a', 'b'])
+// @requirement PRODUCT.md §20.14.3
+it('matches # terms as literal smart-case text, including prefixes and link text', () => {
+  expect(results('#work').map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
   expect(results('#Work').map(({ id }) => id)).toEqual(['b'])
-  expect(results('#w').map(({ id }) => id)).toEqual(['a'])
+  expect(results('#w').map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
   expect(results('#new_tag')).toEqual([])
-  const tags = new TagCatalog()
-  tags.update(document)
-
-  expect(tags.searchSuggestions('#')).toEqual(['Work', 'w', 'work', 'worker'])
-  expect(tags.searchSuggestions('#wrk')).toEqual([])
-  expect(tags.suggest('', '#wrk', 4)?.suggestions).toEqual(['Work', 'work', 'worker'])
-  expect(tags.has('new_tag')).toBe(false)
-  expect(tags.searchSuggestions('text #w')).toEqual([])
-  expect(tags.searchSuggestions('#work #w')).toEqual([])
 })
 
-it('keeps complete multiline text and projects only real tag matches through normalized ancestor paths', () => {
+it('keeps complete multiline text and normalizes ancestor paths', () => {
   const parent = '  Project\n  #tag  #tag'
   const text = `${'long '.repeat(50)}\n#tag #tag #tagged`
   const work = searchNodes(
@@ -455,39 +423,6 @@ it('keeps complete multiline text and projects only real tag matches through nor
 
   expect(child.text).toBe(text)
   expect(child.path).toBe('Project #tag #tag')
-  expect(child.tagMatches?.map((match) => child.text.slice(match.start, match.end))).toEqual(['#tag'])
-  expect(child.tagMatches?.[0]?.start).toBe(text.lastIndexOf('#tag #tagged'))
-  expect(child.pathTagMatches).toEqual([{ start: 8, end: 12 }])
-})
-
-it('maps multiple ancestor levels and includes a whole tag ending exactly at the label cutoff', () => {
-  const work = searchNodes(
-    {
-      roots: [
-        {
-          id: 'root',
-          text: '  #other   #tag   ',
-          children: [
-            {
-              id: 'parent',
-              text: `${'a'.repeat(155)} #tag #tag`,
-              children: [{ id: 'leaf', text: '#tag', children: [] }],
-            },
-          ],
-        },
-      ],
-    },
-    '#tag',
-  )
-  let next = work.next()
-  while (!next.done) next = work.next()
-  const leaf = next.value.find((item) => item.id === 'leaf')!
-
-  expect(leaf.path).toBe(`#other #tag › ${'a'.repeat(155)} #tag`)
-  expect(leaf.pathTagMatches).toEqual([
-    { start: 7, end: 11 },
-    { start: 170, end: 174 },
-  ])
 })
 
 it('yields on long unmatched text and cancellation prevents stale publication', () => {

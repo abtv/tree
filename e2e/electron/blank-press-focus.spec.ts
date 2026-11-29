@@ -60,7 +60,7 @@ test('keeps editor focus and the Visual selection when blank areas are pressed',
 for (const kind of ['plain', 'rich'] as const) {
   // @requirement PRODUCT.md §20
   test(`keeps the ${kind} editor's selection and caret through secondary blank presses`, async ({ userDataDir }) => {
-    const text = kind === 'rich' ? 'alpha #tag' : 'alpha'
+    const text = kind === 'rich' ? 'alpha 2026-10-08' : 'alpha'
     seedDocument(userDataDir, {
       document: {
         roots: [

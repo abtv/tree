@@ -479,75 +479,51 @@ it('cancels obsolete searches, restores the initial list on clear and starts emp
   expect(screen.getByRole('searchbox')).toHaveFocus()
 })
 
-it.each(['#', '#work'])('closes Search on the first Escape with %s tag suggestions and restores selection', (query) => {
-  const { store, input: editor, beforeVisit } = setup()
-  const cancel = vi.fn()
-  vi.mocked(store.searchNodeSuggestions).mockReturnValue(['work', 'worker'])
-  vi.mocked(store.searchNodes).mockReturnValue(cancel)
-  const input = screen.getByRole('searchbox')
-  fireEvent.change(input, { target: { value: query } })
-  expect(screen.getByRole('listbox', { name: 'Tags' })).toBeInTheDocument()
+it.each(['#', '#work'])(
+  'closes Search on the first Escape for the literal query %s and restores selection',
+  (query) => {
+    const { store, input: editor, beforeVisit } = setup()
+    const cancel = vi.fn()
+    vi.mocked(store.searchNodes).mockReturnValue(cancel)
+    const input = screen.getByRole('searchbox')
+    fireEvent.change(input, { target: { value: query } })
 
-  fireEvent.keyDown(input, { key: 'Escape' })
+    expect(store.searchNodes).toHaveBeenLastCalledWith(query, expect.any(Function))
 
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(editor).toHaveFocus()
-  expect([editor.selectionStart, editor.selectionEnd, editor.selectionDirection]).toEqual([2, 7, 'backward'])
-  expect(cancel).toHaveBeenCalledOnce()
-  expect(store.openSearchResult).not.toHaveBeenCalled()
-  expect(beforeVisit).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Escape' })
 
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
-
-  expect(screen.getByRole('searchbox')).toHaveValue('')
-  expect(screen.queryByRole('listbox', { name: 'Tags' })).toBeNull()
-})
-
-it.each(['Enter', 'Tab', 'pointer'])(
-  'completes the term under the caret via %s without discarding the suffix',
-  (key) => {
-    const { store } = setup()
-    vi.mocked(store.searchNodeSuggestions).mockReturnValue(['alex', 'alexander'])
-    const input = screen.getByRole<HTMLInputElement>('searchbox')
-    fireEvent.change(input, { target: { value: 'task @al later' } })
-    input.setSelectionRange(7, 7)
-
-    fireEvent.select(input)
-
-    const people = screen.getByRole('listbox', { name: 'People' })
-    expect(people).toHaveTextContent('@alex')
-    if (key === 'pointer') fireEvent.click(screen.getByRole('option', { name: '@alex' }))
-    else fireEvent.keyDown(input, { key })
-
-    expect(input).toHaveValue('task @alex later')
-    expect(input).toHaveFocus()
-    expect([input.selectionStart, input.selectionEnd]).toEqual([10, 10])
-    expect(screen.queryByRole('listbox', { name: 'People' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(editor).toHaveFocus()
+    expect([editor.selectionStart, editor.selectionEnd, editor.selectionDirection]).toEqual([2, 7, 'backward'])
+    expect(cancel).toHaveBeenCalledOnce()
     expect(store.openSearchResult).not.toHaveBeenCalled()
+    expect(beforeVisit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(editor, { key: ';', metaKey: true })
+
+    expect(screen.getByRole('searchbox')).toHaveValue('')
   },
 )
 
-it('accepts tag suggestions with ordinary completion keys and respects IME', () => {
+it('keeps Search open and the query unchanged while an input method owns Tab, Escape and Enter', () => {
   const { store } = setup()
-  vi.mocked(store.searchNodeSuggestions).mockReturnValue(['work', 'worker'])
   const input = screen.getByRole('searchbox')
-  fireEvent.change(input, { target: { value: '#w' } })
-  fireEvent.keyDown(input, { key: 'n', ctrlKey: true })
-  fireEvent.keyDown(input, { key: 'Enter' })
-  expect(input).toHaveValue('#worker')
-  expect(store.openSearchResult).not.toHaveBeenCalled()
-  expect(screen.queryByRole('listbox', { name: 'Tags' })).toBeNull()
-  fireEvent.change(input, { target: { value: '#work' } })
+  fireEvent.change(input, { target: { value: 'work' } })
   fireEvent.compositionStart(input)
-  fireEvent.change(input, { target: { value: '#作' } })
+  fireEvent.change(input, { target: { value: '作' } })
+
   expect(fireEvent.keyDown(input, { key: 'Tab', isComposing: true })).toBe(false)
   fireEvent.keyDown(input, { key: 'Escape', isComposing: false })
   fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+
   expect(input).toHaveFocus()
-  expect(screen.queryByRole('listbox', { name: 'Tags' })).toBeNull()
-  expect(input).toHaveValue('#作')
+  expect(input).toHaveValue('作')
+  expect(store.openSearchResult).not.toHaveBeenCalled()
+
   fireEvent.compositionEnd(input)
-  expect(screen.getByRole('listbox', { name: 'Tags' })).toBeInTheDocument()
+  fireEvent.keyDown(input, { key: 'Escape' })
+
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('resumes Search shortcuts after the native clear input ends composition without compositionend', () => {

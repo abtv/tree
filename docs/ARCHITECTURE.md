@@ -41,7 +41,7 @@ Each section number is listed once, with the file that holds its heading.
 | 8.3, 8.3.1, 8.3.2, 8.3.3, 8.3.4, 21.1, 21.1.1, 21.1.2, 21.1.3, 21.1.4, 21.1.5, 21.1.6, 21.1.7 | [vim.md](architecture/vim.md) |
 | 7.2, 7.2.1, 7.2.2, 7.2.3, 8.6, 8.6.1, 8.6.2, 13.4 | [command-panel.md](architecture/command-panel.md) |
 | 4.2, 4.2.1, 4.2.2, 4.2.3, 4.2.4, 4.2.5, 13.3, 13.3.1, 13.3.2, 13.3.3, 13.3.4, 21.2 | [search.md](architecture/search.md) |
-| 8.8, 8.8.1, 8.8.2, 8.8.3, 8.8.4, 13.1 | [completion-and-tags.md](architecture/completion-and-tags.md) |
+| 8.8, 8.8.1, 8.8.2, 8.8.3, 13.1 | [completion.md](architecture/completion.md) |
 | 4.1, 7.3, 7.3.1, 7.3.2, 7.3.3, 8.1, 8.1.1, 8.1.2, 8.1.3, 8.1.4, 8.1.5, 8.1.6, 8.1.7 | [agenda.md](architecture/agenda.md) |
 | 13, 13.5, 13.5.1, 13.5.2, 13.5.3, 13.5.4, 13.5.5, 13.5.6, 13.9, 13.9.1, 13.9.2, 13.9.3, 13.10, 13.10.1, 13.10.2, 13.11 | [persistence.md](architecture/persistence.md) |
 | 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4, 13.8.5 | [save-scheduling.md](architecture/save-scheduling.md) |
@@ -52,4 +52,8 @@ Each section number is listed once, with the file that holds its heading.
 
 ## Retired Numbers
 
-A number whose content leaves the architecture is listed here with the document that now owns the content, or with the record of its removal. No number has been retired.
+A number whose content leaves the architecture is listed here with the document that now owns the content, or with the record of its removal.
+
+| Number | Now owned by |
+| --- | --- |
+| 8.8.4 | Removed. The tag, people and event catalogs left with their product feature (`PRODUCT.md` Retired Numbers, §20.13). |

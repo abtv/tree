@@ -11,44 +11,15 @@ const node = (text: string, links?: { start: number; end: number; url: string }[
   ...(links === undefined ? {} : { links }),
 })
 
-// @requirement PRODUCT.md §20.13
-it('highlights people and events together in Tree and Agenda without changing literal text or links', () => {
-  const value = node('#topic @Anna_Smith &weekly-review @link', [{ start: 33, end: 38, url: 'https://example.com' }])
+// @requirement PRODUCT.md §20.11
+it('leaves #, @ and & text undecorated and still colors a date that follows #', () => {
   const day = dayNumberOf({ year: 2026, month: 10, day: 8 })
-  const decorations = treeDecorations(value, day)!
-  const element = document.createElement('div')
-  element.innerHTML = richTextHtml(value, decorations)
 
-  expect(agendaDecorations(value, day, day)).toEqual(decorations)
-  expect([...element.querySelectorAll('.tag-text')].map((span) => span.textContent)).toEqual([
-    '#topic',
-    '@Anna_Smith',
-    '&weekly-review',
+  expect(treeDecorations(node('#topic @Anna_Smith &weekly-review'), day)).toBeUndefined()
+  expect(agendaDecorations(node('#topic @Anna_Smith &weekly-review'), day, day)).toEqual([])
+  expect(treeDecorations(node('#Work #2026-10-08'), day)).toEqual([
+    { start: 7, end: 17, className: 'agenda-date-active date-today' },
   ])
-  expect(element.textContent).toBe(value.text)
-  expect(element.querySelector('a .tag-text')).toBeNull()
-  expect(element.querySelector('.person-text')?.textContent).toBe('@Anna_Smith')
-  expect(element.querySelector('.event-text')?.textContent).toBe('&weekly-review')
-})
-
-// @requirement PRODUCT.md §20.13
-it('decorates literal tags alongside dates and search without decorating hyperlinks', () => {
-  const value = node('#Work #2026-10-08 #link', [{ start: 18, end: 23, url: 'https://example.com' }])
-  const day = dayNumberOf({ year: 2026, month: 10, day: 8 })
-  const decorations = treeDecorations(value, day)!
-
-  expect(decorations.filter((decoration) => decoration.className === 'tag-text')).toEqual([
-    { start: 0, end: 5, className: 'tag-text' },
-    { start: 6, end: 17, className: 'tag-text' },
-  ])
-  expect(agendaDecorations(value, day, day)).toEqual(decorations)
-  const element = document.createElement('div')
-  element.innerHTML = richTextHtml(value, [...decorations, { start: 1, end: 5, className: 'search-match' }])
-
-  expect(element.textContent).toBe(value.text)
-  expect(element.querySelector('.search-match.tag-text')?.textContent).toBe('Work')
-  expect(element.querySelector('.tag-text.date-today')?.textContent).toBe('2026-10-08')
-  expect(element.querySelector('a .tag-text')).toBeNull()
 })
 
 // @requirement PRODUCT.md §20.10

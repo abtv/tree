@@ -2,9 +2,7 @@ import { calendarDateOf, formatCanonicalDate, weekdayOf, type DayNumber } from '
 import type { DateTextRange } from '../domain/date-recognition'
 import { suggestEmoji, type EmojiSuggestion } from '../domain/emoji-completion'
 import { suggestDates } from '../domain/natural-date'
-import type { TagMatch } from '../domain/tag-catalog'
 import type { KeywordCompletion } from '../domain/keywords'
-import { findTags, TAG_PREFIXES, tagGroupLabel, tagPrefix } from '../domain/tags'
 
 export interface CompletionSuggestion {
   readonly id: string
@@ -26,32 +24,14 @@ export interface CompletionMatch extends DateTextRange {
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** Adapts domain recognizers to popup data. Explicit tag/emoji fragments take precedence over dates. */
+/** Adapts domain recognizers to popup data. An explicit emoji fragment takes precedence over dates. */
 export function recognizeCompletion(
   text: string,
   caret: number,
   today: DayNumber,
-  tags?: TagMatch,
   initialEmoji?: readonly EmojiSuggestion[],
-  keywords?: KeywordCompletion,
+  keywordMatch?: KeywordCompletion,
 ): CompletionMatch | undefined {
-  if (tags !== undefined) {
-    const prefix = tagPrefix(text.slice(tags.start))!
-    const kind = prefix === '#' ? 'tag' : prefix === '@' ? 'person' : 'event'
-    return {
-      start: tags.start,
-      end: tags.end,
-      listLabel: prefix === '#' ? 'Tag suggestions' : `${tagGroupLabel(prefix)} suggestions`,
-      retainsSelection: false,
-      preferredSuggestionId: `${kind}:${tags.suggestions[0]!}`,
-      suggestions: tags.suggestions.map((name) => ({
-        id: `${kind}:${name}`,
-        replacement: `${prefix}${name}`,
-        label: `${prefix}${name}`,
-        description: '',
-      })),
-    }
-  }
   const emoji = suggestEmoji(text, caret, initialEmoji)
   if (emoji !== undefined)
     return {
@@ -67,14 +47,6 @@ export function recognizeCompletion(
         description: `:${shortcode}:`,
       })),
     }
-  // Keywords never complete inside a tag, person or event name.
-  const keywordMatch =
-    keywords !== undefined &&
-    !TAG_PREFIXES.some((prefix) =>
-      findTags(text, [], prefix).some((tag) => tag.start < keywords.end && tag.end > keywords.start),
-    )
-      ? keywords
-      : undefined
   // A keyword-only list starts where the keyword fragment starts, so its suggestions need no own start.
   const keywordSuggestions: CompletionSuggestion[] =
     keywordMatch?.suggestions.map((keyword) => ({
@@ -96,13 +68,6 @@ export function recognizeCompletion(
         }
   const dates = suggestDates(text, caret, today)
   if (dates === undefined) return keywordList()
-  // A new literal tag such as #today must not fall through to date acceptance.
-  if (
-    TAG_PREFIXES.some((prefix) =>
-      findTags(text, [], prefix).some((tag) => tag.start < dates.end && tag.end > dates.start),
-    )
-  )
-    return keywordList()
   // Dates come first; keywords that the same text begins follow in one list. A suggestion carries its
   // own start only when it differs from the popup's.
   const start = Math.min(dates.start, keywordMatch?.start ?? dates.start)

@@ -88,13 +88,11 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     createFromKeywordHeading: vi.fn(() => false),
     getKeywordViewNodes: vi.fn(() => []),
     searchOrigin: vi.fn((offset: number) => ({ nodeId: 'a', offset })),
-    searchNodeSuggestions: vi.fn(() => []),
     searchNodes: vi.fn((_query, publish) => {
       publish([])
       return () => undefined
     }),
     openSearchResult: vi.fn(),
-    suggestTags: vi.fn(() => undefined),
     search: new EditorSearch(() => false, new AgendaRowsCache()),
     hideSearch: vi.fn(),
     hideSearchAtPointer: vi.fn(),

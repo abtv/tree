@@ -59,50 +59,23 @@ it('returns both a matching ancestor and descendant without leaking across sibli
   expect(ids(document, 'alpha beta')).toEqual(['root', 'child'])
 })
 
-it.each(['#', '@', '&'])('requires complete recognized %s markers and excludes links', (prefix) => {
+// @requirement PRODUCT.md §20.14.3
+it.each(['#', '@', '&'])('matches a %s term as literal text, like any other term', (prefix) => {
   const document = {
     roots: [
       node('exact', `${prefix}Alex opensearch`),
-      node('prefix', `${prefix}Alexander opensearch`),
+      node('longer', `${prefix}Alexander opensearch`),
       node('embedded', `email${prefix}Alex opensearch`),
-      { ...node('linked', `${prefix}Alex opensearch`), links: [{ start: 0, end: 5, url: 'https://example.com' }] },
+      node('bare', 'Alex opensearch'),
     ],
   }
 
-  expect(ids(document, `${prefix}alex opensearch`)).toEqual(['exact'])
-  expect(ids(document, `${prefix}Alex opensearch`)).toEqual(['exact'])
+  expect(ids(document, `${prefix}alex opensearch`)).toEqual(['exact', 'longer', 'embedded'])
   expect(ids(document, `${prefix}ALEX opensearch`)).toEqual([])
-  expect(ids(document, `${prefix} opensearch`)).toEqual([])
 })
 
 it('inherits from complete ancestor text beyond the displayed path cutoff', () => {
   const document = { roots: [node('root', `${'x'.repeat(200)} alpha`, [node('leaf', 'beta')])] }
 
   expect(ids(document, 'alpha beta')).toEqual(['leaf'])
-})
-
-// @requirement PRODUCT.md §20.14.2
-it('projects all marker highlights through normalized paths and preserves link and name boundaries', () => {
-  const document = {
-    roots: [
-      node('root', '  @Alex\n #K8s ' + 'x'.repeat(160) + ' &Meeting', [
-        {
-          ...node('leaf', '@Alex @Alexander #K8s &Meeting image @Alex'),
-          links: [{ start: 35, end: 40, url: 'https://example.com' }],
-        },
-      ]),
-    ],
-  }
-  const work = searchNodes(document, 'image &meeting #k8s @alex @Alex')
-  let step = work.next()
-  while (!step.done) step = work.next()
-
-  expect(step.value).toHaveLength(1)
-  const result = step.value[0]!
-  expect(result.tagMatches?.map(({ start, end }) => result.text.slice(start, end))).toEqual([
-    '@Alex',
-    '#K8s',
-    '&Meeting',
-  ])
-  expect(result.pathTagMatches?.map(({ start, end }) => result.path!.slice(start, end))).toEqual(['@Alex', '#K8s'])
 })

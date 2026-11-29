@@ -62,9 +62,6 @@
   --color-date-past: #a5222f;
   --color-date-today: #ac5402;
   --color-date-future: #396847;
-  --color-tag: #5b496c;
-  --color-person: #287980;
-  --color-event: #ac5402;
   --color-node-search-match: #287980;
   --color-node-search-match-background: #c6d9d9;
   --color-disclosure-background: #d3d0d7;
@@ -94,9 +91,7 @@
   opacity: 1;
 }
 
-:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-results-heading,
-:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-tags-heading,
-:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-tag[data-result-divider]::after {
+:root:is([data-appearance='gray'], [data-appearance='white']) .node-search-results-heading {
   border-bottom-color: var(--color-search-divider);
 }
 

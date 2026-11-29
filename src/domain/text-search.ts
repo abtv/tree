@@ -70,20 +70,6 @@ function equal(left: number, right: number, sensitive: boolean): boolean {
   return equivalent(left, right)
 }
 
-/** Compare whole values using the same smart case as literal search. */
-export function wholeSearchMatcher(query: string): (text: string) => boolean {
-  if (uppercase.test(query)) return (text) => text === query
-  const codes = Array.from(query, (character) => character.codePointAt(0)!)
-  return (text) => {
-    let index = 0
-    for (const character of text) {
-      const code = codes[index++]
-      if (code === undefined || !equal(character.codePointAt(0)!, code, false)) return false
-    }
-    return index === codes.length
-  }
-}
-
 /** Query preparation is incremental too: pasted queries can be unusually long. */
 export function* prepareSearch(
   query: string,

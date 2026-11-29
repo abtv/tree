@@ -1,13 +1,9 @@
 import type { NodeResult } from '../application/node-result'
-import { searchScheduler, type SearchScheduler } from '../application/search-executor'
-import { nodeSearchCompletionTerm, type InferredSearchMarker } from '../domain/node-search-query'
-import { tagPrefix } from '../domain/tags'
 import { moveSuggestionIndex } from './completion-controller'
 
 interface SearchSource {
   /** The list shown for empty input: marked, then starred nodes. */
   initial(): readonly NodeResult[]
-  suggestions(query: string, uniqueOnly?: boolean): readonly string[]
   search(query: string, publish: (results: readonly NodeResult[]) => void): () => void
   /** Every document keyword as a list row whose id is `keywordResultId` of its identity. */
   keywords?(): readonly NodeResult[]
@@ -35,38 +31,15 @@ function inScope(scope: SearchScope, items: readonly NodeResult[]): readonly Nod
   return items.filter((item) => (scope === 'marked' ? item.marked : item.starred) === true)
 }
 
-type CompletionTerm = NonNullable<ReturnType<typeof nodeSearchCompletionTerm>>
-
-function replaceCompletionTerm(query: string, term: CompletionTerm, name: string): string {
-  return `${query.slice(0, term.start)}${term.text[0]}${name}${query.slice(term.end)}`
-}
-
-interface ResultPresentation {
-  readonly completedQuery: string
-  readonly highlightQuery: string
-  readonly completedMarkerFragments: readonly InferredSearchMarker[] | undefined
-}
-
-interface CaretSuggestions {
-  readonly completionQuery: string
-  readonly suggestions: readonly string[]
-}
-
-interface ResolvedQuery extends ResultPresentation {
-  readonly effectiveQuery: string
-  readonly markerNames: Map<string, string | undefined>
-}
-
-interface GlobalSearchSnapshot extends ResultPresentation {
+interface GlobalSearchSnapshot {
   readonly items: readonly NodeResult[] | undefined
   readonly scope: SearchScope
   readonly query: string
+  /** The query whose results are displayed; their matches are highlighted for it. */
+  readonly completedQuery: string
   readonly pending: boolean
   readonly selected: number
   readonly selectedPart: 'node' | 'heading'
-  readonly suggestions: readonly string[]
-  readonly completionQuery: string
-  readonly suggestionIndex: number
 }
 
 const firstResult = { selected: 0, selectedPart: 'node' } as const
@@ -76,17 +49,9 @@ const closed: GlobalSearchSnapshot = {
   scope: 'all',
   query: '',
   completedQuery: '',
-  highlightQuery: '',
-  completedMarkerFragments: undefined,
   pending: false,
   ...firstResult,
-  suggestions: [],
-  completionQuery: '',
-  suggestionIndex: 0,
 }
-
-// One uncached term can scan a complete catalog. Yield between small groups of lookups.
-const markerLookupsPerSlice = 4
 
 export function startsSearchGroup(items: readonly NodeResult[], index: number): boolean {
   const item = items[index]!
@@ -98,22 +63,19 @@ export function hasGroupHeading(items: readonly NodeResult[], index: number): bo
   return items[index]!.path !== null && startsSearchGroup(items, index)
 }
 
+/** Repeated terms and whitespace change neither results nor highlights, so they start no new work. */
+export function effectiveQuery(query: string): string {
+  return [...new Set(query.match(/\S+/gu))].join(' ')
+}
+
 /** Owns one global Search session; DOM focus and result geometry remain with its adapter. */
 export class GlobalSearchSession {
   private snapshot = closed
   private composing = false
-  private completionAccepted = false
-  private selectionStart = 0
-  private selectionEnd = 0
-  private markerNames = new Map<string, string | undefined>()
-  private cancelPreparation: (() => void) | undefined
-  private request: { query: string; presentation: ResultPresentation; cancel?: () => void } | undefined
+  private request: { query: string; completedQuery: string; cancel?: () => void } | undefined
   private readonly listeners = new Set<() => void>()
 
-  public constructor(
-    private readonly source: SearchSource,
-    private readonly scheduler: SearchScheduler = searchScheduler,
-  ) {}
+  public constructor(private readonly source: SearchSource) {}
 
   public getSnapshot = (): GlobalSearchSnapshot => this.snapshot
 
@@ -124,11 +86,7 @@ export class GlobalSearchSession {
 
   public open(scope: SearchScope = 'all'): void {
     this.cancel()
-    this.markerNames.clear()
     this.composing = false
-    this.completionAccepted = false
-    this.selectionStart = 0
-    this.selectionEnd = 0
     this.set({ ...closed, scope, items: this.initialItems(scope) })
   }
 
@@ -142,93 +100,51 @@ export class GlobalSearchSession {
     const items = (this.source.keywords?.() ?? []).filter((item) =>
       terms.every((term) => item.text.toLowerCase().includes(term)),
     )
-    this.set({ ...closed, scope: 'keywords', query, completedQuery: query, highlightQuery: query, items })
+    this.set({ ...closed, scope: 'keywords', query, completedQuery: query, items })
   }
 
   public close(): boolean {
     if (this.snapshot.items === undefined) return false
     this.cancel()
-    this.markerNames.clear()
     this.composing = false
     this.set(closed)
     return true
   }
 
-  public edit(query: string, completedTag = false, selectionStart = query.length, selectionEnd = selectionStart): void {
+  public edit(query: string): void {
     if (this.snapshot.items === undefined) return
-    this.completionAccepted = completedTag
-    this.selectionStart = selectionStart
-    this.selectionEnd = selectionEnd
     if (this.snapshot.scope === 'keywords') {
       this.filterKeywords(query)
       return
     }
     if (query === '') {
       this.cancel()
-      this.markerNames.clear()
       const { scope } = this.snapshot
       this.set({ ...closed, scope, items: this.initialItems(scope) })
       return
     }
 
-    this.updateQuery(query, 'edit')
+    this.search(query, 'edit')
   }
 
   public refresh(): void {
     const { items, query } = this.snapshot
     if (items === undefined) return
     if (query === '' || this.snapshot.scope === 'keywords') this.edit(query)
-    else this.updateQuery(query, 'refresh')
-  }
-
-  public updateSelection(start: number, end = start): void {
-    const { items, query, scope } = this.snapshot
-    if (
-      items === undefined ||
-      query === '' ||
-      scope === 'keywords' ||
-      (start === this.selectionStart && end === this.selectionEnd)
-    )
-      return
-    this.completionAccepted = false
-    this.selectionStart = start
-    this.selectionEnd = end
-    this.set({ ...this.snapshot, ...this.suggestionsAtCaret(query), suggestionIndex: 0 })
+    else this.search(query, 'refresh')
   }
 
   public beginComposition(): void {
     this.composing = true
-    this.dismissSuggestions()
   }
 
   public isComposing(): boolean {
     return this.composing
   }
 
-  public endComposition(query: string, selectionStart = query.length, selectionEnd = selectionStart): void {
+  public endComposition(query: string): void {
     this.composing = false
-    this.edit(query, false, selectionStart, selectionEnd)
-  }
-
-  public dismissSuggestions(): void {
-    this.set({ ...this.snapshot, suggestions: [] })
-  }
-
-  public moveSuggestion(direction: -1 | 1): void {
-    this.set({
-      ...this.snapshot,
-      suggestionIndex: moveSuggestionIndex(this.snapshot.suggestionIndex, direction, this.snapshot.suggestions.length),
-    })
-  }
-
-  public acceptSuggestion(index = this.snapshot.suggestionIndex): number | undefined {
-    const tag = this.snapshot.suggestions[index]
-    const completion = nodeSearchCompletionTerm(this.snapshot.query, this.selectionStart)
-    if (tag !== undefined && completion !== undefined) {
-      const caret = completion.start + 1 + tag.length
-      this.edit(replaceCompletionTerm(this.snapshot.query, completion, tag), true, caret)
-      return caret
-    }
+    this.edit(query)
   }
 
   public moveResult(direction: -1 | 1): void {
@@ -260,144 +176,36 @@ export class GlobalSearchSession {
     return target
   }
 
-  private suggestionsAtCaret(query: string): CaretSuggestions {
-    const completion =
-      this.selectionStart === this.selectionEnd ? nodeSearchCompletionTerm(query, this.selectionStart) : undefined
-    const suggestions =
-      this.completionAccepted || this.composing || completion === undefined
-        ? []
-        : this.source.suggestions(completion.text)
-    return { completionQuery: completion?.text ?? '', suggestions }
-  }
-
-  private *resolveMarkers(query: string, caret: CaretSuggestions): Generator<undefined, ResolvedQuery> {
-    const nextNames = new Map<string, string | undefined>()
-    const inferred: InferredSearchMarker[] = []
-    const terms = new Set<string>()
-    const highlightTerms = new Set<string>()
-    const composing = this.composing
-    const completionAccepted = this.completionAccepted
-    const previousNames = this.markerNames
-    let lookups = 0
-    for (const [term] of query.matchAll(/\S+/gu)) {
-      highlightTerms.add(term)
-      const prefix = tagPrefix(term)
-      if (prefix === undefined || composing) {
-        terms.add(term)
-        continue
-      }
-      if (nextNames.has(term)) continue
-      let name = previousNames.get(term)
-      if (!previousNames.has(term)) {
-        if (lookups === markerLookupsPerSlice) {
-          lookups = 0
-          yield undefined
-        }
-        const matches =
-          !completionAccepted && caret.completionQuery === term
-            ? caret.suggestions
-            : this.source.suggestions(term, true)
-        lookups++
-        if (matches.length === 1) name = matches[0]
-      }
-      nextNames.set(term, name)
-      const resolved = name === undefined ? term : `${prefix}${name}`
-      if (name !== undefined && resolved !== term) inferred.push({ fragment: term, name })
-      terms.add(resolved)
-    }
-    return {
-      effectiveQuery: [...terms].join(' '),
-      markerNames: nextNames,
-      completedQuery: query,
-      highlightQuery: [...highlightTerms].join(' '),
-      completedMarkerFragments: inferred.length > 0 ? inferred : undefined,
-    }
-  }
-
-  private updateQuery(query: string, change: 'edit' | 'refresh'): void {
-    this.stopPreparation()
-    if (change === 'refresh') this.markerNames.clear()
-    const completion = this.suggestionsAtCaret(query)
-    const next = {
-      ...this.snapshot,
-      ...completion,
-      query,
-      suggestionIndex: 0,
-    }
-
-    const preparation = this.resolveMarkers(query, completion)
-    const first = preparation.next()
-    if (first.done) {
-      this.searchPrepared(next, first.value, change)
+  private search(query: string, change: 'edit' | 'refresh'): void {
+    const terms = effectiveQuery(query)
+    if (change !== 'refresh' && this.request?.query === terms) {
+      this.request.completedQuery = query
+      this.set({ ...this.snapshot, query, ...(!this.snapshot.pending && { completedQuery: query }) })
       return
     }
 
     this.cancel()
-    let cancelSlice: (() => void) | undefined
-    const cancel = (): void => cancelSlice?.()
-    this.cancelPreparation = cancel
-    const run = (): void => {
-      if (this.cancelPreparation !== cancel) return
-      const step = preparation.next()
-      if (!step.done) {
-        cancelSlice = this.scheduler.schedule(run)
-        return
-      }
-      this.cancelPreparation = undefined
-      this.searchPrepared(this.snapshot, step.value, change)
-    }
-    this.set({ ...next, pending: true })
-    if (this.cancelPreparation === cancel) cancelSlice = this.scheduler.schedule(run)
-  }
-
-  private searchPrepared(next: GlobalSearchSnapshot, resolved: ResolvedQuery, change: 'edit' | 'refresh'): void {
-    const { effectiveQuery, markerNames, ...presentation } = resolved
-    this.markerNames = markerNames
-    if (change !== 'refresh' && this.request?.query === effectiveQuery) {
-      const previous = this.request.presentation
-      const previousFragments = previous.completedMarkerFragments
-      const fragments = presentation.completedMarkerFragments
-      const sameFragments =
-        previousFragments?.length === fragments?.length &&
-        (fragments?.every(
-          ({ fragment, name }, index) =>
-            previousFragments?.[index]?.fragment === fragment && previousFragments[index]?.name === name,
-        ) ??
-          true)
-      this.request.presentation = sameFragments
-        ? { ...presentation, completedMarkerFragments: previousFragments }
-        : presentation
-      this.set({
-        ...next,
-        ...(!next.pending && this.request.presentation),
-        ...(!next.pending && this.completionAccepted && firstResult),
-      })
-      return
-    }
-
-    this.cancel()
-    const request: NonNullable<typeof this.request> = { query: effectiveQuery, presentation }
+    const request: NonNullable<typeof this.request> = { query: terms, completedQuery: query }
     this.request = request
-    this.set({ ...next, pending: true })
+    this.set({ ...this.snapshot, query, pending: true })
     // Snapshot subscribers can close or replace the request during either publication.
     if (this.request !== request) return
-    const cancel = this.source.search(effectiveQuery, (items) => {
+    const cancel = this.source.search(terms, (items) => {
       if (this.request !== request) return
       const scoped = inScope(this.snapshot.scope, items)
-      this.set({ ...this.snapshot, items: scoped, ...request.presentation, ...firstResult, pending: false })
+      this.set({
+        ...this.snapshot,
+        items: scoped,
+        completedQuery: request.completedQuery,
+        ...firstResult,
+        pending: false,
+      })
     })
     if (this.request === request) request.cancel = cancel
     else cancel()
   }
 
-  private stopPreparation(): void {
-    const cancel = this.cancelPreparation
-    this.cancelPreparation = undefined
-    cancel?.()
-  }
-
   private cancel(): void {
-    this.stopPreparation()
     const request = this.request
     this.request = undefined
     request?.cancel?.()

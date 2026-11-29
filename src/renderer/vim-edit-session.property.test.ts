@@ -20,11 +20,6 @@ const characterKey = fc.oneof(
 )
 const replaceKey = fc.oneof(fc.constant('Backspace'), characterKey, fc.string({ minLength: 2, maxLength: 3 }))
 
-function expectedTypedKey(baseline: string, position: number, typed: string, key: string): string {
-  const precedingWord = (baseline.slice(0, position) + typed).split(/\s/u).at(-1)!
-  return /^[#@&][\p{L}\p{Nd}_-]*$/u.test(precedingWord) && /^\p{L}$/u.test(key) ? key.toLowerCase() : key
-}
-
 it('consumes each pending session at most once without disturbing the other session', () => {
   fc.assert(
     fc.property(
@@ -185,7 +180,7 @@ it('keeps the incremental Replace working text equal to the splice its commit wo
             emitted.pop()
             if (result === undefined) throw new Error('expected Backspace to be consumed')
           } else if (key.length === 1) {
-            emitted.push(expectedTypedKey(baseline, position, emitted.join(''), key))
+            emitted.push(key)
             if (result === undefined) throw new Error('expected a character key to be consumed')
           } else {
             expect(result).toBeUndefined()
@@ -234,7 +229,7 @@ it('replaces a selected range once, overwrites its suffix, and restores the base
         const emitted: string[] = []
         for (const key of keys) {
           if (key === 'Backspace') emitted.pop()
-          else if (key.length === 1) emitted.push(expectedTypedKey(baseline, position, emitted.join(''), key))
+          else if (key.length === 1) emitted.push(key)
 
           const result = applyReplaceKey(session, key)
           if (key !== 'Backspace' && key.length !== 1) {

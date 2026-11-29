@@ -20,7 +20,7 @@ The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, an
 
 * An occurrence is the whole phrase inside one node's text, ignoring case, with any run of whitespace where the phrase has a space. It must start and end on word boundaries, so `cat` does not match inside `category`.
 * Where keywords overlap, the longest wins: with `foo` and `foo bar`, the text `foo bar` is one occurrence of `foo bar`.
-* Hyperlink text and tag, person and event names (§20.13) are never occurrences.
+* Hyperlink text is never an occurrence. A keyword preceded by `#`, `@` or `&` is recognized like any other occurrence, because those characters are not word characters.
 * Occurrences use bold weight and keep their other colors, such as dates (§20.11), in Tree, editable and read-only Agenda rows, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).
 * Recognition changes no text, caret position or selection, in standard editing and every Vim mode.
 
@@ -64,5 +64,5 @@ Selection and creation:
 Tree and Agenda editors offer keyword completion in standard editing and Vim Insert:
 
 * After two or more characters that begin a keyword, ignoring case and whitespace runs, the popup lists matching keywords in alphabetical order. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered.
-* Explicit `#`, `@`, `&` and `:` fragments (§20.12, §20.13) take precedence and keywords are not offered inside them. When date completion (§20.9) also matches, one list shows the dates first, then the keywords, labeled `Date and keyword suggestions`; otherwise the list is labeled `Keyword suggestions`.
+* An explicit `:` emoji fragment (§20.12) takes precedence and keywords are not offered inside it. When date completion (§20.9) also matches, one list shows the dates first, then the keywords, labeled `Date and keyword suggestions`; otherwise the list is labeled `Keyword suggestions`.
 * Accepting a keyword replaces its fragment with the stored spelling as one undoable edit. Keys, dismissal and composition follow §20.12.

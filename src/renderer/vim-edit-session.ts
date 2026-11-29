@@ -1,6 +1,5 @@
 import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
 import { cloneNode, type TreeNode } from '../domain/document'
-import { lowercaseTypedMarkerText } from '../domain/tags'
 import { characterBoundaries, moveCharacterOffset } from '../domain/text-characters'
 import type { VimRegister, VimTextChange } from './vim-keyboard-types'
 
@@ -42,7 +41,6 @@ export function resolveReplaceCommit(session: {
   baseline: string
   position: number
   typed: string
-  typedKeyLengths?: number[]
   selectionEnd?: number
 }): VimReplaceCommit | undefined {
   if (session.typed === '') return undefined
@@ -69,8 +67,6 @@ export interface VimReplaceSession {
   baseline: string
   position: number
   typed: string
-  /** Emitted UTF-16 lengths per key, allocated only when lowercasing expands a character. */
-  typedKeyLengths?: number[]
   /** A pointer-selected word is replaced by the first character, before overwrite continues. */
   selectionEnd?: number
   /** The count of a counted `R`: Escape repeats the typed text that many times. */
@@ -81,21 +77,13 @@ export interface VimReplaceSession {
 export function countedReplaceSession(session: VimReplaceSession): VimReplaceSession {
   const count = session.count ?? 1
   if (count <= 1 || session.typed === '') return session
-  return {
-    ...session,
-    typed: session.typed.repeat(count),
-    ...(session.typedKeyLengths === undefined
-      ? {}
-      : { typedKeyLengths: Array.from({ length: count }, () => session.typedKeyLengths!).flat() }),
-  }
+  return { ...session, typed: session.typed.repeat(count) }
 }
 
-function replaceLength(
-  session: Pick<VimReplaceSession, 'baseline' | 'position' | 'typed' | 'typedKeyLengths' | 'selectionEnd'>,
-): number {
+function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' | 'typed' | 'selectionEnd'>): number {
   if (session.typed === '') return 0
   const { baseline, position } = session
-  const keys = session.typedKeyLengths?.length ?? characterBoundaries(session.typed).length - 1
+  const keys = characterBoundaries(session.typed).length - 1
   // The first key replaces a pointer-selected word whole; every key overwrites one whole character,
   // so an emoji is replaced entirely and never split.
   // As in Vim, Replace never overwrites a line break: typing past the line's end inserts before it.
@@ -206,20 +194,9 @@ export function applyReplaceKey(
   key: string,
 ): { workingText: string; cursor: number } | undefined {
   if (session === undefined) return undefined
-  if (key === 'Backspace') session.typed = session.typed.slice(0, -(session.typedKeyLengths?.pop() ?? 1))
-  else if (key.length === 1) {
-    const previousLength = session.typed.length
-    session.typed += key
-    session.typedKeyLengths?.push(1)
-    const draft = resolveReplaceCommit(session)!
-    const normalized = lowercaseTypedMarkerText(draft.finalText, draft.rawCursor - key.length, draft.rawCursor)
-    const emittedLength = key.length + normalized.length - draft.finalText.length
-    if (emittedLength !== key.length && session.typedKeyLengths === undefined)
-      session.typedKeyLengths = [...Array<number>(previousLength).fill(1), emittedLength]
-    else if (session.typedKeyLengths !== undefined)
-      session.typedKeyLengths[session.typedKeyLengths.length - 1] = emittedLength
-    session.typed = normalized.slice(session.position, draft.rawCursor + normalized.length - draft.finalText.length)
-  } else return undefined
+  if (key === 'Backspace') session.typed = session.typed.slice(0, -1)
+  else if (key.length === 1) session.typed += key
+  else return undefined
   // Mutation triage: a larger bound only matters once it exceeds the remaining baseline, where
   // `slice` past the end is already empty, so the working text is unchanged.
   const replaced = replaceLength(session)

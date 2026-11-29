@@ -1,5 +1,5 @@
 import type { Document, TreeNode } from '../domain/document'
-import { mergeSearchMatches, prepareNodeSearch, searchNodeTerm, type NodeSearchTerm } from '../domain/node-search-query'
+import { mergeSearchMatches, prepareNodeSearch, type NodeSearchTerm } from '../domain/node-search-query'
 import {
   completionPath,
   label,
@@ -25,7 +25,7 @@ interface SearchFrame {
   readonly inheritedImages?: readonly number[]
 }
 
-type ParentPresentation = Pick<NodeResult, 'path' | 'parentId' | 'pathTagMatches' | 'pathStruckMatches'>
+type ParentPresentation = Pick<NodeResult, 'path' | 'parentId' | 'pathStruckMatches'>
 
 function* firstMatch(work: SearchWork<TextMatch>): Generator<undefined, TextMatch | undefined> {
   for (const match of work) {
@@ -56,7 +56,6 @@ function* imageExcerpt(
     ]
     for (const term of terms) {
       yield undefined
-      if (term.prefix !== undefined) continue
       const found: TextMatch[] = []
       for (const match of searchText(excerpt, term.pattern)) {
         yield undefined
@@ -77,44 +76,16 @@ function* imageExcerpt(
   }
 }
 
-function* pathTagMatches(
-  ancestors: readonly TreeNode[],
-  term: NodeSearchTerm,
-): Generator<undefined, readonly TextMatch[]> {
-  const matches: TextMatch[] = []
-  let offset = 0
-  for (const ancestor of ancestors) {
-    const text = ancestor.text.slice(0, 160)
-    for (const match of searchNodeTerm(ancestor, term)) {
-      yield undefined
-      if (match === undefined || match.end > text.length) continue
-      const start = text.slice(0, match.start).replace(/\s+/g, ' ').trimStart().length
-      matches.push({ start: offset + start, end: offset + start + match.end - match.start })
-    }
-    offset += label(ancestor).length + 3
-  }
-  return matches
-}
-
-function* parentPresentation(
-  ancestors: readonly TreeNode[],
-  terms: readonly NodeSearchTerm[],
-): Generator<undefined, ParentPresentation> {
-  let markers: TextMatch[] = []
-  for (const term of terms) {
-    markers = yield* mergeSearchMatches(markers, yield* pathTagMatches(ancestors, term))
-  }
+function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation {
   return {
     path: ancestors.length === 0 ? null : ancestors.map(label).join(' › '),
     ...completionPath(ancestors),
-    ...(terms.length === 0 ? {} : { pathTagMatches: markers }),
   }
 }
 
 export function* searchNodes(document: Document, query: string): Generator<undefined, readonly NodeResult[]> {
   const terms = yield* prepareNodeSearch(query)
   if (terms.length === 0) return []
-  const tagTerms = terms.filter((term) => term.prefix !== undefined)
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
@@ -154,17 +125,9 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     for (let index = 0; index < terms.length; index++) {
       yield undefined
       const term = terms[index]!
-      const visibleMatches =
-        term.prefix === undefined ? searchText(node.text, term.pattern) : searchNodeTerm(node, term)
-      let visible = false
-      for (const match of visibleMatches) {
-        yield undefined
-        if (match === undefined) continue
-        visible = true
-        break
-      }
+      const visible = (yield* firstMatch(searchText(node.text, term.pattern))) !== undefined
       if (!visible) {
-        if (term.prefix !== undefined || !recognizedText) continue
+        if (!recognizedText) continue
         const range = yield* firstMatch(searchText(recognizedText, term.pattern))
         if (range === undefined) continue
         const evidence = { node, text: recognizedText, range }
@@ -188,18 +151,9 @@ export function* searchNodes(document: Document, query: string): Generator<undef
           break
         }
       }
-      let tagMatches: TextMatch[] = []
-      for (const term of tagTerms) {
-        const matches: TextMatch[] = []
-        for (const match of searchNodeTerm(node, term)) {
-          yield undefined
-          if (match !== undefined) matches.push(match)
-        }
-        tagMatches = yield* mergeSearchMatches(tagMatches, matches)
-      }
-      // Consecutive hits under the same parent share the path and its highlight ranges.
+      // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
-      if (parent?.frame !== frame) parent = { frame, presentation: yield* parentPresentation(ancestors, tagTerms) }
+      if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
       const matches = node.marked
         ? node.starred
           ? markedStarredResults
@@ -214,7 +168,6 @@ export function* searchNodes(document: Document, query: string): Generator<undef
         ...parent.presentation,
         ...nodePresentation(node),
         ...(excerpt === undefined ? {} : { imageExcerpt: excerpt }),
-        ...(tagTerms.length === 0 ? {} : { tagMatches }),
       })
     }
     if (node.children.length > 0) {
