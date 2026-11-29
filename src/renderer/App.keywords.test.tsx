@@ -51,6 +51,23 @@ it('starts Leader from character Visual and marks the selection extended to whol
   expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
 })
 
+// @requirement PRODUCT.md §20.2.6
+// @requirement PRODUCT.md §20.2.32
+it.each([
+  ['t m', [' ', 't', 'm']],
+  ['e', [' ', 'e']],
+])('keeps character Visual mode after Leader %s, which does not act on the selection', async (_name, keys) => {
+  const f = await createAppHarness({ vimEnabled: true, document: document_ })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 5)
+  await f.press(input, 'v')
+  await f.press(input, 'l')
+
+  for (const key of keys) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
+
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('VISUAL')
+})
+
 // @requirement PRODUCT.md §20.16.3
 // @requirement PRODUCT.md §20.16.4
 it('lists keywords with Leader k, opens one as a parent, and returns with Ctrl+O', async () => {

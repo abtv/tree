@@ -322,7 +322,7 @@ Normal mode also supports:
 
 #### 20.2.32 Leader Commands
 
-In Vim Normal and character Visual modes, `Space` is Tree's Leader. These sequences work when focus is on a Tree node editor, an Agenda editor or row, or a keyword heading (§20.16.4):
+In Vim Normal and character Visual modes, `Space` is Tree's Leader. A Leader command started in character Visual mode follows the rule of §20.2.6 for application commands: `<Leader>tk` acts on the selection and returns to Normal mode (§20.16.1), while a command that neither replaces the selection nor reaches another node, such as a list, Search, a mark or star toggle or `<Leader>e`, keeps character Visual mode with its selection. These sequences work when focus is on a Tree node editor, an Agenda editor or row, or a keyword heading (§20.16.4):
 
 * `<Leader><Leader>` opens Global Search (§20.14).
 * `<Leader>m` opens the list of marked nodes, and `<Leader>s` opens the list of starred nodes (§20.14.6). `<Leader>k` opens the list of keywords (§20.16.3).
