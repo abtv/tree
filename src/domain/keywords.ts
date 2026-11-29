@@ -61,9 +61,18 @@ function phrasePattern(phrase: string): string {
   return phrase.split(' ').map(escapeRegExp).join('\\s+')
 }
 
+/** A Unicode search moves past a whole surrogate pair, never into its second half. */
+function isSurrogatePair(text: string, index: number): boolean {
+  const high = text.charCodeAt(index)
+  const low = text.charCodeAt(index + 1)
+  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff
+}
+
 /** Recognizes the keywords of one document in node text. */
 export class KeywordMatcher {
   private readonly pattern: RegExp | undefined
+  /** `pattern` tried at one position only, so a search can stop before the end of a long text. */
+  private readonly sticky: RegExp | undefined
   /** The identity of each alternative of `pattern`, in group order. */
   private readonly keys: readonly string[] = []
   private readonly cache = new WeakMap<TreeNode, readonly KeywordRange[]>()
@@ -81,6 +90,7 @@ export class KeywordMatcher {
       `(?<![\\p{L}\\p{N}_])(?:${ordered.map((keyword) => `(${phrasePattern(keyword)})`).join('|')})(?![\\p{L}\\p{N}_])`,
       'giu',
     )
+    this.sticky = new RegExp(this.pattern.source, 'iuy')
   }
 
   public get empty(): boolean {
@@ -94,9 +104,43 @@ export class KeywordMatcher {
       const start = match.index
       const end = start + match[0].length
       if (excluded.some((range) => range.start < end && range.end > start)) continue
-      ranges.push({ start, end, key: this.keys[match.indexOf(match[0], 1) - 1]! })
+      ranges.push({ start, end, key: this.keyOf(match) })
     }
     return ranges
+  }
+
+  /**
+   * The occurrences `find` reports in the whole text that end within its first `limit` UTF-16 units.
+   * Only positions before `limit` are tried, so a long text costs no more than its start.
+   */
+  public findInPrefix(text: string, limit: number, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
+    const sticky = this.sticky
+    if (sticky === undefined) return []
+    const ranges: KeywordRange[] = []
+    let start = 0
+    // Tries each position in order, as a global search does, with the whole text in view: a phrase or
+    // word that continues past the limit is still seen whole, as `find` sees it.
+    while (start < limit && start < text.length) {
+      sticky.lastIndex = start
+      const match = sticky.exec(text)
+      if (match === null) {
+        start += isSurrogatePair(text, start) ? 2 : 1
+        continue
+      }
+      const end = start + match[0].length
+      // Every later occurrence starts after this one, which already ends past the limit.
+      if (end > limit) break
+      if (!excluded.some((range) => range.start < end && range.end > start)) {
+        ranges.push({ start, end, key: this.keyOf(match) })
+      }
+      start = end
+    }
+    return ranges
+  }
+
+  /** The identity of the keyword alternative that matched. */
+  private keyOf(match: RegExpMatchArray): string {
+    return this.keys[match.indexOf(match[0], 1) - 1]!
   }
 
   /** Occurrences outside hyperlinks. */

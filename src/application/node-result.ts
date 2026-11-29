@@ -72,17 +72,16 @@ export function completionPath(ancestors: readonly TreeNode[]): Pick<NodeResult,
 /**
  * Keyword occurrences in a path built from these ancestors. Each ancestor contributes the occurrences
  * it shows itself, outside its hyperlinks, placed at its compact label; one the label cuts off is left out.
+ * Only the labelled start of each ancestor is searched, however long its text.
  */
 export function pathKeywords(ancestors: readonly TreeNode[], matcher: KeywordMatcher): readonly KeywordRange[] {
   const ranges: KeywordRange[] = []
   let offset = 0
   for (const ancestor of ancestors) {
-    const occurrences = matcher.nodeKeywords(ancestor)
+    const occurrences = matcher.findInPrefix(ancestor.text, LABEL_LENGTH, ancestor.links)
     if (occurrences.length > 0) {
       const offsets = labelOffsets(ancestor.text)
-      // Occurrences are sorted and disjoint, so every one after the first the label cuts off is hidden too.
       for (const { start, end, key } of occurrences) {
-        if (end >= offsets.length) break
         ranges.push({ start: offset + offsets[start]!, end: offset + offsets[end]!, key })
       }
     }

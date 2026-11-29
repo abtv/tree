@@ -53,6 +53,32 @@ it('never recognizes a phrase that continues into an adjacent word character', (
   )
 })
 
+// @requirement PRODUCT.md §20.16.2
+it('recognizes in a prefix exactly the whole-text occurrences that end within it', () => {
+  // A long whitespace run lets `a b` cross the limit by more than any fixed look-ahead, where `a` alone
+  // would end before it.
+  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a    \n   b', '\n', '-', 'é', '\u{1D400}', '😀')
+  const keywords = fc.subarray(['b', 'b a b', 'ab']).map((extra) => ['a', 'a b', ...extra])
+  fc.assert(
+    fc.property(
+      fc.array(piece, { maxLength: 40 }),
+      keywords,
+      fc.nat({ max: 50 }),
+      fc.option(fc.tuple(fc.nat({ max: 50 }), fc.nat({ max: 10 })), { nil: undefined }),
+      (pieces, phrases, limit, link) => {
+        const text = pieces.join('')
+        const matcher = new KeywordMatcher(phrases)
+        const excluded = link === undefined ? [] : [{ start: link[0], end: link[0] + link[1] + 1 }]
+
+        expect(matcher.findInPrefix(text, limit, excluded)).toEqual(
+          matcher.find(text, excluded).filter(({ end }) => end <= limit),
+        )
+      },
+    ),
+    { numRuns: propertyRuns(500) },
+  )
+})
+
 // @requirement PRODUCT.md §20.16.1
 it('normalizes idempotently and toggles a keyword back to the original document', () => {
   fc.assert(

@@ -151,6 +151,30 @@ describe('recognizing keywords', () => {
   })
 })
 
+describe('recognizing keywords in a text prefix', () => {
+  // @requirement PRODUCT.md §20.16.2
+  it.each([
+    ['a longer phrase that crosses the limit', ['foo', 'foo bar'], `${'x'.repeat(154)} foo   bar`],
+    ['a phrase that starts earlier and crosses the limit', ['a b c', 'b'], `${'x'.repeat(156)} a b c`],
+    ['a word that an astral letter after the limit continues', ['Lau'], `${'x '.repeat(78)}Lau\u{1D400}`],
+  ])('leaves out an occurrence that only the cut would create: %s', (_case, keywords, text) => {
+    const matcher = new KeywordMatcher(keywords)
+
+    expect(matcher.find(text).filter(({ end }) => end <= 160)).toEqual([])
+    expect(matcher.findInPrefix(text, 160)).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('keeps an occurrence that ends at the limit before a non-letter and skips one inside a link', () => {
+    const matcher = new KeywordMatcher(['Lau'])
+    const text = `Lau ${'x '.repeat(76)}Lau😀 Lau`
+    const link = { start: 0, end: 3, url: 'https://example.com' }
+
+    expect(texts(text, matcher.findInPrefix(text, 159))).toEqual(['Lau', 'Lau'])
+    expect(matcher.findInPrefix(text, 159, [link])).toEqual([{ start: 156, end: 159, key: 'lau' }])
+  })
+})
+
 describe('choosing a phrase to mark', () => {
   // @requirement PRODUCT.md §20.16.1
   it.each([
