@@ -2,6 +2,7 @@ import type { DayNumber } from '../domain/calendar-date'
 import type { DateTextRange } from '../domain/date-recognition'
 import type { TagMatch } from '../domain/tag-catalog'
 import type { EmojiSuggestion } from '../domain/emoji-completion'
+import type { KeywordCompletion } from '../domain/keywords'
 import { recognizeCompletion, type CompletionMatch } from './completion-sources'
 
 export function moveSuggestionIndex(selected: number, direction: -1 | 1, length: number): number {
@@ -30,8 +31,9 @@ export class CompletionController {
     excluded: readonly DateTextRange[],
     tags?: TagMatch,
     initialEmoji?: readonly EmojiSuggestion[],
+    keywords?: KeywordCompletion,
   ): void {
-    const match = recognizeCompletion(text, caret, today, tags, initialEmoji)
+    const match = recognizeCompletion(text, caret, today, tags, initialEmoji, keywords)
     if (match === undefined || excluded.some((range) => range.start < match.end && range.end > match.start)) {
       this.close()
       return

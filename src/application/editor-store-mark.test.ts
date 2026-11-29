@@ -54,7 +54,7 @@ it('toggles, undoes, redoes and restores marks through the persistence service',
   const restored = new EditorStore(services, () => 'unused')
   await restored.initialize()
 
-  expect(saved).toMatchObject({ version: 6 })
+  expect(saved).toMatchObject({ version: 7 })
   expect(restored.starTarget?.marked).toBe(true)
   expect(restored.initialSearchResults()).toEqual([
     { id: 'root', text: 'Finished replacement', path: null, marked: true },

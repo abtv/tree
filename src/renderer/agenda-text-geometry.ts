@@ -3,6 +3,7 @@ import type { TreeNode } from '../domain/document'
 import type { DayNumber } from '../domain/calendar-date'
 import { visualTextGeometry, richTextHtml } from './editor-dom'
 import { agendaDecorations } from './date-decorations'
+import type { KeywordMatcher } from '../domain/keywords'
 
 export type AgendaTextGeometry = ReturnType<typeof visualTextGeometry>
 
@@ -26,6 +27,7 @@ export function measureAgendaRow(
   focusedDay: boolean,
   node?: TreeNode,
   today?: DayNumber,
+  keywords?: KeywordMatcher,
 ): AgendaTextGeometry | undefined {
   const mounted = document.querySelector<HTMLElement>(`[data-agenda-key="${CSS.escape(row.key)}"]`)
   const element = mounted?.querySelector<HTMLElement>('.node-input,.agenda-text,.agenda-label') ?? mounted
@@ -64,7 +66,7 @@ export function measureAgendaRow(
             : 'agenda-text'
           : `agenda-label${row.kind === 'day' && !row.content ? ' agenda-label-empty' : ''}`
   if (node !== undefined && row.kind === 'node')
-    label.innerHTML = richTextHtml(node, agendaDecorations(node, row.day, today))
+    label.innerHTML = richTextHtml(node, agendaDecorations(node, row.day, today, keywords))
   else label.textContent = text
   if (row.kind === 'day' && focusedDay) wrapper.textContent = text
   else wrapper.append(label)

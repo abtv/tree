@@ -11,6 +11,7 @@ import type { AgendaRow } from '../application/agenda-rows'
 import { handleRowTextKey, rowCaretMode } from './agenda-row-text-keys'
 import { arrivalCaret, clampCaret, type RowCaret } from './agenda-row-caret'
 import { requireNode } from '../domain/document'
+import { keywordMatcherFor } from '../domain/keywords'
 import { agendaRowLabel } from './agenda-labels'
 import { agendaWeekDirection } from './agenda-week-shortcut'
 import { firstNonWhitespace } from './vim-editing'
@@ -152,6 +153,7 @@ export function createAgendaKeyDownHandler({
             focusedAgendaDay(state.agenda) !== undefined,
             candidate.kind === 'node' ? requireNode(state.document, candidate.nodeId).node : undefined,
             state.agenda!.today,
+            keywordMatcherFor(state.document),
           )
         }
         return measuredRow
@@ -342,6 +344,7 @@ export function createAgendaKeyDownHandler({
         focusedAgendaDay(state.agenda) !== undefined,
         row.kind === 'node' ? requireNode(state.document, row.nodeId).node : undefined,
         state.agenda!.today,
+        keywordMatcherFor(state.document),
       )
       if (measured === undefined) return focus
       try {

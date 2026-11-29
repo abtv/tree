@@ -1,0 +1,255 @@
+// @editing-modes: both
+import {
+  test,
+  expect,
+  launchTree,
+  seedDocument,
+  closeApp,
+  describeForEachEditingMode,
+  readPersisted,
+  setMainWindowBounds,
+  setCursor,
+} from './fixtures'
+
+const roots = [
+  { id: 'meet', text: 'Meet Alex   and Top  Bob today', children: [] },
+  { id: 'tree', text: 'Tree project', children: [{ id: 'vim', text: 'alex needs Vim', children: [] }] },
+  {
+    id: 'telegram',
+    text: 'Telegram',
+    children: [{ id: 'team', text: 'team', children: [{ id: 'reviews', text: 'ALEX reviews code', children: [] }] }],
+  },
+]
+
+test.describe('Vim editing only: keywords', () => {
+  test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §20.16
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.3
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §20.2.32
+  test('marks, lists and opens keywords, creates in the view and keeps keywords after a restart', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
+    const first = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { window } = first
+    await setMainWindowBounds(first.app, { width: 700, height: 500 })
+    const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
+
+    await setCursor(meet, 6)
+    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await expect(meet.locator('.keyword-text')).toHaveText(['Alex'])
+
+    // Character Visual over `Top  B` marks the whole words `Top  Bob`, stored with one space.
+    await setCursor(meet, 16)
+    await window.keyboard.press('v')
+    for (let step = 0; step < 5; step += 1) await window.keyboard.press('l')
+    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect(meet.locator('.keyword-text')).toHaveText(['Alex', 'Top  Bob'])
+    await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
+    const weights = await meet
+      .locator('.keyword-text')
+      .evaluateAll((spans) => spans.map((span) => getComputedStyle(span).fontWeight))
+    expect(weights).toEqual(['700', '700'])
+    await expect(window).toHaveScreenshot('keywords-tree.png')
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    const list = window.getByRole('dialog', { name: 'Keywords' })
+    await expect(list.getByRole('option')).toHaveText(['Alex', 'Top Bob'])
+    await expect(list).toHaveScreenshot('keywords-list.png')
+    await window.keyboard.press('Enter')
+
+    const location = window.locator('.location-bar')
+    await expect(location).toHaveText(/^Keyword\s*›\s*Alex$/)
+    await expect(location.locator('.location-root')).toHaveCount(0)
+    await expect(window.getByRole('heading', { name: 'Alex' })).toBeVisible()
+    await expect(window.locator('.keyword-path-label')).toHaveText(['Tree project', 'Telegram › team'])
+    const rows = window.locator('.node-list .node-row')
+    await expect(rows).toHaveCount(3)
+    expect(
+      await rows.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-node-id'))),
+    ).toEqual(['meet', 'vim', 'reviews'])
+    const path = await window.locator('.keyword-path-label').first().boundingBox()
+    const text = await window.locator('.node-row[data-node-id="vim"] .node-input').boundingBox()
+    expect(Math.abs(path!.x - text!.x)).toBeLessThanOrEqual(1)
+    expect(path!.y + path!.height).toBeLessThanOrEqual(text!.y + 1)
+    await expect(window).toHaveScreenshot('keywords-view.png')
+
+    // `o` on a row creates a sibling in its real parent, shown in the same path group.
+    await window.locator('.node-row[data-node-id="vim"] .node-input').click()
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('o')
+    await window.keyboard.type('follow up')
+    await window.keyboard.press('Escape')
+    await expect(rows).toHaveCount(4)
+    await expect(rows.nth(2).locator('.node-input')).toHaveText('follow up')
+
+    // `k` from the first row selects the heading; `o` there creates a node that mentions the keyword.
+    await window.locator('.node-row[data-node-id="meet"] .node-input').click()
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('g')
+    await window.keyboard.press('g')
+    await expect(window.getByRole('heading', { name: 'Alex' })).toBeFocused()
+    await expect(window.locator('.node-focus-marker')).toHaveCount(0)
+    expect(await window.evaluate(() => globalThis.getSelection()?.rangeCount ?? 0)).toBe(0)
+    await expect(window).toHaveScreenshot('keywords-heading-normal.png')
+    await window.keyboard.press('o')
+    await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+    await window.keyboard.type('called')
+    await window.keyboard.press('Escape')
+    await expect(rows.last().locator('.node-input')).toHaveText('Alex called')
+
+    await window.keyboard.press('Control+o')
+    await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
+    await expect(location).not.toContainText('Keyword')
+    await expect(window.locator('.node-row[data-node-id="meet"] .node-input')).toBeFocused()
+
+    // Quitting saves pending changes, including the keywords and the nodes created in the view.
+    await closeApp(first.app)
+
+    const saved = readPersisted(userDataDir) as { version: number; document: { keywords?: string[] } }
+    expect(saved.version).toBe(7)
+    expect(saved.document.keywords).toEqual(['Alex', 'Top Bob'])
+    expect(readPersisted(userDataDir).document.roots.at(-1)?.text).toBe('Alex called')
+    expect(readPersisted(userDataDir).document.roots[1]!.children.map(({ text }) => text)).toEqual([
+      'alex needs Vim',
+      'follow up',
+    ])
+
+    const second = await launchTree(userDataDir, { initialMode: 'normal' })
+    await expect(second.window.locator('.node-row[data-node-id="meet"] .keyword-text')).toHaveText(['Alex', 'Top  Bob'])
+  })
+})
+
+test.describe('Vim editing only: keyword heading history', () => {
+  test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('undoes a deletion of the last row with u while the heading holds the selection', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'bob', text: 'Call Bob now', children: [] },
+          { id: 'other', text: 'Other', children: [] },
+        ],
+        keywords: ['Bob'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'bob' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const rows = window.locator('.node-list .node-row')
+    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await expect(rows).toHaveCount(1)
+    await window.keyboard.press('d')
+    await window.keyboard.press('d')
+    await expect(rows).toHaveCount(0)
+    await expect(heading).toBeFocused()
+
+    await window.keyboard.press('u')
+
+    await expect(rows).toHaveCount(1)
+    await expect(rows.locator('.node-input')).toHaveText('Call Bob now')
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Bob$/)
+  })
+})
+
+test.describe('Keyword view in the dark appearance', () => {
+  test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('keeps the heading, path headings and bold occurrences legible', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots, keywords: ['Alex'] },
+      location: { currentParentId: null, selectedNodeId: 'meet' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 700, height: 400 })
+    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
+    await window.emulateMedia({ colorScheme: 'dark' })
+    await expect(window.locator('html')).toHaveAttribute('data-appearance', 'dark')
+    await window.reload()
+    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await expect(window.locator('.keyword-path-label')).toHaveText(['Tree project', 'Telegram › team'])
+
+    await expect(window).toHaveScreenshot('keywords-view-dark.png')
+  })
+})
+
+test.describe('Keywords in standard editing', () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §20.16.5
+  test('marks with the command panel, opens with Cmd+click, creates from the heading and completes', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
+    const { window } = await launchTree(userDataDir)
+    const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
+
+    await setCursor(meet, 6)
+    await window.keyboard.press('Meta+Shift+p')
+    await window.getByRole('combobox', { name: 'Command' }).fill('toggle-keyword')
+    await window.keyboard.press('Enter')
+    await expect(meet.locator('.keyword-text')).toHaveText(['Alex'])
+
+    await meet.locator('.keyword-text').click({ modifiers: ['Meta'] })
+    const heading = window.getByRole('heading', { name: 'Alex' })
+    await expect(heading).toBeVisible()
+    await heading.click()
+    await expect(heading).toBeFocused()
+    await expect(window).toHaveScreenshot('keywords-heading-standard.png')
+    await window.keyboard.press('Enter')
+    await window.keyboard.type('joined')
+    await expect(window.locator('.node-list .node-row').last().locator('.node-input')).toHaveText('Alex joined')
+
+    await window.keyboard.press('Meta+,')
+    await expect(heading).toHaveCount(0)
+
+    const plan = window.locator('.node-row[data-node-id="tree"] .node-input')
+    await plan.click()
+    await window.keyboard.press('End')
+    await window.keyboard.type(' al')
+    const popup = window.getByRole('listbox', { name: 'Keyword suggestions' })
+    await expect(popup.getByRole('option')).toHaveCount(1)
+    await window.keyboard.press('Enter')
+    await expect(plan).toHaveText('Tree project Alex')
+    await expect(plan.locator('.keyword-text')).toHaveText(['Alex'])
+  })
+})
+
+describeForEachEditingMode('Keyword links', () => {
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.4
+  test('opens a keyword with Cmd+click and returns to the clicked node with Cmd+,', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots, keywords: ['Alex'] },
+      location: { currentParentId: null, selectedNodeId: 'meet' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
+
+    await meet.locator('.keyword-text').click({ modifiers: ['Meta'] })
+
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+    await expect(window.locator('.node-list .node-row')).toHaveCount(3)
+
+    await window.keyboard.press('Meta+,')
+
+    await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
+    await expect(meet).toBeFocused()
+    await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
+  })
+})

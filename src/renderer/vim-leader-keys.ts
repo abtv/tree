@@ -13,7 +13,9 @@ interface LeaderSurface {
 }
 
 const isNoteTarget = (target: Element): boolean =>
-  target.closest('.node-input') !== null || target.matches('.agenda-row[tabindex]')
+  target.closest('.node-input') !== null ||
+  target.matches('.agenda-row[tabindex]') ||
+  target.matches('.keyword-heading-text')
 
 export type VimLeaderRouter = (
   event: KeyboardEvent<HTMLElement>,
@@ -71,7 +73,9 @@ function handleVimLeaderKey(
   isTarget: (target: Element) => boolean,
 ): VimLeaderCommand | 'consumed' | undefined {
   const state = vim.commandState
-  if (vim.mode !== 'normal' || (event.key !== ' ' && !hasPendingVimLeader(state))) return undefined
+  // Character Visual starts Leader too, so `<Leader>k` can mark the selected phrase as a keyword.
+  if ((vim.mode !== 'normal' && vim.mode !== 'visual') || (event.key !== ' ' && !hasPendingVimLeader(state)))
+    return undefined
   const target = event.target
   if (
     event.defaultPrevented ||

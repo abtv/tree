@@ -68,7 +68,7 @@ it('keeps marks through content edits, star changes and copies with fresh identi
 })
 
 // @requirement PRODUCT.md §2.7
-it('saves marks as schema version 6 and loads older documents without marks', () => {
+it('saves marks in the current schema and loads older documents without marks', () => {
   const location = { currentParentId: null, selectedNodeId: 'root' }
   const marked: Document = { roots: [{ id: 'root', text: '', marked: true, children: [] }] }
 
@@ -80,7 +80,7 @@ it('saves marks as schema version 6 and loads older documents without marks', ()
     view: { expandedIds: [] },
   })
 
-  expect(saved.version).toBe(6)
+  expect(saved.version).toBe(7)
   expect(JSON.parse(JSON.stringify(saved)).document.roots[0].marked).toBe(true)
   expect(older.document.roots[0]).toEqual({ id: 'root', text: '', starred: true, children: [] })
 })

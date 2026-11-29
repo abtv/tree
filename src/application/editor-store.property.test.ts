@@ -56,10 +56,15 @@ function assertTransition(store: EditorStore, before: ReadyState, action: Comman
     expect(after.expansion.expandedIds).toEqual(before.expansion.expandedIds)
   }
 
+  // Every command keeps the document's keywords except a keyword toggle and history (§20.16).
+  if (!['keyword', 'keywordHeading', 'undo', 'redo'].includes(action.kind))
+    expect(after.document.keywords).toEqual(before.document.keywords)
+
   switch (action.kind) {
     case 'enter':
     case 'leave':
     case 'navigate':
+    case 'openKeyword':
       return
     case 'shift':
     case 'moveToParent': {
@@ -270,6 +275,8 @@ describe('EditorStore invariants under command sequences', () => {
           assertTransition(store, before, action, knownIds)
         }
 
+        // A keyword view is runtime only: the saved location is the one it was opened from.
+        if ((store.getSnapshot() as ReadyState).keywordView !== undefined) store.leave()
         const state = store.getSnapshot()
         if (state.status !== 'ready') return
 

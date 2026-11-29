@@ -1,0 +1,314 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen, within } from '@testing-library/react'
+import { expect, it } from 'vitest'
+import type { Document } from '../domain/document'
+import type { ReadySnapshot } from '../application/editor-runtime-state'
+import { createAppHarness, settleApp } from './test/app-harness'
+
+const document_: Document = {
+  roots: [
+    { id: 'meet', text: 'call Carol now', children: [] },
+    { id: 'project', text: 'Project', children: [{ id: 'task', text: 'ask carol', children: [] }] },
+  ],
+}
+
+const ready = (f: { store: { getSnapshot(): unknown } }): ReadySnapshot => f.store.getSnapshot() as ReadySnapshot
+
+async function markCarol(vimEnabled = true) {
+  const f = await createAppHarness({ vimEnabled, document: document_ })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 6)
+  for (const key of [' ', 't', 'k']) await f.press(input, key)
+  return { f, input: screen.getByRole('textbox', { name: 'Node 1' }) }
+}
+
+// @requirement PRODUCT.md §20.16.1
+// @requirement PRODUCT.md §20.16.2
+it('marks the word under the Normal caret with Leader t k and draws every occurrence bold', async () => {
+  const { f, input } = await markCarol()
+
+  expect(ready(f).document.keywords).toEqual(['Carol'])
+  expect([...input.querySelectorAll('.keyword-text')].map((span) => span.textContent)).toEqual(['Carol'])
+
+  for (const key of [' ', 't', 'k']) await f.press(input, key)
+
+  expect(ready(f).document.keywords).toBeUndefined()
+  expect(screen.getByRole('textbox', { name: 'Node 1' }).querySelector('.keyword-text')).toBeNull()
+})
+
+// @requirement PRODUCT.md §20.16.1
+// @requirement PRODUCT.md §20.2.32
+it('starts Leader from character Visual and marks the selection extended to whole words', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: document_ })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 6)
+
+  await f.press(input, 'v')
+  for (const key of ['l', 'l', 'l', 'l', 'l']) await f.press(input, key)
+  for (const key of [' ', 't', 'k']) await f.press(input, key)
+
+  expect(ready(f).document.keywords).toEqual(['Carol now'])
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
+// @requirement PRODUCT.md §20.16.3
+// @requirement PRODUCT.md §20.16.4
+it('lists keywords with Leader k, opens one as a parent, and returns with Ctrl+O', async () => {
+  const { f } = await markCarol()
+  // Start from a node that is not a row of the view, so returning must restore the origin.
+  const origin = screen.getByRole('textbox', { name: 'Node 2' })
+  // Focusing another row selects it with the caret at its start; the second placement moves the caret.
+  await f.focus(origin)
+  await f.focus(origin, 3)
+
+  for (const key of [' ', 'k']) await f.press(origin, key)
+  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  expect(within(list).getByRole('searchbox', { name: 'Search query' })).toHaveAttribute(
+    'placeholder',
+    'Filter keywords',
+  )
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Carol'])
+
+  await f.press(within(list).getByRole('searchbox'), 'Enter')
+
+  expect(screen.getByRole('banner', { name: 'Current location' })).toHaveTextContent('Keyword›Carol')
+  expect(screen.getByRole('heading', { name: 'Carol' })).toBeInTheDocument()
+  expect(ready(f).location.selectedNodeId).toBe('meet')
+  expect(screen.getByText('Project')).toHaveClass('keyword-path-label')
+
+  const row = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.press(row, 'V')
+
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+  expect(ready(f).keywordView?.origin).toEqual({
+    location: { currentParentId: null, selectedNodeId: 'project' },
+    cursor: 3,
+  })
+
+  await f.press(row, 'o', { ctrlKey: true })
+
+  expect(ready(f).keywordView).toBeUndefined()
+  expect(ready(f).location).toEqual({ currentParentId: null, selectedNodeId: 'project' })
+  expect(ready(f).focus).toMatchObject({ nodeId: 'project', cursor: 3 })
+})
+
+// @requirement PRODUCT.md §20.16.2
+// @requirement PRODUCT.md §20.16.4
+it('opens a keyword with Normal Enter on an occurrence and with Cmd+click', async () => {
+  const { f, input } = await markCarol()
+  await f.focus(input, 7)
+
+  await f.press(input, 'Enter')
+
+  expect(ready(f).keywordView?.label).toBe('Carol')
+
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), ',', { metaKey: true })
+  const editor = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(editor, 6)
+  act(() => {
+    fireEvent.click(editor.querySelector('.keyword-text')!, { metaKey: true })
+  })
+  await settleApp()
+
+  expect(ready(f).keywordView?.label).toBe('Carol')
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('selects the heading above the first row and creates a mentioning node from it with o', async () => {
+  const { f, input } = await markCarol()
+  await f.focus(input, 7)
+  await f.press(input, 'Enter')
+  const row = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(row, 0)
+
+  await f.press(row, 'k')
+  const heading = screen.getByRole('heading', { name: 'Carol' })
+
+  expect(heading).toHaveFocus()
+  expect(ready(f).keywordView?.headingSelected).toBe(true)
+
+  await f.press(heading, 'o')
+
+  const created = ready(f).document.roots.at(-1)!
+  expect(created.text).toBe('Carol ')
+  expect(ready(f).focus).toMatchObject({ nodeId: created.id, cursor: 6 })
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('opens an unused keyword with its heading selected and removes it with Leader t k there', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Bob'] } })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  for (const key of [' ', 'k']) await f.press(input, key)
+  await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Enter')
+  const heading = screen.getByRole('heading', { name: 'Bob' })
+
+  expect(heading).toHaveFocus()
+  expect(screen.queryByRole('textbox', { name: 'Node 1' })).toBeNull()
+
+  for (const key of [' ', 't', 'k']) await f.press(heading, key)
+
+  expect(ready(f).document.keywords).toBeUndefined()
+  expect(screen.getByRole('heading', { name: 'Bob' })).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('undoes and redoes from the selected heading with u and Ctrl+R', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Carol'] } })
+  act(() => {
+    f.store.openKeyword('carol')
+    f.store.selectKeywordHeading()
+  })
+  await settleApp()
+  const heading = screen.getByRole('heading', { name: 'Carol' })
+  for (const key of [' ', 't', 'k']) await f.press(heading, key)
+
+  expect(ready(f).document.keywords).toBeUndefined()
+
+  await f.press(screen.getByRole('heading', { name: 'Carol' }), 'u')
+
+  expect(ready(f).document.keywords).toEqual(['Carol'])
+  expect(ready(f).keywordView).toBeDefined()
+
+  act(() => {
+    f.store.selectKeywordHeading()
+  })
+  await settleApp()
+  await f.press(screen.getByRole('heading', { name: 'Carol' }), 'r', { ctrlKey: true })
+
+  expect(ready(f).document.keywords).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('undoes the deletion of the last row with Cmd+Z from the heading in standard editing', async () => {
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots: [...document_.roots, { id: 'bob', text: 'Call Bob', children: [] }], keywords: ['Bob'] },
+  })
+  act(() => {
+    f.store.openKeyword('bob')
+    f.store.deleteSelected()
+  })
+  await settleApp()
+  const heading = screen.getByRole('heading', { name: 'Bob' })
+  expect(heading).toHaveFocus()
+
+  await f.press(heading, 'z', { metaKey: true })
+
+  expect(f.store.getVisibleRows().map((row) => row.node.id)).toEqual(['bob'])
+  expect(ready(f).keywordView).toBeDefined()
+})
+
+// @requirement PRODUCT.md §20.16.1
+it('marks nothing with Leader t k on an Agenda row without an editor', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'dated', text: '2026-10-08 Prepare', children: [] }] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  await f.press(input, 'p', { metaKey: true })
+  const row = document.activeElement as HTMLElement
+
+  expect(row.matches('.agenda-row[tabindex]')).toBe(true)
+
+  for (const key of [' ', 't', 'k']) await f.press(row, key)
+
+  expect(ready(f).document.keywords).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('creates from the heading with Enter in standard editing', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: { ...document_, keywords: ['Bob'] } })
+  act(() => {
+    f.store.openKeyword('bob')
+  })
+  await settleApp()
+  const heading = screen.getByRole('heading', { name: 'Bob' })
+
+  await f.press(heading, 'Enter')
+
+  expect(ready(f).document.roots.at(-1)!.text).toBe('Bob ')
+})
+
+// @requirement PRODUCT.md §20.16.3
+it('sorts the keyword list alphabetically, filters it by every query word and reports an empty list', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { ...document_, keywords: ['top Bob', 'Alex', 'finn', 'Bob'] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  for (const key of [' ', 'k']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  const options = (): string[] =>
+    within(list)
+      .queryAllByRole('option')
+      .map((option) => option.textContent ?? '')
+
+  expect(options()).toEqual(['Alex', 'Bob', 'finn', 'top Bob'])
+  expect(within(list).getAllByRole('option')[0]!.querySelector('.keyword-text')).not.toBeNull()
+  expect(list.querySelector('.recent-node-root')).toBeNull()
+
+  fireEvent.change(within(list).getByRole('searchbox'), { target: { value: 'BOB t' } })
+  await settleApp()
+
+  expect(options()).toEqual(['top Bob'])
+
+  await f.press(within(list).getByRole('searchbox'), 'Escape')
+  act(() => {
+    f.store.toggleKeywordPhrase('Alex')
+    f.store.toggleKeywordPhrase('Bob')
+    f.store.toggleKeywordPhrase('finn')
+    f.store.toggleKeywordPhrase('top Bob')
+  })
+  await settleApp()
+  for (const key of [' ', 'k']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
+
+  expect(screen.getByRole('dialog', { name: 'Keywords' })).toHaveTextContent('No keywords')
+})
+
+// @requirement PRODUCT.md §20.16.2
+it('draws keywords bold in Search titles and paths and in Agenda rows', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'carol', text: 'Carol', children: [{ id: 'due', text: '2026-10-08 ask carol', children: [] }] }],
+      keywords: ['Carol'],
+    },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input, 0)
+  for (const key of [' ', ' ']) await f.press(input, key)
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search query' }), { target: { value: 'ask' } })
+  await settleApp()
+  const results = screen.getByRole('listbox', { name: 'Search results' })
+
+  expect([...results.querySelectorAll('.keyword-text')].map((span) => span.textContent)).toEqual(['Carol', 'carol'])
+
+  await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Escape')
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+
+  expect([...document.querySelectorAll('.agenda-list .keyword-text')].map((span) => span.textContent)).toContain(
+    'carol',
+  )
+})
+
+// @requirement PRODUCT.md §20.16.5
+it('completes a keyword after two typed characters and inserts its stored spelling', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: { ...document_, keywords: ['Carol'] } })
+  const input = screen.getByRole('textbox', { name: 'Node 2' })
+  await f.focus(input, 7)
+
+  await f.input(input, 'Project ca')
+  const popup = screen.getByRole('listbox', { name: 'Keyword suggestions' })
+  expect(within(popup).getByRole('option', { name: /Carol/ })).toBeInTheDocument()
+  await f.press(screen.getByRole('textbox', { name: 'Node 2' }), 'Enter')
+
+  expect(ready(f).document.roots[1]!.text).toBe('Project Carol')
+})

@@ -76,8 +76,10 @@ export type VimLeaderCommand =
   | 'global-search'
   | 'show-marked'
   | 'show-starred'
+  | 'show-keywords'
   | 'quit'
   | 'toggle-mark'
+  | 'toggle-keyword'
   | 'toggle-star'
   | 'toggle-agenda'
   | 'toggle-fold'
@@ -169,12 +171,14 @@ export function advanceVimLeader(
   }
   if (prefix === 'leader-toggle') {
     if (key === 'm') return 'toggle-mark'
+    if (key === 'k') return 'toggle-keyword'
     if (key === 's') return 'toggle-star'
     if (key === 't') return 'cycle-appearance'
     return key === 'f' ? 'toggle-always-on-top' : 'consumed'
   }
   if (key === 'm') return 'show-marked'
   if (key === 's') return 'show-starred'
+  if (key === 'k') return 'show-keywords'
   if (key === 'q') return 'quit'
   if (key === ' ') return 'global-search'
   if (key === 'p') return 'toggle-agenda'

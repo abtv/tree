@@ -3,6 +3,11 @@ import { dayNumberOf } from '../domain/calendar-date'
 import { findCanonicalDates } from '../domain/date-recognition'
 import { dateLikeDecorations, type TextDecoration } from './editor-dom'
 import { nodeTags, TAG_PREFIXES } from '../domain/tags'
+import type { KeywordMatcher } from '../domain/keywords'
+
+function keywordDecorations(node: TreeNode, keywords: KeywordMatcher | undefined): TextDecoration[] {
+  return (keywords?.nodeKeywords(node) ?? []).map(({ start, end }) => ({ start, end, className: 'keyword-text' }))
+}
 
 function tagDecorations(node: TreeNode): TextDecoration[] {
   return TAG_PREFIXES.flatMap((prefix) =>
@@ -25,7 +30,12 @@ function dateColor(day: number, today: number): string {
 }
 
 /** Date color expresses time relative to the captured Today. */
-export function agendaDecorations(node: TreeNode, day: number, today = localToday()): TextDecoration[] {
+export function agendaDecorations(
+  node: TreeNode,
+  day: number,
+  today = localToday(),
+  keywords?: KeywordMatcher,
+): TextDecoration[] {
   return [
     ...findCanonicalDates(node.text, node.links).map((date) => ({
       start: date.start,
@@ -34,11 +44,16 @@ export function agendaDecorations(node: TreeNode, day: number, today = localToda
     })),
     ...dateLikeDecorations(node),
     ...tagDecorations(node),
+    ...keywordDecorations(node, keywords),
   ].sort((left, right) => left.start - right.start)
 }
 
 /** Undecorated Tree rows keep the plain textarea. */
-export function treeDecorations(node: TreeNode, today = localToday()): TextDecoration[] | undefined {
+export function treeDecorations(
+  node: TreeNode,
+  today = localToday(),
+  keywords?: KeywordMatcher,
+): TextDecoration[] | undefined {
   const decorations = [
     ...findCanonicalDates(node.text, node.links).map((date) => ({
       start: date.start,
@@ -47,6 +62,7 @@ export function treeDecorations(node: TreeNode, today = localToday()): TextDecor
     })),
     ...dateLikeDecorations(node),
     ...tagDecorations(node),
+    ...keywordDecorations(node, keywords),
   ].sort((left, right) => left.start - right.start)
   return decorations.length === 0 ? undefined : decorations
 }

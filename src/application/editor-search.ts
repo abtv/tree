@@ -4,6 +4,7 @@ import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
 import { agendaAncestorKeys, AgendaRowsCache } from './agenda-rows'
+import { keywordViewRows, type KeywordViewState } from './keyword-view'
 import { focusedAgendaDay, applyAgendaCommand, type AgendaCommand, type AgendaState } from './agenda-state'
 import { expandNode, governingViewOwner, isNodeExpanded, type ExpansionState } from './expansion-state'
 import type { EditorSnapshot, FocusIntent } from './editor-store-types'
@@ -18,6 +19,7 @@ export type SearchReveal = SearchView & { location: Location; focus: Omit<FocusI
 /** Search closes whenever this key changes. */
 function scopeKeyOf(state: ReadySnapshot): string {
   const agenda = state.agenda
+  if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
   return agenda === undefined
     ? `tree:${state.location.currentParentId ?? ''}`
     : `agenda:${agenda.scopeParentId ?? ''}:${agenda.weekStart}:${focusedAgendaDay(agenda) ?? 'timeline'}`
@@ -29,6 +31,18 @@ function scopeKeyOf(state: ReadySnapshot): string {
  */
 function selectedPath(state: ReadySnapshot): Set<string> {
   return new Set(locateNode(state.document, state.location.selectedNodeId)?.ancestors.map((node) => node.id) ?? [])
+}
+
+/** A keyword view's rows, listed only when Find first reads them, so typing without Find costs nothing. */
+function lazyRowScope(state: ReadySnapshot, view: KeywordViewState): SearchScope {
+  let nodeIds: readonly string[] | undefined
+  return {
+    kind: 'rows',
+    get nodeIds() {
+      nodeIds ??= keywordViewRows(state.document, view).map((row) => row.node.id)
+      return nodeIds
+    },
+  }
 }
 
 /** Owns search navigation and its temporary folds; the store publishes view changes and schedules saves. */
@@ -70,7 +84,10 @@ export class EditorSearch {
     const agenda = state.agenda
     const key = scopeKeyOf(state)
     const projection = agenda === undefined ? undefined : this.agendaRows.getProjection(state.document, agenda)
-    const changedProjection = this.scope.kind === 'agenda' && this.scope.projection !== projection
+    const changedProjection =
+      (this.scope.kind === 'agenda' && this.scope.projection !== projection) ||
+      // A keyword view's rows change with its own folds and listed members, not only with the document.
+      (state.keywordView !== undefined && previous?.keywordView !== state.keywordView)
     const changedScope = key !== this.scopeKey
     const changedDocument = previous?.document !== state.document
     // In Tree, opened folds belong to the view Find changed. A star change that switches the view closes
@@ -97,13 +114,15 @@ export class EditorSearch {
       this.opened.clear()
     }
     this.scope =
-      agenda === undefined
-        ? { kind: 'tree', parentId: state.location.currentParentId }
-        : {
-            kind: 'agenda',
-            projection: projection!,
-            ...(agenda.presentation.kind === 'timeline' ? {} : { focusedDay: agenda.presentation.day }),
-          }
+      state.keywordView !== undefined
+        ? lazyRowScope(state, state.keywordView)
+        : agenda === undefined
+          ? { kind: 'tree', parentId: state.location.currentParentId }
+          : {
+              kind: 'agenda',
+              projection: projection!,
+              ...(agenda.presentation.kind === 'timeline' ? {} : { focusedDay: agenda.presentation.day }),
+            }
     this.session.replaceContext({ document: state.document, revision: this.revision, scopeKey: key, scope: this.scope })
   }
 
@@ -232,6 +251,14 @@ export class EditorSearch {
     }
     const found = locateNode(state.document, destination.nodeId)
     if (found === undefined || state.agenda !== undefined) return undefined
+    // A keyword view searches only its displayed rows, so a match needs no fold and Tree's stay as they are.
+    if (state.keywordView !== undefined)
+      return {
+        kind: 'tree',
+        expansion: state.expansion,
+        location: { ...state.location, selectedNodeId: destination.nodeId },
+        focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
+      }
     let expansion = state.expansion
     let inScope = state.location.currentParentId === null
     for (const ancestor of found.ancestors) {

@@ -24,19 +24,23 @@ import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, splitLinks } from
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
 
-export function createInitialDocument(id: NodeId): Document {
-  const document: Document = { roots: [{ id, text: '', children: [] }] }
+export function createInitialDocument(id: NodeId, keywords?: readonly string[]): Document {
+  const document: Document = {
+    roots: [{ id, text: '', children: [] }],
+    ...(keywords === undefined ? {} : { keywords }),
+  }
   seedEmptyAttachmentSummary(document)
   return document
 }
 
+/** Replaces an emptied root list with one empty node; the document's keywords stay (§20.16). */
 export function ensureRoot(document: Document, id: NodeId): Document {
   if (document.roots.length > 0) return document
-  return createInitialDocument(id)
+  return createInitialDocument(id, document.keywords)
 }
 
 export function cloneDocument(document: Document): Document {
-  return { roots: document.roots.map(cloneNode) }
+  return { ...document, roots: document.roots.map(cloneNode) }
 }
 
 export function cloneNode(node: TreeNode): TreeNode {
@@ -68,7 +72,7 @@ function cloneNodeShallow(node: TreeNode): BuildNode {
 
 function copyToRoot(document: Document, located: LocatedNode, nextSiblings: TreeNode[]): Document {
   if (located.parent === null) {
-    return { roots: nextSiblings }
+    return { ...document, roots: nextSiblings }
   }
 
   let replacement: TreeNode = { ...located.parent, children: nextSiblings }
@@ -87,7 +91,7 @@ function copyToRoot(document: Document, located: LocatedNode, nextSiblings: Tree
   if (rootIndex < 0) throw new Error(`Node ${located.node.id} does not exist.`)
   const roots = document.roots.slice()
   roots[rootIndex] = replacement
-  return { roots }
+  return { ...document, roots }
 }
 
 function replaceNode(document: Document, located: LocatedNode, replacement: TreeNode): Document {
@@ -413,7 +417,7 @@ export function createFirstChild(document: Document, parentId: NodeId, childId: 
 export function createLastChild(document: Document, parentId: NodeId | null, childId: NodeId, text: string): Document {
   const child: TreeNode = { id: childId, text, children: [] }
   if (parentId === null) {
-    const next: Document = { roots: [...document.roots, child] }
+    const next: Document = { ...document, roots: [...document.roots, child] }
     inheritAttachmentIds(document, next)
     return next
   }
@@ -518,7 +522,7 @@ export function moveSubtree(document: Document, nodeId: NodeId, parentId: NodeId
     return next
   }
 
-  const next: Document = { roots: rewrite(null, document.roots) as TreeNode[] }
+  const next: Document = { ...document, roots: rewrite(null, document.roots) as TreeNode[] }
   inheritAttachmentIds(document, next)
   return { kind: 'moved', document: next }
 }

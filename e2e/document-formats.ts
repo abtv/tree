@@ -44,6 +44,7 @@ export function historicalNotes(version: number, edit = '') {
         },
         { id: 'other', text: 'Other root', children: [], ...(version >= 6 ? { marked: true } : {}) },
       ],
+      ...(version >= 7 ? { keywords: ['Nested', 'Other root'] } : {}),
     },
     location: { currentParentId: 'project', selectedNodeId: 'entry' },
     ...(version >= 3

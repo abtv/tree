@@ -160,9 +160,41 @@ const cases: PersistedStateCase[] = [
   },
   {
     name: 'rejects an unsupported version',
-    state: { ...validState, version: 7, view: { expandedIds: [] } },
+    state: { ...validState, version: 8, view: { expandedIds: [] } },
     decision: 'reject',
     error: 'The saved document has an unsupported format.',
+  },
+  {
+    name: 'accepts version 7 keywords, including entries that parsing normalizes away',
+    state: {
+      ...validState,
+      version: 7,
+      document: { ...validState.document, keywords: ['Alex', ' alex ', '!'] },
+      view: { expandedIds: [] },
+    },
+    decision: 'accept',
+  },
+  {
+    name: 'rejects keywords that are not an array',
+    state: {
+      ...validState,
+      version: 7,
+      document: { ...validState.document, keywords: 'Alex' },
+      view: { expandedIds: [] },
+    },
+    decision: 'reject',
+    error: 'Saved keywords are invalid.',
+  },
+  {
+    name: 'rejects a keyword that is not a string',
+    state: {
+      ...validState,
+      version: 7,
+      document: { ...validState.document, keywords: ['Alex', 4] },
+      view: { expandedIds: [] },
+    },
+    decision: 'reject',
+    error: 'Saved keywords are invalid.',
   },
   {
     name: 'accepts a version four state with a struck-through node',
@@ -508,14 +540,14 @@ describe('persisted state validator conformance', () => {
 
     const parsed = parsePersistedState(state)
 
-    expect(parsed.version).toBe(6)
+    expect(parsed.version).toBe(7)
     expect(parsed.document.roots[0]).toHaveProperty('struckThrough', true)
     expect(parsed.document.roots[0]!.children[0]).not.toHaveProperty('struckThrough')
     expect(parsed.view).toEqual({ expandedIds: ['root'] })
 
     const saved = serializeState(parsed.document, parsed.location, parsed.view)
 
-    expect(saved.version).toBe(6)
+    expect(saved.version).toBe(7)
     expect(saved.document.roots[0]).toHaveProperty('struckThrough', true)
     expect(parsePersistedState(JSON.parse(JSON.stringify(saved)))).toEqual(parsed)
   })
@@ -523,7 +555,7 @@ describe('persisted state validator conformance', () => {
   it.each([1, 2, 3])('loads a schema version %i file with no struck-through node', (version) => {
     const parsed = parsePersistedState({ ...validState, version, view: { expandedIds: [] } })
 
-    expect(parsed.version).toBe(6)
+    expect(parsed.version).toBe(7)
     expect(parsed.document.roots[0]).not.toHaveProperty('struckThrough')
   })
 

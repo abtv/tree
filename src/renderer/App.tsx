@@ -14,6 +14,8 @@ import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
 import { AgendaLocationBar } from './AgendaLocationBar'
+import { KeywordLocationBar } from './KeywordLocationBar'
+import { KeywordHeading } from './KeywordHeading'
 import { AgendaView } from './AgendaView'
 import { AgendaSearchText } from './AgendaSearchText'
 import { CompletionPopup } from './CompletionPopup'
@@ -174,8 +176,10 @@ export function App({
   }, [preferences, startupPreferences, store])
   const agenda = state.status === 'ready' ? state.agenda : undefined
   const statusMessage = agendaStatusMessage(agenda)
+  // The keyword heading is not an editor: while it holds the selection, no node editor takes focus.
   const focus =
     state.status === 'ready' &&
+    state.keywordView?.headingSelected !== true &&
     (agenda === undefined || activeAgendaOccurrence(agenda)?.nodeId === state.location.selectedNodeId)
       ? state.focus
       : undefined
@@ -183,7 +187,8 @@ export function App({
   const persistenceLocked = state.status === 'ready' && state.persistenceLocked === true
   const isExpanded = useCallback(
     (nodeId: string): boolean =>
-      state.status === 'ready' && isNodeExpanded(state.expansion ?? COLLAPSED_EXPANSION_STATE, nodeId),
+      state.status === 'ready' &&
+      isNodeExpanded(state.keywordView?.expansion ?? state.expansion ?? COLLAPSED_EXPANSION_STATE, nodeId),
     [state],
   )
   const selectedImage =
@@ -482,6 +487,8 @@ export function App({
       store.recordAttachmentDimensions(attachmentId, width, height),
     [store],
   )
+  // Identity changes only with the document's keyword list, so typing does not redraw every row.
+  const keywordMatcher = store.keywordMatcher()
   const renderInput = useCallback(
     (node: TreeNode, label: string, match?: TextMatch): React.JSX.Element => (
       <>
@@ -490,7 +497,7 @@ export function App({
           imageOnly={node.text.length === 0 && node.attachment !== undefined}
           node={node}
           label={label}
-          decorations={treeDecorations(node, treeToday)}
+          decorations={treeDecorations(node, treeToday, keywordMatcher)}
           searchQuery={searchQuery}
           currentMatch={match}
           richEditingEnabled={richEditingEnabled}
@@ -513,6 +520,7 @@ export function App({
     [
       attachmentImages,
       isImageCaretActive,
+      keywordMatcher,
       nodeInputBindings,
       recordImageSize,
       richEditingEnabled,
@@ -545,7 +553,7 @@ export function App({
           label={`Agenda node ${node.id}`}
           imageOnly={node.text.length === 0 && node.attachment !== undefined}
           imageCaretActive={isImageCaretActive(node)}
-          decorations={agendaDecorations(node, day, agendaToday)}
+          decorations={agendaDecorations(node, day, agendaToday, keywordMatcher)}
           searchQuery={searchQuery}
           currentMatch={
             searchResult?.destination?.nodeId === node.id && searchResult.destination.day === day
@@ -557,7 +565,7 @@ export function App({
         />
       </>
     ),
-    [agendaToday, isImageCaretActive, nodeInputBindings, richEditingEnabled, searchQuery, searchResult],
+    [agendaToday, isImageCaretActive, keywordMatcher, nodeInputBindings, richEditingEnabled, searchQuery, searchResult],
   )
   const renderAgendaText = useCallback(
     (node: TreeNode, day: number, marks: readonly CaretMark[], context: boolean): React.JSX.Element => (
@@ -567,6 +575,7 @@ export function App({
         today={agendaToday}
         marks={marks}
         context={context}
+        keywords={keywordMatcher}
         query={searchQuery}
         currentMatch={
           searchResult?.destination?.nodeId === node.id && searchResult.destination.day === day
@@ -576,7 +585,7 @@ export function App({
         onClick={nodeInputBindings(node).onClick}
       />
     ),
-    [agendaToday, nodeInputBindings, searchQuery, searchResult],
+    [agendaToday, keywordMatcher, nodeInputBindings, searchQuery, searchResult],
   )
 
   const commandList = commandPanel.open ? (
@@ -660,9 +669,89 @@ export function App({
     state.location.currentParentId === null
       ? undefined
       : requireNode(state.document, state.location.currentParentId).node
-  const nodes = displayedNodes(state.document, state.location.currentParentId)
+  const keywordView = state.keywordView
+  const nodes =
+    keywordView === undefined
+      ? displayedNodes(state.document, state.location.currentParentId)
+      : store.getKeywordViewNodes()
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
-  const topLevel = state.location.currentParentId === null
+  const topLevel = state.location.currentParentId === null && keywordView === undefined
+
+  /**
+   * Keys of the read-only keyword heading (`docs/PRODUCT.md` §20.16.4): creation, moving to the first
+   * row, and leaving the view. Leader sequences reach it through the window capture handler.
+   */
+  const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.nativeEvent.isComposing || event.altKey) return
+    const normal = vimEnabled && vimMode === 'normal'
+    const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey
+    const handled = (): void => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    if ((normal && (event.key === 'o' || event.key === 'O')) || (!normal && plain && event.key === 'Enter')) {
+      handled()
+      if (persistenceLocked) return
+      if (store.createFromKeywordHeading() && vimEnabled) vimTextCommandState.setMode('insert')
+    } else if (
+      (plain && event.key === 'ArrowDown') ||
+      (normal && plain && event.key === 'j') ||
+      (normal && event.ctrlKey && !event.metaKey && event.key === 'n')
+    ) {
+      handled()
+      store.moveSelection('down', 0)
+    } else if (
+      (normal && event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'o') ||
+      (shortcuts.isPrimary(event) && event.key === ',')
+    ) {
+      handled()
+      store.leave()
+    } else if (
+      (normal && plain && event.key === 'u') ||
+      (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'z')
+    ) {
+      // Undo and Redo stay in the view from its heading too (§20.16.4).
+      handled()
+      store.undo()
+    } else if (
+      (normal && event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'r') ||
+      (shortcuts.isPrimary(event) && event.shiftKey && event.key.toLowerCase() === 'z')
+    ) {
+      handled()
+      store.redo()
+    } else if (normal && (event.key.length === 1 || event.key === 'Enter') && plain) {
+      // The heading is read-only: ordinary Normal keys neither edit nor reach the outline.
+      event.preventDefault()
+    }
+  }
+
+  /** `<Leader>tk`: the keyword heading, the character Visual range, or the word under the Normal caret. */
+  const toggleKeywordAtCaret = (): void => {
+    const current = store.getSnapshot()
+    if (current.status !== 'ready') return
+    if (current.keywordView?.headingSelected === true) {
+      store.toggleKeywordPhrase(current.keywordView.label)
+      return
+    }
+    const commandState = vimTextCommandState.commandState
+    const { visualNodeId, visualAnchor, visualFocus } = commandState
+    if (
+      vimTextCommandState.mode === 'visual' &&
+      visualNodeId !== undefined &&
+      visualAnchor !== undefined &&
+      visualFocus !== undefined
+    ) {
+      const input = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+      prepareVimCommand(vimTextCommandState, 'text-edit', input)
+      store.toggleKeyword(visualNodeId, Math.min(visualAnchor, visualFocus), Math.max(visualAnchor, visualFocus) + 1)
+      return
+    }
+    // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.
+    const input = document.activeElement
+    if (!(input instanceof HTMLElement) || input.closest('.node-input') === null) return
+    const cursor = getCaret(input)
+    store.toggleKeyword(current.focus.nodeId, cursor, cursor + 1)
+  }
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
     if (command === 'toggle-agenda') {
@@ -671,13 +760,21 @@ export function App({
     }
     if (fromHelp) {
       // A reference row is not a note. Never send document-changing commands to the hidden editor.
-      if (command === 'toggle-mark' || command === 'toggle-star' || command === 'import-notes') return
+      if (
+        command === 'toggle-mark' ||
+        command === 'toggle-star' ||
+        command === 'toggle-keyword' ||
+        command === 'import-notes'
+      )
+        return
     } else store.search.interruptNavigation()
     if (command === 'global-search') openGlobalSearch.current?.()
     else if (command === 'show-marked') openGlobalSearch.current?.('marked')
     else if (command === 'show-starred') openGlobalSearch.current?.('starred')
+    else if (command === 'show-keywords') openGlobalSearch.current?.('keywords')
     else if (command === 'quit') void window.treeApi.quit()
     else if (command === 'toggle-mark') store.toggleMarkNode()
+    else if (command === 'toggle-keyword') toggleKeywordAtCaret()
     else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()
     else if (command === 'show-vim-help') {
@@ -694,7 +791,7 @@ export function App({
     } else if (command === 'toggle-fold') {
       prepareVimCommand(vimTextCommandState, 'command')
       const current = store.getSnapshot()
-      if (current.status === 'ready') {
+      if (current.status === 'ready' && current.keywordView?.headingSelected !== true) {
         if (current.agenda === undefined) store.applyFold('toggle', current.location.selectedNodeId)
         else toggleAgendaFold.current?.()
       }
@@ -770,6 +867,8 @@ export function App({
         />
       ) : agenda !== undefined ? (
         <AgendaLocationBar agenda={agenda} />
+      ) : keywordView !== undefined ? (
+        <KeywordLocationBar label={keywordView.label} />
       ) : (
         <LocationBar
           path={path}
@@ -838,7 +937,19 @@ export function App({
             />
           ) : (
             <>
-              {currentParent === undefined ? null : (
+              {keywordView === undefined ? null : (
+                <KeywordHeading
+                  label={keywordView.label}
+                  selected={keywordView.headingSelected}
+                  focusToken={state.focus.token}
+                  onSelect={() => {
+                    leaveVisualModes()
+                    store.selectKeywordHeading()
+                  }}
+                  onKeyDown={keywordHeadingKeyDown}
+                />
+              )}
+              {currentParent === undefined || keywordView !== undefined ? null : (
                 <section
                   aria-label="Current parent"
                   className="current-parent"
@@ -887,11 +998,11 @@ export function App({
               )}
               <NodeList
                 lineNumbers={lineNumbers}
-                colorDepthOffset={path.length}
+                colorDepthOffset={keywordView === undefined ? path.length : 1}
                 breadcrumbTargets={breadcrumbTargets}
                 onBreadcrumbTarget={setBreadcrumbTarget}
                 dragFreeze={dragFreeze}
-                focusedNodeId={focus?.nodeId}
+                focusedNodeId={keywordView?.headingSelected === true ? undefined : focus?.nodeId}
                 isExpanded={isExpanded}
                 locked={persistenceLocked}
                 nodes={nodes}

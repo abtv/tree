@@ -14,6 +14,8 @@ export interface SearchText extends SearchOccurrence {
 
 export type SearchScope =
   | { readonly kind: 'tree'; readonly parentId: NodeId | null }
+  /** The displayed rows of a keyword view, in display order (`docs/PRODUCT.md` §20.16.4). */
+  | { readonly kind: 'rows'; readonly nodeIds: readonly NodeId[] }
   | {
       readonly kind: 'agenda'
       readonly projection: readonly AgendaProjectionDay[]
@@ -56,6 +58,13 @@ export function* searchScope(document: Document, scope: SearchScope): SearchWork
   for (const node of forest(document.roots)) {
     nodes.set(node.id, node)
     yield undefined
+  }
+  if (scope.kind === 'rows') {
+    for (const nodeId of scope.nodeIds) {
+      const node = nodes.get(nodeId)
+      yield node === undefined ? undefined : { nodeId: node.id, text: node.text }
+    }
+    return
   }
   for (const day of scope.projection) {
     yield undefined

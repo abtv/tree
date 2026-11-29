@@ -87,6 +87,17 @@ export class EditorRuntimeState {
         }
       }
     }
+    // Any navigation to a real parent, and Agenda, leave the keyword view.
+    if (next.keywordView !== undefined && (next.agenda !== undefined || next.location.currentParentId !== null))
+      delete next.keywordView
+    // A new focus for a row takes the selection from the keyword heading, unless the command set the view.
+    if (
+      next.keywordView?.headingSelected === true &&
+      previous.status === 'ready' &&
+      previous.keywordView === next.keywordView &&
+      previous.focus.token !== next.focus.token
+    )
+      next.keywordView = { ...next.keywordView, headingSelected: false }
     this.beforeInstall(next, previous)
     if (next.agenda === undefined) this.showTreeLocation(next, previous)
     // Both branches install the same snapshot; the delete only drops an explicit `operationError: undefined` key.
@@ -125,7 +136,8 @@ export class EditorRuntimeState {
     const switched = expansion !== next.expansion
     next.expansion = expansion
 
-    if (previousTree === undefined || switched) {
+    // A keyword view lists nodes whose ancestors may be folded; its selection is always displayed.
+    if ((previousTree === undefined || switched) && next.keywordView === undefined) {
       const location = normalizeVisibleLocation(next.document, next.location, (id) => isNodeExpanded(expansion, id))
       if (location !== next.location) {
         next.location = location

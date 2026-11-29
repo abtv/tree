@@ -7,6 +7,7 @@ import { buildVisibleRows } from '../../application/visible-rows'
 import { EditorSearch } from '../../application/editor-search'
 import { AgendaRowsCache } from '../../application/agenda-rows'
 import { EmojiHistory } from '../../application/emoji-history'
+import { KeywordMatcher } from '../../domain/keywords'
 
 /** The public surface of `EditorStore`, without the class's private branding. */
 export type EditorStorePublic = { [K in keyof EditorStore]: EditorStore[K] }
@@ -76,6 +77,16 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     starTarget: undefined,
     toggleStarNode: vi.fn(() => false),
     toggleMarkNode: vi.fn(() => false),
+    keywordMatcher: vi.fn(() => new KeywordMatcher([])),
+    toggleKeyword: vi.fn(() => false),
+    toggleKeywordPhrase: vi.fn(() => false),
+    keywordRanges: vi.fn(() => []),
+    keywordOccurrence: vi.fn(() => undefined),
+    openKeyword: vi.fn(() => false),
+    selectKeywordHeading: vi.fn(() => false),
+    selectFirstKeywordRow: vi.fn(() => false),
+    createFromKeywordHeading: vi.fn(() => false),
+    getKeywordViewNodes: vi.fn(() => []),
     searchOrigin: vi.fn((offset: number) => ({ nodeId: 'a', offset })),
     searchNodeSuggestions: vi.fn(() => []),
     searchNodes: vi.fn((_query, publish) => {

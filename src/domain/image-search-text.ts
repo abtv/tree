@@ -75,7 +75,7 @@ export function imageSearchTextEnrichment(id: AttachmentId, searchText: string):
       paths = found
     }
     const roots = replace(document.roots, paths, 0)
-    const next = roots === document.roots ? document : { roots }
+    const next = roots === document.roots ? document : { ...document, roots }
     inheritAttachmentIds(document, next)
     documents.set(document, next)
     return next

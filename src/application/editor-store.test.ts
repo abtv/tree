@@ -1391,7 +1391,7 @@ describe('EditorStore', () => {
       await store.flushPersistence()
 
       expect(services.saves.at(-1)).toMatchObject({
-        version: 6,
+        version: 7,
         document: { roots: [{ id: 'a' }, { id: 'b', struckThrough: true }, { id: 'c', struckThrough: true }] },
       })
       expect((services.saves.at(-1) as { document: { roots: TreeNode[] } }).document.roots[0]).not.toHaveProperty(
@@ -1786,7 +1786,7 @@ describe('EditorStore', () => {
       clock.runAll()
       await store.flushPersistence()
 
-      expect(services.saves.at(-1)).toMatchObject({ version: 6, view: { expandedIds: ['root'] } })
+      expect(services.saves.at(-1)).toMatchObject({ version: 7, view: { expandedIds: ['root'] } })
 
       store.applyFold('open', 'child')
       await store.flushPersistence()

@@ -56,7 +56,9 @@ export function navigateVertically({
         ? rows.length > 0
         : true
       : rowIndex < 0 ||
-        (direction === 'down' ? rowIndex < rows.length - 1 : rowIndex > 0 || before.location.currentParentId !== null)
+        (direction === 'down'
+          ? rowIndex < rows.length - 1
+          : rowIndex > 0 || before.location.currentParentId !== null || before.keywordView !== undefined)
     // Every node's image is a step, so a count consumes the same steps as repeated single motions.
     const step = verticalCaretTransition(
       caret,
@@ -81,6 +83,8 @@ export function navigateVertically({
     rowIndex += direction === 'down' ? 1 : -1
     const after = store.getSnapshot()
     if (after.status !== 'ready') break
+    // The keyword heading is not an editor; it takes the selection and its own focus.
+    if (after.keywordView?.headingSelected === true) break
     // Mutation triage: a ready snapshot always carries `focus` and `document` (see `EditorSnapshot`),
     // so the optional chains, the `focus === undefined` clause, and the `document` guard below are
     // defensive and unreachable; changing them cannot alter a result.

@@ -14,7 +14,7 @@ import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
-import { captureFocusRestoration, getCaret } from './editor-dom'
+import { captureFocusRestoration, getCaret, getSelectionRange } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 export function useCommandPanel(options: {
@@ -192,6 +192,15 @@ export function useCommandPanel(options: {
             },
             toggleMarkNode: async () => {
               store.toggleMarkNode()
+            },
+            toggleKeyword: async () => {
+              // Closing the panel has already restored the editor and its selection.
+              const active = document.activeElement
+              const snapshot = store.getSnapshot()
+              if (!(active instanceof HTMLElement) || !active.matches('.node-input') || snapshot.status !== 'ready')
+                return
+              const { start, end } = getSelectionRange(active)
+              store.toggleKeyword(snapshot.focus.nodeId, start, end)
             },
             reindexAllImages: async () => store.reindexAllImages(),
             showAbout: async () => {

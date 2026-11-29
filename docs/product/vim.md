@@ -321,11 +321,11 @@ Normal mode also supports:
 
 #### 20.2.32 Leader Commands
 
-In Vim Normal mode, `Space` is Tree's Leader. These sequences work when focus is on a Tree node editor or an Agenda editor or row:
+In Vim Normal and character Visual modes, `Space` is Tree's Leader. These sequences work when focus is on a Tree node editor, an Agenda editor or row, or a keyword heading (§20.16.4):
 
 * `<Leader><Leader>` opens Global Search (§20.14).
-* `<Leader>m` opens the list of marked nodes, and `<Leader>s` opens the list of starred nodes (§20.14.6).
-* `<Leader>tm` toggles the selected node's mark (§2.7), and `<Leader>ts` toggles its star (§2.6).
+* `<Leader>m` opens the list of marked nodes, and `<Leader>s` opens the list of starred nodes (§20.14.6). `<Leader>k` opens the list of keywords (§20.16.3).
+* `<Leader>tm` toggles the selected node's mark (§2.7), and `<Leader>ts` toggles its star (§2.6). `<Leader>tk` toggles a keyword (§20.16.1).
 * `<Leader>q` quits Tree like the `quit` command (§20.2.30), including save-before-quit; in the browser it uses that command's save-and-close behavior.
 * `<Leader>p` switches between Tree and Agenda using the same opening and focus restoration as `Cmd+P` (§23.1). Holding `p` does not switch views again.
 * `<Leader>e` toggles the selected Tree node's fold (§2.4) or the selected Agenda day's fold (§23.5), with the same behavior as `Cmd+E`.
@@ -342,9 +342,9 @@ Mark and star have the same target and availability as the corresponding command
 * An unmatched continuation cancels the sequence and is discarded with it. For example, `Space a` and `Space t a` do nothing when pressed within the timeout, and `Space Tab` does not move a node. `Space a t` still leaves Vim waiting for the character after an ordinary `t`.
 * Escape, a pointer press, or loss of editor focus also cancels an unfinished sequence. A shortcut that uses Control, Command or Option cancels it too and then runs as usual.
 
-Leader starts only when no Vim command is pending, so a command such as `f` or `r` can still take a space as its character. Outside Normal mode, in popups, and on other controls, Space retains its existing behavior.
+Leader starts only when no Vim command is pending, so a command such as `f` or `r` can still take a space as its character. Outside Normal and character Visual modes, in popups, and on other controls, Space retains its existing behavior.
 
-On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader><Leader>` opens the ordinary notes Search (§20.14), not a search of the reference; `<Leader>m` and `<Leader>s` likewise open the notes' marked and starred lists. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star and Import Notes via Leader require returning to the notes.
+On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader><Leader>` opens the ordinary notes Search (§20.14), not a search of the reference; `<Leader>m`, `<Leader>s` and `<Leader>k` likewise open the notes' marked, starred and keyword lists. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star, keyword and Import Notes via Leader require returning to the notes.
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 

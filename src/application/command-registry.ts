@@ -27,6 +27,7 @@ export interface CommandCapabilities {
 export interface CommandServices {
   toggleStarNode?(): Promise<void>
   toggleMarkNode?(): Promise<void>
+  toggleKeyword?(): Promise<void>
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
   find?(): Promise<void>
@@ -87,6 +88,15 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: (context) => context.marked === true,
     run: async (services) => {
       await services.toggleMarkNode?.()
+    },
+  },
+  {
+    name: 'toggle-keyword',
+    aliases: [],
+    description: 'Mark or unmark the word or selection as a keyword',
+    active: () => false,
+    run: async (services) => {
+      await services.toggleKeyword?.()
     },
   },
   {

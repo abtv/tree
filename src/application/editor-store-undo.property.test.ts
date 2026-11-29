@@ -39,6 +39,7 @@ function sameNode(a: TreeNode, b: TreeNode): boolean {
  * rebuilding an identical tree (for example pasting empty clipboard text). */
 function sameDocument(a: Document, b: Document): boolean {
   if (a === b) return true
+  if ((a.keywords ?? []).join('\n') !== (b.keywords ?? []).join('\n')) return false
   if (a.roots.length !== b.roots.length) return false
   for (let i = 0; i < a.roots.length; i++) {
     if (!sameNode(a.roots[i]!, b.roots[i]!)) return false

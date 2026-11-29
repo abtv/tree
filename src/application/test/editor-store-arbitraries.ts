@@ -64,6 +64,9 @@ export const command = fc.record({
     'moveToParent',
     'strike',
     'mark',
+    'keyword',
+    'openKeyword',
+    'keywordHeading',
   ),
   a: fc.nat({ max: 1_000 }),
   b: fc.nat({ max: 1_000 }),
@@ -97,6 +100,9 @@ export type CommandAction = {
     | 'strike'
     | 'star'
     | 'mark'
+    | 'keyword'
+    | 'openKeyword'
+    | 'keywordHeading'
   a: number
   b: number
   text: string
@@ -165,6 +171,7 @@ export function createServices(
 export function isDisplayed(store: EditorStore): boolean {
   const state = store.getSnapshot()
   if (state.status !== 'ready') return false
+  if (state.keywordView?.headingSelected === true) return true
   const selected = state.location.selectedNodeId
   return selected === state.location.currentParentId || store.getVisibleRows().some((row) => row.node.id === selected)
 }
@@ -327,6 +334,28 @@ export async function applyCommand(
     case 'mark':
       store.toggleMarkNode()
       break
+    case 'keyword': {
+      // `<Leader>tk` on a caret or a short Visual range anywhere in some node's text.
+      const node = nodes[action.a % nodes.length]!
+      const start = action.b % (node.text.length + 1)
+      store.toggleKeyword(node.id, start, start + (action.text.length % 4))
+      break
+    }
+    case 'openKeyword': {
+      const keywords = state.document.keywords ?? []
+      if (keywords.length > 0) store.openKeyword(keywords[action.a % keywords.length]!.toLowerCase())
+      break
+    }
+    case 'keywordHeading': {
+      const view = state.keywordView
+      if (view === undefined) break
+      const choice = action.a % 4
+      if (choice === 0) store.selectKeywordHeading()
+      else if (choice === 1) store.createFromKeywordHeading()
+      else if (choice === 2) store.selectFirstKeywordRow(action.b % 10)
+      else store.toggleKeywordPhrase(view.label)
+      break
+    }
   }
 
   return true

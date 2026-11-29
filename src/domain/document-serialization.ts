@@ -14,6 +14,7 @@ import {
 } from './document-types'
 import { isValidLocation } from './document-operations'
 import { normalizeLinks } from './document-links'
+import { normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
@@ -22,7 +23,7 @@ import { dayNumberOf, weekdayOf } from './calendar-date'
 
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
 const validatedDocuments = new WeakSet<Document>()
-const currentVersion = 6
+const currentVersion = 7
 
 export function hasNewerDocumentVersion(value: unknown): boolean {
   return (
@@ -181,6 +182,7 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
     throw new Error('The saved document has an unsupported format.')
   }
   assertView(value)
+  assertKeywords(value.document.keywords)
 
   const roots = value.document.roots
   // walkNodes repeats this array check with the same error before reading any root.
@@ -252,7 +254,11 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   assertView(value)
 
   const nodeIds = new Set<NodeId>()
-  const document: Document = { roots: parseNodes(value.document.roots, nodeIds) }
+  const keywords = parseKeywords(value.document.keywords)
+  const document: Document = {
+    roots: parseNodes(value.document.roots, nodeIds),
+    ...(keywords.length === 0 ? {} : { keywords }),
+  }
   if (document.roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -377,6 +383,18 @@ function walkNodes(
   }
 
   return output
+}
+
+/** Version 7 keywords: absent, or an array of strings (ADR 0032). */
+function assertKeywords(value: unknown): void {
+  if (value !== undefined && (!Array.isArray(value) || !value.every((keyword) => typeof keyword === 'string'))) {
+    throw new Error('Saved keywords are invalid.')
+  }
+}
+
+function parseKeywords(value: unknown): readonly string[] {
+  assertKeywords(value)
+  return value === undefined ? [] : normalizeKeywordList(value as string[])
 }
 
 function parseLinks(value: unknown, text: string): LinkRange[] {

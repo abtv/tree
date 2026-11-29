@@ -15,8 +15,15 @@ import type { InferredSearchMarker } from '../domain/node-search-query'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
-import { captureFocusRestoration } from './editor-dom'
-import { GlobalSearchSession, hasGroupHeading, startsSearchGroup, type SearchScope } from './global-search-session'
+import { captureFocusRestoration, getCaret } from './editor-dom'
+import {
+  GlobalSearchSession,
+  hasGroupHeading,
+  keywordOfResult,
+  keywordResultId,
+  startsSearchGroup,
+  type SearchScope,
+} from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
@@ -126,6 +133,7 @@ function SearchResultText({
   onReveal,
   tagMatches = NO_MATCHES,
   struckMatches = NO_MATCHES,
+  keywordMatches = NO_MATCHES,
 }: {
   text: string
   query: string
@@ -134,6 +142,8 @@ function SearchResultText({
   onReveal(): void
   tagMatches?: readonly TextMatch[] | undefined
   struckMatches?: readonly TextMatch[] | undefined
+  /** Keyword occurrences drawn bold (`docs/PRODUCT.md` §20.16.2). */
+  keywordMatches?: readonly TextMatch[] | undefined
 }): React.JSX.Element {
   const matches = useSearchDecorations(text, query, tagMatches, markerFragments)
   const firstMatch = useRef<HTMLElement>(null)
@@ -153,23 +163,30 @@ function SearchResultText({
     }
   }, [matches, onReveal, revealKey])
 
+  /** Splits a span at struck-through and keyword boundaries; each piece carries the classes covering it. */
   function renderText(start: number, end: number): React.ReactNode {
-    const parts: React.ReactNode[] = []
-    let offset = start
-    for (const range of struckMatches) {
-      const from = Math.max(offset, range.start)
-      const to = Math.min(end, range.end)
-      if (from >= to) continue
-      parts.push(text.slice(offset, from))
-      parts.push(
-        <span className="node-text-struck" key={from}>
-          {text.slice(from, to)}
-        </span>,
-      )
-      offset = to
+    const boundaries = new Set([start, end])
+    for (const range of [...struckMatches, ...keywordMatches]) {
+      if (range.start > start && range.start < end) boundaries.add(range.start)
+      if (range.end > start && range.end < end) boundaries.add(range.end)
     }
-    parts.push(text.slice(offset, end))
-    return parts
+    const points = [...boundaries].sort((first, second) => first - second)
+    const covers = (ranges: readonly TextMatch[], from: number): boolean =>
+      ranges.some((range) => range.start <= from && range.end > from)
+    return points.slice(0, -1).map((from, index) => {
+      const to = points[index + 1]!
+      const classes = [
+        ...(covers(struckMatches, from) ? ['node-text-struck'] : []),
+        ...(covers(keywordMatches, from) ? ['keyword-text'] : []),
+      ]
+      return classes.length === 0 ? (
+        text.slice(from, to)
+      ) : (
+        <span className={classes.join(' ')} key={from}>
+          {text.slice(from, to)}
+        </span>
+      )
+    })
   }
 
   return (
@@ -212,6 +229,15 @@ export function GlobalSearchPopup({
         initial: () => store.initialSearchResults(),
         suggestions: (query, uniqueOnly) => store.searchNodeSuggestions(query, uniqueOnly),
         search: (query, publish) => store.searchNodes(query, publish),
+        keywords: () =>
+          store
+            .keywordMatcher()
+            .keywords.toSorted((first, second) => first.localeCompare(second, undefined, { sensitivity: 'base' }))
+            .map((keyword) => ({
+              id: keywordResultId(keyword.toLowerCase()),
+              text: keyword,
+              path: null,
+            })),
       }),
     [store],
   )
@@ -282,6 +308,7 @@ export function GlobalSearchPopup({
     setRevealRevision((revision) => revision + 1)
   }, [])
   const restore = useRef<() => void>(() => undefined)
+  const openingCaret = useRef<number | undefined>(undefined)
 
   const resultWindow = computeSearchResultWindow(items ?? [], layout.offsetAt, windowTop, viewportHeight, selected)
   const renderedIndices = Array.from(
@@ -306,7 +333,10 @@ export function GlobalSearchPopup({
     if (id === undefined) return
     restore.current()
     beforeVisit()
-    store.openSearchResult(id)
+    const keyword = keywordOfResult(id)
+    if (keyword === undefined) store.openSearchResult(id)
+    // The keyword view returns to the editor caret captured when the list opened.
+    else store.openKeyword(keyword, openingCaret.current)
   }
 
   useEffect(
@@ -336,6 +366,9 @@ export function GlobalSearchPopup({
         document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
       )
         return
+      const active = document.activeElement
+      openingCaret.current =
+        active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
       beforeOpen()
       restore.current = captureFocusRestoration()
       session.open(nextScope)
@@ -594,7 +627,11 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const scopeTitle = scope === 'marked' ? 'Marked' : scope === 'starred' ? 'Starred' : undefined
+  const keywordScope = scope === 'keywords'
+  const keywordMatcher = store.keywordMatcher()
+  const scopeTitle =
+    scope === 'marked' ? 'Marked' : scope === 'starred' ? 'Starred' : keywordScope ? 'Keywords' : undefined
+  const scopeLabel = keywordScope ? 'Keywords' : `${scopeTitle} nodes`
   const heading = scopeTitle ?? (query === '' ? initialHeading : 'Results')
   const emptyText =
     completedQuery !== ''
@@ -603,7 +640,9 @@ export function GlobalSearchPopup({
         ? 'No marked nodes'
         : scope === 'starred'
           ? 'No starred nodes'
-          : 'No marked or starred nodes'
+          : keywordScope
+            ? 'No keywords'
+            : 'No marked or starred nodes'
 
   return (
     <div
@@ -611,7 +650,7 @@ export function GlobalSearchPopup({
       className="global-search-popup"
       role="dialog"
       aria-modal="true"
-      aria-label={scopeTitle === undefined ? 'Search' : `${scopeTitle} nodes`}
+      aria-label={scopeTitle === undefined ? 'Search' : scopeLabel}
     >
       <SearchQueryInput
         ref={input}
@@ -619,7 +658,9 @@ export function GlobalSearchPopup({
         className="node-search-input"
         aria-label="Search query"
         placeholder={
-          scopeTitle === undefined ? 'Search text, #tag, @person or &event' : `Filter ${scopeTitle.toLowerCase()} nodes`
+          scopeTitle === undefined
+            ? 'Search text, #tag, @person or &event'
+            : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
         }
         value={query}
         data-editor-focus-borrow=""
@@ -688,11 +729,7 @@ export function GlobalSearchPopup({
         ref={panel}
         role="listbox"
         aria-label={
-          scopeTitle !== undefined
-            ? `${scopeTitle} nodes`
-            : query === ''
-              ? 'Marked and starred nodes'
-              : 'Search results'
+          scopeTitle !== undefined ? scopeLabel : query === '' ? 'Marked and starred nodes' : 'Search results'
         }
         aria-busy={pending}
         className="node-search-results"
@@ -735,6 +772,7 @@ export function GlobalSearchPopup({
                     query={highlightQuery}
                     markerFragments={completedMarkerFragments}
                     tagMatches={item.tagMatches}
+                    keywordMatches={keywordScope ? undefined : store.keywordRanges(item.id, item.text)}
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
                   />
@@ -768,6 +806,7 @@ export function GlobalSearchPopup({
                           markerFragments={completedMarkerFragments}
                           tagMatches={item.pathTagMatches}
                           struckMatches={item.pathStruckMatches}
+                          keywordMatches={keywordMatcher.findOutsideTags(item.path)}
                           revealKey={headingSelected && !pending ? resultRevealKey : undefined}
                           onReveal={requestReveal}
                         />
@@ -795,7 +834,7 @@ export function GlobalSearchPopup({
                           <span className="node-mark" role="img" aria-label="Marked" />
                         ) : null}
                         <span
-                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}`}
+                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}${keywordScope ? ' keyword-text' : ''}`}
                         >
                           {item.imageExcerpt?.ancestor !== undefined && <ImageExcerpt excerpt={item.imageExcerpt} />}
                           {title && item.imageExcerpt !== undefined ? (
@@ -818,7 +857,7 @@ export function GlobalSearchPopup({
                             />
                           )}
                         </span>
-                        {item.path === null && (
+                        {item.path === null && !keywordScope && (
                           <span
                             className="recent-node-root location-icon"
                             role="img"

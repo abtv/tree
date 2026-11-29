@@ -749,6 +749,8 @@ export function handleVimKey(
     vim.setMode('visual')
     setSelectionRange(input, cursor, moveCharacterOffset(node.text, cursor, 1))
   } else if (!visual && event.key === 'V') {
+    // A sibling range would reach real siblings that a keyword view does not list (§20.16.4).
+    if (snapshot.status === 'ready' && snapshot.keywordView !== undefined) return handled()
     if (vim.nodeVisual.enter(node.id)) {
       setSelectionRange(input, cursor, cursor)
       vim.setMode('visual-node')
@@ -1057,7 +1059,9 @@ export function handleVimKey(
       vim.openAttachment(node.attachment.id)
     } else {
       const link = linkAtPosition(node.links, cursor)
+      const keyword = link === undefined ? store.keywordOccurrence(node.id, cursor) : undefined
       if (link !== undefined) window.open(link.url, '_blank', 'noopener,noreferrer')
+      else if (keyword !== undefined && store.openKeyword(keyword, cursor)) vim.syncImageCaretToFocus()
     }
   } else return false
   return handled()

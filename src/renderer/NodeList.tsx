@@ -199,7 +199,7 @@ function EditableNodeList({
       let changed = false
       for (const entry of entries) {
         const element = entry.target as HTMLElement
-        const nodeId = element.dataset.nodeId
+        const nodeId = element.dataset.nodeId ?? element.dataset.groupNodeId
         if (nodeId === undefined) continue
         const borderBox = entry.borderBoxSize?.[0]
         const height = borderBox === undefined ? element.getBoundingClientRect().height : borderBox.blockSize
@@ -364,6 +364,7 @@ function EditableNodeList({
     pinnedOffset = 0,
   ): React.JSX.Element => (
     <NodeRow
+      pathLabel={visibleRows[index]?.pathLabel}
       depth={depth}
       colorDepth={depth + colorDepthOffset}
       dragging={freeze?.nodeId === node.id}

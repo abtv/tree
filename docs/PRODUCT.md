@@ -26,6 +26,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20.2.7, 20.2.28, 20.2.29, 20.2.30 | [command-panel.md](product/command-panel.md) |
 | 20.2.26, 20.2.31, 20.14, 20.14.2, 20.14.3, 20.14.4, 20.14.5, 20.14.6 | [search.md](product/search.md) |
 | 20.9, 20.9.1, 20.9.2, 20.9.3, 20.10, 20.11, 20.12, 20.13 | [completion-and-tags.md](product/completion-and-tags.md) |
+| 20.16, 20.16.1, 20.16.2, 20.16.3, 20.16.4, 20.16.5 | [keywords.md](product/keywords.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
 | 23, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10, 23.11, 23.12, 23.13, 23.14, 23.15 | [agenda.md](product/agenda.md) |
 | 1.4, 1.5, 24, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 | [browser.md](product/browser.md) |

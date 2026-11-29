@@ -145,6 +145,11 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     moveBoundary: (boundary, cursor, count) => {
       const state = store.getSnapshot()
       if (state.status !== 'ready') return
+      // In a keyword view `gg` selects the keyword heading, which the store owns (§20.16.4).
+      if (state.keywordView !== undefined && boundary !== 'last' && count === undefined) {
+        store.moveSelectionBoundary(boundary, cursor)
+        return
+      }
       const target = moveSelectionBoundaryTransition(
         state.document,
         state.location,

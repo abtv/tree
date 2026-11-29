@@ -36,6 +36,8 @@ export interface TreeNode {
 
 export interface Document {
   readonly roots: readonly TreeNode[]
+  /** Normalized keyword phrases in the spelling of their first marking; absent when there are none. */
+  readonly keywords?: readonly string[]
 }
 
 export interface Location {
@@ -62,7 +64,7 @@ export interface PersistedAgendaFolds {
 }
 
 export interface PersistedEditorState {
-  readonly version: 1 | 2 | 3 | 4 | 5 | 6
+  readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7
   readonly document: Document
   readonly location: Location
   readonly view?: PersistedView

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
 import { dayNumberOf } from '../domain/calendar-date'
+import { suggestKeywords } from '../domain/keywords'
 import { CompletionController } from './completion-controller'
 import { expressionPosition, getCaret, getSelectionRange, readEditableContent } from './editor-dom'
 import type { NodeInputBindings } from './NodeInput'
@@ -124,8 +125,9 @@ export function useCompletion(
       const suggestion = popup.suggestions[index]
       if (suggestion === undefined) return
       close()
-      scheduleCaret(popup.nodeId, popup.start + suggestion.replacement.length)
-      store.replaceTextRange(popup.nodeId, popup.start, popup.end, suggestion.replacement)
+      const start = suggestion.start ?? popup.start
+      scheduleCaret(popup.nodeId, start + suggestion.replacement.length)
+      store.replaceTextRange(popup.nodeId, start, popup.end, suggestion.replacement)
       if (suggestion.id.startsWith('emoji:')) store.emojiHistory.remember(suggestion.id.slice('emoji:'.length))
     },
     [observe, close, scheduleCaret, store],
@@ -170,6 +172,7 @@ export function useCompletion(
         content.links,
         store.suggestTags(node.id, text, caret, content.links),
         store.emojiHistory.suggestions,
+        suggestKeywords(store.keywordMatcher().keywords, text, caret, content.links),
       )
       context.current =
         state.status === 'ready'

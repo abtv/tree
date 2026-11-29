@@ -39,7 +39,7 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   )
   if (restore === undefined) return
   if (restore.kind === 'nodes') {
-    if (state.agenda !== undefined) return
+    if (state.agenda !== undefined || state.keywordView !== undefined) return
     setNodeVisualSelection({ anchorId: restore.anchorId, focusId: restore.focusId })
     store.selectNode(restore.focusId, 0)
     changeVimMode('visual-node')

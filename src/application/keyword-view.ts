@@ -1,0 +1,98 @@
+import { locateNode, type Document, type Location, type NodeId, type TreeNode } from '../domain/document'
+import { documentKeywords, singleKeywordMatcher } from '../domain/keywords'
+import { COLLAPSED_EXPANSION_STATE, isNodeExpanded, type ExpansionState } from './expansion-state'
+import { label } from './node-result'
+import type { VisibleRow } from './visible-rows'
+
+/** A keyword opened as the current parent (`docs/PRODUCT.md` §20.16.4). Runtime only: nothing here is saved. */
+export interface KeywordViewState {
+  readonly key: string
+  readonly label: string
+  readonly origin: { readonly location: Location; readonly cursor: number }
+  /** Nodes listed since opening stay listed, so an edit never removes a row under the caret. */
+  readonly members: ReadonlySet<NodeId>
+  /** The view's own folds; they never change or save Tree's expansion. */
+  readonly expansion: ExpansionState
+  /** The read-only keyword heading holds the selection instead of a row. */
+  readonly headingSelected: boolean
+}
+
+export function openKeywordView(
+  key: string,
+  keywordLabel: string,
+  origin: KeywordViewState['origin'],
+  members: readonly TreeNode[],
+): KeywordViewState {
+  return {
+    key,
+    label: keywordLabel,
+    origin,
+    members: new Set(members.map((node) => node.id)),
+    expansion: COLLAPSED_EXPANSION_STATE,
+    headingSelected: members.length === 0,
+  }
+}
+
+/** Listed nodes in document order: every current occurrence and every node listed before. */
+export function keywordViewNodes(document: Document, view: KeywordViewState): readonly TreeNode[] {
+  const keyword = documentKeywords(document).find((candidate) => candidate.toLowerCase() === view.key)
+  const matcher = keyword === undefined ? undefined : singleKeywordMatcher(keyword)
+  const found: TreeNode[] = []
+  const stack = [...document.roots].reverse()
+  while (stack.length > 0) {
+    const node = stack.pop()!
+    if (view.members.has(node.id) || (matcher?.nodeKeywords(node).length ?? 0) > 0) found.push(node)
+    for (let index = node.children.length - 1; index >= 0; index -= 1) stack.push(node.children[index]!)
+  }
+  return found
+}
+
+/**
+ * Flat rows of the listed nodes; an expanded row shows its children, and no node appears twice. A
+ * listed row whose real parent differs from the previous listed row's carries that parent's path,
+ * which the list draws as a passive heading above it, as Agenda groups its matches.
+ */
+export function keywordViewRows(document: Document, view: KeywordViewState): readonly VisibleRow[] {
+  const nodes = keywordViewNodes(document, view)
+  const rows: VisibleRow[] = []
+  const emitted = new Set<NodeId>()
+  let previousParent: NodeId | null | undefined
+  const visit = (node: TreeNode, depth: number, parentId: NodeId | null, index: number, count: number): void => {
+    if (emitted.has(node.id)) return
+    emitted.add(node.id)
+    rows.push({ node, depth, parentId, siblingIndex: index, siblingCount: count })
+    if (node.children.length === 0 || !isNodeExpanded(view.expansion, node.id)) return
+    node.children.forEach((child, childIndex) => visit(child, depth + 1, node.id, childIndex, node.children.length))
+  }
+  nodes.forEach((node, index) => {
+    if (emitted.has(node.id)) return
+    const ancestors = locateNode(document, node.id)?.ancestors ?? []
+    const realParent = ancestors.at(-1)?.id ?? null
+    const start = rows.length
+    visit(node, 0, null, index, nodes.length)
+    if (realParent !== null && realParent !== previousParent)
+      rows[start] = { ...rows[start]!, pathLabel: ancestors.map(label).join(' › ') }
+    previousParent = realParent
+  })
+  return rows
+}
+
+/**
+ * Nodes a command created: in `next` but not in `previous`, and not inside another created node, such as
+ * the lines of a multi-line paste or the roots of a put forest.
+ */
+export function createdRoots(previous: Document, next: Document): readonly NodeId[] {
+  const created: NodeId[] = []
+  const stack = [...next.roots]
+  while (stack.length > 0) {
+    const node = stack.pop()!
+    if (locateNode(previous, node.id) === undefined) created.push(node.id)
+    else stack.push(...node.children)
+  }
+  return created
+}
+
+/** Whether `nodeId` shows as a row of the view, rather than only existing in the document. */
+export function isKeywordRow(rows: readonly VisibleRow[], nodeId: NodeId): boolean {
+  return rows.some((row) => row.node.id === nodeId)
+}

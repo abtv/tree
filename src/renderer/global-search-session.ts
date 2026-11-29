@@ -9,13 +9,29 @@ interface SearchSource {
   initial(): readonly NodeResult[]
   suggestions(query: string, uniqueOnly?: boolean): readonly string[]
   search(query: string, publish: (results: readonly NodeResult[]) => void): () => void
+  /** Every document keyword as a list row whose id is `keywordResultId` of its identity. */
+  keywords?(): readonly NodeResult[]
 }
 
-/** `all` is global Search; `marked` and `starred` list and filter only nodes with that flag. */
-export type SearchScope = 'all' | 'marked' | 'starred'
+/**
+ * `all` is global Search; `marked` and `starred` list and filter only nodes with that flag;
+ * `keywords` lists the document's keywords instead of nodes.
+ */
+export type SearchScope = 'all' | 'marked' | 'starred' | 'keywords'
+
+const KEYWORD_RESULT_PREFIX = 'keyword:'
+
+export function keywordResultId(key: string): string {
+  return `${KEYWORD_RESULT_PREFIX}${key}`
+}
+
+/** The keyword identity a list row opens, or undefined for a node row. */
+export function keywordOfResult(id: string): string | undefined {
+  return id.startsWith(KEYWORD_RESULT_PREFIX) ? id.slice(KEYWORD_RESULT_PREFIX.length) : undefined
+}
 
 function inScope(scope: SearchScope, items: readonly NodeResult[]): readonly NodeResult[] {
-  if (scope === 'all') return items
+  if (scope === 'all' || scope === 'keywords') return items
   return items.filter((item) => (scope === 'marked' ? item.marked : item.starred) === true)
 }
 
@@ -113,7 +129,20 @@ export class GlobalSearchSession {
     this.completionAccepted = false
     this.selectionStart = 0
     this.selectionEnd = 0
-    this.set({ ...closed, scope, items: inScope(scope, this.source.initial()) })
+    this.set({ ...closed, scope, items: this.initialItems(scope) })
+  }
+
+  private initialItems(scope: SearchScope): readonly NodeResult[] {
+    return scope === 'keywords' ? (this.source.keywords?.() ?? []) : inScope(scope, this.source.initial())
+  }
+
+  /** The keyword list filters locally by a case-insensitive substring of each word of the query. */
+  private filterKeywords(query: string): void {
+    const terms = query.toLowerCase().split(/\s+/u).filter(Boolean)
+    const items = (this.source.keywords?.() ?? []).filter((item) =>
+      terms.every((term) => item.text.toLowerCase().includes(term)),
+    )
+    this.set({ ...closed, scope: 'keywords', query, completedQuery: query, highlightQuery: query, items })
   }
 
   public close(): boolean {
@@ -130,11 +159,15 @@ export class GlobalSearchSession {
     this.completionAccepted = completedTag
     this.selectionStart = selectionStart
     this.selectionEnd = selectionEnd
+    if (this.snapshot.scope === 'keywords') {
+      this.filterKeywords(query)
+      return
+    }
     if (query === '') {
       this.cancel()
       this.markerNames.clear()
       const { scope } = this.snapshot
-      this.set({ ...closed, scope, items: inScope(scope, this.source.initial()) })
+      this.set({ ...closed, scope, items: this.initialItems(scope) })
       return
     }
 
@@ -144,13 +177,19 @@ export class GlobalSearchSession {
   public refresh(): void {
     const { items, query } = this.snapshot
     if (items === undefined) return
-    if (query === '') this.edit(query)
+    if (query === '' || this.snapshot.scope === 'keywords') this.edit(query)
     else this.updateQuery(query, 'refresh')
   }
 
   public updateSelection(start: number, end = start): void {
-    const { items, query } = this.snapshot
-    if (items === undefined || query === '' || (start === this.selectionStart && end === this.selectionEnd)) return
+    const { items, query, scope } = this.snapshot
+    if (
+      items === undefined ||
+      query === '' ||
+      scope === 'keywords' ||
+      (start === this.selectionStart && end === this.selectionEnd)
+    )
+      return
     this.completionAccepted = false
     this.selectionStart = start
     this.selectionEnd = end

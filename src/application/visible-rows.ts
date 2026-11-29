@@ -6,6 +6,8 @@ export interface VisibleRow {
   readonly parentId: string | null
   readonly siblingIndex: number
   readonly siblingCount: number
+  /** The real ancestor path drawn as a passive heading above this row in a keyword view. */
+  readonly pathLabel?: string
 }
 
 /** Reuse a tentative position only while it still names the selected node. */

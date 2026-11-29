@@ -1,0 +1,412 @@
+import { describe, expect, it } from 'vitest'
+import { EditorStore, type EditorServices } from './editor-store'
+import type { Document, PersistedEditorState, TreeNode } from '../domain/document'
+import type { ReadySnapshot } from './editor-runtime-state'
+
+const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
+
+/**
+ * Tree project
+ *   Alex needs Vim
+ *   other
+ * Telegram
+ *   team
+ *     alex reviews
+ * Notes (child: alex later)
+ */
+const document: Document = {
+  roots: [
+    node('tree', 'Tree project', [node('vim', 'Alex needs Vim'), node('other', 'other')]),
+    node('telegram', 'Telegram', [node('team', 'team', [node('reviews', 'alex reviews')])]),
+    node('notes', 'Notes', [node('later', 'alex later')]),
+  ],
+  keywords: ['Alex', 'Bob'],
+}
+
+async function setup(
+  initial: Document = document,
+  clipboardText = '',
+): Promise<{ store: EditorStore; saves: PersistedEditorState[] }> {
+  const saves: PersistedEditorState[] = []
+  let ids = 0
+  const services: EditorServices = {
+    load: async () => ({
+      version: 7,
+      document: initial,
+      location:
+        initial === document
+          ? { currentParentId: 'tree', selectedNodeId: 'other' }
+          : { currentParentId: null, selectedNodeId: initial.roots[0]!.id },
+      view: { expandedIds: [] },
+    }),
+    save: async (state) => {
+      saves.push(JSON.parse(JSON.stringify(state)) as PersistedEditorState)
+    },
+    readClipboard: async () => ({ kind: 'text', text: clipboardText }),
+    writeAttachment: async () => undefined,
+    cleanupAttachments: async () => undefined,
+  }
+  const store = new EditorStore(services, () => `new-${ids++}`)
+  await store.initialize()
+  return { store, saves }
+}
+
+const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
+const rows = (store: EditorStore): [string, string | undefined][] =>
+  store.getVisibleRows().map((row) => [row.node.id, row.pathLabel])
+const textOf = (store: EditorStore, id: string): string | undefined => {
+  const stack = [...ready(store).document.roots]
+  while (stack.length > 0) {
+    const next = stack.pop()!
+    if (next.id === id) return next.text
+    stack.push(...next.children)
+  }
+  return undefined
+}
+
+describe('marking keywords', () => {
+  // @requirement PRODUCT.md §20.16.1
+  it('marks the word under a caret, removes it on an occurrence, and undoes each change', async () => {
+    const { store } = await setup({ roots: [node('a', 'call Carol now')] })
+
+    expect(store.toggleKeyword('a', 6, 7)).toBe(true)
+    expect(ready(store).document.keywords).toEqual(['Carol'])
+    expect(store.keywordRanges('a', 'call Carol now')).toEqual([{ start: 5, end: 10, key: 'carol' }])
+
+    expect(store.toggleKeyword('a', 9, 10)).toBe(true)
+    expect(ready(store).document.keywords).toBeUndefined()
+
+    store.undo()
+
+    expect(ready(store).document.keywords).toEqual(['Carol'])
+
+    store.undo()
+
+    expect(ready(store).document.keywords).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.16.1
+  it('marks a selection extended to whole words and ignores text without a word', async () => {
+    const { store } = await setup({ roots: [node('a', 'meet Top   Bob -- soon')] })
+
+    expect(store.toggleKeyword('a', 6, 13)).toBe(true)
+    expect(ready(store).document.keywords).toEqual(['Top Bob'])
+    expect(store.toggleKeyword('a', 15, 16)).toBe(false)
+    expect(store.keywordOccurrence('a', 12)).toBe('top bob')
+  })
+})
+
+describe('the keyword view', () => {
+  // @requirement PRODUCT.md §20.16.4
+  it('lists every node containing the keyword with shared path headings and selects the first row', async () => {
+    const { store } = await setup()
+
+    expect(store.openKeyword('alex')).toBe(true)
+    expect(ready(store).keywordView).toMatchObject({ label: 'Alex', headingSelected: false })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'vim' })
+    expect(rows(store)).toEqual([
+      ['vim', 'Tree project'],
+      ['reviews', 'Telegram › team'],
+      ['later', 'Notes'],
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('opens a keyword without occurrences with only its heading selected', async () => {
+    const { store } = await setup()
+
+    expect(store.openKeyword('bob')).toBe(true)
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+    expect(rows(store)).toEqual([])
+    expect(store.openKeyword('nobody')).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('creates a top-level node that mentions the keyword from its heading', async () => {
+    const { store } = await setup()
+    store.openKeyword('bob')
+
+    expect(store.createFromKeywordHeading()).toBe(true)
+
+    const state = ready(store)
+    expect(state.document.roots.at(-1)).toEqual({ id: 'new-0', text: 'Bob ', children: [] })
+    expect(state.focus).toMatchObject({ nodeId: 'new-0', cursor: 4 })
+    expect(state.keywordView?.headingSelected).toBe(false)
+    expect(rows(store)).toEqual([['new-0', undefined]])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('creates a row sibling in its real parent, keeps it listed and keeps an edited row listed', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+
+    expect(store.createSibling('after')).toBe(true)
+    store.editText('vim', 'needs Vim')
+
+    expect(ready(store).document.roots[0]!.children.map(({ id }) => id)).toEqual(['vim', 'new-0', 'other'])
+    expect(rows(store)).toEqual([
+      ['vim', 'Tree project'],
+      ['new-0', undefined],
+      ['reviews', 'Telegram › team'],
+      ['later', 'Notes'],
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('moves the selection after a deletion to the next row, the previous row, then the heading', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.selectNode('reviews', 0)
+
+    store.deleteSelected()
+
+    expect(ready(store).location.selectedNodeId).toBe('later')
+
+    store.deleteSelected()
+
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+
+    store.deleteSelected()
+
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('ignores commands that change real parents or merge nodes', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.selectNode('reviews', 0)
+    const before = ready(store)
+
+    expect(store.shiftNodeVisual('out', 'reviews', 'reviews')).toBe(false)
+    expect(store.joinNodes({ count: 2 }, true)).toBe(false)
+    expect(store.backspaceAtStart(0)).toBe(false)
+    expect(store.moveNodeToParent('reviews', null, 0)).toBe(false)
+    store.moveNodeTo('reviews', 0)
+
+    expect(ready(store).document).toBe(before.document)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('keeps its own folds, which neither change nor save Tree folds', async () => {
+    const { store, saves } = await setup()
+    store.openKeyword('alex')
+    const treeExpansion = ready(store).expansion
+
+    store.toggleExpansion('vim')
+    store.toggleExpansion('later')
+
+    expect(ready(store).expansion).toBe(treeExpansion)
+    expect(store.getVisibleRows().map((row) => row.node.id)).toEqual(['vim', 'reviews', 'later'])
+
+    store.toggleExpansion('reviews')
+    store.applyFold('open-all')
+    await store.flushPersistence()
+
+    // View folds are not a persisted change, so no save is even requested.
+    expect(ready(store).expansion).toBe(treeExpansion)
+    expect(saves).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('moves between the heading and the first row', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+
+    store.moveSelection('up', 0)
+
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+
+    store.moveSelection('down', 0)
+
+    expect(ready(store).keywordView?.headingSelected).toBe(false)
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+
+    store.moveSelectionBoundary('first', 0)
+
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('stays open through Undo and Redo and keeps the heading after removing the keyword there', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.editText('vim', 'Alex needs Vim now')
+    store.endTextSession()
+
+    store.undo()
+
+    expect(ready(store).keywordView).toBeDefined()
+    expect(textOf(store, 'vim')).toBe('Alex needs Vim')
+
+    store.redo()
+
+    expect(ready(store).keywordView).toBeDefined()
+
+    store.selectKeywordHeading()
+    expect(store.toggleKeywordPhrase('Alex')).toBe(true)
+
+    expect(ready(store).document.keywords).toEqual(['Bob'])
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+    expect(rows(store).map(([id]) => id)).toEqual(['vim', 'reviews', 'later'])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('returns to its origin with the caret and saves the origin while it is open', async () => {
+    const { store, saves } = await setup()
+    store.selectNode('other', 3)
+    store.openKeyword('alex')
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+
+    store.leave()
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 3 })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('closes when a Search result is a top-level leaf, which keeps the root as its parent', async () => {
+    const { store } = await setup({ ...document, roots: [...document.roots, node('loose', 'loose leaf')] })
+    store.openKeyword('alex')
+
+    store.openSearchResult('loose')
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'loose' })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('deletes only the selected row for a counted dd and keeps whole-node commands from hidden siblings', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+
+    expect(store.deleteSiblingRange(2)?.map(({ id }) => id)).toEqual(['vim'])
+    expect(textOf(store, 'other')).toBe('other')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('ignores a vertical operator span such as dj, yj or cj that reaches an unlisted sibling', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    const before = ready(store).document
+
+    expect(store.applyNodeVisual('d', 'vim', 'other')).toBeUndefined()
+    expect(store.applyNodeVisual('y', 'vim', 'other')).toBeUndefined()
+    // `dj` on a last child clamps its span to the row itself; it still does nothing in the view.
+    expect(store.applyNodeVisual('d', 'vim', 'vim')).toBeUndefined()
+    expect(ready(store).document).toBe(before)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('selects the next listed row after a deletion even when Tree would choose an earlier real sibling', async () => {
+    const { store } = await setup({
+      roots: [
+        node('g1', 'Group one', [node('r1', 'alex a'), node('r2', 'alex b')]),
+        node('g2', 'Group two', [node('r3', 'alex c')]),
+      ],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.selectNode('r2', 0)
+
+    store.deleteSelected()
+
+    expect(ready(store).location.selectedNodeId).toBe('r3')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('returns to the Tree caret Agenda saved, not the Agenda caret, when opened from Agenda', async () => {
+    const { store } = await setup()
+    store.selectNode('other', 2)
+    store.openAgenda(2)
+
+    store.openKeyword('alex', 15)
+    store.leave()
+
+    expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('keeps node-targeted commands off the hidden node while the heading is selected', async () => {
+    const { store } = await setup()
+    store.openKeyword('bob')
+    const before = ready(store).document
+
+    expect(store.starTarget).toBeUndefined()
+    expect(store.toggleMarkNode()).toBe(false)
+    expect(store.toggleStarNode()).toBe(false)
+    expect(ready(store).document).toBe(before)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('keeps a row listed after an edit removes an occurrence that only a later edit added', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.editText('other', 'Alex other')
+    store.endTextSession()
+
+    expect(rows(store).map(([id]) => id)).toContain('other')
+
+    store.editText('other', 'Alx other')
+
+    expect(rows(store).map(([id]) => id)).toContain('other')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('lists every node a multi-line paste creates on a row', async () => {
+    const { store } = await setup(document, 'one\ntwo\nthree')
+    store.openKeyword('alex')
+
+    await store.paste('vim', 'Alex needs Vim'.length)
+
+    const listed = rows(store).map(([id]) => id)
+    const created = ready(store).document.roots[0]!.children.filter(({ id }) => id.startsWith('new-'))
+    expect(created.length).toBeGreaterThan(0)
+    for (const { id } of created) expect(listed).toContain(id)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('selects the heading, not a placeholder row, after deleting the only node', async () => {
+    const { store } = await setup({ roots: [node('only', 'Alex')], keywords: ['Alex'] })
+    store.openKeyword('alex')
+
+    store.deleteSelected()
+
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+    expect(rows(store)).toEqual([])
+    expect(ready(store).document.keywords).toEqual(['Alex'])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('keeps the selected row when Undo changes an unlisted node', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.selectNode('reviews', 0)
+    store.editText('other', 'changed elsewhere')
+    store.endTextSession()
+
+    store.undo()
+
+    expect(textOf(store, 'other')).toBe('other')
+    expect(ready(store).location.selectedNodeId).toBe('reviews')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('closes on entering a node and returns to Tree first when opened from Agenda', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.enter()
+
+    expect(ready(store).keywordView).toBeUndefined()
+
+    store.openAgenda()
+    expect(store.openKeyword('alex')).toBe(true)
+
+    expect(ready(store).agenda).toBeUndefined()
+    expect(ready(store).keywordView?.label).toBe('Alex')
+  })
+})

@@ -273,6 +273,23 @@ describe('session and command ports', () => {
     expect(f.deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
   })
 
+  // @requirement PRODUCT.md §20.16.4
+  it('selects the keyword heading for gg in a keyword view, while a counted boundary stays a row move', async () => {
+    const f = await fixture(undefined, 'call Alex')
+    f.store.toggleKeyword('node', 6, 7)
+    f.store.openKeyword('alex')
+
+    f.vim.moveBoundary('parent', 4)
+
+    expect(f.snapshot().keywordView?.headingSelected).toBe(true)
+    expect(f.deps.syncImageCaretToFocus).not.toHaveBeenCalled()
+
+    f.store.selectNode('node', 0)
+    f.vim.moveBoundary('last', 0)
+
+    expect(f.snapshot().keywordView?.headingSelected).toBe(false)
+  })
+
   it('does not publish a boundary caret while unavailable or without a destination', async () => {
     const unavailable = await fixture(undefined, 'hello', true)
 

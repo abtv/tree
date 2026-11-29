@@ -1,0 +1,67 @@
+# Keywords
+
+### 20.16 Keywords
+
+A keyword is a word or phrase that the user marks once. Tree then recognizes it wherever it occurs in the notes, draws it bold, and can open it as a parent that lists every node containing it. Keywords are part of the document: they are saved, exported and restored with the notes (§16, §24, §25), and an edit that adds or removes one is one undoable change (§10).
+
+A keyword stays in the document when no node mentions it any more. It leaves only when the user removes it.
+
+#### 20.16.1 Marking
+
+* In Vim Normal mode, `<Leader>tk` (§20.2.32) marks the word under the caret as a keyword.
+* In character Visual mode, `<Leader>tk` marks the selected text, extended at both ends to whole words, and returns to Normal mode.
+* On an existing occurrence, `<Leader>tk` removes that keyword instead, so every occurrence loses its bold weight.
+* In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection.
+* A word is a run of Unicode letters, digits and underscores. Marking text without a letter or digit does nothing.
+
+The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space. Keywords are case-insensitive: marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked.
+
+#### 20.16.2 Recognition and Presentation
+
+* An occurrence is the whole phrase inside one node's text, ignoring case, with any run of whitespace where the phrase has a space. It must start and end on word boundaries, so `cat` does not match inside `category`.
+* Where keywords overlap, the longest wins: with `foo` and `foo bar`, the text `foo bar` is one occurrence of `foo bar`.
+* Hyperlink text and tag, person and event names (§20.13) are never occurrences.
+* Occurrences use bold weight and keep their other colors, such as dates (§20.11), in Tree, editable and read-only Agenda rows, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).
+* Recognition changes no text, caret position or selection, in standard editing and every Vim mode.
+
+In Vim Normal mode, `Enter` on an occurrence opens that keyword (§20.16.4); `Enter` on a hyperlink keeps its own action. `Cmd+click` on an occurrence opens it in either editing mode, and the pointer shows a hand while the left `Cmd` key is held, as for links.
+
+#### 20.16.3 Keyword List
+
+`<Leader>k` opens Search (§20.14) limited to keywords, following the marked and starred lists (§20.14.6):
+
+* The heading and accessible name read `Keywords`, and the input placeholder reads `Filter keywords`.
+* Every keyword in the document is listed, including keywords no node mentions, in alphabetical order ignoring case. Rows are bold and show no path or location icon.
+* Typing filters the list to keywords containing every word of the query, ignoring case. An empty document list displays `No keywords`; a query without matches displays `No results`.
+* `Enter` or a click opens the selected keyword (§20.16.4).
+
+#### 20.16.4 Keyword View
+
+Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as `Cmd+P` does (§23.1).
+
+* The location bar reads `Keyword › <keyword>`, without the top-level icon.
+* The heading is the keyword in its stored spelling, bold and read-only, in the current-parent heading position (§6.1). The first row is selected; with no rows, the heading is.
+* Rows are the real, editable nodes containing the keyword, in document order. Consecutive rows with the same parent share one passive ancestor-path heading in small secondary text, like Agenda (§23); top-level nodes have none. Path headings cannot be selected or edited.
+* A listed row stays listed until the view closes, even after an edit removes the keyword from it or the keyword is removed.
+* Folds in the view are its own: they start closed, are forgotten when the view closes, and never change or save Tree's folds (§2.4).
+* `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. Entering a node, a breadcrumb, a Search result and Agenda also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`.
+* While the view is open, a save records the location it was opened from; the view does not survive a restart.
+
+Selection and creation:
+
+* Up from the first row, `k` there, and `gg` select the heading; down from the heading selects the first row.
+* On a row, `o` and `O` in Vim and `Enter` in standard editing create a sibling in the row's real parent, as in Tree. It appears in the same path group and stays listed.
+* On the heading, `o` and `O` in Vim and `Enter` in standard editing create a new last top-level node whose text is the keyword followed by a space, with the caret after the space and Vim in Insert mode. A node created there mentions the keyword, so it stays among its rows.
+* `<Leader>tk` on the heading removes the keyword; the view stays open.
+* Deletion works as in Tree for the selected row. A deleted row's selection moves to the next listed row, then the previous one, then the heading.
+* Commands that would act on real siblings the view does not show do nothing, as in Agenda (§23.10, §23.14): `Tab`, `Shift+Tab`, Vim `>` and `<`, `gJ`, a joining `Backspace` at the start of a row, dragging, whole-node Visual `V` and `gv`, and Vim `dj`, `dk`, `yj`, `yk`, `cj`, `ck` and their dot repeats. A counted `dd` deletes only the selected row.
+* While the heading is selected, commands that target the selected node, such as mark, star and `<Leader>e`, do nothing, and a pending Cut or Paste does not apply (§13).
+* Find (§20.2.26) searches only the displayed rows: the listed nodes and the children of expanded rows. Its matches never change folds.
+
+#### 20.16.5 Completion
+
+Tree and Agenda editors offer keyword completion in standard editing and Vim Insert:
+
+* After two or more characters that begin a keyword, ignoring case and whitespace runs, the popup lists matching keywords in alphabetical order. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered.
+* Explicit `#`, `@`, `&` and `:` fragments (§20.12, §20.13) take precedence and keywords are not offered inside them. When date completion (§20.9) also matches, one list shows the dates first, then the keywords, labeled `Date and keyword suggestions`; otherwise the list is labeled `Keyword suggestions`.
+* Accepting a keyword replaces its fragment with the stored spelling as one undoable edit. Keys, dismissal and composition follow §20.12.

@@ -143,6 +143,8 @@ async function checkViews(
     assertViews(store, before, action, dropped)
   }
 
+  // A keyword view is runtime only: the saved location is the one it was opened from.
+  if ((store.getSnapshot() as ReadyState).keywordView !== undefined) store.leave()
   const state = store.getSnapshot() as ReadyState
   const persisted = JSON.parse(
     JSON.stringify(serializeState(state.document, state.location, savedExpansionViews(state.expansion))),

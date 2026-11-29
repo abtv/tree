@@ -78,7 +78,7 @@ export function attachmentSizeEnrichment(
     if ([...sizes.keys()].some((id) => summary.has(id))) {
       const roots = enrichList(document.roots)
       if (roots !== document.roots) {
-        next = { roots }
+        next = { ...document, roots }
         inheritAttachmentIds(document, next)
       }
     }

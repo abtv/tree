@@ -147,6 +147,17 @@ export function createPointerHandlers(
     onClick: (event: MouseEvent<HTMLElement>) => {
       const target = event.target
       const link = target instanceof Element ? target.closest('a[href]') : null
+      const keyword = target instanceof Element ? target.closest('.keyword-text') : null
+      if (link === null && keyword !== null && shortcuts.isPrimary(event)) {
+        const caret = getCaret(event.currentTarget)
+        const key = store.keywordOccurrence(node.id, caret)
+        if (key !== undefined) {
+          event.preventDefault()
+          event.currentTarget.blur()
+          store.openKeyword(key, caret)
+        }
+        return
+      }
       if (link === null || !event.currentTarget.contains(link)) return
       event.preventDefault()
       if (shortcuts.isPrimary(event)) window.open(link.getAttribute('href') ?? '', '_blank', 'noopener,noreferrer')

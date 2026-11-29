@@ -177,6 +177,7 @@ describe('Normal-mode Leader assembly', () => {
     [[' ', ' '], 'global-search'],
     [[' ', 'm'], 'show-marked'],
     [[' ', 's'], 'show-starred'],
+    [[' ', 'k'], 'show-keywords'],
     [[' ', 'q'], 'quit'],
     [[' ', 'p'], 'toggle-agenda'],
     [[' ', 'e'], 'toggle-fold'],
@@ -186,6 +187,7 @@ describe('Normal-mode Leader assembly', () => {
     [[' ', 'f', 'i'], 'import-notes'],
     [[' ', 't', 'f'], 'toggle-always-on-top'],
     [[' ', 't', 'm'], 'toggle-mark'],
+    [[' ', 't', 'k'], 'toggle-keyword'],
     [[' ', 't', 's'], 'toggle-star'],
     [[' ', 't', 't'], 'cycle-appearance'],
   ] as const)('assembles %j as exactly one %s command', (keys, result) => {

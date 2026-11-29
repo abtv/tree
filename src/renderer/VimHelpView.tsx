@@ -41,7 +41,7 @@ function shortcutNodes(shortcuts: readonly Shortcut[]): TreeNode[] {
 function buildHelpOutline(showFloatOnTop: boolean): TreeNode {
   return helpNode('Vim shortcuts', [
     helpNode('In Normal mode, Space starts a Leader command. Press each key in order.'),
-    helpNode('Mark, star and import are available in your notes, not in this reference.'),
+    helpNode('Mark, star, keyword and import are available in your notes, not in this reference.'),
     helpNode('Leader shortcuts', [
       helpNode(
         'Space h — Help',
@@ -54,6 +54,7 @@ function buildHelpOutline(showFloatOnTop: boolean): TreeNode {
         ['Space Space', 'Search all nodes'],
         ['Space m', 'List marked nodes'],
         ['Space s', 'List starred nodes'],
+        ['Space k', 'List keywords'],
         ['Space q', 'Quit Tree'],
         ['Space p', 'Switch between Tree and Agenda'],
         ['Space e', 'Collapse or expand'],
@@ -69,6 +70,7 @@ function buildHelpOutline(showFloatOnTop: boolean): TreeNode {
         'Space t — Toggle',
         shortcutNodes([
           ['Space t m', 'Toggle mark'],
+          ['Space t k', 'Toggle keyword'],
           ['Space t s', 'Toggle star'],
           ['Space t t', 'Cycle appearance'],
           ...(showFloatOnTop ? ([['Space t f', 'Float on Top']] as const) : []),

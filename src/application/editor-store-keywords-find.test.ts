@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { EditorStore, type EditorServices } from './editor-store'
+import type { Document, TreeNode } from '../domain/document'
+import type { ReadySnapshot } from './editor-runtime-state'
+import { searchScope } from '../domain/search-scope'
+
+const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
+
+const document: Document = {
+  roots: [
+    node('tree', 'Tree project', [
+      node('vim', 'Alex needs apple', [node('child', 'apple child')]),
+      node('other', 'apple'),
+    ]),
+    node('notes', 'Alex apple'),
+  ],
+  keywords: ['Alex'],
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+async function setup(): Promise<EditorStore> {
+  const services: EditorServices = {
+    load: async () => ({
+      version: 7,
+      document,
+      location: { currentParentId: null, selectedNodeId: 'notes' },
+      view: { expandedIds: [] },
+    }),
+    save: async () => undefined,
+    readClipboard: async () => ({ kind: 'text', text: '' }),
+    writeAttachment: async () => undefined,
+    cleanupAttachments: async () => undefined,
+  }
+  const store = new EditorStore(services, () => 'new')
+  await store.initialize()
+  return store
+}
+
+const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
+
+// @requirement PRODUCT.md §20.16.4
+it('searches only listed keyword rows and their expanded children without changing folds', async () => {
+  const store = await setup()
+  store.openKeyword('alex')
+  const treeExpansion = ready(store).expansion
+  const visited: string[] = []
+
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  for (let step = 0; step < 4; step++) {
+    visited.push(store.search.getResult()?.destination?.nodeId ?? '')
+    store.search.navigate(store.searchOrigin(ready(store).focus.cursor), 1, 1)
+    await vi.runAllTimersAsync()
+  }
+
+  expect(new Set(visited)).toEqual(new Set(['vim', 'notes']))
+  expect(ready(store).keywordView).toBeDefined()
+  expect(ready(store).expansion).toBe(treeExpansion)
+
+  store.toggleExpansion('vim')
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple child')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+
+  expect(store.search.getResult()?.destination?.nodeId).toBe('child')
+  expect(ready(store).expansion).toBe(treeExpansion)
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('yields the listed rows in display order and skips ids that left the document', () => {
+  const texts = [...searchScope(document, { kind: 'rows', nodeIds: ['notes', 'gone', 'vim'] })].filter(Boolean)
+
+  expect(texts).toEqual([
+    { nodeId: 'notes', text: 'Alex apple' },
+    { nodeId: 'vim', text: 'Alex needs apple' },
+  ])
+})

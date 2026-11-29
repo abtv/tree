@@ -69,10 +69,10 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   it.each([
-    [true, true, 18],
-    [false, true, 17],
-    [false, false, 16],
-    [true, false, 17],
+    [true, true, 19],
+    [false, true, 18],
+    [false, false, 17],
+    [true, false, 18],
   ])('filters capabilities before matching and history ordering (%s, %s)', (alwaysOnTop, vim, count) => {
     const commands = availableCommands({ alwaysOnTop, vim })
 
@@ -100,6 +100,7 @@ describe('command registry', () => {
       'set-appearance-white',
       'show-agenda',
       'show-tree',
+      'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-star-node',
@@ -154,9 +155,17 @@ describe('command registry', () => {
     ['about', ['about-tree']],
     [
       'toggle',
-      ['toggle-always-on-top', 'toggle-line-numbers', 'toggle-mark-node', 'toggle-star-node', 'toggle-vim-editing'],
+      [
+        'toggle-always-on-top',
+        'toggle-keyword',
+        'toggle-line-numbers',
+        'toggle-mark-node',
+        'toggle-star-node',
+        'toggle-vim-editing',
+      ],
     ],
     ['mark', ['toggle-mark-node']],
+    ['keyword', ['toggle-keyword']],
     ['q', ['quit']],
     ['qui', ['quit']],
     ['  dark  ', ['set-appearance-dark']],
@@ -187,6 +196,7 @@ describe('command registry', () => {
       'show-agenda',
       'show-tree',
       'toggle-always-on-top',
+      'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-star-node',

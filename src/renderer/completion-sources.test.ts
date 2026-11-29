@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { dayNumberOf } from '../domain/calendar-date'
 import { recognizeCompletion } from './completion-sources'
+import { suggestKeywords } from '../domain/keywords'
 
 const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
 
@@ -108,6 +109,50 @@ it('adapts date and emoji matches to shared suggestions with their selection pol
     description: ':+1:',
   })
   expect(recognizeCompletion('plain', 5, today)).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.16.5
+it('lists keywords alone, after dates that the same text begins, and never inside a tag or emoji', () => {
+  const keywords = ['Tomorrow plan', 'Top Bob']
+
+  expect(recognizeCompletion('x to', 4, today, undefined, undefined, suggestKeywords(keywords, 'x to', 4))).toEqual({
+    start: 2,
+    end: 4,
+    listLabel: 'Keyword suggestions',
+    retainsSelection: false,
+    preferredSuggestionId: 'keyword:tomorrow plan',
+    suggestions: [
+      { id: 'keyword:tomorrow plan', replacement: 'Tomorrow plan', label: 'Tomorrow plan', description: 'keyword' },
+      { id: 'keyword:top bob', replacement: 'Top Bob', label: 'Top Bob', description: 'keyword' },
+    ],
+  })
+
+  const combined = recognizeCompletion('x tomo', 6, today, undefined, undefined, suggestKeywords(keywords, 'x tomo', 6))
+
+  expect(combined).toMatchObject({ start: 2, end: 6, listLabel: 'Date and keyword suggestions' })
+  expect(combined?.suggestions.map(({ id, start }) => [id, start])).toEqual([
+    [`date:${today + 1}:tomorrow`, undefined],
+    ['keyword:tomorrow plan', undefined],
+  ])
+
+  // The keyword fragment starts before the date expression, so each date keeps its own start.
+  const earlier = recognizeCompletion(
+    'x meet tomo',
+    11,
+    today,
+    undefined,
+    undefined,
+    suggestKeywords(['Meet tomorrow'], 'x meet tomo', 11),
+  )
+
+  expect(earlier).toMatchObject({ start: 2, end: 11, listLabel: 'Date and keyword suggestions' })
+  expect(earlier?.suggestions.map(({ id, start }) => [id, start])).toEqual([
+    [`date:${today + 1}:tomorrow`, 7],
+    ['keyword:meet tomorrow', undefined],
+  ])
+  expect(
+    recognizeCompletion('#to', 3, today, undefined, undefined, suggestKeywords(keywords, '#to', 3)),
+  ).toBeUndefined()
 })
 
 // @requirement PRODUCT.md §20.9

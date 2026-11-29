@@ -1563,6 +1563,36 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   cursor: pointer;
 }
 
+.keyword-text {
+  font-weight: 700;
+}
+
+.left-command-down .node-input .keyword-text {
+  cursor: pointer;
+}
+
+/* A keyword view's ancestor path heading aligns with node text, like an Agenda path (docs/PRODUCT.md §20.16.4). */
+.keyword-path-label {
+  margin-left: calc(var(--row-gutter, 28px) + 18px);
+  color: var(--color-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.keyword-heading-text:focus {
+  outline: none;
+}
+
+.keyword-heading-text {
+  padding: 0 6px 2px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.45px;
+  color: var(--color-text);
+}
+
 .node-input-struck a,
 .agenda-text-struck a {
   color: inherit;
