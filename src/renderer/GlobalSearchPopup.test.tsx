@@ -440,6 +440,42 @@ it('reveals a distant match when its highlights finish after the initial selecti
   expect(screen.getByRole('searchbox')).toHaveFocus()
 })
 
+// @requirement PRODUCT.md §20.16.2
+// @requirement PRODUCT.md §22.1
+it('reads each keyword range a bounded number of times while highlighting a result with many matches', () => {
+  vi.useFakeTimers()
+  const { store } = setup()
+  const count = 2_000
+  const occurrences = Array.from({ length: count }, (_, index) => ({
+    start: index * 8 + 1,
+    end: index * 8 + 7,
+    key: 'launch',
+  }))
+  let reads = 0
+  const counted = new Proxy(occurrences, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+      return Reflect.get(target, key, receiver) as unknown
+    },
+  })
+  vi.mocked(store.keywordRanges).mockReturnValue(counted)
+  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+    publish([{ id: 'long', text: '#Launch '.repeat(count), path: null }])
+    return vi.fn()
+  })
+
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '#' } })
+  act(() => vi.runAllTimers())
+
+  const list = screen.getByRole('listbox')
+  expect(list.querySelectorAll('.node-search-match')).toHaveLength(count)
+  expect([...list.querySelectorAll('.keyword-text')].map((span) => span.textContent)).toEqual(
+    Array.from({ length: count }, () => 'Launch'),
+  )
+  // A few renders, each reading every range a constant number of times; a per-fragment rescan reads millions.
+  expect(reads).toBeLessThan(count * 50)
+})
+
 it('visits only on confirmation and permits dismissing an empty history', () => {
   const { store, beforeVisit } = setup()
   fireEvent.keyDown(document, { key: 'ArrowDown' })

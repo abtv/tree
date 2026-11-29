@@ -27,6 +27,7 @@ import {
 import { OutlineRootIcon } from './LocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
+import { ResultTextPieces } from './search-result-pieces'
 import { computeListWindow, ROW_HEIGHT_ESTIMATE } from './list-window'
 import { isCommittedCompositionInput } from './editor-composition'
 import { initialSearchHeading } from './node-flags'
@@ -155,22 +156,13 @@ function SearchResultText({
     }
   }, [matches, onReveal, revealKey])
 
+  // The spans below are rendered in text order, so one cursor walks each range list once.
+  const pieces = new ResultTextPieces(struckMatches, keywordMatches)
+
   /** Splits a span at struck-through and keyword boundaries; each piece carries the classes covering it. */
   function renderText(start: number, end: number): React.ReactNode {
-    const boundaries = new Set([start, end])
-    for (const range of [...struckMatches, ...keywordMatches]) {
-      if (range.start > start && range.start < end) boundaries.add(range.start)
-      if (range.end > start && range.end < end) boundaries.add(range.end)
-    }
-    const points = [...boundaries].sort((first, second) => first - second)
-    const covers = (ranges: readonly TextMatch[], from: number): boolean =>
-      ranges.some((range) => range.start <= from && range.end > from)
-    return points.slice(0, -1).map((from, index) => {
-      const to = points[index + 1]!
-      const classes = [
-        ...(covers(struckMatches, from) ? ['node-text-struck'] : []),
-        ...(covers(keywordMatches, from) ? ['keyword-text'] : []),
-      ]
+    return pieces.split(start, end).map(({ start: from, end: to, struck, keyword }) => {
+      const classes = [...(struck ? ['node-text-struck'] : []), ...(keyword ? ['keyword-text'] : [])]
       return classes.length === 0 ? (
         text.slice(from, to)
       ) : (
