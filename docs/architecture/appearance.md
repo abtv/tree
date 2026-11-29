@@ -14,7 +14,7 @@ Browser styles consume the shared color properties, including panel and dialog s
 
 #### 8.11.2 Semantic Presentation
 
-Semantic presentation belongs to shared renderer rules, not individual palettes. Theme styles override semantic CSS custom properties; they must not fork completion or search-match rules by surface. Global Search uses `.node-search-match` for result matches, with the result-only underline kept in its shared result rule. `appearanceCommands` in `command-registry.ts` supplies the appearance command list and its value type. Search consistency tests enumerate that list, so additional appearances enter the checks automatically. Product semantics and any explicit palette exceptions are owned by PRODUCT.md §20.5.
+Semantic presentation belongs to shared renderer rules, not individual palettes. Theme styles override semantic CSS custom properties; they must not fork completion or search-match rules by surface. Global Search uses `.node-search-match` for result matches, with the result-only underline kept in its shared result rule. `appearanceCommands` in `command-registry.ts` supplies the appearance command list and its value type. Product semantics and any explicit palette exceptions are owned by PRODUCT.md §20.5.
 
 #### 8.11.3 Desktop Appearance Preference
 

@@ -94,6 +94,12 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Interaction state** (architecture) — Renderer-local state that spans commands or events, such as the caret target, the local Vim register and a pending Insert session. Each piece has one owner module. `ARCHITECTURE.md §9.1`, ADR 0014.
 
+**Keyword** (domain) — A word or phrase that the user marked once. It belongs to the document, and Tree recognizes it in the text of every node. `PRODUCT.md §20.16`, `ARCHITECTURE.md §13.5.6`, ADR 0032. *Avoid:* tag, marker. *In code:* `Document.keywords`, `keywords.ts`.
+
+**Keyword occurrence** (domain) — One place in the text of a node that matches a keyword. `PRODUCT.md §20.16.2`. *Avoid:* "occurrence" alone where an Agenda occurrence is possible. *In code:* `KeywordRange`.
+
+**Keyword view** (product) — The Tree presentation that shows a keyword as a read-only heading above the nodes that contain it. `PRODUCT.md §20.16.4`, `ARCHITECTURE.md §7.7`. *In code:* `KeywordViewState`, `keyword-view.ts`.
+
 **Leave** (product) — To return from the current parent to the location of its parent. `PRODUCT.md §7`. *Avoid:* go back, navigate out. *In code:* `EditorStore.leave`.
 
 **Level** (domain) — The depth of a node, counted from the root nodes. A root node is at level 1. `PRODUCT.md §2.3`, `ARCHITECTURE.md §5.3`. *Avoid:* level for a location. *In code:* `MAX_DOCUMENT_DEPTH`; `VisibleRow.depth` starts at zero and is relative to the location.
@@ -124,7 +130,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Overdue** (product) — The Agenda group of the nodes that are not struck through and have a date before the current week. `PRODUCT.md §23.3`.
 
-**Path heading** (product) — The read-only row that shows the ancestors shared by the rows below it, in Agenda and in global search. `PRODUCT.md §20.14.2`, `PRODUCT.md §23.2`. *Avoid:* parent path, path row, group heading. *In code:* `AgendaRow` kind `path`.
+**Path heading** (product) — The read-only row that shows the ancestors shared by the rows below it, in Agenda, in global search and in a keyword view. `PRODUCT.md §20.14.2`, `PRODUCT.md §20.16.4`, `PRODUCT.md §23.2`. *Avoid:* parent path, path row, group heading. *In code:* `AgendaRow` kind `path`, `VisibleRow.pathLabel`.
 
 **Pending change** (domain) — A change that is not saved yet and waits for a save trigger. `PRODUCT.md §16.1`.
 
