@@ -309,8 +309,8 @@ export function foldKeywordText(text: string): string {
 }
 
 /**
- * Where each word of a Search query occurs in a stored keyword, which is NFC, compared as the list
- * filters (`foldKeywordText`), as sorted and merged ranges of the keyword's own spelling (§20.16.3).
+ * Finds query words in an NFC keyword with the same folding as keyword results in Search.
+ * Returns sorted and merged ranges in the keyword's own spelling (§20.16.3).
  */
 export function keywordQueryMatches(keyword: string, query: string): readonly DateTextRange[] {
   const terms = foldKeywordText(query).split(/\s+/u).filter(Boolean)

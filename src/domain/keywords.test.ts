@@ -68,7 +68,7 @@ describe('folding keyword case', () => {
   })
 
   // @requirement PRODUCT.md §20.16.3
-  it('finds Keyword List query words in a keyword as the list filters, merging overlaps', () => {
+  it('finds query words in a Search keyword result, merging overlaps', () => {
     const decomposedQuery = `CAFE${String.fromCodePoint(0x301)}`
 
     expect(keywordQueryMatches('Maſſ Bobby', 'mass bo ob')).toEqual([

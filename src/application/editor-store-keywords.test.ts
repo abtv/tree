@@ -551,22 +551,25 @@ describe('the keyword view', () => {
 
   // @requirement PRODUCT.md §20.16.4
   // @requirement PRODUCT.md §2.4
-  it('returns to the displayed ancestor of a folded row after the origin was deleted', async () => {
-    const { store } = await setup({
-      roots: [node('origin', 'Alex origin'), node('folder', 'Folder', [node('hidden', 'alex hidden')])],
-      keywords: ['Alex'],
-    })
-    store.openKeyword('alex')
-    store.deleteSelected()
+  // @requirement PRODUCT.md §20.2.32
+  it.each(['leave', 'navigateToRoot'] as const)(
+    '%s returns to the displayed ancestor of a folded row after the origin was deleted',
+    async (command) => {
+      const { store } = await setup({
+        roots: [node('origin', 'Alex origin'), node('folder', 'Folder', [node('hidden', 'alex hidden')])],
+        keywords: ['Alex'],
+      })
+      store.openKeyword('alex')
+      store.deleteSelected()
+      expect(ready(store).location.selectedNodeId).toBe('hidden')
 
-    expect(ready(store).location.selectedNodeId).toBe('hidden')
+      store[command]()
 
-    store.leave()
-
-    expect(ready(store).keywordView).toBeUndefined()
-    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'folder' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'folder', cursor: 0 })
-  })
+      expect(ready(store).keywordView).toBeUndefined()
+      expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'folder' })
+      expect(ready(store).focus).toMatchObject({ nodeId: 'folder', cursor: 0 })
+    },
+  )
 
   // @requirement PRODUCT.md §20.16.4
   it('closes when a Search result is a top-level leaf, which keeps the root as its parent', async () => {

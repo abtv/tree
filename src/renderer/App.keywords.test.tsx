@@ -441,7 +441,7 @@ it('opens the selected keyword after a trailing space leaves the query words unc
 })
 
 // @requirement PRODUCT.md §20.16.3
-it('highlights a Keyword List match wherever the filter finds it, in any spelling of the query', async () => {
+it('highlights matches in keyword results in any equivalent spelling of the query', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { ...document_, keywords: ['Café', 'Maſſ', 'İzmir', 'Other'] },
@@ -453,7 +453,7 @@ it('highlights a Keyword List match wherever the filter finds it, in any spellin
   const highlights = (): string[] =>
     [...list.querySelectorAll('.node-search-match')].map((match) => match.textContent ?? '')
 
-  // A decomposed query and the long s filter as the keyword list compares text, and highlight the same.
+  // Decomposed text and the long s match and highlight by the same folding rules.
   fireEvent.change(within(list).getByRole('searchbox'), { target: { value: `CAFE${String.fromCodePoint(0x301)}` } })
   await settleApp()
 

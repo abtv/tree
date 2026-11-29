@@ -658,7 +658,7 @@ export function GlobalSearchPopup({
                   <div
                     key={item.keyword ? `keyword:${item.id}` : `node:${item.id}`}
                     className="recent-node-entry"
-                    data-result-id={item.id}
+                    data-result-id={item.keyword ? undefined : item.id}
                     data-result-index={index}
                     onMouseDown={(event) => event.preventDefault()}
                     style={{

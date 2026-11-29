@@ -15,6 +15,8 @@ Follow ADR 0018's content-field compatibility policy, as ADR 0027 did for stars:
 
 A toggle changes one real node through the existing immutable domain, undo history and delayed persistence path. Copies retain marks.
 
+The later exclusivity rule (PRODUCT.md §§2.6–2.7) makes a mark replace a star in one undoable change and keeps the mark when an older saved node has both. See [ADR 0027](0027-starred-nodes-in-schema-version-5.md) for the effect on saved star views.
+
 The mark stores no date. The Agenda projection receives the Today that Agenda captured when it opened and treats a marked node as a direct match of that day. Per-node date summaries record only the presence of a mark, so they do not depend on the calendar and stay cached across days.
 
 ## Consequences

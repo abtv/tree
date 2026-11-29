@@ -175,7 +175,12 @@ it('opens a keyword result with its captured editor caret, even when a node shar
   editor.focus()
   editor.setSelectionRange(2, 2)
   fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  const dialog = screen.getByRole('dialog', { name: 'Search' })
   const keyword = screen.getByRole('option', { name: 'Alpha' })
+
+  const nodeRows = dialog.querySelectorAll('[data-result-id="alpha"]')
+  expect(nodeRows).toHaveLength(1)
+  expect(nodeRows[0]).toHaveTextContent('Starred note')
 
   fireEvent.click(keyword)
 

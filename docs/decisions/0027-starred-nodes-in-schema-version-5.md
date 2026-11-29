@@ -13,6 +13,8 @@ Follow ADR 0018's content-field compatibility policy: write schema 5 with option
 
 A toggle changes one real node through the existing immutable domain, undo history and delayed persistence path. Copies retain stars. Search derives its empty-query list from document stars and existing recent history without a new storage channel.
 
+The later exclusivity rule (PRODUCT.md §§2.6–2.7) keeps the field format but makes a star and a mark mutually exclusive. When a saved node has both, loading keeps its mark. Its separate [expansion view](0028-expansion-views-of-starred-nodes.md) is no longer loaded or written at the next ordinary save.
+
 ## Consequences
 
 Older builds reject schema 5 rather than silently dropping stars; downgrade remains unsupported. Normal saves, archives, recovery generations and failure locks retain the same owners. The additional stored state is one optional boolean per starred node.

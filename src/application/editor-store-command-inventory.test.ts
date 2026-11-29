@@ -77,7 +77,8 @@ const exclusions: Record<string, string> = {
     'Read-only Tab shortcut boundary check is covered by focused store, property, and renderer tests.',
   moveSelectedTo: 'Convenience wrapper around moveNodeTo, which the generator drives directly.',
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
-  navigateToRoot: 'Root transitions and focus from alternate views are covered by the Leader interaction tests.',
+  navigateToRoot:
+    'Leader E2E covers the view transitions; editor-store-keywords tests cover the root caret and deleted origin.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
   searchOrigin: 'Read-only origin projection is covered by editor-search-agenda tests; it does not change state.',
   keywordMatcher: 'Read-only recognizer of the document keyword list; keywords.test.ts covers recognition.',
