@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Fix the review finding R3 below, then owner confirmation that no tasks remain.
+Awaiting owner confirmation that no tasks remain, and the owner's real-keyboard check of the keyword heading (Owner involvement).
 
 ## Review follow-ups
 
@@ -42,7 +42,7 @@ Fix the review finding R3 below, then owner confirmation that no tasks remain.
 | --- | --- | --- | --- |
 | R1 | Self-review | A fold that hides the row the selected keyword heading left keeps the heading focused. | Done |
 | R2 | Product verification | On the keyword heading, `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9). | Done |
-| R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Planned |
+| R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Done |
 
 The independent review found no other issue in A1–A13. Product verification passed 24 further scenarios around A2–A6 in both editing modes.
 
@@ -55,6 +55,7 @@ The independent review found no other issue in A1–A13. Product verification pa
 - A7 settled the audit's hyperlink question by the recorded principle that hyperlink text is never an occurrence: a phrase reaching into a link is not a candidate, so it cannot hide a shorter occurrence. Recognition now costs about 10% more for separate occurrences and up to 3.5 times more where every occurrence overlaps another keyword (measured in `docs/architecture/search.md` §13.3.5).
 - A12 recorded the existing behavior rather than changing it: a combined date and keyword list keeps the selected suggestion through refinement, by the principle of date completion (§20.9.3) that a selection is kept while available. It also records the A2 path-group wrapper in `docs/architecture/application.md` §7.7; A11 recorded member release there.
 - A8 settled three minor gaps by recorded principles: combining marks belong to their letter's word (a word is a run of letters, and NFC storage already treats canonical equivalents as one phrase); recognition matches canonically equivalent text without rewriting it (recognition changes no text); Greek final sigma folds to `σ` (keywords are case-insensitive). A saved list that holds two keywords differing only in final and medial sigma loads as one, as any case-only duplicate does.
+- R3 settled the word rule by the wording of §20.16.1, "letters with their combining marks": a mark belongs to a word only after a letter, so the keycap mark of `1️⃣` is no part of a word either. By the principle that words are counted by whole characters, an occurrence also covers the marks after its last character, so the keyword `1` draws the whole keycap `1️⃣` bold rather than splitting it (inspected in an Electron screenshot). Recognition composes any character that composes with the one before it, not only marks, which covers Kirat Rai vowel signs (Unicode 16) and Hangul jamo. Word tests remember each walked run of marks (`WordReader`), because a lookbehind or a fresh walk per offset took quadratic time in a long run: 19 s for recognition and 10 s for marking and completion with 20,000 marks, now about 10 ms, guarded in `keywords.performance.test.ts`. A note that is not NFC composes word by word and maps character by character only where a match boundary falls inside a changed word: an NFD Korean note of 201,600 code units takes 16.6 ms against 8.6 ms for its NFC form of half the length, where composing every character separately took 46 ms (`docs/architecture/search.md` §13.3.5).
 - A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
 - A11 reuses the departure records `EditorHistory` keeps for expansion views: a deleted member stays while an undo or redo state can restore it. Validated at the High Risk tier: full `npm run test:e2e` (1,217 passed), browser suite, `npm run audit` (20 moderate development-only `minimatch` advisories; `--omit=dev` clean).
 - A13 removed the wrapper and moved `flex-shrink: 0` to the input; the Search popup screenshots (`keywords-list`, `gray-search`, `gray-literal-search`, `search-results-presentation-*`, `search-selected-fragment-*`, `search-image-thumbnails-*`) match their baselines unchanged.

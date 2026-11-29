@@ -9,6 +9,11 @@ const word = fc.stringMatching(/^[a-zA-Zа-яА-Я0-9]{1,6}$/)
 const phraseWords = fc.array(word, { minLength: 1, maxLength: 3 })
 const space = fc.constantFrom(' ', '  ', '\t', '   ', '\n')
 const separator = fc.constantFrom('', ' ', '. ', ', ', '(', ')')
+// Combining characters are spelled by code point, because they are invisible or merge with a neighbor.
+const acute = String.fromCodePoint(0x301)
+const tilde = String.fromCodePoint(0x303)
+const emojiSelector = String.fromCodePoint(0xfe0f)
+const keycap = String.fromCodePoint(0x20e3)
 
 function randomCase(text: string, flips: readonly boolean[]): string {
   return [...text]
@@ -54,23 +59,26 @@ it('never recognizes a phrase that continues into an adjacent word character', (
 })
 
 /**
- * The occurrences §20.16.2 defines, found the slow way: every match of every keyword at every start, outside
- * the links, then the longest first, an earlier start first among equals, each kept unless it overlaps one
- * kept before.
+ * The occurrences §20.16.2 defines, found the slow way: every match of every keyword at every start, with the
+ * marks after it, outside the links, then the longest first, an earlier start first among equals, each kept
+ * unless it overlaps one kept before.
  */
 function referenceOccurrences(
   keywords: readonly string[],
   text: string,
   links: readonly { start: number; end: number }[],
 ): { start: number; end: number; key: string }[] {
-  const word = '[\\p{L}\\p{M}\\p{N}_]'
+  // A combining mark belongs to a word only after a letter and its other marks; the text is already NFC.
+  const base = '[\\p{L}\\p{N}_]'
+  const before = '(?:\\p{L}\\p{M}*|[\\p{N}_])'
   const hyphen = '[-\\u2010]'
+  const after = `(?!${base}|${hyphen}${base}|(?<=\\p{L}\\p{M}*)\\p{M})`
   const matches = keywords.flatMap((keyword) => {
     const phrase = keyword.split(' ').join('\\s+')
-    const pattern = new RegExp(`(?<!${word}|${word}${hyphen})(?=(${phrase})(?!${word}|${hyphen}${word}))`, 'giu')
+    const pattern = new RegExp(`(?<!${before}|${before}${hyphen})(?=(${phrase})${after}(\\p{M}*))`, 'giu')
     return [...text.matchAll(pattern)].map((match) => ({
       start: match.index,
-      end: match.index + match[1]!.length,
+      end: match.index + match[1]!.length + match[2]!.length,
       length: keyword.length,
       key: keywordKey(keyword),
     }))
@@ -87,8 +95,14 @@ function referenceOccurrences(
 
 // @requirement PRODUCT.md §20.16.2
 it('lets the longest keyword win each overlap wherever it starts, outside links', () => {
-  const piece = fc.constantFrom('a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀', 'b a', 'a b')
-  const keywords = fc.uniqueArray(fc.constantFrom('a', 'b', 'ab', 'a b', 'b a', 'a b a', 'ab b', 'b a b'), {
+  // `b` with a combining acute has no composed form, so the text stays NFC. The warning sign ends in a
+  // variation selector and the keycap `1` in a selector and a keycap mark, neither of them part of a word; a
+  // lone keycap mark belongs to a word only after a letter.
+  const piece = fc.constantFrom(
+    ...['a', 'b', 'ab', ' ', '  ', 'a  \n b', '-', 'é', '😀', 'b a', 'a b', '1'],
+    ...[`b${acute}`, `⚠${emojiSelector}`, `1${emojiSelector}${keycap}`, keycap],
+  )
+  const keywords = fc.uniqueArray(fc.constantFrom('a', 'b', 'ab', 'a b', 'b a', 'a b a', 'ab b', 'b a b', '1', 'a 1'), {
     minLength: 1,
     maxLength: 5,
   })
@@ -108,6 +122,28 @@ it('lets the longest keyword win each overlap wherever it starts, outside links'
       expect(new KeywordMatcher(phrases).find(text, excluded)).toEqual(referenceOccurrences(phrases, text, excluded))
     }),
     { numRuns: propertyRuns(500) },
+  )
+})
+
+// @requirement PRODUCT.md §20.16.2
+it('recognizes the same occurrences in canonically equivalent spellings of a text', () => {
+  // The ideographic comma continues a run of characters at or above U+0300, so occurrences end inside it.
+  const piece = fc.constantFrom('é', 'ệ', 'Å', 'a', 'b', ' ', `q${tilde}`, `⚠${emojiSelector}`, '-', `1${tilde}`, '、')
+  const keywords = fc.uniqueArray(fc.constantFrom('é', 'ệ b', 'Å', 'a é', 'b', `q${tilde}`, '1'), {
+    minLength: 1,
+    maxLength: 4,
+  })
+  fc.assert(
+    fc.property(fc.array(piece, { maxLength: 20 }), keywords, (pieces, phrases) => {
+      const matcher = new KeywordMatcher(normalizeKeywordList(phrases))
+      const composedText = pieces.join('').normalize('NFC')
+      const decomposedText = composedText.normalize('NFD')
+      const read = (text: string): { key: string; text: string }[] =>
+        matcher.find(text).map(({ start, end, key }) => ({ key, text: text.slice(start, end).normalize('NFC') }))
+
+      expect(read(decomposedText)).toEqual(read(composedText))
+    }),
+    { numRuns: propertyRuns(300) },
   )
 })
 

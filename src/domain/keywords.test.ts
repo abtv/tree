@@ -139,6 +139,67 @@ describe('recognizing keywords', () => {
     expect(texts('a 𐐀 b 𐐀𐐁', new KeywordMatcher(['𐐀']).find('a 𐐀 b 𐐀𐐁'))).toEqual(['𐐀'])
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.5
+  it('treats the variation selector and keycap mark of an emoji before a keyword as no part of its word', () => {
+    const warning = `⚠${String.fromCodePoint(0xfe0f)}`
+    const keycapOne = `1${String.fromCodePoint(0xfe0f, 0x20e3)}`
+    const text = `${warning}Deadline, ${keycapOne}Deadline`
+
+    expect(texts(text, new KeywordMatcher(['Deadline']).find(text))).toEqual(['Deadline', 'Deadline'])
+    expect(keywordPhraseAt(text, 4, 4)).toBe('Deadline')
+    expect(keywordPhraseAt(text, 16, 16)).toBe('Deadline')
+    expect(suggestKeywords(['Deadline'], `${warning}De`, 4)).toEqual({ start: 2, end: 4, suggestions: ['Deadline'] })
+    expect(suggestKeywords(['Deadline'], `${keycapOne}De`, 5)).toEqual({ start: 3, end: 5, suggestions: ['Deadline'] })
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('recognizes every canonically equivalent spelling, also partly composed, at its own offsets', () => {
+    // Code points keep the composition of each spelling visible: ê + dot below, e + circumflex + dot below
+    // in noncanonical order, and the Angstrom sign, against the stored NFC `ệ` and `Å`.
+    const partly = `Vi${String.fromCodePoint(0xea, 0x323)}t`
+    const reordered = `Vie${String.fromCodePoint(0x302, 0x323)}t`
+    const angstrom = String.fromCodePoint(0x212b)
+    const text = `${partly}, ${reordered} and ${angstrom}`
+    const linked = `Cafe${String.fromCodePoint(0x301)} Alex`
+    const keywords = [`Vi${String.fromCodePoint(0x1ec7)}t`, String.fromCodePoint(0xc5)]
+
+    expect(texts(text, new KeywordMatcher(keywords).find(text))).toEqual([partly, reordered, angstrom])
+    expect(new KeywordMatcher(['Café', 'Alex']).find(linked, [{ start: 6, end: 10 }])).toEqual([
+      { start: 0, end: 5, key: 'café' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('composes characters that are not combining marks, such as Kirat Rai vowel signs and Hangul jamo', () => {
+    // Unicode 16 composes two Kirat Rai vowel signs E (U+16D67) into AI (U+16D68); conjoining jamo compose into
+    // a Hangul syllable. Neither the vowel signs nor the jamo are combining marks. The ideographic comma
+    // continues the run of Hangul, so the occurrence before it ends inside that run.
+    const kiratAi = String.fromCodePoint(0x16d68)
+    const syllable = String.fromCodePoint(0xac01)
+    const school = '학교'
+    const text = `${String.fromCodePoint(0x16d67, 0x16d67)} ${String.fromCodePoint(0x1100, 0x1161, 0x11a8)} ${`${school}、`.normalize('NFD')}`
+
+    expect(new KeywordMatcher([kiratAi, syllable, school]).find(text)).toEqual([
+      { start: 0, end: 4, key: kiratAi },
+      { start: 5, end: 8, key: syllable },
+      { start: 9, end: 14, key: school },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('lets an occurrence cover the combining marks after its last character in every spelling', () => {
+    const keycapOne = `1${String.fromCodePoint(0xfe0f, 0x20e3)}`
+    const oneWithTilde = `1${String.fromCodePoint(0x303)}`
+    const composedText = `${keycapOne} ${oneWithTilde} é`
+    const decomposedText = composedText.normalize('NFD')
+    const matcher = new KeywordMatcher(['1'])
+
+    expect(texts(composedText, matcher.find(composedText))).toEqual([keycapOne, oneWithTilde])
+    expect(matcher.find(decomposedText)).toEqual(matcher.find(composedText))
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('treats regular-expression characters in a phrase literally', () => {
     const matcher = new KeywordMatcher(['C++ (core)', 'a.b'])

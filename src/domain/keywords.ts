@@ -6,14 +6,19 @@ export interface KeywordRange extends DateTextRange {
   readonly key: string
 }
 
-/** A letter with its combining marks, a digit or an underscore (§20.16.1). */
-const WORD_CLASS = '[\\p{L}\\p{M}\\p{N}_]'
+/**
+ * A letter, digit or underscore. A word is a run of them, each letter with the combining marks that follow it
+ * (§20.16.1); a mark after anything else, such as the variation selector of an emoji or the keycap mark of
+ * `1️⃣`, is no part of a word.
+ */
+const BASE_CLASS = '[\\p{L}\\p{N}_]'
 /** A hyphen-minus or U+2010 HYPHEN. Between two word characters it joins them into one word. */
 const HYPHEN_CLASS = '[-\\u2010]'
-const WORD_CHARACTER = new RegExp(WORD_CLASS, 'u')
+const BASE = new RegExp(BASE_CLASS, 'u')
+const LETTER = /\p{L}/u
+const MARK = /\p{M}/u
 const HYPHEN = new RegExp(HYPHEN_CLASS, 'u')
 
-const isWord = (character: string | undefined): boolean => character !== undefined && WORD_CHARACTER.test(character)
 const isHighSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdbff
 const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
 
@@ -31,16 +36,225 @@ function characterBefore(text: string, offset: number): string | undefined {
     : text[offset - 1]
 }
 
-/** Whether `offset` lies inside one word, so `Non-Vim` is one word and `Vim` does not end inside it (§20.16.2). */
-function insideWord(text: string, offset: number): boolean {
-  // An offset between the two halves of one character lies inside that character.
-  if (isLowSurrogate(text.charCodeAt(offset)) && isHighSurrogate(text.charCodeAt(offset - 1))) return true
-  const before = characterBefore(text, offset)
-  const after = characterAt(text, offset)
-  if (isWord(before) && isWord(after)) return true
-  if (after !== undefined && HYPHEN.test(after)) return isWord(before) && isWord(characterAt(text, offset + 1))
-  if (before !== undefined && HYPHEN.test(before)) return isWord(after) && isWord(characterBefore(text, offset - 1))
-  return false
+/** The offset after the combining marks that start at `offset`. */
+function afterMarks(text: string, offset: number): number {
+  let at = offset
+  for (let next = characterAt(text, at); next !== undefined && MARK.test(next); next = characterAt(text, at)) {
+    at += next.length
+  }
+  return at
+}
+
+/**
+ * Word tests over one text (§20.16.1). Whether a combining mark belongs to a word depends on the character
+ * before its whole run of marks, so the reader remembers that answer for every offset of a run it has
+ * walked, and stepping offset by offset through a long run costs linear time.
+ */
+class WordReader {
+  private readonly text: string
+  /** For an offset where a run of marks ends: whether the run follows a letter. */
+  private readonly runs = new Map<number, boolean>()
+
+  public constructor(text: string) {
+    this.text = text
+  }
+
+  /** Whether the character that starts at `offset` belongs to a word. */
+  public wordAt(offset: number): boolean {
+    const character = characterAt(this.text, offset)
+    if (character === undefined) return false
+    return BASE.test(character) || (MARK.test(character) && this.letterBefore(offset))
+  }
+
+  /** Whether the character that ends at `offset` belongs to a word. */
+  public wordBefore(offset: number): boolean {
+    const character = characterBefore(this.text, offset)
+    if (character === undefined) return false
+    return BASE.test(character) || (MARK.test(character) && this.letterBefore(offset - character.length))
+  }
+
+  /** Whether `offset` lies inside one word, so `Non-Vim` is one word and `Vim` does not end inside it (§20.16.2). */
+  public insideWord(offset: number): boolean {
+    const text = this.text
+    // An offset between the two halves of one character lies inside that character.
+    if (isLowSurrogate(text.charCodeAt(offset)) && isHighSurrogate(text.charCodeAt(offset - 1))) return true
+    const before = this.wordBefore(offset)
+    const after = this.wordAt(offset)
+    if (before && after) return true
+    const next = characterAt(text, offset)
+    if (next !== undefined && HYPHEN.test(next)) return before && this.wordAt(offset + next.length)
+    const previous = characterBefore(text, offset)
+    if (previous !== undefined && HYPHEN.test(previous)) return after && this.wordBefore(offset - previous.length)
+    return false
+  }
+
+  /** Whether a keyword may start at `offset`: no word character, alone or before a joining hyphen, ends there. */
+  public leadingBoundary(offset: number): boolean {
+    if (this.wordBefore(offset)) return false
+    const previous = characterBefore(this.text, offset)
+    return previous === undefined || !HYPHEN.test(previous) || !this.wordBefore(offset - previous.length)
+  }
+
+  /** Whether the combining marks that end at `offset`, if any, follow a letter. */
+  private letterBefore(offset: number): boolean {
+    const walked: number[] = []
+    let at = offset
+    let letter = this.runs.get(at)
+    while (letter === undefined) {
+      walked.push(at)
+      const previous = characterBefore(this.text, at)
+      if (previous === undefined || !MARK.test(previous)) letter = previous !== undefined && LETTER.test(previous)
+      else {
+        at -= previous.length
+        letter = this.runs.get(at)
+      }
+    }
+    for (const visited of walked) this.runs.set(visited, letter)
+    return letter
+  }
+}
+
+/** Text as recognition reads it: its NFC form, and the offset in the text of each offset of that form. */
+interface Composed {
+  readonly subject: string
+  readonly textOffset: (subjectOffset: number, end: boolean) => number
+}
+
+/**
+ * Part of a changed stretch (`composedPieces`) in its NFC form, and where it starts in the stretch. A run of
+ * unchanged pieces maps offset by offset; a changed piece, such as a letter composed with its marks, maps only
+ * as a whole.
+ */
+interface Segment {
+  readonly subjectStart: number
+  readonly textStart: number
+  readonly unchanged: boolean
+}
+
+const identityOffset = (offset: number): number => offset
+
+/** The NFC form of a piece of text; a lone character below U+0300 is its own. */
+const pieceForm = (piece: string): string =>
+  piece.length === 1 && piece.charCodeAt(0) < 0x300 ? piece : piece.normalize('NFC')
+
+/**
+ * Whether `character`, which is no combining mark, composes with the end of the NFC `form` before it, as
+ * conjoining Hangul jamo and Kirat Rai vowel signs do. Such a character composes only with the character just
+ * before it, and none below U+0300 composes at all.
+ */
+function composesAfter(form: string, character: string): boolean {
+  if (character.codePointAt(0)! < 0x300) return false
+  const last = characterBefore(form, form.length)!
+  return (last + character).normalize('NFC') !== last + character.normalize('NFC')
+}
+
+/** The index of the last entry, in order of `subjectStart`, that starts at or before `subjectOffset`. */
+function entryAt(entries: readonly { readonly subjectStart: number }[], subjectOffset: number): number {
+  let low = 0
+  let high = entries.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (entries[middle]!.subjectStart <= subjectOffset) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
+/**
+ * A stretch of the NFC form at the coarse level of `composed`. A changed stretch keeps its text, and the
+ * mapping of its pieces once an offset falls inside it.
+ */
+interface Stretch {
+  readonly subjectStart: number
+  readonly textStart: number
+  readonly changed: { readonly text: string; pieces?: Composed } | undefined
+}
+
+/**
+ * Recognition matches the NFC form of a note, so every canonically equivalent spelling of a stored NFC
+ * keyword matches without rewriting the note (§20.16.2). Text already in NFC, as nearly all is, is its own
+ * form. Otherwise the text splits into stretches where nothing composes across: before a character below
+ * U+0300, and before a character that is no combining mark after one below U+0300, so a word of a script
+ * such as Cyrillic or Hangul is one stretch. A stretch only below U+0300 is NFC as it is; any other composes
+ * on its own. An unchanged stretch maps offset by offset and a changed one by its ends, until an offset falls
+ * inside it and its `pieces` map it character by character.
+ */
+function composed(text: string): Composed {
+  if (text.normalize('NFC') === text) return { subject: text, textOffset: identityOffset }
+  const stretches: Stretch[] = []
+  let subject = ''
+  let stretchStart = 0
+  let composable = false
+  const close = (end: number): void => {
+    const stretch = text.slice(stretchStart, end)
+    const form = composable ? stretch.normalize('NFC') : stretch
+    const changed = form === stretch ? undefined : { text: stretch }
+    const previous = stretches.at(-1)
+    if (changed !== undefined || previous === undefined || previous.changed !== undefined) {
+      stretches.push({ subjectStart: subject.length, textStart: stretchStart, changed })
+    }
+    subject += form
+    stretchStart = end
+    composable = false
+  }
+  for (let offset = 0; offset < text.length;) {
+    const code = text.codePointAt(offset)!
+    if (offset > 0 && code < 0x300) {
+      // A run below U+0300 holds no mark, so it stays one stretch.
+      if (composable) close(offset)
+    } else if (offset > 0 && text.charCodeAt(offset - 1) < 0x300) {
+      // Such a run ends before any other character; a mark takes the run's last character with it.
+      if (!MARK.test(String.fromCodePoint(code))) close(offset)
+      else if (offset - 1 > stretchStart) close(offset - 1)
+    }
+    if (code >= 0x300) composable = true
+    offset += code > 0xffff ? 2 : 1
+  }
+  close(text.length)
+  const textOffset = (subjectOffset: number, end: boolean): number => {
+    const stretch = stretches[entryAt(stretches, subjectOffset)]!
+    const inside = subjectOffset - stretch.subjectStart
+    if (stretch.changed === undefined || inside === 0) return stretch.textStart + inside
+    stretch.changed.pieces ??= composedPieces(stretch.changed.text)
+    return stretch.textStart + stretch.changed.pieces.textOffset(inside, end)
+  }
+  return { subject, textOffset }
+}
+
+/**
+ * The mapping of a changed stretch character by character: it splits before each character that is no
+ * combining mark and does not compose with the one before it, and each piece composes on its own.
+ */
+function composedPieces(text: string): Composed {
+  const segments: Segment[] = []
+  let subject = ''
+  let pieceStart = 0
+  const close = (end: number, form: string): void => {
+    const unchanged = form === text.slice(pieceStart, end)
+    if (!unchanged || segments.at(-1)?.unchanged !== true) {
+      segments.push({ subjectStart: subject.length, textStart: pieceStart, unchanged })
+    }
+    subject += form
+    pieceStart = end
+  }
+  for (let offset = 0; offset < text.length;) {
+    const character = characterAt(text, offset)!
+    if (offset > 0 && !MARK.test(character)) {
+      const form = pieceForm(text.slice(pieceStart, offset))
+      if (!composesAfter(form, character)) close(offset, form)
+    }
+    offset += character.length
+  }
+  close(text.length, pieceForm(text.slice(pieceStart)))
+  const textOffset = (subjectOffset: number, end: boolean): number => {
+    const index = entryAt(segments, subjectOffset)
+    const segment = segments[index]!
+    if (segment.unchanged || subjectOffset === segment.subjectStart) {
+      return segment.textStart + subjectOffset - segment.subjectStart
+    }
+    return end ? (segments[index + 1]?.textStart ?? text.length) : segment.textStart
+  }
+  return { subject, textOffset }
 }
 
 /**
@@ -110,32 +324,28 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 }
 
-/**
- * The expression of a stored, NFC phrase. Each composed character also matches its decomposed form, so
- * `Café` matches `Cafe` followed by a combining acute accent, and the note text stays as written.
- */
+/** The expression of a stored phrase, which is NFC, as the text recognition matches (`composed`) is. */
 function phrasePattern(phrase: string): string {
-  const characterPattern = (character: string): string => {
-    const decomposed = character.normalize('NFD')
-    return decomposed === character
-      ? escapeRegExp(character)
-      : `(?:${escapeRegExp(character)}|${escapeRegExp(decomposed)})`
-  }
-  return phrase
-    .split(' ')
-    .map((word) => [...word].map(characterPattern).join(''))
-    .join('\\s+')
+  return phrase.split(' ').map(escapeRegExp).join('\\s+')
 }
 
-// The guards are `insideWord` as lookarounds: no word character, and no joining hyphen, at either end.
-const LEADING_BOUNDARY = `(?<!${WORD_CLASS}|${WORD_CLASS}${HYPHEN_CLASS})`
-const TRAILING_BOUNDARY = `(?!${WORD_CLASS}|${HYPHEN_CLASS}${WORD_CLASS})`
+// The guards are `insideWord` as lookarounds: no word character, and no joining hyphen, at either end. A
+// mark counts as a word character only after a letter and its other marks. Before a match that depends on the
+// whole run of marks, which a lookbehind would scan again at every offset of the run, so the leading guard lets
+// a match after a mark through and `find` checks its start with `leadingBoundary`. After a match, the scan
+// stops within the phrase, which holds a letter or digit.
+const LEADING_BOUNDARY = `(?<!${BASE_CLASS}|${BASE_CLASS}${HYPHEN_CLASS})`
+const TRAILING_BOUNDARY = `(?!${BASE_CLASS}|${HYPHEN_CLASS}${BASE_CLASS}|(?=\\p{M})(?<=\\p{L}\\p{M}*))`
 
-/** A keyword match before overlaps are settled; `alternative` indexes the matcher's longest-first phrases. */
+/**
+ * A keyword match before overlaps are settled; `alternative` indexes the matcher's longest-first phrases.
+ * `start` and `end` are offsets in the note text, `subjectStart` the start in its NFC form.
+ */
 interface Candidate {
   readonly start: number
   readonly end: number
   readonly alternative: number
+  readonly subjectStart: number
 }
 
 /**
@@ -177,9 +387,10 @@ export class KeywordMatcher {
     this.keys = this.phrases.map(keywordKey)
     const alternatives = new Map(this.keys.map((key, index) => [key, index]))
     this.prefixes = this.keys.map((key) => {
+      const words = new WordReader(key)
       const shorter: number[] = []
       for (let end = 1; end < key.length; end += 1) {
-        const index = insideWord(key, end) ? undefined : alternatives.get(key.slice(0, end))
+        const index = words.insideWord(end) ? undefined : alternatives.get(key.slice(0, end))
         if (index !== undefined) shorter.push(index)
       }
       return shorter
@@ -203,17 +414,28 @@ export class KeywordMatcher {
    */
   public find(text: string, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
     if (this.pattern === undefined) return []
+    const form = composed(text)
+    let words: WordReader | undefined
     const candidates: Candidate[] = []
-    for (const match of text.matchAll(this.pattern)) {
+    for (const match of form.subject.matchAll(this.pattern)) {
+      words ??= new WordReader(form.subject)
+      if (!words.leadingBoundary(match.index)) continue
       const alternative = match.findIndex((group, index) => index > 0 && group !== undefined) - 1
-      candidates.push({ start: match.index, end: match.index + match[alternative + 1]!.length, alternative })
+      // An occurrence covers the marks after its last character, so it never splits a keycap such as `1️⃣`.
+      const end = afterMarks(form.subject, match.index + match[alternative + 1]!.length)
+      candidates.push({
+        start: form.textOffset(match.index, false),
+        end: form.textOffset(end, true),
+        alternative,
+        subjectStart: match.index,
+      })
     }
     const linked = overlapsExcluded(candidates, excluded)
     // Sorted by start, candidates overlap exactly when two consecutive ones do.
     const separate = candidates.every(
       (candidate, index) => !linked[index] && (index === 0 || candidates[index - 1]!.end <= candidate.start),
     )
-    const occurrences = separate ? candidates : this.settle(text, candidates, linked, excluded)
+    const occurrences = separate ? candidates : this.settle(text.length, form, candidates, linked, excluded)
     return occurrences.map(({ start, end, alternative }) => ({ start, end, key: this.keys[alternative]! }))
   }
 
@@ -223,7 +445,8 @@ export class KeywordMatcher {
    * keywords that also match where it starts and fit beside the winners.
    */
   private settle(
-    text: string,
+    textLength: number,
+    form: Composed,
     primary: readonly Candidate[],
     primaryLinked: readonly boolean[],
     excluded: readonly DateTextRange[],
@@ -232,8 +455,8 @@ export class KeywordMatcher {
     for (const candidate of primary) {
       candidates.push(candidate)
       for (const alternative of this.prefixes[candidate.alternative]!) {
-        const end = this.prefixEnd(text, candidate.start, alternative)
-        if (end !== undefined) candidates.push({ start: candidate.start, end, alternative })
+        const end = this.prefixEnd(form.subject, candidate.subjectStart, alternative)
+        if (end !== undefined) candidates.push({ ...candidate, end: form.textOffset(end, true), alternative })
       }
     }
     // Shorter keywords share their start with the longer one, so the list stays in start order.
@@ -245,7 +468,7 @@ export class KeywordMatcher {
           this.phrases[second.alternative]!.length - this.phrases[first.alternative]!.length ||
           first.start - second.start,
       )
-    const covered = new Uint8Array(text.length)
+    const covered = new Uint8Array(textLength)
     const occurrences: Candidate[] = []
     for (const candidate of ranked) {
       if (covered.subarray(candidate.start, candidate.end).includes(1)) continue
@@ -255,16 +478,16 @@ export class KeywordMatcher {
     return occurrences.sort((first, second) => first.start - second.start)
   }
 
-  /** Where `alternative` ends when it matches at `start`, if it does there. */
-  private prefixEnd(text: string, start: number, alternative: number): number | undefined {
+  /** Where `alternative` and the marks after it end in the NFC `subject` when it matches at `start`, if it does. */
+  private prefixEnd(subject: string, start: number, alternative: number): number | undefined {
     let pattern = this.prefixPatterns.get(alternative)
     if (pattern === undefined) {
       pattern = new RegExp(`(?:${phrasePattern(this.phrases[alternative]!)})${TRAILING_BOUNDARY}`, 'iuy')
       this.prefixPatterns.set(alternative, pattern)
     }
     pattern.lastIndex = start
-    const match = pattern.exec(text)
-    return match === null ? undefined : start + match[0].length
+    const match = pattern.exec(subject)
+    return match === null ? undefined : afterMarks(subject, start + match[0].length)
   }
 
   /** Occurrences outside hyperlinks. */
@@ -322,18 +545,18 @@ export function nodesWithKeyword(document: Document, key: string, listed?: Reado
  * that can match on word boundaries.
  */
 export function keywordPhraseAt(text: string, start: number, end: number): string | undefined {
+  const words = new WordReader(text)
   let from = Math.max(0, Math.min(start, end))
   let to = Math.min(text.length, Math.max(start, end))
   if (from === to) {
-    if (!isWord(characterAt(text, from)) && !insideWord(text, from + 1)) {
-      const previous = characterBefore(text, from)
-      if (isWord(previous)) from -= previous!.length
+    if (!words.wordAt(from) && !words.insideWord(from + 1)) {
+      if (words.wordBefore(from)) from -= characterBefore(text, from)!.length
       else return undefined
     }
     to = from + (characterAt(text, from)?.length ?? 1)
   }
-  while (from > 0 && insideWord(text, from)) from -= 1
-  while (to < text.length && insideWord(text, to)) to += 1
+  while (from > 0 && words.insideWord(from)) from -= 1
+  while (to < text.length && words.insideWord(to)) to += 1
   return normalizeKeyword(text.slice(from, to))
 }
 
@@ -358,7 +581,8 @@ export function suggestKeywords(
   links: readonly LinkRange[] = [],
 ): KeywordCompletion | undefined {
   if (keywords.length === 0 || caret <= 0 || caret > text.length) return undefined
-  if (!isWord(characterBefore(text, caret)) || insideWord(text, caret)) return undefined
+  const words = new WordReader(text)
+  if (!words.wordBefore(caret) || words.insideWord(caret)) return undefined
   if (links.some((link) => link.start < caret && link.end >= caret)) return undefined
   const keys = keywords.map((keyword) => [keyword, foldKeywordText(keyword)] as const)
   const longest = Math.max(...keywords.map((keyword) => keyword.length))
@@ -374,7 +598,7 @@ export function suggestKeywords(
     const continuesRun = WHITESPACE.test(text[start]!) && start + 1 < caret && WHITESPACE.test(text[start + 1]!)
     if (!continuesRun) collapsed += 1
     if (collapsed > longest * 2) break
-    if (!isWord(characterAt(text, start)) || insideWord(text, start)) continue
+    if (!words.wordAt(start) || words.insideWord(start)) continue
     const fragment = foldKeywordText(text.slice(start, caret).replace(/\s+/gu, ' '))
     if ([...fragment].length < 2) continue
     const suggestions = keys
