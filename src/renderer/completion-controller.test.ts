@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { dayNumberOf } from '../domain/calendar-date'
+import { suggestKeywords } from '../domain/keywords'
 import { CompletionController, moveSuggestionIndex } from './completion-controller'
 
 it('keeps an empty suggestion list at index zero in either direction', () => {
@@ -309,4 +310,28 @@ it('resets emoji selection when the same shortcode fragment is refined', () => {
 
   expect(assist.popup?.selected).toBe(0)
   expect(assist.popup?.suggestions[1]).toEqual(selected)
+})
+
+// @requirement PRODUCT.md §20.16.5
+it('keeps a selected keyword through refinement of a combined list and resets a keyword-only list', () => {
+  const assist = new CompletionController()
+  const keywords = ['Tomorrow plan', 'Top Bob']
+  const edit = (text: string): void =>
+    assist.edit('n', text, text.length, today, [], undefined, suggestKeywords(keywords, text, text.length))
+  const selected = (): string | undefined => assist.popup?.suggestions[assist.popup.selected]?.id
+
+  edit('tomo')
+  expect(assist.popup?.listLabel).toBe('Date and keyword suggestions')
+  expect(selected()).toBe(`date:${today + 1}:tomorrow`)
+  assist.move(1)
+  edit('tomor')
+
+  expect(selected()).toBe('keyword:tomorrow plan')
+
+  edit('to')
+  assist.move(1)
+  edit('to')
+
+  expect(assist.popup?.listLabel).toBe('Keyword suggestions')
+  expect(selected()).toBe('keyword:tomorrow plan')
 })

@@ -27,14 +27,14 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Done |
 | A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/keyword-view.ts`, tests | High (history state, memory bound) | Done |
-| A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Minimal | Planned |
+| A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Low (docs and a test) | Done |
 | A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Planned |
 
 Acceptance evidence for every task: the owning requirement states the behavior, a test fails without the change and passes with it, `npm run check` passes and the affected Electron specs pass. After the last task, an independent review of the batch and product verification of A2–A6.
 
 ## Next task
 
-A12.
+A13.
 
 ## Decisions and findings
 
@@ -43,7 +43,7 @@ A12.
 - A3: a press on the very last pixel of an occurrence hit-tests to the editor rather than the keyword text and shows no hand, so it is not an occurrence click; the defect was the right half of the last letter, where the native caret lands after the occurrence.
 - A4: Find from the heading starts before the first displayed row (offset −1 on that row), so a match at the very start of the first row comes first and `N` wraps to the last match. The owner's real-keyboard check of `G`, `/`, `n` and `N` on the heading is still open.
 - A7 settled the audit's hyperlink question by the recorded principle that hyperlink text is never an occurrence: a phrase reaching into a link is not a candidate, so it cannot hide a shorter occurrence. Recognition now costs about 10% more for separate occurrences and up to 3.5 times more where every occurrence overlaps another keyword (measured in `docs/architecture/search.md` §13.3.5).
-- A7: `docs/architecture/application.md` §7.7 still describes neither the A2 path-group wrapper nor A11; A12 adds both.
+- A12 recorded the existing behavior rather than changing it: a combined date and keyword list keeps the selected suggestion through refinement, by the principle of date completion (§20.9.3) that a selection is kept while available. It also records the A2 path-group wrapper in `docs/architecture/application.md` §7.7; A11 recorded member release there.
 - A8 settled three minor gaps by recorded principles: combining marks belong to their letter's word (a word is a run of letters, and NFC storage already treats canonical equivalents as one phrase); recognition matches canonically equivalent text without rewriting it (recognition changes no text); Greek final sigma folds to `σ` (keywords are case-insensitive). A saved list that holds two keywords differing only in final and medial sigma loads as one, as any case-only duplicate does.
 - A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
 - A11 reuses the departure records `EditorHistory` keeps for expansion views: a deleted member stays while an undo or redo state can restore it. Validated at the High Risk tier: full `npm run test:e2e` (1,217 passed), browser suite, `npm run audit` (20 moderate development-only `minimatch` advisories; `--omit=dev` clean).
