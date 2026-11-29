@@ -11,12 +11,11 @@ import {
   writeClipboardText,
 } from './fixtures'
 
-describeForEachEditingMode('text edit sessions', () => {
+describeForEachEditingMode('text edit sessions', ({ mode }) => {
   configureHiddenParallelTests()
 
-  test('starts a new undo entry after five seconds without a text change', async ({ userDataDir }) => {
+  const typeAcrossPause = async (userDataDir: string) => {
     const { window } = await launchTree(userDataDir)
-
     await window.clock.install()
 
     await typeInto(node(window, 1), 'first')
@@ -27,12 +26,28 @@ describeForEachEditingMode('text edit sessions', () => {
 
     await window.keyboard.press('Meta+z')
 
-    await expect(node(window, 1)).toHaveValue('first')
+    return window
+  }
 
-    await window.keyboard.press('Meta+z')
+  // @requirement PRODUCT.md §10
+  if (mode === 'standard')
+    test('starts a new undo entry after five seconds without a text change', async ({ userDataDir }) => {
+      const window = await typeAcrossPause(userDataDir)
 
-    await expect(node(window, 1)).toHaveValue('')
-  })
+      await expect(node(window, 1)).toHaveValue('first')
+
+      await window.keyboard.press('Meta+z')
+
+      await expect(node(window, 1)).toHaveValue('')
+    })
+
+  // @requirement PRODUCT.md §20.2.10
+  if (mode === 'vim')
+    test('keeps one undo entry for a Vim Insert session across a pause of five seconds', async ({ userDataDir }) => {
+      const window = await typeAcrossPause(userDataDir)
+
+      await expect(node(window, 1)).toHaveValue('')
+    })
 
   test('ends the edit session on cursor movement, paste, and structural commands', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)

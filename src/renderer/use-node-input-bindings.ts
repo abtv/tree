@@ -683,6 +683,13 @@ export function useNodeInputBindings({
     }
   }, [])
 
+  // A Vim Insert session is one undo step however long the user pauses (docs/PRODUCT.md §10). Standard
+  // editing also runs in the `insert` mode internally, so the hold needs Vim editing to be enabled.
+  const holdsTextSession = vimEnabled && vimMode === 'insert'
+  useLayoutEffect(() => {
+    store.setTextSessionHeld(holdsTextSession)
+  }, [store, holdsTextSession])
+
   useLayoutEffect(() => {
     // A ref can detach and reattach on the same render. Only retire a composition
     // whose element is gone after React has finished committing the input tree.

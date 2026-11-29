@@ -24,13 +24,13 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/se
 | F6 | README mentions `<Leader>tk`, `<Leader>k` and Cmd+click on a keyword in one line, without a new image. | `README.md` | Minimal | Done |
 | F7 | `e2e/electron/marker-like-text.spec.ts` keeps only checks that need the real application (typing and composition in Tree, click and Tab acceptance of completion); cases repeated by focused tests are removed with their mapping in the commit. | `e2e/electron/marker-like-text.spec.ts` | Low | Done |
 | F8 | Every Leader command started in character Visual mode ends Visual for Normal mode, as `<Leader>tk` does. **Not implemented:** PRODUCT §20.2.6 already keeps character Visual for commands that neither replace the selection nor reach another node (fold, Search, command panel, strikethrough), and the Leader commands follow it; the recommendation rested on the wrong premise that the behavior was unspecified. §20.2.32 now states the existing rule, and a test pins it. Reserved: whether to change §20.2.6 itself. | `docs/product/vim.md` §20.2.32, `src/renderer/App.keywords.test.tsx` | Minimal | Done (rule recorded; change reserved) |
-| F9 | In Vim Insert mode the text-editing session does not end after five seconds without a change; the whole Insert session is one Undo step until it ends. | `src/application/editor-text-session.ts`, `src/application/editor-store.ts`, `src/renderer/use-node-input-bindings.ts`, `e2e/electron/undo-sessions.spec.ts`, `docs/product/editing.md` §10, `docs/product/vim.md`, `docs/VIM_CONFORMANCE.md` | Moderate | Ready |
+| F9 | In Vim Insert mode the text-editing session does not end after five seconds without a change; the whole Insert session is one Undo step until it ends. | `src/application/editor-text-session.ts`, `src/application/editor-store.ts`, `src/renderer/use-node-input-bindings.ts`, `e2e/electron/undo-sessions.spec.ts`, `docs/product/editing.md` §10, `docs/product/vim.md`, `docs/VIM_CONFORMANCE.md` | Moderate | Done |
 
 Acceptance evidence for every task: the owning requirement states the behavior, a test fails without the change and passes with it, `npm run check` passes, the affected Electron specs pass. After F9, an independent review of the batch and a product verification of F3, F5, F8 and F9.
 
 ## Next task
 
-F9.
+Batch review and product verification of F1–F9, full validation, then the owner's confirmation that no tasks remain.
 
 ## Owner involvement
 

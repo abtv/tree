@@ -350,7 +350,7 @@ Consecutive direct text edits are grouped into a continuous editing session for 
 
 A continuous text-editing session ends when any of the following occurs:
 
-* five seconds pass without a text change;
+* five seconds pass without a text change, except in Vim Insert mode, where a pause does not end the session: as in Vim, the Insert session is one undo step until Insert mode or another boundary below ends it;
 * focus switches to another node or leaves the text field;
 * the user explicitly moves the text cursor or changes the text selection within the node;
 * the user cuts or pastes content;

@@ -1321,6 +1321,14 @@ export class EditorStore {
     this.textSession.markNextEditStandalone()
   }
 
+  /**
+   * Vim Insert mode holds the typing session: a pause does not end it, so the whole Insert session is one
+   * undo step, as in Vim (`docs/PRODUCT.md` §10, §20.2.10). The other boundaries still end it.
+   */
+  public setTextSessionHeld(held: boolean): void {
+    this.textSession.setHeld(held)
+  }
+
   public moveSelection(direction: 'up' | 'down', cursor: number, rowIndex?: number): void {
     const state = this.runtime.ready()
     const view = state.keywordView

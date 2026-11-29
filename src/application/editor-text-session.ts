@@ -7,6 +7,8 @@ export class EditorTextSession {
   private activeNodeId: NodeId | undefined
   private timer: unknown
   private standaloneNextEdit = false
+  /** While held, as during Vim Insert mode, a pause does not end the session (`docs/PRODUCT.md` §10). */
+  private held = false
 
   public constructor(private readonly clock: Clock) {}
 
@@ -34,8 +36,17 @@ export class EditorTextSession {
   public scheduleBoundary(): void {
     if (this.timer !== undefined) {
       this.clock.clearTimeout(this.timer)
+      this.timer = undefined
     }
+    if (this.held) return
     this.timer = this.clock.setTimeout(() => this.end(), TEXT_SESSION_BOUNDARY_MILLISECONDS)
+  }
+
+  /** Holding stops the pause boundary; releasing it arms the boundary again for an active session. */
+  public setHeld(held: boolean): void {
+    if (this.held === held) return
+    this.held = held
+    if (this.activeNodeId !== undefined) this.scheduleBoundary()
   }
 
   public endIfStandalone(): void {

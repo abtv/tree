@@ -138,6 +138,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     cut: vi.fn(async () => false),
     endTextSession: vi.fn(),
     markNextTextEditStandalone: vi.fn(),
+    setTextSessionHeld: vi.fn(),
     moveSelection: vi.fn(),
     moveSelectionBoundary: vi.fn(),
     moveHorizontal: vi.fn(() => false),

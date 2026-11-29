@@ -63,6 +63,7 @@ const exclusions: Record<string, string> = {
   cut: 'Clipboard output needs writable clipboard services; this harness only supplies input.',
   endTextSession: 'History properties call this between commands to separate history entries.',
   markNextTextEditStandalone: 'Text-session grouping is covered by dedicated session tests.',
+  setTextSessionHeld: 'Holding the session only removes a pause boundary; dedicated session tests cover it.',
   moveSelectionBoundary: 'Boundary navigation is covered by navigation and Vim properties; not generated here.',
   createSibling: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
   createChild: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
