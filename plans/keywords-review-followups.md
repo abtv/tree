@@ -22,15 +22,15 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/se
 | F4 | Search paths take keyword occurrences from each ancestor's cached whole-text occurrences that end within its label; the prefix-only recognizer is removed. | `src/domain/keywords.ts`, `src/application/node-result.ts`, keyword tests, `docs/architecture/search.md` | Moderate | Done |
 | F5 | The `toggle-keyword` command on the selected keyword heading removes that keyword in standard editing, as `<Leader>tk` does. | `src/renderer/use-command-panel.ts`, tests, `docs/product/keywords.md` | Moderate | Done |
 | F6 | README mentions `<Leader>tk`, `<Leader>k` and Cmd+click on a keyword in one line, without a new image. | `README.md` | Minimal | Done |
-| F7 | `e2e/electron/marker-like-text.spec.ts` keeps only checks that need the real application (typing and composition in Tree, click and Tab acceptance of completion); cases repeated by focused tests are removed with their mapping in the commit. | `e2e/electron/marker-like-text.spec.ts` | Low | Ready |
-| F8 | Every Leader command started in character Visual mode ends Visual for Normal mode, as `<Leader>tk` does. | `src/renderer/App.tsx`, renderer tests, `docs/product/vim.md` §20.2.32 | Moderate | Planned |
+| F7 | `e2e/electron/marker-like-text.spec.ts` keeps only checks that need the real application (typing and composition in Tree, click and Tab acceptance of completion); cases repeated by focused tests are removed with their mapping in the commit. | `e2e/electron/marker-like-text.spec.ts` | Low | Done |
+| F8 | Every Leader command started in character Visual mode ends Visual for Normal mode, as `<Leader>tk` does. | `src/renderer/App.tsx`, renderer tests, `docs/product/vim.md` §20.2.32 | Moderate | Ready |
 | F9 | In Vim Insert mode the text-editing session does not end after five seconds without a change; the whole Insert session is one Undo step until it ends. | `src/application/editor-text-session.ts`, `src/application/editor-store.ts`, `src/renderer/use-node-input-bindings.ts`, `e2e/electron/undo-sessions.spec.ts`, `docs/product/editing.md` §10, `docs/product/vim.md`, `docs/VIM_CONFORMANCE.md` | Moderate | Planned |
 
 Acceptance evidence for every task: the owning requirement states the behavior, a test fails without the change and passes with it, `npm run check` passes, the affected Electron specs pass. After F9, an independent review of the batch and a product verification of F3, F5, F8 and F9.
 
 ## Next task
 
-F7.
+F8.
 
 ## Owner involvement
 
