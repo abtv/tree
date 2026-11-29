@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { Document, PersistedEditorState, TreeNode } from '../domain/document'
 import type { ReadySnapshot } from './editor-runtime-state'
+import { HISTORY_LIMIT } from './editor-history'
 
 const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
 
@@ -251,6 +252,24 @@ describe('the keyword view', () => {
     expect(store.foldHidesRow('top', 'listed')).toBe(false)
     expect(store.foldHidesRow('top', 'plain')).toBe(true)
     expect(store.foldHidesRow('top', 'top')).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §22.1
+  it('forgets deleted rows once no undo state can restore them and keeps those it can', async () => {
+    const { store } = await setup({ roots: [node('alex', 'Alex')], keywords: ['Alex'] })
+    store.openKeyword('alex')
+
+    for (let cycle = 0; cycle < HISTORY_LIMIT; cycle += 1) {
+      store.selectNode('alex', 0)
+      store.createSibling('after')
+      store.deleteSelected()
+    }
+
+    // A cycle adds two history entries, so history can restore at most half of HISTORY_LIMIT deleted rows.
+    expect(ready(store).keywordView!.members.size).toBeLessThanOrEqual(1 + HISTORY_LIMIT / 2)
+    store.undo()
+    expect(rows(store).map(([id]) => id)).toEqual(['alex', `new-${HISTORY_LIMIT - 1}`])
   })
 
   // @requirement PRODUCT.md §20.16.4

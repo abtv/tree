@@ -26,7 +26,7 @@ Sources of truth: `docs/product/keywords.md` (PRODUCT §20.16), `docs/product/co
 | A8 | 5, case folding | Marking, recognition, completion and the Keyword List treat canonically equivalent text, combining marks, letters outside the Basic Multilingual Plane and Greek final sigma consistently, without changing note text or offsets. | `src/domain/keywords.ts`, Keyword List filter, tests, `docs/product/keywords.md` | Moderate | Done |
 | A9 | 1, 6 | Keyword completion ignores fragments that overlap a hyperlink and caps the fragment by its normalized length, so long whitespace runs still complete; a fragment stays on one line. | `src/domain/keywords.ts`, tests, `docs/product/keywords.md` | Moderate | Done |
 | A10 | 10 | Inside an explicit `:` emoji fragment without emoji matches, keywords are not offered. | `src/renderer/completion-sources.ts`, `src/domain/emoji-completion.ts`, tests | Moderate | Done |
-| A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/editor-history.ts`, tests | Moderate | Planned |
+| A11 | 11 | Keyword-view membership drops deleted nodes once no undo or redo state can restore them. | `src/application/editor-store.ts`, `src/application/keyword-view.ts`, tests | High (history state, memory bound) | Done |
 | A12 | combined completion | The documented selection rule of a combined date and keyword list matches the behavior: further edits retain the selected suggestion while available, as for dates. | `docs/product/keywords.md`, `docs/architecture/completion.md` | Minimal | Planned |
 | A13 | retired markers | The unused `node-search-input-wrap` element is removed without changing the Search popup geometry. | Search input component, `src/renderer/styles.css` | Moderate (pixels) | Planned |
 
@@ -34,7 +34,7 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-A11.
+A12.
 
 ## Decisions and findings
 
@@ -46,6 +46,8 @@ A11.
 - A7: `docs/architecture/application.md` §7.7 still describes neither the A2 path-group wrapper nor A11; A12 adds both.
 - A8 settled three minor gaps by recorded principles: combining marks belong to their letter's word (a word is a run of letters, and NFC storage already treats canonical equivalents as one phrase); recognition matches canonically equivalent text without rewriting it (recognition changes no text); Greek final sigma folds to `σ` (keywords are case-insensitive). A saved list that holds two keywords differing only in final and medial sigma loads as one, as any case-only duplicate does.
 - A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
+- A11 reuses the departure records `EditorHistory` keeps for expansion views: a deleted member stays while an undo or redo state can restore it. Validated at the High Risk tier: full `npm run test:e2e` (1,217 passed), browser suite, `npm run audit` (20 moderate development-only `minimatch` advisories; `--omit=dev` clean).
+- Open follow-up from self-review: a fold that hides the row the selected keyword heading left blurs the heading (pre-existing); to fix with the batch review's findings.
 
 ## Owner involvement
 

@@ -141,10 +141,12 @@ import {
 } from '../domain/keywords'
 import {
   createdRoots,
+  departedKeywordMembers,
   keywordRowIds,
   keywordViewNodes,
   keywordViewRows,
   openKeywordView,
+  releaseKeywordMembers,
   type KeywordViewState,
 } from './keyword-view'
 
@@ -217,10 +219,15 @@ export class EditorStore {
       this.retainListedRows(next, previous)
     },
   )
-  // History records only the published document, so departing owners come from the published views.
-  private readonly history = new EditorHistory(attachmentSummary, (recorded, replacement) =>
-    departedViewOwners(this.runtime.ready().expansion, recorded, replacement),
-  )
+  // History records only the published document, so departing owners come from the published views. The
+  // listed nodes of an open keyword view depart the same way, so the view forgets them with their views.
+  private readonly history = new EditorHistory(attachmentSummary, (recorded, replacement) => {
+    const state = this.runtime.ready()
+    const owners = departedViewOwners(state.expansion, recorded, replacement)
+    const members =
+      state.keywordView === undefined ? [] : departedKeywordMembers(state.keywordView, recorded, replacement)
+    return members.length === 0 ? owners : [...owners, ...members]
+  })
   private readonly imageToTextQueue = new ImageToTextQueue()
   private readonly pendingAttachmentIds = new Set<AttachmentId>()
   // Decoded image sizes that differ from the stored ones, applied together after a short delay.
@@ -700,9 +707,10 @@ export class EditorStore {
     // A command that keeps the focus, such as removing the keyword from its heading, keeps the heading.
     if (view.headingSelected && next.focus === previous.focus) return next
     const selectedNodeId = next.location.selectedNodeId
-    // Rows listed before the change stay listed, so a command that removes an occurrence keeps its row.
+    // Rows listed before the change stay listed, so a command that removes an occurrence keeps its row. The
+    // next view's members already leave out deleted nodes that no history state can restore.
     let members: ReadonlySet<NodeId> = new Set([
-      ...view.members,
+      ...(next.keywordView ?? view).members,
       ...keywordViewNodes(previous.document, view).map(({ id }) => id),
     ])
     // A created node becomes a member even when an expanded row already shows it as a child, so it stays
@@ -1184,7 +1192,7 @@ export class EditorStore {
       this.textSession.begin(nodeId)
     }
     const insertedWords = countInsertedWords(node.text, text)
-    this.runtime.replaceReady({ ...state, document: next, expansion: this.retainedViews(state.expansion, next) })
+    this.runtime.replaceReady({ ...state, document: next, ...this.retained(state, state.expansion, next) })
     this.noteChange(insertedWords, createsNewLink)
     this.textSession.scheduleBoundary()
     this.textSession.endIfStandalone()
@@ -2210,7 +2218,7 @@ export class EditorStore {
    * only when the two snapshots hold no locatable difference.
    */
   private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
-    const expansion = this.retainedViews(state.expansion, document)
+    const { expansion, keywordView } = this.retained(state, state.expansion, document)
     if (state.agenda !== undefined) {
       const restored = reconcileAgenda(document, state.agenda, true, this.agendaRowsCache, state.document)
       if (restored !== undefined) {
@@ -2250,7 +2258,7 @@ export class EditorStore {
         return
       }
     }
-    if (state.keywordView !== undefined) {
+    if (keywordView !== undefined) {
       // Undo and Redo stay in the keyword view: the change site is selected when it is listed.
       const site = changeSiteFocus(state.document, document, state.location, () => true)
       const restored = site === undefined ? reconciled.selectedNodeId : site.focus.nodeId
@@ -2264,6 +2272,7 @@ export class EditorStore {
             ...state,
             document,
             expansion,
+            keywordView,
             location: { currentParentId: null, selectedNodeId: fallback },
             focus: this.runtime.newFocus(fallback, site?.focus.cursor ?? 0),
           },
@@ -2298,7 +2307,7 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     if (this.history.begin(state.document, document)) this.queueAttachmentCleanup()
-    const next = { ...state, document, location, focus, expansion: this.retainedViews(expansion, document) }
+    const next = { ...state, document, location, focus, ...this.retained(state, expansion, document) }
     this.runtime.replaceReady(
       state.keywordView !== undefined && location.currentParentId === null
         ? this.settleKeywordView(state, next, listCreated)
@@ -2310,11 +2319,21 @@ export class EditorStore {
   }
 
   /**
-   * Drops the views of nodes that neither `document` nor any undo or redo snapshot contains
-   * (`docs/PRODUCT.md` §§2.4, 22.1).
+   * Drops the views and keyword-view members of nodes that neither `document` nor any undo or redo
+   * snapshot contains (`docs/PRODUCT.md` §§2.4, 20.16.4, 22.1).
    */
-  private retainedViews(expansion: ExpansionState, document: Document): ExpansionState {
-    return releaseViews(expansion, document, this.history.takeReleasedViewOwners())
+  private retained(
+    state: ReadySnapshot,
+    expansion: ExpansionState,
+    document: Document,
+  ): Pick<ReadySnapshot, 'expansion' | 'keywordView'> {
+    const released = this.history.takeReleasedViewOwners()
+    return {
+      expansion: releaseViews(expansion, document, released),
+      ...(state.keywordView === undefined
+        ? {}
+        : { keywordView: releaseKeywordMembers(state.keywordView, document, released) }),
+    }
   }
 
   private markPersistedChange(): void {

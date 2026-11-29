@@ -100,6 +100,46 @@ export function createdRoots(previous: Document, next: Document): readonly NodeI
   return created
 }
 
+const NO_NODES: readonly NodeId[] = []
+
+/**
+ * The listed nodes of `view` that `recorded` contains and `replacement` lacks. `EditorHistory` records them
+ * with the snapshot they leave, so the view can drop them once no undo or redo state can restore them
+ * (`releaseKeywordMembers`). Documents that share one node index hold the same nodes, so a text edit looks
+ * up nothing.
+ */
+export function departedKeywordMembers(
+  view: KeywordViewState,
+  recorded: Document,
+  replacement: Document,
+): readonly NodeId[] {
+  const after = buildNodeIndex(replacement)
+  if (buildNodeIndex(recorded) === after) return NO_NODES
+  const departed = keywordViewNodes(recorded, view)
+    .filter(({ id }) => !after.has(id))
+    .map(({ id }) => id)
+  return departed.length === 0 ? NO_NODES : departed
+}
+
+/**
+ * Drops the members that `released` names and `document` lacks: no history state can restore them any
+ * longer, so they could never show as rows again (`docs/PRODUCT.md` §22.1). Returns `view` itself when it
+ * drops nothing.
+ */
+export function releaseKeywordMembers(
+  view: KeywordViewState,
+  document: Document,
+  released: readonly NodeId[],
+): KeywordViewState {
+  if (released.length === 0) return view
+  const index = buildNodeIndex(document)
+  const dropped = released.filter((id) => view.members.has(id) && !index.has(id))
+  if (dropped.length === 0) return view
+  const members = new Set(view.members)
+  for (const id of dropped) members.delete(id)
+  return { ...view, members }
+}
+
 /** The nodes that show as rows of the view, rather than only existing in the document. */
 export function keywordRowIds(rows: readonly VisibleRow[]): ReadonlySet<NodeId> {
   return new Set(rows.map((row) => row.node.id))
