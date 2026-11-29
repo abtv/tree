@@ -441,18 +441,15 @@ export function App({
   const onToggleExpansion = useCallback(
     (node: TreeNode): void => {
       const before = store.getSnapshot()
-      const collapsing = before.status === 'ready' && isNodeExpanded(before.expansion, node.id)
-      if (!collapsing) {
-        store.toggleExpansion(node.id)
-        return
-      }
-      // Only a strict descendant of the collapsing node is hidden by the collapse; the collapsing
-      // node's own row stays visible, and an unrelated row's selection, caret, and focus must stay
-      // untouched, so every check below runs against the state from before the collapse.
+      // Only a collapse of the displayed folds hides rows: a strict descendant of the collapsing node, unless
+      // a keyword view lists it as its own row. The collapsing node's own row stays visible, and an unrelated
+      // row's selection, caret, and focus must stay untouched, so every check runs before the toggle.
       const isHiddenByCollapse = (nodeId: string): boolean =>
-        before.status === 'ready' &&
-        requireNode(before.document, nodeId).ancestors.some((ancestor) => ancestor.id === node.id)
+        before.status === 'ready' && store.foldHidesRow(node.id, nodeId)
       const hidesSelection = before.status === 'ready' && isHiddenByCollapse(before.location.selectedNodeId)
+      const hidesVisualSelection =
+        nodeVisualSelection !== undefined &&
+        (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))
       // Finish a pending edit session before it is hidden, the same way entering or leaving a node
       // does; an unrelated collapse must not blur the currently focused row.
       if (hidesSelection && search.draft === undefined && document.activeElement instanceof HTMLElement)
@@ -460,10 +457,7 @@ export function App({
       // A hidden selection takes its character Visual range with it.
       if (hidesSelection && vimTextCommandState.mode === 'visual') vimTextCommandState.setMode('normal')
       store.toggleExpansion(node.id)
-      if (
-        nodeVisualSelection !== undefined &&
-        (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))
-      ) {
+      if (hidesVisualSelection) {
         setNodeVisualSelection(undefined)
         vimTextCommandState.setMode('normal')
       }
@@ -941,6 +935,7 @@ export function App({
                 locked={persistenceLocked}
                 nodes={nodes}
                 visibleRows={store.getVisibleRows()}
+                pathGroups={keywordView !== undefined}
                 onActivate={activateNode}
                 visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
                 onEnter={enterNode}

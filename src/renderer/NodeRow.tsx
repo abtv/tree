@@ -8,6 +8,24 @@ import { nodeFlagsLabel } from './node-flags'
 /** A node whose whole text is this string is drawn as a horizontal line. */
 const HORIZONTAL_RULE_TEXT = '---'
 
+/**
+ * Clears a document selection that pressing a fold control would leave highlighted, but keeps the caret or
+ * selection of the focused editor: a fold change that leaves that editor displayed must not move its caret.
+ */
+function clearSelectionOutsideFocusedEditor(): void {
+  const selection = globalThis.getSelection()
+  if (selection === null || selection.rangeCount === 0) return
+  const active = document.activeElement
+  if (
+    active instanceof HTMLElement &&
+    active.matches('.node-input') &&
+    active.contains(selection.anchorNode) &&
+    active.contains(selection.focusNode)
+  )
+    return
+  selection.removeAllRanges()
+}
+
 interface NodeRowProps {
   readOnly?: boolean
   lineNumber?: number | undefined
@@ -35,6 +53,11 @@ interface NodeRowProps {
   pinnedOffset?: number
   /** A keyword view's passive ancestor-path heading drawn above the row. */
   pathLabel?: string | undefined
+  /**
+   * Whether the list can draw path headings. Every row is then wrapped in a path group, so a heading that
+   * appears or disappears never remounts the row and its focused editor.
+   */
+  pathGroups?: boolean
 }
 
 export const NodeRow = memo(function NodeRow({
@@ -63,7 +86,9 @@ export const NodeRow = memo(function NodeRow({
   pinned = false,
   pinnedOffset = 0,
   pathLabel,
+  pathGroups = false,
 }: NodeRowProps): React.JSX.Element {
+  const grouped = pathGroups || pathLabel !== undefined
   const attach = useCallback((element: HTMLDivElement | null) => rowRef?.(node.id, element), [node.id, rowRef])
 
   const hasChildren = node.children.length > 0
@@ -108,7 +133,7 @@ export const NodeRow = memo(function NodeRow({
       }}
       onPointerDown={onPointerDown && ((event) => onPointerDown(node, index, event))}
       onPointerLeave={onPointerLeave && ((event) => onPointerLeave(node.id, event))}
-      ref={rowRef === undefined || pathLabel !== undefined ? undefined : attach}
+      ref={rowRef === undefined || grouped ? undefined : attach}
       style={style}
     >
       {readOnly ? null : <TouchDragSurface />}
@@ -153,11 +178,11 @@ export const NodeRow = memo(function NodeRow({
           onClick={() => onToggleExpansion?.(node)}
           onMouseDown={(event) => {
             event.preventDefault()
-            globalThis.getSelection()?.removeAllRanges()
+            clearSelectionOutsideFocusedEditor()
           }}
           onPointerDown={(event) => {
             event.preventDefault()
-            globalThis.getSelection()?.removeAllRanges()
+            clearSelectionOutsideFocusedEditor()
           }}
           type="button"
         />
@@ -165,11 +190,11 @@ export const NodeRow = memo(function NodeRow({
       {renderInput(node, `Node ${index + 1}`, currentMatch)}
     </div>
   )
-  if (pathLabel === undefined) return row
+  if (!grouped) return row
   // The group, not the row, is measured, so windowed offsets include the path heading.
   return (
     <div className="keyword-path-group" data-group-node-id={node.id} ref={rowRef === undefined ? undefined : attach}>
-      <div className="keyword-path-label">{pathLabel}</div>
+      {pathLabel === undefined ? null : <div className="keyword-path-label">{pathLabel}</div>}
       {row}
     </div>
   )

@@ -459,6 +459,31 @@ describe('NodeList inline expansion', () => {
     expect(selection?.rangeCount).toBe(0)
   })
 
+  // @requirement PRODUCT.md §2.4
+  it('keeps the caret of the focused editor when a disclosure triangle is pressed', () => {
+    const parentNode: TreeNode = { id: 'p', text: 'Parent', children: [{ id: 'c', text: 'Child', children: [] }] }
+    const { container } = renderRows({
+      list: [parentNode, { id: 'a', text: 'Alpha', children: [] }],
+      renderInput: (node) => (
+        <div className="node-input" contentEditable suppressContentEditableWarning tabIndex={0}>
+          {node.text}
+        </div>
+      ),
+    })
+    const editor = container.querySelector<HTMLElement>('[data-node-id="a"] .node-input')!
+    editor.focus()
+    const selection = globalThis.getSelection()!
+    selection.collapse(editor.firstChild, 2)
+    const triangle = screen.getByRole('button', { name: 'Expand node 1' })
+
+    fireEvent.pointerDown(triangle)
+    fireEvent.mouseDown(triangle)
+
+    expect(selection.rangeCount).toBe(1)
+    expect(selection.anchorNode).toBe(editor.firstChild)
+    expect(selection.anchorOffset).toBe(2)
+  })
+
   it('flattens an expanded node’s children inline, in preorder, without windowing them separately', () => {
     const parentNode: TreeNode = { id: 'p', text: 'Parent', children: [{ id: 'c', text: 'Child', children: [] }] }
     const { container } = renderRows({ list: [parentNode, ...nodes], isExpanded: (id) => id === 'p' })

@@ -84,6 +84,7 @@ const exclusions: Record<string, string> = {
   pathKeywordRanges: 'Read-only occurrence lookup for Search paths; keyword store tests cover link and label cases.',
   keywordOccurrence: 'Read-only occurrence lookup at a caret; keyword store tests cover it.',
   getKeywordViewNodes: 'Read-only projection of the keyword view rows, which getVisibleRows already exposes.',
+  foldHidesRow: 'Read-only fold query; keyword store tests cover view folds and App collapse tests cover Tree folds.',
 }
 
 it('accounts for every public EditorStore prototype method in the command generator or exclusions', () => {

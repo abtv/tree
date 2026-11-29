@@ -48,6 +48,8 @@ interface EditableNodeListProps {
   locked?: boolean
   breadcrumbTargets?: ReadonlyMap<string | null, DropTarget> | undefined
   onBreadcrumbTarget?: ((parentId: string | null | undefined) => void) | undefined
+  /** Whether `visibleRows` can carry path headings, as a keyword view's rows do. */
+  pathGroups?: boolean
 }
 
 interface ReadOnlyNodeListProps {
@@ -121,6 +123,7 @@ function EditableNodeList({
   locked = false,
   breadcrumbTargets,
   onBreadcrumbTarget,
+  pathGroups = false,
 }: EditableNodeListProps): React.JSX.Element {
   const listRef = useRef<HTMLElement | null>(null)
   const heightsRef = useRef(new Map<string, number>())
@@ -365,6 +368,7 @@ function EditableNodeList({
   ): React.JSX.Element => (
     <NodeRow
       pathLabel={visibleRows[index]?.pathLabel}
+      pathGroups={pathGroups}
       depth={depth}
       colorDepth={depth + colorDepthOffset}
       dragging={freeze?.nodeId === node.id}

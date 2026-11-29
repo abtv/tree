@@ -235,6 +235,25 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('hides a descendant row only when the view folds collapse it and the view does not list it', async () => {
+    const { store } = await setup({
+      roots: [node('top', 'Alex top', [node('listed', 'Alex listed'), node('plain', 'plain')])],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+
+    // The view's own fold is closed although Tree's may differ, so toggling it expands and hides nothing.
+    expect(store.foldHidesRow('top', 'listed')).toBe(false)
+    expect(store.foldHidesRow('top', 'plain')).toBe(false)
+
+    store.toggleExpansion('top')
+
+    expect(store.foldHidesRow('top', 'listed')).toBe(false)
+    expect(store.foldHidesRow('top', 'plain')).toBe(true)
+    expect(store.foldHidesRow('top', 'top')).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('creates a first child of an expanded row with children under the view folds, as Tree does', async () => {
     const { store } = await setup({
       roots: [node('top', 'Alex top', [node('child', 'child')])],

@@ -1,4 +1,5 @@
 // @editing-modes: both
+import type { Locator } from '@playwright/test'
 import {
   test,
   expect,
@@ -466,5 +467,53 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
 
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
     await expect(window.locator('.node-list .node-row')).toHaveCount(1)
+  })
+})
+
+const caretOffset = (editor: Locator): Promise<number> =>
+  editor.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement) return element.selectionStart ?? -1
+    const selection = element.ownerDocument.getSelection()
+    if (selection === null || selection.rangeCount === 0) return -1
+    const range = selection.getRangeAt(0)
+    if (!element.contains(range.startContainer)) return -1
+    const before = element.ownerDocument.createRange()
+    before.selectNodeContents(element)
+    before.setEnd(range.startContainer, range.startOffset)
+    return before.toString().length
+  })
+
+describeForEachEditingMode('Keyword view folds', () => {
+  // @requirement PRODUCT.md §20.16.4
+  test('keeps focus and caret in a listed child when its parent row expands in the view', async ({ userDataDir }) => {
+    // Tree has the parent expanded; the view starts with its own folds closed, so the child is its own row.
+    const seed = {
+      version: 7,
+      document: {
+        roots: [{ id: 'parent', text: 'Alex top', children: [{ id: 'child', text: 'Alex child', children: [] }] }],
+        keywords: ['Alex'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'parent' },
+      view: { expandedIds: ['parent'] },
+    }
+    seedDocument(userDataDir, seed)
+    const { window } = await launchTree(userDataDir)
+    const parent = window.locator('.node-row[data-node-id="parent"]')
+    await parent.locator('.keyword-text').click({ modifiers: ['Meta'] })
+    await expect(window.locator('.keyword-path-label')).toHaveText('Alex top')
+    const fold = parent.locator('.node-disclosure-triangle')
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    const child = window.locator('.node-row[data-node-id="child"] .node-input')
+    await child.click()
+    await setCursor(child, 8)
+    await expect(child).toBeFocused()
+    await expect.poll(() => caretOffset(child)).toBe(8)
+
+    await fold.click()
+
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
+    await expect(window.locator('.keyword-path-label')).toHaveCount(0)
+    await expect(child).toBeFocused()
+    await expect.poll(() => caretOffset(child)).toBe(8)
   })
 })

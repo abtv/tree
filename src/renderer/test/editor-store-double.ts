@@ -118,6 +118,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     registerSelectedRowTopReader: vi.fn(() => () => undefined),
     noteViewportChange: vi.fn(),
     toggleExpansion: vi.fn(),
+    foldHidesRow: vi.fn(() => false),
     applyFold: vi.fn(),
     registerPendingEditFinisher: vi.fn(() => () => undefined),
     flushPersistence: vi.fn(async () => {}),

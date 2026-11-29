@@ -497,6 +497,21 @@ export class EditorStore {
     return !rows.has(state.location.selectedNodeId)
   }
 
+  /**
+   * Whether toggling the fold of `foldId` hides the displayed row of `nodeId`. Only a collapse hides rows,
+   * and only rows inside the collapsing node; in a keyword view a listed descendant keeps its own row.
+   */
+  public foldHidesRow(foldId: NodeId, nodeId: NodeId): boolean {
+    const state = this.runtime.ready()
+    if (!isNodeExpanded(this.displayedExpansion(state), foldId)) return false
+    const located = locateNode(state.document, nodeId)
+    if (located === undefined || !located.ancestors.some((ancestor) => ancestor.id === foldId)) return false
+    const view = state.keywordView
+    if (view === undefined) return true
+    const expansion = toggleNodeExpansion(view.expansion, foldId)
+    return !keywordRowIds(keywordViewRows(state.document, { ...view, expansion })).has(nodeId)
+  }
+
   /** Publishes a fold change to the keyword view's own folds, which are never saved. */
   private replaceKeywordExpansion(state: ReadySnapshot, expansion: ExpansionState, location?: Location): void {
     const view = state.keywordView!
