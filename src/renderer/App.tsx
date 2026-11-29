@@ -446,7 +446,11 @@ export function App({
       // row's selection, caret, and focus must stay untouched, so every check runs before the toggle.
       const isHiddenByCollapse = (nodeId: string): boolean =>
         before.status === 'ready' && store.foldHidesRow(node.id, nodeId)
-      const hidesSelection = before.status === 'ready' && isHiddenByCollapse(before.location.selectedNodeId)
+      // While the keyword heading holds the selection, the location's node is not a displayed selection.
+      const hidesSelection =
+        before.status === 'ready' &&
+        before.keywordView?.headingSelected !== true &&
+        isHiddenByCollapse(before.location.selectedNodeId)
       const hidesVisualSelection =
         nodeVisualSelection !== undefined &&
         (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))

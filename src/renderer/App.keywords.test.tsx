@@ -279,6 +279,33 @@ it('undoes and redoes from the selected heading with u and Ctrl+R', async () => 
 })
 
 // @requirement PRODUCT.md §20.16.4
+it('keeps the selected heading focused when a fold hides the row the heading left', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'project', text: 'Carol project', children: [{ id: 'task', text: 'task', children: [] }] }],
+      keywords: ['Carol'],
+    },
+  })
+  act(() => {
+    f.store.openKeyword('carol')
+    f.store.toggleExpansion('project')
+    f.store.selectNode('task', 0)
+    f.store.selectKeywordHeading()
+  })
+  await settleApp()
+  expect(screen.getByRole('heading', { name: 'Carol' })).toHaveFocus()
+
+  act(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse node 1' }))
+  })
+  await settleApp()
+
+  expect(ready(f).keywordView?.headingSelected).toBe(true)
+  expect(screen.getByRole('heading', { name: 'Carol' })).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.16.4
 it('undoes the deletion of the last row with Cmd+Z from the heading in standard editing', async () => {
   const f = await createAppHarness({
     vimEnabled: false,

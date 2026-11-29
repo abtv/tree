@@ -34,7 +34,17 @@ Acceptance evidence for every task: the owning requirement states the behavior, 
 
 ## Next task
 
-Independent review of the batch and product verification of A2–A6; then fix the self-review follow-up below and any findings. After that, owner confirmation that no tasks remain.
+Fix the review findings R2 and R3 below, then owner confirmation that no tasks remain.
+
+## Review follow-ups
+
+| ID | Source | Outcome | Status |
+| --- | --- | --- | --- |
+| R1 | Self-review | A fold that hides the row the selected keyword heading left keeps the heading focused. | Done |
+| R2 | Product verification | On the keyword heading, `{count}G` and `{count}gg` select the counted row, as on a row (§20.2.9). | Planned |
+| R3 | Independent review | Recognition treats a variation selector or keycap mark after an emoji as no part of a word (an A8 regression), and matches every canonically equivalent spelling, such as a partly composed `ệ`, by matching the NFC form of the text; the architecture text says when shorter-keyword expressions are compiled. | Planned |
+
+The independent review found no other issue in A1–A13. Product verification passed 24 further scenarios around A2–A6 in both editing modes.
 
 ## Decisions and findings
 
@@ -48,7 +58,6 @@ Independent review of the batch and product verification of A2–A6; then fix th
 - A9 kept and recorded the existing rule that a completion fragment stays on the caret's line (accepting a keyword must not replace a line break), although recognition matches a phrase across a line feed.
 - A11 reuses the departure records `EditorHistory` keeps for expansion views: a deleted member stays while an undo or redo state can restore it. Validated at the High Risk tier: full `npm run test:e2e` (1,217 passed), browser suite, `npm run audit` (20 moderate development-only `minimatch` advisories; `--omit=dev` clean).
 - A13 removed the wrapper and moved `flex-shrink: 0` to the input; the Search popup screenshots (`keywords-list`, `gray-search`, `gray-literal-search`, `search-results-presentation-*`, `search-selected-fragment-*`, `search-image-thumbnails-*`) match their baselines unchanged.
-- Open follow-up from self-review: a fold that hides the row the selected keyword heading left blurs the heading (pre-existing); to fix with the batch review's findings.
 
 ## Owner involvement
 
