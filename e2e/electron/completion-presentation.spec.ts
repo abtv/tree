@@ -43,7 +43,7 @@ test('keeps completion after toggling a node and searching for its text', async 
   await expect(window.locator('[data-result-id="done"] .recent-node-path .node-text-struck')).toHaveCount(0)
   for (const appearance of ['light', 'dark'] as const) {
     await window.emulateMedia({ colorScheme: appearance })
-    await window.screenshot({ path: testInfo.outputPath(`person-search-${appearance}.png`) })
+    await window.screenshot({ path: testInfo.outputPath(`struck-search-${appearance}.png`) })
   }
 })
 

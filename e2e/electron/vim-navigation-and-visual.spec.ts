@@ -1,5 +1,5 @@
 // @editing-modes: vim
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { caretGeometry } from './caret-line-geometry'
 import { characterBoxes, doubleClickDragText, dragText, textX } from './text-pointer'
 import {
@@ -1812,9 +1812,10 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       expect(await caretOffset(editor)).toBe(5)
     })
 
-    // A link on the first word renders the rich editor without shifting any character offset.
-    const richPrefix = (rich: boolean, end = 5) =>
-      rich ? { links: [{ start: 0, end, url: 'https://example.com' }] } : {}
+    // A keyword on the first word renders the rich editor without shifting any character offset.
+    const richPrefix = (rich: boolean, word = 'alpha') => (rich ? { keywords: [word] } : {})
+    const expectEditorKind = (editor: Locator, rich: boolean): Promise<void> =>
+      expect.poll(() => editor.evaluate((element) => element instanceof HTMLTextAreaElement)).toBe(!rich)
 
     for (const rich of [false, true]) {
       // @requirement PRODUCT.md §20.2.6
@@ -1822,11 +1823,12 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         userDataDir,
       }, testInfo) => {
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] }] },
+          document: { roots: [{ id: 'first', text: 'alpha beta gamma', children: [] }], ...richPrefix(rich) },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
         const editor = node(window, 1)
+        await expectEditorKind(editor, rich)
         const boxes = await characterBoxes(editor)
         const y = (boxes[7]!.top + boxes[7]!.bottom) / 2
         const across = (offset: number, fraction: number): number =>
@@ -1886,11 +1888,12 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       }) => {
         const words = Array.from({ length: 40 }, (_, index) => `word${index}`).join(' ')
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: `note ${words}`, ...richPrefix(rich, 4), children: [] }] },
+          document: { roots: [{ id: 'first', text: `note ${words}`, children: [] }], ...richPrefix(rich, 'note') },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
         const editor = node(window, 1)
+        await expectEditorKind(editor, rich)
         const boxes = await characterBoxes(editor)
         const secondLine = boxes.findIndex((box) => box.top > boxes[0]!.top + 1)
         const lastOnFirstLine = secondLine - 1
@@ -1914,14 +1917,16 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         seedDocument(userDataDir, {
           document: {
             roots: [
-              { id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] },
+              { id: 'first', text: 'alpha beta gamma', children: [] },
               { id: 'second', text: 'delta epsilon', children: [] },
             ],
+            ...richPrefix(rich),
           },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
         const editor = node(window, 1)
+        await expectEditorKind(editor, rich)
         const boxes = await characterBoxes(editor)
         const y = (boxes[7]!.top + boxes[7]!.bottom) / 2
         const editorBox = (await editor.boundingBox())!
@@ -1987,11 +1992,12 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         userDataDir,
       }, testInfo) => {
         seedDocument(userDataDir, {
-          document: { roots: [{ id: 'first', text: 'alpha beta gamma', ...richPrefix(rich), children: [] }] },
+          document: { roots: [{ id: 'first', text: 'alpha beta gamma', children: [] }], ...richPrefix(rich) },
           location: { currentParentId: null, selectedNodeId: 'first' },
         })
         const { window } = await launchTree(userDataDir)
         const editor = node(window, 1)
+        await expectEditorKind(editor, rich)
         const box = (await editor.boundingBox())!
         const y = box.y + box.height / 2
         // The press is on the right half of `b`, where the native press anchors after it, and the

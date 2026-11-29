@@ -33,12 +33,16 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 }
 
 test.describe('Vim editing: text editing', () => {
+  const prefix = 'go'
+  // A keyword on the first word renders the rich editor without shifting any character offset.
+  const richPrefix = (rich: boolean) => (rich ? { keywords: [prefix] } : {})
+  const isPlainEditor = (element: HTMLElement | SVGElement): boolean => element instanceof HTMLTextAreaElement
+
   for (const rich of [false, true]) {
     // @requirement PRODUCT.md §4.3
     test(`deletes a joined emoji whole with x and X (${rich ? 'rich' : 'plain'})`, async ({ userDataDir }) => {
-      const prefix = rich ? '#go' : 'go'
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'first', text: `${prefix} 👩🏽‍🚀z`, children: [] }] },
+        document: { roots: [{ id: 'first', text: `${prefix} 👩🏽‍🚀z`, children: [] }], ...richPrefix(rich) },
         location: { currentParentId: null, selectedNodeId: 'first' },
       })
       const { window } = await launchTree(userDataDir)
@@ -47,6 +51,7 @@ test.describe('Vim editing: text editing', () => {
         editor.evaluate((element) =>
           element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
         )
+      await expect.poll(() => editor.evaluate(isPlainEditor)).toBe(!rich)
       await setCursor(editor, prefix.length + 1)
 
       // The emoji is one character: `x` removes all of it and never leaves half of a surrogate pair.
@@ -68,10 +73,9 @@ test.describe('Vim editing: text editing', () => {
     test(`replaces, puts after and overwrites a joined emoji whole (${rich ? 'rich' : 'plain'})`, async ({
       userDataDir,
     }) => {
-      const prefix = rich ? '#go' : 'go'
       const emoji = '👩🏽‍🚀'
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'first', text: `${prefix} ${emoji}z`, children: [] }] },
+        document: { roots: [{ id: 'first', text: `${prefix} ${emoji}z`, children: [] }], ...richPrefix(rich) },
         location: { currentParentId: null, selectedNodeId: 'first' },
       })
       const { window } = await launchTree(userDataDir)
@@ -81,6 +85,7 @@ test.describe('Vim editing: text editing', () => {
           element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
         )
       const onEmoji = prefix.length + 1
+      await expect.poll(() => editor.evaluate(isPlainEditor)).toBe(!rich)
 
       await setCursor(editor, onEmoji)
       await window.keyboard.press('r')

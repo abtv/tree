@@ -55,7 +55,8 @@ describeForEachEditingMode('Marker-like text', ({ mode, screenshotName }) => {
       await expect.poll(text).toBe(`${prefix}#Work @Anna &Meeting #ÄÖ`)
       await expect(input).toBeFocused()
       await expect(popup).toHaveCount(0)
-      await expect(window.locator('.tag-text')).toHaveCount(0)
+      // Marker-like text adds no decoration, so an otherwise plain Tree row keeps its plain editor.
+      if (view === 'Tree') expect(await input.evaluate((element) => element instanceof HTMLTextAreaElement)).toBe(true)
       if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
       // Composition that ends inside marker-like text keeps its case and the caret after it.
