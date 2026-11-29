@@ -24,7 +24,7 @@ it('keeps context and ownership mutations outside the consumer interfaces', () =
 const exclusions: Record<string, string> = {
   insertInTextSession:
     'A text insertion through the same editContent path as typing; editor-store.test.ts covers its shared undo step.',
-  initialSearchResults: 'Read-only marked/starred projection has focused ordering and exclusion tests.',
+  initialSearchResults: 'Read-only marked, starred and keyword projection has focused ordering and exclusion tests.',
   starTarget: 'Read-only active node guard covered by star command tests.',
   reindexAllImages: 'Hidden recognition has focused deduplication, scale, failure and history coverage.',
   recordAttachmentDimensions:
@@ -77,7 +77,8 @@ const exclusions: Record<string, string> = {
     'Read-only Tab shortcut boundary check is covered by focused store, property, and renderer tests.',
   moveSelectedTo: 'Convenience wrapper around moveNodeTo, which the generator drives directly.',
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
-  searchNodes: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
+  navigateToRoot: 'Root transitions and focus from alternate views are covered by the Leader interaction tests.',
+  searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
   searchOrigin: 'Read-only origin projection is covered by editor-search-agenda tests; it does not change state.',
   keywordMatcher: 'Read-only recognizer of the document keyword list; keywords.test.ts covers recognition.',
   keywordRanges: 'Read-only occurrence lookup for Search titles; keyword store tests cover link and label cases.',

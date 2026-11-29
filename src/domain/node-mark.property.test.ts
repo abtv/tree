@@ -13,9 +13,9 @@ import {
 } from './document'
 
 // @requirement PRODUCT.md §2.7
-it('toggles only the target mark and preserves identity, content, star, descendants and unrelated branches', () => {
+it('replaces the target flag without changing identity, content, descendants or unrelated branches', () => {
   fc.assert(
-    fc.property(fc.string(), fc.boolean(), fc.boolean(), (text, marked, starred) => {
+    fc.property(fc.string(), fc.constantFrom('marked', 'starred', undefined), (text, flag) => {
       const child = { id: 'child', text: 'Child', children: [] }
       const other = { id: 'other', text: 'Other', children: [] }
       const document: Document = {
@@ -23,8 +23,7 @@ it('toggles only the target mark and preserves identity, content, star, descenda
           {
             id: 'root',
             text,
-            ...(starred ? { starred: true as const } : {}),
-            ...(marked ? { marked: true as const } : {}),
+            ...(flag === undefined ? {} : { [flag]: true as const }),
             children: [child],
           },
           other,
@@ -33,11 +32,11 @@ it('toggles only the target mark and preserves identity, content, star, descenda
 
       const changed = toggleMarkNode(document, 'root')
 
-      expect(changed.roots[0]!.marked === true).toBe(!marked)
-      expect(changed.roots[0]!.starred === true).toBe(starred)
+      expect(changed.roots[0]!.marked === true).toBe(flag !== 'marked')
+      expect(changed.roots[0]!.starred).toBeUndefined()
       expect(changed.roots[0]!.children[0]).toBe(child)
       expect(changed.roots[1]).toBe(other)
-      expect(toggleMarkNode(changed, 'root')).toEqual(document)
+      expect(toggleMarkNode(toggleStarNode(changed, 'root'), 'root').roots[0]!.starred).toBeUndefined()
       expect(
         parsePersistedState(serializeState(changed, { currentParentId: null, selectedNodeId: 'root' })).document,
       ).toEqual(changed)
@@ -47,7 +46,7 @@ it('toggles only the target mark and preserves identity, content, star, descenda
 })
 
 // @requirement PRODUCT.md §2.7
-it('keeps marks through content edits, star changes and copies with fresh identities', () => {
+it('copies the replacement star and unaffected child mark with fresh identities', () => {
   const document: Document = {
     roots: [
       { id: 'root', text: 'A', marked: true, children: [{ id: 'child', text: 'B', marked: true, children: [] }] },
@@ -62,9 +61,9 @@ it('keeps marks through content edits, star changes and copies with fresh identi
     id: 'copy-0',
     text: 'Changed',
     starred: true,
-    marked: true,
     children: [{ id: 'copy-1', marked: true }],
   })
+  expect(copy.marked).toBeUndefined()
 })
 
 // @requirement PRODUCT.md §2.7
@@ -83,6 +82,38 @@ it('saves marks in the current schema and loads older documents without marks', 
   expect(saved.version).toBe(7)
   expect(JSON.parse(JSON.stringify(saved)).document.roots[0].marked).toBe(true)
   expect(older.document.roots[0]).toEqual({ id: 'root', text: '', starred: true, children: [] })
+})
+
+// @requirement PRODUCT.md §2.7
+it('validates an old dual flag, keeps the mark on load and drops only its starred view', () => {
+  const legacy = {
+    version: 7,
+    document: {
+      roots: [
+        {
+          id: 'root',
+          text: 'Root',
+          starred: true,
+          marked: true,
+          children: [{ id: 'star', text: 'Star', starred: true, children: [] }],
+        },
+      ],
+    },
+    location: { currentParentId: 'root', selectedNodeId: 'star' },
+    view: { expandedIds: ['root'], starredExpandedIds: { root: ['star'], star: [] } },
+  }
+
+  const parsed = parsePersistedState(validatePersistedState(legacy))
+
+  expect(parsed.document.roots[0]).not.toHaveProperty('starred')
+  expect(parsed.document.roots[0]).toMatchObject({
+    id: 'root',
+    text: 'Root',
+    marked: true,
+    children: [{ id: 'star', starred: true }],
+  })
+  expect(parsed.location).toEqual(legacy.location)
+  expect(parsed.view).toEqual({ expandedIds: ['root'], starredExpandedIds: { star: [] } })
 })
 
 // @requirement PRODUCT.md §2.7

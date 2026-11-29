@@ -309,7 +309,7 @@ export function foldKeywordText(text: string): string {
 }
 
 /**
- * Where each word of a Keyword List query occurs in a stored keyword, which is NFC, compared as the list
+ * Where each word of a Search query occurs in a stored keyword, which is NFC, compared as the list
  * filters (`foldKeywordText`), as sorted and merged ranges of the keyword's own spelling (§20.16.3).
  */
 export function keywordQueryMatches(keyword: string, query: string): readonly DateTextRange[] {
@@ -365,9 +365,10 @@ export function documentKeywords(document: Document): readonly string[] {
   return document.keywords ?? []
 }
 
-/** Keywords in alphabetical order ignoring case, as the keyword list shows them (§20.16.3). */
+/** Keywords in alphabetical order ignoring case, as Search shows them (§20.16.3). */
 export function sortedKeywords(keywords: readonly string[]): readonly string[] {
-  return keywords.toSorted((first, second) => first.localeCompare(second, undefined, { sensitivity: 'base' }))
+  const order = new Intl.Collator(undefined, { sensitivity: 'base' })
+  return keywords.toSorted(order.compare)
 }
 
 /** The stored spelling of the document's keyword with this identity. */

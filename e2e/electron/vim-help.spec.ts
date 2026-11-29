@@ -60,7 +60,7 @@ test('uses the usual Search from Help and only leaves Help when opening a note',
   await keys(window, 'Space', 'e')
   await expect(helpChild).toBeVisible()
 
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
 
   await expect(query).toBeFocused()
   await expect(query).toHaveValue('')

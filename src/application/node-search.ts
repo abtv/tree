@@ -10,6 +10,7 @@ import {
   type SearchImageExcerpt,
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-executor'
+import { searchKeywords, withKeywordResults, type SearchResult } from './keyword-search'
 import { searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
 
 interface ImageEvidence {
@@ -90,7 +91,6 @@ export function* searchNodes(document: Document, query: string): Generator<undef
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
-  const markedStarredResults: NodeResult[] = []
   const markedResults: NodeResult[] = []
   const starredResults: NodeResult[] = []
   const results: NodeResult[] = []
@@ -155,13 +155,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
-      const matches = node.marked
-        ? node.starred
-          ? markedStarredResults
-          : markedResults
-        : node.starred
-          ? starredResults
-          : results
+      const matches = node.marked ? markedResults : node.starred ? starredResults : results
       const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
       matches.push({
         id: node.id,
@@ -187,19 +181,24 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       }
     }
   }
-  return markedStarredResults.length === 0 && markedResults.length === 0 && starredResults.length === 0
+  return markedResults.length === 0 && starredResults.length === 0
     ? results
-    : markedStarredResults.concat(markedResults, starredResults, results)
+    : markedResults.concat(starredResults, results)
 }
 
 /** Release obsolete snapshots immediately and yield between bounded batches of search work. */
-export function runNodeSearch(
+export function runGlobalSearch(
   document: Document,
   query: string,
-  publish: (results: readonly NodeResult[]) => void,
+  publish: (results: readonly SearchResult[]) => void,
   scheduler: SearchScheduler = searchScheduler,
 ): () => void {
-  let work: ReturnType<typeof searchNodes> | undefined = searchNodes(document, query)
+  function* search(): Generator<undefined, readonly SearchResult[]> {
+    const nodes = yield* searchNodes(document, query)
+    const keywords = yield* searchKeywords(document.keywords, query)
+    return withKeywordResults(nodes, keywords)
+  }
+  let work: ReturnType<typeof search> | undefined = search()
   let cancel: (() => void) | undefined
   const run = (): void => {
     for (let step = 0; step < 8192 && work !== undefined; step++) {

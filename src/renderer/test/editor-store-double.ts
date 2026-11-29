@@ -89,7 +89,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     createFromKeywordHeading: vi.fn(() => false),
     getKeywordViewNodes: vi.fn(() => []),
     searchOrigin: vi.fn((offset: number) => ({ nodeId: 'a', offset })),
-    searchNodes: vi.fn((_query, publish) => {
+    searchAll: vi.fn((_query, publish) => {
       publish([])
       return () => undefined
     }),
@@ -146,6 +146,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     enter: vi.fn(),
     leave: vi.fn(),
     navigateToAncestor: vi.fn(),
+    navigateToRoot: vi.fn(),
     createSiblingOrFirstChild: vi.fn(),
     createSibling: vi.fn(() => false),
     createChild: vi.fn(() => false),

@@ -372,7 +372,7 @@ function walkNodes(
         ...(links.length === 0 ? {} : { links }),
         ...(attachment === undefined ? {} : { attachment }),
         ...(candidate.struckThrough === true ? { struckThrough: true as const } : {}),
-        ...(candidate.starred === true ? { starred: true as const } : {}),
+        ...(candidate.starred === true && candidate.marked !== true ? { starred: true as const } : {}),
         ...(candidate.marked === true ? { marked: true as const } : {}),
         children: [],
       }

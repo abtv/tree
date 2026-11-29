@@ -27,6 +27,11 @@
   cursor: pointer;
 }
 
+.completion-keyword-label {
+  color: var(--color-node-search-match);
+  font-weight: 700;
+}
+
 .date-popup[data-windowed] {
   overflow-anchor: none;
 }
@@ -937,21 +942,19 @@ body:not(.node-drag-active) .location-link:hover {
   transform: translateY(-2px);
 }
 
-/* A marked node draws its bullet, or its star, in the mark color (docs/PRODUCT.md §2.7). These rules
-   follow the star rules so that a marked star keeps its shape and takes this color. */
+/* A marked node draws its bullet in the mark color (docs/PRODUCT.md §2.7). */
 .node-enter-control[data-marked='true']::before,
 .current-parent[data-marked='true']::before {
   background: var(--color-node-mark);
 }
 
-.agenda-mirror .node-enter-control[data-marked='true']:not([data-starred='true'])::before {
+.agenda-mirror .node-enter-control[data-marked='true']::before {
   border-color: var(--color-node-mark);
   background: transparent;
 }
 
-/* The parent heading has no bullet of its own, so a marked heading without a star shows a dot at
-   the star's center. */
-.current-parent[data-marked='true']:not([data-starred='true'])::before {
+/* The parent heading has no bullet of its own, so a marked heading shows a dot at the star's center. */
+.current-parent[data-marked='true']::before {
   content: '';
   position: absolute;
   left: -17px;
@@ -960,10 +963,6 @@ body:not(.node-drag-active) .location-link:hover {
   height: 10px;
   border-radius: 50%;
   pointer-events: none;
-}
-
-.node-star[data-marked='true'] {
-  color: var(--color-node-mark);
 }
 
 /* Occupies the star's width so that marked and starred Search results share one text edge. */
@@ -1069,10 +1068,6 @@ body:not(.node-drag-active) .location-link:hover {
 
 .node-focus-marker ~ .node-enter-control[data-starred='true']::before {
   background: var(--color-text);
-}
-
-.node-focus-marker ~ .node-enter-control[data-starred='true'][data-marked='true']::before {
-  background: var(--color-node-mark-focus);
 }
 
 /* Extend active-line feedback through indentation without moving content or dimming other rows. */

@@ -70,7 +70,7 @@ it.each([
 
 // @requirement PRODUCT.md §20.16.3
 // @requirement PRODUCT.md §20.16.4
-it('lists keywords with Leader k, opens one as a parent, and returns with Ctrl+O', async () => {
+it('lists keywords in global Search, opens one as a parent, and returns with Ctrl+O', async () => {
   const { f } = await markCarol()
   // Start from a node that is not a row of the view, so returning must restore the origin.
   const origin = screen.getByRole('textbox', { name: 'Node 2' })
@@ -78,12 +78,9 @@ it('lists keywords with Leader k, opens one as a parent, and returns with Ctrl+O
   await f.focus(origin)
   await f.focus(origin, 3)
 
-  for (const key of [' ', 'k']) await f.press(origin, key)
-  const list = screen.getByRole('dialog', { name: 'Keywords' })
-  expect(within(list).getByRole('searchbox', { name: 'Search query' })).toHaveAttribute(
-    'placeholder',
-    'Filter keywords',
-  )
+  for (const key of [' ', 's']) await f.press(origin, key)
+  const list = screen.getByRole('dialog', { name: 'Search' })
+  expect(within(list).getByRole('searchbox', { name: 'Search query' })).toHaveAttribute('placeholder', 'Search text')
   expect(
     within(list)
       .getAllByRole('option')
@@ -115,17 +112,16 @@ it('lists keywords with Leader k, opens one as a parent, and returns with Ctrl+O
 
 // @requirement PRODUCT.md §20.16.2
 // @requirement PRODUCT.md §20.16.4
-it('opens a keyword with Normal Enter on an occurrence and with Cmd+click', async () => {
+it('ignores Normal Enter on a keyword occurrence and opens it with Cmd+click', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
 
   await f.press(input, 'Enter')
 
-  expect(ready(f).keywordView?.label).toBe('Carol')
+  expect(ready(f).keywordView).toBeUndefined()
+  expect(input).toHaveFocus()
 
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), ',', { metaKey: true })
-  const editor = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(editor, 6)
+  const editor = input
   act(() => {
     fireEvent.click(editor.querySelector('.keyword-text')!, { metaKey: true })
   })
@@ -161,7 +157,9 @@ it('opens a keyword with Cmd+click on an occurrence in the current-parent headin
 it('selects the heading above the first row and creates a mentioning node from it with o', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
-  await f.press(input, 'Enter')
+  await f.press(input, ' ')
+  await f.press(input, 's')
+  await f.press(screen.getByRole('searchbox'), 'Enter')
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
 
@@ -183,7 +181,9 @@ it('selects the heading above the first row and creates a mentioning node from i
 it('gives the selection back to the row the heading took it from when that row is focused', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
-  await f.press(input, 'Enter')
+  await f.press(input, ' ')
+  await f.press(input, 's')
+  await f.press(screen.getByRole('searchbox'), 'Enter')
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -201,7 +201,9 @@ it('gives the selection back to the row the heading took it from when that row i
 it('keeps the heading selected after Find opened from it is cancelled', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
-  await f.press(input, 'Enter')
+  await f.press(input, ' ')
+  await f.press(input, 's')
+  await f.press(screen.getByRole('searchbox'), 'Enter')
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -220,7 +222,9 @@ it('keeps the heading selected after Find opened from it is cancelled', async ()
 it('returns from the heading with Ctrl+O without creating a node', async () => {
   const { f, input } = await markCarol()
   await f.focus(input, 7)
-  await f.press(input, 'Enter')
+  await f.press(input, ' ')
+  await f.press(input, 's')
+  await f.press(screen.getByRole('searchbox'), 'Enter')
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -238,7 +242,7 @@ it('opens an unused keyword with its heading selected and removes it with Leader
   const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Bob'] } })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
-  for (const key of [' ', 'k']) await f.press(input, key)
+  for (const key of [' ', 's']) await f.press(input, key)
   await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Enter')
   const heading = screen.getByRole('heading', { name: 'Bob' })
 
@@ -385,8 +389,8 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
   })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
-  for (const key of [' ', 'k']) await f.press(input, key)
-  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  for (const key of [' ', 's']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Search' })
   const options = (): string[] =>
     within(list)
       .queryAllByRole('option')
@@ -411,9 +415,9 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
     f.store.toggleKeywordPhrase('top Bob')
   })
   await settleApp()
-  for (const key of [' ', 'k']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
+  for (const key of [' ', 's']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
 
-  expect(screen.getByRole('dialog', { name: 'Keywords' })).toHaveTextContent('No keywords')
+  expect(screen.getByRole('dialog', { name: 'Search' })).toHaveTextContent('No marked or starred nodes')
 })
 
 // @requirement PRODUCT.md §20.14.2
@@ -422,8 +426,8 @@ it('opens the selected keyword after a trailing space leaves the query words unc
   const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Alpha', 'Alpine'] } })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
-  for (const key of [' ', 'k']) await f.press(input, key)
-  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  for (const key of [' ', 's']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Search' })
   const searchbox = within(list).getByRole('searchbox')
   fireEvent.change(searchbox, { target: { value: 'Al' } })
   await settleApp()
@@ -444,8 +448,8 @@ it('highlights a Keyword List match wherever the filter finds it, in any spellin
   })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
-  for (const key of [' ', 'k']) await f.press(input, key)
-  const list = screen.getByRole('dialog', { name: 'Keywords' })
+  for (const key of [' ', 's']) await f.press(input, key)
+  const list = screen.getByRole('dialog', { name: 'Search' })
   const highlights = (): string[] =>
     [...list.querySelectorAll('.node-search-match')].map((match) => match.textContent ?? '')
 
@@ -478,7 +482,7 @@ it('draws keywords bold in Search titles and paths and in Agenda rows', async ()
   })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
-  for (const key of [' ', ' ']) await f.press(input, key)
+  for (const key of [' ', 's']) await f.press(input, key)
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search query' }), { target: { value: 'ask' } })
   await settleApp()
   const results = screen.getByRole('listbox', { name: 'Search results' })

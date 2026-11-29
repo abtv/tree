@@ -51,10 +51,8 @@ function buildHelpOutline(showFloatOnTop: boolean): TreeNode {
         ]),
       ),
       ...shortcutNodes([
-        ['Space Space', 'Search all nodes'],
-        ['Space m', 'List marked nodes'],
-        ['Space s', 'List starred nodes'],
-        ['Space k', 'List keywords'],
+        ['Space s', 'Open Global Search'],
+        ['Space r', 'Go to the Tree root'],
         ['Space q', 'Quit Tree'],
         ['Space p', 'Switch between Tree and Agenda'],
         ['Space e', 'Collapse or expand'],

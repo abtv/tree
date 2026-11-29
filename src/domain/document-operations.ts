@@ -750,7 +750,10 @@ export function toggleStarNode(document: Document, nodeId: NodeId): Document {
   const located = requireNode(document, nodeId)
   const replacement = { ...located.node }
   if (replacement.starred) delete replacement.starred
-  else replacement.starred = true
+  else {
+    delete replacement.marked
+    replacement.starred = true
+  }
   const result = replaceNode(document, located, replacement)
   shareIndex(document, result)
   inheritAttachmentIds(document, result)
@@ -762,7 +765,10 @@ export function toggleMarkNode(document: Document, nodeId: NodeId): Document {
   const located = requireNode(document, nodeId)
   const replacement = { ...located.node }
   if (replacement.marked) delete replacement.marked
-  else replacement.marked = true
+  else {
+    delete replacement.starred
+    replacement.marked = true
+  }
   const result = replaceNode(document, located, replacement)
   shareIndex(document, result)
   inheritAttachmentIds(document, result)

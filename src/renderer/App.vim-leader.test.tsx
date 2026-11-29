@@ -80,13 +80,13 @@ it('leaves Space to the input method until composition ends', async () => {
   fireEvent.compositionStart(input)
 
   await f.press(input, ' ')
-  await f.press(input, ' ')
+  await f.press(input, 's')
 
   expect(screen.queryByRole('searchbox')).toBeNull()
 
   fireEvent.compositionEnd(input)
   await f.press(input, ' ')
-  await f.press(input, ' ')
+  await f.press(input, 's')
 
   expect(screen.getByRole('searchbox')).toBe(document.activeElement)
 })
@@ -144,7 +144,7 @@ it('does not carry an abandoned composition between focused editors', async () =
   await f.focus(second)
   await f.focus(first)
   await f.press(first, ' ')
-  await f.press(first, ' ')
+  await f.press(first, 's')
 
   expect(screen.getByRole('searchbox')).toBe(document.activeElement)
 })
@@ -166,7 +166,7 @@ it('runs Leader on the newly decorated editor after composition commits without 
   expect(decorated).not.toBe(plain)
   expect(decorated).toHaveFocus()
   await f.press(decorated, ' ')
-  await f.press(decorated, ' ')
+  await f.press(decorated, 's')
   expect(screen.getByRole('searchbox')).toHaveFocus()
 })
 
@@ -375,7 +375,7 @@ it('does not apply a stale Leader appearance read over a newer menu choice', asy
 })
 
 // @requirement PRODUCT.md §20.2.32
-it('opens the marked and starred lists and quits through Leader', async () => {
+it('opens only global Search and quits through Leader', async () => {
   const quit = vi.fn(async () => undefined)
   Object.assign(window.treeApi, { quit })
   const f = await createAppHarness({
@@ -391,21 +391,17 @@ it('opens the marked and starred lists and quits through Leader', async () => {
   const titles = () =>
     screen.getAllByRole('option').map((option) => option.querySelector('.recent-node-text')?.textContent)
 
-  await f.press(input, ' ')
-  await f.press(input, 'm')
-
-  expect(screen.getByRole('dialog', { name: 'Marked nodes' })).toBeInTheDocument()
-  expect(screen.getByRole('searchbox')).toHaveFocus()
-  expect(titles()).toEqual(['Marked note'])
-  expect(f.node('marked').marked).toBe(true)
-  await f.press(screen.getByRole('searchbox'), 'Escape')
-  expect(input).toHaveFocus()
+  for (const key of ['m', 'k', ' ']) {
+    await f.press(input, ' ')
+    await f.press(input, key)
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  }
 
   await f.press(input, ' ')
   await f.press(input, 's')
 
-  expect(screen.getByRole('dialog', { name: 'Starred nodes' })).toBeInTheDocument()
-  expect(titles()).toEqual(['Starred note'])
+  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
+  expect(titles()).toEqual(['Marked note', 'Starred note'])
   expect(f.node('starred').starred).toBe(true)
   await f.press(screen.getByRole('searchbox'), 'Escape')
 

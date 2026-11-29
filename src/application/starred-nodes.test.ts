@@ -83,27 +83,26 @@ it('lists completed stars and reuses the prepared list', () => {
 })
 
 // @requirement PRODUCT.md §20.14.5
-it('lists marked stars, then marked nodes, then stars, each group in document order, and each node once', () => {
+it('lists marked nodes then starred nodes, each in document order', () => {
   const document: Document = {
     roots: [
       node('star-a', 'Alpha', [], true),
       { ...node('mark-z', 'Zulu'), marked: true },
-      node('plain', 'Plain', [{ ...node('both', 'Both', [], true), marked: true }]),
+      node('plain', 'Plain', [{ ...node('mark-child', 'Marked child'), marked: true }]),
       { ...node('mark-b', 'Bravo'), marked: true },
-      { ...node('both-a', 'Able', [], true), marked: true },
+      { ...node('mark-a', 'Able'), marked: true },
       node('star-c', 'Charlie', [], true),
     ],
   }
 
   const results = markedAndStarredNodes(document)
 
-  expect(results.map((item) => item.id)).toEqual(['both', 'both-a', 'mark-z', 'mark-b', 'star-a', 'star-c'])
-  expect(results[0]).toEqual({
-    id: 'both',
-    text: 'Both',
+  expect(results.map((item) => item.id)).toEqual(['mark-z', 'mark-child', 'mark-b', 'mark-a', 'star-a', 'star-c'])
+  expect(results[1]).toEqual({
+    id: 'mark-child',
+    text: 'Marked child',
     path: 'Plain',
     parentId: 'plain',
-    starred: true,
     marked: true,
   })
 })

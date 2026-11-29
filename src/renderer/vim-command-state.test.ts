@@ -174,10 +174,11 @@ describe('pending command input', () => {
 // @requirement PRODUCT.md §20.2.32
 describe('Normal-mode Leader assembly', () => {
   it.each([
-    [[' ', ' '], 'global-search'],
-    [[' ', 'm'], 'show-marked'],
-    [[' ', 's'], 'show-starred'],
-    [[' ', 'k'], 'show-keywords'],
+    [[' ', 's'], 'global-search'],
+    [[' ', 'r'], 'go-to-root'],
+    [[' ', ' '], 'consumed'],
+    [[' ', 'm'], 'consumed'],
+    [[' ', 'k'], 'consumed'],
     [[' ', 'q'], 'quit'],
     [[' ', 'p'], 'toggle-agenda'],
     [[' ', 'e'], 'toggle-fold'],
@@ -236,7 +237,7 @@ describe('Normal-mode Leader assembly', () => {
 
     cancelVimLeader(state)
     const start = advanceVimLeader(state, ' ', false, 200)
-    const command = advanceVimLeader(state, ' ', false, 300)
+    const command = advanceVimLeader(state, 's', false, 300)
 
     expect(start).toBe('consumed')
     expect(command).toBe('global-search')
@@ -292,7 +293,7 @@ describe('Normal-mode Leader assembly', () => {
     advanceVimLeader(state, ' ', false, 0)
 
     const restart = advanceVimLeader(state, ' ', false, 2_001)
-    const result = advanceVimLeader(state, ' ', false, 2_002)
+    const result = advanceVimLeader(state, 's', false, 2_002)
 
     expect(restart).toBe('consumed')
     expect(result).toBe('global-search')
@@ -327,7 +328,7 @@ describe('Normal-mode Leader assembly', () => {
     const state = createVimCommandState()
     advanceVimLeader(state, ' ', false, 0)
 
-    const result = advanceVimLeader(state, ' ', false, 2_000)
+    const result = advanceVimLeader(state, 's', false, 2_000)
 
     expect(result).toBe('global-search')
   })

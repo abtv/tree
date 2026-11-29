@@ -71,15 +71,21 @@ test.describe('Vim editing only: keywords', () => {
     expect(weights).toEqual(['700', '700'])
     await expect(window).toHaveScreenshot('keywords-tree.png')
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
-    const list = window.getByRole('dialog', { name: 'Keywords' })
+    await setCursor(meet, 6)
+    await window.keyboard.press('Enter')
+    await expect(meet).toBeFocused()
+    await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
+    await expect.poll(() => caretOffset(meet)).toBe(6)
+
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
+    const list = window.getByRole('dialog', { name: 'Search' })
     await expect(list.getByRole('option')).toHaveText(['Alex', 'Top Bob'])
     await expect(list).toHaveScreenshot('keywords-list.png')
 
     // The filter ignores case, and so does the highlight of its matches.
     await list.getByRole('searchbox', { name: 'Search query' }).fill('aL')
-    await expect(list.getByRole('option')).toHaveText(['Alex'])
-    await expect(list.locator('.node-search-match')).toHaveText(['Al'])
+    await expect(list.getByRole('option').first()).toHaveText('Alex')
+    await expect(list.getByRole('option').first().locator('.node-search-match')).toHaveText('Al')
     await list.screenshot({ path: testInfo.outputPath('keywords-list-filtered.png') })
     await window.keyboard.press('Enter')
 
@@ -164,7 +170,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const rows = window.locator('.node-list .node-row')
     const heading = window.getByRole('heading', { name: 'Bob', exact: true })
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await expect(rows).toHaveCount(1)
     await window.keyboard.press('d')
@@ -188,7 +194,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const heading = window.getByRole('heading', { name: 'Bob', exact: true })
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await window.keyboard.press('k')
     await expect(heading).toBeFocused()
@@ -210,7 +216,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const heading = window.getByRole('heading', { name: 'Bob', exact: true })
     const row = window.locator('.node-row[data-node-id="bob"] .node-input')
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await window.keyboard.press('k')
     await expect(heading).toBeFocused()
@@ -249,7 +255,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect(row('two').locator('.node-input')).toBeFocused()
     await expect(row('one')).toHaveCount(1)
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
     await window.keyboard.press('Control+o')
@@ -269,7 +275,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const heading = window.getByRole('heading', { name: 'Bob', exact: true })
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await window.keyboard.press('k')
     await expect(heading).toBeFocused()
@@ -301,7 +307,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const heading = window.getByRole('heading', { name: 'Alex', exact: true })
     const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"] .node-input`)
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await window.keyboard.press('k')
     await expect(heading).toBeFocused()
@@ -349,9 +355,7 @@ test.describe('Vim editing only: keyword heading history', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
-  test('returns to the notes caret when the keyword was opened from the Keyword List in Help', async ({
-    userDataDir,
-  }) => {
+  test('returns to the notes caret when the keyword was opened from Global Search in Help', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'entry', text: 'Ask Alex about the meeting', children: [] }], keywords: ['Alex'] },
       location: { currentParentId: null, selectedNodeId: 'entry' },
@@ -362,8 +366,8 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect.poll(() => caretOffset(editor)).toBe(17)
     for (const key of ['Space', 'h', 'h']) await window.keyboard.press(key)
     await expect(window.getByRole('region', { name: 'Vim shortcuts (read only)' })).toBeVisible()
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
-    await expect(window.getByRole('dialog', { name: 'Keywords' })).toBeVisible()
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
+    await expect(window.getByRole('dialog', { name: 'Search' })).toBeVisible()
     await window.keyboard.press('Enter')
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
 
@@ -379,7 +383,9 @@ test.describe('Keyword view in the dark appearance', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.16.4
-  test('keeps the heading, path headings and bold occurrences legible', async ({ userDataDir }) => {
+  test('keeps the heading, path headings, bold occurrences and completion legible', async ({
+    userDataDir,
+  }, testInfo) => {
     seedDocument(userDataDir, {
       document: { roots, keywords: ['Alex'] },
       location: { currentParentId: null, selectedNodeId: 'meet' },
@@ -392,11 +398,20 @@ test.describe('Keyword view in the dark appearance', () => {
     await window.reload()
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
 
-    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    for (const key of ['Space', 's']) await window.keyboard.press(key)
     await window.keyboard.press('Enter')
     await expect(window.locator('.keyword-path-label')).toHaveText(['Tree project', 'Telegram › team'])
 
     await expect(window).toHaveScreenshot('keywords-view-dark.png')
+
+    await window.keyboard.press('A')
+    await window.keyboard.type(' Al')
+    const completion = window.getByRole('listbox', { name: 'Keyword suggestions' })
+    const label = completion.locator('.completion-keyword-label')
+    await expect(label).toHaveText('Alex')
+    await expect(label).toHaveCSS('font-weight', '700')
+    await expect(label).toHaveCSS('color', 'rgb(185, 240, 239)')
+    await completion.screenshot({ path: testInfo.outputPath('keyword-completion-dark.png') })
   })
 })
 
@@ -482,6 +497,11 @@ test.describe('Keywords in standard editing', () => {
     await window.keyboard.type(' al')
     const popup = window.getByRole('listbox', { name: 'Keyword suggestions' })
     await expect(popup.getByRole('option')).toHaveCount(1)
+    const label = popup.locator('.completion-keyword-label')
+    await expect(label).toHaveText('Alex')
+    await expect(label).toHaveCSS('font-weight', '700')
+    await expect(label).toHaveCSS('color', 'rgb(7, 90, 105)')
+    await popup.screenshot({ path: test.info().outputPath('keyword-completion.png') })
     await window.keyboard.press('Enter')
     await expect(plan).toHaveText('Tree project Alex')
     await expect(plan.locator('.keyword-text')).toHaveText(['Alex'])

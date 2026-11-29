@@ -744,7 +744,7 @@ describe('whole-node Visual transitions', () => {
             text: 'ab',
             struckThrough: true,
             starred: true,
-            children: [{ id: 'kid', text: 'cd', struckThrough: true, starred: true, marked: true, children: [] }],
+            children: [{ id: 'kid', text: 'cd', struckThrough: true, marked: true, children: [] }],
           },
         ],
       }
@@ -756,7 +756,7 @@ describe('whole-node Visual transitions', () => {
         text: 'AB',
         struckThrough: true,
         starred: true,
-        children: [{ id: 'kid', text: 'CD', struckThrough: true, starred: true, marked: true, children: [] }],
+        children: [{ id: 'kid', text: 'CD', struckThrough: true, marked: true, children: [] }],
       })
     })
   })

@@ -325,8 +325,8 @@ Normal mode also supports:
 
 In Vim Normal and character Visual modes, `Space` is Tree's Leader. A Leader command started in character Visual mode follows the rule of §20.2.6 for application commands: `<Leader>tk` acts on the selection and returns to Normal mode (§20.16.1), while a command that neither replaces the selection nor reaches another node, such as a list, Search, a mark or star toggle or `<Leader>e`, keeps character Visual mode with its selection. These sequences work when focus is on a Tree node editor, an Agenda editor or row, or a keyword heading (§20.16.4):
 
-* `<Leader><Leader>` opens Global Search (§20.14).
-* `<Leader>m` opens the list of marked nodes, and `<Leader>s` opens the list of starred nodes (§20.14.6). `<Leader>k` opens the list of keywords (§20.16.3).
+* `<Leader>s` opens Global Search (§20.14). There are no separate Leader lists for marked nodes, starred nodes or keywords.
+* `<Leader>r` goes to the Tree root, using the destination of the root breadcrumb (§7.1). From Agenda or a keyword view, it uses the Tree location that view returns to. It retains the selection and caret if that location is already the root. At the Tree root it does nothing.
 * `<Leader>tm` toggles the selected node's mark (§2.7), and `<Leader>ts` toggles its star (§2.6). `<Leader>tk` toggles a keyword (§20.16.1).
 * `<Leader>q` quits Tree like the `quit` command (§20.2.30), including save-before-quit; in the browser it uses that command's save-and-close behavior.
 * `<Leader>p` switches between Tree and Agenda using the same opening and focus restoration as `Cmd+P` (§23.1). Holding `p` does not switch views again.
@@ -346,7 +346,7 @@ Mark and star have the same target and availability as the corresponding command
 
 Leader starts only when no Vim command is pending, so a command such as `f` or `r` can still take a space as its character. Outside Normal and character Visual modes, in popups, and on other controls, Space retains its existing behavior.
 
-On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader><Leader>` opens the ordinary notes Search (§20.14), not a search of the reference; `<Leader>m`, `<Leader>s` and `<Leader>k` likewise open the notes' marked, starred and keyword lists. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star, keyword and Import Notes via Leader require returning to the notes.
+On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader>s` opens the ordinary notes Search (§20.14), not a search of the reference. `<Leader>r` leaves the reference and goes to the Tree root from the underlying view. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star, keyword and Import Notes via Leader require returning to the notes.
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 

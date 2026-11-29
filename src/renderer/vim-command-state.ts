@@ -74,9 +74,7 @@ export function clearPending(state: VimCommandState): void {
 
 export type VimLeaderCommand =
   | 'global-search'
-  | 'show-marked'
-  | 'show-starred'
-  | 'show-keywords'
+  | 'go-to-root'
   | 'quit'
   | 'toggle-mark'
   | 'toggle-keyword'
@@ -176,11 +174,9 @@ export function advanceVimLeader(
     if (key === 't') return 'cycle-appearance'
     return key === 'f' ? 'toggle-always-on-top' : 'consumed'
   }
-  if (key === 'm') return 'show-marked'
-  if (key === 's') return 'show-starred'
-  if (key === 'k') return 'show-keywords'
+  if (key === 's') return 'global-search'
+  if (key === 'r') return 'go-to-root'
   if (key === 'q') return 'quit'
-  if (key === ' ') return 'global-search'
   if (key === 'p') return 'toggle-agenda'
   if (key === 'e') return 'toggle-fold'
   return 'consumed'

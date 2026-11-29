@@ -33,7 +33,7 @@ it('reuses unchanged branch summaries after editing a 10000-node document', () =
   expect(performance.now() - start).toBeLessThan(2000)
 })
 
-it('groups 6000 flagged nodes into three document-ordered parts within budget', () => {
+it('groups 6000 flagged nodes into two document-ordered parts within budget', () => {
   const document: Document = {
     roots: Array.from({ length: 100 }, (_, release) => ({
       id: `release-${release}`,
@@ -42,9 +42,7 @@ it('groups 6000 flagged nodes into three document-ordered parts within budget', 
         id: `${release}-${index}`,
         text: `${59 - index} - Shared task title`,
         children: [],
-        ...(index % 3 === 0 ? { marked: true as const, starred: true as const } : {}),
-        ...(index % 3 === 1 ? { marked: true as const } : {}),
-        ...(index % 3 === 2 ? { starred: true as const } : {}),
+        ...(index % 2 === 0 ? { marked: true as const } : { starred: true as const }),
       })),
     })),
   }
@@ -54,7 +52,7 @@ it('groups 6000 flagged nodes into three document-ordered parts within budget', 
   const elapsed = performance.now() - start
 
   expect(results).toHaveLength(6000)
-  expect(results.slice(0, 2).map(({ id }) => id)).toEqual(['0-0', '0-3'])
+  expect(results.slice(0, 2).map(({ id }) => id)).toEqual(['0-0', '0-2'])
   // Sorted grouping measured 9.5 ms on an Apple Silicon Mac (2026-11-23); document order does less work.
   expect(elapsed).toBeLessThan(200)
 })

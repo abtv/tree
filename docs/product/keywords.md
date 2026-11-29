@@ -16,7 +16,7 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * A character is what the caret moves over as one: a letter with its combining marks, such as `कि`, or a character outside the Basic Multilingual Plane counts once wherever keywords compare lengths or count characters.
 
 * The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space.
-* Keywords are case-insensitive by Unicode simple case folding, the same in recognition, marking, the Keyword List and completion: Greek final sigma counts as `σ` and the long `ſ` as `s`, while `ß` stays distinct from `ss` and the dotless `ı` from `i`. Marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked, and a saved list that holds two spellings of one keyword loads as one.
+* Keywords are case-insensitive by Unicode simple case folding, the same in recognition, marking, keyword results in Search and completion: Greek final sigma counts as `σ` and the long `ſ` as `s`, while `ß` stays distinct from `ss` and the dotless `ı` from `i`. Marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked, and a saved list that holds two spellings of one keyword loads as one.
 * Canonically equivalent spellings, such as a precomposed `é` and `e` followed by a combining acute accent, or a partly composed `ệ`, are one keyword too.
 * Marking, recognition and completion change no note text.
 
@@ -28,15 +28,14 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * Occurrences use bold weight and keep their other colors, such as dates (§20.11), in Tree, editable and read-only Agenda rows, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).
 * Recognition changes no text, caret position or selection, in standard editing and every Vim mode.
 
-In Vim Normal mode, `Enter` on an occurrence opens that keyword (§20.16.4); `Enter` on a hyperlink keeps its own action. `Cmd+click` on an occurrence opens it in either editing mode, and the pointer shows a hand while the left `Cmd` key is held, as for links.
+In Vim Normal mode, `Enter` on a keyword occurrence has no keyword action. `Enter` on a hyperlink keeps its own action. `Cmd+click` on an occurrence opens it in either editing mode, and the pointer shows a hand while the left `Cmd` key is held, as for links.
 
-#### 20.16.3 Keyword List
+#### 20.16.3 Keywords in Search
 
-`<Leader>k` opens Search (§20.14) limited to keywords, following the marked and starred lists (§20.14.6):
+Global Search (§20.14) lists keywords after starred nodes and before ordinary node results:
 
-* The heading and accessible name read `Keywords`, and the input placeholder reads `Filter keywords`.
 * Every keyword in the document is listed, including keywords no node mentions, in alphabetical order ignoring case. Rows are bold and show no path or location icon.
-* Typing filters the list to keywords containing every word of the query, compared as keywords compare text (§20.16.1). Matches are highlighted as in Search (§20.14.2), wherever the filter finds a query word. As in Search, an edit that changes only spacing or repeats a word keeps the list and its selection. An empty document list displays `No keywords`; a query without matches displays `No results`.
+* A nonempty query lists keywords containing every word of the query, compared as keywords compare text (§20.16.1). Matches are highlighted as in Search (§20.14.2), wherever the filter finds a query word.
 * `Enter` or a click opens the selected keyword (§20.16.4).
 
 #### 20.16.4 Keyword View
@@ -69,7 +68,7 @@ Selection and creation:
 
 Tree and Agenda editors offer keyword completion in standard editing and Vim Insert:
 
-* After two or more characters that begin a keyword, ignoring case, Unicode composition and whitespace runs of any length, the popup lists matching keywords in alphabetical order; a decomposed spelling, such as NFD Hangul, completes as its composed form does. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered.
+* After two or more characters that begin a keyword, ignoring case, Unicode composition and whitespace runs of any length, the popup lists matching keywords in alphabetical order; a decomposed spelling, such as NFD Hangul, completes as its composed form does. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered. The keyword label uses bold text in the Search match color.
 * The fragment stays on the caret's line and after every hyperlink, so accepting a keyword never replaces a line break or link text. A longer fragment that would reach into a hyperlink therefore leaves the shorter one after it to complete.
 * An explicit `:` emoji fragment (§20.12) takes precedence and keywords are not offered inside it, even when no emoji matches it. When date completion (§20.9) also matches, one list shows the dates first, then the keywords, labeled `Date and keyword suggestions`; otherwise the list is labeled `Keyword suggestions`.
 * In the combined list, further edits in the same fragment keep the selected suggestion, a keyword as well as a date, while it is still listed, as date completion does (§20.9.3). A list of keywords alone selects its first keyword again after each edit.

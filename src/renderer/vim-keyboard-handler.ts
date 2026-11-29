@@ -1060,9 +1060,7 @@ export function handleVimKey(
       vim.openAttachment(node.attachment.id)
     } else {
       const link = linkAtPosition(node.links, cursor)
-      const keyword = link === undefined ? store.keywordOccurrence(node.id, cursor) : undefined
       if (link !== undefined) window.open(link.url, '_blank', 'noopener,noreferrer')
-      else if (keyword !== undefined && store.openKeyword(keyword, cursor)) vim.syncImageCaretToFocus()
     }
   } else return false
   return handled()

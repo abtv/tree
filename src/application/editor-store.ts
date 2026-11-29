@@ -126,8 +126,9 @@ import {
   selectedAgendaDay,
 } from './agenda-reconcile'
 import { EmojiHistory } from './emoji-history'
-import { runNodeSearch } from './node-search'
-import { pathKeywords, pathText, type NodeResult } from './node-result'
+import { runGlobalSearch } from './node-search'
+import { allKeywordResults, withKeywordResults, type SearchResult } from './keyword-search'
+import { pathKeywords, pathText } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { ImageToTextQueue } from './image-to-text-queue'
 import {
@@ -301,14 +302,15 @@ export class EditorStore {
 
   public subscribe = this.runtime.subscribe
 
-  public initialSearchResults(): readonly NodeResult[] {
+  public initialSearchResults(): readonly SearchResult[] {
     const state = this.runtime.ready()
-    return markedAndStarredNodes(state.document)
+    return withKeywordResults(markedAndStarredNodes(state.document), allKeywordResults(state.document.keywords))
   }
 
   /** The largest possible Search result count, which sizes the stable result counter. */
   public searchResultCapacity(): number {
-    return countDocumentNodes(this.runtime.ready().document)
+    const { document } = this.runtime.ready()
+    return countDocumentNodes(document) + (document.keywords?.length ?? 0)
   }
 
   public get starTarget(): TreeNode | undefined {
@@ -556,13 +558,13 @@ export class EditorStore {
     return true
   }
 
-  public searchNodes(query: string, publish: (results: readonly NodeResult[]) => void): () => void {
+  public searchAll(query: string, publish: (results: readonly SearchResult[]) => void): () => void {
     if (query === '') {
       publish([])
       return () => undefined
     }
     const state = this.runtime.ready()
-    return runNodeSearch(state.document, query, publish)
+    return runGlobalSearch(state.document, query, publish)
   }
 
   public openAgenda(cursor?: number): void {
@@ -1506,6 +1508,38 @@ export class EditorStore {
       true,
     )
     this.markPersistedChange()
+  }
+
+  /** Shows the Tree root from any presentation, using the same destination as its breadcrumb. */
+  public navigateToRoot(): void {
+    const state = this.runtime.ready()
+    if (state.agenda === undefined && state.keywordView === undefined) {
+      this.navigateToAncestor(null)
+      return
+    }
+
+    const origin = state.agenda?.origin ?? state.keywordView?.origin
+    const validOrigin = origin !== undefined && isValidLocation(state.document, origin.location)
+    const location =
+      state.agenda !== undefined
+        ? agendaOriginLocation(state.document, state.agenda)
+        : validOrigin
+          ? origin.location
+          : state.location
+    const transition = ancestorNavigationTransition(state.document, location, null)
+    const focus =
+      transition === undefined
+        ? this.runtime.newFocus(
+            location.selectedNodeId,
+            validOrigin && origin.location.selectedNodeId === location.selectedNodeId ? origin.cursor : 0,
+          )
+        : this.returnFocus(transition)
+    this.endTextSession()
+    const tree = { ...state }
+    delete tree.agenda
+    delete tree.keywordView
+    this.runtime.replaceReady({ ...tree, location: transition?.location ?? location, focus }, true)
+    if (transition !== undefined || state.keywordView !== undefined) this.markPersistedChange()
   }
 
   public createSiblingOrFirstChild(cursor: number): void {

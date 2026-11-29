@@ -11,18 +11,12 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
-import { keywordKey, keywordQueryMatches, sortedKeywords } from '../domain/keywords'
+import { keywordQueryMatches } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
-import {
-  effectiveQuery,
-  GlobalSearchSession,
-  hasGroupHeading,
-  startsSearchGroup,
-  type SearchScope,
-} from './global-search-session'
+import { effectiveQuery, GlobalSearchSession, hasGroupHeading, startsSearchGroup } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
@@ -34,8 +28,6 @@ import { AttachmentThumbnail } from './AttachmentPreview'
 import { computeSearchResultWindow, SEARCH_RESULT_VIEWPORT_ROWS } from './search-result-window'
 import { SearchResultLayout } from './search-result-layout'
 import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
-
-export type { SearchScope }
 
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
@@ -132,7 +124,7 @@ function SearchResultText({
 }: {
   text: string
   query: string
-  /** Finds the matches of `query` instead of Search highlighting, as the Keyword List filter compares text. */
+  /** Finds the matches of `query` instead of Search highlighting, as keyword results compare text. */
   queryMatcher?: ((text: string, query: string) => readonly TextMatch[]) | undefined
   revealKey?: symbol | undefined
   onReveal(): void
@@ -208,24 +200,18 @@ export function GlobalSearchPopup({
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   beforeVisit(): void
-  openRef?: { current: ((scope?: SearchScope) => void) | undefined }
+  openRef?: { current: (() => void) | undefined }
   attachmentImages?: AttachmentImageCache
 }): React.JSX.Element | null {
   const session = useMemo(
     () =>
       new GlobalSearchSession({
         initial: () => store.initialSearchResults(),
-        search: (query, publish) => store.searchNodes(query, publish),
-        keywords: () =>
-          sortedKeywords(store.keywordMatcher().keywords).map((keyword) => ({
-            id: keywordKey(keyword),
-            text: keyword,
-            path: null,
-          })),
+        search: (query, publish) => store.searchAll(query, publish),
       }),
     [store],
   )
-  const { items, scope, selected, selectedPart, query, completedQuery, pending } = useSyncExternalStore(
+  const { items, selected, selectedPart, query, completedQuery, pending } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   )
@@ -258,7 +244,7 @@ export function GlobalSearchPopup({
   const layout = currentMeasurement?.layout ?? estimatedLayout
   // The heading depends only on the listed items, so selection moves and scrolling do not rescan them.
   const initialHeading = useMemo(() => initialSearchHeading(items ?? []), [items])
-  // Both counter numbers reserve room for every node, so no digit or separator moves while typing or navigating.
+  // Both counter numbers reserve room for every result, so no digit or separator moves while typing or navigating.
   const capacityDigits = useMemo(
     () => (items === undefined ? 0 : String(store.searchResultCapacity()).length),
     [items, store],
@@ -290,20 +276,18 @@ export function GlobalSearchPopup({
   if (resultWindow.pinnedIndex !== undefined) renderedIndices.push(resultWindow.pinnedIndex)
 
   const visit = (index?: number, part = selectedPart): void => {
-    // Taking the result closes the session, which resets its scope.
-    const keyword = session.getSnapshot().scope === 'keywords'
-    const id = session.takeResult(index, part)
-    if (id === undefined) return
+    const target = session.takeResult(index, part)
+    if (target === undefined) return
     restore.current()
     beforeVisit()
-    // A keyword row's id is the keyword's identity; its view returns to the editor caret captured at opening.
-    // Opened from Vim Help, the notes editor takes focus back only in `beforeVisit`, so its caret is read now.
-    const active = document.activeElement
-    const caret =
-      openingCaret.current ??
-      (active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
-    if (keyword) store.openKeyword(id, caret)
-    else store.openSearchResult(id)
+    if (target.kind === 'keyword') {
+      // From Help the notes editor takes focus back only in `beforeVisit`.
+      const active = document.activeElement
+      const caret =
+        openingCaret.current ??
+        (active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
+      store.openKeyword(target.id, caret)
+    } else store.openSearchResult(target.id)
   }
 
   useEffect(
@@ -325,7 +309,7 @@ export function GlobalSearchPopup({
     const close = (): void => {
       if (session.close()) restore.current()
     }
-    const show = (nextScope: SearchScope = 'all'): void => {
+    const show = (): void => {
       if (
         blocked ||
         isEditorComposing(document.activeElement) ||
@@ -338,7 +322,7 @@ export function GlobalSearchPopup({
         active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
       beforeOpen()
       restore.current = captureFocusRestoration()
-      session.open(nextScope)
+      session.open()
     }
     if (openRef !== undefined) openRef.current = show
     const keydown = (event: KeyboardEvent): void => {
@@ -581,40 +565,17 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const keywordScope = scope === 'keywords'
-  const scopeTitle =
-    scope === 'marked' ? 'Marked' : scope === 'starred' ? 'Starred' : keywordScope ? 'Keywords' : undefined
-  const scopeLabel = keywordScope ? 'Keywords' : `${scopeTitle} nodes`
-  const heading = scopeTitle ?? (query === '' ? initialHeading : 'Results')
-  const emptyText =
-    completedQuery !== ''
-      ? 'No results'
-      : scope === 'marked'
-        ? 'No marked nodes'
-        : scope === 'starred'
-          ? 'No starred nodes'
-          : keywordScope
-            ? 'No keywords'
-            : 'No marked or starred nodes'
+  const heading = query === '' ? initialHeading : 'Results'
+  const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
 
   return (
-    <div
-      ref={popup}
-      className="global-search-popup"
-      role="dialog"
-      aria-modal="true"
-      aria-label={scopeTitle === undefined ? 'Search' : scopeLabel}
-    >
+    <div ref={popup} className="global-search-popup" role="dialog" aria-modal="true" aria-label="Search">
       <input
         ref={input}
         type="search"
         className="node-search-input"
         aria-label="Search query"
-        placeholder={
-          scopeTitle === undefined
-            ? 'Search text'
-            : `Filter ${keywordScope ? 'keywords' : `${scopeTitle.toLowerCase()} nodes`}`
-        }
+        placeholder="Search text"
         value={query}
         data-editor-focus-borrow=""
         onChange={(event) => {
@@ -651,9 +612,7 @@ export function GlobalSearchPopup({
       <div
         ref={panel}
         role="listbox"
-        aria-label={
-          scopeTitle !== undefined ? scopeLabel : query === '' ? 'Marked and starred nodes' : 'Search results'
-        }
+        aria-label="Search results"
         aria-busy={pending}
         className="node-search-results"
         style={{
@@ -689,15 +648,15 @@ export function GlobalSearchPopup({
                   <SearchResultText
                     text={item.text}
                     query={highlightQuery}
-                    queryMatcher={keywordScope ? keywordQueryMatches : undefined}
-                    keywordMatches={keywordScope ? undefined : store.keywordRanges(item.id, item.text)}
+                    queryMatcher={item.keyword ? keywordQueryMatches : undefined}
+                    keywordMatches={item.keyword ? undefined : store.keywordRanges(item.id, item.text)}
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
                   />
                 )
                 return (
                   <div
-                    key={item.id}
+                    key={item.keyword ? `keyword:${item.id}` : `node:${item.id}`}
                     className="recent-node-entry"
                     data-result-id={item.id}
                     data-result-index={index}
@@ -738,19 +697,14 @@ export function GlobalSearchPopup({
                     >
                       <span className="recent-node-title-line">
                         {item.starred ? (
-                          <span
-                            className="node-star"
-                            data-marked={item.marked}
-                            role="img"
-                            aria-label={item.marked ? 'Marked, starred' : 'Starred'}
-                          >
+                          <span className="node-star" role="img" aria-label="Starred">
                             ★
                           </span>
                         ) : item.marked ? (
                           <span className="node-mark" role="img" aria-label="Marked" />
                         ) : null}
                         <span
-                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}${keywordScope ? ' keyword-text' : ''}`}
+                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}${item.keyword ? ' keyword-text' : ''}`}
                         >
                           {item.imageExcerpt?.ancestor !== undefined && <ImageExcerpt excerpt={item.imageExcerpt} />}
                           {title && item.imageExcerpt !== undefined ? (
@@ -773,7 +727,7 @@ export function GlobalSearchPopup({
                             />
                           )}
                         </span>
-                        {item.path === null && !keywordScope && (
+                        {item.path === null && !item.keyword && (
                           <span
                             className="recent-node-root location-icon"
                             role="img"

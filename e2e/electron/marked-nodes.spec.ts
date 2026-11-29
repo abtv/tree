@@ -40,7 +40,7 @@ test.describe('Mark presentation', () => {
               marked: true,
               children: [{ id: 'figures', text: 'Collect figures\nSecond line', marked: true, children: [] }],
             },
-            { id: 'budget', text: 'Review budget', starred: true, marked: true, children: [] },
+            { id: 'budget', text: 'Review budget', marked: true, children: [] },
             { id: 'dated', text: '2026-10-08 Planning', children: [] },
             { id: 'plain', text: 'Regular node', children: [] },
           ],
@@ -80,8 +80,7 @@ test.describe('Mark presentation', () => {
       await expect(window).toHaveScreenshot(`mark-tree-${appearance}.png`)
 
       await row('budget').locator('.node-input').focus()
-      await expect(row('budget').locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      expect(await bulletColor('budget')).toBe(focusColor)
+      await expect(row('budget').locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
       await row('plain').locator('.node-input').focus()
       await expect(row('plain').locator('.node-focus-marker')).toHaveCSS('background-color', textColor)
       expect(await bulletColor('budget')).toBe(markColor)
@@ -92,12 +91,12 @@ test.describe('Mark presentation', () => {
 
       await window.keyboard.press('Meta+;')
       const popup = window.getByRole('dialog', { name: 'Search' })
-      await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Marked and starred')
+      await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Marked')
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
       await expect(popup.locator('.recent-node-text')).toHaveText([
-        'Review budget',
         'Write the report',
         'Collect figures\nSecond line',
+        'Review budget',
       ])
       // Marked entries carry no leading stripe; the mark indicator alone identifies them.
       const stripes = await popup
@@ -110,7 +109,7 @@ test.describe('Mark presentation', () => {
       expect(new Set(textEdges).size).toBe(1)
       const alignment = await popup.locator('.recent-node-title-line').evaluateAll((rows) =>
         rows.map((row) => {
-          const indicator = row.querySelector('.node-mark, .node-star')!.getBoundingClientRect()
+          const indicator = row.querySelector('.node-mark')!.getBoundingClientRect()
           const text = row.querySelector('.recent-node-text')!
           const range = document.createRange()
           range.selectNodeContents(text)
@@ -172,9 +171,7 @@ describeForEachEditingMode('Marked nodes @linux', () => {
     const markedEntries = () =>
       popup
         .locator('.recent-node-entry')
-        .evaluateAll((entries) =>
-          entries.map((entry) => entry.querySelector('.node-mark, .node-star[data-marked="true"]') !== null),
-        )
+        .evaluateAll((entries) => entries.map((entry) => entry.querySelector('.node-mark') !== null))
     await expect(heading.locator('> span')).toHaveText('Marked and starred')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])

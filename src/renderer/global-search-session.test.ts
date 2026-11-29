@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { NodeResult } from '../application/node-result'
+import type { SearchResult } from '../application/keyword-search'
 import { GlobalSearchSession } from './global-search-session'
 
-const initial: readonly NodeResult[] = [
+const initial: readonly SearchResult[] = [
   { id: 'first', text: 'First', path: null },
   { id: 'second', text: 'Second', path: null },
 ]
@@ -10,12 +10,12 @@ const initial: readonly NodeResult[] = [
 function fixture() {
   const requests: {
     query: string
-    publish: (items: readonly NodeResult[]) => void
+    publish: (items: readonly SearchResult[]) => void
     cancel: ReturnType<typeof vi.fn>
   }[] = []
   const source = {
     initial: vi.fn(() => initial),
-    search: vi.fn((query: string, publish: (items: readonly NodeResult[]) => void) => {
+    search: vi.fn((query: string, publish: (items: readonly SearchResult[]) => void) => {
       const cancel = vi.fn()
       requests.push({ query, publish, cancel })
       return cancel
@@ -38,7 +38,7 @@ describe('global Search session', () => {
     session.moveResult(1)
 
     expect(session.getSnapshot()).toMatchObject({ selected: 1, selectedPart: 'heading' })
-    expect(session.takeResult()).toBe('second')
+    expect(session.takeResult()).toEqual({ id: 'second', kind: 'node' })
   })
 
   it('reuses the completed result list and selection when only repeated terms or spacing change', () => {
@@ -108,7 +108,7 @@ describe('global Search session', () => {
         pending: false,
         selected: 0,
       })
-      expect(session.takeResult()).toBe('second')
+      expect(session.takeResult()).toEqual({ id: 'second', kind: 'node' })
       expect(session.getSnapshot().items).toBeUndefined()
     },
   )
@@ -144,7 +144,7 @@ describe('global Search session', () => {
     session.subscribe(() => {
       const state = session.getSnapshot()
       if (state.items && state.query === '' && !state.pending && visited.length === 0) {
-        visited.push(session.takeResult()!)
+        visited.push(session.takeResult()!.id)
       }
     })
 
@@ -192,7 +192,7 @@ describe('global Search session', () => {
     const destination = session.takeResult(index)
     session.refresh()
 
-    expect(destination).toBe('second')
+    expect(destination).toEqual({ id: 'second', kind: 'node' })
     expect(source.search).not.toHaveBeenCalled()
     expect(session.getSnapshot().items).toBeUndefined()
   })
@@ -259,93 +259,14 @@ describe('global Search session', () => {
   })
 
   // @requirement PRODUCT.md §20.16.3
-  it('filters keywords as keywords compare text, so a final sigma matches a medial one', () => {
-    const session = new GlobalSearchSession({
-      initial: () => initial,
-      search: () => () => undefined,
-      keywords: () => [
-        { id: 'μοσχα', text: 'ΜΟΣΧΑ', path: null },
-        { id: 'café', text: 'Café', path: null },
-      ],
-    })
-    session.open('keywords')
+  it('distinguishes a keyword from a node with the same id', () => {
+    const { session, requests } = fixture()
+    session.edit('same')
+    requests[0]!.publish([
+      { id: 'same', text: 'Same keyword', path: null, keyword: true },
+      { id: 'same', text: 'Same node', path: null },
+    ])
 
-    session.edit('ΜΟΣ')
-
-    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['ΜΟΣΧΑ'])
-
-    session.edit('café')
-
-    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Café'])
-  })
-
-  // @requirement PRODUCT.md §20.16.3
-  it('filters keywords with the case folding of recognition, so the long s filters as s', () => {
-    const session = new GlobalSearchSession({
-      initial: () => initial,
-      search: () => () => undefined,
-      keywords: () => [
-        { id: 'mass', text: 'Mass', path: null },
-        { id: 'other', text: 'Other', path: null },
-      ],
-    })
-    session.open('keywords')
-
-    session.edit('Maſſ')
-
-    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Mass'])
-  })
-
-  // @requirement PRODUCT.md §20.14.2
-  // @requirement PRODUCT.md §20.16.3
-  it('keeps the keyword list and its selection when only spacing or repeated words change', () => {
-    let keywords = [
-      { id: 'alpha', text: 'Alpha', path: null },
-      { id: 'alpine', text: 'Alpine', path: null },
-    ]
-    const session = new GlobalSearchSession({
-      initial: () => initial,
-      search: () => () => undefined,
-      keywords: () => keywords,
-    })
-    session.open('keywords')
-    session.edit('Al')
-    session.moveResult(1)
-    const items = session.getSnapshot().items
-
-    session.edit('Al ')
-    session.edit(' al  AL ')
-
-    expect(session.getSnapshot().items).toBe(items)
-    expect(session.getSnapshot().query).toBe(' al  AL ')
-
-    // A document change still rebuilds the list.
-    keywords = [...keywords, { id: 'alps', text: 'Alps', path: null }]
-    session.refresh()
-
-    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['Alpha', 'Alpine', 'Alps'])
-    session.edit('Al')
-    session.moveResult(1)
-
-    session.edit('Al ')
-
-    expect(session.takeResult()).toBe('alpine')
-  })
-
-  // @requirement PRODUCT.md §20.16.3
-  it('filters keywords by the query folded once, so a dotted capital I finds its own spelling', () => {
-    const session = new GlobalSearchSession({
-      initial: () => initial,
-      search: () => () => undefined,
-      keywords: () => [
-        { id: 'izmir', text: 'İzmir', path: null },
-        { id: 'other', text: 'Other', path: null },
-      ],
-    })
-    session.open('keywords')
-
-    session.edit('İz')
-
-    expect(session.getSnapshot().items?.map(({ text }) => text)).toEqual(['İzmir'])
+    expect(session.takeResult(0)).toEqual({ id: 'same', kind: 'keyword' })
   })
 })

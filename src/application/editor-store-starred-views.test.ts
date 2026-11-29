@@ -54,6 +54,32 @@ afterEach(() => vi.useRealTimers())
 
 // @requirement PRODUCT.md §2.4
 describe('expansion views of starred nodes', () => {
+  // @requirement PRODUCT.md §2.7
+  it('switches to root folds on marking a star and restores its own folds on undo', async () => {
+    const services = persistence({
+      version: 7,
+      document: document(),
+      location: { currentParentId: 'work', selectedNodeId: 'work' },
+      view: { expandedIds: ['project'], starredExpandedIds: { work: ['notes'] } },
+    })
+    const store = await open(services)
+    expect(rows(store)).toEqual(['project', 'notes', 'note'])
+
+    store.toggleMarkNode()
+    await store.flushPersistence()
+
+    expect(store.starTarget?.marked).toBe(true)
+    expect(store.starTarget?.starred).toBeUndefined()
+    expect(rows(store)).toEqual(['project', 'task', 'notes'])
+    expect(services.saved().view?.starredExpandedIds).toBeUndefined()
+
+    store.undo()
+
+    expect(store.starTarget?.starred).toBe(true)
+    expect(store.starTarget?.marked).toBeUndefined()
+    expect(rows(store)).toEqual(['project', 'notes', 'note'])
+  })
+
   it('keeps separate folds in the root view and a starred node’s view across navigation and relaunch', async () => {
     const services = persistence({
       version: 5,

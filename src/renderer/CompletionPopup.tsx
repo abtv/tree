@@ -40,7 +40,11 @@ function sizeLargeList(
   const context = document.createElement('canvas').getContext('2d')
   if (context === null) return { widest: 0, fits: false }
   const style = getComputedStyle(element)
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  const font = `${style.fontSize} ${style.fontFamily}`
+  const regularFont = `${style.fontWeight} ${font}`
+  const keywordFont = `700 ${font}`
+  let measuredFont = regularFont
+  context.font = measuredFont
   const monoFamily = 'JetBrains Mono'
   const unquote = (name: string): string => name.replace(/['"]/g, '')
   const monoLoaded =
@@ -49,15 +53,23 @@ function sizeLargeList(
   const asciiAdvance = monoLoaded ? context.measureText('0').width : 0
   // Printable ASCII has one advance per character in the bundled mono face. A different or
   // not-yet-loaded face, emoji and non-ASCII names still use native glyph measurements.
-  const textWidth = (text: string): number =>
-    asciiAdvance > 0 && /^[\x20-\x7e]*$/.test(text) ? asciiAdvance * text.length : context.measureText(text).width
+  const textWidth = (text: string, face: string): number => {
+    if (asciiAdvance > 0 && /^[\x20-\x7e]*$/.test(text)) return asciiAdvance * text.length
+    if (measuredFont !== face) {
+      measuredFont = face
+      context.font = measuredFont
+    }
+    return context.measureText(text).width
+  }
   const available = document.documentElement.clientWidth - 34
   let widest = 0
   let width = 0
   let wraps = false
   for (let index = 0; index < suggestions.length; index++) {
     const { id, label, description } = suggestions[index]!
-    const candidate = textWidth(label) + (description ? textWidth(description) : 0)
+    const candidate =
+      textWidth(label, id.startsWith('keyword:') ? keywordFont : regularFont) +
+      (description ? textWidth(description, regularFont) : 0)
     if (candidate > width) {
       widest = index
       width = candidate
@@ -75,7 +87,9 @@ function sizeLargeList(
 function OptionText({ suggestion }: { suggestion: CompletionSuggestion }): React.JSX.Element {
   return (
     <>
-      <span>{suggestion.label}</span>
+      <span className={suggestion.id.startsWith('keyword:') ? 'completion-keyword-label' : undefined}>
+        {suggestion.label}
+      </span>
       <span className="date-popup-description">{suggestion.description}</span>
     </>
   )

@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { GlobalSearchPopup, type SearchScope } from './GlobalSearchPopup'
+import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import type { NodeResult } from '../application/node-result'
@@ -17,7 +17,7 @@ it('retains empty feedback and shows only one delayed pending label', () => {
   vi.useFakeTimers()
   const { store } = setup(true)
   let publish: (results: readonly NodeResult[]) => void = () => undefined
-  vi.mocked(store.searchNodes).mockImplementation((_query, callback) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, callback) => {
     publish = callback
     return vi.fn()
   })
@@ -56,7 +56,7 @@ it('retains empty feedback and shows only one delayed pending label', () => {
 it('cancels pending feedback on clear, close and reopen', () => {
   vi.useFakeTimers()
   const { store } = setup()
-  vi.mocked(store.searchNodes).mockImplementation(() => vi.fn())
+  vi.mocked(store.searchAll).mockImplementation(() => vi.fn())
   const input = screen.getByRole('searchbox')
 
   fireEvent.change(input, { target: { value: 'needle' } })
@@ -84,7 +84,7 @@ it('cancels pending feedback on clear, close and reopen', () => {
 it('retains rows during refinement without allowing stale activation, then replaces them together', () => {
   const { store } = setup()
   let publish: (results: readonly NodeResult[]) => void = () => undefined
-  vi.mocked(store.searchNodes).mockImplementation((_query, callback) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, callback) => {
     publish = callback
     return vi.fn()
   })
@@ -151,21 +151,13 @@ it('names the list parts once per result list instead of rescanning it while the
   expect(markReads).toBeLessThan(starred.length)
 })
 
-// @requirement PRODUCT.md §20.14.6
-it('lists and filters only the nodes with the requested flag', () => {
-  HTMLElement.prototype.scrollIntoView = vi.fn()
+// @requirement PRODUCT.md §20.16.3
+it('opens a keyword result with its captured editor caret, even when a node shares its id', () => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
-  const both: NodeResult = { id: 'both', text: 'Both flags', path: null, marked: true, starred: true }
-  const marked: NodeResult = { id: 'marked', text: 'Marked only', path: null, marked: true }
-  const starred: NodeResult = { id: 'starred', text: 'Starred only', path: null, starred: true }
-  const plain: NodeResult = { id: 'plain', text: 'Plain match', path: null }
-  vi.mocked(store.initialSearchResults).mockReturnValue([both, marked, starred])
-  let publish: (results: readonly NodeResult[]) => void = () => undefined
-  vi.mocked(store.searchNodes).mockImplementation((_query, callback) => {
-    publish = callback
-    return vi.fn()
-  })
-  const open: { current: ((scope?: SearchScope) => void) | undefined } = { current: undefined }
+  vi.mocked(store.initialSearchResults).mockReturnValue([
+    { id: 'alpha', text: 'Starred note', path: null, starred: true },
+    { id: 'alpha', text: 'Alpha', path: null, keyword: true },
+  ])
   render(
     <>
       <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
@@ -176,55 +168,20 @@ it('lists and filters only the nodes with the requested flag', () => {
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
-        openRef={open}
       />
     </>,
   )
-  const editor = screen.getByLabelText('Editor')
+  const editor = screen.getByLabelText<HTMLTextAreaElement>('Editor')
   editor.focus()
-  const titles = () =>
-    screen.queryAllByRole('option').map((option) => option.querySelector('.recent-node-text')?.textContent)
-
-  act(() => open.current!('marked'))
-
-  const dialog = screen.getByRole('dialog', { name: 'Marked nodes' })
-  const input = screen.getByRole('searchbox')
-  expect(input).toHaveFocus()
-  expect(input).toHaveAttribute('placeholder', 'Filter marked nodes')
-  expect(dialog.querySelector('.node-search-results-heading > span')).toHaveTextContent('Marked')
-  expect(titles()).toEqual(['Both flags', 'Marked only'])
-
-  fireEvent.change(input, { target: { value: 'only' } })
-  act(() => publish([marked, starred, plain]))
-
-  expect(store.searchNodes).toHaveBeenLastCalledWith('only', expect.any(Function))
-  expect(dialog.querySelector('.node-search-results-heading > span')).toHaveTextContent('Marked')
-  expect(titles()).toEqual(['Marked only'])
-
-  fireEvent.change(input, { target: { value: 'missing' } })
-  act(() => publish([plain]))
-
-  expect(screen.getByText('No results')).toBeInTheDocument()
-
-  fireEvent.keyDown(input, { key: 'Escape' })
-  expect(editor).toHaveFocus()
-  act(() => open.current!('starred'))
-
-  expect(screen.getByRole('dialog', { name: 'Starred nodes' })).toBeInTheDocument()
-  expect(screen.getByRole('searchbox')).toHaveValue('')
-  expect(titles()).toEqual(['Both flags', 'Starred only'])
-
-  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
-  vi.mocked(store.initialSearchResults).mockReturnValue([starred])
-  act(() => open.current!('marked'))
-
-  expect(screen.getByText('No marked nodes')).toBeInTheDocument()
-
-  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+  editor.setSelectionRange(2, 2)
   fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  const keyword = screen.getByRole('option', { name: 'Alpha' })
 
-  expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
-  expect(titles()).toEqual(['Starred only'])
+  fireEvent.click(keyword)
+
+  expect(store.openKeyword).toHaveBeenCalledWith('alpha', 2)
+  expect(store.openSearchResult).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 function setup(empty = false) {
@@ -268,7 +225,7 @@ it('navigates group headings in display order and visits the selected parent by 
     { id: 'd', text: 'Fourth needle', path: 'Project', parentId: 'p' },
     { id: 'root', text: 'Root needle', path: null },
   ]
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish(results)
     return vi.fn()
   })
@@ -343,7 +300,7 @@ it('mounts newly visible results before the resize notification returns', () => 
   try {
     const { store } = setup()
     const results = Array.from({ length: 100 }, (_, i) => ({ id: String(i), text: `Result ${i}`, path: null }))
-    vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+    vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
       publish(results)
       return vi.fn()
     })
@@ -366,7 +323,7 @@ it('mounts newly visible results before the resize notification returns', () => 
 
 it('reveals an already highlighted selection without scheduling a second layout update', () => {
   const { store } = setup()
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish(Array.from({ length: 8 }, (_, i) => ({ id: String(i), text: `Node ${i}`, path: null })))
     return vi.fn()
   })
@@ -385,7 +342,7 @@ it('trims spare entries before dropping a visible heading or the offscreen selec
   const { store } = setup()
   const list = screen.getByRole('listbox')
   Object.defineProperty(list, 'clientHeight', { value: 875 })
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish(
       Array.from({ length: 100 }, (_, index) => ({
         id: String(index),
@@ -423,7 +380,7 @@ it('reveals a distant match when its highlights finish after the initial selecti
     if (this.classList.contains('node-search-match')) return new DOMRect(0, 900 - list.scrollTop, 200, 20)
     return new DOMRect()
   })
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish([{ id: 'long', text: `${'context '.repeat(5000)}Needle`, path: null }])
     return vi.fn()
   })
@@ -459,7 +416,7 @@ it('reads each keyword range a bounded number of times while highlighting a resu
     },
   })
   vi.mocked(store.keywordRanges).mockReturnValue(counted)
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish([{ id: 'long', text: '#Launch '.repeat(count), path: null }])
     return vi.fn()
   })
@@ -497,7 +454,7 @@ it('visits only on confirmation and permits dismissing an empty history', () => 
 it('cancels obsolete searches, restores the initial list on clear and starts empty with Cmd+;', () => {
   const { store } = setup()
   const cancel = vi.fn()
-  vi.mocked(store.searchNodes).mockImplementation((_query, publish) => {
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
     publish([{ id: 'result', text: 'Found', path: null }])
     return cancel
   })
@@ -520,11 +477,11 @@ it.each(['#', '#work'])(
   (query) => {
     const { store, input: editor, beforeVisit } = setup()
     const cancel = vi.fn()
-    vi.mocked(store.searchNodes).mockReturnValue(cancel)
+    vi.mocked(store.searchAll).mockReturnValue(cancel)
     const input = screen.getByRole('searchbox')
     fireEvent.change(input, { target: { value: query } })
 
-    expect(store.searchNodes).toHaveBeenLastCalledWith(query, expect.any(Function))
+    expect(store.searchAll).toHaveBeenLastCalledWith(query, expect.any(Function))
 
     fireEvent.keyDown(input, { key: 'Escape' })
 
@@ -589,11 +546,11 @@ it.each(['keyboard', 'pointer'])(
     vi.mocked(store.getSnapshot).mockReturnValue({ ...snapshot, document: { roots: [] } })
     const input = screen.getByRole('searchbox')
     fireEvent.change(input, { target: { value: 'needle' } })
-    vi.mocked(store.searchNodes).mockClear()
+    vi.mocked(store.searchAll).mockClear()
     vi.mocked(store.getSnapshot).mockReturnValue({ ...snapshot, document: { roots: [] } })
 
     act(() => notify())
-    expect(store.searchNodes).toHaveBeenCalledOnce()
+    expect(store.searchAll).toHaveBeenCalledOnce()
 
     fireEvent.change(input, { target: { value: '' } })
     beforeVisit.mockImplementation(() => {

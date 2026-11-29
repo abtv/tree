@@ -10,6 +10,7 @@ import {
   expect,
   launchTree,
   node,
+  readPersisted,
   seedDocument,
   setAgendaToday,
   test,
@@ -35,19 +36,24 @@ test('runs Leader actions on the focused node without stealing literal spaces', 
   await window.keyboard.down('Space')
   await window.keyboard.up('Space')
   await expect(search).toHaveCount(0)
-  await keys(window, 'Escape', 'Space', 't', 'm', 'Space', 't', 's')
+  await keys(window, 'Escape', 'Space', 't', 'm')
   await expect(marker).toHaveAttribute('data-marked', 'true')
+  await keys(window, 'Space', 't', 's')
+  await expect(marker).not.toHaveAttribute('data-marked', 'true')
   await expect(marker).toHaveAttribute('data-starred', 'true')
   await expect(editor).toBeFocused()
 
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
   await keys(window, 'm', 'Space', 'b')
   await expect(search).toHaveValue('m b')
   await keys(window, 'Escape')
   await expect(editor).toBeFocused()
 
-  await keys(window, 'Space', 't', 'm', 'Space', 't', 's')
+  await keys(window, 'Space', 't', 'm')
+  await expect(marker).toHaveAttribute('data-marked', 'true')
+  await expect(marker).not.toHaveAttribute('data-starred', 'true')
+  await keys(window, 'Space', 't', 'm')
   await expect(marker).not.toHaveAttribute('data-marked', 'true')
   await expect(marker).not.toHaveAttribute('data-starred', 'true')
 
@@ -70,8 +76,9 @@ test('runs Leader actions on the focused node without stealing literal spaces', 
 })
 
 // @requirement PRODUCT.md §20.2.32
-// @requirement PRODUCT.md §20.14.6
-test('opens the marked and starred lists, filters one and quits after saving', async ({ userDataDir }) => {
+// @requirement PRODUCT.md §20.14.5
+// @requirement PRODUCT.md §2.7
+test('opens only global Search, migrates dual flags and quits after saving', async ({ userDataDir }, testInfo) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -80,27 +87,45 @@ test('opens the marked and starred lists, filters one and quits after saving', a
         { id: 'review', text: 'review notes', marked: true, starred: true, children: [] },
         { id: 'reading', text: 'reading list', starred: true, children: [] },
       ],
+      keywords: ['Research'],
     },
     location: { currentParentId: null, selectedNodeId: 'plain' },
   })
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   const editor = node(window, 1)
-  const titles = (dialog: string) => window.getByRole('dialog', { name: dialog }).locator('.recent-node-text')
+  const titles = window.getByRole('dialog', { name: 'Search' }).locator('.recent-node-text')
   await expect(editor).toBeFocused()
 
-  await keys(window, 'Space', 'm')
+  const legacy = window.locator('.node-row[data-node-id="review"] .node-enter-control')
+  await expect(legacy).toHaveAttribute('data-marked', 'true')
+  await expect(legacy).not.toHaveAttribute('data-starred', 'true')
   const search = window.getByRole('searchbox', { name: 'Search query' })
+  for (const removed of ['Space', 'm', 'k']) {
+    await keys(window, 'Space', removed)
+    await expect(search).toHaveCount(0)
+  }
+  await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
-  await expect(titles('Marked nodes')).toHaveText(['review notes', 'report draft'])
-  await window.keyboard.type('re')
-  await expect(titles('Marked nodes')).toHaveText(['review notes', 'report draft'])
-  await window.keyboard.type('p')
-  await expect(titles('Marked nodes')).toHaveText(['report draft'])
+  await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
+  const keyword = window.getByRole('option', { name: 'Research', exact: true })
+  await expect(keyword.locator('.keyword-text')).toHaveCSS('font-weight', '700')
+  await window.getByRole('dialog', { name: 'Search' }).screenshot({ path: testInfo.outputPath('search-mixed.png') })
+  await keyword.click()
+  const heading = window.getByRole('heading', { name: 'Research', exact: true })
+  await expect(heading).toBeFocused()
+  await keys(window, 'Control+o')
+  await expect(editor).toBeFocused()
+
+  await keys(window, 'Space', 's')
+  await search.fill('re')
+  await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
+  await search.fill('rep')
+  await expect(titles).toHaveText(['report draft'])
   await keys(window, 'Enter')
   await expect(node(window, 2)).toBeFocused()
 
   await keys(window, 'Space', 's')
-  await expect(titles('Starred nodes')).toHaveText(['review notes', 'reading list'])
+  await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
   await keys(window, 'Escape')
   await expect(node(window, 2)).toBeFocused()
 
@@ -111,8 +136,68 @@ test('opens the marked and starred lists, filters one and quits after saving', a
   await keys(window, 'Space', 'q')
   await closed
 
+  const saved = readPersisted(userDataDir).document.roots.find((row) => row.id === 'review')
+  expect(saved).toMatchObject({ marked: true })
+  expect(saved).not.toHaveProperty('starred')
   const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
   await expect(node(restarted.window, 2)).toHaveValue('report draft final')
+})
+
+// @requirement PRODUCT.md §20.2.32
+test('goes to the root from a nested Tree location, Agenda, keywords and Help', async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    document: {
+      roots: [
+        {
+          id: 'root',
+          text: 'Project',
+          children: [{ id: 'branch', text: 'Planning', children: [{ id: 'leaf', text: 'Call Alex', children: [] }] }],
+        },
+      ],
+      keywords: ['Alex'],
+    },
+    location: { currentParentId: 'branch', selectedNodeId: 'leaf' },
+  })
+  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  const root = node(window, 1)
+  const leaf = window.locator('.node-row[data-node-id="leaf"] .node-input')
+  const expectRoot = async () => {
+    await expect(root).toHaveValue('Project')
+    await expect(root).toBeFocused()
+    await expect(root).toHaveJSProperty('selectionStart', 0)
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+  }
+  const enterBranch = async () => {
+    await keys(window, 'Meta+.', 'Meta+.')
+    await expect(leaf).toBeFocused()
+  }
+  await expect(leaf).toBeFocused()
+  await keys(window, 'v', 'l', 'Space', 'r')
+  await expectRoot()
+
+  await keys(window, 'l', 'Space', 'r')
+  await expect(root).toHaveJSProperty('selectionStart', 1)
+
+  await enterBranch()
+  await keys(window, 'Space', 'p')
+  await expect(window.locator('.agenda-list')).toBeVisible()
+  await keys(window, 'Space', 'r')
+  await expectRoot()
+
+  await enterBranch()
+  await keys(window, 'Space', 's', 'Enter')
+  const heading = window.getByRole('heading', { name: 'Alex', exact: true })
+  await expect(heading).toBeVisible()
+  await keys(window, 'k')
+  await expect(heading).toBeFocused()
+  await keys(window, 'Space', 'r')
+  await expectRoot()
+
+  await enterBranch()
+  await keys(window, 'Space', 'h', 'h')
+  await expect(window.getByRole('region', { name: 'Vim shortcuts (read only)' })).toBeVisible()
+  await keys(window, 'Space', 'r')
+  await expectRoot()
 })
 
 // @requirement PRODUCT.md §20.2.32
@@ -364,7 +449,7 @@ test('switches views once per Leader press and opens Global Search from the Agen
   const row = window.locator('.agenda-row[aria-selected="true"]')
   await expect(row).toBeFocused()
 
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
   await keys(window, 'Escape')
   await expect(row).toBeFocused()
@@ -422,13 +507,13 @@ test('keeps held Leader keys from editing a node or typing into the opened popup
   await expect.soft(editor).toHaveValue('alpha')
 
   await keys(window, 'Space')
-  await window.keyboard.down('Space')
+  await window.keyboard.down('s')
   await expect(search).toBeFocused()
-  await window.keyboard.down('Space')
-  await window.keyboard.up('Space')
+  await window.keyboard.down('s')
+  await window.keyboard.up('s')
   await expect(search).toHaveValue('')
-  await keys(window, 'Space')
-  await expect(search).toHaveValue(' ')
+  await keys(window, 's')
+  await expect(search).toHaveValue('s')
 })
 
 // @requirement PRODUCT.md §20.14
@@ -437,7 +522,7 @@ test('keeps Leader Search safe through composition keys and the native clear but
   const editor = node(window, 1)
   const search = window.getByRole('searchbox', { name: 'Search query' })
   await expect(editor).toBeFocused()
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
   const ime = await window.context().newCDPSession(window)
   await ime.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 })
@@ -483,7 +568,7 @@ test('resumes Leader when switching views removes an editor mid-composition', as
   await clickApplicationMenuItem(app, 'View', 'Agenda')
   const row = window.locator('.agenda-row[aria-selected="true"]')
   await expect(row).toBeFocused()
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
   await keys(window, 'Escape')
   await clickApplicationMenuItem(app, 'View', 'Tree')
@@ -492,7 +577,7 @@ test('resumes Leader when switching views removes an editor mid-composition', as
 
   await keys(window, 'Space', 't', 'm')
   await expect(window.getByRole('button', { name: 'Enter node 1', exact: true })).toHaveAttribute('data-marked', 'true')
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
   await expect(editor).toHaveValue(text)
   await input.detach()
@@ -535,7 +620,7 @@ test('keeps the IME editor through a new Find match and restores focus on commit
   await expect(editor).toBeFocused()
   await keys(window, 'Space', 't', 'm')
   await expect(window.getByRole('button', { name: 'Enter node 2', exact: true })).toHaveAttribute('data-marked', 'true')
-  await keys(window, 'Space', 'Space')
+  await keys(window, 'Space', 's')
   await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
   await ime.detach()
 })
@@ -565,7 +650,7 @@ test('keeps a newer Agenda caret after a composition and an unrelated renderer u
   await window.keyboard.insertText('X')
 
   await expect(editor).toHaveText('2026-10-08 alpha日X本語')
-  await keys(window, 'Escape', 'Space', 'Space')
+  await keys(window, 'Escape', 'Space', 's')
   await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
   await ime.detach()
 })

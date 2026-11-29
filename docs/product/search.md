@@ -123,28 +123,29 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 
 ### 20.14 Search
 
-`Cmd+;` opens the same notes Search in Tree, Agenda and Vim Help (§20.2.32), in standard editing and every Vim mode. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same notes Search in Tree, Agenda and Vim Help (§20.2.32), in standard editing and every Vim mode. Vim also opens it with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
-* The input receives focus and starts empty on every opening. Empty input shows marked and starred nodes (§20.14.5). Its placeholder reads `Search text`.
-* Every nonempty query searches required terms using the ancestor-context and per-term smart-case rules in §20.14.3. Results update as the input changes.
+* The input receives focus and starts empty on every opening. Empty input shows marked nodes, starred nodes and keywords (§20.14.5). Its placeholder reads `Search text`.
+* Every nonempty query searches nodes using §20.14.3 and keywords using §20.16.3. Results update as the input changes.
 * Search covers the entire document, including folded nodes and nodes outside the current Tree or Agenda scope. Each matching node appears once with its text and parent path, in the order specified in §20.14.3.
 * All results are reachable by scrolling and keyboard selection. Pending work lasting more than 200ms displays `Searching…` once in the footer; no matches displays `No results`. Typing does not navigate or edit the document.
-* Pending searches retain rows, empty-state text and list height. Starting a refinement does not reset the displayed scroll position or result selection before the replacement arrives. Stale rows cannot be activated or navigated. The footer keeps its hint for 200ms, then shows `Searching…`. Results replace the list atomically, including short queries and queries with no matches. Clearing restores the marked and starred list. Completion, clearing and closing cancel the indicator timer.
+* Pending searches retain rows, empty-state text and list height. Starting a refinement does not reset the displayed scroll position or result selection before the replacement arrives. Stale rows cannot be activated or navigated. The footer keeps its hint for 200ms, then shows `Searching…`. Results replace the list atomically, including short queries and queries with no matches. Clearing restores the initial list. Completion, clearing and closing cancel the indicator timer.
 * The popup is centered horizontally and vertically when opened, using its initial content height. Its top edge, width and input position then remain unchanged during query changes; only the bottom edge adapts to content, up to the available window height. Resizing the application window recenters the popup within the new available space. Lists scroll within the available space.
 * On small windows Search uses up to 92% of the window width with at least 12 px on each side. This width levels off at 960 px until 80% of the window exceeds it, then grows to a maximum of 1040 px. The height limit is 88% for windows up to 900 px tall and 80% otherwise, constrained by space below the fixed top edge. Short lists retain a compact height. The document and application chrome behind Search are dimmed without blur or animation.
-* The search field is the first visible element. Section headings identify marked and starred nodes and matching results. Section labels, field text, options, paths and keyboard hints share a left edge.
+* The search field is the first visible element. The heading identifies the initial categories or matching results. Section labels, field text, options, paths and keyboard hints share a left edge.
 * The 27 px footer displays `↑↓ Select`, `↵ Open` and `Esc Close`.
-* When the node-result list is nonempty, the trailing edge of its heading shows the selected row and total as `3 / 24`, for the marked and starred list as well as `Results`. The total covers all listed nodes, including those outside the rendered scroll window. A selected group heading shows the position of its first matching node and the same total.
-* The counter does not move while the popup is open. The position and the total each reserve one digit place per digit of the document's node count; the position is right-aligned and the total left-aligned around a fixed ` / ` separator. No digit, separator or counter edge moves as selection moves between nodes and group headings, wraps, or as the query changes the total. For example, a document of 3,200 nodes shows `   1 / 5   ` and `3200 / 3200`. The reserved width can change only when the document's node count gains or loses a digit.
-* The indicator is hidden when there are no node results. The footer contains keyboard hints or the pending-search status, not the result counter.
+* When the list is nonempty, the trailing edge of its heading shows the selected row and total as `3 / 24`. The total covers all listed nodes and keywords, including those outside the rendered scroll window. A selected group heading shows the position of its first matching node and the same total.
+* The counter does not move while the popup is open. The position and the total each reserve one digit place per digit of the document's combined node and keyword count; the position is right-aligned and the total left-aligned around a fixed ` / ` separator. No digit, separator or counter edge moves as selection moves between rows, wraps, or as the query changes the total. For example, a document of 3,200 nodes and no keywords shows `   1 / 5   ` and `3200 / 3200`. The reserved width can change only when the combined count gains or loses a digit.
+* The indicator is hidden when there are no results. The footer contains keyboard hints or the pending-search status, not the result counter.
 
 Search work yields between batches and obsolete queries are cancelled on refinement or dismissal. Result rendering is windowed. A document replacement refreshes the active query. Search text is not persisted or recalled; the independent Vim `/` search follows §20.2.26. Resource constraints are in §20.14.3. The list for empty input is specified in §20.14.5.
 
-* Up and Down cycle through group headings and node results in display order. The first node is initially selected.
+* Up and Down cycle through group headings, nodes and keywords in display order. The first result is initially selected.
 * Arrow navigation keeps visible results in place and scrolls only far enough to reveal the next selected row. If that row exceeds the available list height, reveal its first highlighted match, or its beginning when no match exists. Late-arriving highlights also reveal that match for the active selection. Ordinary manual scrolling does not repeatedly return to the match. Crossing the list boundary wraps to the opposite end. Selection changes the highlight, not the text size or row geometry. Resizing invalidates measured row heights and preserves correct navigation and scrolling.
 * Pointer scrolling and large scrollbar jumps retain the last painted results until replacement rows and their position are ready together. The results list must not flash empty while its rendered window changes. Scrolling preserves the query, result selection and input focus. At most 40 rows are mounted in the results list, including group headings and the selected entry when scrolled out of view. The list limits its height in tall windows to leave room for those rows. Any spare rows mounted outside the visible area also count toward the limit.
 * A thin divider separates each list heading from its scrollable list. The node-result list softly fades at an edge only while more content exists beyond that edge, so partially visible rows do not appear to overlap the heading or footer. Keyboard reveal leaves the selected row clear of the fades when space permits; a list that fits shows no fade. A width change remeasures wrapped rows and reveals the selected result after the new geometry is applied.
 * Enter or clicking a result or group heading closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself. If the target has children, Tree enters it as the current parent and selects its editable parent heading with the caret at the start, unlike the usual child selection of entering (§6.1). For a leaf, Tree shows its parent, or the root list for a top-level leaf, and places the caret at the start of the leaf.
+* Enter or clicking a keyword result opens its keyword view (§20.16.4).
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
 * From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in Tree. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
 * Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.
@@ -174,7 +175,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 #### 20.14.3 Query Terms and Ancestor Context
 
-* Search lists matching nodes that are both marked and starred first, then the other matching marked nodes, then matching starred nodes that are not marked, followed by all other matches. Each node appears in one group only, and each group keeps document order.
+* Search lists matching marked nodes, matching starred nodes, matching keywords, then other matching nodes. Each node appears once, in document order within its part. Keywords keep their own order (§20.16.3).
 * Every nonempty query starts search, including one- and two-character terms. Whitespace separates required terms; repeated and leading/trailing whitespace is ignored. A whitespace-only query has no results. Term order is irrelevant, and repeating a term does not require multiple occurrences. Quotes and regular-expression syntax have no special meaning.
 * Every term must match somewhere in the result node or its complete ancestor chain up to the root, regardless of depth or the displayed parent-path cutoff. At least one term must match the result node itself. Intermediate ancestors need not match; siblings and other branches never contribute. A matching ancestor and its matching descendant may both appear.
 * Terms match literal substrings of node text, including hyperlink text. `#`, `@` and `&` have no special meaning: `#work` also matches `#worker` and `x#work`. Different terms may match different ancestors. For example, `alex k8s opensearch` can find a node containing `opensearch-dashboards` under ancestors containing `Alex` and `K8s`.
@@ -183,20 +184,9 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 Query preparation and matching retain only the current terms, result list and ancestor traversal state, without earlier query snapshots or a persistent full-text index. A bounded table of character-pair case-equivalence results may outlive a query; it holds neither document text nor queries. Ancestor term matches are accumulated during traversal, rather than rescanning all ancestor text for each descendant. Query input causes no document/history writes or syncs.
 
-#### 20.14.5 Marked and Starred List
+#### 20.14.5 Initial Results
 
-* With empty input the popup lists three parts: nodes that are both marked (§2.7) and starred (§2.6), then the other marked nodes, then the starred nodes that are not marked. Each node appears once. No other nodes appear, and editing or visiting a node does not add it to this list.
-* Each part keeps document order, the order in which Tree shows the nodes when every branch is expanded: a node precedes its descendants, and siblings keep their order. Names do not affect the order.
-* All parts use the consecutive-parent grouping of §20.14.2. The first result is selected.
-* The heading names the flags that the listed nodes carry: `Marked and starred`, `Marked`, or `Starred`; a list that contains only nodes with both flags uses `Marked and starred`. An empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
+* With empty input the popup lists marked nodes (§2.7), then starred nodes (§2.6), then all keywords (§20.16.3). No other nodes appear, and editing or visiting a node does not add it to this list.
+* Each node category keeps document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the consecutive-parent grouping of §20.14.2.
+* The heading names the categories present, for example `Marked, starred and keywords` or `Keywords`. An empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
 * Typing replaces the heading text with `Results` in the same heading row, so the list does not shift. Clearing the query restores this list. Titles and paths follow edits and moves.
-
-#### 20.14.6 Marked List and Starred List
-
-Vim Normal `<Leader>m` and `<Leader>s` (§20.2.32) open Search limited to one flag: the marked list shows only marked nodes (§2.7), and the starred list only starred nodes (§2.6). `Cmd+;` always opens the unlimited Search.
-
-* Each list uses the Search popup, keys, focus, dismissal and opening rules of §20.14, with its own accessible name: `Marked nodes` or `Starred nodes`.
-* With empty input the list shows every node with its flag, in the order of §20.14.5; nodes with both flags appear in both lists.
-* Typing filters the list with the query rules of §20.14.3. Only nodes with the list's flag appear, in the Results order of §20.14.3.
-* The heading reads `Marked` or `Starred` with empty and nonempty input. The input placeholder reads `Filter marked nodes` or `Filter starred nodes`.
-* An empty list displays `No marked nodes` or `No starred nodes`. A query without matches displays `No results`.

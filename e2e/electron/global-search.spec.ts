@@ -455,7 +455,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
     await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
     await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
     await window.keyboard.press('Meta+;')
-    const list = window.getByRole('listbox', { name: 'Marked and starred nodes' })
+    const list = window.getByRole('listbox', { name: 'Search results' })
     const selected = list.locator('[aria-selected="true"]')
 
     await expect(selected).toHaveText('★Starred item 0')

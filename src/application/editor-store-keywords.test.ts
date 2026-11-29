@@ -175,6 +175,28 @@ describe('keyword occurrences in a Search path', () => {
 })
 
 describe('the keyword view', () => {
+  // @requirement PRODUCT.md §20.2.32
+  it.each(['keyword', 'agenda'] as const)(
+    'returns from %s to the original caret when already at the root',
+    async (view) => {
+      const { store } = await setup({ roots: [node('one', 'Origin'), node('two', 'Call Alex')], keywords: ['Alex'] })
+      const original = ready(store)
+      if (view === 'keyword') store.openKeyword('alex', 3)
+      else store.openAgenda(3)
+
+      store.navigateToRoot()
+
+      const state = ready(store)
+      expect(state.location).toEqual(original.location)
+      expect(state.focus).toMatchObject({ nodeId: 'one', cursor: 3 })
+      expect(state.agenda).toBeUndefined()
+      expect(state.keywordView).toBeUndefined()
+      expect(state.document).toBe(original.document)
+      store.navigateToRoot()
+      expect(ready(store)).toBe(state)
+    },
+  )
+
   // @requirement PRODUCT.md §20.16.4
   it('lists every node containing the keyword with shared path headings and selects the first row', async () => {
     const { store } = await setup()

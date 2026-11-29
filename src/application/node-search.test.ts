@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { runNodeSearch, searchNodes } from './node-search'
+import { runGlobalSearch, searchNodes } from './node-search'
 import type { Document } from '../domain/document'
 
 const document: Document = {
@@ -91,7 +91,7 @@ it('puts matching stars first and preserves traversal order within each group', 
 })
 
 // @requirement PRODUCT.md §20.14.3
-it('puts matching marked stars, then marked nodes, then stars before other matches', () => {
+it('puts matching marked nodes, then starred nodes, before ordinary matches', () => {
   const work = searchNodes(
     {
       roots: [
@@ -101,10 +101,9 @@ it('puts matching marked stars, then marked nodes, then stars before other match
           id: 'mark-parent',
           text: 'Marked note',
           marked: true,
-          children: [{ id: 'both', text: 'Both note', starred: true, marked: true, children: [] }],
+          children: [{ id: 'mark-child', text: 'Marked child note', marked: true, children: [] }],
         },
         { id: 'mark-root', text: 'Second marked note', marked: true, children: [] },
-        { id: 'both-root', text: 'Second both note', starred: true, marked: true, children: [] },
         { id: 'unmatched', text: 'Meeting', marked: true, children: [] },
       ],
     },
@@ -114,12 +113,47 @@ it('puts matching marked stars, then marked nodes, then stars before other match
   let next = work.next()
   while (!next.done) next = work.next()
 
-  expect(next.value.map(({ id }) => id)).toEqual(['both', 'both-root', 'mark-parent', 'mark-root', 'star', 'plain'])
-  expect(next.value[0]).toMatchObject({ starred: true, marked: true })
+  expect(next.value.map(({ id }) => id)).toEqual(['mark-parent', 'mark-child', 'mark-root', 'star', 'plain'])
+  expect(next.value[0]).toMatchObject({ marked: true })
 })
 
 // @requirement PRODUCT.md §20.14.3
-it.each([{ marked: true }, { marked: true, starred: true }] as const)(
+// @requirement PRODUCT.md §20.16.3
+it('publishes matched keywords after flags and before ordinary matches in one list', () => {
+  const scheduled: (() => void)[] = []
+  const publish = vi.fn()
+
+  runGlobalSearch(
+    {
+      roots: [
+        { id: 'plain', text: 'Mass', children: [] },
+        { id: 'star', text: 'Mass', starred: true, children: [] },
+        { id: 'mark', text: 'Mass', marked: true, children: [] },
+      ],
+      keywords: ['Zeta', 'Maſſ Project', 'Mass'],
+    },
+    'Mass',
+    publish,
+    {
+      schedule: (run) => {
+        scheduled.push(run)
+        return () => undefined
+      },
+    },
+  )
+  scheduled.shift()?.()
+
+  expect(publish).toHaveBeenCalledExactlyOnceWith([
+    expect.objectContaining({ id: 'mark', marked: true }),
+    expect.objectContaining({ id: 'star', starred: true }),
+    { id: 'mass', text: 'Mass', path: null, keyword: true },
+    { id: 'mass project', text: 'Maſſ Project', path: null, keyword: true },
+    expect.objectContaining({ id: 'plain' }),
+  ])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it.each([{ marked: true }, { starred: true }] as const)(
   'keeps the first priority group when the other groups do not match (%j)',
   (flags) => {
     const source: Document = {
@@ -326,7 +360,7 @@ it('cancels the pending callback and does not reschedule an already queued stale
     return cancelled
   })
   const publish = vi.fn()
-  const cancel = runNodeSearch({ roots: [{ id: 'long', text: 'a'.repeat(100_000), children: [] }] }, 'xyz', publish, {
+  const cancel = runGlobalSearch({ roots: [{ id: 'long', text: 'a'.repeat(100_000), children: [] }] }, 'xyz', publish, {
     schedule,
   })
   callbacks.shift()!()
@@ -361,7 +395,7 @@ it('includes finished branches', () => {
   }
   const visible = vi.fn()
 
-  runNodeSearch(source, 'report', visible, scheduler)
+  runGlobalSearch(source, 'report', visible, scheduler)
   callbacks.forEach((callback) => callback())
 
   expect(visible).toHaveBeenCalledExactlyOnceWith([
@@ -428,7 +462,7 @@ it('keeps complete multiline text and normalizes ancestor paths', () => {
 it('yields on long unmatched text and cancellation prevents stale publication', () => {
   const callbacks: (() => void)[] = []
   const publish = vi.fn()
-  const cancel = runNodeSearch({ roots: [{ id: 'a', text: 'a'.repeat(100_000), children: [] }] }, 'xyz', publish, {
+  const cancel = runGlobalSearch({ roots: [{ id: 'a', text: 'a'.repeat(100_000), children: [] }] }, 'xyz', publish, {
     schedule: (callback) => {
       callbacks.push(callback)
       return () => undefined
