@@ -22,6 +22,19 @@ const roots = [
   },
 ]
 
+const caretOffset = (editor: Locator): Promise<number> =>
+  editor.evaluate((element) => {
+    if (element instanceof HTMLTextAreaElement) return element.selectionStart ?? -1
+    const selection = element.ownerDocument.getSelection()
+    if (selection === null || selection.rangeCount === 0) return -1
+    const range = selection.getRangeAt(0)
+    if (!element.contains(range.startContainer)) return -1
+    const before = element.ownerDocument.createRange()
+    before.selectNodeContents(element)
+    before.setEnd(range.startContainer, range.startOffset)
+    return before.toString().length
+  })
+
 test.describe('Vim editing only: keywords', () => {
   test.use({ editingMode: 'vim' })
 
@@ -316,6 +329,32 @@ test.describe('Vim editing only: keyword heading history', () => {
 
     await expect(row('last')).toBeFocused()
   })
+
+  // @requirement PRODUCT.md §20.16.4
+  test('returns to the notes caret when the keyword was opened from the Keyword List in Help', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'entry', text: 'Ask Alex about the meeting', children: [] }], keywords: ['Alex'] },
+      location: { currentParentId: null, selectedNodeId: 'entry' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const editor = window.locator('.node-row[data-node-id="entry"] .node-input')
+    for (const key of ['1', '7', 'l']) await window.keyboard.press(key)
+    await expect.poll(() => caretOffset(editor)).toBe(17)
+    for (const key of ['Space', 'h', 'h']) await window.keyboard.press(key)
+    await expect(window.getByRole('region', { name: 'Vim shortcuts (read only)' })).toBeVisible()
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await expect(window.getByRole('dialog', { name: 'Keywords' })).toBeVisible()
+    await window.keyboard.press('Enter')
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+
+    await window.keyboard.press('Control+o')
+
+    await expect(window.locator('.location-bar')).not.toContainText('Keyword')
+    await expect(editor).toBeFocused()
+    await expect.poll(() => caretOffset(editor)).toBe(17)
+  })
 })
 
 test.describe('Keyword view in the dark appearance', () => {
@@ -557,19 +596,6 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
   })
 })
-
-const caretOffset = (editor: Locator): Promise<number> =>
-  editor.evaluate((element) => {
-    if (element instanceof HTMLTextAreaElement) return element.selectionStart ?? -1
-    const selection = element.ownerDocument.getSelection()
-    if (selection === null || selection.rangeCount === 0) return -1
-    const range = selection.getRangeAt(0)
-    if (!element.contains(range.startContainer)) return -1
-    const before = element.ownerDocument.createRange()
-    before.selectNodeContents(element)
-    before.setEnd(range.startContainer, range.startOffset)
-    return before.toString().length
-  })
 
 describeForEachEditingMode('Keyword view folds', () => {
   // @requirement PRODUCT.md §20.16.4

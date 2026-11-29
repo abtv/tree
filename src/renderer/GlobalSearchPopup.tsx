@@ -292,7 +292,12 @@ export function GlobalSearchPopup({
     restore.current()
     beforeVisit()
     // A keyword row's id is the keyword's identity; its view returns to the editor caret captured at opening.
-    if (keyword) store.openKeyword(id, openingCaret.current)
+    // Opened from Vim Help, the notes editor takes focus back only in `beforeVisit`, so its caret is read now.
+    const active = document.activeElement
+    const caret =
+      openingCaret.current ??
+      (active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
+    if (keyword) store.openKeyword(id, caret)
     else store.openSearchResult(id)
   }
 
