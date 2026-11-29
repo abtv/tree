@@ -344,15 +344,20 @@ export class EditorStore {
 
   /**
    * Adds the phrase under the caret or selection as a keyword, or removes the keyword whose occurrence
-   * contains the caret. Returns false when there is no word to mark.
+   * contains the caret or ends at a collapsed caret. Returns false when there is no word to mark.
    */
   public toggleKeyword(nodeId: NodeId, start: number, end: number): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const node = locateNode(state.document, nodeId)?.node
     if (node === undefined) return false
+    const ranges = this.keywordMatcher().nodeKeywords(node)
+    const caret = Math.min(start, end)
+    // A collapsed caret just after an occurrence is on it, as it is on the word it follows when marking.
     const occurrence =
-      Math.abs(end - start) <= 1 ? keywordAt(this.keywordMatcher().nodeKeywords(node), Math.min(start, end)) : undefined
+      Math.abs(end - start) > 1
+        ? undefined
+        : (keywordAt(ranges, caret) ?? (start === end ? keywordAt(ranges, caret - 1) : undefined))
     const phrase = occurrence === undefined ? keywordPhraseAt(node.text, start, end) : occurrence.key
     return phrase !== undefined && this.toggleKeywordPhrase(phrase)
   }

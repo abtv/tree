@@ -95,6 +95,15 @@ describe('marking keywords', () => {
     expect(store.keywordOccurrence('a', 12)).toBe('top bob')
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  it('removes a phrase keyword from a collapsed caret at the end of its occurrence', async () => {
+    const { store } = await setup({ roots: [node('a', 'meet Top Bob soon')], keywords: ['Top Bob'] })
+
+    expect(store.toggleKeyword('a', 12, 12)).toBe(true)
+
+    expect(ready(store).document.keywords).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('opens and removes a keyword from an occurrence that case folding matches', async () => {
     const { store } = await setup({ roots: [node('a', 'ς end')], keywords: ['σ'] })
