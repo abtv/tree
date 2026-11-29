@@ -482,12 +482,6 @@ export class EditorStore {
     return applied
   }
 
-  /** Whether an open keyword view forbids a structural command that changes real parents or merges nodes. */
-  private keywordViewRestricts(): boolean {
-    const state = this.runtime.snapshot
-    return state.status === 'ready' && state.keywordView !== undefined
-  }
-
   /** The folds that govern the displayed list: the keyword view's own, or Tree's. */
   private displayedExpansion(state: ReadySnapshot): ExpansionState {
     return state.keywordView?.expansion ?? state.expansion
@@ -1804,7 +1798,8 @@ export class EditorStore {
     confineOutdentToCurrentParent = false,
   ): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked() || this.keywordViewRestricts()) return false
+    // The real parent a shift reaches is not displayed in a keyword view (§20.16.4).
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
     const result = nodeVisualShiftTransition(
       state.document,
       state.location,
@@ -1845,7 +1840,8 @@ export class EditorStore {
    */
   public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }, spaced: boolean): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked() || this.keywordViewRestricts()) return false
+    // The following siblings a join merges may not be listed in a keyword view (§20.16.4).
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
     const result =
       'count' in target
         ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count, spaced)
@@ -1906,7 +1902,7 @@ export class EditorStore {
   public backspaceAtStart(cursor: number): boolean {
     const state = this.runtime.ready()
     // Its previous sibling may not be listed in a keyword view, so joining there would act out of sight.
-    if (this.isPersistenceLocked() || state.agenda !== undefined || this.keywordViewRestricts()) return false
+    if (this.isPersistenceLocked() || state.agenda !== undefined || state.keywordView !== undefined) return false
     const transition =
       deletePreviousEmptyTransition(state.document, state.location, cursor, (id) =>
         state.expansion.expandedIds.has(id),
@@ -1948,8 +1944,9 @@ export class EditorStore {
     const state = this.runtime.ready()
     // applyStructural also blocks publication while locked, but this early guard avoids
     // building and allocating a reordered document before reaching that second guard.
-    // Keep both guards: a locked command must avoid transition work as well as publication.
-    if (this.isPersistenceLocked() || this.keywordViewRestricts()) return
+    // Keep both guards: a locked command must avoid transition work as well as publication. A keyword
+    // view does not display the real siblings a move reorders (§20.16.4).
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return
     const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
     const transition = moveNodeTransition(state.document, state.location, nodeId, insertionIndex, cursor)
     if (transition === undefined) return
@@ -1972,7 +1969,8 @@ export class EditorStore {
   public moveNodeToParent(nodeId: NodeId, parentId: NodeId | null, index: number): boolean {
     const state = this.runtime.ready()
     // Keep the early guard: a locked command must avoid building a moved document, not only publishing it.
-    if (this.isPersistenceLocked() || this.keywordViewRestricts()) return false
+    // A keyword view does not display the real parents a move changes (§20.16.4).
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
     const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
     const result = moveNodeToParentTransition(state.document, state.location, nodeId, parentId, index, cursor)
     if (result.kind === 'none') return false
