@@ -384,6 +384,43 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §23.1
+  it('returns from Agenda opened in the view to the view origin, as Ctrl+O would', async () => {
+    const { store, saves } = await setup()
+    store.selectNode('other', 3)
+    store.openKeyword('alex')
+    store.selectNode('reviews', 2)
+
+    store.openAgenda(2)
+
+    expect(ready(store).keywordView).toBeUndefined()
+
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+
+    store.closeAgenda()
+
+    expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 3 })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('returns from Agenda to the view selection at the root level once the origin node is deleted', async () => {
+    const { store } = await setup({
+      roots: [node('origin', 'Alex origin'), node('next', 'alex next')],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    store.deleteSelected()
+
+    store.openAgenda()
+    store.closeAgenda()
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'next' })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('saves the view selection at the root level once the origin node is deleted', async () => {
     const { store, saves } = await setup({
       roots: [node('origin', 'Alex origin'), node('next', 'alex next')],

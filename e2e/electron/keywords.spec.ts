@@ -417,6 +417,31 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
   })
 
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §23.1
+  test('returns from Agenda opened in a keyword view to the node the view was opened from', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, {
+      document: { roots, keywords: ['Alex'] },
+      location: { currentParentId: 'tree', selectedNodeId: 'vim' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const origin = window.locator('.node-row[data-node-id="vim"] .node-input')
+    await expect(origin).toBeFocused()
+
+    await origin.locator('.keyword-text').click({ modifiers: ['Meta'] })
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+    await window.keyboard.press('Meta+p')
+    await expect(window.locator('.agenda-list')).toBeVisible()
+    await window.keyboard.press('Meta+p')
+
+    await expect(window.locator('.agenda-list')).toHaveCount(0)
+    await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
+    await expect(window.getByRole('textbox', { name: 'Current parent' })).toHaveText('Tree project')
+    await expect(origin).toBeFocused()
+  })
+
   // @requirement PRODUCT.md §20.16.2
   test('opens a keyword with Cmd+click on an occurrence in the current-parent heading', async ({
     userDataDir,

@@ -543,7 +543,12 @@ export class EditorStore {
   public openAgenda(cursor?: number): void {
     const state = this.runtime.ready()
     if (state.agenda !== undefined) return
-    const measured = this.readSelectedRowTop?.()
+    // Agenda opened in a keyword view returns to where the view was opened, as leaving the view does
+    // (§20.16.4). The view's rows are not the origin's, so their position is not measured.
+    const keywordOrigin = state.keywordView?.origin
+    const origin =
+      keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
+    const measured = state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
     if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
     const date = new Date()
     const today =
@@ -554,7 +559,12 @@ export class EditorStore {
         day: date.getDate(),
       })
     this.endTextSession()
-    const agenda = openAgendaState(state.location, cursor ?? state.focus.cursor, today, this.agendaFoldMemory.collapsed)
+    const agenda = openAgendaState(
+      origin?.location ?? state.location,
+      origin?.cursor ?? cursor ?? state.focus.cursor,
+      today,
+      this.agendaFoldMemory.collapsed,
+    )
     this.runtime.replaceReady({ ...state, agenda })
   }
 

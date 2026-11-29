@@ -45,6 +45,7 @@ Opening a keyword shows it as the current parent of the nodes that contain it. O
 * A listed row stays listed until the view closes, even after an edit removes the keyword from it or the keyword is removed.
 * Folds in the view are its own: they start closed, are forgotten when the view closes, and never change or save Tree's folds (§2.4).
 * `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. When that node no longer exists, Tree keeps the view's selected node at the root level; a selection that a Tree fold hides moves to its nearest displayed ancestor with the caret at the beginning (§2.4). Entering a node, a location path segment, a Search result and Agenda also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`.
+* Agenda opened from the view returns, when it closes (§23.1), to the location, selection and caret from which the view was opened, as `Ctrl+O` would; when that node no longer exists, it returns to the view's selected node at the root level.
 * While the view is open, a save records the location it was opened from; the view does not survive a restart.
 
 Selection and creation:
