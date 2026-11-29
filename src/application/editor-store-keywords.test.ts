@@ -94,6 +94,19 @@ describe('marking keywords', () => {
     expect(store.toggleKeyword('a', 15, 16)).toBe(false)
     expect(store.keywordOccurrence('a', 12)).toBe('top bob')
   })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('opens and removes a keyword from an occurrence that case folding matches', async () => {
+    const { store } = await setup({ roots: [node('a', 'ς end')], keywords: ['σ'] })
+
+    expect(store.openKeyword(store.keywordOccurrence('a', 0)!)).toBe(true)
+    expect(ready(store).keywordView?.label).toBe('σ')
+
+    store.leave()
+
+    expect(store.toggleKeyword('a', 0, 0)).toBe(true)
+    expect(ready(store).document.keywords).toBeUndefined()
+  })
 })
 
 describe('the keyword view', () => {

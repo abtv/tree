@@ -81,6 +81,15 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
+  it('identifies an occurrence by its keyword when case folding differs from lowercase', () => {
+    const matcher = new KeywordMatcher(['σ', 'Mass'])
+    const text = 'ς Σ maſſ'
+
+    expect(texts(text, matcher.find(text))).toEqual(['ς', 'Σ', 'maſſ'])
+    expect(matcher.find(text).map(({ key }) => key)).toEqual(['σ', 'σ', 'mass'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
   it('treats regular-expression characters in a phrase literally', () => {
     const matcher = new KeywordMatcher(['C++ (core)', 'a.b'])
 

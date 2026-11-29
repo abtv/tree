@@ -65,6 +65,8 @@ function phrasePattern(phrase: string): string {
 /** Recognizes the keywords of one document in node text. */
 export class KeywordMatcher {
   private readonly pattern: RegExp | undefined
+  /** The identity of each alternative of `pattern`, in group order. */
+  private readonly keys: readonly string[] = []
   private readonly cache = new WeakMap<TreeNode, readonly KeywordRange[]>()
   public readonly keywords: readonly string[]
 
@@ -73,8 +75,11 @@ export class KeywordMatcher {
     if (keywords.length === 0) return
     // Alternation tries longer phrases first, so the longest keyword wins at each position.
     const ordered = keywords.toSorted((first, second) => second.length - first.length)
+    this.keys = ordered.map(keywordKey)
+    // One group per keyword names the matched keyword: case-insensitive matching folds letters such as
+    // `ς` and `σ` together, which lowercasing the matched text does not.
     this.pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}_])(?:${ordered.map(phrasePattern).join('|')})(?![\\p{L}\\p{N}_])`,
+      `(?<![\\p{L}\\p{N}_])(?:${ordered.map((keyword) => `(${phrasePattern(keyword)})`).join('|')})(?![\\p{L}\\p{N}_])`,
       'giu',
     )
   }
@@ -90,7 +95,7 @@ export class KeywordMatcher {
       const start = match.index
       const end = start + match[0].length
       if (excluded.some((range) => range.start < end && range.end > start)) continue
-      ranges.push({ start, end, key: keywordKey(match[0]) })
+      ranges.push({ start, end, key: this.keys[match.indexOf(match[0], 1) - 1]! })
     }
     return ranges
   }
