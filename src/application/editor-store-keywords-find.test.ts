@@ -77,6 +77,52 @@ it('searches only listed keyword rows and their expanded children without changi
 })
 
 // @requirement PRODUCT.md §20.16.4
+it('keeps the first Find result when navigation starts from the selected heading', async () => {
+  const store = await setup()
+  store.openKeyword('alex')
+  store.selectKeywordHeading()
+
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+
+  expect(ready(store).keywordView?.headingSelected).toBe(false)
+  expect(ready(store).location.selectedNodeId).toBe('vim')
+  expect(store.search.getResult()?.destination?.nodeId).toBe('vim')
+})
+
+// @requirement PRODUCT.md §20.2.31
+// @requirement PRODUCT.md §20.16.4
+it('closes the folds Find opened at the root level when a keyword view opens', async () => {
+  const store = await setup()
+  const visited: string[] = []
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('child')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  visited.push(ready(store).location.selectedNodeId)
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('Alex apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  visited.push(ready(store).location.selectedNodeId)
+  const expanded = (): string[] => [...ready(store).expansion.expandedIds].sort()
+
+  expect(visited).toEqual(['child', 'notes'])
+  expect(expanded()).toEqual(['tree', 'vim'])
+
+  store.openKeyword('alex')
+
+  // Escape would keep only the path to the selection being left, which is a root node.
+  expect(expanded()).toEqual([])
+
+  store.leave()
+
+  expect(expanded()).toEqual([])
+})
+
+// @requirement PRODUCT.md §20.16.4
 it('yields the listed rows in display order and skips ids that left the document', () => {
   const texts = [...searchScope(document, { kind: 'rows', nodeIds: ['notes', 'gone', 'vim'] })].filter(Boolean)
 

@@ -87,7 +87,10 @@ export class EditorSearch {
     const changedProjection =
       (this.scope.kind === 'agenda' && this.scope.projection !== projection) ||
       // A keyword view's rows change with its own folds and listed members, not only with the document.
-      (state.keywordView !== undefined && previous?.keywordView !== state.keywordView)
+      // Moving the selection between the heading and a row replaces the view object but not its rows.
+      (state.keywordView !== undefined &&
+        (previous?.keywordView?.members !== state.keywordView.members ||
+          previous.keywordView.expansion !== state.keywordView.expansion))
     const changedScope = key !== this.scopeKey
     const changedDocument = previous?.document !== state.document
     // In Tree, opened folds belong to the view Find changed. A star change that switches the view closes
@@ -325,8 +328,8 @@ export class EditorSearch {
   }
 
   /**
-   * Search folds end with their scope or view: a Tree location change, opening Agenda, a star change that
-   * switches the expansion view, or a change of Agenda week or focused day. They close as Escape closes
+   * Search folds end with their scope or view: a Tree location change, opening Agenda or a keyword view, a
+   * star change that switches the expansion view, or a change of Agenda week or focused day. They close as Escape closes
    * them, before the runtime activates the next view, so a view that copies its expansion never inherits
    * them. Closing Agenda discards its folds, and the Tree view kept none of search's.
    */
@@ -343,7 +346,11 @@ export class EditorSearch {
       return
     }
     if (next.expansion.viewOwnerId !== previous.expansion.viewOwnerId) return
-    const leaves = next.agenda !== undefined || next.location.currentParentId !== previous.location.currentParentId
+    // A keyword view opened at the root level keeps the root location, yet Tree's rows are left.
+    const leaves =
+      next.agenda !== undefined ||
+      next.location.currentParentId !== previous.location.currentParentId ||
+      (next.keywordView !== undefined && previous.keywordView === undefined)
     // Only a document change, such as a star, can change the view that governs an unchanged location.
     const switchesView =
       !leaves &&
