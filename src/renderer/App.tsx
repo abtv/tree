@@ -16,6 +16,7 @@ import { LocationBar } from './LocationBar'
 import { AgendaLocationBar } from './AgendaLocationBar'
 import { KeywordLocationBar } from './KeywordLocationBar'
 import { KeywordHeading } from './KeywordHeading'
+import { handleKeywordHeadingKey, toggleKeywordAtCaret } from './keyword-heading-keys'
 import { AgendaView } from './AgendaView'
 import { AgendaSearchText } from './AgendaSearchText'
 import { CompletionPopup } from './CompletionPopup'
@@ -677,86 +678,14 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = state.location.currentParentId === null && keywordView === undefined
 
-  /**
-   * Keys of the read-only keyword heading (`docs/PRODUCT.md` §20.16.4): creation, moving to the first
-   * row, and leaving the view. Leader sequences reach it through the window capture handler.
-   */
-  const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (event.nativeEvent.isComposing || event.altKey) return
-    const normal = vimEnabled && vimMode === 'normal'
-    const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey
-    const handled = (): void => {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    // `O` carries Shift, so only Cmd and Ctrl are excluded: `Ctrl+O` leaves the view below.
-    const unmodified = !event.metaKey && !event.ctrlKey
-    if (
-      (normal && unmodified && (event.key === 'o' || event.key === 'O')) ||
-      (!normal && plain && event.key === 'Enter')
-    ) {
-      handled()
-      if (persistenceLocked) return
-      if (store.createFromKeywordHeading() && vimEnabled) vimTextCommandState.setMode('insert')
-    } else if (
-      (plain && event.key === 'ArrowDown') ||
-      (normal && plain && event.key === 'j') ||
-      (normal && event.ctrlKey && !event.metaKey && event.key === 'n')
-    ) {
-      handled()
-      store.moveSelection('down', 0)
-    } else if (
-      (normal && event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'o') ||
-      (shortcuts.isPrimary(event) && event.key === ',')
-    ) {
-      handled()
-      store.leave()
-    } else if (
-      (normal && plain && event.key === 'u') ||
-      (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'z')
-    ) {
-      // Undo and Redo stay in the view from its heading too (§20.16.4).
-      handled()
-      store.undo()
-    } else if (
-      (normal && event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'r') ||
-      (shortcuts.isPrimary(event) && event.shiftKey && event.key.toLowerCase() === 'z')
-    ) {
-      handled()
-      store.redo()
-    } else if (normal && (event.key.length === 1 || event.key === 'Enter') && plain) {
-      // The heading is read-only: ordinary Normal keys neither edit nor reach the outline.
-      event.preventDefault()
-    }
-  }
-
-  /** `<Leader>tk`: the keyword heading, the character Visual range, or the word under the Normal caret. */
-  const toggleKeywordAtCaret = (): void => {
-    const current = store.getSnapshot()
-    if (current.status !== 'ready') return
-    if (current.keywordView?.headingSelected === true) {
-      store.toggleKeywordPhrase(current.keywordView.label)
-      return
-    }
-    const commandState = vimTextCommandState.commandState
-    const { visualNodeId, visualAnchor, visualFocus } = commandState
-    if (
-      vimTextCommandState.mode === 'visual' &&
-      visualNodeId !== undefined &&
-      visualAnchor !== undefined &&
-      visualFocus !== undefined
-    ) {
-      const input = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-      prepareVimCommand(vimTextCommandState, 'text-edit', input)
-      store.toggleKeyword(visualNodeId, Math.min(visualAnchor, visualFocus), Math.max(visualAnchor, visualFocus) + 1)
-      return
-    }
-    // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.
-    const input = document.activeElement
-    if (!(input instanceof HTMLElement) || input.closest('.node-input') === null) return
-    const cursor = getCaret(input)
-    store.toggleKeyword(current.focus.nodeId, cursor, cursor + 1)
-  }
+  const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void =>
+    handleKeywordHeadingKey(event, {
+      store,
+      shortcuts,
+      normal: vimEnabled && vimMode === 'normal',
+      vim: vimEnabled ? vimTextCommandState : undefined,
+      persistenceLocked,
+    })
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
     if (command === 'toggle-agenda') {
@@ -779,7 +708,7 @@ export function App({
     else if (command === 'show-keywords') openGlobalSearch.current?.('keywords')
     else if (command === 'quit') void window.treeApi.quit()
     else if (command === 'toggle-mark') store.toggleMarkNode()
-    else if (command === 'toggle-keyword') toggleKeywordAtCaret()
+    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState)
     else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()
     else if (command === 'show-vim-help') {
