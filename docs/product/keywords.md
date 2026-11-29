@@ -12,13 +12,13 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * In character Visual mode, `<Leader>tk` marks the selected text, extended at both ends to whole words, and returns to Normal mode.
 * On an existing occurrence, `<Leader>tk` removes that keyword instead, so every occurrence loses its bold weight.
 * In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection. A caret directly after a word or an occurrence acts on that word or occurrence.
-* A word is a run of Unicode letters, digits and underscores. Marking text without a letter or digit does nothing.
+* A word is a run of Unicode letters, digits and underscores. A hyphen (`-` or U+2010) between two such characters joins them into one word, so `Non-Vim` and `e-mail` are each one word; a hyphen next to a space or another hyphen does not. Marking text without a letter or digit does nothing.
 
 The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space. Keywords are case-insensitive: marking `Foo  Bar` and then `foo bar` keeps one keyword, spelled as it was first marked.
 
 #### 20.16.2 Recognition and Presentation
 
-* An occurrence is the whole phrase inside one node's text, ignoring case, with any run of whitespace where the phrase has a space. It must start and end on word boundaries, so `cat` does not match inside `category`.
+* An occurrence is the whole phrase inside one node's text, ignoring case, with any run of whitespace where the phrase has a space. It must start and end on word boundaries, so `cat` does not match inside `category`, and `Vim` does not match inside `Non-Vim` or `Vim-like`; it does match in `Vim -`, `(Vim)` and `Vim--x`.
 * Where keywords overlap, the longest wins: with `foo` and `foo bar`, the text `foo bar` is one occurrence of `foo bar`.
 * Hyperlink text is never an occurrence. A keyword preceded by `#`, `@` or `&` is recognized like any other occurrence, because those characters are not word characters.
 * Occurrences use bold weight and keep their other colors, such as dates (§20.11), in Tree, editable and read-only Agenda rows, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).

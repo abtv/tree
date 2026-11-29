@@ -74,6 +74,15 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
+  it('treats a hyphen between word characters as part of the word', () => {
+    const matcher = new KeywordMatcher(['Vim', 'e-mail'])
+    const text = 'Non-Vim Non‐Vim Vim-like Vim- -Vim Vim--x (Vim) e-mail'
+
+    expect(texts(text, matcher.find(text))).toEqual(['Vim', 'Vim', 'Vim', 'Vim', 'e-mail'])
+    expect(new KeywordMatcher(['mail']).find('e-mail x-ray mail')).toEqual([{ start: 13, end: 17, key: 'mail' }])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
   it('prefers the longest keyword at a position', () => {
     const matcher = new KeywordMatcher(['foo', 'foo bar'])
 
@@ -225,10 +234,22 @@ describe('choosing a phrase to mark', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it.each([
+    [5, 5, 'Non-Vim'],
+    [3, 3, 'Non-Vim'],
+    [4, 7, 'Non-Vim'],
+    [8, 8, 'mode'],
+  ])('extends %i–%i of "Non-Vim mode" across the joining hyphen to %j', (start, end, phrase) => {
+    expect(keywordPhraseAt('Non-Vim mode', start, end)).toBe(phrase)
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it('finds no word under a Normal caret on a space or between punctuation', () => {
     expect(keywordPhraseAt('hello wonderful', 5, 6)).toBeUndefined()
     expect(keywordPhraseAt('a -- b', 2, 3)).toBeUndefined()
+    expect(keywordPhraseAt('a - b', 2, 2)).toBeUndefined()
     expect(keywordPhraseAt('', 0, 0)).toBeUndefined()
+    expect(keywordPhraseAt('Vim- x', 0, 0)).toBe('Vim')
   })
 })
 
@@ -255,5 +276,14 @@ describe('completing keywords', () => {
     expect(suggestKeywords(keywords, 'xfo', 3)).toBeUndefined()
     expect(suggestKeywords(keywords, 'fo', 2, [{ start: 0, end: 2, url: 'https://example.com' }])).toBeUndefined()
     expect(suggestKeywords([], 'fo', 2)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.16.5
+  it('takes a hyphenated word as one word', () => {
+    const hyphenated = ['Vimrc', 'Non-Vim mode']
+
+    expect(suggestKeywords(hyphenated, 'Non-Vi', 6)).toEqual({ start: 0, end: 6, suggestions: ['Non-Vim mode'] })
+    expect(suggestKeywords(hyphenated, 'say Vi-x', 6)).toBeUndefined()
+    expect(suggestKeywords(hyphenated, 'say vi', 6)?.suggestions).toEqual(['Vimrc'])
   })
 })
