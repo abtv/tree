@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Document, TreeNode } from './document-types'
 import {
   KeywordMatcher,
@@ -152,6 +152,10 @@ describe('recognizing keywords', () => {
 })
 
 describe('recognizing keywords in a text prefix', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it.each([
     ['a longer phrase that crosses the limit', ['foo', 'foo bar'], `${'x'.repeat(154)} foo   bar`],
@@ -172,6 +176,46 @@ describe('recognizing keywords in a text prefix', () => {
 
     expect(texts(text, matcher.findInPrefix(text, 159))).toEqual(['Lau', 'Lau'])
     expect(matcher.findInPrefix(text, 159, [link])).toEqual([{ start: 156, end: 159, key: 'lau' }])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §22.1
+  it('reads each link once per node version and searches nothing again for the same node', () => {
+    const matcher = new KeywordMatcher(['Launch'])
+    const linkCount = 100_000
+    let linkReads = 0
+    const links = new Proxy(
+      [
+        { start: 0, end: 6, url: 'https://example.com' },
+        ...Array.from({ length: linkCount }, (_, index) => ({
+          start: 200 + index * 2,
+          end: 201 + index * 2,
+          url: 'https://example.com',
+        })),
+      ],
+      {
+        get(target, key, receiver) {
+          if (typeof key === 'string' && /^\d+$/.test(key)) linkReads++
+          return Reflect.get(target, key, receiver) as unknown
+        },
+      },
+    )
+    const linked: TreeNode = { id: 'a', text: 'Launch '.repeat(30), links, children: [] }
+
+    const first = matcher.nodePrefixKeywords(linked, 160)
+
+    expect(first).toHaveLength(22)
+    expect(first[0]).toEqual({ start: 7, end: 13, key: 'launch' })
+    // A per-occurrence link check reads every link for each of the 22 occurrences.
+    expect(linkReads).toBeLessThanOrEqual(linkCount + 10)
+
+    linkReads = 0
+    const exec = vi.spyOn(RegExp.prototype, 'exec')
+    const second = matcher.nodePrefixKeywords(linked, 160)
+
+    expect(second).toBe(first)
+    expect(exec).not.toHaveBeenCalled()
+    expect(linkReads).toBe(0)
   })
 })
 

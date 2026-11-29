@@ -78,7 +78,7 @@ export function pathKeywords(ancestors: readonly TreeNode[], matcher: KeywordMat
   const ranges: KeywordRange[] = []
   let offset = 0
   for (const ancestor of ancestors) {
-    const occurrences = matcher.findInPrefix(ancestor.text, LABEL_LENGTH, ancestor.links)
+    const occurrences = matcher.nodePrefixKeywords(ancestor, LABEL_LENGTH)
     if (occurrences.length > 0) {
       const offsets = labelOffsets(ancestor.text)
       for (const { start, end, key } of occurrences) {

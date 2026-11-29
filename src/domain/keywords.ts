@@ -76,6 +76,7 @@ export class KeywordMatcher {
   /** The identity of each alternative of `pattern`, in group order. */
   private readonly keys: readonly string[] = []
   private readonly cache = new WeakMap<TreeNode, readonly KeywordRange[]>()
+  private readonly prefixCache = new WeakMap<TreeNode, { limit: number; ranges: readonly KeywordRange[] }>()
   public readonly keywords: readonly string[]
 
   public constructor(keywords: readonly string[]) {
@@ -116,6 +117,8 @@ export class KeywordMatcher {
   public findInPrefix(text: string, limit: number, excluded: readonly DateTextRange[] = []): readonly KeywordRange[] {
     const sticky = this.sticky
     if (sticky === undefined) return []
+    // A range that starts at the limit or later cannot overlap an occurrence that ends within it.
+    const nearby = excluded.filter((range) => range.start < limit)
     const ranges: KeywordRange[] = []
     let start = 0
     // Tries each position in order, as a global search does, with the whole text in view: a phrase or
@@ -130,11 +133,24 @@ export class KeywordMatcher {
       const end = start + match[0].length
       // Every later occurrence starts after this one, which already ends past the limit.
       if (end > limit) break
-      if (!excluded.some((range) => range.start < end && range.end > start)) {
+      if (!nearby.some((range) => range.start < end && range.end > start)) {
         ranges.push({ start, end, key: this.keyOf(match) })
       }
       start = end
     }
+    return ranges
+  }
+
+  /**
+   * A node's occurrences outside hyperlinks that end within its first `limit` UTF-16 units, kept until
+   * the node changes, so a view that redraws the same short label does not search its text again.
+   */
+  public nodePrefixKeywords(node: TreeNode, limit: number): readonly KeywordRange[] {
+    if (this.pattern === undefined) return []
+    const cached = this.prefixCache.get(node)
+    if (cached?.limit === limit) return cached.ranges
+    const ranges = this.findInPrefix(node.text, limit, node.links)
+    this.prefixCache.set(node, { limit, ranges })
     return ranges
   }
 
