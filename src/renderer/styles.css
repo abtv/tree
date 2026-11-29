@@ -122,7 +122,7 @@
   --color-mode-replace-background: #a04b45;
   --color-mode-replace-foreground: var(--color-white);
   --color-gutter-mark: #b3ab9b;
-  /* A calm teal for marked nodes, distinct from the date, tag and link colors (docs/PRODUCT.md §2.7). */
+  /* A calm teal for marked nodes, distinct from the date and link colors (docs/PRODUCT.md §2.7). */
   --color-node-mark: #4a9b8f;
   --color-node-mark-focus: #1c7166;
   /* The ring of a marked node with children: the mark color softened toward the surface, as the

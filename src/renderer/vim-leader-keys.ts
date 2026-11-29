@@ -73,7 +73,7 @@ function handleVimLeaderKey(
   isTarget: (target: Element) => boolean,
 ): VimLeaderCommand | 'consumed' | undefined {
   const state = vim.commandState
-  // Character Visual starts Leader too, so `<Leader>k` can mark the selected phrase as a keyword.
+  // Character Visual starts Leader too, so `<Leader>tk` can mark the selected phrase as a keyword.
   if ((vim.mode !== 'normal' && vim.mode !== 'visual') || (event.key !== ' ' && !hasPendingVimLeader(state)))
     return undefined
   const target = event.target

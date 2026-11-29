@@ -1,7 +1,7 @@
 import { locateNode, type Document, type Location, type NodeId, type TreeNode } from '../domain/document'
-import { documentKeywords, singleKeywordMatcher } from '../domain/keywords'
+import { nodesWithKeyword } from '../domain/keywords'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded, type ExpansionState } from './expansion-state'
-import { label } from './node-result'
+import { pathText } from './node-result'
 import type { VisibleRow } from './visible-rows'
 
 /** A keyword opened as the current parent (`docs/PRODUCT.md` §20.16.4). Runtime only: nothing here is saved. */
@@ -35,16 +35,7 @@ export function openKeywordView(
 
 /** Listed nodes in document order: every current occurrence and every node listed before. */
 export function keywordViewNodes(document: Document, view: KeywordViewState): readonly TreeNode[] {
-  const keyword = documentKeywords(document).find((candidate) => candidate.toLowerCase() === view.key)
-  const matcher = keyword === undefined ? undefined : singleKeywordMatcher(keyword)
-  const found: TreeNode[] = []
-  const stack = [...document.roots].reverse()
-  while (stack.length > 0) {
-    const node = stack.pop()!
-    if (view.members.has(node.id) || (matcher?.nodeKeywords(node).length ?? 0) > 0) found.push(node)
-    for (let index = node.children.length - 1; index >= 0; index -= 1) stack.push(node.children[index]!)
-  }
-  return found
+  return nodesWithKeyword(document, view.key, view.members)
 }
 
 /**
@@ -71,7 +62,7 @@ export function keywordViewRows(document: Document, view: KeywordViewState): rea
     const start = rows.length
     visit(node, 0, null, index, nodes.length)
     if (realParent !== null && realParent !== previousParent)
-      rows[start] = { ...rows[start]!, pathLabel: ancestors.map(label).join(' › ') }
+      rows[start] = { ...rows[start]!, pathLabel: pathText(ancestors) }
     previousParent = realParent
   })
   return rows
@@ -92,7 +83,7 @@ export function createdRoots(previous: Document, next: Document): readonly NodeI
   return created
 }
 
-/** Whether `nodeId` shows as a row of the view, rather than only existing in the document. */
-export function isKeywordRow(rows: readonly VisibleRow[], nodeId: NodeId): boolean {
-  return rows.some((row) => row.node.id === nodeId)
+/** The nodes that show as rows of the view, rather than only existing in the document. */
+export function keywordRowIds(rows: readonly VisibleRow[]): ReadonlySet<NodeId> {
+  return new Set(rows.map((row) => row.node.id))
 }

@@ -1,6 +1,6 @@
 import { requireNode, type Document, type NodeId } from '../domain/document'
 import type { TextMatch } from '../domain/text-search'
-import { completionPresentation, label } from './node-result'
+import { completionPresentation, pathText } from './node-result'
 
 export interface AgendaPath {
   readonly text: string
@@ -12,7 +12,7 @@ export function agendaPath(document: Document, parentId: NodeId): AgendaPath {
   const parent = requireNode(document, parentId)
   const ancestors = [...parent.ancestors, parent.node]
   return {
-    text: ancestors.map(label).join(' › '),
+    text: pathText(ancestors),
     struckMatches: completionPresentation(parent.node, ancestors).pathStruckMatches ?? [],
   }
 }

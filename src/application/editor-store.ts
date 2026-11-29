@@ -126,11 +126,11 @@ import {
 } from './agenda-reconcile'
 import { EmojiHistory } from './emoji-history'
 import { runNodeSearch } from './node-search'
-import { label, pathKeywords, type NodeResult } from './node-result'
+import { pathKeywords, pathText, type NodeResult } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { ImageToTextQueue } from './image-to-text-queue'
 import {
-  documentKeywords,
+  findKeyword,
   keywordAt,
   keywordMatcherFor,
   type KeywordMatcher,
@@ -141,7 +141,7 @@ import {
 } from '../domain/keywords'
 import {
   createdRoots,
-  isKeywordRow,
+  keywordRowIds,
   keywordViewNodes,
   keywordViewRows,
   openKeywordView,
@@ -354,11 +354,7 @@ export class EditorStore {
     const occurrence =
       Math.abs(end - start) <= 1 ? keywordAt(this.keywordMatcher().nodeKeywords(node), Math.min(start, end)) : undefined
     const phrase = occurrence === undefined ? keywordPhraseAt(node.text, start, end) : occurrence.key
-    if (phrase === undefined) return false
-    this.finishPendingEdits()
-    this.endTextSession()
-    const current = this.runtime.ready()
-    return this.applyStructural(toggleKeyword(current.document, phrase), current.location, current.focus)
+    return phrase !== undefined && this.toggleKeywordPhrase(phrase)
   }
 
   /**
@@ -382,7 +378,7 @@ export class EditorStore {
     const located = locateNode(state.document, parentId)
     if (located === undefined) return []
     const ancestors = [...located.ancestors, located.node]
-    return ancestors.map(label).join(' › ') === path ? pathKeywords(ancestors, this.keywordMatcher()) : []
+    return pathText(ancestors) === path ? pathKeywords(ancestors, this.keywordMatcher()) : []
   }
 
   /** The keyword occurrence at `offset` in a node, if any. */
@@ -409,12 +405,12 @@ export class EditorStore {
    * node mentions opens with only its heading, which then holds the selection.
    */
   public openKeyword(key: string, cursor?: number): boolean {
-    if (!documentKeywords(this.runtime.ready().document).some((keyword) => keyword.toLowerCase() === key)) return false
+    const label = findKeyword(this.runtime.ready().document, key)
+    if (label === undefined) return false
     // A keyword view lists Tree nodes, so opening one from Agenda first returns to Tree.
     const fromAgenda = this.runtime.ready().agenda !== undefined
     this.closeAgenda()
     const state = this.runtime.ready()
-    const label = documentKeywords(state.document).find((keyword) => keyword.toLowerCase() === key)!
     const members = nodesWithKeyword(state.document, key)
     this.endTextSession()
     // The renderer supplies the live Tree caret, which the last focus intent does not follow while typing.
@@ -640,7 +636,7 @@ export class EditorStore {
             isExpanded,
             state.location.currentParentId,
           )
-        : this.keywordRows(state, keywordView)
+        : keywordViewRows(state.document, keywordView)
     this.visibleRowsCache = {
       document: state.document,
       parentId: state.location.currentParentId,
@@ -660,10 +656,6 @@ export class EditorStore {
       .map((row) => row.node)
   }
 
-  private keywordRows(state: ReadySnapshot, view: KeywordViewState): readonly VisibleRow[] {
-    return keywordViewRows(state.document, view)
-  }
-
   /**
    * Keeps a structural result inside the open keyword view: a node the command created stays listed,
    * and a selection that no longer shows as a row moves to the nearest surviving row in the previous
@@ -680,16 +672,16 @@ export class EditorStore {
       ...keywordViewNodes(previous.document, view).map(({ id }) => id),
     ])
     if (listCreated) {
-      const shown = keywordViewRows(next.document, view)
-      const created = createdRoots(previous.document, next.document).filter((id) => !isKeywordRow(shown, id))
+      const shown = keywordRowIds(keywordViewRows(next.document, view))
+      const created = createdRoots(previous.document, next.document).filter((id) => !shown.has(id))
       if (created.length > 0) members = new Set([...members, ...created])
     }
     const settled = { ...view, members }
-    const rows = keywordViewRows(next.document, settled)
+    const rows = keywordRowIds(keywordViewRows(next.document, settled))
     // When the selected row itself left the document, Tree's choice of a real neighbor does not follow the
     // view's order; the next listed row, then the previous one, is chosen below (§20.16.4).
     const selectionRemoved = locateNode(next.document, previous.location.selectedNodeId) === undefined
-    if (!selectionRemoved && isKeywordRow(rows, selectedNodeId))
+    if (!selectionRemoved && rows.has(selectedNodeId))
       return { ...next, keywordView: { ...settled, headingSelected: false } }
 
     // The previous row first: a change elsewhere, such as an undo in an unlisted node, keeps it selected.
@@ -700,7 +692,7 @@ export class EditorStore {
       ...before.slice(index + 1),
       ...before.slice(0, Math.max(0, index)).reverse(),
     ]
-    const replacement = candidates.find((row) => isKeywordRow(rows, row.node.id))?.node
+    const replacement = candidates.find((row) => rows.has(row.node.id))?.node
     if (replacement === undefined) return { ...next, keywordView: { ...settled, headingSelected: true } }
     return {
       ...next,

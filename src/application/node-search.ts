@@ -1,15 +1,16 @@
 import type { Document, TreeNode } from '../domain/document'
-import { mergeSearchMatches, prepareNodeSearch, type NodeSearchTerm } from '../domain/node-search-query'
+import { mergeSearchMatches, prepareNodeSearch } from '../domain/node-search-query'
 import {
   completionPath,
   label,
   nodePresentation,
+  pathText,
   resultText,
   type NodeResult,
   type SearchImageExcerpt,
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-executor'
-import { searchText, type SearchWork, type TextMatch } from '../domain/text-search'
+import { searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
 
 interface ImageEvidence {
   readonly node: TreeNode
@@ -43,7 +44,7 @@ function characterBoundary(text: string, offset: number): number {
 function* imageExcerpt(
   image: ImageEvidence,
   node: TreeNode,
-  terms: readonly NodeSearchTerm[],
+  terms: readonly SearchPattern[],
 ): Generator<undefined, SearchImageExcerpt> {
   const { text, range } = image
   if (image.excerpt === undefined) {
@@ -57,7 +58,7 @@ function* imageExcerpt(
     for (const term of terms) {
       yield undefined
       const found: TextMatch[] = []
-      for (const match of searchText(excerpt, term.pattern)) {
+      for (const match of searchText(excerpt, term)) {
         yield undefined
         if (match !== undefined) {
           found.push({ start: match.start + leading.length, end: match.end + leading.length })
@@ -78,7 +79,7 @@ function* imageExcerpt(
 
 function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation {
   return {
-    path: ancestors.length === 0 ? null : ancestors.map(label).join(' › '),
+    path: ancestors.length === 0 ? null : pathText(ancestors),
     ...completionPath(ancestors),
   }
 }
@@ -125,10 +126,10 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     for (let index = 0; index < terms.length; index++) {
       yield undefined
       const term = terms[index]!
-      const visible = (yield* firstMatch(searchText(node.text, term.pattern))) !== undefined
+      const visible = (yield* firstMatch(searchText(node.text, term))) !== undefined
       if (!visible) {
         if (!recognizedText) continue
-        const range = yield* firstMatch(searchText(recognizedText, term.pattern))
+        const range = yield* firstMatch(searchText(recognizedText, term))
         if (range === undefined) continue
         const evidence = { node, text: recognizedText, range }
         const inherited = imageMatches.get(index)

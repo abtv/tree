@@ -1,5 +1,5 @@
 import type { Document, TreeNode } from '../domain/document'
-import { completionPresentation, label, resultText, type NodeResult } from './node-result'
+import { completionPresentation, pathText, resultText, type NodeResult } from './node-result'
 
 const containsFlag = new WeakMap<TreeNode, boolean>()
 const results = new WeakMap<Document, readonly NodeResult[]>()
@@ -30,7 +30,7 @@ export function markedAndStarredNodes(document: Document): readonly NodeResult[]
         ;(node.marked ? (node.starred ? both : marked) : starred).push({
           id: node.id,
           text: resultText(node),
-          path: ancestors.length === 0 ? null : ancestors.map(label).join(' › '),
+          path: ancestors.length === 0 ? null : pathText(ancestors),
           ...completionPresentation(node, ancestors),
         })
       }

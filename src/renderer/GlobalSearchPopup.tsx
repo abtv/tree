@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
+import { sortedKeywords } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -19,8 +20,6 @@ import {
   effectiveQuery,
   GlobalSearchSession,
   hasGroupHeading,
-  keywordOfResult,
-  keywordResultId,
   startsSearchGroup,
   type SearchScope,
 } from './global-search-session'
@@ -213,14 +212,11 @@ export function GlobalSearchPopup({
         initial: () => store.initialSearchResults(),
         search: (query, publish) => store.searchNodes(query, publish),
         keywords: () =>
-          store
-            .keywordMatcher()
-            .keywords.toSorted((first, second) => first.localeCompare(second, undefined, { sensitivity: 'base' }))
-            .map((keyword) => ({
-              id: keywordResultId(keyword.toLowerCase()),
-              text: keyword,
-              path: null,
-            })),
+          sortedKeywords(store.keywordMatcher().keywords).map((keyword) => ({
+            id: keyword.toLowerCase(),
+            text: keyword,
+            path: null,
+          })),
       }),
     [store],
   )
@@ -289,14 +285,15 @@ export function GlobalSearchPopup({
   if (resultWindow.pinnedIndex !== undefined) renderedIndices.push(resultWindow.pinnedIndex)
 
   const visit = (index?: number, part = selectedPart): void => {
+    // Taking the result closes the session, which resets its scope.
+    const keyword = session.getSnapshot().scope === 'keywords'
     const id = session.takeResult(index, part)
     if (id === undefined) return
     restore.current()
     beforeVisit()
-    const keyword = keywordOfResult(id)
-    if (keyword === undefined) store.openSearchResult(id)
-    // The keyword view returns to the editor caret captured when the list opened.
-    else store.openKeyword(keyword, openingCaret.current)
+    // A keyword row's id is the keyword's identity; its view returns to the editor caret captured at opening.
+    if (keyword) store.openKeyword(id, openingCaret.current)
+    else store.openSearchResult(id)
   }
 
   useEffect(

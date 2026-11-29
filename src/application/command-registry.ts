@@ -1,6 +1,6 @@
 import { dataMenuCommands } from './menu-commands'
 
-export const appearanceCommands = [
+const appearanceCommands = [
   ['auto', 'system', 'Follow the system appearance'],
   ['light', 'light', 'Use the light appearance'],
   ['dark', 'dark', 'Use the dark appearance'],

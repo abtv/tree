@@ -60,7 +60,7 @@ it('prepares repeated terms once while preserving independent smart case', () =>
   let step = work.next()
   while (!step.done) step = work.next()
 
-  expect(step.value.map(({ pattern }) => [pattern.characters.join(''), pattern.sensitive])).toEqual([
+  expect(step.value.map((pattern) => [pattern.characters.join(''), pattern.sensitive])).toEqual([
     ['alpha', false],
     ['Alpha', true],
   ])

@@ -1,5 +1,5 @@
 import type { DateTextRange } from './date-recognition'
-import type { Document, LinkRange, TreeNode } from './document-types'
+import type { Document, LinkRange, NodeId, TreeNode } from './document-types'
 
 /** A recognized keyword occurrence. `key` is the case-insensitive identity of the keyword. */
 export interface KeywordRange extends DateTextRange {
@@ -40,6 +40,16 @@ export function normalizeKeywordList(phrases: readonly string[]): readonly strin
 
 export function documentKeywords(document: Document): readonly string[] {
   return document.keywords ?? []
+}
+
+/** Keywords in alphabetical order ignoring case, as the keyword list shows them (§20.16.3). */
+export function sortedKeywords(keywords: readonly string[]): readonly string[] {
+  return keywords.toSorted((first, second) => first.localeCompare(second, undefined, { sensitivity: 'base' }))
+}
+
+/** The stored spelling of the document's keyword with this identity. */
+export function findKeyword(document: Document, key: string): string | undefined {
+  return documentKeywords(document).find((keyword) => keyword.toLowerCase() === key)
 }
 
 /** Adds the phrase, or removes it when the document already has a keyword with the same identity. */
@@ -196,21 +206,23 @@ let lastSingleMatcher: KeywordMatcher | undefined
  * The recognizer of one keyword, kept while the same keyword is asked for again, so a view rebuilt on
  * every keystroke rescans only the edited node rather than all node text.
  */
-export function singleKeywordMatcher(keyword: string): KeywordMatcher {
+function singleKeywordMatcher(keyword: string): KeywordMatcher {
   if (lastSingleMatcher?.keywords[0] !== keyword) lastSingleMatcher = new KeywordMatcher([keyword])
   return lastSingleMatcher
 }
 
-/** Nodes whose text contains the keyword in full, in document order. */
-export function nodesWithKeyword(document: Document, key: string): readonly TreeNode[] {
-  const keyword = documentKeywords(document).find((candidate) => candidate.toLowerCase() === key)
-  if (keyword === undefined) return []
-  const matcher = singleKeywordMatcher(keyword)
+/**
+ * Nodes whose text contains the keyword in full, and nodes that `listed` names, in document order. A
+ * listed node stays in the result after its occurrence or the keyword itself is removed.
+ */
+export function nodesWithKeyword(document: Document, key: string, listed?: ReadonlySet<NodeId>): readonly TreeNode[] {
+  const keyword = findKeyword(document, key)
+  const matcher = keyword === undefined ? undefined : singleKeywordMatcher(keyword)
   const found: TreeNode[] = []
   const stack = [...document.roots].reverse()
   while (stack.length > 0) {
     const node = stack.pop()!
-    if (matcher.nodeKeywords(node).length > 0) found.push(node)
+    if (listed?.has(node.id) === true || (matcher?.nodeKeywords(node).length ?? 0) > 0) found.push(node)
     for (let index = node.children.length - 1; index >= 0; index -= 1) stack.push(node.children[index]!)
   }
   return found

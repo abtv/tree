@@ -5,7 +5,7 @@ interface SearchSource {
   /** The list shown for empty input: marked, then starred nodes. */
   initial(): readonly NodeResult[]
   search(query: string, publish: (results: readonly NodeResult[]) => void): () => void
-  /** Every document keyword as a list row whose id is `keywordResultId` of its identity. */
+  /** Every document keyword as a list row whose id is the keyword's identity. */
   keywords?(): readonly NodeResult[]
 }
 
@@ -14,17 +14,6 @@ interface SearchSource {
  * `keywords` lists the document's keywords instead of nodes.
  */
 export type SearchScope = 'all' | 'marked' | 'starred' | 'keywords'
-
-const KEYWORD_RESULT_PREFIX = 'keyword:'
-
-export function keywordResultId(key: string): string {
-  return `${KEYWORD_RESULT_PREFIX}${key}`
-}
-
-/** The keyword identity a list row opens, or undefined for a node row. */
-export function keywordOfResult(id: string): string | undefined {
-  return id.startsWith(KEYWORD_RESULT_PREFIX) ? id.slice(KEYWORD_RESULT_PREFIX.length) : undefined
-}
 
 function inScope(scope: SearchScope, items: readonly NodeResult[]): readonly NodeResult[] {
   if (scope === 'all' || scope === 'keywords') return items

@@ -1,19 +1,14 @@
 import { prepareSearch, searchText, type SearchPattern, type TextMatch } from './text-search'
 
-export interface NodeSearchTerm {
-  readonly pattern: SearchPattern
-}
-
 /** Prepare each term independently so an uppercase term does not change its neighbours. */
-export function* prepareNodeSearch(query: string): Generator<undefined, readonly NodeSearchTerm[]> {
-  const terms: NodeSearchTerm[] = []
+export function* prepareNodeSearch(query: string): Generator<undefined, readonly SearchPattern[]> {
+  const terms: SearchPattern[] = []
   const seen = new Set<string>()
   let token = ''
   function* append(): Generator<undefined> {
     if (!token || seen.has(token)) return
     seen.add(token)
-    const pattern = yield* prepareSearch(token, { nativeShortText: true })
-    terms.push({ pattern })
+    terms.push(yield* prepareSearch(token, { nativeShortText: true }))
   }
 
   for (const character of query) {
@@ -52,7 +47,7 @@ export function* nodeSearchHighlights(text: string, query: string): Generator<un
   let ranges: readonly TextMatch[] = []
   for (const term of terms) {
     const matches: TextMatch[] = []
-    for (const match of searchText(text, term.pattern)) {
+    for (const match of searchText(text, term)) {
       if (match !== undefined) matches.push(match)
       yield undefined
     }

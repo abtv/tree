@@ -25,10 +25,16 @@ export interface NodeResult {
 }
 
 const LABEL_LENGTH = 160
+const PATH_SEPARATOR = ' › '
 
 export function label(node: TreeNode): string {
   const text = node.text.slice(0, LABEL_LENGTH).replace(/\s+/g, ' ').trim()
   return text || (node.attachment === undefined ? 'Empty node' : 'Image')
+}
+
+/** The path text of these ancestors: their compact labels in order, as Search, Agenda and a keyword view show it. */
+export function pathText(ancestors: readonly TreeNode[]): string {
+  return ancestors.map(label).join(PATH_SEPARATOR)
 }
 
 /** The position in the compact label of each offset in the node text that the label shows. */
@@ -61,7 +67,7 @@ export function completionPath(ancestors: readonly TreeNode[]): Pick<NodeResult,
   for (const ancestor of ancestors) {
     const length = label(ancestor).length
     if (ancestor.struckThrough) pathStruckMatches.push({ start: offset, end: offset + length })
-    offset += length + 3
+    offset += length + PATH_SEPARATOR.length
   }
   return {
     ...(ancestors.length > 0 ? { parentId: ancestors[ancestors.length - 1]!.id } : {}),
@@ -85,7 +91,7 @@ export function pathKeywords(ancestors: readonly TreeNode[], matcher: KeywordMat
         ranges.push({ start: offset + offsets[start]!, end: offset + offsets[end]!, key })
       }
     }
-    offset += label(ancestor).length + 3
+    offset += label(ancestor).length + PATH_SEPARATOR.length
   }
   return ranges
 }
