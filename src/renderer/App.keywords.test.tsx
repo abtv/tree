@@ -117,6 +117,29 @@ it('opens a keyword with Normal Enter on an occurrence and with Cmd+click', asyn
   expect(ready(f).keywordView?.label).toBe('Carol')
 })
 
+// @requirement PRODUCT.md §20.16.2
+it('opens a keyword with Cmd+click on an occurrence in the current-parent heading', async () => {
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: {
+      roots: [{ id: 'project', text: 'Carol project', children: [{ id: 'task', text: 'task', children: [] }] }],
+      keywords: ['Carol'],
+    },
+    location: { currentParentId: 'project', selectedNodeId: 'task' },
+  })
+  await f.focus(screen.getByRole('textbox', { name: 'Current parent' }), 2)
+  const occurrence = screen.getByRole('textbox', { name: 'Current parent' }).querySelector('.keyword-text')
+
+  expect(occurrence).toHaveTextContent('Carol')
+
+  act(() => {
+    fireEvent.click(occurrence!, { metaKey: true })
+  })
+  await settleApp()
+
+  expect(ready(f).keywordView?.label).toBe('Carol')
+})
+
 // @requirement PRODUCT.md §20.16.4
 it('selects the heading above the first row and creates a mentioning node from it with o', async () => {
   const { f, input } = await markCarol()

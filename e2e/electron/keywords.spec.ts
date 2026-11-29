@@ -32,7 +32,7 @@ test.describe('Vim editing only: keywords', () => {
   // @requirement PRODUCT.md §20.2.32
   test('marks, lists and opens keywords, creates in the view and keeps keywords after a restart', async ({
     userDataDir,
-  }) => {
+  }, testInfo) => {
     seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
     const first = await launchTree(userDataDir, { initialMode: 'normal' })
     const { window } = first
@@ -61,6 +61,12 @@ test.describe('Vim editing only: keywords', () => {
     const list = window.getByRole('dialog', { name: 'Keywords' })
     await expect(list.getByRole('option')).toHaveText(['Alex', 'Top Bob'])
     await expect(list).toHaveScreenshot('keywords-list.png')
+
+    // The filter ignores case, and so does the highlight of its matches.
+    await list.getByRole('searchbox', { name: 'Search query' }).fill('aL')
+    await expect(list.getByRole('option')).toHaveText(['Alex'])
+    await expect(list.locator('.node-search-match')).toHaveText(['Al'])
+    await list.screenshot({ path: testInfo.outputPath('keywords-list-filtered.png') })
     await window.keyboard.press('Enter')
 
     const location = window.locator('.location-bar')
@@ -340,7 +346,7 @@ test.describe('Keywords in standard editing', () => {
   })
 })
 
-describeForEachEditingMode('Keyword links', () => {
+describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
   // @requirement PRODUCT.md §20.16.2
   // @requirement PRODUCT.md §20.16.4
   test('opens a keyword with Cmd+click and returns to the clicked node with Cmd+,', async ({ userDataDir }) => {
@@ -361,5 +367,33 @@ describeForEachEditingMode('Keyword links', () => {
     await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
     await expect(meet).toBeFocused()
     await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  test('opens a keyword with Cmd+click on an occurrence in the current-parent heading', async ({
+    userDataDir,
+  }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [{ id: 'plans', text: 'Alex plans', children: [{ id: 'task', text: 'first task', children: [] }] }],
+        keywords: ['Alex'],
+      },
+      location: { currentParentId: 'plans', selectedNodeId: 'task' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const heading = window.getByRole('textbox', { name: 'Current parent' })
+    const occurrence = heading.locator('.keyword-text')
+
+    await expect(occurrence).toHaveText(['Alex'])
+    // The heading is bold already, so an occurrence in it keeps the heading's weight.
+    expect(await occurrence.evaluate((span) => getComputedStyle(span).fontWeight)).toBe(
+      await heading.evaluate((element) => getComputedStyle(element).fontWeight),
+    )
+    await window.screenshot({ path: testInfo.outputPath(screenshotName('keywords-parent-heading.png')) })
+
+    await occurrence.click({ modifiers: ['Meta'] })
+
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+    await expect(window.locator('.node-list .node-row')).toHaveCount(1)
   })
 })

@@ -979,7 +979,7 @@ export function App({
                     node={currentParent}
                     label="Current parent"
                     parent
-                    decorations={treeDecorations(currentParent, treeToday)}
+                    decorations={treeDecorations(currentParent, treeToday, keywordMatcher)}
                     searchQuery={searchQuery}
                     currentMatch={
                       searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
