@@ -1039,6 +1039,45 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
+    // @requirement PRODUCT.md §20.2.11
+    test('undoes a change command and its typed text in one step', { tag: '@linux' }, async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text: 'one two three', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await editor.focus()
+
+      for (const [keys, typed, changed] of [
+        [['c', 'c'], 'new', 'new'],
+        [['c', 'w'], 'ONE', 'ONE two three'],
+        [['s'], 'X', 'Xne two three'],
+        [['v', 'l', 'c'], 'X', 'Xe two three'],
+      ] as const) {
+        await setCursor(editor, 0)
+        for (const key of keys) await window.keyboard.press(key)
+        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+        await window.keyboard.type(typed)
+        await window.keyboard.press('Escape')
+
+        await expect(editor).toHaveValue(changed)
+
+        // One `u` restores the text before the command, as in Vim; `Ctrl+r` applies both again.
+        await window.keyboard.press('u')
+
+        await expect(editor).toHaveValue('one two three')
+
+        await window.keyboard.press('Control+r')
+
+        await expect(editor).toHaveValue(changed)
+
+        await window.keyboard.press('u')
+
+        await expect(editor).toHaveValue('one two three')
+      }
+    })
+
     test('uses WORD, ge, and repeated character-find motions', { tag: '@linux' }, async ({ userDataDir }) => {
       const { window } = await launchTree(userDataDir)
       const editor = node(window, 1)

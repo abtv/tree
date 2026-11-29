@@ -900,7 +900,8 @@ export function handleVimKey(
     if (selection.start !== selection.end) {
       vim.register.current = { kind: 'text', value: node.text.slice(selection.start, selection.end) }
       const nextText = node.text.slice(0, selection.start) + node.text.slice(selection.end)
-      store.replaceTextRange(node.id, selection.start, selection.end, '')
+      // The Insert that follows shares this change's undo step, as in Vim.
+      store.replaceTextRange(node.id, selection.start, selection.end, '', true)
       vim.beginInsert(node.id, nextText, selection.start, {
         kind: 'change',
         motion: 'x',
@@ -1148,7 +1149,11 @@ function applyTextChange(
   if (result.nextText !== node.text) {
     // A case change rewrites around hyperlinks as one edit list; every other change is one range.
     if (result.edits === undefined) {
-      const applied = store.replaceTextRange(node.id, result.start, result.end, result.inserted)
+      // A change that enters Insert shares its undo step with the text typed there, as in Vim.
+      const applied =
+        !replay && (change.kind === 'change' || change.kind === 'substitute')
+          ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)
+          : store.replaceTextRange(node.id, result.start, result.end, result.inserted)
       if (change.kind === 'number' && applied === false) return undefined
     } else store.replaceTextRanges(node.id, result.edits)
     vim.imageTextCursor.current = undefined

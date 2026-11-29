@@ -1164,8 +1164,13 @@ export class EditorStore {
     this.textSession.endIfStandalone()
   }
 
-  /** Returns false when the persistence lock rejected the edit, so callers can leave the register alone. */
-  public replaceTextRange(nodeId: NodeId, start: number, end: number, text: string): boolean {
+  /**
+   * Replaces a text range as one undoable change of its own. With `startsTyping`, the replacement
+   * instead opens the node's typing session, so the text typed next joins its undo step: a Vim change
+   * command and the Insert it starts undo together, as in Vim.
+   * Returns false when the persistence lock rejected the edit, so callers can leave the register alone.
+   */
+  public replaceTextRange(nodeId: NodeId, start: number, end: number, text: string, startsTyping = false): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const node = requireNode(state.document, nodeId).node
@@ -1175,7 +1180,10 @@ export class EditorStore {
     // markNextEditStandalone also ends the session. Both calls express the boundary;
     // removing only this end call does not change the resulting history.
     this.endTextSession()
-    this.textSession.markNextEditStandalone()
+    // A replacement that changes nothing records no edit, so it must not leave a standalone boundary
+    // pending for the next edit of any node.
+    if (replacement.text === node.text) return true
+    if (!startsTyping) this.textSession.markNextEditStandalone()
     this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
     return true
   }

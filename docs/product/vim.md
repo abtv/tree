@@ -133,6 +133,7 @@ Normal mode also supports:
 * `gu` takes the `u` key after the `g` prefix as its continuation instead of discarding the prefix.
 * A case operator followed by `j` or `k` changes nothing.
 * `cc` and `S` to clear the caret's line of the node's text (the whole text of a single-line node) and enter Insert mode without deleting its subtree or metadata; a count also clears the following lines.
+* As in Vim, a change command (`c` with a motion or text object, `cc`, `C`, `s`, `S`, and character Visual `c` and `s`) and the text typed in the Insert session it starts are one Undo step while that step is still open (§10): `cw`, typed text, `Escape`, then `u` restores the text before `cw`. A change command with no typed text after it is one Undo step of its own.
 * `~` to toggle the case of the current character and advance, with a count toggling additional characters without crossing the node boundary; it advances onto an attached image when the changed text ends immediately before the image.
 
 #### 20.2.12 Node Commands

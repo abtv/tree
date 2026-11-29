@@ -5912,6 +5912,58 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'ab' }] } })
   })
 
+  // @requirement PRODUCT.md §20.2.11
+  it('opens the typing session with a replacement that starts typing and ends the session before it', async () => {
+    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
+
+    await store.initialize()
+    store.editText('root', 'one two')
+
+    expect(store.replaceTextRange('root', 0, 3, '', true)).toBe(true)
+
+    store.editText('root', 'new two')
+    store.undo()
+
+    // One step removes the replacement and the typing after it, not the typing before it.
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'one two' }] } })
+
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: '' }] } })
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('does not carry the boundary of a replacement that changed nothing into the next typing', async () => {
+    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
+
+    await store.initialize()
+    store.editText('root', 'one two')
+    store.endTextSession()
+
+    // A put of identical text changes nothing and must leave no pending boundary behind.
+    expect(store.replaceTextRange('root', 0, 3, 'one')).toBe(true)
+
+    store.replaceTextRange('root', 0, 3, '', true)
+    store.editText('root', 'new two')
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'one two' }] } })
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('keeps a replacement that starts no typing as one undo step of its own', async () => {
+    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
+
+    await store.initialize()
+    store.editText('root', 'one two')
+    store.endTextSession()
+    store.replaceTextRange('root', 0, 3, '')
+    store.editText('root', 'new two')
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: ' two' }] } })
+  })
+
   // @requirement PRODUCT.md §10
   it('keeps an unchanged disjoint replacement inside the ongoing typing session', async () => {
     const store = new EditorStore(createServices(), ids('root'), new FakeClock())

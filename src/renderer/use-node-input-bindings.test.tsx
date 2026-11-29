@@ -1311,10 +1311,7 @@ describe('useNodeInputBindings', () => {
 
     f.type('X two')
     f.press('Escape')
-    f.press('u')
-
-    expect(f.node().text).toBe(' two')
-
+    // The change and the text typed in its Insert are one undo step, as in Vim.
     f.press('u')
 
     expect(f.node().text).toBe('one two')
@@ -2983,6 +2980,56 @@ describe('useNodeInputBindings', () => {
     act(() => f.store.undo())
 
     expect(f.node('a').text).toBe('ab')
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it.each([
+    ['cc', ['c', 'c'], 0, 'new'],
+    ['cw', ['c', 'w'], 0, 'new two'],
+    ['s', ['s'], 0, 'Xne two'],
+    ['C', ['C'], 4, 'one new'],
+    ['Visual c', ['v', 'l', 'c'], 0, 'Xe two'],
+  ] as const)('undoes %s and the text typed after it in one step', async (_name, keys, caret, typed) => {
+    const f = await fixture({ document: { roots: [node('a', 'one two')] } })
+    f.input().setSelectionRange(caret, caret)
+
+    for (const key of keys) f.press(key)
+
+    expect(f.result.current.vimMode).toBe('insert')
+
+    f.type(typed)
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe(typed)
+
+    act(() => f.store.undo())
+
+    expect(f.node('a').text).toBe('one two')
+
+    act(() => f.store.redo())
+
+    expect(f.node('a').text).toBe(typed)
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('keeps a change command without typed text as one undo step of its own', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'one two')] } })
+    f.input().setSelectionRange(0, 0)
+    f.press('x')
+
+    f.press('c')
+    f.press('w')
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe(' two')
+
+    act(() => f.store.undo())
+
+    expect(f.node('a').text).toBe('ne two')
+
+    act(() => f.store.undo())
+
+    expect(f.node('a').text).toBe('one two')
   })
 
   // @requirement PRODUCT.md §20.2.19
