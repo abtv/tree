@@ -73,6 +73,33 @@ it('finds the nodes a command created without walking the path of each unchanged
 
 // @requirement PRODUCT.md §20.16.4
 // @requirement PRODUCT.md §22.1
+it('uses the first keyword traversal for both initial focus and initial rows', async () => {
+  const roots = countedRoots(5_000, () => undefined)
+  const document: Document = { roots, keywords: ['Alex'] }
+  const store = new EditorStore(
+    createServices({ version: 7, document, location: firstLocation(document), view: { expandedIds: [] } }, () => ({
+      kind: 'text',
+      text: '',
+    })),
+    freshIds(),
+  )
+  await store.initialize()
+  const visits = vi.spyOn(KeywordMatcher.prototype, 'nodeKeywords')
+
+  try {
+    store.openKeyword('alex')
+    const rows = store.getVisibleRows()
+
+    expect(rows.map(({ node }) => node.id)).toEqual(Array.from({ length: 50 }, (_, index) => String(index * 100)))
+    expect(store.getSnapshot()).toMatchObject({ focus: { nodeId: rows[0]!.node.id, cursor: 0 } })
+    expect(visits).toHaveBeenCalledTimes(roots.length)
+  } finally {
+    visits.mockRestore()
+  }
+})
+
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §22.1
 it('walks the document once for a keystroke in an open keyword view', async () => {
   const roots: TreeNode[] = Array.from({ length: 5_000 }, (_, index) => ({
     id: `n${index}`,

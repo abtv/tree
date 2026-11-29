@@ -25,12 +25,13 @@ export interface KeywordViewState {
 }
 
 export function openKeywordView(
+  document: Document,
   key: string,
   keywordLabel: string,
   origin: KeywordViewState['origin'],
   members: readonly TreeNode[],
 ): KeywordViewState {
-  return {
+  const view: KeywordViewState = {
     key,
     label: keywordLabel,
     origin,
@@ -38,6 +39,9 @@ export function openKeywordView(
     expansion: COLLAPSED_EXPANSION_STATE,
     headingSelected: members.length === 0,
   }
+  // The opening traversal already found every match in document order.
+  listedNodes.set(view, { document, nodes: members })
+  return view
 }
 
 // The listed nodes of the last document each view was derived for. Keeping the rows of a document change

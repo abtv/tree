@@ -434,7 +434,7 @@ export class EditorStore {
     // From Agenda that caret belongs to an Agenda row; the restored focus holds Agenda's saved Tree caret.
     const originCursor = fromAgenda ? state.focus.cursor : (cursor ?? state.focus.cursor)
     const origin = state.keywordView?.origin ?? { location: state.location, cursor: originCursor }
-    const view = openKeywordView(key, label, origin, members)
+    const view = openKeywordView(state.document, key, label, origin, members)
     // The heading is not a node: the location keeps a valid node while the heading holds the selection.
     const selectedNodeId = members[0]?.id ?? state.location.selectedNodeId
     this.runtime.replaceReady(
