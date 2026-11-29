@@ -114,7 +114,8 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
       store.editText(node.id, vocabulary[step.b % vocabulary.length]!)
       break
     case 'delete':
-      store.deleteSelected()
+      // Deletion comes from a node editor, which the keyword heading is not.
+      if (state.keywordView?.headingSelected !== true) store.deleteSelected()
       break
     case 'sibling':
       if (onRow) store.createSibling(step.b % 2 === 0 ? 'after' : 'before')
@@ -247,6 +248,10 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
         for (const step of actions) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') throw new Error('The store left the ready state.')
+          // The rows a view displays, with their subtrees, which a deletion of a row takes along.
+          const shown = new Set<string>()
+          if (before.keywordView !== undefined && before.agenda === undefined)
+            for (const row of store.getVisibleRows()) for (const id of allIds({ roots: [row.node] })) shown.add(id)
 
           await apply(store, step, clipboard)
 
@@ -269,17 +274,33 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
           const history = step.kind === 'undo' || step.kind === 'redo'
           const reopened = step.kind === 'openAlex' || step.kind === 'openBob'
           if (before.keywordView !== undefined && after.keywordView !== undefined && !history && !reopened) {
-            // No command inside a view moves an existing node to another real parent.
+            // No command inside a view moves an existing node to another real parent or reorders siblings.
             for (const node of allNodes(before.document)) {
               const now = locateNode(after.document, node.id)
               if (now !== undefined)
                 expect(now.parent?.id ?? null).toBe(locateNode(before.document, node.id)!.parent?.id ?? null)
+            }
+            const surviving = (siblings: readonly TreeNode[]): string[] =>
+              siblings.map(({ id }) => id).filter((id) => locateNode(after.document, id) !== undefined)
+            const existed = (siblings: readonly TreeNode[]): string[] =>
+              siblings.map(({ id }) => id).filter((id) => locateNode(before.document, id) !== undefined)
+            for (const parent of [{ id: null, children: before.document.roots }, ...allNodes(before.document)]) {
+              const now =
+                parent.id === null ? after.document.roots : locateNode(after.document, parent.id)?.node.children
+              if (now !== undefined) expect(existed(now)).toEqual(surviving(parent.children))
             }
             // A listed node stays listed until the view closes, unless the command deleted it.
             for (const member of before.keywordView.members) {
               if (locateNode(after.document, member) !== undefined)
                 expect(after.keywordView.members.has(member)).toBe(true)
             }
+            // A row command never deletes or merges into a node the view does not show. The generated
+            // `edit` and `toggleKeywordAt` steps reach any node, which the renderer cannot.
+            if (step.kind !== 'edit' && step.kind !== 'toggleKeywordAt')
+              for (const node of allNodes(before.document)) {
+                if (shown.has(node.id)) continue
+                expect(locateNode(after.document, node.id)?.node.text).toBe(node.text)
+              }
           }
           // Leaving the view closes it and returns to the origin while that is still a valid location.
           if (step.kind === 'leave' && before.keywordView !== undefined) {
