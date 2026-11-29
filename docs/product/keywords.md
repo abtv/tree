@@ -54,7 +54,7 @@ Selection and creation:
 * On a row, `o` and `O` in Vim and `Enter` in standard editing create a sibling in the row's real parent, as in Tree. It appears in the same path group and stays listed. On an empty last child of a row they also create a sibling: unlike Tree (§5.1, §20.2.10), they never move that child one level left, because the view does not display the real parent it would join.
 * Cancelling Find opened from the selected heading keeps the heading selected.
 * On the heading, `o` and `O` in Vim and `Enter` in standard editing create a new last root node whose text is the keyword followed by a space, with the caret after the space and Vim in Insert mode. A node created there mentions the keyword, so it stays among its rows.
-* `<Leader>tk` on the heading removes the keyword; the view stays open.
+* `<Leader>tk` and the `toggle-keyword` command (§20.2.30) on the selected heading remove the keyword, in either editing mode; the view stays open.
 * Deletion works as in Tree for the selected row. A deleted row's selection moves to the next listed row, then the previous one, then the heading.
 * Commands that would act on real siblings the view does not show do nothing, as in Agenda (§23.10, §23.14): `Tab`, `Shift+Tab`, Vim `>` and `<`, `gJ`, a joining `Backspace` at the start of a row, dragging, whole-node Visual `V` and `gv`, and Vim `dj`, `dk`, `yj`, `yk`, `cj`, `ck` and their dot repeats. A counted `dd` deletes only the selected row.
 * While the heading is selected, commands that target the selected node, such as mark, star and `<Leader>e`, do nothing, and a pending Cut or Paste does not apply (§13).

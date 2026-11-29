@@ -197,8 +197,13 @@ export function useCommandPanel(options: {
               // Closing the panel has already restored the editor and its selection.
               const active = document.activeElement
               const snapshot = store.getSnapshot()
-              if (!(active instanceof HTMLElement) || !active.matches('.node-input') || snapshot.status !== 'ready')
+              if (snapshot.status !== 'ready') return
+              // On the selected keyword heading the command removes that keyword (§20.16.4).
+              if (snapshot.keywordView?.headingSelected === true) {
+                store.toggleKeywordPhrase(snapshot.keywordView.label)
                 return
+              }
+              if (!(active instanceof HTMLElement) || !active.matches('.node-input')) return
               const { start, end } = getSelectionRange(active)
               store.toggleKeyword(snapshot.focus.nodeId, start, end)
             },

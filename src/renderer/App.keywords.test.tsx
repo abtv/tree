@@ -299,6 +299,26 @@ it('marks nothing with Leader t k on an Agenda row without an editor', async () 
   expect(ready(f).document.keywords).toBeUndefined()
 })
 
+// @requirement PRODUCT.md §20.16.1
+// @requirement PRODUCT.md §20.16.4
+it('removes the keyword with the toggle-keyword command on the selected heading in standard editing', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: { ...document_, keywords: ['Bob', 'Carol'] } })
+  act(() => {
+    f.store.openKeyword('bob')
+  })
+  await settleApp()
+  const heading = screen.getByRole('heading', { name: 'Bob' })
+  expect(heading).toHaveFocus()
+
+  await f.press(heading, 'p', { metaKey: true, shiftKey: true })
+  const command = screen.getByRole('combobox', { name: 'Command' })
+  fireEvent.change(command, { target: { value: 'toggle-keyword' } })
+  await f.press(command, 'Enter')
+
+  expect(ready(f).document.keywords).toEqual(['Carol'])
+  expect(ready(f).keywordView?.headingSelected).toBe(true)
+})
+
 // @requirement PRODUCT.md §20.16.4
 it('creates from the heading with Enter in standard editing', async () => {
   const f = await createAppHarness({ vimEnabled: false, document: { ...document_, keywords: ['Bob'] } })
