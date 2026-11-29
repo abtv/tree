@@ -76,7 +76,7 @@ function seededDocument(texts: readonly string[]): Document {
   }
 }
 
-async function apply(store: EditorStore, step: Step, clipboard: { text: string }, index: number): Promise<void> {
+async function apply(store: EditorStore, step: Step, clipboard: { text: string }): Promise<void> {
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
   const nodes = allNodes(state.document)
@@ -138,7 +138,8 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
         store.pasteNodeForest(
           selected,
           step.b % 2 === 0 ? 'after' : 'before',
-          { nodes: [cloneNode(node, freshIds(`put${index}-`))], sourceIds: [] },
+          // The put gives every copy fresh identities.
+          { nodes: [cloneNode(node)], sourceIds: [] },
           1 + (step.b % 2),
         )
       break
@@ -243,11 +244,11 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
         )
         await store.initialize()
 
-        for (const [index, step] of actions.entries()) {
+        for (const step of actions) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') throw new Error('The store left the ready state.')
 
-          await apply(store, step, clipboard, index)
+          await apply(store, step, clipboard)
 
           const after = store.getSnapshot()
           if (after.status !== 'ready') throw new Error('The store left the ready state.')
