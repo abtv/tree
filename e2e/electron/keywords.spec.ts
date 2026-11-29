@@ -399,6 +399,17 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
     await expect(window.locator('.node-list .node-row')).toHaveCount(3)
 
+    // `Keyword` names the view and does nothing when clicked, so it does not look like a link.
+    const kind = window.locator('.location-bar').getByText('Keyword', { exact: true })
+    const color = await kind.evaluate((element) => getComputedStyle(element).color)
+    const plainCursor = await window
+      .locator('.location-bar .location-current')
+      .evaluate((element) => getComputedStyle(element).cursor)
+    await kind.hover()
+    await expect(kind).toHaveCSS('cursor', plainCursor)
+    expect(plainCursor).not.toBe('pointer')
+    await expect(kind).toHaveCSS('color', color)
+
     await window.keyboard.press('Meta+,')
 
     await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)

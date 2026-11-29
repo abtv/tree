@@ -395,7 +395,8 @@ textarea {
   white-space: nowrap;
 }
 
-.location-current {
+.location-current,
+.keyword-location-kind {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

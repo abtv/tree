@@ -3,7 +3,8 @@ export function KeywordLocationBar({ label }: { label: string }): React.JSX.Elem
   return (
     <header className="location-bar keyword-location-bar" aria-label="Current location">
       <span className="location-segment">
-        <span className="location-link keyword-location-kind">Keyword</span>
+        {/* The kind names the view; it is not a control, so it has no link styling (§20.16.4). */}
+        <span className="keyword-location-kind">Keyword</span>
       </span>
       <span className="location-segment" style={{ flexShrink: label.length + 1 }}>
         <span className="location-separator">›</span>

@@ -39,7 +39,7 @@ In Vim Normal mode, `Enter` on an occurrence opens that keyword (§20.16.4); `En
 
 Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as `Cmd+P` does (§23.1).
 
-* The location bar reads `Keyword › <keyword>`, without the root glyph.
+* The location bar reads `Keyword › <keyword>`, without the root glyph. Neither part is a control: neither shows a pointer or a hover color, and a click on either does nothing.
 * The heading is the keyword in its stored spelling, bold and read-only, in the current-parent heading position (§6.1). The first row is selected; with no rows, the heading is.
 * Rows are the real, editable nodes with an occurrence of the keyword (§20.16.2), in document order. Text that a longer keyword wins is not an occurrence: with `foo` and `foo bar`, a node whose only match is `foo bar` is not listed under `foo`. Consecutive rows with the same parent share one passive ancestor-path heading in small secondary text, like Agenda (§23); root nodes have none. Path headings cannot be selected or edited.
 * A listed row stays listed until the view closes, even after an edit removes the keyword from it or the keyword is removed.
