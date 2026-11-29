@@ -209,6 +209,43 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect(heading).toBeVisible()
   })
 
+  // @requirement PRODUCT.md §20.2.31
+  // @requirement PRODUCT.md §20.16.4
+  test('closes the branches Find opened when a keyword view opens at the root level', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'first', text: 'First group', children: [{ id: 'one', text: 'needle one', children: [] }] },
+          { id: 'second', text: 'Second group', children: [{ id: 'two', text: 'needle two', children: [] }] },
+          { id: 'call', text: 'Call Alex', children: [] },
+        ],
+        keywords: ['Alex'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'call' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"]`)
+
+    // Find opens both branches on its way to the second match.
+    await window.keyboard.press('/')
+    await window.keyboard.type('needle')
+    await window.keyboard.press('Enter')
+    await expect(row('one').locator('.node-input')).toBeFocused()
+    await window.keyboard.press('n')
+    await expect(row('two').locator('.node-input')).toBeFocused()
+    await expect(row('one')).toHaveCount(1)
+
+    for (const key of ['Space', 'k']) await window.keyboard.press(key)
+    await window.keyboard.press('Enter')
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+    await window.keyboard.press('Control+o')
+
+    // As Escape would, leaving Tree's rows keeps only the path to the selection being left.
+    await expect(window.locator('.location-bar')).not.toContainText('Keyword')
+    await expect(row('two').locator('.node-input')).toBeFocused()
+    await expect(row('one')).toHaveCount(0)
+  })
+
   // @requirement PRODUCT.md §20.16.4
   test('keeps the heading selected after Find opened from it is cancelled', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
