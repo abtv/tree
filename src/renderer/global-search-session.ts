@@ -83,13 +83,17 @@ export class GlobalSearchSession {
     return scope === 'keywords' ? (this.source.keywords?.() ?? []) : inScope(scope, this.source.initial())
   }
 
-  /** The keyword list filters locally by a case-insensitive substring of each word of the query. */
+  /**
+   * The keyword list filters locally by a case-insensitive substring of each word of the query. The
+   * completed query is lowercase, so smart-case highlighting ignores case as the filter does.
+   */
   private filterKeywords(query: string): void {
-    const terms = query.toLowerCase().split(/\s+/u).filter(Boolean)
+    const completedQuery = query.toLowerCase()
+    const terms = completedQuery.split(/\s+/u).filter(Boolean)
     const items = (this.source.keywords?.() ?? []).filter((item) =>
       terms.every((term) => item.text.toLowerCase().includes(term)),
     )
-    this.set({ ...closed, scope: 'keywords', query, completedQuery: query, items })
+    this.set({ ...closed, scope: 'keywords', query, completedQuery, items })
   }
 
   public close(): boolean {

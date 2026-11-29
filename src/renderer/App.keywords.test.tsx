@@ -313,6 +313,8 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
   await settleApp()
 
   expect(options()).toEqual(['top Bob'])
+  // The filter ignores case, so the highlight of its matches does too.
+  expect([...list.querySelectorAll('.node-search-match')].map((match) => match.textContent)).toEqual(['t', 'Bob'])
 
   await f.press(within(list).getByRole('searchbox'), 'Escape')
   act(() => {
