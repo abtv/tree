@@ -1,11 +1,11 @@
-import type { MouseEventHandler } from 'react'
+import type { MouseEvent, MouseEventHandler } from 'react'
 import type { TreeNode } from '../domain/document'
 import type { CaretMark } from './agenda-row-caret'
 import { agendaDecorations } from './date-decorations'
 import type { KeywordMatcher } from '../domain/keywords'
 import { richTextHtml } from './editor-dom'
 import { useSearchDecorations } from './search-decorations'
-import { preventReadOnlyLinkFocus } from './node-input-pointer-handlers'
+import { preventReadOnlyTextFocus } from './node-input-pointer-handlers'
 
 export function AgendaSearchText({
   node,
@@ -16,6 +16,7 @@ export function AgendaSearchText({
   currentMatch,
   context,
   onClick,
+  isPrimary,
   keywords,
 }: {
   node: TreeNode
@@ -26,6 +27,8 @@ export function AgendaSearchText({
   currentMatch?: { start: number; end: number } | undefined
   context: boolean
   onClick: MouseEventHandler<HTMLElement>
+  /** Whether a press holds the primary modifier, which makes a keyword occurrence open its keyword. */
+  isPrimary: (event: MouseEvent<HTMLElement>) => boolean
   keywords?: KeywordMatcher | undefined
 }): React.JSX.Element {
   const matches = useSearchDecorations(node.text, query)
@@ -41,7 +44,7 @@ export function AgendaSearchText({
     <span
       className={`agenda-text${node.struckThrough ? ' agenda-text-struck' : ''}`}
       onClick={context ? undefined : onClick}
-      onMouseDown={context ? undefined : preventReadOnlyLinkFocus}
+      onMouseDown={context ? undefined : (event) => preventReadOnlyTextFocus(event, isPrimary(event))}
       dangerouslySetInnerHTML={{ __html: richTextHtml(context ? { ...node, links: [] } : node, decorations, marks) }}
     />
   )

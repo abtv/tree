@@ -468,6 +468,47 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
     await expect(window.locator('.node-list .node-row')).toHaveCount(1)
   })
+
+  // @requirement PRODUCT.md §20.16.2
+  test('opens the clicked keyword from the right edge of its occurrence', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'entry', text: 'ask Alex today', children: [] }], keywords: ['Alex'] },
+      location: { currentParentId: null, selectedNodeId: 'entry' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const occurrence = window.locator('.node-input .keyword-text')
+    const box = (await occurrence.boundingBox())!
+
+    // The right half of the last letter places the native caret after the occurrence, outside its range.
+    await occurrence.click({ modifiers: ['Meta'], position: { x: box.width * 0.95, y: box.height / 2 } })
+
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  // @requirement PRODUCT.md §20.16.4
+  test('opens the clicked keyword from a read-only Agenda row with a hand pointer', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [{ id: 'entry', text: 'Team asks Alex 2000-01-01', marked: true, children: [] }],
+        keywords: ['Alex', 'Team'],
+      },
+      location: { currentParentId: null, selectedNodeId: 'entry' },
+    })
+    const { window } = await launchTree(userDataDir)
+    await window.keyboard.press('Meta+p')
+    const row = window.locator('.agenda-row[data-node-id="entry"]').first()
+    await expect(row.locator('.node-input')).toHaveCount(0)
+    const occurrences = row.locator('.agenda-text .keyword-text')
+    await expect(occurrences).toHaveText(['Team', 'Alex'])
+    await window.keyboard.down('Meta')
+    await expect(occurrences.last()).toHaveCSS('cursor', 'pointer')
+
+    await occurrences.last().click({ modifiers: ['Meta'] })
+    await window.keyboard.up('Meta')
+
+    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
+  })
 })
 
 const caretOffset = (editor: Locator): Promise<number> =>

@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { getCaret, setCaret } from './editor-dom'
-import { createPointerHandlers, preventReadOnlyLinkFocus } from './node-input-pointer-handlers'
+import { createPointerHandlers, preventReadOnlyTextFocus } from './node-input-pointer-handlers'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { beginStructuralOpen, createVimCommandState } from './vim-command-state'
 import { pointerCaretTransition, type VimCaretState } from './vim-caret-transition'
@@ -30,23 +30,42 @@ it('defers readonly link focus until click without intercepting ordinary text', 
   input.innerHTML = '<a href="https://example.com"><span>link</span></a> text'
   const preventDefault = vi.fn()
 
-  preventReadOnlyLinkFocus({ currentTarget: input, target: input.querySelector('a span'), preventDefault } as never)
+  preventReadOnlyTextFocus(
+    { currentTarget: input, target: input.querySelector('a span'), preventDefault } as never,
+    false,
+  )
 
   expect(preventDefault).toHaveBeenCalledOnce()
 
   preventDefault.mockClear()
 
-  preventReadOnlyLinkFocus({ currentTarget: input, target: input, preventDefault } as never)
+  preventReadOnlyTextFocus({ currentTarget: input, target: input, preventDefault } as never, true)
 
   expect(preventDefault).not.toHaveBeenCalled()
 
-  preventReadOnlyLinkFocus({ currentTarget: input, target: input.lastChild, preventDefault } as never)
+  preventReadOnlyTextFocus({ currentTarget: input, target: input.lastChild, preventDefault } as never, true)
   const outside = document.createElement('a')
   outside.href = 'https://example.com'
 
-  preventReadOnlyLinkFocus({ currentTarget: input, target: outside, preventDefault } as never)
+  preventReadOnlyTextFocus({ currentTarget: input, target: outside, preventDefault } as never, false)
 
   expect(preventDefault).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §20.16.2
+it('defers readonly focus for a keyword occurrence only while the primary modifier is held', () => {
+  const input = document.createElement('span')
+  input.innerHTML = 'ask <span class="keyword-text">Alex</span> today'
+  const target = input.querySelector('.keyword-text')
+  const preventDefault = vi.fn()
+
+  preventReadOnlyTextFocus({ currentTarget: input, target, preventDefault } as never, false)
+
+  expect(preventDefault).not.toHaveBeenCalled()
+
+  preventReadOnlyTextFocus({ currentTarget: input, target, preventDefault } as never, true)
+
+  expect(preventDefault).toHaveBeenCalledOnce()
 })
 
 it('selects the focused Agenda occurrence without issuing Tree selection, and keeps same-occurrence focus stable', async () => {

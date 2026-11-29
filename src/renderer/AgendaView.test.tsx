@@ -488,6 +488,7 @@ it('renders attachments on inactive direct matches and excludes contextual ances
           context={context}
           query=""
           onClick={() => undefined}
+          isPrimary={() => false}
         />
       )}
       renderAttachment={(node, editable) => <span data-attachment={node.id} data-editable={editable} />}

@@ -578,9 +578,10 @@ export function App({
             : undefined
         }
         onClick={nodeInputBindings(node).onClick}
+        isPrimary={shortcuts.isPrimary}
       />
     ),
-    [agendaToday, keywordMatcher, nodeInputBindings, searchQuery, searchResult],
+    [agendaToday, keywordMatcher, nodeInputBindings, searchQuery, searchResult, shortcuts],
   )
 
   const commandList = commandPanel.open ? (

@@ -4,7 +4,14 @@ import {
   takeReplaceClick,
   type VimEditSessionState,
 } from './vim-edit-session'
-import { getCaret, getSelectionRange, isCollapsedSelection, readEditableContent, setNormalCaret } from './editor-dom'
+import {
+  getCaret,
+  getSelectionRange,
+  isCollapsedSelection,
+  readEditableContent,
+  setNormalCaret,
+  textOffsetOf,
+} from './editor-dom'
 import { executeEditorContextMenuCommand } from './editor-input-handlers'
 import {
   finishVimBlur,
@@ -25,9 +32,15 @@ import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { isAgendaVerticalArrival } from './agenda-caret-state'
 
 /** Keep a readonly occurrence mounted until its link click has been dispatched. */
-export function preventReadOnlyLinkFocus(event: MouseEvent<HTMLElement>): void {
-  const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-  if (link !== null && event.currentTarget.contains(link)) event.preventDefault()
+/**
+ * Keeps a press on read-only text from focusing its row when the click belongs to the text: on a link, or on
+ * a keyword occurrence with the primary modifier held. Focusing would activate an Agenda row and replace the
+ * pressed text with an editor before the click arrives.
+ */
+export function preventReadOnlyTextFocus(event: MouseEvent<HTMLElement>, primary: boolean): void {
+  const target = event.target instanceof Element ? event.target : null
+  const owner = target?.closest('a[href]') ?? (primary ? target?.closest('.keyword-text') : null) ?? null
+  if (owner !== null && event.currentTarget.contains(owner)) event.preventDefault()
 }
 
 interface PointerHandlerDeps {
@@ -149,10 +162,12 @@ export function createPointerHandlers(
       const link = target instanceof Element ? target.closest('a[href]') : null
       const keyword = target instanceof Element ? target.closest('.keyword-text') : null
       if (link === null && keyword !== null && shortcuts.isPrimary(event)) {
-        const caret = getCaret(event.currentTarget)
-        const key = store.keywordOccurrence(node.id, caret)
+        // The clicked occurrence names the keyword: at its right edge, or in read-only text, the native
+        // caret can lie outside it. The caret only records where the view returns to.
+        const key = store.keywordOccurrence(node.id, textOffsetOf(event.currentTarget, keyword))
         if (key !== undefined) {
           event.preventDefault()
+          const caret = getCaret(event.currentTarget)
           event.currentTarget.blur()
           store.openKeyword(key, caret)
         }
