@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: T2
+Next task: B1
 
 ## Objective
 
@@ -62,8 +62,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | ID | Outcome | Depends | Acceptance evidence | Tier | Status |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Policy and the `check:e2e-reasons` allowance check | — | `npm run check` passes; the allowance equals the untagged counts | Low | Done (`6c9c4b5d`) |
-| T2 | Baseline timing | T1 | Two sequential `npm run test:e2e:timing` runs copied to `.scratch/e2e-reduction/baseline-N.json`; results under Findings | Minimal | In progress |
-| B1 | Browser test tier, its ADR and one pilot | T1 | Tier runs inside `npm run check` and CI; the pilot fails under a temporary fault; full `npm run test:e2e` passes; `npm run audit` recorded; reviewer finds no blocking issue | High | Planned |
+| T2 | Baseline timing | T1 | Two sequential `npm run test:e2e:timing` runs copied to `.scratch/e2e-reduction/baseline-N.json`; results under Findings | Minimal | Done |
+| B1 | Browser test tier, its ADR and one pilot | T1 | Tier runs inside `npm run check` and CI; the pilot fails under a temporary fault; full `npm run test:e2e` passes; `npm run audit` recorded; reviewer finds no blocking issue | High | In progress |
 | C1 | Vim text editing batch | B1 | Batch procedure | Low | Planned |
 | C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Planned |
 | C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Planned |
@@ -116,7 +116,15 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - Audit (2026-11-30): about 1150–1250 runtime cases from 853 declarations; removable estimate 25–35% after confirmation. 189 of 337 `fix` commits had added Electron E2E.
 - Launch phases were about 74% of summed time in the 2026-11-06 sample (`docs/DEVELOPMENT_REFERENCE.md` §4). Shared-application reuse means removals in `navigation`, `tab-structure`, `vim-text-editing` and `vim-navigation-and-visual` save less than one launch each.
 - Unit suite at T1: 8219 tests in 387 files passed in `npm run check`.
-- Baseline (T2): pending. Final (F2): pending.
+- Baseline (T2), local macOS host, hidden windows, six workers, runtime inputs of `6c9c4b5d`, `npm run test:e2e:timing`:
+
+  | Run | Cases | Outcome | Wall | Summed | Launches | Launch phases | Teardown |
+  | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+  | 1 | 1228 | 1227 passed, 1 failed | 291.0 s | 1532.9 s | 1177 | 877.1 s | 104.7 s |
+  | 2 | 1228 | 1228 passed | 296.8 s | 1570.0 s | 1177 | 918.3 s | 105.5 s |
+
+  Launch phases plus teardown are about 64% of summed time. Run 2 by editing mode: single-mode cases 798.3 s, Vim runs of dual-mode cases 392.9 s, Standard runs 378.9 s. Run 1's failure was `about-window.spec.ts:132` (dark): the note read `A s ynthetic note` after an outside click closed About. It passed 10 of 10 isolated repeats and in run 2, so it is an unexplained intermittent failure outside this initiative; investigate it if it recurs.
+- Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 
 ## Owner Involvement
