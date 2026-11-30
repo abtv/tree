@@ -1,0 +1,132 @@
+# E2E Test Reduction and Browser Test Tier
+
+Status: Active
+Next task: T2
+
+## Objective
+
+Make local and CI checks faster by moving Electron E2E coverage to the lowest level that detects each failure, while keeping distinct native boundary, rendering, native-input and important failure coverage, and stop E2E growth from returning. Requested by the Product Owner on 2026-11-30 after an audit of the suite and its history.
+
+Sources: `AGENTS.md` §§8–10 and 13; `docs/AGENT_WORKFLOW.md` §9 ("Selecting the test level", "Defect-first workflow", "Boundary testing") and §11; `docs/DEVELOPMENT.md` §8 ("Choosing test coverage" with "E2E admission", "Vim end-to-end coverage", "Editing-mode end-to-end coverage"), §9 ("Risk-Based Validation") and §11; `docs/VIM_CONFORMANCE.md`; `docs/DEVELOPMENT_REFERENCE.md` §3 and §4; ADR 0006, ADR 0021; `e2e/electron/AGENTS.md`.
+
+## Scope limits
+
+- No product behavior, production source, persistence or IPC change. A task that would need one stops and records a finding.
+- Applies to `e2e/electron/` only. Browser (`e2e/web/`), smoke and perf suites are out of scope.
+- Do not change screenshot tolerances, timeouts, retries, isolation, ADR 0021 eligibility or coverage thresholds.
+- Keep `AGENT_RULES_MAX_BYTES`; new agent-rule text replaces or shortens existing text.
+- Browser-tier tests assert DOM state, focus, caret, selection and geometry. Committed screenshot baselines stay in Electron.
+- Audit estimates below are candidates, not quotas.
+
+## Authorization
+
+- Scope: the whole initiative, explicitly authorized by the Product Owner on 2026-11-30 (item 1 policy, item 2 cleanup, item 3 browser tier). Coding tool: Claude Code.
+- Owner decision on 2026-11-30: the browser tier uses Vitest Browser Mode with the Playwright provider (`@vitest/browser-playwright`, exactly pinned to the installed `vitest`; add `playwright` only if the provider requires it as a peer).
+- Reserved for the Product Owner: any other new dependency or runner (for example `vitest-browser-react`); raising the agent-rule byte budget; any production source change; edits to `.claude/settings.json`.
+- Never remove a case that is the last coverage of a native boundary, rendered state, native input path, important failure path or owner-reported defect regression.
+
+## Priorities and delegated decisions
+
+Priorities: (1) lose no distinct coverage; (2) fewer Electron launches and less summed launch time; (3) simpler retained tests.
+
+The agent decides, using these principles:
+
+- **Move, remove or merge.** Use the lowest level that detects the failure: unit or property, real-store App, hook or jsdom, browser tier, then Electron. Keep one representative per distinct dispatch path, editor, rendered state and failure path. When a lower harness cannot set up the production precondition, merge the variants into one launch instead (example: the App harness lost Agenda Replace mode, `docs/DEVELOPMENT_REFERENCE.md` §4).
+- **Editing modes.** One mode by default; both only for the mode differences listed in `docs/DEVELOPMENT.md` §8.
+- **Fault proof.** For each rule family whose lower-level coverage is new or was matched only by title, add one temporary production fault, show that the retained test fails, restore the code, and record it in `.scratch/e2e-reduction/<task>.md`. Use `npm run test:mutation` only for a small module.
+- **Browser harness layout.** Tests are `src/**/*.browser.test.tsx`; shared helpers stay in `src/renderer/test/`; separate `config/testing/vitest.browser.config.mts`; excluded from the unit config and Stryker; Chrome channel on macOS and Chromium on Linux, as in `config/testing/playwright.web.config.ts`; trusted input through `userEvent` from `vitest/browser`.
+- **Shared fixtures.** Avoid changing `e2e/electron/fixtures.ts`; a batch that changes it becomes High Risk.
+
+## Budget
+
+- Execution: 15 working tasks (T1, T2, B1, C1–C10, F1, F2). Final owner acceptance applies.
+- Recovery: 30 fix cycles in total, at most 4 per task; after the fourth, record a blocker.
+- Closure allowance: 1 repair task and 3 fix cycles after a rejected acceptance. Waiting for acceptance uses neither budget.
+
+## Batch procedure (C1–C10)
+
+1. List the runtime cases with `npm run test:e2e -- --list <specs>` before changing anything.
+2. Classify each case as keep, merge, move or remove. Map every removed case to its retained tests by name in the scratch evidence.
+3. Add missing lower-level coverage first: App, hook or jsdom with a real store, or the browser tier for layout, caret or trusted input.
+4. Remove cases that lower levels cover; merge data or command variants into one launch; remove mode doubling where no mode difference is asserted; delete `screenshot({ path })` captures that nothing compares and every `.scratch/` path; replace setup typing with `seedDocument`.
+5. Give every retained case in the touched specs a reason tag and lower its count in `config/testing/e2e-reason-baseline.json`.
+6. Delete orphaned snapshots; update `config/testing/electron-platforms.ts` when a spec is deleted; keep `@requirement` markers (boundary sections need one under `e2e/`).
+7. Update `docs/VIM_CONFORMANCE.md` and the `docs/DEVELOPMENT.md` §8 text that names retained cases or counts.
+8. Validate (Low Risk): `npm run check`; `npm run test:e2e -- <touched specs>`; the new focused tests; `--list` case counts before and after.
+9. An independent reviewer checks the mapping against the diff. Commit with the plan update.
+
+## Tasks
+
+Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit's removable estimate.
+
+| ID | Outcome | Depends | Acceptance evidence | Tier | Status |
+| --- | --- | --- | --- | --- | --- |
+| T1 | Policy and the `check:e2e-reasons` allowance check | — | `npm run check` passes; the allowance equals the untagged counts | Low | Done (`6c9c4b5d`) |
+| T2 | Baseline timing | T1 | Two sequential `npm run test:e2e:timing` runs copied to `.scratch/e2e-reduction/baseline-N.json`; results under Findings | Minimal | In progress |
+| B1 | Browser test tier, its ADR and one pilot | T1 | Tier runs inside `npm run check` and CI; the pilot fails under a temporary fault; full `npm run test:e2e` passes; `npm run audit` recorded; reviewer finds no blocking issue | High | Planned |
+| C1 | Vim text editing batch | B1 | Batch procedure | Low | Planned |
+| C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Planned |
+| C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Planned |
+| C4 | Structure B batch | B1 | Batch procedure | Low | Planned |
+| C5 | Drag batch | B1 | Batch procedure | Low | Planned |
+| C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Planned |
+| C7 | Completion batch | B1 | Batch procedure | Low | Planned |
+| C8 | Search and panel batch | B1 | Batch procedure | Low | Planned |
+| C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Planned |
+| C10 | Rendering batch | B1 | Batch procedure | Low | Planned |
+| F1 | Strict admission | C1–C10 | Remaining specs tagged or reduced; allowance file and code removed; `npm run check` passes | Low | Planned |
+| F2 | Final comparison | F1 | Two timing runs compared with T2; result in `docs/DEVELOPMENT_REFERENCE.md` §4; plan set to `Awaiting owner acceptance` | Minimal plus runs | Planned |
+
+### T2: baseline timing
+
+Run `npm run test:e2e:timing` twice in sequence with no other runner active. After each run, copy `test-results/e2e-timing.json` to `.scratch/e2e-reduction/baseline-N.json`. Record HEAD, host, workers, case outcomes and retries, wall and summed time, launches and summed launch phases. A window-focus failure can occur while the owner is away; record it and rerun that spec separately.
+
+### B1: browser test tier
+
+1. Check the provider version on the npm registry; it must match `vitest` exactly.
+2. Run `npm install --save-dev --save-exact` with the provider (owner prompt approval).
+3. Add `"test:browser": "vitest run -c config/testing/vitest.browser.config.mts"` and put it in `check` after `test:coverage`; add it to `.codex/rules/tests.rules`.
+4. After the owner adds the sandbox exclusion, add `test:browser` to the host-check list in `scripts/check-agent-permissions.mts`.
+5. In CI, install Chromium and run `npm run test:browser` in the `check` job; adjust its timeout if needed; update `scripts/web-release/workflows.test.mts`.
+6. Add one pilot: move an existing E2E case whose assertion needs real layout or trusted input; remove the E2E case only when no Electron-specific path is lost.
+7. Documentation: a new ADR for the browser tier and its index entry; `docs/DEVELOPMENT.md` §8 level table and admission text (`@input` and `@render` then mean Electron-only risks), §9 check list; `docs/DEVELOPMENT_REFERENCE.md` §1 and §3; `src/renderer/AGENTS.md`. `docs/AGENT_WORKFLOW.md` must not grow.
+
+Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.browser.config.mts`, `config/testing/vitest.config.mts`, the Stryker configuration, tsconfig and ESLint files as needed, `src/renderer/test/*`, the pilot `src/renderer/*.browser.test.tsx`, `.codex/rules/tests.rules`, `scripts/check-agent-permissions.mts`, `.github/workflows/test-and-build-app.yml`, `scripts/web-release/workflows.test.mts`, the new ADR under `docs/decisions/`, `docs/decisions/README.md`.
+
+### C1–C10: batch scope
+
+- **C1** (162 cases, about 90): `vim-text-editing`, `vim-image-caret`, `vim-leader`, `vim-search`, `vim-clipboard`, `vim-toggle`, `vim-help`. Candidates: `vim-text-editing.spec.ts:551,568`; 1937–2238 (keep 1937); image-caret light/dark baselines at 1088, 1119, 1540, 763, 1046, 311; `VIM_CONFORMANCE.md` rows that cite only E2E. Update the adoption text in `docs/DEVELOPMENT.md` §8.
+- **C2** (116 cases, about 55–60): `vim-navigation-and-visual`, `vim-counters`, `vim-line-scroll`, `empty-vim-caret`. Candidates: 4146, 3152, 3208, 706, 826, 884, 939, 3926, 3985, 4091; unasserted screenshots at 593, 939, 3349, 4037. Update the adopted-case counts in `docs/DEVELOPMENT.md` §8.
+- **C3** (with C4 and C5: 300 cases, about 115–125, about 40 of them mode doubling): `navigation`, `tab-structure` (write the App matrix for 45 and 217 first), `inline-expansion`, `active-row`, `empty-node`, `deletion`, `blank-press-focus`. Keep the navigation poison regression.
+- **C4**: `editing`, `history`, `undo-sessions`, `hyperlink`, `preview`, `selection-interruptions`. Keep the retained cases that `docs/DEVELOPMENT.md` §8 names.
+- **C5**: `drag-and-drop`, `drag-and-drop-hierarchy`. Update the breadcrumb and drag text in `docs/DEVELOPMENT.md` §8.
+- **C6** (with C7: 175 cases, about 67): `agenda-*` except `agenda-completion`. Keep the cases named in the Agenda paragraph of `docs/DEVELOPMENT.md` §8.
+- **C7**: `agenda-completion`, `emoji-completion`, `emoji-caret`, `completion-links`, `completion-presentation`, `date-like-indicator`, `tree-date-visualization`. Follow the completion layering text in `docs/DEVELOPMENT.md` §8.
+- **C8** (129 cases, about 35–40): `global-search`, `local-search`, `keywords`, `command-panel`, `image-search`, `image-search-color`, `line-numbers`, `marked-nodes`, `starred-nodes`. Remove the `.scratch/` screenshot paths at `global-search.spec.ts:532` and `command-panel.spec.ts:79,536,569,597`.
+- **C9** (with C10: 268 cases, about 80–90): `persistence*`, `shutdown-failures`, `renderer-failures`, `clipboard`, `attachment-*`, `notes-*`, `app-updates`, `csp`. `persistence-reliability.spec.ts:53`: keep one or two real startups and leave the format-version rules to the file-service and serialization tests. Review `notes-replacement-recovery.spec.ts:98`.
+- **C10**: `scroll-*`, `tree-scroll-rendering`, `windowed-list`, `layout-density`, `leave-layout-stability`, `node-gutter-alignment`, `strikethrough`, `text-fidelity`, `typed-input` (`:77` becomes one launch), `gray-appearance`, `menu-icons`, `marker-like-text`, `window-appearance`. Keep the scroll walks and lifecycle flash checks.
+
+### F1 and F2
+
+- **F1:** cover specs no batch touched (for example `about-window`, `application-menu`, `shared-application*`). Never give a false tag: a case with no Electron-only reason is moved or removed by the batch procedure. Make `check:e2e-reasons` strict and update its tests, `docs/DEVELOPMENT.md` §8 and `e2e/electron/AGENTS.md`.
+- **F2:** run on the same host with the same workers as T2.
+
+## Findings
+
+- Audit (2026-11-30): about 1150–1250 runtime cases from 853 declarations; removable estimate 25–35% after confirmation. 189 of 337 `fix` commits had added Electron E2E.
+- Launch phases were about 74% of summed time in the 2026-11-06 sample (`docs/DEVELOPMENT_REFERENCE.md` §4). Shared-application reuse means removals in `navigation`, `tab-structure`, `vim-text-editing` and `vim-navigation-and-visual` save less than one launch each.
+- Unit suite at T1: 8219 tests in 387 files passed in `npm run check`.
+- Baseline (T2): pending. Final (F2): pending.
+- Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
+
+## Owner Involvement
+
+Working tasks: 15. One separate final acceptance round is required (`AGENTS.md` §8).
+
+| Task | Owner action | Why | Timing |
+| --- | --- | --- | --- |
+| B1 | Approve the `npm install --save-dev --save-exact …` prompt | `npm install` is an ask permission and needs the npm cache outside the sandbox | Blocks the start of B1 |
+| B1 | Add `"npm run test:browser"` and `"npm run test:browser *"` to `sandbox.excludedCommands` in `.claude/settings.json`, then restart Claude Code | Vitest starts a local server; agents may not edit these settings | Does not block: `npm run check` is already excluded and runs the tier |
+| F2 | Accept the final result | Final initiative gate | After F2 |
+
+No pre-commit owner checks apply: no product, input-handling or rendering behavior changes. Possible extra rounds: the provider needs another package; Chrome cannot launch from Vitest on this host; the owner rejects the result. Unresolved capabilities: Chrome-channel launch through Vitest; Codex loading the new rule; the CI check job timeout.
