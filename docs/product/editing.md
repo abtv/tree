@@ -50,7 +50,7 @@ The order includes expanded descendants and the editable current-parent heading 
 When the caret is at the beginning of a node and the user presses `←`:
 
 * if a previous visible row exists, select it and place the caret at the end of its text;
-* otherwise, if the node is a child, select its parent and place the caret at the end of the parent's text;
+* otherwise, if the node's parent is the editable current-parent heading, select that heading and place the caret at the end of its text;
 * otherwise, do nothing.
 
 When the caret is at the end of a node and the user presses `→`:

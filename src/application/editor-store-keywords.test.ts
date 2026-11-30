@@ -212,6 +212,20 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('keeps the caret at the start of the first keyword row instead of selecting its hidden parent', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    const before = ready(store)
+
+    const moved = store.moveHorizontal('left', 0)
+
+    expect(moved).toBe(false)
+    expect(ready(store)).toBe(before)
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+    expect(ready(store).focus).toMatchObject({ nodeId: 'vim', cursor: 0 })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('opens a keyword without occurrences with only its heading selected', async () => {
     const { store } = await setup()
 

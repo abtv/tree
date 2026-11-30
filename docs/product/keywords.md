@@ -55,6 +55,7 @@ Opening a keyword shows it as the current parent of the nodes that contain it. O
 Selection and creation:
 
 * Up from the first row, `k` there, and `gg` select the heading; down from the heading selects the first row, and Vim `G` there selects the last row and `{count}G` or `{count}gg` the counted row, as on a row (§20.2.9).
+* Left at the start of the first row leaves the row and caret unchanged. Horizontal movement crosses only between displayed rows (§4.3).
 * The heading stands above the first row for Find (§20.2.26): Vim `/`, `n` and `N` work there, also with a count, and searching forward from it finds the first displayed match, even at the start of the first row.
 * On a row, `o` and `O` in Vim and `Enter` in standard editing create a node as in Tree (§5.1, §20.2.10), under the view's folds: a sibling in the row's real parent, which appears in the same path group, or a first child of an expanded row with children. A created node stays listed, also after its parent folds. On an empty last child of a row they also create a sibling: unlike Tree, they never move that child one level left, because the view does not display the real parent it would join.
 * Cancelling Find opened from the selected heading keeps the heading selected.

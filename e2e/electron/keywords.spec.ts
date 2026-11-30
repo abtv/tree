@@ -728,6 +728,53 @@ test.describe('Keyword view dragging', () => {
   })
 })
 
+describeForEachEditingMode('Keyword view horizontal navigation', () => {
+  // @requirement PRODUCT.md §4.3
+  // @requirement PRODUCT.md §20.16.4
+  test('keeps the first editor at its left boundary and crosses to a displayed neighbor', async ({
+    userDataDir,
+  }, testInfo) => {
+    const firstText = 'Alex first'
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'parent', text: 'Hidden parent', children: [{ id: 'first', text: firstText, children: [] }] },
+          { id: 'next', text: 'Alex next', children: [] },
+        ],
+        keywords: ['Alex'],
+      },
+      location: { currentParentId: 'parent', selectedNodeId: 'first' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const first = window.locator('.node-row[data-node-id="first"] .node-input')
+    const next = window.locator('.node-row[data-node-id="next"] .node-input')
+    await first.locator('.keyword-text').click({ modifiers: ['Meta'] })
+    await expect(window.getByRole('heading', { name: 'Alex', exact: true })).toBeVisible()
+    await setCursor(first, 0)
+
+    await window.keyboard.press('ArrowLeft')
+    await window.keyboard.press('ArrowLeft')
+
+    await expect(first).toBeFocused()
+    await expect.poll(() => caretOffset(first)).toBe(0)
+    await expect(next).not.toBeFocused()
+    await window.screenshot({ path: testInfo.outputPath('first-keyword-row.png') })
+
+    await setCursor(first, firstText.length)
+    await window.keyboard.press('ArrowRight')
+
+    await expect(next).toBeFocused()
+    await expect.poll(() => caretOffset(next)).toBe(0)
+    await expect(first).not.toBeFocused()
+    await window.screenshot({ path: testInfo.outputPath('next-keyword-row.png') })
+
+    await window.keyboard.press('ArrowLeft')
+
+    await expect(first).toBeFocused()
+    await expect.poll(() => caretOffset(first)).toBe(firstText.length)
+  })
+})
+
 describeForEachEditingMode('Keyword view folds', () => {
   // @requirement PRODUCT.md §20.16.4
   test('keeps focus and caret in a listed child when its parent row expands in the view', async ({ userDataDir }) => {

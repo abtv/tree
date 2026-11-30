@@ -360,7 +360,8 @@ export function moveHorizontalTransition(
   if (index < 0) return undefined
   const target = visibleRows[index + (direction === 'left' ? -1 : 1)]?.node
   if (target !== undefined) return { nodeId: target.id, cursor: direction === 'left' ? target.text.length : 0 }
-  if (direction === 'left' && selected.parent !== null) {
+  // A heading is a boundary only when it is the location's visible, editable parent.
+  if (direction === 'left' && selected.parent?.id === location.currentParentId) {
     return { nodeId: selected.parent.id, cursor: selected.parent.text.length }
   }
   return undefined
