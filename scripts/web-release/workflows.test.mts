@@ -83,6 +83,7 @@ describe('automatic publication wiring', () => {
       'check:e2e-reasons',
       'check:permissions',
       'test:coverage',
+      'test:browser',
     ])
       expect(commands).toContain(`npm run ${command}`)
   })

@@ -16,6 +16,8 @@ export default defineConfig({
       // Timing guards run in their own serial invocation (config/testing/vitest.performance.config.mts); see
       // docs/DEVELOPMENT.md §12.
       'src/**/*.performance.test.ts',
+      // The browser tier runs in Chrome through config/testing/vitest.browser.config.mts.
+      'src/**/*.browser.test.{ts,tsx}',
     ],
     css: { include: [/styles\.css/] },
     coverage: {

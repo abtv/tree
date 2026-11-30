@@ -24,7 +24,8 @@ The development environment requires:
 
 * Node.js 24.22.1;
 * npm 11.8.0;
-* Git
+* Git;
+* Google Chrome on macOS, or Playwright's Chromium elsewhere, for the browser component tests in `npm run check`.
 
 The Node.js version is pinned in `.nvmrc`. The supported Node.js and npm ranges are also declared in `package.json`.
 
@@ -68,14 +69,17 @@ the dependent release jobs. The agent owns note writing and review under
 [Agent Workflow Procedures §12](AGENT_WORKFLOW.md#commit-messages); checks enforce
 presence and format, not meaning.
 
-The Electron end-to-end suite does not need Playwright browser binaries. Browser
-E2E and Chromium smoke checks do need Chromium; the prepared Linux container and
-CI install it separately. For an Electron-only development setup, browser downloads
-can be skipped:
+The Electron end-to-end suite does not need Playwright browser binaries. The browser
+component tests that `npm run check` runs use the installed Google Chrome on macOS
+and Playwright's Chromium elsewhere. Browser E2E and Chromium smoke checks also need
+Chromium; the prepared Linux container and CI install it separately. On macOS with
+Google Chrome installed, browser downloads can be skipped:
 
 ```bash
 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
 ```
+
+Elsewhere, install the browser used by the component tests with `npx playwright install chromium`.
 
 ---
 
@@ -236,6 +240,8 @@ Domain tests must not require Electron or a browser environment.
 
 Vitest uses the Node.js environment by default. Renderer tests opt into jsdom when behavior requires a DOM.
 
+Browser component tests (`src/**/*.browser.test.{ts,tsx}`, [ADR 0033](decisions/0033-browser-component-test-tier.md)) render the real App and store in headless Chrome with `npm run test:browser` (`config/testing/vitest.browser.config.mts`). They load the production stylesheet and bundled font and send trusted input through `userEvent` from `vitest/browser`. `src/renderer/test/browser-harness.tsx` substitutes only host services. Use them for layout, focus, caret, selection and key-by-key input that jsdom cannot reproduce and that need no Electron boundary. They make no committed screenshot baselines. `npm run check` runs them. The tier starts a local server, so a focused run inside the Claude Code sandbox needs the sandbox exclusion described in [Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
+
 ### Choosing test coverage
 
 Browser E2E uses `primaryKey` from `e2e/web/fixtures.mts` for the host's Cmd or
@@ -265,19 +271,20 @@ server cleanup and report paths are described in
 | --- | --- | --- |
 | Date/emoji recognition, ranges and invalid inputs | Domain unit tables and property tests | A qualifying edit opens suggestions and acceptance replaces the correct span |
 | Command rules, counts and state combinations | Focused application/renderer tests with a real store where outcomes depend on it | Distinct keyboard dispatch and pending-session transitions that require the real editor |
-| Hook/store coordination and popup lifecycle | Hook or component integration tests | Native focus, selection, caret, textarea/contenteditable differences and pointer timing |
+| Hook/store coordination and popup lifecycle | Hook or component integration tests | Electron window focus and blur, native menu or shortcut dispatch, and pointer capture across the window |
+| Caret, selection, focus, layout and key-by-key input inside the renderer | Browser component tests with the real App and store | Electron-only dispatch such as menus, native shortcuts and the system clipboard, and committed screenshot baselines |
 | IPC, persistence, clipboard and attachments | Rule and runtime-contract tests | Real boundary success and important failure/recovery paths, including restart when relevant |
-| Layout, wrapping and visual state | Focused geometry rules where useful | Real-renderer geometry and deliberately inspected screenshot evidence |
+| Layout, wrapping and visual state | Focused geometry rules and browser component geometry assertions | Committed, deliberately inspected screenshot baselines and geometry that depends on the Electron window |
 
 For example, adding another date spelling normally extends the domain table; it does not require another Tree × Agenda × editing-mode E2E matrix. Changing the key that accepts a suggestion requires checking the handler integration and the affected real editor paths. Reuse existing tests if they already assert the changed behavior. When removing a repetitive E2E, identify those retained tests and check that the removed case was not the only coverage of a distinct dispatch path, rendered state or important failure.
 
-**E2E admission.** An Electron E2E case is admitted only for a risk that the App, hook, store and unit levels cannot reproduce. Each case declares that risk with a Playwright tag on the test or on an enclosing `test.describe` group:
+**E2E admission.** An Electron E2E case is admitted only for a risk that the unit, store, hook, App and browser component levels cannot reproduce. Use the browser tier when headless Chrome reproduces the layout, caret or input risk without Electron. Each Electron case declares its risk with a Playwright tag on the test or on an enclosing `test.describe` group:
 
 | Tag | Admitted risk |
 | --- | --- |
 | `@boundary` | The Electron shell, preload/IPC, persistence or restart, attachments, the system clipboard, native menus, shortcuts, dialogs or windows, and workers |
-| `@render` | Real layout, geometry, scrolling, painted carets or selections, and screenshot baselines |
-| `@input` | Native keyboard, pointer, focus, caret or selection behavior in textarea or contenteditable, including physical key order |
+| `@render` | Rendering that only the Electron renderer establishes: committed screenshot baselines at the canonical scale and color profile (ADR 0019), window appearance and lifecycle, and geometry or scrolling that depends on the Electron window |
+| `@input` | Input that depends on Electron: menu accelerators and native shortcuts, window focus and blur, pointer capture across the window, native drag, and caret, selection or key-order behavior that the browser tier does not reproduce |
 
 A rule outcome, a command mapping or a state combination is not a reason: test it in a focused test, and keep one representative E2E per distinct native path. Several data or command variants of one native path share one launch rather than one test each; for example, loop over the variants inside a single test. `npm run check:e2e-reasons` (`scripts/check-e2e-reasons.mts`) fails an untagged declaration beyond the per-file allowance in `config/testing/e2e-reason-baseline.json`. The allowance records the legacy untagged declarations that existed when the rule started on 2026-11-30. It never increases, and the check fails until it is lowered when declarations are tagged, moved or removed. A user-visible change does not by itself need a new E2E case; run the existing specs that exercise it.
 
@@ -491,7 +498,8 @@ It should run:
 7. end-to-end admission reasons (`npm run check:e2e-reasons`);
 8. agent permission checks (`npm run check:permissions`);
 9. tests with coverage enforcement;
-10. production build.
+10. browser component tests (`npm run test:browser`);
+11. production build.
 
 Timing suites run locally when the affected performance paths require them under procedure §10. A release alone does not require another timing run. They are not part of `npm run check` or CI. Functional and bounded-heap regression tests remain in the unit suite.
 
@@ -613,9 +621,9 @@ For a rendering-sensitive change as defined by the visual-regression workflow of
   Notes: <what was visually confirmed, including relevant interaction states>
 ```
 
-The smallest representative state set is preferred. For focus, caret, selection, or mode styling, that set must include an equivalent focused and unfocused element, plus the transition between them when the state can persist across components. This includes neighboring or repeated components when styling could leak from the active one. The geometry-assertion and evidence-reuse rules are in procedure §9. Automated DOM, CSS-class, computed-style, geometry, and screenshot tests complement one another: a passing non-image assertion does not establish visual correctness, and a screenshot baseline must be deliberately inspected when it is created or updated. Inspecting means answering one question for every text run in the image: does each character appear exactly as stored, in the stored order, without a joined, shifted, missing, or substituted glyph? Read the stored text from the test's own seed or typed input and compare it with the picture character by character; a baseline that merely looks plausible is not inspected. A baseline of text drawn by the bundled typeface is the case this question exists for: before the fix in `c085f1e`, committed baselines showed `https: //example` because the typeface joined `://` into a ligature, and the tests had accepted it. `e2e/electron/text-fidelity.spec.ts` compares risky character sequences with a character-by-character reference, and `e2e/electron/typed-input.spec.ts` types realistic lines key by key; add a string to the first when a new sequence draws oddly, and a line to the second when typing a new kind of text matters.
+The smallest representative state set is preferred. For focus, caret, selection, or mode styling, that set must include an equivalent focused and unfocused element, plus the transition between them when the state can persist across components. This includes neighboring or repeated components when styling could leak from the active one. The geometry-assertion and evidence-reuse rules are in procedure §9. Automated DOM, CSS-class, computed-style, geometry, and screenshot tests complement one another: a passing non-image assertion does not establish visual correctness, and a screenshot baseline must be deliberately inspected when it is created or updated. Inspecting means answering one question for every text run in the image: does each character appear exactly as stored, in the stored order, without a joined, shifted, missing, or substituted glyph? Read the stored text from the test's own seed or typed input and compare it with the picture character by character; a baseline that merely looks plausible is not inspected. A baseline of text drawn by the bundled typeface is the case this question exists for: before the fix in `c085f1e`, committed baselines showed `https: //example` because the typeface joined `://` into a ligature, and the tests had accepted it. `e2e/electron/text-fidelity.spec.ts` compares risky character sequences with a character-by-character reference, and `src/renderer/typed-input.browser.test.tsx` types realistic lines key by key in both editing modes; add a string to the first when a new sequence draws oddly, and a line to the second when typing a new kind of text matters. `e2e/electron/typed-input.spec.ts` keeps one Electron typing run that owns the shared Insert typography baseline.
 
-When the Product Owner reports a defect that the suites did not catch, name in the handoff the test level that should have caught it (domain, hook or component, real-renderer end to end, screenshot, performance, or manual native-keyboard check) and the reason it did not, and add the missing coverage at that level together with the fix. Choose the lowest level that reproduces the defect. A real-renderer regression needs the E2E admission tag of §8 and a stated reason why App, hook or store tests cannot reproduce it. Keystroke dispatch through Playwright is not native macOS text input: input-method composition, system autocorrection, and key repeat are not exercised, so the Product Owner also checks a change to input handling by hand in `npm run dev` with the real keyboard.
+When the Product Owner reports a defect that the suites did not catch, name in the handoff the test level that should have caught it (domain, hook or component, browser component, Electron end to end, screenshot, performance, or manual native-keyboard check) and the reason it did not, and add the missing coverage at that level together with the fix. Choose the lowest level that reproduces the defect. An Electron regression needs the E2E admission tag of §8 and a stated reason why App, hook, store and browser component tests cannot reproduce it. Keystroke dispatch through Playwright is not native macOS text input: input-method composition, system autocorrection, and key repeat are not exercised, so the Product Owner also checks a change to input handling by hand in `npm run dev` with the real keyboard.
 
 When inline rich text can wrap or fragment across lines, include deterministic synthetic content that wraps and inspect the affected line fragments and caret or selection boundary in the real renderer.
 

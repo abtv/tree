@@ -87,7 +87,6 @@
   "e2e/electron/text-wrapping.spec.ts": 5,
   "e2e/electron/tree-date-visualization.spec.ts": 4,
   "e2e/electron/tree-scroll-rendering.spec.ts": 1,
-  "e2e/electron/typed-input.spec.ts": 1,
   "e2e/electron/typography.spec.ts": 2,
   "e2e/electron/undo-sessions.spec.ts": 7,
   "e2e/electron/vim-clipboard.spec.ts": 10,

@@ -36,5 +36,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0030](0030-persisted-agenda-fold-choices.md) | Persisted Agenda Fold Choices (amends ADR 0020) | Accepted | 2026-11-21 |
 | [0031](0031-remove-on-device-summarization.md) | Remove On-Device Summarization | Accepted | 2026-11-21 |
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
+| [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.
