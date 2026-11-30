@@ -405,6 +405,20 @@ describe('notes archive controller: export', () => {
     expect(controller.isIdle!()).toBe(true)
   })
 
+  it('reports a snapshot failure without starting a worker or releasing an unowned snapshot', async () => {
+    const { controller, dependencies, fileServices } = await setup()
+    vi.spyOn(fileServices, 'snapshotDocuments').mockRejectedValueOnce(new Error('disk full'))
+    const releaseSnapshot = vi.spyOn(fileServices, 'releaseSnapshot')
+    await controller.chooseExportDestination()
+
+    const result = await controller.startExport()
+
+    expect(result).toEqual({ ok: false, message: 'The notes could not be read: disk full' })
+    expect(dependencies.startWorker).not.toHaveBeenCalled()
+    expect(releaseSnapshot).not.toHaveBeenCalled()
+    expect(controller.isIdle!()).toBe(true)
+  })
+
   it('opens the save panel with the dated name and writes the archive only once it is complete', async () => {
     const { controller, dialogs, destinations, userData, dependencies, fileServices } = await setup()
     const pinned = vi.spyOn(fileServices, 'pinAttachments')
@@ -638,6 +652,8 @@ describe('notes archive controller: import', () => {
   it('reports staging creation failure and permits another archive choice', async () => {
     const f = await setup()
     vi.spyOn(f.fileServices, 'createStagingDirectory').mockRejectedValueOnce(new Error('disk full'))
+    const discardStaging = vi.spyOn(f.fileServices, 'discardStagingDirectory')
+    const releaseSnapshot = vi.spyOn(f.fileServices, 'releaseSnapshot')
     await f.controller.chooseImportArchive()
 
     await expect(f.controller.prepareImport()).resolves.toEqual({
@@ -646,6 +662,8 @@ describe('notes archive controller: import', () => {
     })
 
     expect(f.dependencies.startWorker).not.toHaveBeenCalled()
+    expect(discardStaging).not.toHaveBeenCalled()
+    expect(releaseSnapshot).not.toHaveBeenCalled()
     expect(f.controller.isIdle!()).toBe(true)
     await expect(f.controller.chooseImportArchive()).resolves.toMatchObject({ ok: true })
   })
@@ -658,6 +676,11 @@ describe('notes archive controller: import', () => {
 
     worker.send({ type: 'pin', ids: ['unexpected'] })
 
+    expect(worker.task).toEqual({
+      type: 'import',
+      archivePath: join(f.destinations, 'Tree Notes 2026-10-20.zip'),
+      stagingDirectory: expect.stringContaining(join(f.userData, '.notes-import')),
+    })
     await expect(prepared).resolves.toEqual({
       ok: false,
       message: 'The archive could not be imported: Unexpected archive worker message: pin.',

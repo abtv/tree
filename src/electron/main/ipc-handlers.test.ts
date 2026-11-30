@@ -6,6 +6,7 @@ import { registerIpcHandlers, type IpcHandlerDependencies, type IpcInvokeEvent }
 import { MAX_ATTACHMENT_SIZE_BATCH, MAX_CONTEXT_MENU_SELECTION_CODE_POINTS } from './ipc-security'
 import { decodePngWithZlib, onePixelPng, pngIhdr, pngWith } from './png-test-utils'
 import emojiCatalog from '../../domain/emoji-catalog.json'
+import * as emoji from '../../domain/emoji-completion'
 import { EventEmitter } from 'node:events'
 
 const rendererUrl = 'app://tree/index.html'
@@ -543,6 +544,22 @@ describe('main IPC handlers', () => {
     await expect(get(event)).rejects.toThrow('read failure')
     await expect(set(event, ['cat'])).rejects.toThrow('write failure')
   })
+
+  it('rejects an oversized emoji history before normalizing its entries', () => {
+    const { handlers, setEmojiHistory } = createHarness()
+    const set = handlers.get(ipcChannels.setEmojiHistory)!
+    const event = { senderFrame: { url: rendererUrl } }
+    const normalize = vi.spyOn(emoji, 'normalizeEmojiHistory')
+
+    try {
+      expect(() => set(event, Array(emoji.EMOJI_HISTORY_LIMIT + 1).fill('cat'))).toThrow('Invalid emoji history')
+      expect(normalize).not.toHaveBeenCalled()
+      expect(setEmojiHistory).not.toHaveBeenCalled()
+    } finally {
+      normalize.mockRestore()
+    }
+  })
+
   it('propagates oversized clipboard image errors without reading bytes or writing attachments', async () => {
     const { handlers, nativeClipboard, fileServices } = createHarness()
     const arrayBuffer = vi.fn(async () => new ArrayBuffer(1))
@@ -1141,6 +1158,7 @@ it('validates notes menu availability and forwards it only for a trusted caller'
     {},
     { canExport: true },
     { canExport: 1, canImport: false, canInstallUpdate: false },
+    { canExport: true, canImport: 'false', canInstallUpdate: false },
     { canExport: true, canImport: false },
     { canExport: true, canImport: false, canInstallUpdate: 1 },
     { canExport: true, canImport: false, canInstallUpdate: false, path: '/' },

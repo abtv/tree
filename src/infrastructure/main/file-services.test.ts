@@ -1510,6 +1510,23 @@ describe('notes export and import support', () => {
     await expect(restarted.load()).resolves.toEqual(original)
   })
 
+  // @requirement PRODUCT.md §25.4
+  it('reports the recovery lock as soon as loading fails on a damaged journal', async () => {
+    const { userData, services, create } = await archiveServicesForTest()
+    await services.load()
+    await services.save(stateWithoutImage('Kept'))
+    const importDirectory = join(userData, '.notes-import')
+    await mkdir(importDirectory, { recursive: true })
+    await writeFile(join(importDirectory, 'commit.json'), '{')
+    const restarted = create()
+
+    await expect(restarted.load()).rejects.toThrow(
+      'The notes import could not be completed: The import journal is damaged.',
+    )
+
+    expect(restarted.isNotesRecoveryRequired()).toBe(true)
+  })
+
   it('fails the load without changing files when the journal is damaged', async () => {
     const { userData, directory, services, create } = await archiveServicesForTest()
 

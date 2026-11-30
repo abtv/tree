@@ -395,6 +395,39 @@ describe('packaged desktop update wiring', () => {
     expect(f.state().updateReady).toBe(true)
   })
 
+  it('does not republish update actions when loading finishes with an undownloaded offer', async () => {
+    const f = await packagedSetup()
+    f.updater.emit('update-available', testUpdateInfo('1.2.4'))
+    expect(f.state().updateDownloadVersion).toBe('1.2.4')
+    vi.mocked(f.window.webContents.send).mockClear()
+
+    f.window.webContents.emit('did-stop-loading')
+
+    expect(f.window.webContents.send).not.toHaveBeenCalledWith(ipcEvents.updateCommandsChanged, expect.anything())
+  })
+
+  it('does not publish update actions to a replacement window when the old cancellation finishes', async () => {
+    const f = await packagedSetup()
+    let finishCancellation!: () => void
+    const cancellation = new Promise<undefined>((resolve) => {
+      finishCancellation = () => resolve(undefined)
+    })
+    mocks.archive.cancel.mockReturnValueOnce(cancellation)
+    f.downloaded()
+    f.window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+    f.window.emit('closed')
+    f.lifecycle.createMainWindow(vi.fn())
+    const replacement = f.lifecycle.getMainWindow()!
+    f.ipc.setNotesMenuState!({ canImport: true, canExport: true, canInstallUpdate: true })
+    expect(f.state().updateReady).toBe(true)
+    vi.mocked(replacement.webContents.send).mockClear()
+
+    finishCancellation()
+    await cancellation
+
+    expect(replacement.webContents.send).not.toHaveBeenCalledWith(ipcEvents.updateCommandsChanged, expect.anything())
+  })
+
   it('withdraws the install command when the last editor window closes', async () => {
     const f = await packagedSetup()
     f.downloaded()
