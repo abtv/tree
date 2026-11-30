@@ -2178,18 +2178,23 @@ describe('editor keyboard handler', () => {
     const input = document.createElement('textarea')
     input.value = 'text'
     const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] })
+    const events = [
+      keyEvent(input, 'H'),
+      keyEvent(input, 'M'),
+      keyEvent(input, 'L'),
+      keyEvent(input, 'd', { ctrlKey: true }),
+      keyEvent(input, 'u', { ctrlKey: true }),
+    ]
 
-    handle(keyEvent(input, 'H'))
-    handle(keyEvent(input, 'M'))
-    handle(keyEvent(input, 'L'))
-    handle(keyEvent(input, 'd', { ctrlKey: true }))
-    handle(keyEvent(input, 'u', { ctrlKey: true }))
+    for (const event of events) handle(event)
 
     expect(vim.moveViewport).toHaveBeenNthCalledWith(1, 'node', 'top', 4, 1)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(2, 'node', 'middle', 4, 1)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(3, 'node', 'bottom', 4, 1)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(4, 'node', 'half-down', 4)
     expect(vim.moveViewport).toHaveBeenNthCalledWith(5, 'node', 'half-up', 4)
+    // macOS binds Ctrl+D to a forward delete in text fields, so every motion must keep the native default out.
+    for (const event of events) expect(event.preventDefault, event.key).toHaveBeenCalledOnce()
   })
 
   it('passes a pending count to H, M, and L instead of discarding it', () => {

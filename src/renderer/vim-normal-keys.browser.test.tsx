@@ -44,3 +44,34 @@ it('moves with the arrow keys, Home and End and deletes with Delete in Normal mo
   await expect.poll(() => document.activeElement).toBe(editor(1))
   expect(editor(1).selectionStart).toBe(2)
 })
+
+// macOS binds Ctrl+D to a forward delete in text fields, and Playwright sends that editing command with the key there,
+// so a Ctrl+d that kept its native default would also delete the character under the Normal block.
+it('moves by half a page with Ctrl+d and Ctrl+u without editing the text', async () => {
+  const texts = ['alpha', 'bravo', 'charlie', 'delta', 'echo']
+  const { container, node } = await renderApp({
+    vimEnabled: true,
+    document: { roots: texts.map((text) => ({ id: text, text, children: [] })) },
+    location: { currentParentId: null, selectedNodeId: 'alpha' },
+  })
+  const editor = (index: number) => {
+    const element = container.querySelector<HTMLTextAreaElement>(`textarea[aria-label="Node ${index}"]`)
+    if (element === null) throw new Error(`Node ${index} has no plain editor`)
+    return element
+  }
+  await vi.waitFor(() => editor(1))
+  editor(1).focus()
+  setCaret(editor(1), 0)
+  await expect.poll(() => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()).toBe('NORMAL')
+
+  await userEvent.keyboard('{Control>}d{/Control}')
+
+  await expect.poll(() => document.activeElement === editor(1)).toBe(false)
+  expect(document.activeElement).toBeInstanceOf(HTMLTextAreaElement)
+
+  await userEvent.keyboard('{Control>}u{/Control}')
+
+  await expect.poll(() => document.activeElement).toBe(editor(1))
+  expect(texts.map((text) => node(text).text)).toEqual(texts)
+  expect(texts.map((_, index) => editor(index + 1).value)).toEqual(texts)
+})

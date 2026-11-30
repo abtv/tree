@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: C2
+Next task: C3
 
 ## Objective
 
@@ -65,8 +65,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | T2 | Baseline timing | T1 | Two sequential `npm run test:e2e:timing` runs copied to `.scratch/e2e-reduction/baseline-N.json`; results under Findings | Minimal | Done |
 | B1 | Browser test tier, its ADR and one pilot | T1 | Tier runs inside `npm run check` and CI; the pilot fails under a temporary fault; full `npm run test:e2e` passes; `npm run audit` recorded; reviewer finds no blocking issue | High | Done (CI run pending the next push) |
 | C1 | Vim text editing batch | B1 | Batch procedure | Low | Done |
-| C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Ready |
-| C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Planned |
+| C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Done |
+| C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Ready |
 | C4 | Structure B batch | B1 | Batch procedure | Low | Planned |
 | C5 | Drag batch | B1 | Batch procedure | Low | Planned |
 | C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Planned |
@@ -126,6 +126,7 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
   Launch phases plus teardown are about 64% of summed time. Run 2 by editing mode: single-mode cases 798.3 s, Vim runs of dual-mode cases 392.9 s, Standard runs 378.9 s. Run 1's failure was `about-window.spec.ts:132` (dark): the note read `A s ynthetic note` after an outside click closed About. It passed 10 of 10 isolated repeats and in run 2, so it is an unexplained intermittent failure outside this initiative; investigate it if it recurs.
 - B1 (2026-11-30): `@vitest/browser-playwright` 5.1.0 and `playwright` 1.64.1 (required peer) installed. The pilot `src/renderer/typed-input.browser.test.tsx` runs the former 12 Electron typing cases in about 4 s including Chrome startup (they took 15.8 s summed in Electron); a temporary link-caret fault failed its 6 URL cases. Electron keeps one `@render` typing case with the typography baseline; the full suite passed with 1217 cases. Full `npm run audit`: 20 moderate findings, all through `minimatch` in electron-builder, ESLint and Stryker (development only); `npm audit --omit=dev`: 0. The CI check job's Chromium install and 10-minute timeout are unverified until the next push. Until the owner adds the sandbox exclusion, run the tier through `npm run check`; a focused `npm run test:browser` fails inside the Claude Code sandbox with `listen EPERM`.
 - C1 (2026-12-01): runtime cases in the seven Vim specs 163 → 113 (16 fresh launches and 34 adopted reloads fewer). Keyboard-only rule cases were removed against focused tests checked by assertion; three moved to `src/renderer/App.vim-text-editing.test.tsx` and the Normal Home/End/Delete native-default case to `src/renderer/vim-normal-keys.browser.test.tsx`, each with a fault proof. Clipboard variants share one launch; 13 duplicate image-caret baselines were retired. Untagged without an Electron-only reason and left for later App or browser coverage: three vim-search cases and two vim-leader cases (Leader `e` and Leader `r`). The removed `@linux` keyboard cases shrink the Linux Electron subset; their rules run in the unit tier on every platform.
+- C2 (2026-12-01): runtime cases in the four Vim navigation specs 116 → 62 (14 fresh launches and 40 adopted reloads fewer). Native caret, selection and click cases that need no Electron boundary moved to `src/renderer/vim-navigation.browser.test.tsx`, including the breadcrumb and enter-control Visual exits with real focus movement; level-change rules moved to `src/renderer/App.vim-navigation.test.tsx`; light/dark baseline pairs share one launch. One untagged later candidate: the Agenda day-collapse Visual case in `vim-navigation-and-visual.spec.ts` needs an App test. F1 must also reassess tagged cases that the browser tier may now reproduce: click-only pointer cases tagged `@input` in the Vim specs (C1 and C2 followed the earlier pointer precedent) and wrapped-text cases tagged `@render` only because they resize the Electron window. The `@linux` subset lost 23 keyboard rule cases that still run in the unit tier.
 - Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 
