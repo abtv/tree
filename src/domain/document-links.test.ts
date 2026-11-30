@@ -41,6 +41,13 @@ describe('link normalization and edit outcomes', () => {
     expect(reconcileLinkTextEdit(url, [], url)).toEqual({ links: [], createsNewLink: false })
   })
 
+  // @requirement PRODUCT.md §13
+  it('does not recognize an untouched plain URL after an inserted word and space', () => {
+    const result = reconcileLinkTextEdit(url, [], `See ${url}`)
+
+    expect(result).toEqual({ links: [], createsNewLink: false })
+  })
+
   it('keeps an appended word separate even when it shares the URL suffix', () => {
     const original = `${url}/aaa`
     const range = { start: 0, end: original.length, url: original }
@@ -332,6 +339,16 @@ describe('link normalization and edit outcomes', () => {
     expect(reconcileLinkTextEdit(url, [link], '')).toEqual({ links: [], createsNewLink: false })
   })
 
+  // @requirement PRODUCT.md §13
+  it.each([`x${url}`, `${url}]`])('recognizes a URL when deleting an invalid character from %s', (source) => {
+    const before = reconcileLinkTextEdit('', [], source)
+
+    const result = reconcileLinkTextEdit(source, before.links, url)
+
+    expect(before.links).toEqual([])
+    expect(result).toEqual({ links: [link], createsNewLink: true })
+  })
+
   it('shifts neighboring links when replacing text immediately before them', () => {
     const text = `abc${url}`
 
@@ -524,6 +541,16 @@ describe('insertLinks', () => {
       { start: 3 + text.indexOf(other), end: 3 + text.indexOf(other) + other.length, url: other },
     ])
     expect(insertLinks([], 0, text, [])).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §13
+  it('keeps a pasted token as plain text when a control character precedes its URL scheme', () => {
+    const text = `\u0001${url} ${url}`
+    const start = text.lastIndexOf(url)
+
+    const links = insertLinks([], 0, text)
+
+    expect(links).toEqual([{ start, end: start + url.length, url }])
   })
 
   it('recognizes links when Vim puts a line containing ordinary text and URLs', () => {

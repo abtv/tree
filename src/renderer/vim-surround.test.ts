@@ -76,6 +76,14 @@ describe('Vim surround edits', () => {
     expect(surroundDeleteEdits('no pair here', 3, '"', 1)).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.2.18
+  it.each(['"', "'", '`'])('removes only the %s quote marks and rejects a nonexistent outer pair', (quote) => {
+    const text = `a ${quote}word${quote} b`
+
+    expect(apply(text, surroundDeleteEdits(text, 4, quote, 1))).toBe('a word b')
+    expect(surroundDeleteEdits(text, 4, quote, 2)).toBeUndefined()
+  })
+
   it('strips one padding space only for an opening-bracket target', () => {
     expect(apply('a ( b ) c', surroundDeleteEdits('a ( b ) c', 4, '(', 1))).toBe('a b c')
     expect(apply('a ( b ) c', surroundDeleteEdits('a ( b ) c', 4, ')', 1))).toBe('a  b  c')

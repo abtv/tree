@@ -104,6 +104,21 @@ it('lists keywords alone, after dates that the same text begins, and never insid
   ])
 })
 
+// @requirement PRODUCT.md §20.16.5
+it('keeps the keyword replacement after the beginning of an overlapping date expression', () => {
+  const text = 'Plan next wee'
+  const keywords = suggestKeywords(['Week plan'], text, text.length)
+
+  const match = recognizeCompletion(text, text.length, today, undefined, keywords)
+
+  expect(match).toMatchObject({ start: 5, end: 13, listLabel: 'Date and keyword suggestions' })
+  expect(match?.suggestions.at(-1)).toMatchObject({
+    id: 'keyword:week plan',
+    replacement: 'Week plan',
+    start: 10,
+  })
+})
+
 // @requirement PRODUCT.md §20.9
 // @requirement PRODUCT.md §20.9.3
 it('sorts dates chronologically without changing the preferred candidate', () => {

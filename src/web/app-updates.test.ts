@@ -709,6 +709,36 @@ describe('update save boundary', () => {
     expect(f.button.hidden).toBe(true)
   })
 
+  it('keeps the pending save status if the first installed package is replaced', async () => {
+    const installing = new Worker()
+    installing.state = 'installing'
+    let finishSave!: () => void
+    const save = new Promise<void>((resolve) => {
+      finishSave = resolve
+    })
+    const f = await controller(() => save, { installing, waiting: null })
+    f.registration.installing = null
+    f.registration.waiting = installing
+    installing.state = 'installed'
+    installing.dispatchEvent(new Event('statechange'))
+    const status = document.getElementById('offline-status')!
+
+    f.button.click()
+    f.registration.waiting = new Worker()
+    installing.state = 'redundant'
+    installing.dispatchEvent(new Event('statechange'))
+
+    expect(status.textContent).toBe('Saving before updating…')
+    expect(f.button.disabled).toBe(true)
+
+    finishSave()
+    await vi.waitFor(() => expect(status.textContent).toContain('This update was replaced'))
+
+    expect(installing.postMessage).not.toHaveBeenCalled()
+    expect(f.suspendWrites).not.toHaveBeenCalled()
+    expect(f.button.disabled).toBe(false)
+  })
+
   it.each([true, false])(
     'does not replace the save status with a late offline assessment (ready=%s)',
     async (ready) => {
@@ -858,6 +888,29 @@ describe('update save boundary', () => {
     expect(document.getElementById('offline-status')!.textContent).toBe('Ready to work offline')
     expect(f.button.hidden).toBe(true)
     expect(f.registration.update).toHaveBeenCalledOnce()
+  })
+
+  it('shows current offline readiness when connectivity returns after a save failure', async () => {
+    const active = new Worker()
+    active.state = 'activated'
+    active.postMessage.mockImplementation((_, [port]) => port!.postMessage({ ready: true }))
+    const f = await controller(
+      async () => {
+        throw new Error('Local save failed')
+      },
+      { active },
+    )
+    const status = document.getElementById('offline-status')!
+    await vi.waitFor(() => expect(status.textContent).toBe('Ready to work offline'))
+
+    f.button.click()
+    await vi.waitFor(() => expect(status.textContent).toBe('Local save failed'))
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(status.textContent).toBe('Ready to work offline'))
+    expect(f.button.disabled).toBe(false)
+    expect(f.worker.postMessage).not.toHaveBeenCalled()
+    expect(f.suspendWrites).not.toHaveBeenCalled()
   })
 
   it.each(['initial', 'updatefound'] as const)(

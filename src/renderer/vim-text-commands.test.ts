@@ -341,6 +341,8 @@ describe('Vim operator ranges', () => {
     ['cW changes through the end of the WORD', 'a.b c', 0, 'change', 'W', 1, ' c'],
     ['c2W changes through the end of the second WORD', 'a.b c.d e', 0, 'change', 'W', 2, ' e'],
     ['cW on whitespace changes the whitespace like dW', 'a  b', 1, 'change', 'W', 1, 'ab'],
+    ['dW preserves the line break after a punctuated WORD', 'go foo.bar\n  baz', 3, 'delete', 'W', 1, 'go \n  baz'],
+    ['dW removes spaces before a same-line WORD', 'go foo.bar  baz\nnext', 3, 'delete', 'W', 1, 'go baz\nnext'],
   ] as const)('%s', (_name, text, cursor, kind, motion, count, nextText) => {
     expect(calculateTextChange(text, cursor, { kind, motion, count })).toMatchObject({ nextText })
   })
@@ -535,6 +537,19 @@ describe('Vim text changes beyond deletion', () => {
       nextText: 'abXY',
       nextCursor: 3,
     })
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  // @requirement PRODUCT.md §20.2.20
+  it('preserves the line break when repeating Replace, but not when replaying a Visual put over it', () => {
+    const text = 'ab\ncd'
+    const overwrite = { kind: 'overwrite', text: 'xy', replaced: 2 } as const
+
+    const replace = calculateTextChange(text, 1, { ...overwrite, count: 1 }, true)
+    const put = calculateTextChange(text, 1, overwrite, true)
+
+    expect(replace).toMatchObject({ kind: 'edit', start: 1, end: 2, nextText: 'axy\ncd', nextCursor: 2 })
+    expect(put).toMatchObject({ kind: 'edit', start: 1, end: 3, nextText: 'axycd', nextCursor: 2 })
   })
 
   it('changes case over a counted range and rejects an empty range', () => {

@@ -150,6 +150,70 @@ describe('incremental executor', () => {
     expect(harness.slices() - scheduled).toBe(1)
   })
 
+  // @requirement PRODUCT.md §20.2.26
+  it('uses the known count and skips later rows when a repeat starts outside the cached block', () => {
+    const harness = searchHarness()
+    const neighborhood: SearchNeighborhood = {}
+    const day = 1 as DayNumber
+    let laterReads = 0
+    const document = {
+      roots: [
+        { id: 'a', text: 'a '.repeat(220), children: [] },
+        {
+          id: 'later',
+          get text() {
+            laterReads++
+            return 'a'
+          },
+          children: [],
+        },
+      ],
+    }
+    const jump = (offset: number) =>
+      harness.run({
+        ...base,
+        document,
+        scope: {
+          kind: 'agenda',
+          projection: [{ day, rows: ['a', 'later'].map((nodeId) => ({ nodeId, depth: 0, role: 'match' })) }],
+        },
+        query: 'a',
+        operation: {
+          kind: 'navigate',
+          origin: { nodeId: 'a', day, offset },
+          direction: 1,
+          count: 1,
+          neighborhood,
+        },
+      })
+    expect(jump(0)).toMatchObject({ ordinal: 2, total: 221 })
+    expect(neighborhood.complete).toBeUndefined()
+    expect(laterReads).toBeGreaterThan(0)
+    laterReads = 0
+
+    const result = jump(240)
+
+    expect(result).toMatchObject({ ordinal: 122, total: 221, destination: { nodeId: 'a', start: 242 } })
+    expect(laterReads).toBe(0)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('finds a keyword-view match immediately after the retained neighborhood', () => {
+    const harness = searchHarness()
+    const request: SearchRequest = {
+      ...base,
+      scope: { kind: 'rows', nodeIds: ['a'] },
+      document: { roots: [{ id: 'a', text: 'a '.repeat(100), children: [] }] },
+      query: 'a',
+      // The first scan retains only the next 32 matches after the origin.
+      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 0 }, direction: 1, count: 33, neighborhood: {} },
+    }
+
+    const result = harness.run(request)
+
+    expect(result).toMatchObject({ ordinal: 34, total: 100, destination: { nodeId: 'a', start: 66, end: 67 } })
+  })
+
   it('defers cached caret calculation and skips it when a repeat is canceled', async () => {
     const neighborhood: SearchNeighborhood = {}
     const request: SearchRequest = {
@@ -159,16 +223,18 @@ describe('incremental executor', () => {
     searchHarness().run(request)
     const executor = createSearchExecutor()
     const publish = vi.fn()
+    const publishCanceled = vi.fn()
     const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
 
     try {
-      executor.execute(request, publish)()
+      executor.execute(request, publishCanceled)()
       executor.execute(request, publish)
 
       expect(segment).not.toHaveBeenCalled()
       await Promise.resolve()
 
       expect(segment).toHaveBeenCalledOnce()
+      expect(publishCanceled).not.toHaveBeenCalled()
       expect(publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ordinal: 2 }))
     } finally {
       segment.mockRestore()

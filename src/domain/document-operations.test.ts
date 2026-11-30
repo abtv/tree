@@ -34,6 +34,25 @@ const attachment = { id: 'shared-image', mimeType: 'image/png' as const }
 const url = 'https://a.test'
 const link = { start: 0, end: url.length, url }
 
+// @requirement PRODUCT.md §2.7
+// @requirement PRODUCT.md §20.16
+it('keeps the mark on the original node and the keywords in the document after editing and splitting', () => {
+  const document: Document = {
+    roots: [{ id: 'task', text: 'Task', marked: true, children: [] }],
+    keywords: ['Task'],
+  }
+
+  const edited = editNodeText(document, 'task', 'Task follow-up')
+  const split = splitNode(edited, 'task', 4, 'follow-up')
+
+  expect(edited.roots[0]).toMatchObject({ id: 'task', text: 'Task follow-up', marked: true })
+  expect(split.roots.map(({ id, marked }) => [id, marked])).toEqual([
+    ['task', true],
+    ['follow-up', undefined],
+  ])
+  expect(split.keywords).toEqual(['Task'])
+})
+
 describe('document operation content and retention outcomes', () => {
   it('creates URL siblings with complete metadata and plain siblings without optional fields', () => {
     const document = createInitialDocument('root')

@@ -780,7 +780,7 @@ describe('browser data operations', () => {
   })
 
   it.each(['committed', 'onerror', 'onmessageerror'] as const)(
-    'reloads after %s during replacement without resuming writes or sweeping the committed head',
+    'reloads after %s during replacement and ignores late worker failures',
     async (completion) => {
       const reload = vi.fn()
       const f = fixture()
@@ -801,9 +801,17 @@ describe('browser data operations', () => {
       else worker.onmessageerror!()
 
       expect(reload).toHaveBeenCalledOnce()
+
+      // Navigation has begun, but a queued worker error can still reach the current page.
+      worker.onmessageerror!()
+
+      expect(reload).toHaveBeenCalledOnce()
       expect(f.session.suspendWrites).toHaveBeenCalledOnce()
       expect(f.resume).not.toHaveBeenCalled()
       expect(f.session.discardStagedImages).not.toHaveBeenCalled()
+      expect(f.isRunning()).toBe(true)
+      expect(f.button('data-import').disabled).toBe(true)
+      expect(f.status()).toBe('')
     },
   )
 

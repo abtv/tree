@@ -67,6 +67,15 @@ describe('folding keyword case', () => {
     expect(normalizeKeywordList(['ı', 'i', 'ß', 'ss'])).toEqual(['ı', 'i', 'ß', 'ss'])
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  it('uses simple folding when a Greek letter expands to two letters in uppercase', () => {
+    const stored = 'ᾼ'
+    const lowercase = 'ᾳ'
+
+    expect(normalizeKeywordList([stored, lowercase, 'ΑΙ'])).toEqual([stored, 'ΑΙ'])
+    expect(new KeywordMatcher([stored]).find(lowercase)).toEqual([{ start: 0, end: 1, key: lowercase }])
+  })
+
   // @requirement PRODUCT.md §20.16.3
   it('finds query words in a Search keyword result, merging overlaps', () => {
     const decomposedQuery = `CAFE${String.fromCodePoint(0x301)}`
@@ -77,6 +86,18 @@ describe('folding keyword case', () => {
     ])
     expect(keywordQueryMatches('Café', decomposedQuery)).toEqual([{ start: 0, end: 4 }])
     expect(keywordQueryMatches('Café', '  ')).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §20.16.3
+  it('highlights each match in display order at the offsets of the stored spelling', () => {
+    const letter = String.fromCodePoint(0x10400)
+
+    expect(keywordQueryMatches(`${letter}ab ab café`, 'CAFÉ  B a')).toEqual([
+      { start: 2, end: 4 },
+      { start: 5, end: 7 },
+      { start: 8, end: 12 },
+    ])
+    expect(keywordQueryMatches(letter, letter.toLowerCase())).toEqual([{ start: 0, end: 2 }])
   })
 })
 
@@ -174,6 +195,35 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
+  it('keeps the shorter occurrence at each position where a link hides the longer one', () => {
+    const matcher = new KeywordMatcher(['Team', 'Team Alex'])
+    const text = 'see team Alex, then TEAM Alex'
+    const links = [
+      { start: 9, end: 13 },
+      { start: 25, end: 29 },
+    ]
+
+    expect(matcher.find(text, links)).toEqual([
+      { start: 4, end: 8, key: 'team' },
+      { start: 20, end: 24, key: 'team' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('keeps the original accent when a link leaves only the shorter keyword', () => {
+    const url = 'https://example.com'
+    const text = `Cafe\u0301\u3000${url} Cafe\u0301`
+    const link = { start: 6, end: 6 + url.length, url }
+    const matcher = new KeywordMatcher(['Café', `Café ${url}`])
+    const next = { start: link.end + 1, end: text.length, key: 'café' }
+    const linked = { ...node('a', text), links: [link] }
+
+    // With no hyperlink the longer phrase wins; the real link excludes it, not the shorter phrase.
+    expect(matcher.find(text)).toEqual([{ start: 0, end: link.end, key: `café ${url}` }, next])
+    expect(matcher.nodeKeywords(linked)).toEqual([{ start: 0, end: 5, key: 'café' }, next])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
   it('identifies an occurrence by its keyword when case folding differs from lowercase', () => {
     const matcher = new KeywordMatcher(['σ', 'Mass'])
     const text = 'ς Σ maſſ'
@@ -190,6 +240,51 @@ describe('recognizing keywords', () => {
     // A combining mark belongs to its letter, so `Cafe` does not end before it.
     expect(new KeywordMatcher(['Cafe']).find(text)).toEqual([])
     expect(texts('a 𐐀 b 𐐀𐐁', new KeywordMatcher(['𐐀']).find('a 𐐀 b 𐐀𐐁'))).toEqual(['𐐀'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('maps each match back through nearby text with a different Unicode composition', () => {
+    // U+0300 must stay attached to its base, both after Greek omega and after ASCII a.
+    const text = 'α、β、ὼ、γ, à'.normalize('NFD')
+    const matcher = new KeywordMatcher(['α', 'β', 'ὼ', 'γ', 'à'])
+
+    expect(matcher.find(text)).toEqual([
+      { start: 0, end: 1, key: 'α' },
+      { start: 2, end: 3, key: 'β' },
+      { start: 4, end: 6, key: 'ὼ' },
+      { start: 7, end: 8, key: 'γ' },
+      { start: 10, end: 12, key: 'à' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('maps a keyword that composes across a non-composing mark in the middle of a stretch', () => {
+    // Alpha composes with the iota subscript across the intervening combining small a.
+    const original = '\u03b1\u0363\u0345'
+    const keyword = '\u1fb3\u0363'
+    const text = `β、${original}、γ`
+    const matcher = new KeywordMatcher([keyword, 'γ'])
+
+    expect(matcher.find(text)).toEqual([
+      { start: 2, end: 5, key: keyword },
+      { start: 6, end: 7, key: 'γ' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('does not include preceding punctuation when that punctuation has a different NFC form', () => {
+    const greekQuestionMark = String.fromCodePoint(0x37e)
+
+    expect(new KeywordMatcher(['Launch']).find(`${greekQuestionMark}Launch`)).toEqual([
+      { start: 1, end: 7, key: 'launch' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it('treats a hyphen after a letter with a combining mark as part of the word', () => {
+    const text = `q${String.fromCodePoint(0x307)}‐Vim Vim`
+
+    expect(new KeywordMatcher(['Vim']).find(text)).toEqual([{ start: 7, end: 10, key: 'vim' }])
   })
 
   // @requirement PRODUCT.md §20.16.1
@@ -408,6 +503,13 @@ describe('choosing a phrase to mark', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it.each([0x10000, 0x1d7ff])('marks the whole character %i from the caret after it', (codePoint) => {
+    const character = String.fromCodePoint(codePoint)
+
+    expect(keywordPhraseAt(`${character} next`, character.length, character.length)).toBe(character)
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it('finds no word under a Normal caret on a space or between punctuation', () => {
     expect(keywordPhraseAt('hello wonderful', 5, 6)).toBeUndefined()
     expect(keywordPhraseAt('a -- b', 2, 3)).toBeUndefined()
@@ -486,11 +588,40 @@ describe('completing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.5
+  it('completes before a line break or a following link without replacing either', () => {
+    const expected = { start: 0, end: 2, suggestions: ['Fondue'] }
+    const url = 'https://example.com'
+    const links = [{ start: 3, end: 3 + url.length, url }]
+
+    expect(suggestKeywords(['Fondue'], 'fo\nnext', 2)).toEqual(expected)
+    expect(suggestKeywords(['Fondue'], 'fo ' + url, 2, links)).toEqual(expected)
+  })
+
+  // @requirement PRODUCT.md §20.16.5
+  it('does not extend a completion to a one-letter word on the previous line', () => {
+    expect(suggestKeywords(['X Foxtrot', 'Fondue'], 'x\nfo', 4)).toEqual({
+      start: 2,
+      end: 4,
+      suggestions: ['Fondue'],
+    })
+  })
+
+  // @requirement PRODUCT.md §20.16.5
   it('offers nothing inside a word, after a space, inside a link or without keywords', () => {
+    const hostUrl = 'https://fo.example'
+    const pathUrl = 'https://example.com/fo'
+    const hostCaret = hostUrl.indexOf('.')
+
     expect(suggestKeywords(keywords, 'fox', 2)).toBeUndefined()
     expect(suggestKeywords(keywords, 'fo ', 3)).toBeUndefined()
     expect(suggestKeywords(keywords, 'xfo', 3)).toBeUndefined()
-    expect(suggestKeywords(keywords, 'fo', 2, [{ start: 0, end: 2, url: 'https://example.com' }])).toBeUndefined()
+    expect(suggestKeywords(keywords, hostUrl, hostCaret)?.suggestions).toContain('Fondue')
+    expect(
+      suggestKeywords(keywords, hostUrl, hostCaret, [{ start: 0, end: hostUrl.length, url: hostUrl }]),
+    ).toBeUndefined()
+    expect(
+      suggestKeywords(keywords, pathUrl, pathUrl.length, [{ start: 0, end: pathUrl.length, url: pathUrl }]),
+    ).toBeUndefined()
     expect(suggestKeywords([], 'fo', 2)).toBeUndefined()
   })
 
@@ -511,5 +642,7 @@ describe('completing keywords', () => {
     expect(suggestKeywords(hyphenated, 'Non-Vi', 6)).toEqual({ start: 0, end: 6, suggestions: ['Non-Vim mode'] })
     expect(suggestKeywords(hyphenated, 'say Vi-x', 6)).toBeUndefined()
     expect(suggestKeywords(hyphenated, 'say vi', 6)?.suggestions).toEqual(['Vimrc'])
+    expect(suggestKeywords(['Vimrc'], 'Non‐Vi', 6)).toBeUndefined()
+    expect(suggestKeywords(['Vimrc'], '‐Vi', 3)).toEqual({ start: 1, end: 3, suggestions: ['Vimrc'] })
   })
 })

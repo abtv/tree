@@ -164,6 +164,12 @@ const cases: PersistedStateCase[] = [
     decision: 'reject',
     error: 'The saved document has an unsupported format.',
   },
+  ...[0, 3.5, '7'].map((version): PersistedStateCase => ({
+    name: `rejects ${JSON.stringify(version)} as a document schema version`,
+    state: { ...validState, version, view: { expandedIds: [] } },
+    decision: 'reject',
+    error: 'The saved document has an unsupported format.',
+  })),
   {
     name: 'accepts version 7 keywords, including entries that parsing normalizes away',
     state: {

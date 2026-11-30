@@ -4,6 +4,7 @@ import {
   findCharacter,
   firstNonWhitespace,
   imageTextReturnCursor,
+  lineLastCharacter,
   moveWORDBackward,
   moveWORDEnd,
   moveWORDForward,
@@ -11,6 +12,7 @@ import {
   moveWordEnd,
   moveWordEndBackward,
   moveWordForward,
+  normalLineCursor,
   isImageCaretCursor,
   moveCharacterCursor,
   textObjectRange,
@@ -323,6 +325,17 @@ describe('Vim word motions at boundaries', () => {
 })
 
 describe('Vim text-object boundaries', () => {
+  // @requirement PRODUCT.md §20.2.33
+  it('keeps word and WORD objects on the current logical line', () => {
+    const text = 'first\none.two  three'
+
+    expect(textObjectRange(text, 1, 'a', 'w')).toEqual({ start: 0, end: 5 })
+    expect(textObjectRange(text, 7, 'a', 'w')).toEqual({ start: 6, end: 9 })
+    expect(textObjectRange(text, 7, 'a', 'W')).toEqual({ start: 6, end: 15 })
+    expect(textObjectRange(text, 16, 'i', 'w')).toEqual({ start: 15, end: 20 })
+    expect(textObjectRange(text, 1, 'i', 'w', 2)).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §20.2.17
   it.each([
     ['[', '[word]'],
@@ -379,6 +392,14 @@ describe('Vim text-object boundaries', () => {
   })
 
   // @requirement PRODUCT.md §20.2.17
+  it('skips an earlier quoted string when the caret is on a later delimiter', () => {
+    const text = '"one" "two"'
+
+    expect(textObjectRange(text, 6, 'i', '"')).toEqual({ start: 7, end: 10 })
+    expect(textObjectRange(text, 10, 'i', '"')).toEqual({ start: 7, end: 10 })
+  })
+
+  // @requirement PRODUCT.md §20.2.17
   it.each([
     ['the first string after the caret', 'x "ab"', 0, 'i', 1, { start: 3, end: 5 }],
     ['the gap between two strings, as in Vim', '"a" x "b"', 4, 'i', 1, { start: 3, end: 6 }],
@@ -410,6 +431,25 @@ describe('Vim text-object boundaries', () => {
 })
 
 describe('Vim word motions at clamped boundaries', () => {
+  // @requirement PRODUCT.md §20.2.33
+  it('stops on an empty middle line and lets a second motion leave it', () => {
+    const text = 'one\n\ntwo'
+    const indented = 'one\n  two'
+
+    for (const forward of [moveWordForward, moveWORDForward]) {
+      expect(forward(text, 0)).toBe(4)
+      expect(forward(text, 4)).toBe(5)
+      expect(forward(indented, 0)).toBe(6)
+    }
+    for (const backward of [moveWordBackward, moveWORDBackward, moveWordEndBackward]) {
+      expect(backward(text, 5)).toBe(4)
+    }
+    expect(normalLineCursor(text, 3)).toBe(2)
+    expect(normalLineCursor(text, 4)).toBe(4)
+    expect(lineLastCharacter(text, 4)).toBe(4)
+    expect(vimPastePosition(text, 4, true)).toBe(4)
+  })
+
   it('stops a word-end motion at the final punctuation run without passing the node edge', () => {
     expect(moveWordEnd('word...', 4)).toBe(6)
     expect(moveWordEnd('...', 0)).toBe(2)

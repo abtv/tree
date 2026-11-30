@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { calendarDateOf, dayNumberOf, formatCanonicalDate } from './calendar-date'
+import * as calendar from './calendar-date'
 import { suggestDates } from './natural-date'
 
 const day = (value: string): number => {
@@ -661,6 +662,22 @@ describe('natural date expression table proposed in AG-22', () => {
     expect(dates('Dec 31', last)).toEqual(['9999-12-31', '9998-12-31'])
     expect(dates('today', first)).toEqual(['0000-01-01'])
     expect(dates('today', last)).toEqual(['9999-12-31'])
+  })
+
+  // @requirement PRODUCT.md §22.1
+  it('finds leap-day alternatives around a distant century without scanning the preceding calendar', () => {
+    const reference = day('9900-03-01')
+    const validateDate = vi.spyOn(calendar, 'isValidCalendarDate')
+
+    try {
+      const suggestions = dates('Feb 29', reference)
+
+      expect(suggestions).toEqual(['9904-02-29', '9896-02-29'])
+      expect(validateDate.mock.calls.length).toBeGreaterThan(0)
+      expect(validateDate.mock.calls.length).toBeLessThan(32)
+    } finally {
+      validateDate.mockRestore()
+    }
   })
 
   it('initializes the canonical limits correctly on a fresh module load', async () => {

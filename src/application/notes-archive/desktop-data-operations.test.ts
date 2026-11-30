@@ -1027,7 +1027,7 @@ describe('desktop notes operations', () => {
   })
 
   // @requirement PRODUCT.md §25.2
-  it('flushes before starting, rejects duplicate commands, reports progress and expires complete success', async () => {
+  it('flushes before export, reports progress only while running, and expires complete success', async () => {
     vi.useFakeTimers()
     const { operations, api, store, progress, command } = harness()
     const flush = deferred<void>()
@@ -1055,6 +1055,7 @@ describe('desktop notes operations', () => {
 
     flush.resolve()
     await job
+    progress({ imagesDone: 2, imageCount: 2 })
 
     expect(api.startNotesExport).toHaveBeenCalledOnce()
     expect(operations.getSnapshot()).toEqual({ phase: 'done', text: 'Exported “Notes.zip”.', autoDismiss: true })

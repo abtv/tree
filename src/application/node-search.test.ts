@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { searchKeywords } from './keyword-search'
 import { runGlobalSearch, searchNodes } from './node-search'
 import type { Document } from '../domain/document'
 
@@ -150,6 +151,41 @@ it('publishes matched keywords after flags and before ordinary matches in one li
     { id: 'mass project', text: 'Maſſ Project', path: null, keyword: true },
     expect.objectContaining({ id: 'plain' }),
   ])
+})
+
+// @requirement PRODUCT.md §20.14.3
+// @requirement PRODUCT.md §20.16.3
+it('matches whole query terms and puts keywords first when no matched nodes are flagged', () => {
+  const scheduled: (() => void)[] = []
+  const publish = vi.fn()
+
+  runGlobalSearch(
+    {
+      roots: [{ id: 'plain', text: 'Blue Planet release', children: [] }],
+      keywords: ['Lube Planet', 'blue Planet', 'Plan Blue'],
+    },
+    'Blue Plane',
+    publish,
+    {
+      schedule: (run) => {
+        scheduled.push(run)
+        return () => undefined
+      },
+    },
+  )
+  scheduled.shift()?.()
+
+  expect(publish).toHaveBeenCalledExactlyOnceWith([
+    { id: 'blue planet', text: 'blue Planet', path: null, keyword: true },
+    { id: 'plain', text: 'Blue Planet release', path: null },
+  ])
+})
+
+// @requirement PRODUCT.md §20.16.3
+it('does not start a keyword filter scan for a query made only of whitespace', () => {
+  const work = searchKeywords(['Blue Planet'], ' \t\n')
+
+  expect(work.next()).toEqual({ done: true, value: [] })
 })
 
 // @requirement PRODUCT.md §20.14.3
@@ -333,7 +369,7 @@ it('keeps a clipped image match found after the streaming scan yields', () => {
 })
 
 // @requirement PRODUCT.md §20.14.2
-it.each(['😀', '\u{10000}', '\u{203ff}'])('does not split %s at the trailing excerpt boundary', (character) => {
+it.each(['😀', '\u{10000}', '\u{203ff}', '\u{10fffd}'])('does not split %s at the excerpt end', (character) => {
   const before = `needle ${'x'.repeat(88)}`
   const source: Document = {
     roots: [

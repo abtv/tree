@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EditorStore, type EditorServices } from './editor-store'
+import { EditorStore, type ClipboardValue, type EditorServices } from './editor-store'
 import type { Document, PersistedEditorState, TreeNode } from '../domain/document'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { HISTORY_LIMIT } from './editor-history'
@@ -122,6 +122,20 @@ describe('marking keywords', () => {
     expect(ready(store).document.keywords).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.16.1
+  it('removes a phrase on its final selected character but marks a longer selection as a new phrase', async () => {
+    const { store } = await setup({
+      roots: [node('a', 'Alpha Beta'), node('b', 'Alex later')],
+      keywords: ['Alpha Beta', 'Alex'],
+    })
+
+    expect(store.toggleKeyword('a', 10, 9)).toBe(true)
+    expect(ready(store).document.keywords).toEqual(['Alex'])
+
+    expect(store.toggleKeyword('b', 0, 7)).toBe(true)
+    expect(ready(store).document.keywords).toEqual(['Alex', 'Alex later'])
+  })
+
   // @requirement PRODUCT.md §20.16.2
   it('opens and removes a keyword from an occurrence that case folding matches', async () => {
     const { store } = await setup({ roots: [node('a', 'ς end')], keywords: ['σ'] })
@@ -172,6 +186,15 @@ describe('keyword occurrences in a Search path', () => {
     expect(store.pathKeywordRanges('missing', 'Launch')).toEqual([])
     expect(store.pathKeywordRanges(undefined, 'Launch')).toEqual([])
   })
+})
+
+// @requirement PRODUCT.md §20.16.2
+it('does not apply keyword offsets to stale or substitute text in a Search result', async () => {
+  const { store } = await setup()
+
+  expect(store.keywordRanges('vim', 'Alex needs Vim')).toEqual([{ start: 0, end: 4, key: 'alex' }])
+  expect(store.keywordRanges('vim', 'Image')).toEqual([])
+  expect(store.keywordRanges('vanished', 'Alex needs Vim')).toEqual([])
 })
 
 describe('the keyword view', () => {
@@ -422,6 +445,34 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('applies global and row fold commands only to the keyword view', async () => {
+    const { store } = await setup({
+      roots: [node('other', 'Alex here'), node('root', 'Alex', [node('branch', 'Branch', [node('leaf', 'Leaf')])])],
+      keywords: ['Alex'],
+    })
+    store.openKeyword('alex')
+    const treeExpansion = ready(store).expansion
+    const visible = () => rows(store).map(([id]) => id)
+
+    store.applyFold('open-all')
+    expect(visible()).toEqual(['other', 'root', 'branch', 'leaf'])
+
+    store.applyFold('close-recursive', 'root')
+    expect(visible()).toEqual(['other', 'root'])
+
+    store.applyFold('open', 'root')
+    expect(visible()).toEqual(['other', 'root', 'branch'])
+
+    store.applyFold('open-all')
+    store.selectNode('leaf', 2)
+    store.applyFold('close-all')
+
+    expect(visible()).toEqual(['other', 'root'])
+    expect(ready(store).focus).toMatchObject({ nodeId: 'root', cursor: 0 })
+    expect(ready(store).expansion).toBe(treeExpansion)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('keeps the selection on a child that still shows as its own row after its parent folds', async () => {
     const { store } = await setup({
       roots: [node('parent', 'Alex parent', [node('child', 'child'), node('other', 'other')])],
@@ -470,6 +521,19 @@ describe('the keyword view', () => {
     store.moveSelectionBoundary('first', 0)
 
     expect(ready(store).keywordView?.headingSelected).toBe(true)
+
+    store.moveSelectionBoundary('last', 0)
+    expect(ready(store).location.selectedNodeId).toBe('later')
+
+    store.moveSelectionBoundary('last', 0, 2)
+    expect(ready(store).location.selectedNodeId).toBe('reviews')
+
+    store.moveSelection('up', 0)
+    expect(ready(store).keywordView?.headingSelected).toBe(false)
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+
+    store.moveSelection('down', 0)
+    expect(ready(store).location.selectedNodeId).toBe('reviews')
   })
 
   // @requirement PRODUCT.md §20.16.4
@@ -657,6 +721,33 @@ describe('the keyword view', () => {
     expect(store.starTarget).toBeUndefined()
     expect(store.toggleMarkNode()).toBe(false)
     expect(store.toggleStarNode()).toBe(false)
+    expect(ready(store).document).toBe(before)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('does not paste into a row after the heading takes its selection while the clipboard read is pending', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    const before = ready(store).document
+    let deliver!: (value: ClipboardValue) => void
+    const clipboard = new Promise<ClipboardValue>((resolve) => {
+      deliver = resolve
+    })
+    let notifyRead!: () => void
+    const readStarted = new Promise<void>((resolve) => {
+      notifyRead = resolve
+    })
+
+    const paste = store.paste('vim', 0, () => {
+      notifyRead()
+      return clipboard
+    })
+    await readStarted
+    store.selectKeywordHeading()
+    deliver({ kind: 'text', text: 'not for the heading' })
+    await paste
+
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
     expect(ready(store).document).toBe(before)
   })
 

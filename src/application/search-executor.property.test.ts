@@ -10,6 +10,7 @@ import type {
 } from './search-executor'
 import type { DayNumber } from '../domain/calendar-date'
 import { searchScope, type SearchScope, type SearchText } from '../domain/search-scope'
+import { propertyRuns } from '../test/property-runs'
 
 it('navigates both directions through the same ordered corpus after reorder and removal', () => {
   fc.assert(
@@ -149,7 +150,8 @@ function literalJump(
   }
 }
 
-it('jumps from retained capped-search positions in literal match order', () => {
+function verifyRetainedOrder(view: 'Tree' | 'Agenda') {
+  const agenda = view === 'Agenda'
   const nodeText = fc.array(fc.constantFrom('a', 'a', 'b', ' '), { maxLength: 12 }).map((chars) => chars.join(''))
   const step = fc.record({
     origin: fc.constantFrom('repeat', 'repeat', 'repeat', 'manual', 'heading'),
@@ -164,11 +166,10 @@ it('jumps from retained capped-search positions in literal match order', () => {
       // A large node places Tree totals on both sides of the 8192-match retention limit.
       fc.option(fc.record({ at: fc.nat(), size: fc.integer({ min: 8100, max: 8250 }) }), { freq: 3 }),
       fc.constantFrom('a', 'aa', 'ab'),
-      fc.boolean(),
       fc.option(fc.nat()),
       fc.array(fc.array(fc.nat(), { maxLength: 8 }), { minLength: 1, maxLength: 6 }),
       fc.array(step, { minLength: 1, maxLength: 40 }),
-      (texts, large, query, agenda, narrow, dayPicks, steps) => {
+      (texts, large, query, narrow, dayPicks, steps) => {
         const roots = texts.map(([own, ...children], i) => ({
           id: `r${i}`,
           text: own!,
@@ -224,5 +225,14 @@ it('jumps from retained capped-search positions in literal match order', () => {
         }
       },
     ),
+    // Keep 100 generated cases across both views.
+    { numRuns: propertyRuns(50) },
   )
-})
+}
+
+// Per-test mutation coverage instruments every match in the generated 8k-character nodes.
+it.each(['Tree', 'Agenda'] as const)(
+  'keeps retained search positions in literal order in %s',
+  verifyRetainedOrder,
+  15_000,
+)

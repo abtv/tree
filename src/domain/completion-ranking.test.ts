@@ -22,6 +22,21 @@ it('recognizes word prefixes with the default underscore separator', () => {
 })
 
 // @requirement PRODUCT.md §22.1
+it.each([
+  ['axb', [4, -1, 2, 0, 3]],
+  ['ax_b_b', [4, -2, 3, 0, 6]],
+  ['axbb', [4, -1, 2, 0, 4]],
+])('ranks %s without allocating alignment buffers when no alternative improves the match', (name, expected) => {
+  const workspace = new CompletionRankWorkspace()
+  const originalBuffer = workspace.words
+
+  const rank = rankCompletionName(name, 'ab', '_', workspace)
+
+  expect(rank).toEqual(expected)
+  expect(workspace.words).toBe(originalBuffer)
+})
+
+// @requirement PRODUCT.md §22.1
 it('reuses numeric workspace storage for equal and shorter ambiguous names', () => {
   const workspace = new CompletionRankWorkspace()
   const first = rankCompletionName('a_a_b_c', 'ac', '_', workspace)

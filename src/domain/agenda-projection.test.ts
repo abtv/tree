@@ -25,7 +25,7 @@ describe('Agenda projection', () => {
     )
   })
 
-  it('avoids comparing an unchanged root again for each retained day', () => {
+  it('does not revisit unchanged roots when all day rows are reused', () => {
     const dates = Array.from({ length: 20 }, (_, index) => `2026-10-${String(index + 1).padStart(2, '0')}`).join(' ')
     const unaffected = node('unaffected', '2026-10-01 Other task')
     const document = { roots: [node('edited', dates), unaffected] }
@@ -43,7 +43,7 @@ describe('Agenda projection', () => {
 
     expect(result).toHaveLength(20)
     expect(result).toEqual(projection)
-    expect(rootReads).toBeLessThanOrEqual(3)
+    expect(rootReads).toBeLessThanOrEqual(2)
   })
 
   // @requirement PRODUCT.md §23.6

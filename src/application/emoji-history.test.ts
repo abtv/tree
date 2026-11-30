@@ -32,6 +32,9 @@ it('keeps local history available when the host has no preference writer', async
   const history = new EmojiHistory(undefined, report)
 
   history.remember('rocket')
+
+  expect(history.hasPendingChanges()).toBe(false)
+
   await history.flush()
 
   expect(history.suggestions[0]?.shortcode).toBe('rocket')
@@ -84,11 +87,14 @@ it('serializes concurrent acceptances and retries a failed preference on flush',
   history.remember('rocket')
 
   expect(write).toHaveBeenCalledOnce()
+  expect(history.hasPendingChanges()).toBe(true)
+
   release()
   await vi.waitFor(() => expect(report).toHaveBeenCalledOnce())
   await history.flush()
 
   expect(write).toHaveBeenLastCalledWith(['rocket', 'cat'])
+  expect(history.hasPendingChanges()).toBe(false)
 })
 
 it('retries a failed write when the same first emoji is accepted again', async () => {
@@ -100,6 +106,8 @@ it('retries a failed write when the same first emoji is accepted again', async (
   const history = new EmojiHistory(write, report)
   history.remember('cat')
   await vi.waitFor(() => expect(report).toHaveBeenCalledOnce())
+
+  expect(history.hasPendingChanges()).toBe(true)
 
   history.remember('cat')
   await history.flush()

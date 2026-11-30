@@ -14,7 +14,7 @@ const document: Document = {
     ]),
     node('notes', 'Alex apple'),
   ],
-  keywords: ['Alex'],
+  keywords: ['Alex', 'Project', 'Unused'],
 }
 
 beforeEach(() => {
@@ -89,6 +89,7 @@ it('keeps the first Find result when navigation starts from the selected heading
 
   expect(ready(store).keywordView?.headingSelected).toBe(false)
   expect(ready(store).location.selectedNodeId).toBe('vim')
+  expect(ready(store).focus).toMatchObject({ nodeId: 'vim', cursor: 11, revealLine: true })
   expect(store.search.getResult()?.destination?.nodeId).toBe('vim')
 })
 
@@ -116,6 +117,43 @@ it('finds forward from the heading from before the first row and backward from i
   await vi.runAllTimersAsync()
 
   expect(store.search.getResult()?.destination).toMatchObject({ nodeId: 'notes', start: 0 })
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('reports no Find destination and keeps the heading when the keyword view has no rows', async () => {
+  const store = await setup()
+  store.openKeyword('unused')
+
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+
+  expect(ready(store).keywordView?.headingSelected).toBe(true)
+  expect(store.search.getResult()?.destination).toBeUndefined()
+  expect(store.search.session.getSnapshot()).toMatchObject({ confirmed: 'apple', visible: true })
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('clears old Find feedback when switching keywords and repeats only among the new rows', async () => {
+  const store = await setup()
+  store.openKeyword('alex')
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  expect(store.search.getResult()?.destination).toBeDefined()
+
+  store.openKeyword('project')
+
+  expect(store.search.session.getSnapshot()).toMatchObject({ confirmed: 'apple', visible: false })
+  expect(store.search.getResult()).toBeUndefined()
+
+  store.search.navigate(store.searchOrigin(0), 1, 1)
+  await vi.runAllTimersAsync()
+
+  expect(store.search.getResult()?.destination).toBeUndefined()
+  expect(ready(store).location.selectedNodeId).toBe('tree')
 })
 
 // @requirement PRODUCT.md §20.2.31

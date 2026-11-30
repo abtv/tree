@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { buildNodeIndex, toggleStarNode, type Document, type TreeNode } from '../domain/document'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  buildNodeIndex,
+  deleteNode,
+  MAX_DOCUMENT_DEPTH,
+  toggleStarNode,
+  type Document,
+  type TreeNode,
+} from '../domain/document'
 import {
   COLLAPSED_EXPANSION_STATE,
   activateExpansionView,
@@ -229,6 +236,30 @@ describe('expansion views', () => {
     expect(work.viewOwnerId).toBe('work')
     expect(ids(work)).toEqual(['project', 'task'])
     expect(work.otherViews.get(null)).toBe(root.expandedIds)
+  })
+
+  // @requirement PRODUCT.md §2.4
+  it('skips a deleted branch while inheriting folds and keeps its choice in the original view for undo', () => {
+    const root = expansionFromIds(['project', 'notes'])
+    const afterDeletion = deleteNode(document, 'notes')
+    const index = buildNodeIndex(afterDeletion)
+    const lookup = index.get.bind(index)
+    // Inheritance must stop following a remembered ID once its path ends.
+    let reads = 0
+    const budget = MAX_DOCUMENT_DEPTH * (root.expandedIds.size + 2)
+    const guard = vi.spyOn(index, 'get').mockImplementation((id) => {
+      if (++reads > budget) throw new Error('Fold inheritance exceeded the bounded path lookups.')
+      return lookup(id)
+    })
+
+    try {
+      const work = activateExpansionView(root, afterDeletion, 'work')
+
+      expect(ids(work)).toEqual(['project'])
+      expect(ids(activateExpansionView(work, document, null))).toEqual(['notes', 'project'])
+    } finally {
+      guard.mockRestore()
+    }
   })
 
   it('returns the same state while the active view governs the location', () => {

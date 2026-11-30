@@ -30,6 +30,19 @@ it('keeps an occurrence that ends at the label end and skips one inside a link',
 })
 
 // @requirement PRODUCT.md §20.16.2
+it('keeps path highlight offsets through trimmed whitespace and a supplementary character', () => {
+  const letter = String.fromCodePoint(0x10400)
+  const ancestors = [ancestor(' \t Alex\n  notes'), { ...ancestor(`  ${letter} Alex`), id: 'b' }]
+  const matcher = new KeywordMatcher(['Alex', letter])
+
+  expect(pathKeywords(ancestors, matcher)).toEqual([
+    { start: 0, end: 4, key: 'alex' },
+    { start: 13, end: 15, key: letter.toLowerCase() },
+    { start: 16, end: 20, key: 'alex' },
+  ])
+})
+
+// @requirement PRODUCT.md §20.16.2
 // @requirement PRODUCT.md §22.1
 it('searches a long ancestor once and reads its occurrences from the cache on every later path', () => {
   const long: TreeNode = ancestor('Launch '.repeat(100_000))

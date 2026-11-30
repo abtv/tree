@@ -4,6 +4,7 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { displayedNodes, type Document, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, expansionFromIds } from '../application/expansion-state'
 import { buildVisibleRows } from '../application/visible-rows'
+import { createRealStoreHarness } from './test/real-store-harness'
 import { navigateVertically, type VimVerticalNavigationStore } from './vim-vertical-navigation'
 
 function node(id: string, text: string, children: TreeNode[] = []): TreeNode {
@@ -493,6 +494,28 @@ describe('Vim vertical navigation', () => {
     })
 
     expect(moveSelection).toHaveBeenCalledWith('up', 2, -1)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('stops a counted upward motion on the read-only keyword heading without restoring an editor caret', async () => {
+    const first = node('first', 'Plan one')
+    const second = node('second', 'Plan two')
+    const harness = await createRealStoreHarness({ document: { roots: [first, second], keywords: ['Plan'] } })
+    harness.store.openKeyword('plan')
+    harness.store.selectNode(second.id, 1)
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: harness.store,
+      node: second,
+      caret: { cursor: 1, imageActive: false },
+      direction: 'up',
+      count: 4,
+      applyCaretState,
+    })
+
+    expect(harness.snapshot().keywordView?.headingSelected).toBe(true)
+    expect(applyCaretState.mock.calls).toEqual([[first.id, { cursor: 1, imageActive: false }, true]])
   })
 
   it('crosses from a selection that is not among the visible rows', () => {

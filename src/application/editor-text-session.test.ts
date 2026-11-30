@@ -97,6 +97,19 @@ describe('EditorTextSession', () => {
     expect(time.armed()).toBe(1)
   })
 
+  // @requirement PRODUCT.md §10
+  it('keeps a Vim change in the Insert undo step even if the user pauses before typing', () => {
+    const time = manualClock()
+    const session = new EditorTextSession(time.clock)
+    session.begin('a')
+    session.scheduleBoundary()
+
+    session.setHeld(true)
+    time.fire()
+
+    expect(session.isActive('a')).toBe(true)
+  })
+
   it('ends the session once after the next edit is marked standalone', () => {
     const session = new EditorTextSession(manualClock().clock)
 

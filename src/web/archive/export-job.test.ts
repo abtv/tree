@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { serializeState, type TreeNode } from '../../domain/document'
 import { INVALID_NOTES_MESSAGE } from '../../application/notes-archive/export-notes'
-import { concat, readArchive, sameBytes } from '../../infrastructure/archive/zip-test-utils'
+import { concat, listCentralEntries, readArchive, sameBytes } from '../../infrastructure/archive/zip-test-utils'
 import type { ArchiveWorkerMessage } from '../workers/archive-protocol'
 import { CHUNK_FLUSH_BYTES, runExportJob } from './export-job'
 
@@ -87,6 +87,37 @@ describe('archive worker export job', () => {
     const chunks = chunksOf(posts)
     expect(chunks.some((chunk) => chunk.buffer === image.buffer)).toBe(true)
     expect(sameBytes(readArchive(concat(chunks)).get('attachments/boundary.png'), image)).toBe(true)
+  })
+
+  it('flushes an exact one-MiB batch before writing the next entry', async () => {
+    const head = headWithImages(['a', 'b'])
+    const sampleImage = new Uint8Array([1])
+    const nextImage = new Uint8Array([2])
+    const sample = concat(chunksOf(await run(head, { a: sampleImage, b: nextImage })))
+    const nextEntry = listCentralEntries(sample).find(({ name }) => name === 'attachments/b.png')!
+    // The first image is stored uncompressed. Each added byte moves the next entry by one byte.
+    const firstImage = new Uint8Array(CHUNK_FLUSH_BYTES - nextEntry.localHeaderOffset + sampleImage.byteLength).fill(3)
+
+    const chunks = chunksOf(await run(head, { a: firstImage, b: nextImage }))
+
+    expect(chunks[0]!.byteLength).toBe(CHUNK_FLUSH_BYTES)
+    const entries = readArchive(concat(chunks))
+    expect(sameBytes(entries.get('attachments/a.png'), firstImage)).toBe(true)
+    expect(entries.get('attachments/b.png')).toEqual(nextImage)
+  })
+
+  it('does not send an empty chunk after an archive that fills the last batch exactly', async () => {
+    const head = headWithImages(['a'])
+    const sampleImage = new Uint8Array([1])
+    const sample = concat(chunksOf(await run(head, { a: sampleImage })))
+    const image = new Uint8Array(CHUNK_FLUSH_BYTES - sample.byteLength + sampleImage.byteLength).fill(3)
+
+    const posts = await run(head, { a: image })
+    const chunks = chunksOf(posts)
+
+    expect(chunks.map((chunk) => chunk.byteLength)).toEqual([CHUNK_FLUSH_BYTES])
+    expect(sameBytes(readArchive(concat(chunks)).get('attachments/a.png'), image)).toBe(true)
+    expect(posts.at(-1)?.message).toMatchObject({ type: 'done', summary: { archiveBytes: CHUNK_FLUSH_BYTES } })
   })
 
   it('keeps each buffered image intact when the source reuses its read buffer', async () => {

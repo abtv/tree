@@ -34,6 +34,30 @@ it('keeps one drain and one active job while accepting later work in order', () 
   expect(queue.start()).toBe(true)
 })
 
+// @requirement PRODUCT.md §15.1
+it('queues each unique image inside a branch whose root has no image', () => {
+  const queue = new ImageToTextQueue()
+  const document: Document = {
+    roots: [{ id: 'album', text: '', children: [image('first', 'shared'), image('copy', 'shared'), image('other')] }],
+  }
+
+  queue.enqueueReindex(document)
+  queue.start()
+  const jobs = []
+  for (let job = queue.next(); job !== undefined; job = queue.next()) {
+    jobs.push(job)
+    queue.complete(job)
+  }
+
+  expect(jobs).toHaveLength(2)
+  expect(jobs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: 'reindex', attachmentId: 'shared' }),
+      expect.objectContaining({ kind: 'reindex', attachmentId: 'other' }),
+    ]),
+  )
+})
+
 it.each(['index', 'reindex'] as const)('reconciles the source of an active %s job without reviving it', (kind) => {
   const queue = new ImageToTextQueue()
   const original: Document = {

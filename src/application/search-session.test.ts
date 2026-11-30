@@ -418,7 +418,7 @@ it('confirms an emptied draft with the recalled query instead of the empty draft
   expect(jump).toHaveBeenCalledOnce()
 })
 
-it('keeps a completed confirmation without a jump when a subscriber interrupts it', () => {
+it.each(['interrupts', 'hides'] as const)('does not jump when a subscriber %s search during confirmation', (action) => {
   const harness = searchHarness()
   const session = new SearchSession(harness.executor)
   const jump = vi.fn()
@@ -428,14 +428,19 @@ it('keeps a completed confirmation without a jump when a subscriber interrupts i
   harness.flush()
   const stop = session.subscribe(() => {
     stop()
-    session.interruptNavigation()
+    if (action === 'hides') session.hide()
+    else session.interruptNavigation()
   })
 
   session.confirm(jump)
   harness.flush()
 
   expect(jump).not.toHaveBeenCalled()
-  expect(session.getSnapshot()).toMatchObject({ confirmed: 'aa', visible: true, count: { total: 2 } })
+  expect(session.getSnapshot()).toEqual(
+    action === 'hides'
+      ? { confirmed: 'aa', visible: false, pending: false }
+      : { confirmed: 'aa', visible: true, pending: false, count: { kind: 'count', total: 2, capped: false } },
+  )
 })
 
 it('drops a hidden repeat that a subscriber interrupts as its feedback returns', () => {
@@ -497,6 +502,23 @@ it('keeps a confirmation made by a subscriber waiting for its own count', () => 
   jobs.at(-1)!.publish({ kind: 'count', total: 4, capped: false })
 
   expect(jobs.at(-1)!.request).toMatchObject({ query: 'a', operation: { kind: 'navigate' } })
+})
+
+it('keeps only one count when a subscriber replaces a draft before counting', () => {
+  const { session, jobs } = controlledSession()
+  session.replaceContext(context)
+  session.begin(origin)
+  const stop = session.subscribe(() => {
+    stop()
+    session.edit('a')
+  })
+
+  session.edit('aa')
+
+  const active = jobs.filter(({ cancel }) => cancel.mock.calls.length === 0)
+  expect(active).toHaveLength(1)
+  expect(active[0]!.request).toMatchObject({ query: 'a', operation: { kind: 'count' } })
+  expect(session.getSnapshot()).toMatchObject({ draft: 'a', pending: true })
 })
 
 it('lets a newer jump replace a confirmation that waits for its count', () => {

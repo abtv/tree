@@ -290,6 +290,21 @@ it('restores before an outside press and leaves its explicit destination focused
   expect(document.activeElement).toBe(outside)
 })
 
+it('does not recapture focus after an outside press on a non-focusable surface', async () => {
+  const f = fixture()
+  f.editor.focus()
+  f.open()
+
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  expect(document.activeElement).toBe(f.editor)
+  // The default action of the outside press leaves no focused control.
+  f.editor.blur()
+  await Promise.resolve()
+
+  expect(f.menu.hidePopover).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(document.body)
+})
+
 it('ignores inside presses and composing Escape while consuming an ordinary Escape', () => {
   const f = fixture()
   f.editor.focus()

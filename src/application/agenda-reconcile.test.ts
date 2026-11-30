@@ -11,6 +11,7 @@ import {
   focusAgendaState,
 } from './agenda-state'
 import { expect, it } from 'vitest'
+import { dayNumberOf } from '../domain/calendar-date'
 import { deleteNode, editNodeText, toggleMarkNode, type Document } from '../domain/document'
 import {
   agendaHistorySelection,
@@ -63,6 +64,24 @@ it('falls back to the day when the active task is deleted', () => {
 
   expect(next?.selectedKey).toBe('day:100')
   expect(activeAgendaOccurrence(next)).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §23.7
+it('falls back to the dated Tuesday heading rather than the Overdue heading after deletion', () => {
+  const tuesday = dayNumberOf({ year: 2026, month: 10, day: 6 })
+  const source: Document = {
+    roots: [
+      { id: 'overdue', text: '2026-10-04 Outstanding', children: [] },
+      { id: 'active', text: '2026-10-06 Active', children: [] },
+    ],
+  }
+  const open = openAgendaState({ currentParentId: null, selectedNodeId: 'overdue' }, 0, tuesday)
+  const rows = buildAgendaRows(agendaProjection(source, open), open, undefined, source)
+  const selected = applyAgendaCommand(open, { kind: 'select', key: `node:${tuesday}:active` }, rows)
+
+  const next = reconcileAgenda(deleteNode(source, 'active'), selected, false, undefined, source)
+
+  expect(next?.selectedKey).toBe(dayKey(tuesday))
 })
 
 // @requirement PRODUCT.md §23.3

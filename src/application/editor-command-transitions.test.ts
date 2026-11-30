@@ -507,6 +507,19 @@ describe('editor command transitions', () => {
     ).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §8.2
+  it('keeps an empty current-parent heading and its subtree when Backspace edits it', () => {
+    const input: Document = {
+      roots: [
+        { id: 'heading', text: '', children: [{ id: 'child', text: 'Keep this child', children: [] }] },
+        { id: 'another', text: 'Another root', children: [] },
+      ],
+    }
+    const location = { currentParentId: 'heading', selectedNodeId: 'heading' }
+
+    expect(deleteEmptySelectedTransition(input, location)).toBeUndefined()
+  })
+
   it('creates siblings before or through splits, and creates a first child from the current parent', () => {
     const before = createSiblingOrFirstChildTransition(
       document,
