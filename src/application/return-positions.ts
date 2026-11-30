@@ -7,8 +7,6 @@ interface ReturnPosition {
   readonly top: number
 }
 
-const UNCHECKED = Symbol('unchecked')
-
 /**
  * Where the row of each entered node stood in the window when the user entered it, so that going
  * back can return the row there (`docs/PRODUCT.md` §7.1). Session memory only: nothing here is saved.
@@ -18,7 +16,8 @@ const UNCHECKED = Symbol('unchecked')
  */
 export class ReturnPositions {
   private readonly entries = new Map<NodeId, ReturnPosition>()
-  private checkedParentId: NodeId | null | typeof UNCHECKED = UNCHECKED
+  private checkedParentId: NodeId | null = null
+  private checkedStructuralVersion: number | undefined
 
   public remember(nodeId: NodeId, level: NodeId | null, top: number): void {
     this.entries.set(nodeId, { level, top })
@@ -39,15 +38,17 @@ export class ReturnPositions {
   }
 
   /** Forgets every entry whose node is no longer the current parent or one of its ancestors. */
-  public retainPath(document: Document, currentParentId: NodeId | null): void {
+  public retainPath(document: Document, currentParentId: NodeId | null, structuralVersion: number): void {
     if (this.entries.size === 0) {
-      this.checkedParentId = UNCHECKED
+      this.checkedStructuralVersion = undefined
       return
     }
 
-    // Typing publishes a new document on every keystroke; the path changes only with the parent.
-    if (currentParentId === this.checkedParentId) return
+    // Typing publishes new documents without changing the structure. Undo or Redo can change
+    // the ancestor path without changing the current parent ID.
+    if (currentParentId === this.checkedParentId && structuralVersion === this.checkedStructuralVersion) return
     this.checkedParentId = currentParentId
+    this.checkedStructuralVersion = structuralVersion
 
     const located = currentParentId === null ? undefined : locateNode(document, currentParentId)
     const path = new Set<NodeId>(located === undefined ? [] : [...located.ancestors, located.node].map(({ id }) => id))

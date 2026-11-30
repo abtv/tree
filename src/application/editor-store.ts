@@ -214,7 +214,7 @@ export class EditorStore {
       this.searchOwner.update(state)
       // While Agenda is open, the Tree location it returns to is still the user's path.
       const treeLocation = state.agenda?.origin.location ?? state.location
-      this.returnPositions.retainPath(state.document, treeLocation.currentParentId)
+      this.returnPositions.retainPath(state.document, treeLocation.currentParentId, state.structuralVersion)
     },
     (next, previous) => {
       this.searchOwner.closeFoldsLeavingScope(next, previous)

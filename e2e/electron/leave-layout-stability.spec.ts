@@ -9,6 +9,7 @@ import {
   screenshotContentSize,
   seedDocument,
   setMainWindowContentSize,
+  startRowDrag,
   test,
 } from './fixtures'
 import { solidPng } from './solid-png'
@@ -147,6 +148,71 @@ test.describe('Layout stability when leaving a node', () => {
     await window.waitForTimeout(300)
 
     expect(await offset(window, 'r30', parentTop)).toBeLessThanOrEqual(1)
+  })
+
+  // @requirement PRODUCT.md §7.1
+  test('uses normal reveal after Undo removes a remembered ancestor even if Redo restores it', async ({
+    userDataDir,
+  }, testInfo) => {
+    const leaf = (id: string, text: string) => ({ id, text, children: [] })
+    const rows = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, index) => leaf(`${prefix}-${index}`, `Row ${prefix} ${index}`))
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          ...rows('before', 12),
+          { id: 'parent', text: 'Parent', children: [leaf('sibling', 'First child')] },
+          { id: 'moving', text: 'Moving', children: [leaf('child', 'Child')] },
+          ...rows('after', 24),
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'moving' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowContentSize(app, screenshotContentSize)
+    const parent = window.locator('.node-row[data-node-id="parent"]')
+    const moving = window.locator('.node-row[data-node-id="moving"]')
+    const viewport = window.locator('.scroll-viewport')
+    const breadcrumb = window.getByRole('button', { name: 'Parent', exact: true })
+
+    await startRowDrag(window, moving.locator('.node-input'))
+    const target = await parent.boundingBox()
+    if (target === null) throw new Error('The receiving row is not laid out.')
+    await window.mouse.move(target.x + 30, target.y + target.height / 2)
+    await expect(parent).toHaveClass(/node-row-drop-on/)
+    await window.mouse.up()
+    await expect(moving).toHaveAttribute('data-depth', '1')
+    await expect(moving.locator('.node-input')).toBeFocused()
+    await viewport.evaluate((element) => (element.scrollTop = 0))
+    const naturalTop = await rowTop(window, 'parent')
+
+    // Remember a visibly different position that this same root list can restore.
+    await viewport.evaluate((element) => (element.scrollTop = 130))
+    await expect.poll(() => offset(window, 'parent', naturalTop)).toBeGreaterThan(100)
+    await window.screenshot({ path: testInfo.outputPath('remembered-root-position.png') })
+    await parent.locator('.node-enter-control').click()
+    await expect(window.locator('.location-current')).toHaveText('Parent')
+    await moving.locator('.node-enter-control').click()
+    await expect(window.locator('.location-current')).toHaveText('Moving')
+    await expect(breadcrumb).toBeVisible()
+
+    await window.keyboard.press('u')
+
+    await expect(window.locator('.location-current')).toHaveText('Moving')
+    await expect(breadcrumb).toHaveCount(0)
+
+    await window.keyboard.press('Control+r')
+
+    await expect(window.locator('.location-current')).toHaveText('Moving')
+    await expect(breadcrumb).toBeVisible()
+
+    await window.keyboard.press('Control+o')
+    await selectedRow(window, 'moving')
+    await window.keyboard.press('Control+o')
+    await selectedRow(window, 'parent')
+
+    await expect.poll(() => offset(window, 'parent', naturalTop)).toBeLessThanOrEqual(1)
+    await window.screenshot({ path: testInfo.outputPath('ordinary-root-reveal.png') })
   })
 
   // @requirement PRODUCT.md §7.1

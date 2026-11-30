@@ -128,6 +128,54 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBeUndefined()
   })
 
+  it('forgets an ancestor that Undo removes from the current path even if Redo restores it', async () => {
+    const { store, measure } = await open()
+    expect(store.moveNodeToParent('other', 'a', 2)).toBe(true)
+    enter(store, measure, 'a', 300)
+    enter(store, measure, 'other', 120)
+
+    store.undo()
+
+    expect(snapshot(store).location.currentParentId).toBe('other')
+    expect(snapshot(store).document.roots.some(({ id }) => id === 'other')).toBe(true)
+
+    store.redo()
+
+    expect(snapshot(store).location.currentParentId).toBe('other')
+    expect(snapshot(store).document.roots.some(({ id }) => id === 'other')).toBe(false)
+
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'other' })
+    expect(returnRowTop(store)).toBe(120)
+
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(returnRowTop(store)).toBeUndefined()
+  })
+
+  it('keeps both positions when Undo and Redo change text but preserve the path', async () => {
+    const { store, measure } = await open()
+    enter(store, measure, 'a', 300)
+    enter(store, measure, 'b', 120)
+
+    store.editText('b', 'Edited')
+    store.undo()
+    store.redo()
+
+    expect(snapshot(store).location.currentParentId).toBe('b')
+    expect(snapshot(store).document.roots[0]!.children[0]!.text).toBe('Edited')
+
+    store.leave()
+
+    expect(returnRowTop(store)).toBe(120)
+
+    store.leave()
+
+    expect(returnRowTop(store)).toBe(300)
+  })
+
   it('keeps a position while Agenda opens and closes over the entered level', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 300)
