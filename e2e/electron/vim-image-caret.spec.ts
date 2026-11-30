@@ -33,10 +33,12 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
   writeFileSync(attachmentPath(userDataDir, attachmentId), attachmentImageBytes)
 }
 
-test.describe('Vim editing: image caret', () => {
+// Every case renders real attachment files through the Electron attachment boundary; image-caret
+// rules, return positions and counts are owned by the focused suites named in docs/VIM_CONFORMANCE.md.
+test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §4.3
   // @requirement PRODUCT.md §20.2.9
-  test('crosses text, empty and image-only nodes with counted h and l', async ({ userDataDir }, testInfo) => {
+  test('crosses text, empty and image-only nodes with counted h and l', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -68,7 +70,6 @@ test.describe('Vim editing: image caret', () => {
     await expect(node(window, 3)).toBeFocused()
     await expect(node(window, 3)).toHaveClass(/node-input-image-caret/u)
 
-    await window.screenshot({ path: testInfo.outputPath('horizontal-image-arrival.png') })
     await window.keyboard.press('l')
 
     await expect(node(window, 4)).toBeFocused()
@@ -93,7 +94,6 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(node(window, 4)).toHaveJSProperty('selectionStart', 1)
 
-    await window.screenshot({ path: testInfo.outputPath('horizontal-text-arrival.png') })
     await window.keyboard.type('99h')
 
     await expect(first).toBeFocused()
@@ -107,7 +107,7 @@ test.describe('Vim editing: image caret', () => {
   // @requirement PRODUCT.md §20.2.9
   test('walks wrapped text before its image and returns from the next node through the final text line', async ({
     userDataDir,
-  }, testInfo) => {
+  }) => {
     const text = 'A synthetic wrapped note with an attached image. '.repeat(8)
     seedDocument(userDataDir, {
       document: {
@@ -154,8 +154,6 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(first).not.toHaveClass(/node-input-image-caret/u)
     expect(await first.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBeGreaterThan(0)
-
-    await window.screenshot({ path: testInfo.outputPath('wrapped-image-return.png') })
   })
 
   // @requirement PRODUCT.md §20.2.23
@@ -360,7 +358,6 @@ test.describe('Vim editing: image caret', () => {
     await expect(window.locator('.node-row[data-node-id="picture"]')).toHaveAttribute('data-depth', '1')
     await expect(picture).toBeFocused()
     await expect(picture).toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-list')).toHaveScreenshot('vim-repeat-image-shift-light.png')
 
     await window.keyboard.press('k')
 
@@ -389,7 +386,6 @@ test.describe('Vim editing: image caret', () => {
     await expect(node(window, 1)).toHaveClass(/node-input-image-caret/)
     await expect(node(window, 1)).toHaveJSProperty('selectionStart', 6)
 
-    await window.locator('.node-list').screenshot({ path: test.info().outputPath('upward-image-caret.png') })
     await node(window, 1).press('Enter')
 
     await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
@@ -529,85 +525,88 @@ test.describe('Vim editing: image caret', () => {
     await expect(node(window, 2)).toBeFocused()
   })
 
-  test('clears the image caret when a text motion leaves an attached image', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'with-image', text: 'Abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
-          { id: 'next', text: 'Next', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'with-image' },
-    })
-    seedAttachmentImage(userDataDir, 'image')
-    const { window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    await editor.focus()
+  test(
+    'clears the image caret when a text motion leaves an attached image',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'with-image', text: 'Abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
+            { id: 'next', text: 'Next', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'with-image' },
+      })
+      seedAttachmentImage(userDataDir, 'image')
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await editor.focus()
 
-    await setCursor(editor, 1)
+      await setCursor(editor, 1)
 
-    await editor.press('j')
+      await editor.press('j')
 
-    await expect(editor).toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-list')).toHaveScreenshot('vim-image-before-text-motion.png')
+      await expect(editor).toHaveClass(/node-input-image-caret/)
+      await expect(window.locator('.node-list')).toHaveScreenshot('vim-image-before-text-motion.png')
 
-    await editor.press('0')
+      await editor.press('0')
 
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(editor).toHaveJSProperty('selectionStart', 0)
-    await expect(window.locator('.node-list')).toHaveScreenshot('vim-text-motion-from-image.png')
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(window.locator('.node-list')).toHaveScreenshot('vim-text-motion-from-image.png')
 
-    await editor.press('h')
+      await editor.press('h')
 
-    await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
 
-    await editor.press('j')
-    await editor.press('$')
+      await editor.press('j')
+      await editor.press('$')
 
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(editor).toHaveJSProperty('selectionStart', 3)
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveJSProperty('selectionStart', 3)
 
-    await editor.press('h')
+      await editor.press('h')
 
-    await expect(editor).toHaveJSProperty('selectionStart', 2)
+      await expect(editor).toHaveJSProperty('selectionStart', 2)
 
-    await editor.press('j')
-    await editor.press('v')
-    await editor.press('0')
-    await editor.press('Escape')
+      await editor.press('j')
+      await editor.press('v')
+      await editor.press('0')
+      await editor.press('Escape')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
 
-    await editor.press('j')
-    await editor.press('v')
-    await editor.press('0')
-    await editor.press('v')
+      await editor.press('j')
+      await editor.press('v')
+      await editor.press('0')
+      await editor.press('v')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
 
-    for (const exitKey of ['Escape', 'v']) {
-      for (const [keys, endpoint] of [
-        ['0ll', 2],
-        ['0o0llo', 0],
-        ['$h', 2],
-      ] as const) {
-        await editor.press('j')
-        await editor.press('v')
-        await window.keyboard.type(keys)
-        await editor.press(exitKey)
+      for (const exitKey of ['Escape', 'v']) {
+        for (const [keys, endpoint] of [
+          ['0ll', 2],
+          ['0o0llo', 0],
+          ['$h', 2],
+        ] as const) {
+          await editor.press('j')
+          await editor.press('v')
+          await window.keyboard.type(keys)
+          await editor.press(exitKey)
 
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        await expect(editor).not.toHaveClass(/node-input-image-caret/)
-        await expect(editor).toHaveJSProperty('selectionStart', endpoint)
-        await expect(editor).toHaveJSProperty('selectionEnd', endpoint + 1)
+          await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+          await expect(editor).not.toHaveClass(/node-input-image-caret/)
+          await expect(editor).toHaveJSProperty('selectionStart', endpoint)
+          await expect(editor).toHaveJSProperty('selectionEnd', endpoint + 1)
+        }
       }
-    }
-    await window.screenshot({ path: 'test-results/vc2-image-normal.png' })
-  })
+    },
+  )
 
   test('keeps the attached image caret and indicator through a cancelled drag', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -787,56 +786,51 @@ test.describe('Vim editing: image caret', () => {
     await expect(first).toBeFocused()
     await expect(first).toHaveClass(/node-input-image-caret/)
     await expect(first).toHaveJSProperty('selectionStart', 0)
-    await expect(window.locator('.node-row[data-node-id="first-image-only"]')).toHaveScreenshot(
-      'vim-image-only-first-root-boundary-light.png',
-    )
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    await expect(window.locator('.node-row[data-node-id="first-image-only"]')).toHaveScreenshot(
-      'vim-image-only-first-root-boundary-dark.png',
-    )
   })
 
-  test('keeps the image-only caret after an empty Insert session ends with Escape', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'image-only',
-            text: '',
-            attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
-            children: [],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'image-only' },
-    })
-    seedAttachmentImage(userDataDir, 'image-only-attachment')
-    const { window } = await launchTree(userDataDir)
-    const imageOnly = node(window, 1)
-    await imageOnly.focus()
+  test(
+    'keeps the image-only caret after an empty Insert session ends with Escape',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'image-only',
+              text: '',
+              attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
+              children: [],
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'image-only' },
+      })
+      seedAttachmentImage(userDataDir, 'image-only-attachment')
+      const { window } = await launchTree(userDataDir)
+      const imageOnly = node(window, 1)
+      await imageOnly.focus()
 
-    await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+      await expect(imageOnly).toHaveClass(/node-input-image-caret/)
 
-    await imageOnly.press('i')
+      await imageOnly.press('i')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
-    await window.keyboard.press('Escape')
+      await window.keyboard.press('Escape')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(imageOnly).toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
-      'vim-insert-escape-image-only-light.png',
-    )
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+      await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
+        'vim-insert-escape-image-only-light.png',
+      )
 
-    await window.emulateMedia({ colorScheme: 'dark' })
+      await window.emulateMedia({ colorScheme: 'dark' })
 
-    await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
-      'vim-insert-escape-image-only-dark.png',
-    )
-  })
+      await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
+        'vim-insert-escape-image-only-dark.png',
+      )
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.9
   test('counts the image row when moving from text to the next sibling', async ({ userDataDir }) => {
@@ -1074,15 +1068,6 @@ test.describe('Vim editing: image caret', () => {
     await expect(first).toBeFocused()
     await expect(first).toHaveJSProperty('selectionStart', 2)
     await expect(first).not.toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-row[data-node-id="first"]')).toHaveScreenshot(
-      'vim-counted-k-past-image-light.png',
-    )
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    await expect(window.locator('.node-row[data-node-id="first"]')).toHaveScreenshot(
-      'vim-counted-k-past-image-dark.png',
-    )
   })
 
   test('keeps the image caret at the last-node boundary and applies counted h on exit', async ({ userDataDir }) => {
@@ -1103,11 +1088,6 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(last).toHaveClass(/node-input-image-caret/)
     await expect(window.locator('.node-row[data-node-id="last"] .attachment-image-caret')).toHaveCount(1)
-    await expect(window.locator('.node-row[data-node-id="last"]')).toHaveScreenshot('vim-last-image-boundary-light.png')
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    await expect(window.locator('.node-row[data-node-id="last"]')).toHaveScreenshot('vim-last-image-boundary-dark.png')
 
     await last.press('2')
     await last.press('h')
@@ -1135,29 +1115,16 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(editor).toHaveClass(/node-input-image-caret/)
     await expect(editor).toHaveJSProperty('selectionStart', 4)
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-counted-l-image-light.png')
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-counted-l-image-dark.png')
 
     await editor.press('h')
 
     await expect(editor).not.toHaveClass(/node-input-image-caret/)
     await expect(editor).toHaveJSProperty('selectionStart', 3)
     await expect(editor).toHaveJSProperty('selectionEnd', 4)
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot(
-      'vim-counted-l-return-text-dark.png',
-    )
-
-    await window.emulateMedia({ colorScheme: 'light' })
-
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot(
-      'vim-counted-l-return-text-light.png',
-    )
   })
 
-  test('moves onto the image after deleting the final text character', async ({ userDataDir }) => {
+  // Owns the light and dark baselines of a focused image caret beside an unfocused attached peer.
+  test('moves onto the image after deleting the final text character', { tag: '@render' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1207,7 +1174,10 @@ test.describe('Vim editing: image caret', () => {
     await captureNodeList('vim-edited-image-caret-peer-light.png')
   })
 
-  test('advances onto the image after toggling the final text character', async ({ userDataDir }) => {
+  // Both commands share one launch: each edit of the final text character moves onto the remaining image.
+  test('advances onto the image after toggling the final text character and after a Visual deletion of it', async ({
+    userDataDir,
+  }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
@@ -1226,19 +1196,10 @@ test.describe('Vim editing: image caret', () => {
     await expect(editor).toHaveValue('aB')
     await expect(editor).toHaveJSProperty('selectionStart', 2)
     await expect(editor).toHaveClass(/node-input-image-caret/)
-  })
 
-  test('moves a Visual deletion onto the remaining image', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    seedAttachmentImage(userDataDir, 'image')
-    const { window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    await editor.focus()
+    await editor.press('u')
+
+    await expect(editor).toHaveValue('ab')
 
     await setCursor(editor, 1)
     await editor.press('v')
@@ -1250,50 +1211,54 @@ test.describe('Vim editing: image caret', () => {
     await expect(editor).toHaveClass(/node-input-image-caret/)
   })
 
-  test('returns to a text caret after putting plain text from an image', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    seedAttachmentImage(userDataDir, 'image')
-    const { window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    await editor.focus()
+  test(
+    'returns to a text caret after putting plain text from an image',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
+        },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      seedAttachmentImage(userDataDir, 'image')
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await editor.focus()
 
-    await setCursor(editor, 0)
-    await editor.press('v')
-    await lockSystemClipboard()
-    await editor.press('y')
-    await editor.press('2')
-    await editor.press('l')
+      await setCursor(editor, 0)
+      await editor.press('v')
+      await lockSystemClipboard()
+      await editor.press('y')
+      await editor.press('2')
+      await editor.press('l')
 
-    await expect(editor).toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveClass(/node-input-image-caret/)
 
-    await editor.press('P')
+      await editor.press('P')
 
-    await expect(editor).toHaveValue('aba')
-    await expect(editor).toHaveJSProperty('selectionStart', 2)
-    await expect(editor).toHaveJSProperty('selectionEnd', 3)
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-row[data-node-id="root"] .attachment-image-caret')).toHaveCount(0)
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-put-from-image-light.png')
+      await expect(editor).toHaveValue('aba')
+      await expect(editor).toHaveJSProperty('selectionStart', 2)
+      await expect(editor).toHaveJSProperty('selectionEnd', 3)
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+      await expect(window.locator('.node-row[data-node-id="root"] .attachment-image-caret')).toHaveCount(0)
+      await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-put-from-image-light.png')
 
-    await window.emulateMedia({ colorScheme: 'dark' })
+      await window.emulateMedia({ colorScheme: 'dark' })
 
-    await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-put-from-image-dark.png')
+      await expect(window.locator('.node-row[data-node-id="root"]')).toHaveScreenshot('vim-put-from-image-dark.png')
 
-    await editor.press('l')
+      await editor.press('l')
 
-    await expect(editor).toHaveClass(/node-input-image-caret/)
+      await expect(editor).toHaveClass(/node-input-image-caret/)
 
-    await editor.press('p')
+      await editor.press('p')
 
-    await expect(editor).toHaveValue('abaa')
-    await expect(editor).toHaveJSProperty('selectionStart', 3)
-    await expect(editor).not.toHaveClass(/node-input-image-caret/)
-  })
+      await expect(editor).toHaveValue('abaa')
+      await expect(editor).toHaveJSProperty('selectionStart', 3)
+      await expect(editor).not.toHaveClass(/node-input-image-caret/)
+    },
+  )
 
   test('synchronizes text caret destinations after gg and viewport motions', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -1338,8 +1303,6 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(first).toBeFocused()
     await expect(first).toHaveJSProperty('selectionStart', 0)
-
-    await window.screenshot({ path: 'test-results/nr1-text-before-image.png' })
   })
 
   test('does not restore a different image’s saved text position after G', async ({ userDataDir }) => {
@@ -1376,46 +1339,50 @@ test.describe('Vim editing: image caret', () => {
     await expect(last).toHaveJSProperty('selectionEnd', 1)
   })
 
-  test('moves k onto an attached current-parent image from its first child', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'parent',
-            text: 'Parent',
-            attachment: { id: 'parent-image', mimeType: 'image/png' },
-            children: [{ id: 'child', text: 'Child', children: [] }],
-          },
-        ],
-      },
-      location: { currentParentId: 'parent', selectedNodeId: 'child' },
-    })
-    seedAttachmentImage(userDataDir, 'parent-image')
-    const { window } = await launchTree(userDataDir)
+  test(
+    'moves k onto an attached current-parent image from its first child',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'parent',
+              text: 'Parent',
+              attachment: { id: 'parent-image', mimeType: 'image/png' },
+              children: [{ id: 'child', text: 'Child', children: [] }],
+            },
+          ],
+        },
+        location: { currentParentId: 'parent', selectedNodeId: 'child' },
+      })
+      seedAttachmentImage(userDataDir, 'parent-image')
+      const { window } = await launchTree(userDataDir)
 
-    await node(window, 1).focus()
+      await node(window, 1).focus()
 
-    await window.keyboard.press('k')
+      await window.keyboard.press('k')
 
-    const parent = window.getByRole('textbox', { name: 'Current parent' })
+      const parent = window.getByRole('textbox', { name: 'Current parent' })
 
-    await expect(parent).toBeFocused()
-    await expect(parent).toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.current-parent .attachment-image-caret')).toHaveCount(1)
-    await expect(window.locator('.current-parent')).toHaveScreenshot('vim-current-parent-image-caret-light.png')
+      await expect(parent).toBeFocused()
+      await expect(parent).toHaveClass(/node-input-image-caret/)
+      await expect(window.locator('.current-parent .attachment-image-caret')).toHaveCount(1)
+      await expect(window.locator('.current-parent')).toHaveScreenshot('vim-current-parent-image-caret-light.png')
 
-    await parent.press('k')
+      await parent.press('k')
 
-    await expect(parent).not.toHaveClass(/node-input-image-caret/)
-    await expect(parent).toHaveJSProperty('selectionStart', 0)
-    await expect(parent).toHaveJSProperty('selectionEnd', 1)
+      await expect(parent).not.toHaveClass(/node-input-image-caret/)
+      await expect(parent).toHaveJSProperty('selectionStart', 0)
+      await expect(parent).toHaveJSProperty('selectionEnd', 1)
 
-    await parent.press('k')
+      await parent.press('k')
 
-    await expect(parent).not.toHaveClass(/node-input-image-caret/)
-    await expect(parent).toHaveJSProperty('selectionStart', 0)
-    await expect(parent).toHaveJSProperty('selectionEnd', 1)
-  })
+      await expect(parent).not.toHaveClass(/node-input-image-caret/)
+      await expect(parent).toHaveJSProperty('selectionStart', 0)
+      await expect(parent).toHaveJSProperty('selectionEnd', 1)
+    },
+  )
 
   test('clears a stale image caret after leaving an attached current parent with Ctrl+o', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -1569,11 +1536,6 @@ test.describe('Vim editing: image caret', () => {
 
     await expect(editor).toHaveClass(/node-input-image-caret/)
     await expect(node(window, 2)).not.toHaveClass(/node-input-image-caret/)
-    await expect(window.locator('.node-list')).toHaveScreenshot('vim-noop-image-caret-light.png')
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    await expect(window.locator('.node-list')).toHaveScreenshot('vim-noop-image-caret-dark.png')
 
     await editor.press('V')
     await editor.press('Escape')
