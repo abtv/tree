@@ -80,6 +80,7 @@ describe('automatic publication wiring', () => {
       'format:check',
       'check:requirements',
       'check:e2e-modes',
+      'check:e2e-reasons',
       'check:permissions',
       'test:coverage',
     ])

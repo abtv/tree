@@ -25,6 +25,7 @@ export const CODEX_SANDBOX_SCRIPTS = [
   'check:docs',
   'check:requirements',
   'check:e2e-modes',
+  'check:e2e-reasons',
   'check:permissions',
   'doctor',
   'audit',

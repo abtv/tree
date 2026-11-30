@@ -57,8 +57,8 @@ jobs:
         run: npm run check:docs -- --group structure
       - name: Check requirement test coverage
         run: npm run check:requirements
-      - name: Check editing-mode coverage and agent permissions
-        run: npm run check:e2e-modes && npm run check:permissions
+      - name: Check E2E editing modes, E2E reasons and agent permissions
+        run: npm run check:e2e-modes && npm run check:e2e-reasons && npm run check:permissions
       - name: Run unit tests
         run: npm run test:coverage
 

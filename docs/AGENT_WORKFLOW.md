@@ -203,17 +203,17 @@ Every user-visible behavior described in `docs/PRODUCT.md` must be covered by at
 
 ### Selecting the test level
 
-Cover each behavior at the fastest level that can reliably detect the relevant failure. Unit and property tests cover rules, edge cases, input tables and state combinations. Component and integration tests cover collaborating handlers, hooks and application state; use a real store when asserting store outcomes. E2E covers distinct risks in real Electron wiring, keyboard and pointer dispatch, native boundaries, focus, caret, selection and rendering that the lower levels cannot faithfully exercise. Detailed examples live in `docs/DEVELOPMENT.md` §8.
+Cover each behavior at the fastest level that can reliably detect the relevant failure. Unit and property tests cover rules, edge cases, input tables and state combinations. Component and integration tests cover collaborating handlers, hooks and application state; use a real store when asserting store outcomes. E2E covers distinct risks in real Electron wiring, keyboard and pointer dispatch, native boundaries, focus, caret, selection and rendering that the lower levels cannot faithfully exercise. Detailed examples live in `docs/DEVELOPMENT.md` §8. Each Electron E2E case names that risk with a reason tag under its admission rule; `npm run check:e2e-reasons` enforces it.
 
 For each affected behavior, identify a concrete incorrect outcome and the assertion that would detect it. Derive expected results from requirements, not from the implementation under test. Check the observable: frame time or nonempty content does not establish scroll continuity; post-collection memory does not establish peak memory. Passing test counts and requirement markers do not replace this assessment.
 
 When selecting E2E coverage for a change, identify the failure each selected case can detect while the relevant focused tests remain green. Similar assertions at different levels are justified when they detect different failures. Do not repeat an entire input or state matrix at every level, in every editor or in every editing mode merely because those combinations exist. Select representative real-boundary cases and retain distinct handlers, editor implementations, native/DOM behavior and important failure paths.
 
-Existing tests may satisfy a change's coverage obligations. A change does not require a new test at every level when the existing assertions already detect its failure. Test count, a fixed unit/E2E ratio and a target reduction percentage are not goals.
+Existing tests may satisfy a change's coverage obligations. A user-visible change does not by itself require a new E2E case. Electron E2E time is a cost: extend an existing case or test at a lower level when either detects the failure. A fixed unit/E2E ratio is not a goal.
 
 Tests must verify important edge cases, not only the happy path.
 
-Coverage percentages are a gap-finding tool, not a target. Do not add tests solely to raise coverage. When product behavior changes, review the affected `docs/PRODUCT.md` requirements and confirm each one still has coverage at the appropriate level.
+Coverage percentages are a gap-finding tool, not a target. Do not add tests solely to raise coverage.
 
 Property-based tests using `fast-check` guard domain invariants. When a change affects tree structure, ordering, node identity, serialization, cursor or paste transforms, or undo/redo consistency, assess the existing generators and assertions for the affected invariants. Add or extend a property test when that coverage cannot detect the relevant failure; an adequate existing property does not need an artificial edit. Preserve deterministic regressions for discovered counterexamples. Property tests are named `*.property.test.ts`, run with the unit suite, and are not a coverage target. Boundary wiring and presentation changes do not require property tests.
 
@@ -246,7 +246,7 @@ Record the inspected states, command, and artifact location separately from auto
 When fixing a reported defect:
 
 1. Run `npm run fix:history` (`docs/DEVELOPMENT.md` §10) and report a possible shared cause under §12. Reproduce the defect before changing the implementation. When the suites missed an owner-reported defect, name the test level that should have caught it (`docs/DEVELOPMENT.md` §9).
-2. Add or extend a regression test at the appropriate level that fails because of the defect.
+2. Add or extend a regression test that fails because of the defect, at the lowest level that reproduces it. An Electron E2E regression also records why lower levels cannot.
 3. Implement the fix.
 4. Confirm that the regression test passes.
 5. When practical, verify that the test fails again when the fix is reverted or bypassed.
