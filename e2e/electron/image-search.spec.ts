@@ -224,7 +224,15 @@ test.describe('image thumbnails in Search', () => {
     writeFileSync(attachmentPath(userDataDir, 'loaded'), solidPng(320, 240))
     const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
     await window.emulateMedia({ colorScheme: 'light' })
-    await setMainWindowContentSize(app, { width: 760, height: 800 })
+    const contentSize = { width: 760, height: 800 }
+    await setMainWindowContentSize(app, contentSize)
+    // Search recenters on resize. Let the renderer finish the setup resize before opening it.
+    await expect
+      .poll(() => window.evaluate(() => [innerWidth, innerHeight]))
+      .toEqual([contentSize.width, contentSize.height + titleStripHeight])
+    await window.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
     await app.evaluate(() => {
       const probe = globalThis as typeof globalThis & { releaseSearchThumbnails?: () => void }
       const held = new Promise<void>((resolve) => {
