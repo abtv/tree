@@ -817,11 +817,17 @@ test.describe('Search popup geometry (mode-independent)', () => {
       requestAnimationFrame(sample)
       Object.assign(window, { globalSearchFeedbackProbe: probe })
     })
+    const fillAndSample = async (query: string) => {
+      await input.fill(query)
+      // Fast queries can finish before the next frame, especially in a hidden window. Let the
+      // running probe observe at least one frame for this query before moving to the next one.
+      await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+    }
     const viewportHeight = await window.evaluate(() => innerHeight)
     expect(Math.abs(initialPopup.y + initialPopup.height / 2 - viewportHeight / 2)).toBeLessThanOrEqual(1)
 
     for (const query of ['al', 'Alpha', 'Alpha 11', 'missing', '#p', '#p1', '']) {
-      await input.fill(query)
+      await fillAndSample(query)
       await expect(popup.getByText('Searching…', { exact: true })).toHaveCount(0)
       const box = (await popup.boundingBox())!
       expect
@@ -840,11 +846,11 @@ test.describe('Search popup geometry (mode-independent)', () => {
         await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
       }
     }
-    await input.fill('Alpha')
+    await fillAndSample('Alpha')
     await expect(popup.getByLabel('Result position')).toHaveText('1 / 12')
     expect(await popup.getByRole('option').count()).toBeLessThanOrEqual(40)
     const manyHeight = (await popup.boundingBox())!.height
-    await input.fill('Alpha 11')
+    await fillAndSample('Alpha 11')
     await expect(popup.getByRole('option')).toHaveCount(1)
     expect((await popup.boundingBox())!.height).toBeLessThan(manyHeight)
     const probe = await window.evaluate(() => {
