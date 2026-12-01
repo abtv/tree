@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | In progress | Share the subtree clone traversal. |
+| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | In progress | Validate the compound Vim repeat contract. |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

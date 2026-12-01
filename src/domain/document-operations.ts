@@ -44,12 +44,20 @@ export function cloneDocument(document: Document): Document {
 }
 
 export function cloneNode(node: TreeNode): TreeNode {
-  const root = cloneNodeShallow(node)
+  return cloneSubtree(node)
+}
+
+export function cloneNodeWithNewIds(source: TreeNode, createId: () => NodeId): TreeNode {
+  return cloneSubtree(source, createId)
+}
+
+function cloneSubtree(node: TreeNode, createId?: () => NodeId): TreeNode {
+  const root = cloneNodeShallow(node, createId)
   const stack: Array<{ source: TreeNode; target: BuildNode }> = [{ source: node, target: root }]
   while (stack.length > 0) {
     const { source, target } = stack.pop()!
     for (const child of source.children) {
-      const copy = cloneNodeShallow(child)
+      const copy = cloneNodeShallow(child, createId)
       target.children.push(copy)
       stack.push({ source: child, target: copy })
     }
@@ -57,9 +65,9 @@ export function cloneNode(node: TreeNode): TreeNode {
   return root
 }
 
-function cloneNodeShallow(node: TreeNode): BuildNode {
+function cloneNodeShallow(node: TreeNode, createId?: () => NodeId): BuildNode {
   return {
-    id: node.id,
+    id: createId === undefined ? node.id : createId(),
     text: node.text,
     ...(node.links === undefined ? {} : { links: node.links.map((link) => ({ ...link })) }),
     ...(node.attachment === undefined ? {} : { attachment: { ...node.attachment } }),
@@ -325,7 +333,7 @@ export function insertSubtreeSibling(
   if (wouldExceedMaximumDepth(document, nodeId, [source])) {
     throw new Error(MAX_DOCUMENT_DEPTH_ERROR)
   }
-  const copy = cloneNodeWithFreshIds(source, createId)
+  const copy = cloneNodeWithNewIds(source, createId)
   const siblings = located.siblings.slice()
   siblings.splice(located.index + (position === 'after' ? 1 : 0), 0, copy)
   const next = copyToRoot(document, located, siblings)
@@ -360,42 +368,6 @@ export function replaceSiblingRange(
   }
   setAttachmentSummary(next, counts)
   return next
-}
-
-export function cloneNodeWithNewIds(source: TreeNode, createId: () => NodeId): TreeNode {
-  return cloneNodeWithFreshIds(source, createId)
-}
-
-function cloneNodeWithFreshIds(source: TreeNode, createId: () => NodeId): TreeNode {
-  const root: BuildNode = {
-    id: createId(),
-    text: source.text,
-    ...(source.links === undefined ? {} : { links: source.links.map((link) => ({ ...link })) }),
-    ...(source.attachment === undefined ? {} : { attachment: { ...source.attachment } }),
-    ...(source.struckThrough === true ? { struckThrough: true as const } : {}),
-    ...(source.starred === true ? { starred: true as const } : {}),
-    ...(source.marked === true ? { marked: true as const } : {}),
-    children: [],
-  }
-  const stack: Array<{ source: TreeNode; target: BuildNode }> = [{ source, target: root }]
-  while (stack.length > 0) {
-    const { source: sourceNode, target } = stack.pop()!
-    for (const child of sourceNode.children) {
-      const copy: BuildNode = {
-        id: createId(),
-        text: child.text,
-        ...(child.links === undefined ? {} : { links: child.links.map((link) => ({ ...link })) }),
-        ...(child.attachment === undefined ? {} : { attachment: { ...child.attachment } }),
-        ...(child.struckThrough === true ? { struckThrough: true as const } : {}),
-        ...(child.starred === true ? { starred: true as const } : {}),
-        ...(child.marked === true ? { marked: true as const } : {}),
-        children: [],
-      }
-      target.children.push(copy)
-      stack.push({ source: child, target: copy })
-    }
-  }
-  return root
 }
 
 export function createFirstChild(document: Document, parentId: NodeId, childId: NodeId): Document {

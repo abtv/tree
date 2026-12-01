@@ -232,6 +232,29 @@ describe('document operation content and retention outcomes', () => {
     expect(fresh.children[0]!.links![0]).not.toBe(leaf.links![0])
   })
 
+  it('allocates fresh IDs for siblings before visiting their children from right to left', () => {
+    const source: TreeNode = {
+      id: 'root',
+      text: '',
+      children: [
+        { id: 'left', text: '', children: [{ id: 'left-child', text: '', children: [] }] },
+        { id: 'right', text: '', children: [{ id: 'right-child', text: '', children: [] }] },
+      ],
+    }
+    let id = 0
+
+    const copy = cloneNodeWithNewIds(source, () => `copy-${id++}`)
+
+    expect(copy).toEqual({
+      id: 'copy-0',
+      text: '',
+      children: [
+        { id: 'copy-1', text: '', children: [{ id: 'copy-4', text: '', children: [] }] },
+        { id: 'copy-2', text: '', children: [{ id: 'copy-3', text: '', children: [] }] },
+      ],
+    })
+  })
+
   // @requirement PRODUCT.md §13
   it('removes old hyperlink ranges when replacing node text with ordinary text', () => {
     const document: Document = { roots: [{ id: 'root', text: url, links: [link], attachment, children: [] }] }
