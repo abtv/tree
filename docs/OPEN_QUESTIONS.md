@@ -189,3 +189,20 @@ Leader commands started from character Visual mode where keeping the selection a
 ### What would settle it
 
 The Product Owner's choice. Keeping the current rule needs no change. Agent inference: ending Visual mode for every Leader command would make Leader sequences differ from strikethrough, fold, Find and the command panel, which follow §20.2.6, unless §20.2.6 changes for all of them.
+
+## TD-005: macOS shard count for the full Electron E2E run
+
+Kind: technical
+Status: Idea
+
+### Question
+
+Repository fact: the full Electron E2E workflow runs four `macos-15` shards of three workers and one Linux job of four workers; the workers already match the runner cores. The E2E reduction of 2026-12-01 cut the suite from 1228 to 746 cases (`docs/DEVELOPMENT_REFERENCE.md` §4), while each shard still pays its fixed setup. Should the macOS shard count drop from four to three or two?
+
+### What we are watching
+
+The job and step timings of the first "Run Electron E2E tests" run after the `cross-spawn` advisory GHSA-ghv9-86vm-4v8m is fixed; until then its dependency audit stops the run (Product Owner decision on 2026-12-01 to wait for the fix).
+
+### What would settle it
+
+Per-shard setup and test durations from that run. Agent inference: if the test part of every shard is short compared with its setup and two or three shards stay well inside the 12-minute job limit, fewer shards save macOS runner minutes, in line with the project's preference to minimize macOS runners.
