@@ -245,6 +245,7 @@ export class EditorStore {
   private readonly textSession: EditorTextSession
   private readonly saveScheduler: EditorSaveScheduler
   private readonly pendingEditFinishers = new Set<() => boolean>()
+  private pendingCommandHistoryWrite: Promise<void> | undefined
   private pendingClipboardOperation: Promise<void> | undefined
   private readonly pendingClipboardEdits = new Set<PendingClipboardEdit>()
   private clipboardEditOrder = 0
@@ -918,6 +919,16 @@ export class EditorStore {
     return () => this.pendingEditFinishers.delete(finish)
   }
 
+  /** Write each successful panel command in order. Normal quit waits for these preference writes. */
+  public queueCommandHistoryWrite(write: () => Promise<void>): void {
+    const previous = this.pendingCommandHistoryWrite ?? Promise.resolve()
+    const pending = previous.then(write).catch((error: unknown) => this.reportError(error))
+    this.pendingCommandHistoryWrite = pending
+    void pending.then(() => {
+      if (this.pendingCommandHistoryWrite === pending) this.pendingCommandHistoryWrite = undefined
+    })
+  }
+
   public async flushPersistence(
     options: { cancelImageRecognition?: boolean; sealEditsUntil?: AbortSignal } = {},
   ): Promise<void> {
@@ -934,6 +945,7 @@ export class EditorStore {
         if (this.saveScheduler.hasPendingChanges()) this.saveScheduler.requestImmediateSave('flush')
         await this.saveScheduler.flush()
         await this.emojiHistory.flush()
+        if (this.pendingCommandHistoryWrite !== undefined) await this.pendingCommandHistoryWrite
         // Metadata writes leave editing available. An immediate save started meanwhile has
         // already cleared the dirty flag; drain it, including its failure, before another pass.
         await this.saveScheduler.flush()
@@ -943,6 +955,7 @@ export class EditorStore {
       } while (
         committed ||
         this.pendingEdits.size > 0 ||
+        this.pendingCommandHistoryWrite !== undefined ||
         this.saveScheduler.hasPendingChanges() ||
         this.emojiHistory.hasPendingChanges()
       )

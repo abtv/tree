@@ -26,6 +26,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 * Its height follows the number of rows, up to eight; further rows scroll within the panel.
 * Each row shows its name, a short description in secondary text color, a check mark when active, and a shortcut label when available.
 * The selected row uses the shared selection highlight pair in each appearance.
+* When history changes the result order, a command selected with the navigation keys stays selected if it is still listed.
 * Opening and closing have no animation (§20.4).
 
 Input is case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Text after an internal space matches nothing. Ordering is: exact name or alias match, matching history entries most recent first, then remaining matches alphabetically. Empty input lists every command in that order.
@@ -93,6 +94,6 @@ View changes resolve editing sessions and selection as `Cmd+P` does; an already-
 
 Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions. `q` is the only alias. `auto` means Automatic.
 
-Every successfully run command except `quit` moves to the front of history, without duplicates. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history; names absent from the current registry are ignored.
+Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 
 **Vim divergence.** This panel lists application commands and runs the selected row, whereas Vim runs typed command-line text. Up/Down select rows rather than recalling history; history instead orders the list. This keyboard-first model is the deliberate platform difference under §1.3.

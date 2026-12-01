@@ -21,13 +21,14 @@ async function setup(
   rich = false,
   shortcuts: ShortcutProfile = APPLE_SHORTCUTS,
   menuCommands?: MenuCommandSource,
+  getCommandHistory = async (): Promise<string[]> => [],
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
   window.treeApi = {
     getAppearance: async () => 'system',
     setAppearance: appearanceWrite,
-    getCommandHistory: async () => [],
+    getCommandHistory,
     setCommandHistory: historyWrite,
     getAlwaysOnTop: async () => false,
     setAlwaysOnTop: async () => undefined,
@@ -70,7 +71,7 @@ async function setup(
       commandState,
       isEditorComposing: () => false,
       alwaysOnTop: false,
-      setAlwaysOnTop: () => undefined,
+      toggleAlwaysOnTop: async () => undefined,
       applyVimEnabled: async () => undefined,
       lineNumbers: false,
       applyLineNumbers: async () => undefined,
@@ -124,6 +125,165 @@ async function setup(
 }
 
 describe('command panel owner', () => {
+  // @requirement PRODUCT.md §16.1
+  it('drains queued command history before normal quit', async () => {
+    const { editor, historyWrite, store, save } = await setup()
+    let release!: (value: undefined) => void
+    historyWrite.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve
+      }),
+    )
+    const close = vi.fn()
+    window.treeApi.quit = vi.fn(async () => {
+      await store.flushPersistence()
+      close()
+    })
+    const run = (name: string) => {
+      fireEvent.keyDown(editor, { key: ':' })
+      const input = screen.getByLabelText('Command')
+      fireEvent.change(input, { target: { value: name } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+
+    run('find')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
+    run('find-next')
+    run('quit')
+    await act(async () => {})
+
+    try {
+      expect(window.treeApi.quit).toHaveBeenCalledOnce()
+      expect(close).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => release(undefined))
+    }
+    expect(close).toHaveBeenCalledOnce()
+    expect(historyWrite).toHaveBeenLastCalledWith(['find-next', 'find'])
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  it('reports a history write error without failing a concurrent document flush', async () => {
+    const { editor, historyWrite, store, save } = await setup()
+    let fail!: (reason: Error) => void
+    historyWrite.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
+    )
+    fireEvent.keyDown(editor, { key: ':' })
+    const input = screen.getByLabelText('Command')
+    fireEvent.change(input, { target: { value: 'find' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledOnce())
+
+    const flush = store.flushPersistence()
+    await act(async () => {})
+    const result = expect(flush).resolves.toBeUndefined()
+    fail(new Error('History write failed'))
+
+    await result
+    expect(store.getSnapshot()).toMatchObject({ operationError: 'History write failed' })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  it('runs a reopened panel command before the previous history write completes', async () => {
+    const source = new MenuCommands()
+    const launchImport = vi.fn()
+    source.update([{ name: 'import-notes', enabled: true, run: launchImport }])
+    const { editor, historyWrite } = await setup('normal', true, false, APPLE_SHORTCUTS, source)
+    let finishWrite!: (value: undefined) => void
+    historyWrite.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishWrite = resolve
+      }),
+    )
+    const run = (name: string) => {
+      fireEvent.keyDown(editor, { key: ':' })
+      const input = screen.getByLabelText('Command')
+      fireEvent.change(input, { target: { value: name } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+
+    run('find')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
+    run('import-notes')
+
+    try {
+      expect(launchImport).toHaveBeenCalledOnce()
+      expect(screen.queryByLabelText('Command')).toBeNull()
+      expect(historyWrite).toHaveBeenCalledOnce()
+    } finally {
+      await act(async () => finishWrite(undefined))
+    }
+    expect(historyWrite).toHaveBeenLastCalledWith(['import-notes', 'find'])
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  it('merges a command run during the initial history read with the stored entries', async () => {
+    let finishRead!: (history: string[]) => void
+    const initial = new Promise<string[]>((resolve) => {
+      finishRead = resolve
+    })
+    const { editor, historyWrite } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, () => initial)
+    fireEvent.keyDown(editor, { key: ':' })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'find' } })
+    await act(async () => fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' }))
+    await act(async () => finishRead(['show-tree']))
+
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find', 'show-tree'])
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  it('keeps the selected command when initial history reorders the results', async () => {
+    let finishRead!: (history: string[]) => void
+    const initial = new Promise<string[]>((resolve) => {
+      finishRead = resolve
+    })
+    const { editor, historyWrite } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, () => initial)
+
+    fireEvent.keyDown(editor, { key: ':' })
+    const input = screen.getByLabelText('Command')
+    fireEvent.change(input, { target: { value: 'show-' } })
+    expect(screen.getByLabelText('Commands').textContent).toBe('show-agenda,show-tree')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByLabelText('Selected row').textContent).toBe('1')
+
+    await act(async () => finishRead(['show-tree']))
+    expect(screen.getByLabelText('Commands').textContent).toBe('show-tree,show-agenda')
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['show-tree'])
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  it('records overlapping commands by successful completion even after a history write fails', async () => {
+    const { editor, historyWrite, appearanceWrite } = await setup()
+    let finishAppearance!: () => void
+    appearanceWrite.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishAppearance = resolve
+      }),
+    )
+    historyWrite.mockRejectedValueOnce(new Error('history write failed'))
+    const run = (name: string) => {
+      fireEvent.keyDown(editor, { key: ':' })
+      const input = screen.getByLabelText('Command')
+      fireEvent.change(input, { target: { value: name } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+
+    run('set-appearance-dark')
+    run('find')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
+    await act(async () => finishAppearance())
+
+    expect(historyWrite).toHaveBeenCalledTimes(2)
+    expect(historyWrite).toHaveBeenLastCalledWith(['set-appearance-dark', 'find'])
+  })
+
   // @requirement PRODUCT.md §20.2.32
   it('runs the current enabled file command without restoring panel focus or saving history', async () => {
     const source = new MenuCommands()

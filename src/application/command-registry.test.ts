@@ -235,7 +235,7 @@ describe('command registry', () => {
       toggleStarNode: vi.fn(async () => undefined),
       toggleMarkNode: vi.fn(async () => undefined),
       quit: vi.fn(async () => undefined),
-      setAlwaysOnTop: vi.fn(async () => undefined),
+      toggleAlwaysOnTop: vi.fn(async () => undefined),
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
       setLineNumbers: vi.fn(async () => undefined),
@@ -262,7 +262,7 @@ describe('command registry', () => {
     expect(services.toggleMarkNode).toHaveBeenCalledExactlyOnceWith()
     expect(services.showTree).toHaveBeenCalledExactlyOnceWith()
     expect(services.quit).toHaveBeenCalledExactlyOnceWith()
-    expect(services.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(false)
+    expect(services.toggleAlwaysOnTop).toHaveBeenCalledExactlyOnceWith()
     expect(services.setVimEnabled).toHaveBeenCalledExactlyOnceWith(false)
     expect(services.setLineNumbers).toHaveBeenCalledExactlyOnceWith(false)
 
@@ -297,7 +297,7 @@ describe('command registry', () => {
   it('tolerates unavailable services for optional actions', async () => {
     const services = {
       quit: vi.fn(async () => undefined),
-      setAlwaysOnTop: vi.fn(async () => undefined),
+      toggleAlwaysOnTop: vi.fn(async () => undefined),
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
       setLineNumbers: vi.fn(async () => undefined),

@@ -35,7 +35,7 @@ export interface CommandServices {
   findPrevious?(): Promise<void>
   searchAllNodes?(): Promise<void>
   quit(): Promise<void>
-  setAlwaysOnTop(value: boolean): Promise<void>
+  toggleAlwaysOnTop(): Promise<void>
   setAppearance(value: CommandAppearance): Promise<void>
   setVimEnabled(value: boolean): Promise<void>
   setLineNumbers(value: boolean): Promise<void>
@@ -163,7 +163,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     aliases: [],
     description: 'Float the window above other windows',
     active: (context) => context.alwaysOnTop,
-    run: (services, context) => services.setAlwaysOnTop(!context.alwaysOnTop),
+    run: (services) => services.toggleAlwaysOnTop(),
   },
   {
     name: 'toggle-vim-editing',

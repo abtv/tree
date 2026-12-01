@@ -19,6 +19,22 @@ export class BooleanPreference {
     return () => this.listeners.delete(listener)
   }
 
+  public async toggle(write: (value: boolean) => Promise<void>, read: () => Promise<boolean>): Promise<void> {
+    const previous = this.value
+    const revision = this.revision + 1
+    this.set(!previous)
+    try {
+      await write(!previous)
+    } catch (error) {
+      if (revision === this.revision) {
+        // An earlier optimistic choice may also have failed. Ask the window what actually applied.
+        const actual = await read().catch(() => previous)
+        if (revision === this.revision) this.set(actual)
+      }
+      throw error
+    }
+  }
+
   public observe(
     read: () => Promise<boolean>,
     onChange?: (listener: (value: boolean) => void) => () => void,

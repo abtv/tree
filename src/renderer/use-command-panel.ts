@@ -17,6 +17,12 @@ import { moveSuggestionIndex } from './completion-controller'
 import { captureFocusRestoration, getCaret, getSelectionRange } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
+function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
+  if (name === undefined) return 0
+  const index = matches.findIndex((command) => command.name === name)
+  return Math.max(0, index)
+}
+
 export function useCommandPanel(options: {
   blocked?: boolean
   showAbout?: (() => void) | undefined
@@ -29,7 +35,7 @@ export function useCommandPanel(options: {
   commandState: VimCommandState
   isEditorComposing(target: EventTarget | null): boolean
   alwaysOnTop: boolean
-  setAlwaysOnTop(value: boolean): void
+  toggleAlwaysOnTop(): Promise<void>
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
@@ -39,8 +45,16 @@ export function useCommandPanel(options: {
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
 }) {
-  const { store, vimEnabled, vimMode, commandState, alwaysOnTop, setAlwaysOnTop, applyVimEnabled, beforeViewChange } =
-    options
+  const {
+    store,
+    vimEnabled,
+    vimMode,
+    commandState,
+    alwaysOnTop,
+    toggleAlwaysOnTop,
+    applyVimEnabled,
+    beforeViewChange,
+  } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const blocked = options.blocked ?? false
   const { lineNumbers, applyLineNumbers } = options
@@ -55,9 +69,10 @@ export function useCommandPanel(options: {
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
   const [input, setInput] = useState('')
-  const [selected, setSelected] = useState(0)
+  const [selectedName, setSelectedName] = useState<string>()
   const [message, setMessage] = useState<string>()
   const [history, setHistory] = useState<string[]>([])
+  const historyUpdates = useRef<Promise<string[]> | undefined>(undefined)
   const [appearance, setAppearance] = useState<CommandAppearance>('system')
   const appearanceRevision = useRef(0)
   const appearanceCycle = useRef(Promise.resolve())
@@ -66,7 +81,7 @@ export function useCommandPanel(options: {
   const bindInput = useCallback((element: HTMLInputElement | null): void => {
     inputRef.current = element
   }, [])
-  const runningFromPanel = useRef(false)
+  const panelAccepted = useRef(false)
   const snapshot = store.getSnapshot()
   const starTarget = store.starTarget
   const starred = starTarget?.starred === true
@@ -91,6 +106,7 @@ export function useCommandPanel(options: {
     [vimAvailable, alwaysOnTopAvailable, imageToTextAvailable, menuEntries, canStar],
   )
   const matches = useMemo(() => matchCommands(input, history, commands), [input, history, commands])
+  const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
     if (message === undefined) return
     const timer = window.setTimeout(() => setMessage(undefined), 2000)
@@ -109,10 +125,17 @@ export function useCommandPanel(options: {
         if (appearanceRevision.current === revision) setAppearance(value)
       })
       .catch((error: unknown) => store.reportError(error))
-    void window.treeApi
+    historyUpdates.current ??= window.treeApi
       .getCommandHistory()
-      .then((value) => setHistory(normalizeCommandHistory(value)))
-      .catch((error: unknown) => store.reportError(error))
+      .then((value) => {
+        const initial = normalizeCommandHistory(value)
+        setHistory(initial)
+        return initial
+      })
+      .catch((error: unknown) => {
+        store.reportError(error)
+        return []
+      })
     return unsubscribe
   }, [observeAppearance, store])
 
@@ -171,19 +194,21 @@ export function useCommandPanel(options: {
   const run = useCallback(
     async (command: ApplicationCommand | undefined, source: 'panel' | 'leader' = 'panel') => {
       const fromPanel = source === 'panel'
-      if (fromPanel && runningFromPanel.current) return
+      if (fromPanel && panelAccepted.current) return
       if (command?.enabled === false) return
       if (command !== undefined && menuEntries.includes(command)) {
         const current = menuCommands.getSnapshot().find((entry) => entry.name === command?.name)
         if (current === undefined || current.enabled === false || current.description !== command?.description) return
         command = current
       }
-      if (fromPanel) close()
+      if (fromPanel) {
+        panelAccepted.current = true
+        close()
+      }
       if (command === undefined) {
         if (fromPanel) setMessage(`Not a command: ${input.trim()}`)
         return
       }
-      if (fromPanel) runningFromPanel.current = true
       try {
         await command.run(
           {
@@ -220,23 +245,23 @@ export function useCommandPanel(options: {
             setLineNumbers: applyLineNumbers,
             showAgenda,
             showTree,
-            setAlwaysOnTop: async (value) => {
-              await window.treeApi.setAlwaysOnTop(value)
-              setAlwaysOnTop(value)
-            },
+            toggleAlwaysOnTop,
             setAppearance: applyAppearance,
           },
           { alwaysOnTop, appearance, vimEnabled, lineNumbers, view, starred, marked },
         )
         if (fromPanel && command.name !== 'quit') {
-          const next = rememberCommand(history, command.name)
-          setHistory(next)
-          await window.treeApi.setCommandHistory(next)
+          const name = command.name
+          const next = (historyUpdates.current ?? Promise.resolve([])).then((previous) => {
+            const updated = rememberCommand(previous, name)
+            setHistory(updated)
+            return updated
+          })
+          historyUpdates.current = next
+          store.queueCommandHistoryWrite(async () => window.treeApi.setCommandHistory(await next))
         }
       } catch (error) {
         store.reportError(error)
-      } finally {
-        if (fromPanel) runningFromPanel.current = false
       }
     },
     [
@@ -248,9 +273,8 @@ export function useCommandPanel(options: {
       input,
       alwaysOnTop,
       appearance,
-      history,
       store,
-      setAlwaysOnTop,
+      toggleAlwaysOnTop,
       applyVimEnabled,
       applyLineNumbers,
       applyAppearance,
@@ -286,7 +310,10 @@ export function useCommandPanel(options: {
           event.preventDefault()
           event.stopImmediatePropagation()
           const direction = event.key === 'ArrowDown' || event.key === 'n' ? 1 : -1
-          setSelected((value) => moveSuggestionIndex(value, direction, matches.length))
+          setSelectedName((name) => {
+            const index = selectedCommandIndex(matches, name)
+            return matches[moveSuggestionIndex(index, direction, matches.length)]?.name
+          })
         }
         return
       }
@@ -322,7 +349,8 @@ export function useCommandPanel(options: {
       beforeOpen?.()
       restore.current = captureFocusRestoration(document.activeElement, 'native')
       setInput('')
-      setSelected(0)
+      setSelectedName(undefined)
+      panelAccepted.current = false
       setOpen(true)
     }
     document.addEventListener('keydown', keydown, true)
@@ -409,7 +437,7 @@ export function useCommandPanel(options: {
     },
     changeInput: (value: string) => {
       setInput(value)
-      setSelected(0)
+      setSelectedName(undefined)
     },
     run: (command: ApplicationCommand) => {
       void run(command)

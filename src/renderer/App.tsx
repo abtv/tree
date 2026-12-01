@@ -139,7 +139,6 @@ export function App({
       },
   )
   const alwaysOnTop = useSyncExternalStore(preferences.alwaysOnTop.subscribe, preferences.alwaysOnTop.getSnapshot)
-  const setAlwaysOnTop = preferences.alwaysOnTop.set
   const vimEnabled = useSyncExternalStore(preferences.vim.subscribe, preferences.vim.getSnapshot)
   const appliedVim = useRef(vimEnabled)
   usePopupNavigation(vimEnabled)
@@ -201,14 +200,13 @@ export function App({
       ? selectedImage.id
       : undefined
   const isImageCaretActive = useCallback((node: TreeNode): boolean => node.id === activeImageId, [activeImageId])
+  const requestAlwaysOnTopToggle = useCallback(
+    () => preferences.alwaysOnTop.toggle(window.treeApi.setAlwaysOnTop, window.treeApi.getAlwaysOnTop),
+    [preferences],
+  )
   const toggleAlwaysOnTop = useCallback((): void => {
-    const nextValue = !alwaysOnTop
-    setAlwaysOnTop(nextValue)
-    void window.treeApi.setAlwaysOnTop(nextValue).catch((error: unknown) => {
-      setAlwaysOnTop(!nextValue)
-      store.reportError(error)
-    })
-  }, [alwaysOnTop, setAlwaysOnTop, store])
+    void requestAlwaysOnTopToggle().catch((error: unknown) => store.reportError(error))
+  }, [requestAlwaysOnTopToggle, store])
   const applyFoldCommand = useCallback(
     (command: VimFoldCommand, nodeId: string): void => store.applyFold(command, nodeId),
     [store],
@@ -291,7 +289,7 @@ export function App({
     commandState: vimTextCommandState.commandState,
     isEditorComposing,
     alwaysOnTop,
-    setAlwaysOnTop,
+    toggleAlwaysOnTop: requestAlwaysOnTopToggle,
     applyVimEnabled,
     lineNumbers,
     applyLineNumbers,
