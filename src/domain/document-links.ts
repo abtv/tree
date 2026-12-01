@@ -241,6 +241,13 @@ export interface LinkedTextEdit {
 /** Replay ordered, disjoint splices with the link rules of each original edit. */
 export function replayLinkedTextSplices(text: string, links: readonly LinkRange[], edits: readonly LinkedTextEdit[]) {
   const tail = { text, links, createsNewLink: false }
+  let previousEnd = 0
+  for (const { start, end } of edits) {
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < previousEnd || end < start || end > text.length)
+      return tail
+    previousEnd = end
+  }
+
   // Work from the end so each splice can use its offsets in the original text.
   return edits.reduceRight<typeof tail>((later, { start, end, inserted }) => {
     const result = replaceLinkedText(later.text, later.links, start, end, inserted)

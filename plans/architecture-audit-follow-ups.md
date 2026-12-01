@@ -6,11 +6,11 @@ The owner authorized all five items in the December 1 architecture review on `39
 | --- | --- | --- | --- |
 | 1 | Correct the obsolete visibility-preference queue and test description in [§13.8.3](../docs/architecture/save-scheduling.md). Check the current flush and guards. | Minimal | Done |
 | 2 | Share the iterative traversal in `src/domain/document-operations.ts`. Characterize fresh-ID order across branches and preserve deep-copy behavior in the domain tests. | Low, internal refactor | Done |
-| 3 | Enforce ordered, disjoint original-text ranges in `replayLinkedTextSplices` in `src/domain/document-links.ts`. Preserve the text and links on rejected input and existing valid Vim repeat semantics under [ADR 0013](../docs/decisions/0013-position-based-multi-edit-text-changes.md). | Moderate, domain contract | Ready |
+| 3 | Enforce ordered, disjoint original-text ranges in `replayLinkedTextSplices` in `src/domain/document-links.ts`. Preserve the text and links on rejected input and existing valid Vim repeat semantics under [ADR 0013](../docs/decisions/0013-position-based-multi-edit-text-changes.md). | Moderate, domain contract | Done |
 | 4 | In `src/application/editor-store.ts`, measure return positions only for a displayed Tree location. Test entering a root node from a keyword view and leaving to Tree under [§7.1](../docs/product/editing.md). | Moderate, navigation | Ready |
 | 5 | Preserve the Tree origin's return path across a temporary keyword view. Test opening and closing the view inside an entered node, going back and abandoning an origin that leaves the path. | Moderate, navigation | Ready |
 
-Next task: complete task 3. Independent domain tasks may be prepared in parallel. Commit each row separately with its own evidence. For navigation, use store regressions, real Electron geometry, shared browser verification, independent review and product verification. Platform verification may need host access.
+Next task: complete task 4. Independent domain tasks may be prepared in parallel. Commit each row separately with its own evidence. For navigation, use store regressions, real Electron geometry, shared browser verification, independent review and product verification. Platform verification may need host access.
 
 ## Owner involvement
 

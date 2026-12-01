@@ -677,6 +677,28 @@ describe('linkAtPosition', () => {
 })
 
 describe('replayLinkedTextSplices', () => {
+  it.each([
+    ['overlaps a previous range', 0, 2],
+    ['precedes a previous range', 0, 0],
+    ['starts below zero', -1, 0],
+    ['ends before its start', 3, 2],
+    ['ends beyond the original text', 2, 100],
+    ['has a fractional start', 2.5, 3],
+    ['has a fractional end', 2, 3.5],
+  ] as const)('keeps the original text and links when a splice %s', (_name, start, end) => {
+    const url = 'https://a.test'
+    const text = `x ${url}`
+    const links = [{ start: 2, end: text.length, url }]
+
+    const result = replayLinkedTextSplices(text, links, [
+      { start: 0, end: 1, inserted: '' },
+      { start, end, inserted: 'changed' },
+      { start: text.length, end: text.length, inserted: ' https://b.test' },
+    ])
+
+    expect(result).toEqual({ text, links, createsNewLink: false })
+  })
+
   it('recognizes each new URL from one of several disjoint edits', () => {
     const text = 'x note'
     const inserted = ' https://b.test https://c.test'

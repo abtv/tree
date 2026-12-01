@@ -84,6 +84,8 @@ Performance assessment (PRODUCT.md §22.1): cross-node motion performs no direct
 
 #### 21.1.6 Register and Text Mutations
 
+For a compound text repeat, `replayLinkedTextSplices` in `src/domain/document-links.ts` checks that the splices use ordered, disjoint integer ranges within the original text (ADR 0013). An invalid range leaves the text and links intact. Valid splices run from right to left and apply the hyperlink rules of each original edit. Validation takes one pass over the splices and retains only the previous end offset.
+
 Vim text mutations use the same application-layer edit and history path as ordinary text edits. The local Vim register is renderer-local and holds either one node-sized string, one immutable subtree snapshot, or one ordered forest snapshot; structured puts go through an application transition that remaps every node ID and updates attachment reachability. The register is neither persisted nor sent across IPC. Motions and range edits scan only the active node text; subtree puts additionally scale with the copied subtree. Repeat state retains one command descriptor and, for Insert and Replace changes, only the most recent replacement text. The last character-find and active Replace baseline are each bounded by one current-node value. Counts stop at text boundaries; counted text puts allocate the requested output once, and counted dot changes scale with the requested repetitions. These commands perform no direct disk operations; their writes are those of the autosave path. They do not accumulate state across edits.
 
 #### 21.1.7 Whole-Node Visual Commands and Clipboard Export
