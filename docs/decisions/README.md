@@ -37,5 +37,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0031](0031-remove-on-device-summarization.md) | Remove On-Device Summarization | Accepted | 2026-11-21 |
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
+| [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

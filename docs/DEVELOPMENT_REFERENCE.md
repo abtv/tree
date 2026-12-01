@@ -119,7 +119,7 @@ publication is serialized without canceling in-flight work. Required checks and 
 must remain available; an expired artifact or changed validation attempt fails closed.
 
 Full Electron CI runs weekly on Sunday at 02:00 UTC, manually, and for release
-candidates. Four `macos-15` shards run `playwright.macos.config.ts`; one
+candidates. Two `macos-15` shards run `playwright.macos.config.ts`. One
 `ubuntu-24.04` job runs `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
 three workers; Linux uses four. Both have 12-minute job limits. Linux retains zero retries; macOS retains the
 regression configuration's single CI retry. The stable
@@ -129,9 +129,9 @@ fail the gate. Failure artifacts include the platform, shard and run attempt.
 The separate Linux memory workflow also gates release candidates; its scope and
 limitations are described under [What the memory suite can detect](DEVELOPMENT.md#what-the-memory-suite-can-detect).
 
-This allocation replaces six macOS preparations with four plus one Linux
-preparation. Independent functional tests move to Linux; macOS retains native
-integration and screenshot checks. The initial allocation has 219 Linux cases,
+The initial platform split replaced six macOS preparations with four plus one Linux
+preparation. Independent functional tests moved to Linux. macOS retained native
+integration and screenshot checks. The initial allocation had 219 Linux cases,
 782 macOS cases and 22 shared boundary cases, covering all 979 original cases.
 These counts describe the migration, not quotas. Keep long functional/visual
 sequences together on macOS when splitting would duplicate their interactions.
@@ -146,8 +146,8 @@ The first [hosted run](https://github.com/abtv/tree/actions/runs/42101828682)
 validated the allocation: its macOS jobs totaled 17.25 runner-minutes and Linux
 4.33, compared with 22.78 macOS runner-minutes in the earlier six-shard run.
 Those runs used different source snapshots, so this observation does not establish
-a controlled savings percentage. Keep the initial allocation until further
-hosted evidence justifies changing it.
+a controlled savings percentage. [ADR 0034](decisions/0034-macos-electron-e2e-shards.md)
+records the subsequent reduction to two macOS shards.
 
 #### Scroll rendering regressions
 
@@ -279,7 +279,7 @@ the work they invoke, and execution jobs by the stage they perform. For example,
 and the execution stage. Avoid generic names such as `Check`, `generate`, or
 `chrome`, and avoid repeating the entire workflow name at every nesting level.
 Matrix jobs include the distinguishing shard or layer, such as
-`Run macOS Electron E2E tests (shard 1/4)` or `Run mutation testing (domain)`; aggregate
+`Run macOS Electron E2E tests (shard 1/2)` or `Run mutation testing (domain)`; aggregate
 jobs state their role, such as `Require all Electron E2E shards to pass`.
 
 Review the complete set of names together, including PR checks and nested
@@ -433,4 +433,4 @@ The E2E reduction initiative introduced the E2E admission rule and its reason ta
 | After 1 | 746 | 157.0 s | 820.1 s | 755 | 459.6 s | 56.0 s |
 | After 2 | 746 | 163.9 s | 856.5 s | 755 | 486.8 s | 57.9 s |
 
-Cases fell 39%, launches 36%, and the run means of wall and summed time about 45%. Dual-mode runs fell from 771.8 s to about 270 s summed. Static Electron declarations fell from 853 to 602. The failed baseline case was an intermittent `about-window.spec.ts` text check that passed ten isolated repeats and the second run. These are two local pairs, not a portable saving or a duration budget. The added lower coverage is cheap: in the final `npm run check` the unit suite ran 8300 tests (8219 before) with coverage in 36.4 s, and the browser tier ran 73 tests in 6.4 s including Chrome startup. At closure, 115 of the 602 declarations were untagged legacy cases. The current per-file allowance is recorded in `config/testing/e2e-reason-baseline.json`. On 2026-12-01 the Product Owner deferred migration of those cases to a later initiative and kept the allowance from growing. Most were browser-tier candidates. Several need the browser harness to load attachment images and to switch the colour scheme first. That initiative should also reassess `@input` tags on click-only pointer cases and on row drags, which the cleanup kept by precedent, against trusted `userEvent` clicks and `userEvent.pointer`; a row drag's hold timer runs in real time there. The shard count of the full Electron run is open as TD-005 in `docs/OPEN_QUESTIONS.md`.
+Cases fell 39%, launches 36%, and the run means of wall and summed time about 45%. Dual-mode runs fell from 771.8 s to about 270 s summed. Static Electron declarations fell from 853 to 602. The failed baseline case was an intermittent `about-window.spec.ts` text check that passed ten isolated repeats and the second run. These are two local pairs, not a portable saving or a duration budget. The added lower coverage is cheap: in the final `npm run check` the unit suite ran 8300 tests (8219 before) with coverage in 36.4 s, and the browser tier ran 73 tests in 6.4 s including Chrome startup. At closure, 115 of the 602 declarations were untagged legacy cases. The current per-file allowance is recorded in `config/testing/e2e-reason-baseline.json`. On 2026-12-01 the Product Owner deferred migration of those cases to a later initiative and kept the allowance from growing. Most were browser-tier candidates. Several need the browser harness to load attachment images and to switch the colour scheme first. That initiative should also reassess `@input` tags on click-only pointer cases and on row drags, which the cleanup kept by precedent, against trusted `userEvent` clicks and `userEvent.pointer`; a row drag's hold timer runs in real time there. [ADR 0034](decisions/0034-macos-electron-e2e-shards.md) records the hosted shard allocation after this reduction.
