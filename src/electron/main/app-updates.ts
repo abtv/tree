@@ -4,7 +4,7 @@ export const UPDATE_FAILED_MESSAGE = 'Update failed. Try Restart and Install aga
 
 type UpdatePackage =
   | { phase: 'unavailable' }
-  | { phase: 'available'; version: string }
+  | { phase: 'available'; version: string; downloadFailed: boolean }
   | { phase: 'downloading'; version: string; percent: number }
   | { phase: 'ready'; version: string | undefined }
 
@@ -22,7 +22,6 @@ type UpdateInstallation =
 export class AppUpdates {
   // A failed recheck can coexist with a previously downloaded package.
   private package: UpdatePackage = { phase: 'unavailable' }
-  private failure: 'failed' | 'download-failed' | null = null
   private backgroundCheck: UpdateCheck = { phase: 'idle', result: 'success' }
   private manualCheck: 'idle' | 'waiting' | 'notifying' = 'idle'
   private recheckRequested = false
@@ -59,21 +58,21 @@ export class AppUpdates {
   public getStatus(): AppUpdateStatus {
     if (this.isApplying()) return 'installing'
     if (this.package.phase === 'downloading') return this.package.percent
-    if (this.failure !== null) return this.failure
+    if (this.backgroundCheck.result === 'failed') return 'failed'
+    if (this.package.phase === 'available' && this.package.downloadFailed) return 'download-failed'
     return this.package.phase === 'unavailable' ? null : this.package.phase
   }
 
   public available(version: string): void {
     if (this.isDownloading() || (this.package.phase === 'ready' && this.package.version === version)) return
-    if (this.getDownloadVersion() !== version && this.failure === 'download-failed') this.failure = null
-    this.package = { phase: 'available', version }
+    if (this.package.phase !== 'available' || this.package.version !== version)
+      this.package = { phase: 'available', version, downloadFailed: false }
     this.ports.changed()
   }
 
   public notAvailable(): void {
     if (this.package.phase === 'unavailable' || this.isDownloading()) return
     this.package = { phase: 'unavailable' }
-    if (this.failure === 'download-failed') this.failure = null
     this.ports.changed()
   }
 
@@ -81,14 +80,13 @@ export class AppUpdates {
     if (this.package.phase !== 'available' || this.isChecking() || this.isApplying()) return
     const available = this.package
     this.package = { phase: 'downloading', version: available.version, percent: 0 }
-    this.failure = null
+    this.backgroundCheck = { phase: 'idle', result: 'success' }
     this.ports.changed()
     try {
       await this.ports.download()
       this.package = { phase: 'ready', version: available.version }
     } catch {
-      this.package = available
-      this.failure = 'download-failed'
+      this.package = { ...available, downloadFailed: true }
     }
     this.publishOrRecheck()
   }
@@ -139,7 +137,7 @@ export class AppUpdates {
     // exclusive until that promise resolves and makes the package ready.
     if (this.isDownloading()) return
     this.package = { phase: 'ready', version }
-    this.failure = null
+    this.backgroundCheck.result = 'success'
     this.ports.changed()
   }
 
@@ -153,14 +151,12 @@ export class AppUpdates {
       return Promise.resolve()
     }
     this.recheckRequested = false
-    if (this.failure !== 'download-failed') this.failure = null
     const pending = Promise.resolve()
       .then(() => this.ports.check())
       .then(
         () => undefined,
         () => {
           this.backgroundCheck = { ...this.backgroundCheck, result: 'failed' }
-          this.failure = 'failed'
         },
       )
       .finally(() => {
@@ -208,7 +204,7 @@ export class AppUpdates {
 
   public request(): void {
     if (!this.canRequest()) return
-    this.failure = null
+    this.backgroundCheck = { phase: 'idle', result: 'success' }
     const requestId = crypto.randomUUID()
     this.installation = {
       phase: 'awaiting-save',

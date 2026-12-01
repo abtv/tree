@@ -314,6 +314,26 @@ describe('desktop app updates', () => {
   })
 
   // @requirement PRODUCT.md §26
+  it('restores the download failure when a later check finds the same version after a check failure', async () => {
+    const { updates, ports } = harness()
+    ports.download.mockRejectedValueOnce(new Error('transfer interrupted'))
+    ports.check
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(async () => updates.available('1.2.4'))
+    updates.available('1.2.4')
+
+    await updates.requestDownload()
+    expect(updates.getStatus()).toBe('download-failed')
+    await updates.check()
+    expect(updates.getStatus()).toBe('failed')
+    await updates.checkManually()
+
+    expect(ports.notifyCheck).toHaveBeenCalledExactlyOnceWith('available')
+    expect(updates.getStatus()).toBe('download-failed')
+    expect(ports.download).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §26
   it('keeps the checked package pinned until the explicitly requested download has settled', async () => {
     const { updates, ports } = harness()
     let finish!: () => void
