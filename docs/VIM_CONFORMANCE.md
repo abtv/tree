@@ -128,6 +128,10 @@ Normal-mode `:` opens the application command panel in Tree and Agenda (PRODUCT 
 
 ## Completed Tree operation replay
 
+Counted puts have an intentional Tree limit (PRODUCT §20.2.16). An oversized request leaves the register, selection and repeatable change available for the next command. `src/domain/vim-repeat-limits.test.ts` checks both inclusive limits and single copies. `src/renderer/editor-input-handlers.test.ts` covers the command families and counts on dot. The Electron case “changes, replaces, swaps, and cases a Visual selection” rejects a large count, then uses the same register and selection for an ordinary put.
+
+For counted Insert and Replace, Escape keeps one typed edit when repetition exceeds the text limit. A counted dot that exceeds a text or structural limit leaves the last change available. The Electron case “keeps one typed edit when its count is too large and rejects oversized dot counts” exercises both Escape paths, undo, and repeating an empty node creation. The structural repeat and keyboard handler tests cover the last allowed iteration and rejection before the first edit (§20.2.16, §20.2.19).
+
 **Vim divergence:** structural replay operates on actual sibling subtrees, with an exact original span and atomic rejection, rather than text lines. These cases implement PRODUCT §20.2.19. Every successful structural iteration is one undo entry; counted dot stops at the first failure.
 
 | PRODUCT | Case | Vim divergence | Representative automated evidence |

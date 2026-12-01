@@ -1981,6 +1981,13 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await window.keyboard.press('$')
       await window.keyboard.press('v')
       await window.keyboard.press('h')
+      await window.keyboard.type('999999999999p')
+
+      await expect(editor).toHaveValue('abCd')
+      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
+      await expect(editor).toHaveJSProperty('selectionStart', 2)
+      await expect(editor).toHaveJSProperty('selectionEnd', 4)
+
       await window.keyboard.press('p')
 
       await expect(editor).toHaveValue('abab')

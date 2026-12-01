@@ -2282,6 +2282,27 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toBe(before)
   })
 
+  it('rejects counted forest puts before allocating IDs when descendant text exceeds the copy budget', async () => {
+    const services = loadedState(
+      { roots: [{ id: 'a', text: 'A', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const createId = vi.fn(ids('c1', 'c2', 'c3', 'c4'))
+    const store = new EditorStore(services, createId)
+    await store.initialize()
+    const forest = {
+      nodes: [{ id: 'x', text: 'X', children: [{ id: 'y', text: 'A'.repeat(524_288), children: [] }] }],
+      sourceIds: ['x'],
+    }
+    const before = store.getSnapshot()
+
+    expect(store.pasteNodeForest('a', 'after', forest, 2)).toBe(false)
+    expect(store.applyNodeVisual('P', 'a', 'a', forest, '', 2)).toBeUndefined()
+
+    expect(store.getSnapshot()).toBe(before)
+    expect(createId).not.toHaveBeenCalled()
+  })
+
   it('puts counted copies of a forest with fresh IDs in one undo step', async () => {
     const services = loadedState(
       {

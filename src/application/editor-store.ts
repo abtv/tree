@@ -131,6 +131,7 @@ import { allKeywordResults, withKeywordResults, type SearchResult } from './keyw
 import { pathKeywords, pathText } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { ImageToTextQueue } from './image-to-text-queue'
+import { canRepeatVimForest } from '../domain/vim-repeat-limits'
 import {
   findKeyword,
   keywordAt,
@@ -1796,6 +1797,7 @@ export class EditorStore {
   ): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked() || source.nodes.length === 0) return false
+    if (!canRepeatVimForest(source.nodes, repeat)) return false
     const heading = requestedId === state.location.currentParentId
     if (heading && requestedPosition === 'before') return false
     const { nodeId, position, expandId } = heading
@@ -1844,6 +1846,8 @@ export class EditorStore {
     // Vim `dj`, `dk`, `yj`, `yk`, `cj`, `ck`, their dot repeats and whole-node Visual reach real siblings
     // that a keyword view does not list, even when a span clamps to one node, so none acts there (§20.16.4).
     if (state.keywordView !== undefined) return undefined
+    if ((command === 'p' || command === 'P') && source !== undefined && !canRepeatVimForest(source.nodes, repeat))
+      return undefined
     const result = nodeVisualTransition(
       state.document,
       state.location,

@@ -12,6 +12,7 @@ import {
   wordMotionTarget,
 } from './vim-editing'
 import type { LinkedTextEdit, LinkRange } from '../domain/document'
+import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import {
   characterBoundaries,
@@ -293,24 +294,30 @@ export function calculateTextChange(
     inserted = change.insertedText ?? ''
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'insert') {
+    const typed = change.insertedText ?? ''
+    const count = change.count ?? 1
+    if (!canRepeatVimText(typed, count)) return undefined
     start = insertPosition(text, cursor, change.entry)
     end = start
-    inserted = (change.insertedText ?? '').repeat(change.count ?? 1)
+    inserted = typed.repeat(count)
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'paste') {
+    if (!canRepeatVimText(change.text, change.count ?? 1)) return undefined
     start = vimPastePosition(text, cursor, change.after)
     end = start
     inserted = change.text.repeat(change.count ?? 1)
     // `gp` and `gP` leave the caret on the character after the text; the Normal caret clamps it.
     nextCursor = start + inserted.length - (change.past === true ? 0 : 1)
   } else if (change.kind === 'overwrite') {
+    const count = change.count ?? 1
+    if (!canRepeatVimText(change.text, count)) return undefined
     // `replaced` counts whole characters, so a repeat never splits an emoji it overwrites.
-    const replaced = change.replaced * (change.count ?? 1)
+    const replaced = change.replaced * count
     end = replaced > 0 ? moveCharacterOffset(text, cursor, 1, replaced) : cursor
     // A repeated Replace (it records a count) stops before a line break, as Replace itself does; a
     // Visual put replaces exactly the characters it selected.
     if (change.count !== undefined) end = Math.min(end, Math.max(cursor, lineEnd(text, cursor)))
-    inserted = change.text.repeat(change.count ?? 1)
+    inserted = change.text.repeat(count)
     nextCursor = cursor + (inserted === '' ? 0 : characterStart(inserted, inserted.length - 1))
     // Mutation triage: `case` is the last arm of an exhaustive union, so only `case` reaches it.
   } else if (change.kind === 'case') {

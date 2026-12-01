@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { createVimEditSessionState } from './vim-edit-session'
-import { repeatStructural } from './vim-structural-repeat'
+import { canRepeatStructuralChange, repeatStructural } from './vim-structural-repeat'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { createEditorStoreDouble } from './test/editor-store-double'
 
@@ -16,6 +16,45 @@ async function setup(roots: TreeNode[] = [node('a'), node('b'), node('c')]) {
 }
 
 describe('structural repeat replay', () => {
+  it('counts one copy per dot for a Visual put recorded without an explicit count', () => {
+    const source = { nodes: [node('a')], sourceIds: ['a'] }
+    const change = { kind: 'structural-visual', command: 'P', span: 1, source } as const
+
+    expect(canRepeatStructuralChange(change, 2)).toBe(true)
+    expect(canRepeatStructuralChange(change, Number.MAX_SAFE_INTEGER)).toBe(false)
+  })
+
+  it('bounds the combined text of replayed node opens or replacements', () => {
+    const text = 'x'.repeat(524_289)
+
+    const changes = [
+      { kind: 'structural-open', position: 'after', text },
+      { kind: 'structural-child-open', text },
+      { kind: 'structural-visual', command: 'c', span: 1, text },
+      { kind: 'structural-visual', command: 's', span: 1, text },
+    ] as const
+
+    for (const change of changes) {
+      expect(canRepeatStructuralChange(change, 1)).toBe(true)
+      expect(canRepeatStructuralChange(change, 2)).toBe(false)
+    }
+    expect(canRepeatStructuralChange({ kind: 'structural-visual', command: 'c', span: 1 }, 2)).toBe(true)
+  })
+
+  it('bounds total node copies even when the outer repeat is within its limit', () => {
+    const source = { nodes: [node('a')], sourceIds: ['a'] }
+    const changes = [
+      { kind: 'structural-put', source: source.nodes[0]!, sourceIds: source.sourceIds, position: 'after' },
+      { kind: 'structural-forest-put', source, position: 'after' },
+      { kind: 'structural-visual', source, command: 'P', span: 1 },
+    ] as const
+
+    for (const change of changes) {
+      expect(canRepeatStructuralChange({ ...change, repeat: 100 }, 100)).toBe(true)
+      expect(canRepeatStructuralChange({ ...change, repeat: 101 }, 100)).toBe(false)
+    }
+  })
+
   it.each(['loading', 'locked'] as const)('rejects a %s store', (status) => {
     const store = createEditorStoreDouble({
       snapshot:

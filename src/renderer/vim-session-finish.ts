@@ -1,6 +1,7 @@
 import type { EditorStore } from '../application/editor-store'
 import { requireNode } from '../domain/document'
 import { characterBoundaries } from '../domain/text-characters'
+import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import { getCaret, hasMultiCharacterSelection, readEditableContent, setEditableText } from './editor-dom'
 import { editCaretTransition, type VimCaretState } from './vim-caret-transition'
 import {
@@ -262,6 +263,7 @@ export function countedInsertCopies(
   const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
   const { insertedText } = diffTypedText(pending.baseline, text, pending.position)
   if (insertedText === '') return undefined
+  if (!canRepeatVimText(insertedText, count)) return undefined
   return { nodeId: pending.nodeId, position: getCaret(input), text: insertedText.repeat(count - 1) }
 }
 

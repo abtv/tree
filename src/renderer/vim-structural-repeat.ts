@@ -1,4 +1,5 @@
 import type { EditorStore } from '../application/editor-store'
+import { canRepeatVimForest, canRepeatVimText, MAX_VIM_STRUCTURAL_REPEATS } from '../domain/vim-repeat-limits'
 import { locateNode } from '../domain/document'
 import { nodeRegister, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
 import type { VimStructuralChange } from './vim-keyboard-types'
@@ -6,6 +7,18 @@ import type { VimStructuralChange } from './vim-keyboard-types'
 interface StructuralRepeatDeps {
   store: EditorStore
   session: VimEditSessionState
+}
+
+/** Check the full counted dot before its first undoable operation. */
+export function canRepeatStructuralChange(change: VimStructuralChange, count: number): boolean {
+  if (count > MAX_VIM_STRUCTURAL_REPEATS) return false
+  if (change.kind === 'structural-put') return canRepeatVimForest([change.source], count * (change.repeat ?? 1))
+  if (
+    change.kind === 'structural-forest-put' ||
+    (change.kind === 'structural-visual' && (change.command === 'p' || change.command === 'P'))
+  )
+    return change.source !== undefined && canRepeatVimForest(change.source.nodes, count * (change.repeat ?? 1))
+  return !('text' in change) || canRepeatVimText(change.text, count)
 }
 
 export function repeatStructural(deps: StructuralRepeatDeps, change: VimStructuralChange, cursor: number): boolean {

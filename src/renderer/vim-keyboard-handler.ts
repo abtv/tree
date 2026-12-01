@@ -1,4 +1,6 @@
 import { activeAgendaOccurrence } from '../application/agenda-state'
+import { canRepeatVimText } from '../domain/vim-repeat-limits'
+import { canRepeatStructuralChange } from './vim-structural-repeat'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import {
@@ -829,6 +831,7 @@ export function handleVimKey(
   } else if (visual && (event.key === 'p' || event.key === 'P')) {
     const register = vim.register.current
     if (register.kind === 'text' && register.value !== '' && selection.start !== selection.end) {
+      if (!canRepeatVimText(register.value, count)) return handled()
       // A count repeats the incoming value once, before the replacement (`docs/PRODUCT.md` §20.2.20).
       const incoming = register.value.repeat(count)
       const removed = node.text.slice(selection.start, selection.end)
@@ -894,8 +897,10 @@ export function handleVimKey(
         return handled()
       }
       if (last.kind.startsWith('structural-')) {
+        const structural = last as VimStructuralChange
+        if (count > 1 && !canRepeatStructuralChange(structural, count)) return handled()
         for (let index = 0; index < count; index += 1) {
-          if (!vim.repeatStructural(last as VimStructuralChange, cursor)) break
+          if (!vim.repeatStructural(structural, cursor)) break
         }
         return handled()
       }
@@ -912,6 +917,7 @@ export function handleVimKey(
       // recorded at all is decided when it finishes, so no origin-node guard belongs here.
       let text = node.text
       let position = cursor
+      if (last.kind === 'overwrite' && !canRepeatVimText(last.text, count)) return handled()
       for (let index = 0; index < count; index += 1) {
         const result = applyTextChange(store, { ...node, text }, input, position, vim, last as VimTextChange, true)
         if (result === undefined) break

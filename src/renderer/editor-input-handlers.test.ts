@@ -4913,6 +4913,73 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe('axxxxx')
   })
 
+  // @requirement PRODUCT.md §20.2.16
+  it.each(['p', 'P', 'gp', 'gP', 'vp', 'vP', '.'])('rejects an oversized text put (%s)', async (keys) => {
+    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
+    const register = { kind: 'text', value: 'a'.repeat(256) } as const
+    const last = { kind: 'paste', after: true, text: register.value } as const
+    f.vim.register.current = register
+    f.commandState.lastChange = last
+    f.input.setSelectionRange(1, 1)
+    if (keys.startsWith('v')) f.press('v', 'l')
+    const mode = f.vim.mode
+    const selection = [f.input.selectionStart, f.input.selectionEnd]
+    const write = vi.spyOn(f.store, 'replaceTextRange').mockReturnValue(false)
+
+    f.press(...'4097', ...keys.replace('v', ''))
+
+    expect(write).not.toHaveBeenCalled()
+    expect(f.vim.mode).toBe(mode)
+    expect([f.input.selectionStart, f.input.selectionEnd]).toEqual(selection)
+    expect(f.vim.register.current).toBe(register)
+    expect(f.commandState.lastChange).toBe(last)
+    expect(f.commandState.pending).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('rejects the full counted dot before the first repeated Visual or node put', async () => {
+    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
+    const write = vi.spyOn(f.store, 'replaceTextRange').mockReturnValue(false)
+    const repeat = vi.spyOn(f.vim, 'repeatStructural').mockReturnValue(false)
+    const source = { nodes: [f.node()], sourceIds: [] }
+
+    for (const last of [
+      { kind: 'overwrite', replaced: 1, text: 'x'.repeat(256) },
+      { kind: 'structural-put', source: f.node(), position: 'after', sourceIds: [], repeat: 3 },
+      { kind: 'structural-forest-put', source, position: 'after', repeat: 3 },
+      { kind: 'structural-visual', source, command: 'P', span: 1, repeat: 3 },
+    ] as const) {
+      f.commandState.lastChange = last
+
+      f.press(...'4097', '.')
+
+      expect(f.commandState.lastChange).toBe(last)
+      expect(f.commandState.pending).toBeUndefined()
+    }
+    expect(write).not.toHaveBeenCalled()
+    expect(repeat).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('rejects an oversized structural repeat before the first operation', async () => {
+    const f = await textFixture({ id: 'node', text: 'abc', children: [] })
+    const last = { kind: 'structural-open', position: 'after', text: '' } as const
+    const repeat = vi.spyOn(f.vim, 'repeatStructural').mockReturnValue(true)
+    const before = f.store.getSnapshot()
+    f.commandState.lastChange = last
+
+    f.press('1', '0', '1', '.')
+
+    expect(repeat).not.toHaveBeenCalled()
+    expect(f.store.getSnapshot()).toBe(before)
+    expect(f.commandState.lastChange).toBe(last)
+    expect(f.commandState.pending).toBeUndefined()
+
+    f.press('1', '0', '0', '.')
+
+    expect(repeat).toHaveBeenCalledTimes(100)
+  })
+
   // @requirement PRODUCT.md §20.2.9
   it('selects the counted row with {count}gg like {count}G, and the current parent with gg', async () => {
     const fixture = await textFixture({ id: 'node', text: 'foo', children: [] })

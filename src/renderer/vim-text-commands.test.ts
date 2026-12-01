@@ -50,6 +50,14 @@ describe('Vim text command calculations', () => {
     expect(calculateTextChange('a\r\nb', 0, { kind: 'replace', character: 'z', count: 2 })).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.2.19
+  it.each([
+    { kind: 'insert', entry: 'i', insertedText: 'X', count: Number.MAX_SAFE_INTEGER },
+    { kind: 'overwrite', replaced: 1, text: 'X', count: Number.MAX_SAFE_INTEGER },
+  ] as const)('rejects an oversized dot replay of $kind before generating text', (change) => {
+    expect(calculateTextChange('ab', 0, change, true)).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §4.3
   it('enters Insert after the complete emoji with a', () => {
     expect(insertPosition('A👩‍💻Z', 1, 'a')).toBe(6)

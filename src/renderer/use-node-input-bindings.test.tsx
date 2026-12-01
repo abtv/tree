@@ -3058,6 +3058,36 @@ describe('useNodeInputBindings', () => {
     expect(getCaret(f.input())).toBe(3)
   })
 
+  // @requirement PRODUCT.md §20.2.10
+  it.each([
+    { entry: 'i', first: 'xabc', replayed: 'xdef' },
+    { entry: 'R', first: 'xbc', replayed: 'xef' },
+  ])('keeps one copy and records it when $entry exceeds the repeat limit', async ({ entry, first, replayed }) => {
+    const f = await fixture({ document: { roots: [node('a', 'abc'), node('b', 'def')] } })
+    f.input().setSelectionRange(0, 0)
+
+    for (const digit of '999999999999') f.press(digit)
+    f.press(entry)
+    if (entry === 'R') f.press('x')
+    else {
+      f.type('xabc')
+      f.input().setSelectionRange(1, 1)
+    }
+    f.press('Escape')
+
+    expect(f.node('a').text).toBe(first)
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(getCaret(f.input())).toBe(0)
+
+    f.press('u')
+    expect(f.node('a').text).toBe('abc')
+    act(() => f.store.selectNode('b', 0))
+    f.input('b').setSelectionRange(0, 0)
+    f.press('.')
+
+    expect(f.node('b').text).toBe(replayed)
+  })
+
   it('replays a completed change in another node', async () => {
     const f = await fixture({ document: { roots: [node('a', 'one two'), node('b', 'three four')] } })
     f.input().setSelectionRange(0, 0)

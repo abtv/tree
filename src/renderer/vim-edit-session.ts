@@ -1,6 +1,7 @@
 import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
 import { cloneNode, type TreeNode } from '../domain/document'
 import { characterBoundaries, moveCharacterOffset } from '../domain/text-characters'
+import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimRegister, VimTextChange } from './vim-keyboard-types'
 
 export interface VimTextDiff {
@@ -77,6 +78,7 @@ export interface VimReplaceSession {
 export function countedReplaceSession(session: VimReplaceSession): VimReplaceSession {
   const count = session.count ?? 1
   if (count <= 1 || session.typed === '') return session
+  if (!canRepeatVimText(session.typed, count)) return session
   return { ...session, typed: session.typed.repeat(count) }
 }
 
@@ -217,7 +219,10 @@ export function insertRepeatChange(session: VimInsertSession, finalText: string)
   const { baseline, position, change } = session
   if (change.kind === 'insert' && finalText === baseline) return undefined
   if (change.kind !== 'insert' && change.kind !== 'change' && change.kind !== 'substitute') return undefined
-  return { ...change, ...diffTypedText(baseline, finalText, position) }
+  const diff = diffTypedText(baseline, finalText, position)
+  if (change.kind === 'insert' && !canRepeatVimText(diff.insertedText, change.count ?? 1))
+    return { ...change, ...diff, count: 1 }
+  return { ...change, ...diff }
 }
 
 /** The register payload a Visual or structural command reads as its put source. */
