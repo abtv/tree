@@ -688,10 +688,13 @@ export function handleVimKey(
     vim.revealVerticalCaret({ nodeId: node.id, cursor: target })
   } else if (!visual && (['j', 'k', 'J', 'K'].includes(event.key) || normalArrow)) {
     const direction = event.key.toLowerCase() === 'j' || event.key === 'ArrowDown' ? 'down' : 'up'
-    const geometries = new Map<string, ReturnType<typeof visualTextGeometry>>()
+    let measuredId: string | undefined
+    let measuredRow: ReturnType<typeof visualTextGeometry> | undefined
     const geometry = (target: TreeNode): ReturnType<typeof visualTextGeometry> | undefined => {
-      const existing = geometries.get(target.id)
-      if (existing !== undefined) return existing
+      if (measuredId === target.id) return measuredRow
+      measuredRow?.dispose()
+      measuredRow = undefined
+      measuredId = target.id
       const element =
         target.id === node.id
           ? input
@@ -699,29 +702,28 @@ export function handleVimKey(
             ? input.ownerDocument.querySelector<HTMLElement>('.current-parent-input')
             : input.ownerDocument.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target.id)}"] .node-input`)
       if (element !== null && element.getBoundingClientRect().width === 0) return undefined
-      const result =
+      measuredRow =
         element === null
           ? unmountedNodeGeometry(target, store.getVisibleRows().find((row) => row.node.id === target.id)?.depth ?? 0)
           : visualTextGeometry(element)
-      if (result === undefined) return undefined
-      geometries.set(target.id, result)
-      return result
+      return measuredRow
     }
-    const startingGeometry = geometry(node)
     const goal = commandState.verticalGoal
     const viewportWidth = input.ownerDocument.documentElement.clientWidth
     const initialCaret = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
     let previousCaret = initialCaret
-    let preferredLeft =
-      goal !== undefined &&
-      goal.nodeId === node.id &&
-      goal.cursor === cursor &&
-      goal.viewportWidth === viewportWidth &&
-      goal.text === node.text &&
-      goal.focusToken === (snapshot.status === 'ready' ? snapshot.focus.token : undefined)
-        ? goal.left
-        : (startingGeometry?.position(cursor).left ?? 0)
     try {
+      const startingGeometry = geometry(node)
+      const canMeasureLines = startingGeometry !== undefined
+      let preferredLeft =
+        goal !== undefined &&
+        goal.nodeId === node.id &&
+        goal.cursor === cursor &&
+        goal.viewportWidth === viewportWidth &&
+        goal.text === node.text &&
+        goal.focusToken === (snapshot.status === 'ready' ? snapshot.focus.token : undefined)
+          ? goal.left
+          : (startingGeometry?.position(cursor).left ?? 0)
       navigateVertically({
         store,
         node,
@@ -731,7 +733,7 @@ export function handleVimKey(
         applyCaretState: (nodeId, caret, fromFocus) => {
           const state = store.getSnapshot()
           if (
-            startingGeometry !== undefined &&
+            canMeasureLines &&
             state.status === 'ready' &&
             fromFocus &&
             previousCaret.imageActive &&
@@ -742,7 +744,7 @@ export function handleVimKey(
           previousCaret = caret
           if (fromFocus === undefined) vim.applyCaretState(nodeId, caret)
           else vim.applyCaretState(nodeId, caret, fromFocus)
-          if (state.status === 'ready' && startingGeometry !== undefined) {
+          if (state.status === 'ready' && canMeasureLines) {
             commandState.verticalGoal = {
               nodeId,
               cursor: caret.cursor,
@@ -754,7 +756,7 @@ export function handleVimKey(
           }
         },
         textLineCursor: (target, cursor, entering, resetColumn) => {
-          if (startingGeometry === undefined) return undefined
+          if (!canMeasureLines) return undefined
           if (resetColumn) preferredLeft = 0
           const measured = geometry(target)
           return measured === undefined
@@ -763,7 +765,7 @@ export function handleVimKey(
         },
       })
     } finally {
-      for (const measured of geometries.values()) measured.dispose()
+      measuredRow?.dispose()
     }
     vim.revealVerticalCaret()
   } else if (visual && event.key === 'v') {

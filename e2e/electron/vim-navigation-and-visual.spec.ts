@@ -355,9 +355,28 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
       await expect(node(window, 101)).toHaveCount(0)
 
+      const finishMeasurement = await window.evaluateHandle(() => {
+        let live = 0
+        let peak = 0
+        const countRows = (nodes: NodeList): number =>
+          [...nodes].filter((entry) => entry instanceof Element && entry.matches('.node-row[aria-hidden="true"]'))
+            .length
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            live += countRows(record.addedNodes) - countRows(record.removedNodes)
+            peak = Math.max(peak, live)
+          }
+        })
+        observer.observe(document.querySelector('.node-list')!, { childList: true, subtree: true })
+        return () => {
+          observer.disconnect()
+          return { live, peak }
+        }
+      })
       await window.keyboard.type('101j')
 
       await expect(node(window, 101)).toBeFocused()
+      expect(await finishMeasurement.evaluate((finish) => finish())).toEqual({ live: 0, peak: 1 })
 
       const secondLine = await caretOffset(node(window, 101))
 

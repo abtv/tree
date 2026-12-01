@@ -9,9 +9,11 @@ The owner approved all six findings from the Vim state-machine audit of `01edde3
 | 3. End a held Visual gesture | use-node-input-bindings | Escape before mouseup keeps Normal after release for a held double-click or Shift-click. The next edit acts on one character. | High | Done |
 | 4. Interrupt Insert capture | EditorStore, editor-input-handlers, App.vim-repeat | Structural Enter and the strikethrough shortcut keep Insert active, discard extra copies and preserve the preceding dot command. Agenda newline remains text. | Moderate | Done |
 | 5. Move between Agenda rows from Visual | agenda-row-keyboard | Up/Down on a wrapped read-only path leave Visual and select the adjacent row. Normal visual-line motion still works. | Moderate | Done |
-| 6. Bound counted Tree motion geometry | vim-keyboard-handler | Keep at most one measurement row alive during counted motion and release it on exit. Preserve the destination and horizontal goal. | High | In progress |
+| 6. Bound counted Tree motion geometry | vim-keyboard-handler | Keep at most one measurement row alive during counted motion and release it on exit. Preserve the destination and horizontal goal. | High | Done |
 
-Next task: implement task 6. The tasks have no implementation dependencies. Validate their combined interaction and stage each fix with its own regression. Shared renderer checks include the prepared Chromium container. Full Electron functional validation covers the two High Risk paths. Use focused real-layout measurement for task 6.
+All six tasks are done. Status: Awaiting owner acceptance. Next task: the owner checks the changed input on a physical keyboard and confirms the six fixes complete the batch.
+
+The delivery ends at the commit titled `perf(vim): release each row measurement during counted navigation`. The 101j regression measured 68 simultaneous hidden rows before the fix, one after it and zero on exit. The full Electron run passed 747 of 748 cases. The remaining native-window focus case passed separately on the same production code. Its initial failure remains unexplained.
 
 ## Owner involvement
 
