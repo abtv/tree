@@ -10,6 +10,8 @@ The desktop application exports and imports the notes archive of §24.2, so note
 
 Both native items show the corresponding export/import symbols (§9.3), including the system's disabled appearance when unavailable.
 
+If the editor reloads while a save or open panel is open, Tree discards the panel's result. When the panel closes, the abandoned choice stops blocking Restart and Install (§26).
+
 ### 25.2 Export
 
 Export Notes… opens a save panel named `Tree Notes YYYY-MM-DD.zip` with the local date. Cancelling the panel changes nothing. After a location is chosen, Tree saves pending edits, as Quit does, and exports the newest stored version that opens (§16.1) with every referenced image. Export never changes the stored notes.

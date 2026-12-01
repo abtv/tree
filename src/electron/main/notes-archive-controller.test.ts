@@ -208,8 +208,7 @@ describe('notes archive controller: export', () => {
 
     close({ canceled: false, filePath: join(destinations, 'selected.zip') })
 
-    await expect(choosing).resolves.toEqual({ ok: true, fileName: 'selected.zip' })
-    await controller.cancel()
+    await expect(choosing).resolves.toEqual({ ok: false, canceled: true })
     expect(controller.isIdle!()).toBe(true)
   })
 
@@ -1028,6 +1027,33 @@ describe('notes archive controller: import', () => {
 })
 
 describe('notes archive controller: quitting', () => {
+  it.each(['export', 'import'] as const)('discards a late %s choice after cancellation', async (kind) => {
+    const { controller, dialogs, destinations } = await setup()
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const path = join(destinations, 'late.zip')
+    dialogs.showSaveDialog.mockImplementationOnce(async () => {
+      await gate
+      return { canceled: false, filePath: path }
+    })
+    dialogs.showOpenDialog.mockImplementationOnce(async () => {
+      await gate
+      return { canceled: false, filePaths: [path] }
+    })
+    const choice = kind === 'export' ? controller.chooseExportDestination() : controller.chooseImportArchive()
+
+    await controller.cancel()
+    expect(controller.isIdle!()).toBe(false)
+    finish()
+
+    await expect(choice).resolves.toEqual({ ok: false, canceled: true })
+    expect(controller.isIdle!()).toBe(true)
+    await expect(controller.prepareImport()).rejects.toThrow('No archive was chosen.')
+    await expect(controller.startExport()).rejects.toThrow('No export destination was chosen.')
+  })
+
   it.each(['export', 'import'] as const)('ignores a completed %s panel choice after shutdown began', async (kind) => {
     const { controller, dialogs, dependencies, destinations } = await setup()
     let finish!: () => void

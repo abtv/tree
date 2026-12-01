@@ -29,6 +29,40 @@ interface UpdateRetryProbe {
   releaseSave(): void
 }
 
+// @requirement PRODUCT.md §25.1
+// Only Electron exercises renderer navigation, the late dialog return and the native update menu together.
+test(
+  'reenables update installation when an abandoned notes picker settles',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    const { app, window } = await launchTree(userDataDir, { appUpdates: true })
+    await app.evaluate(({ dialog }) => {
+      const probe = globalThis as typeof globalThis & {
+        __treeUpdates: { downloaded(): void }
+        finishNotesPicker?: () => void
+      }
+      probe.__treeUpdates.downloaded()
+      dialog.showOpenDialog = (() =>
+        new Promise<{ canceled: boolean; filePaths: string[] }>((resolve) => {
+          probe.finishNotesPicker = () => resolve({ canceled: false, filePaths: ['/synthetic/late.zip'] })
+        })) as typeof dialog.showOpenDialog
+    })
+    const enabled = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('update-app')!.enabled)
+    await expect.poll(enabled).toBe(true)
+    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+    await expect
+      .poll(() => app.evaluate(() => typeof (globalThis as { finishNotesPicker?: () => void }).finishNotesPicker))
+      .toBe('function')
+
+    await window.reload()
+    await expect(window.locator('.node-input').first()).toBeVisible()
+    await expect.poll(enabled).toBe(false)
+    await app.evaluate(() => (globalThis as { finishNotesPicker?: () => void }).finishNotesPicker!())
+
+    await expect.poll(enabled).toBe(true)
+  },
+)
+
 // Consent, withdrawal and manual-check rules are covered by `app-updates.test.ts`, `index.test.ts`,
 // `ipc-handlers.test.ts`, `application-menu.test.ts` and `UpdateStatus.test.tsx`. These cases keep the
 // native updater, menu, IPC, save and quit boundaries.

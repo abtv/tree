@@ -1216,7 +1216,7 @@ describe('desktop notes operations', () => {
 
     expect(api.startNotesExport).not.toHaveBeenCalled()
     for (const stop of stops) expect(stop).toHaveBeenCalledOnce()
-    expect(api.cancelNotesOperation).toHaveBeenCalledTimes(2)
+    expect(api.cancelNotesOperation).toHaveBeenCalledOnce()
   })
 
   it('turns unexpected bridge failures into a persistent failure and reports cleanup failures', async () => {

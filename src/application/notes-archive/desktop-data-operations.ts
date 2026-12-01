@@ -212,10 +212,7 @@ export class DesktopDataOperations {
     let failure = 'The export stopped unexpectedly.'
     try {
       const choice = await this.api.chooseNotesExportDestination()
-      if (!current()) {
-        await this.api.cancelNotesOperation()
-        return
-      }
+      if (!current()) return
       if (!choice.ok) {
         this.publish(this.preparation.phase === 'none' ? { phase: 'idle' } : { phase: 'confirming', text: '' })
         return

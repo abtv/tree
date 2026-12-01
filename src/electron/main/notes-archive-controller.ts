@@ -72,6 +72,7 @@ export interface NotesArchiveControllerDependencies {
   showItemInFolder(path: string): void
   readonly homeDirectory: string
   readonly now?: () => Date
+  onCanceledChoiceSettled?(): void
 }
 
 export interface NotesArchiveController {
@@ -95,12 +96,13 @@ const ZIP_FILTERS: FileDialogFilter[] = [{ name: 'ZIP Archive', extensions: ['zi
 const CANCELED: NotesOperationCanceled = { ok: false, canceled: true }
 
 type Prepared = { readonly kind: 'prepared'; readonly staging: string; readonly fileName: string }
+type Choice = { canceled: boolean }
 
 // An export started from the import confirmation keeps the prepared import as `suspended` and
 // returns to it when the export ends (PRODUCT §25.3).
 type State =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'choosing'; readonly suspended: Prepared | undefined }
+  | { readonly kind: 'choosing'; readonly choice: Choice; readonly suspended: Prepared | undefined }
   | { readonly kind: 'export-chosen'; readonly path: string; readonly suspended: Prepared | undefined }
   | { readonly kind: 'import-chosen'; readonly path: string }
   | {
@@ -135,20 +137,22 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
   let replacedFolder: string | null = null
 
   /** Opens a native panel; an export choice keeps a prepared import, while an import choice requires none. */
-  const beginChoice = (purpose: 'export' | 'import'): void => {
+  const beginChoice = (purpose: 'export' | 'import'): Choice => {
     if (closing) throw new Error('Tree is quitting.')
     if (fileServices.isNotesRecoveryRequired()) throw new Error(NOTES_RECOVERY_REQUIRED_MESSAGE)
     const current = state
+    const choice = { canceled: false }
     if (purpose === 'export' && current.kind === 'prepared') {
-      state = { kind: 'choosing', suspended: current }
-      return
+      state = { kind: 'choosing', choice, suspended: current }
+      return choice
     }
     if (current.kind !== 'idle' && current.kind !== 'export-chosen' && current.kind !== 'import-chosen') {
       throw new Error(BUSY_MESSAGE)
     }
     const suspended = suspendedImport(current)
     if (purpose === 'import' && suspended !== undefined) throw new Error(BUSY_MESSAGE)
-    state = { kind: 'choosing', suspended }
+    state = { kind: 'choosing', choice, suspended }
+    return choice
   }
 
   /** Ends a panel choice or operation, returning to the import it suspended, if any. */
@@ -253,9 +257,13 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
   }
 
   const cancel = async (): Promise<void> => {
+    // The sheet stays open and owns the choice slot until it responds, but its result is obsolete.
+    const choosing = state.kind === 'choosing' ? state : undefined
+    if (choosing !== undefined) choosing.choice.canceled = true
     // Detach first so that an operation ending during the discard cannot resume the import.
     const suspended = detachSuspended()
     if (suspended !== undefined) await fileServices.discardStagingDirectory(suspended.staging).catch(ignore)
+    if (choosing !== undefined) return
     const current = state
     switch (current.kind) {
       case 'export-chosen':
@@ -270,7 +278,7 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
         await fileServices.discardStagingDirectory(current.staging).catch(ignore)
         return
       default:
-        // A native panel cannot be closed from here, and a running replacement must finish.
+        // A running replacement must finish.
         return
     }
   }
@@ -278,10 +286,10 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
   return {
     isIdle: () => state.kind === 'idle',
     async chooseExportDestination() {
-      beginChoice('export')
+      const choice = beginChoice('export')
       try {
         const result = await dialogs.showSaveDialog({ defaultPath: archiveFileName(now()), filters: ZIP_FILTERS })
-        if (closing || result.canceled || result.filePath === undefined || result.filePath === '') {
+        if (closing || choice.canceled || result.canceled || result.filePath === undefined || result.filePath === '') {
           resume()
           return CANCELED
         }
@@ -289,7 +297,10 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
         return { ok: true, fileName: basename(result.filePath) }
       } catch (error) {
         resume()
+        if (choice.canceled) return CANCELED
         throw error
+      } finally {
+        if (choice.canceled && !closing) dependencies.onCanceledChoiceSettled?.()
       }
     },
 
@@ -361,11 +372,11 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
     },
 
     async chooseImportArchive() {
-      beginChoice('import')
+      const choice = beginChoice('import')
       try {
         const result = await dialogs.showOpenDialog({ properties: ['openFile'], filters: ZIP_FILTERS })
         const path = result.filePaths[0]
-        if (closing || result.canceled || path === undefined) {
+        if (closing || choice.canceled || result.canceled || path === undefined) {
           state = IDLE
           return CANCELED
         }
@@ -373,7 +384,10 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
         return { ok: true, fileName: basename(path) }
       } catch (error) {
         state = IDLE
+        if (choice.canceled) return CANCELED
         throw error
+      } finally {
+        if (choice.canceled && !closing) dependencies.onCanceledChoiceSettled?.()
       }
     },
 

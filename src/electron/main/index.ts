@@ -449,6 +449,9 @@ bootstrapApplication({
       sendProgress: (progress) => mainWindow?.webContents.send(ipcEvents.notesProgress, progress),
       showItemInFolder: (path) => shell.showItemInFolder(path),
       homeDirectory: app.getPath('home'),
+      onCanceledChoiceSettled: () => {
+        if (appUpdates?.isReady()) rebuildApplicationMenu()
+      },
     })
     const commandHistory = createCommandHistoryStore(join(app.getPath('userData'), 'data', 'command-history.json'))
     const emojiHistory = createEmojiHistoryStore(join(app.getPath('userData'), 'data', 'emoji-history.json'))
