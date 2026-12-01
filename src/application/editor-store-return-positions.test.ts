@@ -188,6 +188,52 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBe(300)
   })
 
+  // @requirement PRODUCT.md §20.16.4
+  it('keeps the origin path while a keyword view opens and closes over an entered level', async () => {
+    const { store, measure } = await open()
+    store.toggleKeywordPhrase('Other')
+    enter(store, measure, 'a', 300)
+    expect(store.openKeyword('other')).toBe(true)
+
+    store.leave()
+    expect(snapshot(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(returnRowTop(store)).toBe(300)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §20.2.32
+  it('restores the entered root row when navigating directly to the root from a keyword view', async () => {
+    const { store, measure } = await open()
+    store.toggleKeywordPhrase('Other')
+    enter(store, measure, 'a', 300)
+    expect(store.openKeyword('other')).toBe(true)
+
+    store.navigateToRoot()
+
+    expect(snapshot(store).keywordView).toBeUndefined()
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(returnRowTop(store)).toBe(300)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('forgets the return position when deleting the keyword origin selection, even after undo', async () => {
+    const { store, measure } = await open()
+    store.toggleKeywordPhrase('b')
+    enter(store, measure, 'a', 300)
+    expect(store.openKeyword('b')).toBe(true)
+    store.deleteSelected()
+    store.undo()
+
+    store.leave()
+    expect(snapshot(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    store.leave()
+
+    expect(returnRowTop(store)).toBeUndefined()
+  })
+
   it('restores nothing when going back shows another list than the one the row stood in', async () => {
     const { store, measure } = await open({ currentParentId: null, selectedNodeId: 'a' }, { expandedIds: ['a'] })
 

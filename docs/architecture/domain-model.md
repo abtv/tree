@@ -149,7 +149,7 @@ Entering a node changes the current parent.
 
 Leaving a node moves up one parent level and selects the node just left (PRODUCT.md §7.1).
 
-Return positions are not serialized.
+`ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. Agenda uses its Tree origin. A keyword view uses its origin while valid and falls back to the root location. The store measures rows in the Tree view for entry, Agenda opening and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent, keyword origin and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
 
 ---
 

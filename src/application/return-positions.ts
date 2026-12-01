@@ -1,4 +1,4 @@
-import { locateNode, type Document, type NodeId } from '../domain/document'
+import { isValidLocation, locateNode, type Document, type Location, type NodeId } from '../domain/document'
 
 interface ReturnPosition {
   /** The current parent of the list in which the row stood; `null` is the root level. */
@@ -17,6 +17,7 @@ interface ReturnPosition {
 export class ReturnPositions {
   private readonly entries = new Map<NodeId, ReturnPosition>()
   private checkedParentId: NodeId | null = null
+  private checkedKeywordOrigin: Location | undefined
   private checkedStructuralVersion: number | undefined
 
   public remember(nodeId: NodeId, level: NodeId | null, top: number): void {
@@ -38,7 +39,12 @@ export class ReturnPositions {
   }
 
   /** Forgets every entry whose node is no longer the current parent or one of its ancestors. */
-  public retainPath(document: Document, currentParentId: NodeId | null, structuralVersion: number): void {
+  public retainPath(
+    document: Document,
+    currentParentId: NodeId | null,
+    structuralVersion: number,
+    keywordOrigin?: Location,
+  ): void {
     if (this.entries.size === 0) {
       this.checkedStructuralVersion = undefined
       return
@@ -46,11 +52,22 @@ export class ReturnPositions {
 
     // Typing publishes new documents without changing the structure. Undo or Redo can change
     // the ancestor path without changing the current parent ID.
-    if (currentParentId === this.checkedParentId && structuralVersion === this.checkedStructuralVersion) return
+    if (
+      currentParentId === this.checkedParentId &&
+      structuralVersion === this.checkedStructuralVersion &&
+      keywordOrigin === this.checkedKeywordOrigin
+    )
+      return
     this.checkedParentId = currentParentId
     this.checkedStructuralVersion = structuralVersion
+    this.checkedKeywordOrigin = keywordOrigin
 
-    const located = currentParentId === null ? undefined : locateNode(document, currentParentId)
+    // A keyword view returns to its Tree origin while that location is valid, otherwise to the root list.
+    const parentId =
+      keywordOrigin !== undefined && isValidLocation(document, keywordOrigin)
+        ? keywordOrigin.currentParentId
+        : currentParentId
+    const located = parentId === null ? undefined : locateNode(document, parentId)
     const path = new Set<NodeId>(located === undefined ? [] : [...located.ancestors, located.node].map(({ id }) => id))
 
     for (const nodeId of this.entries.keys()) if (!path.has(nodeId)) this.entries.delete(nodeId)

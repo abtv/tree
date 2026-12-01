@@ -214,9 +214,13 @@ export class EditorStore {
 
       this.imageToTextQueue.reconcile(state.document)
       this.searchOwner.update(state)
-      // While Agenda is open, the Tree location it returns to is still the user's path.
       const treeLocation = state.agenda?.origin.location ?? state.location
-      this.returnPositions.retainPath(state.document, treeLocation.currentParentId, state.structuralVersion)
+      this.returnPositions.retainPath(
+        state.document,
+        treeLocation.currentParentId,
+        state.structuralVersion,
+        state.keywordView?.origin.location,
+      )
     },
     (next, previous) => {
       this.searchOwner.closeFoldsLeavingScope(next, previous)
