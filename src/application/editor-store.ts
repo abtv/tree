@@ -914,13 +914,14 @@ export class EditorStore {
   public async flushPersistence(
     options: { cancelImageRecognition?: boolean; sealEditsUntil?: AbortSignal } = {},
   ): Promise<void> {
+    const seal = options.sealEditsUntil
     // Quit or update takes focus authority even if its first save later fails.
-    if (options.sealEditsUntil && !options.sealEditsUntil.aborted) this.search.interruptNavigation()
+    if (seal && !seal.aborted) this.search.interruptNavigation()
     const resumeImageRecognition = options.cancelImageRecognition ? this.imageToTextQueue.suspend() : undefined
     try {
       let committed: boolean
       do {
-        this.finishPendingEdits()
+        if (!seal?.aborted) this.finishPendingEdits()
         await Promise.all(this.pendingEdits)
         // requestImmediateSave returns early without pending changes, so this guard only avoids the call.
         if (this.saveScheduler.hasPendingChanges()) this.saveScheduler.requestImmediateSave('flush')
@@ -929,6 +930,8 @@ export class EditorStore {
         // Metadata writes leave editing available. An immediate save started meanwhile has
         // already cleared the dirty flag; drain it, including its failure, before another pass.
         await this.saveScheduler.flush()
+        // Input may have reopened while the writes drained. Its new editing session belongs to the user.
+        if (seal?.aborted) return
         committed = this.finishPendingEdits()
       } while (
         committed ||
@@ -936,7 +939,6 @@ export class EditorStore {
         this.saveScheduler.hasPendingChanges() ||
         this.emojiHistory.hasPendingChanges()
       )
-      const seal = options.sealEditsUntil
       if (seal && !seal.aborted && !this.editSeals.has(seal)) {
         this.editSeals.add(seal)
         this.search.interruptNavigation()

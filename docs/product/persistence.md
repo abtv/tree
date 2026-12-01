@@ -29,6 +29,8 @@ Editing remains available while a normal quit waits for saves. Edits made while 
 
 After the final save, the desktop editor stops accepting edits before confirming quit to the main process. It stays closed to input while archive cleanup finishes. If the current quit request fails or times out, its input lock is released.
 
+If a save for quit or an app update times out, the user can start a new editing session. That session keeps its Vim mode and pending edits when the earlier save finishes.
+
 If a save fails, the pending changes are retained and the failure is surfaced. The application retries at the next idle interval. After three consecutive failed save attempts, the application enters the locked save-failure state defined in §16.2. A later successful save clears the error.
 
 The document must persist between application restarts.

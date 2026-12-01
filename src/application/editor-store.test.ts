@@ -4586,6 +4586,26 @@ describe('EditorStore', () => {
     expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'completed while pending' }] } })
   })
 
+  it('leaves an editing session started after an update save timed out to its own flush', async () => {
+    const { services, pending } = deferredSaveServices()
+    const store = new EditorStore(services, ids('root'))
+    const attempt = new AbortController()
+    await store.initialize()
+    store.editText('root', 'before update')
+
+    const saving = store.flushPersistence({ sealEditsUntil: attempt.signal })
+    await vi.waitFor(() => expect(pending).toHaveLength(1))
+    attempt.abort()
+    const finishNewSession = vi.fn(() => false)
+    store.registerPendingEditFinisher(finishNewSession)
+    pending[0]!.resolve()
+    await saving
+
+    expect(finishNewSession).not.toHaveBeenCalled()
+    await store.flushPersistence()
+    expect(finishNewSession).toHaveBeenCalled()
+  })
+
   it('waits for the immediate save a post-save pending-edit commit requests', async () => {
     const { services, pending } = deferredSaveServices()
     const store = new EditorStore(services, ids('root'))
