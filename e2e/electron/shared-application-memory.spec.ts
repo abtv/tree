@@ -2,7 +2,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { MemoryProbe } from '../../perf/electron/memory-probe'
-import { collectWithGpuMemory, renderMemoryFrame } from '../../perf/electron/memory-processes'
+import { collectWithGpuMemory, requestGpuChannel } from '../../perf/electron/memory-processes'
 import {
   closeApp,
   expect,
@@ -46,7 +46,7 @@ async function memorySample({ app, window }: Launched, probe: MemoryProbe, label
           pending: globalThis.__treeSharedTest?.pending() ?? 0,
           errors: globalThis.__treeSharedTest?.errors() ?? 0,
         })),
-      () => renderMemoryFrame(app, window),
+      () => requestGpuChannel(window),
     )
 
     probe.record(
@@ -137,27 +137,35 @@ test(
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
-    let rendered = false
-    let captureAttempts = 0
+    // The Linux CI trace shows capturePage pending until the hidden application closes.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]!.webContents.capturePage = () => new Promise(() => {})
+    })
+
+    // A runner may already have a GPU process. Expose it only after the renderer
+    // requests a GPU channel, so replacing the warm-up with a no-op fails here.
+    const requestMark = 'memory-test-webgl-request'
+    await window.evaluate((mark) => {
+      OffscreenCanvas.prototype.getContext = new Proxy(OffscreenCanvas.prototype.getContext, {
+        apply(target, canvas, args) {
+          const context = Reflect.apply(target, canvas, args)
+          if (args[0] === 'webgl') performance.mark(mark)
+          return context
+        },
+      })
+    }, requestMark)
+
     const sample = await collectWithGpuMemory(
       async () => {
+        const requested = await window.evaluate((mark) => performance.getEntriesByName(mark).length > 0, requestMark)
         const processes = await app.evaluate(({ app }) =>
           app.getAppMetrics().map(({ type, memory }) => ({ type, workingSetSize: memory.workingSetSize })),
         )
-        // Reproduce CI's missing GPU entry until the sampler requests real compositor work.
-        return { processes: rendered ? processes : processes.filter(({ type }) => type !== 'GPU') }
+        return { processes: requested ? processes : processes.filter(({ type }) => type !== 'GPU') }
       },
-      async () => {
-        captureAttempts += 1
-        // A hidden page may not have a compositor surface immediately after reload.
-        if (captureAttempts === 1) throw new Error('jsHandle.evaluate: Error: UnknownVizError')
-        await renderMemoryFrame(app, window)
-        rendered = true
-      },
+      () => requestGpuChannel(window),
     )
 
-    expect(rendered).toBe(true)
-    expect(captureAttempts).toBeGreaterThanOrEqual(2)
     expect(sample.processes.some(({ type, workingSetSize }) => type === 'GPU' && workingSetSize > 0)).toBe(true)
     const main = await app.browserWindow(window)
     try {

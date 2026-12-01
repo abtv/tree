@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
 import { assertMemoryBudget, type MemoryBudget, type MemoryMetrics } from '../memory-budget'
-import { collectWithGpuMemory, renderMemoryFrame } from './memory-processes'
+import { collectWithGpuMemory, requestGpuChannel } from './memory-processes'
 
 const MIB = 1024 ** 2
 
@@ -47,7 +47,7 @@ export async function collectMemory({
             totalWorkingSet: metrics.reduce((sum, metric) => sum + metric.memory.workingSetSize * 1024, 0),
           }
         }),
-      () => renderMemoryFrame(app, window),
+      () => requestGpuChannel(window),
     )
     return {
       rendererHeap: heap.usedSize,

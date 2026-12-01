@@ -4,56 +4,25 @@ import { collectWithGpuMemory } from './memory-processes'
 
 afterEach(() => vi.useRealTimers())
 
-it('retries transient compositor failures within the GPU readiness deadline', async () => {
+it('propagates GPU warm-up failures', async () => {
+  const warmGpu = vi.fn().mockRejectedValue(new Error('Application closed'))
+
+  await expect(collectWithGpuMemory(async () => ({ processes: [] }), warmGpu)).rejects.toThrow('Application closed')
+  expect(warmGpu).toHaveBeenCalledTimes(1)
+})
+
+it('requests the GPU once and polls until its working set is available', async () => {
   vi.useFakeTimers()
   const complete = { processes: [{ type: 'GPU', workingSetSize: 150628 }] }
-  let rendered = false
-  const collect = vi.fn(async () => (rendered ? complete : { processes: [] }))
-  const render = vi.fn().mockRejectedValueOnce(new Error('jsHandle.evaluate: Error: UnknownVizError'))
-  render.mockImplementationOnce(async () => {
-    rendered = true
-  })
-  const pending = expect(collectWithGpuMemory(collect, render)).resolves.toEqual(complete)
+  const collect = vi.fn().mockResolvedValueOnce({ processes: [] }).mockResolvedValueOnce({ processes: [] })
+  collect.mockResolvedValue(complete)
+  const warmGpu = vi.fn(async () => {})
+  const pending = expect(collectWithGpuMemory(collect, warmGpu)).resolves.toEqual(complete)
 
   await vi.runAllTimersAsync()
 
   await pending
-  expect(render).toHaveBeenCalledTimes(2)
-})
-
-it('bounds persistent compositor failures', async () => {
-  vi.useFakeTimers()
-  const render = vi.fn().mockRejectedValue(new Error('jsHandle.evaluate: Error: UnknownVizError'))
-  const pending = expect(collectWithGpuMemory(async () => ({ processes: [] }), render)).rejects.toThrow(
-    'GPU memory was unavailable for 10 seconds',
-  )
-
-  await vi.advanceTimersByTimeAsync(10_000)
-
-  await pending
-})
-
-it('propagates unexpected capture failures', async () => {
-  const render = vi.fn().mockRejectedValue(new Error('Application closed'))
-
-  await expect(collectWithGpuMemory(async () => ({ processes: [] }), render)).rejects.toThrow('Application closed')
-  expect(render).toHaveBeenCalledTimes(1)
-})
-
-it('requests a rendered frame when passive polling cannot start the GPU', async () => {
-  vi.useFakeTimers()
-  let rendered = false
-  const complete = { processes: [{ type: 'GPU', workingSetSize: 150628 }] }
-  const collect = vi.fn(async () => (rendered ? complete : { processes: [] }))
-  const render = vi.fn(async () => {
-    rendered = true
-  })
-  const pending = expect(collectWithGpuMemory(collect, render)).resolves.toEqual(complete)
-
-  await vi.runAllTimersAsync()
-
-  await pending
-  expect(render).toHaveBeenCalledTimes(1)
+  expect(warmGpu).toHaveBeenCalledTimes(1)
 })
 
 it('waits for GPU memory before establishing the shared-session baseline', async () => {
@@ -98,11 +67,11 @@ it('waits for GPU memory before establishing the shared-session baseline', async
 it('does not retry or discard a complete high-footprint sample', async () => {
   const sample = { processes: [{ type: 'GPU', workingSetSize: 900 * 1024 }] }
   const collect = vi.fn().mockResolvedValue(sample)
-  const render = vi.fn(async () => {})
+  const warmGpu = vi.fn(async () => {})
 
-  expect(await collectWithGpuMemory(collect, render)).toBe(sample)
+  expect(await collectWithGpuMemory(collect, warmGpu)).toBe(sample)
   expect(collect).toHaveBeenCalledTimes(1)
-  expect(render).not.toHaveBeenCalled()
+  expect(warmGpu).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -128,7 +97,7 @@ it('propagates collection failures without retrying them', async () => {
   expect(collect).toHaveBeenCalledTimes(1)
 })
 
-it('bounds a stalled frame capture instead of hanging the sample', async () => {
+it('bounds a stalled GPU warm-up', async () => {
   vi.useFakeTimers()
   const pending = expect(
     collectWithGpuMemory(
