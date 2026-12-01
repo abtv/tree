@@ -123,8 +123,10 @@ export function createAgendaKeyDownHandler({
         cursor,
       })
     }
+    // Visual arrows switch to Normal before they move. Choose the motion from the starting mode.
+    const normal = vim?.mode === 'normal'
     const vertical = (direction: 'up' | 'down', count: number): void => {
-      if (vim?.mode !== 'normal') {
+      if (!normal || vim === undefined) {
         select(index + (direction === 'down' ? count : -count))
         return
       }
@@ -490,7 +492,6 @@ export function createAgendaKeyDownHandler({
       verticalKey && vim?.mode === 'normal'
         ? parseCount(pending?.count ?? '')
         : Math.min(rows.length, Math.max(1, Number(pending?.count || '1')))
-    const normal = vim?.mode === 'normal'
     // Counts and the `g` prefix also serve the text motions of a Visual selection over a row's text.
     const textMode = normal || vim?.mode === 'visual'
     // The character after `f`, `F`, `t`, `T` or `r` is data, never a count or a prefix.

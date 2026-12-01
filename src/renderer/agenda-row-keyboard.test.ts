@@ -35,6 +35,46 @@ async function fixture(document: Document = { roots: [{ id: 'node', text: '2026-
 }
 
 describe('read-only Agenda Visual selection', () => {
+  it.each(['ArrowUp', 'ArrowDown'])('moves by row with %s when a Visual path wraps', async (key) => {
+    const f = await fixture({
+      roots: [
+        {
+          id: 'parent',
+          text: 'long parent '.repeat(30),
+          children: [{ id: 'child', text: '2026-10-15 child', children: [] }],
+        },
+      ],
+    })
+    const rows = f.store.getAgendaRows()
+    const index = rows.findIndex((row) => row.kind === 'path')
+    expect(index).toBeGreaterThan(0)
+    const path = rows[index]!
+    f.store.applyAgenda({ kind: 'select', key: path.key })
+    f.vim.mode = 'visual'
+    let caret = { key: path.key, anchor: 0, focus: 12 }
+    const handler = createAgendaKeyDownHandler({
+      store: f.store,
+      vim: f.vim,
+      measureRow: () => ({
+        position: (offset) => ({ top: Math.floor(offset / 6) * 16, left: (offset % 6) * 8 }),
+        dispose: vi.fn(),
+      }),
+      rowText: {
+        textOf: () => 'long parent '.repeat(30),
+        hasEditor: () => false,
+        caret: () => caret,
+        setCaret: (next) => {
+          caret = next
+        },
+        copy: vi.fn(),
+      },
+    })
+
+    handler({ key, preventDefault: vi.fn() } as unknown as KeyboardEvent<HTMLElement>)
+
+    expect(f.vim.mode).toBe('normal')
+    expect(f.snapshot().agenda?.selectedKey).toBe(rows[index + (key === 'ArrowDown' ? 1 : -1)]!.key)
+  })
   // @requirement PRODUCT.md §20.2.6
   it.each([
     { name: 'Cmd+Z', key: 'z', leaves: true },
