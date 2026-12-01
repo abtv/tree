@@ -902,7 +902,7 @@ export function useNodeInputBindings({
     // from a touch screen during a mouse drag, leaves that press alone. A mouse press, or a new
     // primary pointer of the held pointer's type, proves that the earlier press ended even if its
     // release was lost, so it takes over.
-    let heldPointer: { id: number; type: string } | undefined
+    let heldPointer: { id: number; type: string; escapedInput?: HTMLElement } | undefined
     const pointerIdOf = (event: Event): number | undefined =>
       'pointerId' in event ? (event as PointerEvent).pointerId : undefined
     const onPress = (event: PointerEvent): void => {
@@ -1137,6 +1137,13 @@ export function useNodeInputBindings({
     // The native press extends the selection after its move event, so the selection change, not the
     // move, is when a held native press has a new selection to follow.
     const onSelectionChange = (): void => {
+      // The browser can still extend a native drag after Escape while its button remains down.
+      // Keep the block on the keyboard's character until that pointer releases the editor.
+      const escaped = heldPointer?.escapedInput
+      if (escaped !== undefined && escaped === document.activeElement && caretProjection.current.mode === 'normal') {
+        if (hasMultiCharacterSelection(escaped)) setNormalCaret(escaped, caretProjection.current.authority.caret.cursor)
+        return
+      }
       const pressed = heldTextPress.current
       // A cell press follows it too: the first extension is when its anchor can be written safely.
       if (pointerPhase === 'held' && holdsPressedEditor(pressed)) settlePointerSelection(pressed, false)
@@ -1181,6 +1188,11 @@ export function useNodeInputBindings({
         )
         if (next.mode === 'visual') setSelectionRange(pressed.input, next.anchorBoundary, next.focusBoundary)
         return
+      }
+      const mode = caretProjection.current.mode
+      if (event.key === 'Escape' && (mode === 'visual' || mode === 'normal') && heldPointer !== undefined) {
+        heldPointer.escapedInput = pressed.input
+        heldTextPress.current = undefined
       }
       if (pressed.followedMode !== 'visual') return
       if (isSelectionWithin(pressed.input)) return
@@ -1279,7 +1291,14 @@ export function useNodeInputBindings({
       if (pointerPhase !== 'held') return
       pointerPhase = 'released'
       const input = document.activeElement
-      if (input instanceof HTMLElement && [...inputs.current.values()].includes(input)) redraw(input)
+      if (
+        input instanceof HTMLElement &&
+        input === heldPointer?.escapedInput &&
+        caretProjection.current.mode === 'normal'
+      )
+        setNormalCaret(input, caretProjection.current.authority.caret.cursor)
+      else if (input instanceof HTMLElement && [...inputs.current.values()].includes(input)) redraw(input)
+      heldPointer = undefined
     }
     document.addEventListener('pointerdown', onPress, true)
     document.addEventListener('mousedown', onMouseDown, true)

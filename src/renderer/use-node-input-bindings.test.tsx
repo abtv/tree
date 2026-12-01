@@ -4768,6 +4768,45 @@ describe('useNodeInputBindings', () => {
   })
 
   // @requirement PRODUCT.md §20.2.6
+  it.each(['double-click', 'shift-click'])('keeps Normal after Escape interrupts a held %s', async (gesture) => {
+    const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 7, shiftKey: gesture === 'shift-click' }
+    fireEvent.pointerDown(input, pointer)
+    fireEvent.mouseDown(input, { ...pointer, detail: gesture === 'double-click' ? 2 : 1 })
+    input.setSelectionRange(6, 10)
+    fireEvent(document, new Event('selectionchange'))
+    expect(f.result.current.vimMode).toBe('visual')
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    f.press('Escape')
+    expect(f.result.current.vimMode).toBe('normal')
+    fireEvent.pointerUp(input, pointer)
+
+    expect(f.result.current.vimMode).toBe('normal')
+    f.press('x')
+    expect(f.node().text).toHaveLength('alpha beta'.length - 1)
+  })
+
+  it('cancels a held Shift-click before its native selection arrives', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'alpha beta')] } })
+    const input = f.input()
+    input.focus()
+    const pointer = { pointerType: 'mouse', pointerId: 1, button: 0, shiftKey: true }
+    fireEvent.pointerDown(input, pointer)
+    fireEvent.mouseDown(input, { ...pointer, detail: 1 })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    f.press('Escape')
+
+    input.setSelectionRange(1, 5)
+    fireEvent(document, new Event('selectionchange'))
+    fireEvent.pointerUp(input, pointer)
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(input.selectionEnd - input.selectionStart).toBe(1)
+  })
+
   it('keeps a mouse press through another pointer and lets a new press replace a lost one', async () => {
     const f = await fixture({ document: { roots: [node('node', 'abcdef')] } })
     const input = f.input()
