@@ -1,16 +1,8 @@
-// @editing-modes: both
-import {
-  test,
-  expect,
-  launchTree,
-  seedDocument,
-  closeApp,
-  describeForEachEditingMode,
-  setAgendaToday,
-  setMainWindowBounds,
-} from './fixtures'
+// @editing-modes: vim
+import { test, expect, launchTree, seedDocument, setAgendaToday, setMainWindowBounds } from './fixtures'
 
-test.describe('Star presentation', () => {
+// The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
+test.describe('Star presentation', { tag: '@render' }, () => {
   test.use({ editingMode: 'vim' })
 
   for (const appearance of ['light', 'dark', 'gray'] as const) {
@@ -116,47 +108,5 @@ test.describe('Star command with a pending Vim replacement', () => {
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Zlpha')
     await window.keyboard.press('u')
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Alpha')
-  })
-})
-
-describeForEachEditingMode('Starred nodes @linux', () => {
-  // @requirement PRODUCT.md §2.6
-  // @requirement PRODUCT.md §20.14
-  test('runs the command and retains its empty-search entry across an application restart', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'alpha', text: 'Alpha', children: [] },
-          { id: 'zulu', text: 'Zulu', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'zulu' },
-    })
-    const first = await launchTree(userDataDir)
-    await first.window.keyboard.press('Meta+Shift+p')
-    await first.window.getByRole('combobox', { name: 'Command' }).fill('toggle-star-node')
-    await first.window.keyboard.press('Enter')
-    await expect(first.window.locator('.command-panel')).toHaveCount(0)
-    await closeApp(first.app)
-
-    const second = await launchTree(userDataDir)
-    await second.window.keyboard.press('Meta+;')
-    const popup = second.window.getByRole('dialog', { name: 'Search' })
-    await expect(popup.getByRole('option').first()).toContainText('Zulu')
-    await popup.getByRole('searchbox').fill('A')
-    await expect(popup.getByRole('option')).toHaveCount(1)
-    await expect(popup.getByRole('option')).toContainText('Alpha')
-    await popup.getByRole('searchbox').fill('')
-    await expect(popup.getByRole('option').first()).toContainText('Zulu')
-    await second.window.keyboard.press('Escape')
-    await second.window.keyboard.press('Meta+Shift+p')
-    await second.window.getByRole('combobox', { name: 'Command' }).fill('toggle-star-node')
-    await second.window.keyboard.press('Enter')
-    await expect(second.window.locator('.command-panel')).toHaveCount(0)
-    await closeApp(second.app)
-
-    const third = await launchTree(userDataDir)
-    await third.window.keyboard.press('Meta+;')
-    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveCount(0)
   })
 })

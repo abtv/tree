@@ -1,15 +1,6 @@
-// @editing-modes: both
+// @editing-modes: independent
 import type { Page } from '@playwright/test'
-import {
-  test,
-  expect,
-  launchTree,
-  seedDocument,
-  closeApp,
-  describeForEachEditingMode,
-  setAgendaToday,
-  setMainWindowBounds,
-} from './fixtures'
+import { test, expect, launchTree, seedDocument, closeApp, node, setAgendaToday, setMainWindowBounds } from './fixtures'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -23,7 +14,7 @@ function themeColor(window: Page, name: string): Promise<string> {
   }, name)
 }
 
-test.describe('Mark presentation', () => {
+test.describe('Mark presentation', { tag: '@render' }, () => {
   test.use({ editingMode: 'vim' })
 
   for (const appearance of ['light', 'dark', 'gray'] as const) {
@@ -136,32 +127,39 @@ test.describe('Mark presentation', () => {
   }
 })
 
-describeForEachEditingMode('Marked nodes @linux', () => {
+// A mark and a star are document flags written through the ordinary save and read at startup, and the command panel
+// runs both commands the same way in either editing mode; no asserted Search, Agenda or saved result depends on the
+// mode. One run therefore toggles both on and off across real restarts.
+test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () => {
+  // @requirement PRODUCT.md §2.6
   // @requirement PRODUCT.md §2.7
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.5
   // @requirement PRODUCT.md §23.2
-  test('runs the command and keeps the node first in Search and under Today across restarts', async ({
-    userDataDir,
-  }) => {
+  test('run their commands and keep their Search and Agenda entries across restarts', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'alpha', text: 'Alpha', starred: true, children: [] },
+          { id: 'alpha', text: 'Alpha', children: [] },
           { id: 'zulu', text: 'Zulu', children: [] },
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'zulu' },
     })
+    const command = async (window: Page, name: string): Promise<void> => {
+      await window.keyboard.press('Meta+Shift+p')
+      await window.getByRole('combobox', { name: 'Command' }).fill(name)
+      await window.keyboard.press('Enter')
+      await expect(window.locator('.command-panel')).toHaveCount(0)
+    }
+    const enterControl = (window: Page, id: string) =>
+      window.locator(`.node-row[data-node-id="${id}"] .node-enter-control`)
     const first = await launchTree(userDataDir)
-    await first.window.keyboard.press('Meta+Shift+p')
-    await first.window.getByRole('combobox', { name: 'Command' }).fill('toggle-mark-node')
-    await first.window.keyboard.press('Enter')
-    await expect(first.window.locator('.command-panel')).toHaveCount(0)
-    await expect(first.window.locator('.node-row[data-node-id="zulu"] .node-enter-control')).toHaveAttribute(
-      'data-marked',
-      'true',
-    )
+    await command(first.window, 'toggle-mark-node')
+    await expect(enterControl(first.window, 'zulu')).toHaveAttribute('data-marked', 'true')
+    await node(first.window, 1).focus()
+    await command(first.window, 'toggle-star-node')
+    await expect(enterControl(first.window, 'alpha')).toHaveAttribute('data-starred', 'true')
     await closeApp(first.app)
 
     const second = await launchTree(userDataDir)
@@ -181,6 +179,11 @@ describeForEachEditingMode('Marked nodes @linux', () => {
     expect(await heading.boundingBox()).toEqual(headingBox)
     await expect(popup.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])
+    await popup.getByRole('searchbox').fill('A')
+    await expect(popup.getByRole('option')).toHaveCount(1)
+    await expect(popup.getByRole('option')).toContainText('Alpha')
+    await popup.getByRole('searchbox').fill('')
+    await expect(popup.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
     await second.window.keyboard.press('Meta+p')
     const occurrence = second.window.locator('.agenda-row[data-node-id="zulu"]')
@@ -188,18 +191,17 @@ describeForEachEditingMode('Marked nodes @linux', () => {
     await expect(occurrence.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
     await occurrence.click()
     await expect(occurrence).toHaveAttribute('aria-selected', 'true')
-    await second.window.keyboard.press('Meta+Shift+p')
-    await second.window.getByRole('combobox', { name: 'Command' }).fill('toggle-mark-node')
-    await second.window.keyboard.press('Enter')
-    await expect(second.window.locator('.command-panel')).toHaveCount(0)
+    await command(second.window, 'toggle-mark-node')
     await expect(second.window.getByText('Add a date to keep this node in Agenda')).toBeVisible()
+    await second.window.keyboard.press('Meta+p')
+    await node(second.window, 1).focus()
+    await command(second.window, 'toggle-star-node')
+    await expect(enterControl(second.window, 'alpha')).not.toHaveAttribute('data-starred', 'true')
     await closeApp(second.app)
 
     const third = await launchTree(userDataDir)
     await third.window.keyboard.press('Meta+;')
-    await expect(third.window.getByRole('dialog', { name: 'Search' }).locator('.recent-node-text')).toHaveText([
-      'Alpha',
-    ])
+    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveCount(0)
     await third.window.keyboard.press('Escape')
     await third.window.keyboard.press('Meta+p')
     await expect(third.window.locator('.agenda-row-day').first()).toBeVisible()

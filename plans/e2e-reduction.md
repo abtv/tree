@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: C8
+Next task: C9
 
 ## Objective
 
@@ -71,8 +71,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | C5 | Drag batch | B1 | Batch procedure | Low | Done |
 | C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Done |
 | C7 | Completion batch | B1 | Batch procedure | Low | Done |
-| C8 | Search and panel batch | B1 | Batch procedure | Low | Ready |
-| C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Planned |
+| C8 | Search and panel batch | B1 | Batch procedure | Low | Done |
+| C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Ready |
 | C10 | Rendering batch | B1 | Batch procedure | Low | Planned |
 | F1 | Strict admission | C1–C10 | Remaining specs tagged or reduced; allowance file and code removed; `npm run check` passes | Low | Planned |
 | F2 | Final comparison | F1 | Two timing runs compared with T2; result in `docs/DEVELOPMENT_REFERENCE.md` §4; plan set to `Awaiting owner acceptance` | Minimal plus runs | Planned |
@@ -133,6 +133,7 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - C5 (2026-12-01): runtime cases in drag-and-drop, drag-and-drop-hierarchy and external-drop 72 → 37 (35 fresh launches fewer). Drag gesture rules are owned by NodeList and drop-target tests; the Escape-cancel with Find feedback moved to `App.test.tsx`; per-mode reductions keep each destination and expansion state in each editing mode, and presses in an editor (including a drag from an unfocused row) stay in both modes. The over-depth row offer is now asserted in the retained gap-error case. The browser tier was not used: `userEvent.pointer` could drive row drags, but the hold timer would run in real time. Untagged later candidates: drag-and-drop quick click (52) and text selection before the hold (265), both modes; F1 should reassess `@input` row-drag tags against that API.
 - C6 (2026-12-01): runtime cases in the Agenda specs except completion 108 → 74 (38 launches fewer); `agenda-week.spec.ts` retired. The seven read-only Replace command variants of `agenda-vim.spec.ts` share one launch with an independent reset per step; Agenda search, week shifting and J/K moved to real App and store tests (`App.agenda-search.test.tsx`, `App.agenda-week.test.tsx`, `App.flat-agenda.test.tsx`). Sixteen untagged later candidates remain (several need the browser tier to load attachment images). For C7: after C6 the only Standard Cmd+V and Cmd+Z in an Agenda editor in Electron are in `agenda-completion.spec.ts`; keep them or an equivalent.
 - C7 (2026-12-01): runtime cases in the completion, emoji, link-styling and date-indicator specs 67 → 34 (33 launches fewer). Tree and Agenda editors share one binding set and completion wrapper, so the full date, emoji and paste flows run as complementary view × mode pairs instead of full matrices; relative-unit, coincident-choice and hyperlink-exclusion rules moved to `App.completion.test.tsx`; Vim emoji stepping and the date-like indicator flows moved to the browser tier. The Agenda Standard Cmd+V and Cmd+Z coverage from the C6 note stays in `agenda-completion.spec.ts`. Ten untagged later candidates remain, several needing a colour-scheme switch in the browser tier. For F1: `date-like-indicator.spec.ts` still declares `both` although only its Standard block runs (kept for the `-standard` baseline names).
+- C8 (2026-12-01): runtime cases in the search, keyword, command-panel, image-search, line-number, marked and starred specs 129 → 96 (43 launches fewer). Search, Agenda Find (now also in Standard editing), keyword and command-panel rules moved to real App and store tests and `keywords.browser.test.tsx`; the arrow-scroll probe absorbed the duplicate scroll case and its per-repeat limit is now derived from the row height plus the popup edge inset; marked and starred restarts share one real relaunch run. Thirty-six untagged later candidates remain; most are browser-tier candidates for F1. Observation: a day-header click discards an open Find draft but keeps confirmed Find feedback, which matches `docs/product/search.md` (only node-text clicks close the panel).
 - Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 

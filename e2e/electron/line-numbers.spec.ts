@@ -16,101 +16,110 @@ import {
   test,
 } from './fixtures'
 
-describeForEachEditingMode('line numbers', ({ screenshotName }) => {
+// The gutter geometry and baselines, the saved preference and the command-panel toggle do not depend on the editing
+// mode, so Standard runs them; 'windowed line numbers' below presses Control+L in Vim Normal.
+describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
+  if (mode !== 'standard') return
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.1.1
   // @requirement PRODUCT.md §20.2.28
-  test('toggles through Control+L and the command panel, preserving selection and saved preference', async ({
-    userDataDir,
-  }) => {
-    const date = '2026-10-08'
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'parent',
-            text: 'A synthetic project with a wrapped description. '.repeat(7),
-            children: [{ id: 'child', text: `${date} Review the draft`, children: [] }],
-          },
-          { id: 'second', text: `${date} Send the draft`, children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'parent' },
-    })
-    const original = readPersisted(userDataDir).document
-    const first = await launchTree(userDataDir)
-    const { window } = first
-    const editor = node(window, 1)
-    await editor.focus()
-    await setCursor(editor, 4)
-    const selection = () =>
-      editor.evaluate((element) => {
-        const input = element as HTMLTextAreaElement
-        return [input.selectionStart, input.selectionEnd]
+  test(
+    'toggles through Control+L and the command panel, preserving selection and saved preference',
+    {
+      tag: ['@boundary', '@render'],
+    },
+    async ({ userDataDir }) => {
+      const date = '2026-10-08'
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'parent',
+              text: 'A synthetic project with a wrapped description. '.repeat(7),
+              children: [{ id: 'child', text: `${date} Review the draft`, children: [] }],
+            },
+            { id: 'second', text: `${date} Send the draft`, children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'parent' },
       })
-    const before = await selection()
-    const beforeNumbers = await outlineGeometry(window.locator('.node-row'))
-    await setAgendaToday(window)
+      const original = readPersisted(userDataDir).document
+      const first = await launchTree(userDataDir)
+      const { window } = first
+      const editor = node(window, 1)
+      await editor.focus()
+      await setCursor(editor, 4)
+      const selection = () =>
+        editor.evaluate((element) => {
+          const input = element as HTMLTextAreaElement
+          return [input.selectionStart, input.selectionEnd]
+        })
+      const before = await selection()
+      const beforeNumbers = await outlineGeometry(window.locator('.node-row'))
+      await setAgendaToday(window)
 
-    await window.keyboard.press('Control+l')
+      await window.keyboard.press('Control+l')
 
-    await expect(window.locator('.line-number')).toHaveText(['1', '2'])
-    await expect(editor).toBeFocused()
-    expect(await selection()).toEqual(before)
-    expect(await outlineGeometry(window.locator('.node-row'))).toEqual(beforeNumbers)
-    await expect.poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'line-numbers.json'), 'utf8'))).toBe(true)
+      await expect(window.locator('.line-number')).toHaveText(['1', '2'])
+      await expect(editor).toBeFocused()
+      expect(await selection()).toEqual(before)
+      expect(await outlineGeometry(window.locator('.node-row'))).toEqual(beforeNumbers)
+      await expect
+        .poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'line-numbers.json'), 'utf8')))
+        .toBe(true)
 
-    await window.getByRole('button', { name: 'Expand node 1', exact: true }).click()
+      await window.getByRole('button', { name: 'Expand node 1', exact: true }).click()
 
-    await expect(window.locator('.line-number')).toHaveText(['1', '2', '3'])
-    await expectCompactNumbering(window.locator('.node-row'))
+      await expect(window.locator('.line-number')).toHaveText(['1', '2', '3'])
+      await expectCompactNumbering(window.locator('.node-row'))
 
-    await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-light.png'))
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
-    await editor.focus()
-    await window.keyboard.press('Meta+p')
+      await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-light.png'))
+      await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
+      await window.emulateMedia({ colorScheme: 'dark' })
+      await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
+      await editor.focus()
+      await window.keyboard.press('Meta+p')
 
-    await expect(window.locator('.agenda-list .line-number')).toHaveText(['1', '2'])
-    await expect(window.locator('.agenda-row-day .line-number, .agenda-row-path .line-number')).toHaveCount(0)
-    await expectCompactNumbering(window.locator('.agenda-row-node'))
-    await expect(window.locator('.agenda-list')).toHaveScreenshot(screenshotName('line-numbers-agenda-dark.png'))
-    const agendaGeometry = await outlineGeometry(window.locator('.agenda-row'))
-    await window.keyboard.press('Control+l')
+      await expect(window.locator('.agenda-list .line-number')).toHaveText(['1', '2'])
+      await expect(window.locator('.agenda-row-day .line-number, .agenda-row-path .line-number')).toHaveCount(0)
+      await expectCompactNumbering(window.locator('.agenda-row-node'))
+      await expect(window.locator('.agenda-list')).toHaveScreenshot(screenshotName('line-numbers-agenda-dark.png'))
+      const agendaGeometry = await outlineGeometry(window.locator('.agenda-row'))
+      await window.keyboard.press('Control+l')
 
-    await expect(window.locator('.line-number')).toHaveCount(0)
-    expect(await outlineGeometry(window.locator('.agenda-row'))).toEqual(agendaGeometry)
+      await expect(window.locator('.line-number')).toHaveCount(0)
+      expect(await outlineGeometry(window.locator('.agenda-row'))).toEqual(agendaGeometry)
 
-    await window.keyboard.press('Control+l')
-    await fireIdleSave(window)
-    await window.evaluate(() => globalThis.window.treeApi.load())
+      await window.keyboard.press('Control+l')
+      await fireIdleSave(window)
+      await window.evaluate(() => globalThis.window.treeApi.load())
 
-    expect(readPersisted(userDataDir).document).toEqual(original)
+      expect(readPersisted(userDataDir).document).toEqual(original)
 
-    await closeApp(first.app)
-    const second = await launchTree(userDataDir)
+      await closeApp(first.app)
+      const second = await launchTree(userDataDir)
 
-    await expect(second.window.locator('.line-number')).not.toHaveCount(0)
+      await expect(second.window.locator('.line-number')).not.toHaveCount(0)
 
-    await node(second.window, 1).focus()
-    await second.window.keyboard.press('Meta+Shift+p')
-    await second.window.getByRole('combobox', { name: 'Command' }).fill('toggle-line-numbers')
+      await node(second.window, 1).focus()
+      await second.window.keyboard.press('Meta+Shift+p')
+      await second.window.getByRole('combobox', { name: 'Command' }).fill('toggle-line-numbers')
 
-    await expect(second.window.locator('#command-toggle-line-numbers .command-state')).toHaveText('✓')
-    await expect(second.window.locator('#command-toggle-line-numbers .command-shortcut')).toHaveText('⌃L')
+      await expect(second.window.locator('#command-toggle-line-numbers .command-state')).toHaveText('✓')
+      await expect(second.window.locator('#command-toggle-line-numbers .command-shortcut')).toHaveText('⌃L')
 
-    await second.window.keyboard.press('Enter')
+      await second.window.keyboard.press('Enter')
 
-    await expect(second.window.locator('.line-number')).toHaveCount(0)
-    await expect(node(second.window, 1)).toBeFocused()
-    await expect.poll(() => second.window.evaluate(() => globalThis.window.treeApi.getLineNumbers())).toBe(false)
+      await expect(second.window.locator('.line-number')).toHaveCount(0)
+      await expect(node(second.window, 1)).toBeFocused()
+      await expect.poll(() => second.window.evaluate(() => globalThis.window.treeApi.getLineNumbers())).toBe(false)
 
-    await closeApp(second.app)
-    const third = await launchTree(userDataDir)
+      await closeApp(second.app)
+      const third = await launchTree(userDataDir)
 
-    await expect(third.window.locator('.line-number')).toHaveCount(0)
-  })
+      await expect(third.window.locator('.line-number')).toHaveCount(0)
+    },
+  )
 })
 
 test.describe('windowed line numbers', () => {

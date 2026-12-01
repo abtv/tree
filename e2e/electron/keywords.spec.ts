@@ -35,7 +35,11 @@ const caretOffset = (editor: Locator): Promise<number> =>
     return before.toString().length
   })
 
-test.describe('Vim editing only: keywords', () => {
+// editor-store-keywords.test.ts, editor-store-keywords-find.test.ts and App.keywords.test.tsx own the keyword view
+// rules: heading Undo, Ctrl+O, Find from and around the heading, Agenda's return to the origin and the folds Find
+// opened. keywords.browser.test.tsx presses the row the heading left and Cmd+clicks read-only Agenda text. This spec
+// keeps restart, baselines, Cmd+click hit testing on editors and the held-row drag.
+test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.16
@@ -46,7 +50,7 @@ test.describe('Vim editing only: keywords', () => {
   // @requirement PRODUCT.md §20.2.32
   test('marks, lists and opens keywords, creates in the view and keeps keywords after a restart', async ({
     userDataDir,
-  }, testInfo) => {
+  }) => {
     seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
     const first = await launchTree(userDataDir, { initialMode: 'normal' })
     const { window } = first
@@ -86,7 +90,6 @@ test.describe('Vim editing only: keywords', () => {
     await list.getByRole('searchbox', { name: 'Search query' }).fill('aL')
     await expect(list.getByRole('option').first()).toHaveText('Alex')
     await expect(list.getByRole('option').first().locator('.node-search-match')).toHaveText('Al')
-    await list.screenshot({ path: testInfo.outputPath('keywords-list-filtered.png') })
     await window.keyboard.press('Enter')
 
     const location = window.locator('.location-bar')
@@ -153,141 +156,6 @@ test.describe('Vim editing only: keywords', () => {
 
 test.describe('Vim editing only: keyword heading history', () => {
   test.use({ editingMode: 'vim' })
-
-  // @requirement PRODUCT.md §20.16.4
-  test('undoes a deletion of the last row with u while the heading holds the selection', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'bob', text: 'Call Bob now', children: [] },
-          { id: 'other', text: 'Other', children: [] },
-        ],
-        keywords: ['Bob'],
-      },
-      location: { currentParentId: null, selectedNodeId: 'bob' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const rows = window.locator('.node-list .node-row')
-    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
-
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
-    await expect(rows).toHaveCount(1)
-    await window.keyboard.press('d')
-    await window.keyboard.press('d')
-    await expect(rows).toHaveCount(0)
-    await expect(heading).toBeFocused()
-
-    await window.keyboard.press('u')
-
-    await expect(rows).toHaveCount(1)
-    await expect(rows.locator('.node-input')).toHaveText('Call Bob now')
-    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Bob$/)
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  test('returns from the selected heading with Ctrl+O and creates nothing', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'bob', text: 'Call Bob now', children: [] }], keywords: ['Bob'] },
-      location: { currentParentId: null, selectedNodeId: 'bob' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
-
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
-    await window.keyboard.press('k')
-    await expect(heading).toBeFocused()
-
-    await window.keyboard.press('Control+o')
-
-    await expect(heading).toHaveCount(0)
-    await expect(window.locator('.node-list .node-row')).toHaveCount(1)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  test('gives the selection back to the row the heading left when that row is clicked', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'bob', text: 'Call Bob now', children: [] }], keywords: ['Bob'] },
-      location: { currentParentId: null, selectedNodeId: 'bob' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
-    const row = window.locator('.node-row[data-node-id="bob"] .node-input')
-
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
-    await window.keyboard.press('k')
-    await expect(heading).toBeFocused()
-
-    await row.click({ position: { x: 4, y: 8 } })
-    await expect(row).toBeFocused()
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
-
-    await expect(row.locator('.keyword-text')).toHaveText(['Call', 'Bob'])
-    await expect(heading).toBeVisible()
-  })
-
-  // @requirement PRODUCT.md §20.2.31
-  // @requirement PRODUCT.md §20.16.4
-  test('closes the branches Find opened when a keyword view opens at the root level', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'first', text: 'First group', children: [{ id: 'one', text: 'needle one', children: [] }] },
-          { id: 'second', text: 'Second group', children: [{ id: 'two', text: 'needle two', children: [] }] },
-          { id: 'call', text: 'Call Alex', children: [] },
-        ],
-        keywords: ['Alex'],
-      },
-      location: { currentParentId: null, selectedNodeId: 'call' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"]`)
-
-    // Find opens both branches on its way to the second match.
-    await window.keyboard.press('/')
-    await window.keyboard.type('needle')
-    await window.keyboard.press('Enter')
-    await expect(row('one').locator('.node-input')).toBeFocused()
-    await window.keyboard.press('n')
-    await expect(row('two').locator('.node-input')).toBeFocused()
-    await expect(row('one')).toHaveCount(1)
-
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
-    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
-    await window.keyboard.press('Control+o')
-
-    // As Escape would, leaving Tree's rows keeps only the path to the selection being left.
-    await expect(window.locator('.location-bar')).not.toContainText('Keyword')
-    await expect(row('two').locator('.node-input')).toBeFocused()
-    await expect(row('one')).toHaveCount(0)
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  test('keeps the heading selected after Find opened from it is cancelled', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'bob', text: 'Call Bob now', children: [] }], keywords: ['Bob'] },
-      location: { currentParentId: null, selectedNodeId: 'bob' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const heading = window.getByRole('heading', { name: 'Bob', exact: true })
-
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
-    await window.keyboard.press('k')
-    await expect(heading).toBeFocused()
-
-    await window.keyboard.press('Meta+f')
-    await expect(window.locator('[aria-label="Find in current view"] :focus')).toHaveCount(1)
-    await window.keyboard.press('Escape')
-
-    await expect(heading).toBeFocused()
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
-    await expect(window.locator('.node-row[data-node-id="bob"] .keyword-text')).toHaveCount(0)
-  })
 
   // @requirement PRODUCT.md §20.2.9
   // @requirement PRODUCT.md §20.2.26
@@ -379,13 +247,11 @@ test.describe('Vim editing only: keyword heading history', () => {
   })
 })
 
-test.describe('Keyword view in the dark appearance', () => {
+test.describe('Keyword view in the dark appearance', { tag: '@render' }, () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.16.4
-  test('keeps the heading, path headings, bold occurrences and completion legible', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('keeps the heading, path headings, bold occurrences and completion legible', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots, keywords: ['Alex'] },
       location: { currentParentId: null, selectedNodeId: 'meet' },
@@ -411,7 +277,6 @@ test.describe('Keyword view in the dark appearance', () => {
     await expect(label).toHaveText('Alex')
     await expect(label).toHaveCSS('font-weight', '700')
     await expect(label).toHaveCSS('color', 'rgb(185, 240, 239)')
-    await completion.screenshot({ path: testInfo.outputPath('keyword-completion-dark.png') })
   })
 })
 
@@ -419,7 +284,7 @@ test.describe('Keywords in Search paths', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.16.2
-  test('shows path keywords as the parent shows them, outside its link text', async ({ userDataDir }, testInfo) => {
+  test('shows path keywords as the parent shows them, outside its link text', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -454,17 +319,14 @@ test.describe('Keywords in Search paths', () => {
     await expect(paths).toHaveText(['See https://example.com/Launch', 'Launch plan'])
     await expect(paths.nth(0).locator('.keyword-text')).toHaveCount(0)
     await expect(paths.nth(1).locator('.keyword-text')).toHaveText(['Launch'])
-    await window.screenshot({ path: testInfo.outputPath('keyword-search-paths.png') })
   })
 })
 
-test.describe('Keyword underline presentation', () => {
+test.describe('Keyword underline presentation', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.16.2
-  test('shows gaps between distinct keyword underlines in Tree, Agenda and Search', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('shows gaps between distinct keyword underlines in Tree, Agenda and Search', async ({ userDataDir }) => {
     const wrapped = `${'read the note '.repeat(7)}City Hall Alex`
     seedDocument(userDataDir, {
       document: {
@@ -509,7 +371,6 @@ test.describe('Keyword underline presentation', () => {
     const agendaKeywords = agendaRow.locator(`.agenda-text ${underlined}`)
     await expect(agendaKeywords).toHaveText(['Team', 'Alex'])
     await expect(agendaKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
-    await window.screenshot({ path: testInfo.outputPath('keyword-adjacent-agenda.png') })
 
     await window.keyboard.press('Meta+;')
     await window.getByRole('searchbox', { name: 'Search query' }).fill('Review')
@@ -520,11 +381,10 @@ test.describe('Keyword underline presentation', () => {
     const titleKeywords = results.locator(`.recent-node-text ${underlined}`)
     await expect(titleKeywords).toHaveText(['Team', 'Alex'])
     await expect(titleKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
-    await results.screenshot({ path: testInfo.outputPath('keyword-adjacent-search.png') })
   })
 })
 
-test.describe('Keywords in standard editing', () => {
+test.describe('Keywords in standard editing', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.16.1
@@ -567,14 +427,13 @@ test.describe('Keywords in standard editing', () => {
     await expect(label).toHaveText('Alex')
     await expect(label).toHaveCSS('font-weight', '700')
     await expect(label).toHaveCSS('color', 'rgb(7, 90, 105)')
-    await popup.screenshot({ path: test.info().outputPath('keyword-completion.png') })
     await window.keyboard.press('Enter')
     await expect(plan).toHaveText('Tree project Alex')
     await expect(plan.locator('.keyword-text')).toHaveText(['Alex'])
   })
 })
 
-describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
+describeForEachEditingMode('Keyword links', () => {
   // @requirement PRODUCT.md §20.16.2
   // @requirement PRODUCT.md §20.16.4
   test('opens a keyword with Cmd+click and returns to the clicked node with Cmd+,', async ({ userDataDir }) => {
@@ -608,33 +467,8 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
   })
 
-  // @requirement PRODUCT.md §20.16.4
-  // @requirement PRODUCT.md §23.1
-  test('returns from Agenda opened in a keyword view to the node the view was opened from', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots, keywords: ['Alex'] },
-      location: { currentParentId: 'tree', selectedNodeId: 'vim' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const origin = window.locator('.node-row[data-node-id="vim"] .node-input')
-    await expect(origin).toBeFocused()
-
-    await origin.locator('.keyword-text').click({ modifiers: ['Meta'] })
-    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
-    await window.keyboard.press('Meta+p')
-    await expect(window.locator('.agenda-list')).toBeVisible()
-    await window.keyboard.press('Meta+p')
-
-    await expect(window.locator('.agenda-list')).toHaveCount(0)
-    await expect(window.getByRole('heading', { name: 'Alex' })).toHaveCount(0)
-    await expect(window.getByRole('textbox', { name: 'Current parent' })).toHaveText('Tree project')
-    await expect(origin).toBeFocused()
-  })
-
   // @requirement PRODUCT.md §20.16.2
-  test('opens a keyword with Cmd+click on an occurrence in the current-parent heading', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('opens a keyword with Cmd+click on an occurrence in the current-parent heading', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [{ id: 'plans', text: 'Alex plans', children: [{ id: 'task', text: 'first task', children: [] }] }],
@@ -651,7 +485,6 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
     expect(await occurrence.evaluate((span) => getComputedStyle(span).fontWeight)).toBe(
       await heading.evaluate((element) => getComputedStyle(element).fontWeight),
     )
-    await window.screenshot({ path: testInfo.outputPath(screenshotName('keywords-parent-heading.png')) })
 
     await occurrence.click({ modifiers: ['Meta'] })
 
@@ -674,34 +507,9 @@ describeForEachEditingMode('Keyword links', ({ screenshotName }) => {
 
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
   })
-
-  // @requirement PRODUCT.md §20.16.2
-  // @requirement PRODUCT.md §20.16.4
-  test('opens the clicked keyword from a read-only Agenda row with a hand pointer', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'entry', text: 'Team asks Alex 2000-01-01', marked: true, children: [] }],
-        keywords: ['Alex', 'Team'],
-      },
-      location: { currentParentId: null, selectedNodeId: 'entry' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+p')
-    const row = window.locator('.agenda-row[data-node-id="entry"]').first()
-    await expect(row.locator('.node-input')).toHaveCount(0)
-    const occurrences = row.locator('.agenda-text .keyword-text')
-    await expect(occurrences).toHaveText(['Team', 'Alex'])
-    await window.keyboard.down('Meta')
-    await expect(occurrences.last()).toHaveCSS('cursor', 'pointer')
-
-    await occurrences.last().click({ modifiers: ['Meta'] })
-    await window.keyboard.up('Meta')
-
-    await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
-  })
 })
 
-test.describe('Keyword view dragging', () => {
+test.describe('Keyword view dragging', { tag: '@input' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.16.4
@@ -731,9 +539,7 @@ test.describe('Keyword view dragging', () => {
 describeForEachEditingMode('Keyword view horizontal navigation', () => {
   // @requirement PRODUCT.md §4.3
   // @requirement PRODUCT.md §20.16.4
-  test('keeps the first editor at its left boundary and crosses to a displayed neighbor', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('keeps the first editor at its left boundary and crosses to a displayed neighbor', async ({ userDataDir }) => {
     const firstText = 'Alex first'
     seedDocument(userDataDir, {
       document: {
@@ -758,7 +564,6 @@ describeForEachEditingMode('Keyword view horizontal navigation', () => {
     await expect(first).toBeFocused()
     await expect.poll(() => caretOffset(first)).toBe(0)
     await expect(next).not.toBeFocused()
-    await window.screenshot({ path: testInfo.outputPath('first-keyword-row.png') })
 
     await setCursor(first, firstText.length)
     await window.keyboard.press('ArrowRight')
@@ -766,7 +571,6 @@ describeForEachEditingMode('Keyword view horizontal navigation', () => {
     await expect(next).toBeFocused()
     await expect.poll(() => caretOffset(next)).toBe(0)
     await expect(first).not.toBeFocused()
-    await window.screenshot({ path: testInfo.outputPath('next-keyword-row.png') })
 
     await window.keyboard.press('ArrowLeft')
 

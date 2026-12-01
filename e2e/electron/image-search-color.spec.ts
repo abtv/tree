@@ -27,62 +27,70 @@ function withChromaticities(bytes: Buffer): Buffer {
 
 for (const metadata of ['ICC profile', 'chromaticities and gamma'] as const) {
   // @requirement PRODUCT.md §20.14.2
-  test(`preserves Display P3 color in a reduced Search thumbnail (${metadata})`, async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'branch',
-            text: 'Synthetic attachments',
-            children: [
-              {
-                id: 'picture',
-                text: 'Wide gamut screenshot',
-                children: [],
-                attachment: { id: 'image', mimeType: 'image/png', width: 800, height: 240 },
-              },
-            ],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'branch' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const encoded = await window.evaluate(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 800
-      canvas.height = 240
-      const context = canvas.getContext('2d', { colorSpace: 'display-p3' })!
-      if (context.getContextAttributes().colorSpace !== 'display-p3') throw new Error('Test platform has no P3 canvas')
-      context.fillStyle = 'color(display-p3 0 1 0)'
-      context.fillRect(0, 0, 800, 240)
-      return canvas.toDataURL().split(',')[1]!
-    })
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    const bytes = Buffer.from(encoded, 'base64')
-    writeFileSync(attachmentPath(userDataDir, 'image'), metadata === 'ICC profile' ? bytes : withChromaticities(bytes))
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const input = popup.getByRole('searchbox')
-    const thumbnail = popup.getByRole('img', { name: 'Attached image' })
-    await window.keyboard.press('Meta+;')
-    await input.fill('Wide gamut screenshot')
-    await expect(thumbnail).toBeVisible()
-    await expect(thumbnail).toHaveJSProperty('width', 240)
+  test(
+    `preserves Display P3 color in a reduced Search thumbnail (${metadata})`,
+    { tag: ['@boundary', '@render'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'branch',
+              text: 'Synthetic attachments',
+              children: [
+                {
+                  id: 'picture',
+                  text: 'Wide gamut screenshot',
+                  children: [],
+                  attachment: { id: 'image', mimeType: 'image/png', width: 800, height: 240 },
+                },
+              ],
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'branch' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const encoded = await window.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = 800
+        canvas.height = 240
+        const context = canvas.getContext('2d', { colorSpace: 'display-p3' })!
+        if (context.getContextAttributes().colorSpace !== 'display-p3')
+          throw new Error('Test platform has no P3 canvas')
+        context.fillStyle = 'color(display-p3 0 1 0)'
+        context.fillRect(0, 0, 800, 240)
+        return canvas.toDataURL().split(',')[1]!
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      const bytes = Buffer.from(encoded, 'base64')
+      writeFileSync(
+        attachmentPath(userDataDir, 'image'),
+        metadata === 'ICC profile' ? bytes : withChromaticities(bytes),
+      )
+      const popup = window.getByRole('dialog', { name: 'Search' })
+      const input = popup.getByRole('searchbox')
+      const thumbnail = popup.getByRole('img', { name: 'Attached image' })
+      await window.keyboard.press('Meta+;')
+      await input.fill('Wide gamut screenshot')
+      await expect(thumbnail).toBeVisible()
+      await expect(thumbnail).toHaveJSProperty('width', 240)
 
-    const sample = (source: Element): number[] => {
-      const canvas = document.createElement('canvas')
-      canvas.width = canvas.height = 1
-      const context = canvas.getContext('2d', { colorSpace: 'display-p3' })!
-      context.drawImage(source as HTMLImageElement | HTMLCanvasElement, 0, 0, 1, 1)
-      return [...context.getImageData(0, 0, 1, 1).data]
-    }
-    const reduced = await thumbnail.evaluate(sample)
-    await input.press('Enter')
-    const original = window.locator('[data-node-id="picture"] img.attachment-image')
-    await expect(original).toHaveJSProperty('naturalWidth', 800)
-    const full = await original.evaluate(sample)
+      const sample = (source: Element): number[] => {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 1
+        const context = canvas.getContext('2d', { colorSpace: 'display-p3' })!
+        context.drawImage(source as HTMLImageElement | HTMLCanvasElement, 0, 0, 1, 1)
+        return [...context.getImageData(0, 0, 1, 1).data]
+      }
+      const reduced = await thumbnail.evaluate(sample)
+      await input.press('Enter')
+      const original = window.locator('[data-node-id="picture"] img.attachment-image')
+      await expect(original).toHaveJSProperty('naturalWidth', 800)
+      const full = await original.evaluate(sample)
 
-    expect(full).toEqual([0, 255, 0, 255])
-    expect(reduced.every((channel, index) => Math.abs(channel - full[index]!) <= 2)).toBe(true)
-  })
+      expect(full).toEqual([0, 255, 0, 255])
+      expect(reduced.every((channel, index) => Math.abs(channel - full[index]!) <= 2)).toBe(true)
+    },
+  )
 }

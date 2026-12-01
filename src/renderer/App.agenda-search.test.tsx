@@ -25,8 +25,8 @@ const document = {
   ],
 }
 
-async function openSearchFixture() {
-  const f = await createAppHarness({ vimEnabled: true, document })
+async function openSearchFixture(vimEnabled = true) {
+  const f = await createAppHarness({ vimEnabled, document })
   Object.defineProperty(f.container.querySelector('.scroll-viewport'), 'scrollTo', { value: vi.fn() })
   act(() => f.store.openAgenda())
   await settleApp()
@@ -111,4 +111,61 @@ it('searches from a day origin and keeps a newer day selection over a pending ju
 
   expect(f.snapshot().agenda?.selectedKey).toBe(`day:${day}`)
   expect(f.row(`day:${day}`)).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.2.26
+it('keeps standard Find on its prompt through Agenda repeats and discards a reopened draft on a day click', async () => {
+  const f = await openSearchFixture(false)
+  const panel = () => f.container.querySelector('.local-search-panel')
+  const laterHeader = f.row(`day:${later}`)!
+  fireEvent.click(laterHeader)
+  await settleApp()
+
+  // Opened while a day header is selected, Find starts before that day's contents.
+  await f.press(laterHeader, 'f', { metaKey: true })
+  fireEvent.change(f.prompt(), { target: { value: 'apple' } })
+  await settleApp()
+
+  expect(f.prompt()).toHaveAttribute('placeholder', 'Find')
+  expect(f.count()).toBe('5')
+
+  await f.press(f.prompt(), 'Enter')
+
+  expect(f.count()).toBe('3 / 5')
+  expect(f.prompt()).toHaveFocus()
+  expect(f.container.querySelectorAll('.agenda-path .search-match')).toHaveLength(0)
+
+  await f.press(f.prompt(), 'g', { metaKey: true })
+
+  expect(f.count()).toBe('4 / 5')
+  expect(f.prompt()).toHaveFocus()
+
+  await f.press(f.prompt(), 'g', { metaKey: true, shiftKey: true })
+
+  expect(f.count()).toBe('3 / 5')
+  expect(f.prompt()).toHaveFocus()
+
+  const next = screen.getByRole('button', { name: 'Next match' })
+  act(() => next.focus())
+  await f.press(next, 'g', { metaKey: true })
+
+  expect(f.count()).toBe('4 / 5')
+  expect(f.snapshot().agenda).toBeDefined()
+
+  // Escape hides Find; Cmd+F reopens it with the confirmed query, and a day click discards that draft.
+  await f.press(next, 'Escape')
+
+  expect(panel()).toBeNull()
+
+  await f.press(globalThis.document.activeElement as HTMLElement, 'f', { metaKey: true })
+
+  expect(f.prompt()).toHaveValue('apple')
+  expect(f.container.querySelectorAll('.search-match')).not.toHaveLength(0)
+
+  fireEvent.click(f.row(`day:${day}`)!)
+  await settleApp()
+
+  expect(panel()).toBeNull()
+  expect(f.container.querySelectorAll('.search-match')).toHaveLength(0)
+  expect(f.snapshot().agenda?.selectedKey).toBe(`day:${day}`)
 })

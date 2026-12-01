@@ -336,43 +336,55 @@ describe('AttachmentImage', () => {
 })
 
 describe('AttachmentThumbnail', () => {
-  it('uses the supplied full-image cache when the bitmap cannot be painted', async () => {
-    const createContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    const readOriginal = vi.fn(async () => attachmentBytes)
-    const bitmap = { width: 240, height: 72, close: vi.fn() }
-    const thumbnails = createAttachmentImageCache(
-      async () => attachmentBytes,
-      async () => ({ bitmap, colorSpace: 'srgb' as const, width: 240, height: 72, release: bitmap.close }),
-      100_000,
-    )
-    const originals = createAttachmentImageCache(
-      readOriginal,
-      async () => ({ url: 'blob:provided-original', width: 800, height: 240, release: vi.fn() }),
-      1_000_000,
-    )
-
-    try {
-      render(
-        <AttachmentThumbnail
-          attachmentId="screenshot"
-          width={800}
-          height={240}
-          images={thumbnails}
-          originalImages={originals}
-        />,
+  // @requirement PRODUCT.md §20.14.2
+  it.each(['no context', 'draw error'] as const)(
+    'uses the supplied full-image cache when the bitmap cannot be painted (%s)',
+    async (failure) => {
+      const unpaintable = {
+        drawImage: () => {
+          throw new Error('Synthetic canvas draw error')
+        },
+      } as unknown as CanvasRenderingContext2D
+      const createContext = vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValue(failure === 'no context' ? null : unpaintable)
+      const readOriginal = vi.fn(async () => attachmentBytes)
+      const bitmap = { width: 240, height: 72, close: vi.fn() }
+      const thumbnails = createAttachmentImageCache(
+        async () => attachmentBytes,
+        async () => ({ bitmap, colorSpace: 'srgb' as const, width: 240, height: 72, release: bitmap.close }),
+        100_000,
+      )
+      const originals = createAttachmentImageCache(
+        readOriginal,
+        async () => ({ url: 'blob:provided-original', width: 800, height: 240, release: vi.fn() }),
+        1_000_000,
       )
 
-      const original = await screen.findByAltText('Attached image')
+      try {
+        render(
+          <AttachmentThumbnail
+            attachmentId="screenshot"
+            width={800}
+            height={240}
+            images={thumbnails}
+            originalImages={originals}
+          />,
+        )
 
-      expect(original).toHaveAttribute('src', 'blob:provided-original')
-      expect(original).toHaveAttribute('width', '120')
-      expect(original).toHaveAttribute('height', '36')
-      expect(readOriginal).toHaveBeenCalledExactlyOnceWith('screenshot')
-      expect(bitmap.close).not.toHaveBeenCalled()
-    } finally {
-      createContext.mockRestore()
-    }
-  })
+        const original = await screen.findByAltText('Attached image')
+
+        expect(original).toHaveAttribute('src', 'blob:provided-original')
+        expect(original).toHaveAttribute('width', '120')
+        expect(original).toHaveAttribute('height', '36')
+        expect(readOriginal).toHaveBeenCalledExactlyOnceWith('screenshot')
+        expect(bitmap.close).not.toHaveBeenCalled()
+        expect(screen.queryByText('Image could not be loaded.')).toBeNull()
+      } finally {
+        createContext.mockRestore()
+      }
+    },
+  )
 
   // @requirement PRODUCT.md §20.14.2
   it.each([

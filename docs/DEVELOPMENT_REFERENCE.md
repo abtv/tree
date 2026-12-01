@@ -178,8 +178,11 @@ presented frame, reproduce physical trackpad inertia, or enforce frame-time budg
 Timing checks remain local.
 
 The `global-search.spec.ts` case matching
-`keeps selection visible in every animation frame` is mode-independent and runs in both
-appearances. It checks selected-row geometry on animation-frame callbacks;
+`keeps selection visible in every animation frame` is mode-independent and runs once,
+in light appearance, because none of its checks depends on the appearance. It checks
+selected-row geometry and typography on animation-frame callbacks, and that each held
+arrow repeat scrolls the list by at most the measured result-row height plus the 12 px
+edge inset, so it never jumps the selection to an edge;
 the light-appearance pixel case complements that check. The ordinary Electron E2E
 workflow retains failure artifacts. Neither check observes every presented frame.
 

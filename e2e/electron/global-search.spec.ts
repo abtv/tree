@@ -12,7 +12,13 @@ import {
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
-describeForEachEditingMode('Global Search @linux', (mode) => {
+// node-search-context.test.ts, node-search-query.test.ts and GlobalSearchPopup.test.tsx own the literal smart-case
+// matching, highlight and first-Escape rules; App.global-search.test.tsx draws ancestor and title highlights through
+// the real popup and store and opens a result from Agenda. This spec keeps window geometry, scrolling frames and real
+// focus.
+test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () => {
+  // The popup's size limits and row height come from the stylesheet and the window size; no editing mode changes
+  // them, so this runs once.
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.2
   test('uses the enlarged viewport limits while keeping short result lists compact', async ({ userDataDir }) => {
@@ -58,208 +64,14 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
       Math.min(geometry.viewportHeight * 0.8, geometry.viewportHeight - geometry.top - 40),
       0,
     )
-    await window.screenshot({ path: `test-results/search-enlarged-${mode.mode}.png` })
 
     await input.fill('Node 79')
     await expect(popup.getByRole('option')).toHaveCount(1)
     expect((await popup.boundingBox())!.height).toBeLessThan(geometry.height)
   })
+})
 
-  // @requirement PRODUCT.md §20.14
-  // @requirement PRODUCT.md §20.14.3
-  test('combines literal terms through all ancestors without including unmatched siblings', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'root',
-            text: '@Alex Infrastructure',
-            children: [
-              {
-                id: 'second',
-                text: '#K8s',
-                children: [
-                  {
-                    id: 'third',
-                    text: '&Meeting',
-                    children: [
-                      {
-                        id: 'fourth',
-                        text: 'Tasks',
-                        children: [
-                          { id: 'leaf', text: 'opensearch-dashboards', children: [] },
-                          { id: 'sibling', text: 'postgres', children: [] },
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-          { id: 'outside', text: 'opensearch', children: [] },
-          { id: 'direct', text: '@Alex #K8s &Meeting Infrastructure opensearch', children: [] },
-          { id: 'longer-name', text: '@Alexander', children: [] },
-          {
-            id: 'images',
-            text: 'Image recognition',
-            children: [
-              {
-                id: 'description',
-                text: 'Analyze image and video content using object detection, text recognition, and image segmentation.',
-                children: [],
-              },
-              { id: 'barcodes', text: 'Detecting barcodes and QR codes', children: [] },
-            ],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const input = window.getByRole('searchbox', { name: 'Search query' })
-    const results = window.getByRole('listbox', { name: 'Search results' })
-
-    await input.fill('@alex   #k8s &meeting infrastructure opensearch')
-
-    await expect(results.locator('.recent-node-text')).toHaveText([
-      'opensearch-dashboards',
-      '@Alex #K8s &Meeting Infrastructure opensearch',
-    ])
-    await expect(results.locator('.recent-node-group-path .node-search-match')).toHaveText([
-      '@Alex',
-      'Infrastructure',
-      '#K8s',
-      '&Meeting',
-    ])
-    await expect(results.locator('.recent-node-row').nth(1).locator('.node-search-match')).toHaveText([
-      '@Alex',
-      '#K8s',
-      '&Meeting',
-      'Infrastructure',
-      'opensearch',
-    ])
-
-    await input.fill('tect image')
-
-    await expect(results.locator('.recent-node-group-path .node-search-match')).toHaveText(['Image'])
-    await expect(results.locator('.recent-node-row').first().locator('.node-search-match')).toHaveText([
-      'image',
-      'tect',
-      'image',
-    ])
-    await expect(results.locator('.recent-node-row').nth(1).locator('.node-search-match')).toHaveText(['tect'])
-    await window.screenshot({ path: `test-results/search-multi-terms-${mode.mode}.png` })
-    await window.keyboard.press('ArrowDown')
-    await expect(results.locator('.recent-node-row').nth(1)).toHaveAttribute('aria-selected', 'true')
-    await expect(results.locator('.recent-node-row').first().locator('.node-search-match')).toHaveCount(3)
-
-    await input.fill('opensearch infrastructure @Alex #k8s &meeting')
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await input.fill('@ALEX #k8s opensearch')
-    await expect(window.getByText('No results', { exact: true })).toBeVisible()
-    await input.fill('@alex #k8s opensearch')
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await window.keyboard.press('Enter')
-
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await expect(window.locator('[data-node-id="leaf"] .node-input')).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §20.14
-  test('searches all nodes as typed, matches marker-like text literally and opens results from Agenda', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Project', children: [{ id: 'child', text: 'Alpha #work #w', children: [] }] },
-          { id: 'b', text: 'alpha #Work', children: [] },
-          { id: 'c', text: 'Other #worker', children: [] },
-          { id: 'd', text: 'Ref x#work', children: [] },
-        ],
-      },
-      location: { currentParentId: 'a', selectedNodeId: 'child' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const input = window.getByRole('searchbox', { name: 'Search query' })
-    const results = window.getByRole('listbox', { name: 'Search results' })
-    await expect(input).toBeFocused()
-    await expect(input).toHaveValue('')
-    await input.fill('A')
-    await expect(results.locator('.recent-node-text')).toHaveText(['Alpha #work #w'])
-    await window.screenshot({ path: `test-results/search-short-${mode.mode}-light.png` })
-    await input.fill('al')
-    await expect(results.locator('.recent-node-text')).toHaveText(['Alpha #work #w', 'alpha #Work'])
-    await input.fill('alpha')
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await expect(results.locator('.recent-node-text')).toHaveText(['Alpha #work #w', 'alpha #Work'])
-    await window.screenshot({ path: `test-results/search-${mode.mode}-light.png` })
-    await input.fill('Alpha')
-    await expect(results.locator('.recent-node-row')).toHaveCount(1)
-    await expect(results.locator('.node-search-match')).toHaveText(['Alpha'])
-    await input.fill('#wrk')
-    await expect(window.getByText('No results', { exact: true })).toBeVisible()
-    await input.fill('#wor')
-    await expect(results.locator('.recent-node-text')).toHaveText([
-      'Alpha #work #w',
-      'alpha #Work',
-      'Other #worker',
-      'Ref x#work',
-    ])
-    await expect(results.locator('.node-search-match')).toHaveText(['#wor', '#Wor', '#wor', '#wor'])
-    await input.fill('#Work')
-    await expect(results.locator('.recent-node-text')).toHaveText(['alpha #Work'])
-    await expect(results.locator('.node-search-match')).toHaveText(['#Work'])
-    await input.fill('#WORK')
-    await expect(window.getByText('No results', { exact: true })).toBeVisible()
-    await input.fill('#work')
-    await expect(results.locator('.recent-node-text')).toHaveText([
-      'Alpha #work #w',
-      'alpha #Work',
-      'Other #worker',
-      'Ref x#work',
-    ])
-    await input.fill('#w')
-    await expect(results.locator('.recent-node-row')).toHaveCount(4)
-    await expect(results.locator('.recent-node-row').first().locator('.node-search-match')).toHaveText(['#w', '#w'])
-    await input.fill('#w ')
-    await expect(results.locator('.recent-node-row')).toHaveCount(4)
-    await window.keyboard.press('Escape')
-
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
-    if (mode.mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-    await window.screenshot({ path: `test-results/search-escape-${mode.mode}.png` })
-
-    await window.keyboard.press('Meta+;')
-    await expect(input).toHaveValue('')
-    await input.fill('#w')
-    await expect(input).toHaveValue('#w')
-    await expect(results.locator('.recent-node-row')).toHaveCount(4)
-    await input.fill('#new_tag')
-    await expect(window.getByText('No results', { exact: true })).toBeVisible()
-    await input.fill('#')
-    await expect(results.locator('.recent-node-row')).toHaveCount(4)
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await window.screenshot({ path: `test-results/search-${mode.mode}-dark-literal.png` })
-    await window.keyboard.press('Escape')
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await window.keyboard.press('Meta+p')
-    await window.keyboard.press('Meta+;')
-    await expect(input).toHaveValue('')
-    await input.fill('alpha')
-    await expect(results.locator('.recent-node-row')).toHaveCount(2)
-    await window.keyboard.press('ArrowDown')
-    await window.keyboard.press('Enter')
-
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-  })
-
+describeForEachEditingMode('Global Search @linux', (mode) => {
   // @requirement PRODUCT.md §20.14
   test('lists only starred nodes for empty input, cancels without navigation and opens a node', async ({
     userDataDir,
@@ -291,9 +103,10 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
 
     await expect(popup).toHaveCount(0)
     await expect(node(window, 3)).toBeFocused()
+    // Escape restores the editor with the Insert session the typing started.
+    if (mode.mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
     await window.keyboard.press('Meta+;')
-    await window.screenshot({ path: `test-results/search-starred-${mode.mode}.png` })
     await window.keyboard.press('Enter')
 
     const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
@@ -346,324 +159,329 @@ test.describe('Search popup geometry (mode-independent)', () => {
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.14
     // @requirement PRODUCT.md §20.14.2
-    test(`presents separated results and a selected fragment in ${appearance}`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'project',
-              text: 'Example project updates #alpha #beta #gamma',
-              children: [
-                { id: 'note', text: 'Example note\nAdditional context for the selected result', children: [] },
-              ],
-            },
-            { id: 'task', text: 'Example task', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'project' },
-      })
-      const { app, window } = await launchTree(userDataDir, { appearance })
-      await window.emulateMedia({ colorScheme: appearance })
-      // Opening Search before the renderer handles resize can recenter it after
-      // results arrive, making this snapshot depend on native event timing.
-      await window.evaluate(() => {
-        const state = globalThis as typeof globalThis & { searchResizeReady?: Promise<void> }
-        state.searchResizeReady = new Promise<void>((resolve) => {
-          const resized = () => {
-            if (innerWidth !== 700 || innerHeight !== 740) return
-            removeEventListener('resize', resized)
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          }
-          addEventListener('resize', resized)
-          resized()
+    test(
+      `presents separated results and a selected fragment in ${appearance}`,
+      { tag: '@render' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: {
+            roots: [
+              {
+                id: 'project',
+                text: 'Example project updates #alpha #beta #gamma',
+                children: [
+                  { id: 'note', text: 'Example note\nAdditional context for the selected result', children: [] },
+                ],
+              },
+              { id: 'task', text: 'Example task', children: [] },
+            ],
+          },
+          location: { currentParentId: null, selectedNodeId: 'project' },
         })
-      })
-      await setMainWindowBounds(app, { width: 700, height: 740 })
-      await window.evaluate(async () => {
-        const state = globalThis as typeof globalThis & { searchResizeReady?: Promise<void> }
-        await state.searchResizeReady
-        delete state.searchResizeReady
-      })
-      await window.keyboard.press('Meta+;')
-      const popup = window.getByRole('dialog', { name: 'Search' })
-      const input = popup.getByRole('searchbox')
-      await input.fill('Example')
-      const results = popup.getByRole('listbox', { name: 'Search results' })
-      await expect(results.locator('.recent-node-row')).toHaveCount(3)
-      await window.keyboard.press('ArrowDown')
-      await expect(results.locator('.recent-node-group-path')).toHaveAttribute('aria-selected', 'true')
-      await window.keyboard.press('ArrowDown')
+        const { app, window } = await launchTree(userDataDir, { appearance })
+        await window.emulateMedia({ colorScheme: appearance })
+        // Opening Search before the renderer handles resize can recenter it after
+        // results arrive, making this snapshot depend on native event timing.
+        await window.evaluate(() => {
+          const state = globalThis as typeof globalThis & { searchResizeReady?: Promise<void> }
+          state.searchResizeReady = new Promise<void>((resolve) => {
+            const resized = () => {
+              if (innerWidth !== 700 || innerHeight !== 740) return
+              removeEventListener('resize', resized)
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+            }
+            addEventListener('resize', resized)
+            resized()
+          })
+        })
+        await setMainWindowBounds(app, { width: 700, height: 740 })
+        await window.evaluate(async () => {
+          const state = globalThis as typeof globalThis & { searchResizeReady?: Promise<void> }
+          await state.searchResizeReady
+          delete state.searchResizeReady
+        })
+        await window.keyboard.press('Meta+;')
+        const popup = window.getByRole('dialog', { name: 'Search' })
+        const input = popup.getByRole('searchbox')
+        await input.fill('Example')
+        const results = popup.getByRole('listbox', { name: 'Search results' })
+        await expect(results.locator('.recent-node-row')).toHaveCount(3)
+        await window.keyboard.press('ArrowDown')
+        await expect(results.locator('.recent-node-group-path')).toHaveAttribute('aria-selected', 'true')
+        await window.keyboard.press('ArrowDown')
 
-      await expect(results.locator('.recent-node-row').nth(1)).toHaveAttribute('aria-selected', 'true')
-      const rows = await results.locator('.recent-node-row').evaluateAll((elements) =>
-        elements.map((element) => {
-          const bounds = element.getBoundingClientRect()
-          return { top: bounds.top, bottom: bounds.bottom, height: bounds.height }
-        }),
-      )
-      expect(rows[1]!.height).toBeGreaterThan(rows[0]!.height)
-      const pathBox = (await results.locator('.recent-node-group-path').boundingBox())!
-      expect(rows[0]!.bottom).toBe(pathBox.y)
-      expect(pathBox.y + pathBox.height).toBe(rows[1]!.top)
-      expect(rows[1]!.bottom).toBe(rows[2]!.top)
-      for (const match of await results.locator('.recent-node-text .node-search-match').all()) {
-        await expect(match).toHaveCSS('text-decoration-line', 'underline')
-      }
-      const pathMatch = results.locator('.recent-node-path .node-search-match')
-      await expect(pathMatch).toHaveCSS('text-decoration-line', 'underline')
-      await expect(pathMatch).toHaveCSS(
-        'color',
-        await results
-          .locator('.recent-node-text .node-search-match')
-          .first()
-          .evaluate((element) => getComputedStyle(element).color),
-      )
-      await expect(popup).toHaveCSS('width', '644px')
-      await expect(window).toHaveScreenshot(`search-results-presentation-${appearance}.png`)
+        await expect(results.locator('.recent-node-row').nth(1)).toHaveAttribute('aria-selected', 'true')
+        const rows = await results.locator('.recent-node-row').evaluateAll((elements) =>
+          elements.map((element) => {
+            const bounds = element.getBoundingClientRect()
+            return { top: bounds.top, bottom: bounds.bottom, height: bounds.height }
+          }),
+        )
+        expect(rows[1]!.height).toBeGreaterThan(rows[0]!.height)
+        const pathBox = (await results.locator('.recent-node-group-path').boundingBox())!
+        expect(rows[0]!.bottom).toBe(pathBox.y)
+        expect(pathBox.y + pathBox.height).toBe(rows[1]!.top)
+        expect(rows[1]!.bottom).toBe(rows[2]!.top)
+        for (const match of await results.locator('.recent-node-text .node-search-match').all()) {
+          await expect(match).toHaveCSS('text-decoration-line', 'underline')
+        }
+        const pathMatch = results.locator('.recent-node-path .node-search-match')
+        await expect(pathMatch).toHaveCSS('text-decoration-line', 'underline')
+        await expect(pathMatch).toHaveCSS(
+          'color',
+          await results
+            .locator('.recent-node-text .node-search-match')
+            .first()
+            .evaluate((element) => getComputedStyle(element).color),
+        )
+        await expect(popup).toHaveCSS('width', '644px')
+        await expect(window).toHaveScreenshot(`search-results-presentation-${appearance}.png`)
 
-      await input.fill('tes')
-      await expect(results.locator('.recent-node-row')).toHaveCount(1)
-      await expect(results.locator('.recent-node-row')).toHaveAttribute('aria-selected', 'true')
-      await expect(popup).toHaveScreenshot(`search-selected-fragment-${appearance}.png`)
+        await input.fill('tes')
+        await expect(results.locator('.recent-node-row')).toHaveCount(1)
+        await expect(results.locator('.recent-node-row')).toHaveAttribute('aria-selected', 'true')
+        await expect(popup).toHaveScreenshot(`search-selected-fragment-${appearance}.png`)
 
-      await setMainWindowBounds(app, { width: 1904, height: 1194 })
-      await expect(popup).toHaveCSS('width', '1040px')
-      await window.screenshot({ path: `test-results/search-wide-${appearance}.png` })
-      await expect(results.locator('.recent-node-row')).toHaveCount(1)
-      await expect(input).toBeFocused()
-      await window.keyboard.press('Escape')
-      await expect(popup).toHaveCount(0)
-    })
+        await setMainWindowBounds(app, { width: 1904, height: 1194 })
+        await expect(popup).toHaveCSS('width', '1040px')
+        await expect(results.locator('.recent-node-row')).toHaveCount(1)
+        await expect(input).toBeFocused()
+        await window.keyboard.press('Escape')
+        await expect(popup).toHaveCount(0)
+      },
+    )
   }
 
   // @requirement PRODUCT.md §20.14.2
-  test('shows the first starred group heading when opening Search and wrapping back to the first result @linux', async ({
-    userDataDir,
-  }, testInfo) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 18 }, (_, index) => ({
-          id: `parent-${index}`,
-          text: `Project ${String(index).padStart(2, '0')}`,
-          children: [{ id: `star-${index}`, text: `Starred item ${index}`, starred: true, children: [] }],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'parent-0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 1156, height: 860 })
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
-    await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
-    await window.keyboard.press('Meta+;')
-    const list = window.getByRole('listbox', { name: 'Search results' })
-    const selected = list.locator('[aria-selected="true"]')
+  test(
+    'shows the first starred group heading when opening Search and wrapping back to the first result @linux',
+    {
+      tag: '@render',
+    },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 18 }, (_, index) => ({
+            id: `parent-${index}`,
+            text: `Project ${String(index).padStart(2, '0')}`,
+            children: [{ id: `star-${index}`, text: `Starred item ${index}`, starred: true, children: [] }],
+          })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'parent-0' },
+      })
+      const { app, window } = await launchTree(userDataDir)
+      await setMainWindowBounds(app, { width: 1156, height: 860 })
+      await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
+      await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
+      await window.keyboard.press('Meta+;')
+      const list = window.getByRole('listbox', { name: 'Search results' })
+      const selected = list.locator('[aria-selected="true"]')
 
-    await expect(selected).toHaveText('★Starred item 0')
-    await expect(list).toHaveAttribute('data-scroll-after', '')
-    expect(await list.evaluate((element) => element.scrollTop), 'initial scroll').toBe(0)
+      await expect(selected).toHaveText('★Starred item 0')
+      await expect(list).toHaveAttribute('data-scroll-after', '')
+      expect(await list.evaluate((element) => element.scrollTop), 'initial scroll').toBe(0)
 
-    await window.keyboard.press('ArrowUp')
-    await expect(selected).toHaveText('Project 00')
-    await window.keyboard.press('ArrowUp')
-    await expect(selected).toHaveText('★Starred item 17')
-    await window.keyboard.press('ArrowDown')
-    await expect(selected).toHaveText('Project 00')
-    await window.keyboard.press('ArrowDown')
-    await expect(selected).toHaveText('★Starred item 0')
+      await window.keyboard.press('ArrowUp')
+      await expect(selected).toHaveText('Project 00')
+      await window.keyboard.press('ArrowUp')
+      await expect(selected).toHaveText('★Starred item 17')
+      await window.keyboard.press('ArrowDown')
+      await expect(selected).toHaveText('Project 00')
+      await window.keyboard.press('ArrowDown')
+      await expect(selected).toHaveText('★Starred item 0')
 
-    const atStart = await list.evaluate((element) => {
-      const heading = element.querySelector('.recent-node-group-path')!.getBoundingClientRect()
-      return { scrollTop: element.scrollTop, headingInset: heading.top - element.getBoundingClientRect().top }
-    })
-    await window.screenshot({ path: testInfo.outputPath('first-starred-group.png') })
-    expect(atStart.scrollTop).toBe(0)
-    expect(atStart.headingInset).toBeGreaterThanOrEqual(0)
-    await expect(list).not.toHaveAttribute('data-scroll-before')
-    const entries = list.locator('.recent-node-entry')
-    await expect(entries.first().locator('.recent-node-group-divider')).toHaveCount(0)
-    await expect(entries.nth(1).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
-    const sectionHeading = window.getByRole('dialog', { name: 'Search' }).locator('.node-search-results-heading')
-    await expect(sectionHeading).toHaveCSS('border-bottom-width', '1px')
+      const atStart = await list.evaluate((element) => {
+        const heading = element.querySelector('.recent-node-group-path')!.getBoundingClientRect()
+        return { scrollTop: element.scrollTop, headingInset: heading.top - element.getBoundingClientRect().top }
+      })
+      expect(atStart.scrollTop).toBe(0)
+      expect(atStart.headingInset).toBeGreaterThanOrEqual(0)
+      await expect(list).not.toHaveAttribute('data-scroll-before')
+      const entries = list.locator('.recent-node-entry')
+      await expect(entries.first().locator('.recent-node-group-divider')).toHaveCount(0)
+      await expect(entries.nth(1).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
+      const sectionHeading = window.getByRole('dialog', { name: 'Search' }).locator('.node-search-results-heading')
+      await expect(sectionHeading).toHaveCSS('border-bottom-width', '1px')
 
-    await window.keyboard.press('ArrowUp')
-    await window.keyboard.press('Enter')
-    const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-    await expect(parentHeading).toHaveValue('Project 00')
-    await expect(parentHeading).toBeFocused()
-    await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeVisible()
-  })
+      await window.keyboard.press('ArrowUp')
+      await window.keyboard.press('Enter')
+      const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+      await expect(parentHeading).toHaveValue('Project 00')
+      await expect(parentHeading).toBeFocused()
+      await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeVisible()
+    },
+  )
 
   // @requirement PRODUCT.md §20.14.2
-  test('groups consecutive starred paths and remeasures grouped results through scroll and resize @linux', async ({
-    userDataDir,
-  }) => {
-    const starred = new Set(['p0-0', 'p0-1', 'p1-0', 'p0-2', 'p0-3'])
-    seedDocument(userDataDir, {
-      document: {
-        roots: ['Project A', 'Project B'].map((text, group) => ({
-          id: `p${group}`,
-          text,
-          children: Array.from({ length: 45 }, (_, index) => ({
-            id: `p${group}-${index}`,
-            text: `Needle ${group}-${index}\n${'Full result text '.repeat(index % 3 === 0 ? 12 : 1)}`,
-            children: [],
-            ...(starred.has(`p${group}-${index}`) ? { starred: true } : {}),
+  test(
+    'groups consecutive starred paths and remeasures grouped results through scroll and resize @linux',
+    {
+      tag: '@render',
+    },
+    async ({ userDataDir }) => {
+      const starred = new Set(['p0-0', 'p0-1', 'p1-0', 'p0-2', 'p0-3'])
+      seedDocument(userDataDir, {
+        document: {
+          roots: ['Project A', 'Project B'].map((text, group) => ({
+            id: `p${group}`,
+            text,
+            children: Array.from({ length: 45 }, (_, index) => ({
+              id: `p${group}-${index}`,
+              text: `Needle ${group}-${index}\n${'Full result text '.repeat(index % 3 === 0 ? 12 : 1)}`,
+              children: [],
+              ...(starred.has(`p${group}-${index}`) ? { starred: true } : {}),
+            })),
           })),
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'p0' },
-    })
-    const { window, app } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 700, height: 740 })
-    await window.keyboard.press('Meta+;')
-    const list = window.locator('.node-search-results')
-    const input = window.getByRole('searchbox')
-    await expect(list.locator('.recent-node-group-path')).toHaveText(['Project A', 'Project B'])
-    await expect(list.getByRole('option')).toHaveCount(7)
-    const entries = await list.locator('.recent-node-entry').evaluateAll((elements) =>
-      elements.map((element) => {
-        const box = element.getBoundingClientRect()
-        return { top: box.top, bottom: box.bottom }
-      }),
-    )
-    for (let index = 1; index < entries.length; index++) {
-      expect(entries[index]!.top).toBe(entries[index - 1]!.bottom)
-    }
-    await window.screenshot({ path: '.scratch/search-path-groups/starred-grouped.png' })
-
-    await list.locator('.recent-node-group-path').first().click()
-    const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-    await expect(parentHeading).toHaveValue('Project A')
-    await expect(parentHeading).toBeFocused()
-    await window.keyboard.press('Meta+;')
-    await expect(input).toBeFocused()
-    await window.keyboard.type('Needle')
-    await expect(input).toHaveValue('Needle')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 90')
-    // Earlier query prefixes have the same count; wait until the final query permits navigation.
-    await expect(list).toHaveAttribute('aria-busy', 'false')
-    await window.keyboard.press('ArrowUp')
-    await expect(list.locator('.recent-node-group-path[aria-selected="true"]')).toBeVisible()
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 90')
-    await window.keyboard.press('ArrowUp')
-    await expect(window.getByLabel('Result position')).toHaveText('90 / 90')
-    await setMainWindowBounds(app, { width: 520, height: 520 })
-    await expect
-      .poll(() =>
-        list.locator('[aria-selected="true"]').evaluate((element) => {
-          const row = element.getBoundingClientRect()
-          const viewport = element.closest('.node-search-results')!.getBoundingClientRect()
-          return row.top >= viewport.top && row.bottom <= viewport.bottom
+        },
+        location: { currentParentId: null, selectedNodeId: 'p0' },
+      })
+      const { window, app } = await launchTree(userDataDir)
+      await setMainWindowBounds(app, { width: 700, height: 740 })
+      await window.keyboard.press('Meta+;')
+      const list = window.locator('.node-search-results')
+      const input = window.getByRole('searchbox')
+      await expect(list.locator('.recent-node-group-path')).toHaveText(['Project A', 'Project B'])
+      await expect(list.getByRole('option')).toHaveCount(7)
+      const entries = await list.locator('.recent-node-entry').evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect()
+          return { top: box.top, bottom: box.bottom }
         }),
       )
-      .toBe(true)
-    expect(await list.getByRole('option').count()).toBeLessThanOrEqual(40)
-    await expect(input).toBeFocused()
-    await window.keyboard.press('Enter')
-    await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
-    await window.keyboard.press('Meta+;')
-    await expect(list.locator('[aria-selected="true"]')).toContainText('Needle 0-0')
-    await window.keyboard.press('Escape')
-    await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
-  })
+      for (let index = 1; index < entries.length; index++) {
+        expect(entries[index]!.top).toBe(entries[index - 1]!.bottom)
+      }
 
-  // @requirement PRODUCT.md §20.14.2
-  test('wraps full results and reveals a distant match across navigation, resize and appearances @linux', async ({
-    userDataDir,
-  }) => {
-    const longText = `${'Introduction without the query\n'.repeat(45)}needle at the end`
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 80 }, (_, index) => ({
-          id: `n${index}`,
-          text: index === 0 ? longText : `needle ${index} ${'wrapped content '.repeat(index % 3 === 0 ? 15 : 0)}`,
-          children: [],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { window, app } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    await expect(window.getByLabel('Result position')).toHaveCount(0)
-    const input = window.getByRole('searchbox')
-    await input.fill('needle')
-    const list = window.getByRole('listbox', { name: 'Search results' })
-    const selected = list.locator('[aria-selected="true"]')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
-    await expect(selected.locator('.recent-node-text')).toHaveText(longText)
-
-    const matchVisible = async () => {
+      await list.locator('.recent-node-group-path').first().click()
+      const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+      await expect(parentHeading).toHaveValue('Project A')
+      await expect(parentHeading).toBeFocused()
+      await window.keyboard.press('Meta+;')
+      await expect(input).toBeFocused()
+      await window.keyboard.type('Needle')
+      await expect(input).toHaveValue('Needle')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 90')
+      // Earlier query prefixes have the same count; wait until the final query permits navigation.
+      await expect(list).toHaveAttribute('aria-busy', 'false')
+      await window.keyboard.press('ArrowUp')
+      await expect(list.locator('.recent-node-group-path[aria-selected="true"]')).toBeVisible()
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 90')
+      await window.keyboard.press('ArrowUp')
+      await expect(window.getByLabel('Result position')).toHaveText('90 / 90')
+      await setMainWindowBounds(app, { width: 520, height: 520 })
       await expect
-        .poll(async () =>
-          selected.evaluate((element) => {
-            const match = element.querySelector('.node-search-match')?.getBoundingClientRect()
+        .poll(() =>
+          list.locator('[aria-selected="true"]').evaluate((element) => {
+            const row = element.getBoundingClientRect()
             const viewport = element.closest('.node-search-results')!.getBoundingClientRect()
-            return match !== undefined && match.top >= viewport.top + 11 && match.bottom <= viewport.bottom - 11
+            return row.top >= viewport.top && row.bottom <= viewport.bottom
           }),
         )
         .toBe(true)
-      await expect(input).toBeFocused()
       expect(await list.getByRole('option').count()).toBeLessThanOrEqual(40)
-    }
-    await matchVisible()
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
-      await window.emulateMedia({ colorScheme: appearance })
+      await expect(input).toBeFocused()
+      await window.keyboard.press('Enter')
+      await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
+      await window.keyboard.press('Meta+;')
+      await expect(list.locator('[aria-selected="true"]')).toContainText('Needle 0-0')
+      await window.keyboard.press('Escape')
+      await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
+    },
+  )
+
+  // @requirement PRODUCT.md §20.14.2
+  test(
+    'wraps full results and reveals a distant match across navigation, resize and appearances @linux',
+    {
+      tag: '@render',
+    },
+    async ({ userDataDir }) => {
+      const longText = `${'Introduction without the query\n'.repeat(45)}needle at the end`
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 80 }, (_, index) => ({
+            id: `n${index}`,
+            text: index === 0 ? longText : `needle ${index} ${'wrapped content '.repeat(index % 3 === 0 ? 15 : 0)}`,
+            children: [],
+          })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'n0' },
+      })
+      const { window, app } = await launchTree(userDataDir)
+      await window.keyboard.press('Meta+;')
+      await expect(window.getByLabel('Result position')).toHaveCount(0)
+      const input = window.getByRole('searchbox')
+      await input.fill('needle')
+      const list = window.getByRole('listbox', { name: 'Search results' })
+      const selected = list.locator('[aria-selected="true"]')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
+      await expect(selected.locator('.recent-node-text')).toHaveText(longText)
+
+      const matchVisible = async () => {
+        await expect
+          .poll(async () =>
+            selected.evaluate((element) => {
+              const match = element.querySelector('.node-search-match')?.getBoundingClientRect()
+              const viewport = element.closest('.node-search-results')!.getBoundingClientRect()
+              return match !== undefined && match.top >= viewport.top + 11 && match.bottom <= viewport.bottom - 11
+            }),
+          )
+          .toBe(true)
+        await expect(input).toBeFocused()
+        expect(await list.getByRole('option').count()).toBeLessThanOrEqual(40)
+      }
       await matchVisible()
-      await window.screenshot({ path: `test-results/search-full-text-${appearance}.png` })
-    }
+      for (const appearance of ['light', 'dark'] as const) {
+        await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
+        await window.emulateMedia({ colorScheme: appearance })
+        await matchVisible()
+      }
 
-    await list.hover()
-    await window.mouse.wheel(0, -5000)
-    await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0)
-    await window.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    )
-    expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
-    await input.press('Space')
-    await expect(input).toHaveValue('needle ')
-    await window.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    )
-    expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
-    await input.press('Backspace')
-    await expect(input).toHaveValue('needle')
-    await window.keyboard.press('ArrowDown')
-    await expect(window.getByLabel('Result position')).toHaveText('2 / 80')
-    await matchVisible()
-    await window.keyboard.press('ArrowUp')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
-    await matchVisible()
+      await list.hover()
+      await window.mouse.wheel(0, -5000)
+      await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBe(0)
+      await window.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
+      await input.press('Space')
+      await expect(input).toHaveValue('needle ')
+      await window.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
+      await input.press('Backspace')
+      await expect(input).toHaveValue('needle')
+      await window.keyboard.press('ArrowDown')
+      await expect(window.getByLabel('Result position')).toHaveText('2 / 80')
+      await matchVisible()
+      await window.keyboard.press('ArrowUp')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
+      await matchVisible()
 
-    await window.keyboard.press('ArrowUp')
-    await expect(window.getByLabel('Result position')).toHaveText('80 / 80')
-    await matchVisible()
-    await setMainWindowBounds(app, { width: 520, height: 520 })
-    await matchVisible()
-    await window.keyboard.press('ArrowDown')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
-    await matchVisible()
-    await window.keyboard.press('ArrowDown')
-    await expect(window.getByLabel('Result position')).toHaveText('2 / 80')
-    await matchVisible()
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
-      await window.emulateMedia({ colorScheme: appearance })
-      await window.screenshot({ path: `test-results/search-neighbors-${appearance}.png` })
-    }
+      await window.keyboard.press('ArrowUp')
+      await expect(window.getByLabel('Result position')).toHaveText('80 / 80')
+      await matchVisible()
+      await setMainWindowBounds(app, { width: 520, height: 520 })
+      await matchVisible()
+      await window.keyboard.press('ArrowDown')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 80')
+      await matchVisible()
+      await window.keyboard.press('ArrowDown')
+      await expect(window.getByLabel('Result position')).toHaveText('2 / 80')
+      await matchVisible()
 
-    await input.fill('absent')
-    await expect(window.getByText('No results', { exact: true })).toBeVisible()
-    await input.fill('')
-    await expect(window.getByLabel('Result position')).toHaveCount(0)
-    await window.keyboard.press('Escape')
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
-  })
+      await input.fill('absent')
+      await expect(window.getByText('No results', { exact: true })).toBeVisible()
+      await input.fill('')
+      await expect(window.getByLabel('Result position')).toHaveCount(0)
+      await window.keyboard.press('Escape')
+      await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
+    },
+  )
 
   // @requirement PRODUCT.md §20.14
-  test('keeps the scrolled result list in place until a refinement completes @linux', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('keeps the scrolled result list in place until a refinement completes @linux', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: Array.from({ length: 21 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] })),
@@ -686,13 +504,11 @@ test.describe('Search popup geometry (mode-independent)', () => {
     const beforeRow = await last.boundingBox()
     expect(beforeScroll).toBeGreaterThan(0)
     expect(beforeRow).not.toBeNull()
-    await window.screenshot({ path: testInfo.outputPath('search-refinement-before.png') })
 
     // A space does not change the effective query or replace its completed results.
     await input.press('Space')
     await expect(input).toHaveValue('nod ')
     await expect(results).toHaveAttribute('aria-busy', 'false')
-    await window.screenshot({ path: testInfo.outputPath('search-equivalent-query.png') })
     expect(await scrollTop()).toBe(beforeScroll)
     await expect(last).toHaveAttribute('aria-selected', 'true')
     expect(await last.boundingBox()).toEqual(beforeRow)
@@ -706,7 +522,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
 
     await input.press('e')
     await expect(results).toHaveAttribute('aria-busy', 'true')
-    await window.screenshot({ path: testInfo.outputPath('search-refinement-pending.png') })
 
     expect(await popup.boundingBox()).toEqual(before)
     expect(await scrollTop()).toBe(beforeScroll)
@@ -722,7 +537,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
     await expect(window.getByLabel('Result position')).toHaveText('1 / 21')
     expect(await scrollTop()).toBe(0)
     expect(await popup.boundingBox()).toEqual(before)
-    await window.screenshot({ path: testInfo.outputPath('search-refinement-complete.png') })
   })
 
   // @requirement PRODUCT.md §20.14
@@ -744,73 +558,92 @@ test.describe('Search popup geometry (mode-independent)', () => {
     await window.getByRole('searchbox').fill('node')
     await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
 
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
-      await window.emulateMedia({ colorScheme: appearance })
-      const session = await window.context().newCDPSession(window)
-      const frames: string[] = []
-      session.on('Page.screencastFrame', (frame: { data: string; sessionId: number }) => {
-        frames.push(frame.data)
-        void session.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
-      })
-      await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
-      await window.evaluate(() => {
-        const state = { active: true, count: 0, failures: [] as string[] }
-        Object.assign(window, { searchFrameProbe: state })
-        const sample = (): void => {
-          const list = document.querySelector('.node-search-results')
-          const rows = list?.querySelectorAll('[aria-selected="true"]')
-          const viewport = list?.getBoundingClientRect()
-          const row = rows?.[0]?.getBoundingClientRect()
-          state.count++
-          if (
-            rows?.length !== 1 ||
-            !row ||
-            !viewport ||
-            row.top < viewport.top - 1 ||
-            row.bottom > viewport.bottom + 1
-          ) {
-            state.failures.push(
-              `frame ${state.count}: selected=${rows?.length}, top=${row?.top}, bottom=${row?.bottom}`,
-            )
-          }
-          if (state.active) requestAnimationFrame(sample)
-        }
-        requestAnimationFrame(sample)
-      })
-
-      for (const direction of ['ArrowDown', 'ArrowUp']) {
-        for (let step = 0; step < 65; step++) {
-          await window.keyboard.down(direction)
-          await window.waitForTimeout(30)
-        }
-        await window.keyboard.up(direction)
+    // One appearance: the probe checks geometry, scrolling and typography, which no appearance changes.
+    const session = await window.context().newCDPSession(window)
+    const frames: string[] = []
+    session.on('Page.screencastFrame', (frame: { data: string; sessionId: number }) => {
+      frames.push(frame.data)
+      void session.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+    })
+    await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
+    await window.evaluate(() => {
+      const state = { active: true, count: 0, failures: [] as string[], jumps: [] as string[] }
+      Object.assign(window, { searchFrameProbe: state })
+      const list = () => document.querySelector('.node-search-results')
+      const typography = (): string => {
+        const text = list()?.querySelector('[aria-selected="true"] .recent-node-text')
+        if (!text) return 'none'
+        const style = getComputedStyle(text)
+        return `${style.font} ${style.letterSpacing} ${text.getBoundingClientRect().height}`
       }
-      const probe = await window.evaluate(() => {
-        const state = (
-          window as unknown as { searchFrameProbe: { active: boolean; count: number; failures: string[] } }
-        ).searchFrameProbe
-        state.active = false
-        return state
-      })
-      await session.send('Page.stopScreencast')
-      await session.detach()
-      frames.forEach((data, index) => {
-        writeFileSync(test.info().outputPath(`arrows-${appearance}-${index}.png`), Buffer.from(data, 'base64'))
-      })
+      const initialTypography = typography()
+      // A held arrow moves the selection one result per repeat, so it may scroll by at most one result row plus
+      // the popup's 12 px edge inset (RESULT_EDGE_INSET), never by a jump that places the result at an edge.
+      // The scroll is read before each repeat, so the difference is the previous repeat's.
+      const rowHeight = list()?.querySelector('[aria-selected="true"]')?.getBoundingClientRect().height ?? 0
+      const limit = rowHeight + 12
+      if (rowHeight === 0) state.failures.push('no selected row to measure')
+      let previousScroll = list()?.scrollTop ?? 0
+      addEventListener(
+        'keydown',
+        () => {
+          const scrollTop = list()?.scrollTop ?? 0
+          if (state.active && Math.abs(scrollTop - previousScroll) > limit) {
+            state.jumps.push(`${previousScroll} -> ${scrollTop} (limit ${limit})`)
+          }
+          previousScroll = scrollTop
+        },
+        true,
+      )
+      const sample = (): void => {
+        const rows = list()?.querySelectorAll('[aria-selected="true"]')
+        const viewport = list()?.getBoundingClientRect()
+        const row = rows?.[0]?.getBoundingClientRect()
+        state.count++
+        if (rows?.length !== 1 || !row || !viewport || row.top < viewport.top - 1 || row.bottom > viewport.bottom + 1) {
+          state.failures.push(`frame ${state.count}: selected=${rows?.length}, top=${row?.top}, bottom=${row?.bottom}`)
+        }
+        const current = typography()
+        if (current !== initialTypography) state.failures.push(`frame ${state.count}: typography ${current}`)
+        if (state.active) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
 
-      expect(rendererErrors).toEqual([])
-      expect(probe.count).toBeGreaterThan(100)
-      expect(probe.failures).toEqual([])
-      expect(frames.length).toBeGreaterThan(20)
-      await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
+    for (const direction of ['ArrowDown', 'ArrowUp']) {
+      for (let step = 0; step < 65; step++) {
+        await window.keyboard.down(direction)
+        await window.waitForTimeout(30)
+      }
+      await window.keyboard.up(direction)
     }
+    const probe = await window.evaluate(() => {
+      const state = (
+        window as unknown as {
+          searchFrameProbe: { active: boolean; count: number; failures: string[]; jumps: string[] }
+        }
+      ).searchFrameProbe
+      state.active = false
+      return state
+    })
+    await session.send('Page.stopScreencast')
+    await session.detach()
+    frames.forEach((data, index) => {
+      writeFileSync(test.info().outputPath(`arrows-${index}.png`), Buffer.from(data, 'base64'))
+    })
+
+    expect(rendererErrors).toEqual([])
+    expect(probe.count).toBeGreaterThan(100)
+    expect(probe.failures).toEqual([])
+    expect(probe.jumps).toEqual([])
+    expect(frames.length).toBeGreaterThan(20)
+    await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
   })
 
   // @requirement PRODUCT.md §20.14
   test('keeps every result counter column in place through repeated arrows and query changes @linux', async ({
     userDataDir,
-  }, testInfo) => {
+  }) => {
     seedDocument(userDataDir, {
       document: {
         roots: Array.from({ length: 36 }, (_, group) => ({
@@ -877,7 +710,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
         await window.keyboard.down(direction)
         samples.push(await counterGeometry())
       }
-      await popup.screenshot({ path: testInfo.outputPath(`search-counter-${direction}.png`) })
       await window.keyboard.up(direction)
 
       const labels = samples.map(({ label }) => label)
@@ -901,7 +733,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(list).toHaveAttribute('aria-busy', 'false')
       expect.soft(offset((await counterGeometry()).geometry), query).toBeLessThanOrEqual(0.1)
     }
-    await popup.screenshot({ path: testInfo.outputPath('search-counter-short-total.png') })
     await expect(input).toBeFocused()
     expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
   })
@@ -936,10 +767,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
     const headingBox = (await heading.boundingBox())!
     const listBox = (await list.boundingBox())!
     expect(listBox.y - headingBox.y - headingBox.height).toBe(0)
-    await window.screenshot({ path: 'test-results/search-edge-fade-light.png' })
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await window.screenshot({ path: 'test-results/search-edge-fade-dark.png' })
     for (let step = 0; step < 12; step++) await window.keyboard.press('ArrowDown')
     const selectedGeometry = await list.evaluate((element) => {
       const viewport = element.getBoundingClientRect()
@@ -957,54 +784,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
     await input.fill('node 29')
     await expect(list.getByRole('option')).toHaveCount(1)
     await expect(list).toHaveCSS('mask-image', 'none')
-  })
-
-  // @requirement PRODUCT.md §20.14
-  test('scrolls arrow navigation by only the space needed to reveal the next result @linux', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 80 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    await window.getByRole('searchbox').fill('node')
-    const list = window.getByRole('listbox', { name: 'Search results' })
-    await expect(list.getByRole('option').first()).toContainText('Result node 0')
-    const typography = () =>
-      list.locator('[aria-selected="true"] .recent-node-text').evaluate((element) => {
-        const style = getComputedStyle(element)
-        return { font: style.font, spacing: style.letterSpacing, height: element.getBoundingClientRect().height }
-      })
-    const initialTypography = await typography()
-    const position = window.getByLabel('Result position')
-    await expect(position).toHaveText('1 / 80')
-    let previous = 0
-
-    for (let i = 1; i <= 20; i++) {
-      await window.keyboard.press('ArrowDown')
-      await expect(list.locator('[aria-selected="true"]')).toContainText(`Result node ${i}`)
-      await expect(position).toHaveText(`${i + 1} / 80`)
-      const current = await list.evaluate((element) => element.scrollTop)
-      expect.soft(current - previous, `ArrowDown to ${i}`).toBeLessThanOrEqual(52)
-      expect.soft(await typography()).toEqual(initialTypography)
-      previous = current
-    }
-    await window.screenshot({ path: 'test-results/search-arrow-scroll.png' })
-    for (let i = 19; i >= 0; i--) {
-      await window.keyboard.press('ArrowUp')
-      await expect(list.locator('[aria-selected="true"]')).toContainText(`Result node ${i}`)
-      const current = await list.evaluate((element) => element.scrollTop)
-      expect.soft(previous - current, `ArrowUp to ${i}`).toBeLessThanOrEqual(52)
-      previous = current
-    }
-    await window.keyboard.press('ArrowUp')
-    await expect(position).toHaveText('80 / 80')
-    await window.keyboard.press('ArrowDown')
-    await expect(position).toHaveText('1 / 80')
   })
 
   // @requirement PRODUCT.md §20.14
@@ -1052,7 +831,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
       if (query === '#p') {
         await expect(popup.getByLabel('Result position')).toHaveText('1 / 12')
         await expect.soft(popup.getByText('No results', { exact: true })).toHaveCount(0)
-        await window.screenshot({ path: 'test-results/search-stable-literal-light.png' })
       }
       if (query === '#p1') {
         await expect(popup.getByText('Results', { exact: true })).toBeVisible()
@@ -1069,9 +847,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
     await input.fill('Alpha 11')
     await expect(popup.getByRole('option')).toHaveCount(1)
     expect((await popup.boundingBox())!.height).toBeLessThan(manyHeight)
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await window.screenshot({ path: 'test-results/search-stable-results-dark.png' })
     const probe = await window.evaluate(() => {
       const probe = (
         window as unknown as {
@@ -1094,55 +869,57 @@ test.describe('Search popup geometry (mode-independent)', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('reveals the last result in a short window and restores focus on an outside click @linux', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, text: `Node ${i}`, starred: true, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await expect(node(window, 1)).toBeVisible()
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const centerOffset = () =>
-      popup.evaluate((element) => {
-        const box = element.getBoundingClientRect()
-        return Math.max(
-          Math.abs(box.left + box.width / 2 - innerWidth / 2),
-          Math.abs(box.top + box.height / 2 - innerHeight / 2),
-        )
+  test(
+    'reveals the last result in a short window and restores focus on an outside click @linux',
+    {
+      tag: '@render',
+    },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, text: `Node ${i}`, starred: true, children: [] })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'n0' },
       })
-    await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-    await window.screenshot({ path: 'test-results/search-centered.png' })
-    await setMainWindowBounds(app, { width: 900, height: 1000 })
-    await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-    await window.screenshot({ path: 'test-results/search-centered-tall.png' })
-    await window.keyboard.press('Escape')
-    await setMainWindowBounds(app, { width: 700, height: 400 })
-    await node(window, 1).focus()
-    await window.keyboard.press('Meta+;')
-    await window.locator('.node-search-results-heading').click()
-    await expect(window.getByRole('dialog', { name: 'Search' })).toBeVisible()
-    await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-    await window.keyboard.press('ArrowUp')
+      const { app, window } = await launchTree(userDataDir)
+      await expect(node(window, 1)).toBeVisible()
+      await window.keyboard.press('Meta+;')
+      const popup = window.getByRole('dialog', { name: 'Search' })
+      const centerOffset = () =>
+        popup.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          return Math.max(
+            Math.abs(box.left + box.width / 2 - innerWidth / 2),
+            Math.abs(box.top + box.height / 2 - innerHeight / 2),
+          )
+        })
+      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
+      await setMainWindowBounds(app, { width: 900, height: 1000 })
+      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
+      await window.keyboard.press('Escape')
+      await setMainWindowBounds(app, { width: 700, height: 400 })
+      await node(window, 1).focus()
+      await window.keyboard.press('Meta+;')
+      await window.locator('.node-search-results-heading').click()
+      await expect(window.getByRole('dialog', { name: 'Search' })).toBeVisible()
+      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
+      await window.keyboard.press('ArrowUp')
 
-    const geometry = await window
-      .getByRole('option')
-      .last()
-      .evaluate((element) => {
-        const row = element.getBoundingClientRect()
-        const popup = element.closest('.global-search-popup')!.getBoundingClientRect()
-        return { rowBottom: row.bottom, popupBottom: popup.bottom, rowTop: row.top, popupTop: popup.top }
-      })
-    expect(geometry.rowBottom).toBeLessThanOrEqual(geometry.popupBottom)
-    expect(geometry.rowTop).toBeGreaterThanOrEqual(geometry.popupTop)
+      const geometry = await window
+        .getByRole('option')
+        .last()
+        .evaluate((element) => {
+          const row = element.getBoundingClientRect()
+          const popup = element.closest('.global-search-popup')!.getBoundingClientRect()
+          return { rowBottom: row.bottom, popupBottom: popup.bottom, rowTop: row.top, popupTop: popup.top }
+        })
+      expect(geometry.rowBottom).toBeLessThanOrEqual(geometry.popupBottom)
+      expect(geometry.rowTop).toBeGreaterThanOrEqual(geometry.popupTop)
 
-    await window.mouse.click(10, 70)
+      await window.mouse.click(10, 70)
 
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
-  })
+      await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
+      await expect(node(window, 1)).toBeFocused()
+    },
+  )
 })
