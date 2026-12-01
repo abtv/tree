@@ -7,6 +7,7 @@ import {
   reconcileLinkTextEdit,
   replaceLinkedText,
   replaceLinkedTextRanges,
+  replayLinkedTextSplices,
   splitLinks,
 } from './document-links'
 
@@ -672,6 +673,62 @@ describe('linkAtPosition', () => {
 
     expect(linkAtPosition([link, other], other.start)).toEqual(other)
     expect(linkAtPosition([link, other], link.start)).toEqual(link)
+  })
+})
+
+describe('replayLinkedTextSplices', () => {
+  it('recognizes each new URL from one of several disjoint edits', () => {
+    const text = 'x note'
+    const inserted = ' https://b.test https://c.test'
+
+    const result = replayLinkedTextSplices(
+      text,
+      [],
+      [
+        { start: 0, end: 1, inserted: '' },
+        { start: text.length, end: text.length, inserted },
+      ],
+    )
+
+    expect(result.links.map((link) => link.url)).toEqual(['https://b.test', 'https://c.test'])
+    expect(result.createsNewLink).toBe(true)
+  })
+
+  it('preserves a retained link when a disjoint deletion exposes a longer URL token', () => {
+    const url = 'https://a.test/p'
+    const text = `x${url}TAIL q`
+
+    const result = replayLinkedTextSplices(
+      text,
+      [{ start: 1, end: 1 + url.length, url }],
+      [
+        { start: 0, end: 1, inserted: '' },
+        { start: text.length, end: text.length, inserted: '!' },
+      ],
+    )
+
+    expect(result.text).toBe(`${url}TAIL q!`)
+    expect(result.links).toEqual([{ start: 0, end: url.length, url }])
+    expect(result.createsNewLink).toBe(false)
+  })
+
+  it('preserves a retained link when a disjoint insertion prefixes another URL', () => {
+    const url = 'https://a.test'
+    const prefix = 'https://b.test/'
+    const text = `x ${url}`
+
+    const result = replayLinkedTextSplices(
+      text,
+      [{ start: 2, end: text.length, url }],
+      [
+        { start: 0, end: 1, inserted: '' },
+        { start: 2, end: 2, inserted: prefix },
+      ],
+    )
+
+    expect(result.text).toBe(` ${prefix}${url}`)
+    expect(result.links).toEqual([{ start: 1 + prefix.length, end: result.text.length, url }])
+    expect(result.createsNewLink).toBe(false)
   })
 })
 

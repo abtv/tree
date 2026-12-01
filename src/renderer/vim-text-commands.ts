@@ -247,7 +247,7 @@ export type CalculatedTextChange =
       nextText: string
       nextCursor: number
       registerText?: string
-      /** Set for a case change: the disjoint edits that rewrite the range around its hyperlinks. */
+      /** Exact ranges for a case change or a replay that edits separate spans. */
       edits?: LinkedTextEdit[]
     }
 
@@ -258,7 +258,8 @@ export function calculateTextChange(
   replay = false,
   links: readonly LinkRange[] = [],
 ): CalculatedTextChange | undefined {
-  let caseEditList: LinkedTextEdit[] | undefined
+  let edits: LinkedTextEdit[] | undefined
+  let projectedText: string | undefined
   let start = cursor
   let end = cursor
   // Mutation triage: every branch that reads `inserted` assigns it first, so the initializer is dead.
@@ -330,9 +331,9 @@ export function calculateTextChange(
       end = range.end
     }
     if (start === end) return undefined
-    caseEditList = caseEdits(text, links, start, end, change.mode)
-    const recased = applyTextEdits(text, caseEditList)
-    inserted = recased.slice(start, recased.length - (text.length - end))
+    edits = caseEdits(text, links, start, end, change.mode)
+    projectedText = applyTextEdits(text, edits)
+    inserted = projectedText.slice(start, projectedText.length - (text.length - end))
     // `~` advances past the changed text; an operator leaves the caret at the start of its range.
     nextCursor = change.motion === undefined ? start + inserted.length : start
   }
@@ -358,15 +359,16 @@ export function calculateTextChange(
       end += after - start
       start = position
     } else if (position !== after || inserted !== '') {
-      const baseline = text.slice(0, start) + text.slice(end)
-      const finalText = baseline.slice(0, position) + inserted + baseline.slice(after)
-      const edit = textDifference(text, finalText)
-      start = edit.start
-      end = edit.end
-      inserted = edit.inserted
+      // Project the typing splice from the shortened baseline back into the original text.
+      // Keeping both ranges preserves any intervening hyperlink.
+      const offset = position < start ? 0 : end - start
+      const typing = { start: position + offset, end: after + offset, inserted }
+      const removal = { start, end, inserted: '' }
+      edits = position < start ? [typing, removal] : [removal, typing]
+      projectedText = applyTextEdits(text, edits)
     }
   }
-  const nextText = text.slice(0, start) + inserted + text.slice(end)
+  const nextText = projectedText ?? text.slice(0, start) + inserted + text.slice(end)
   return {
     kind: 'edit',
     start,
@@ -377,7 +379,7 @@ export function calculateTextChange(
     nextCursor: normalLineCursor(nextText, nextCursor),
     // Mutation triage: spreading `{ registerText: undefined }` is the same for every value reader.
     ...(registerText === undefined ? {} : { registerText }),
-    ...(caseEditList === undefined ? {} : { edits: caseEditList }),
+    ...(edits === undefined ? {} : { edits }),
   }
 }
 

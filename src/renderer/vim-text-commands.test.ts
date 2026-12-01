@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { replayLinkedTextSplices } from '../domain/document-links'
 import {
   calculateTextChange,
   caseEdits,
@@ -147,6 +148,33 @@ describe('Vim text command calculations', () => {
       inserted: '',
       nextText: url,
     })
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it.each(['left', 'right'])('preserves an intervening link when replay starts on the %s', (direction) => {
+    const url = 'https://a.test'
+    const text = `x ${url} q`
+    const fromLeft = direction === 'left'
+    const lastCharacter = text.length - 1
+    const cursor = fromLeft ? 0 : lastCharacter
+    const change = {
+      kind: 'substitute',
+      count: 1,
+      insertedText: 'https://b.test https://c.test',
+      insertOffset: fromLeft ? lastCharacter - 1 : -lastCharacter,
+      deleteCount: 1,
+    } as const
+
+    const result = calculateTextChange(text, cursor, change, true)
+
+    expect(result).toMatchObject({ kind: 'edit', registerText: fromLeft ? 'x' : 'q' })
+    if (result?.kind !== 'edit' || result.edits === undefined) throw new Error('Expected two exact splices')
+    const projected = replayLinkedTextSplices(text, [{ start: 2, end: 2 + url.length, url }], result.edits)
+    expect(projected.text).toBe(fromLeft ? ` ${url} ${change.insertedText}` : `${change.insertedText} ${url} `)
+    expect(projected.links.map((link) => link.url)).toEqual(
+      fromLeft ? [url, 'https://b.test', 'https://c.test'] : ['https://b.test', 'https://c.test', url],
+    )
+    expect(projected.createsNewLink).toBe(true)
   })
 
   it('replays a deletion-only Insert edit at the caret left by Escape', () => {

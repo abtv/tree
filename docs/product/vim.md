@@ -213,6 +213,7 @@ Normal mode also supports:
 
 * `.` repeats the last completed Vim change at the current caret or node, including text changes, counted `dd`, subtree puts, shifts, joins, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
 * A completed Insert, change, or substitute session that ended with Escape is recorded as a text change and repeats at the current caret in any node, including a different one.
+* When a repeated change edits two separate ranges, it preserves hyperlinks between them. One undo restores both ranges.
 * An Insert session that was interrupted by `Enter` or a split, breadcrumb or enter-control navigation, pointer focus, an application shortcut, a Vim toggle, undo or redo, or a shutdown flush is not recorded, and the previous repeatable change is kept.
 * This interruption rule also applies to structural Insert sessions started by `o`, `O`, or whole-node Visual `c` or `s`. The focus transfer that creates their new node does not interrupt the new session. A text pointer press, including one within the same node, interrupts recording.
 * Select-all, cut, and paste interrupt Insert recording through keyboard shortcuts, the editor context menu, and native paste events. Insert mode stays active and the command edits or selects the current text normally. Copy and a cut with no selected text do not interrupt recording.

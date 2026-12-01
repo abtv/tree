@@ -26,6 +26,7 @@ export {
   reconcileLinkTextEdit,
   replaceLinkedText,
   replaceLinkedTextRanges,
+  replayLinkedTextSplices,
 } from './document-links'
 
 export type { LinkedTextEdit } from './document-links'

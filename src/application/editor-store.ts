@@ -12,6 +12,7 @@ import {
   parsePersistedState,
   replaceLinkedText,
   replaceLinkedTextRanges,
+  replayLinkedTextSplices,
   removeTextRange,
   requireNode,
   toggleMarkNode,
@@ -1252,13 +1253,18 @@ export class EditorStore {
   }
 
   /** Apply disjoint edits as one undoable change, or return false if persistence is locked. */
-  public replaceTextRanges(nodeId: NodeId, edits: readonly LinkedTextEdit[]): boolean {
+  public replaceTextRanges(
+    nodeId: NodeId,
+    edits: readonly LinkedTextEdit[],
+    kind: 'together' | 'replay' = 'together',
+  ): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const node = requireNode(state.document, nodeId).node
     // Like the single-range path, an absent link list produces no retained ranges
     // even if a fallback entry fails normalization.
-    const replacement = replaceLinkedTextRanges(node.text, node.links ?? [], edits)
+    const replace = kind === 'replay' ? replayLinkedTextSplices : replaceLinkedTextRanges
+    const replacement = replace(node.text, node.links ?? [], edits)
     if (replacement.text === node.text) return true
     // markNextEditStandalone ends the session too; the no-change guard above must
     // keep ongoing direct typing grouped instead of introducing this boundary.

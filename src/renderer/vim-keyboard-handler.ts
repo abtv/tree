@@ -1013,9 +1013,10 @@ function applyTextChange(
   const startsTyping = !replay && (change.kind === 'change' || change.kind === 'substitute')
   const changesText = result.nextText !== node.text
   if (changesText) {
-    // A case change rewrites around hyperlinks as one edit list; every other change is one range.
+    // Disjoint edits share one undo step and retain links between their ranges.
     if (result.edits !== undefined) {
-      if (!store.replaceTextRanges(node.id, result.edits)) return undefined
+      const kind = change.kind === 'case' ? 'together' : 'replay'
+      if (!store.replaceTextRanges(node.id, result.edits, kind)) return undefined
     } else {
       const applied = startsTyping
         ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)

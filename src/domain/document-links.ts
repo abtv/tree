@@ -238,6 +238,16 @@ export interface LinkedTextEdit {
   inserted: string
 }
 
+/** Replay ordered, disjoint splices with the link rules of each original edit. */
+export function replayLinkedTextSplices(text: string, links: readonly LinkRange[], edits: readonly LinkedTextEdit[]) {
+  const tail = { text, links, createsNewLink: false }
+  // Work from the end so each splice can use its offsets in the original text.
+  return edits.reduceRight<typeof tail>((later, { start, end, inserted }) => {
+    const result = replaceLinkedText(later.text, later.links, start, end, inserted)
+    return { ...result, createsNewLink: later.createsNewLink || result.createsNewLink }
+  }, tail)
+}
+
 /**
  * Apply several disjoint edits as one change, remapping link offsets instead of diffing text.
  * A single before/after diff cannot express an edit that touches two places at once, such as

@@ -61,6 +61,44 @@ it('repeats an insertion before a link rather than inside its identical first ch
   expect(link()?.getAttribute('href')).toBe(url)
 })
 
+// @requirement PRODUCT.md §20.2.19
+it('preserves an intervening hyperlink and undoes a disjoint dot replay in one step', async () => {
+  const url = 'https://a.test'
+  const sourceText = `x(${'a'.repeat(url.length)})q`
+  const targetText = `x(${url})q`
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'source', text: sourceText, children: [] },
+        { id: 'target', text: targetText, links: [{ start: 2, end: 2 + url.length, url }], children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'source' },
+  })
+  const source = () => editorLabelled(container, 'Node 1')
+  const target = () => editorLabelled(container, 'Node 2')
+  await vi.waitFor(source)
+  source().focus()
+  setCaret(source(), 0)
+  await userEvent.keyboard('s')
+  await expect.poll(() => nodeText(source())).toBe(sourceText.slice(1))
+  await userEvent.keyboard('{End}!{Escape}')
+  await expect.poll(() => nodeText(source())).toBe(`${sourceText.slice(1)}!`)
+  target().focus()
+  setCaret(target(), 0)
+
+  await userEvent.keyboard('.')
+
+  await expect.poll(() => nodeText(target())).toBe(`${targetText.slice(1)}!`)
+  expect(target().querySelector('a')?.getAttribute('href')).toBe(url)
+
+  await userEvent.keyboard('u')
+
+  await expect.poll(() => nodeText(target())).toBe(targetText)
+  expect(target().querySelector('a')?.getAttribute('href')).toBe(url)
+})
+
 // @requirement PRODUCT.md §4.3
 // @requirement PRODUCT.md §20.2.20
 it('projects word and text-object ranges into a native rich-text selection', async () => {
