@@ -26,7 +26,7 @@ The editor tracks pending asynchronous cut and paste operations. Shutdown flushi
 
 `EditorSaveScheduler` checks the persistence lock at every automatic save entry point. The flush supplies an explicit reason that permits the final save while locked. Paste rechecks the lock after waiting for prior clipboard work, reading the clipboard and writing an attachment. Save accounting and image recognition follow only an accepted structural change; a rejected image insertion releases its pending attachment reference and requests ordinary cleanup.
 
-Performance assessment (PRODUCT.md §22.1): these completion and admission checks use bounded state and cause no document traversal, per-keystroke write or filesystem sync. The second document drain is a no-op when the queue has no work. Another flush pass writes only newly pending work. Save-count regressions guard empty flushes, rejected pastes and a late visibility preference request. Metadata pending checks reuse the saved/revision counters and the preference queue tail, so retained memory does not grow with document size or edit count.
+Performance assessment (PRODUCT.md §22.1): these completion and admission checks use bounded state and cause no document traversal, per-keystroke write or filesystem sync. The second document drain is a no-op when the queue has no work. Another flush pass writes only newly pending work. Save-count regressions guard empty flushes and rejected pastes. The emoji history pending check compares two revision counters, so its memory use is independent of document size and edit count.
 
 #### 13.8.4 Persistence Coordinator
 
