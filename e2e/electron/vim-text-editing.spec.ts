@@ -216,7 +216,8 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
-    // Pending and empty buffers, the plain editor and the same node remain in the focused hook matrix.
+    // Pending and empty buffers, the plain editor and the same node remain in the focused hook matrix, and
+    // src/renderer/vim-text-editing.browser.test.tsx double-clicks the other combinations with trusted input.
     test(
       'continues Replace after double-click word selection (rich, pending true)',
       { tag: ['@input', '@render'] },
