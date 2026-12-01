@@ -4066,11 +4066,12 @@ describe('EditorStore', () => {
             children: [
               { id: 'a', text: 'A', children: [] },
               { id: 'b', text: 'B', children: [] },
+              { id: 'c', text: 'C', children: [] },
             ],
           },
         ],
       },
-      { currentParentId: 'root', selectedNodeId: 'a' },
+      { currentParentId: 'root', selectedNodeId: 'b' },
     )
     const store = new EditorStore(services, ids('unused'))
 
@@ -4080,8 +4081,8 @@ describe('EditorStore', () => {
 
     const state = store.getSnapshot()
 
-    expect(state.status === 'ready' && state.document.roots[0]!.children.map((node) => node.id)).toEqual(['b'])
-    expect(state.status === 'ready' && state.location.selectedNodeId).toBe('b')
+    expect(state.status === 'ready' && state.document.roots[0]!.children.map((node) => node.id)).toEqual(['a', 'c'])
+    expect(state.status === 'ready' && state.location.selectedNodeId).toBe('c')
   })
 
   it('selects the previous sibling when deleting the last sibling', async () => {
