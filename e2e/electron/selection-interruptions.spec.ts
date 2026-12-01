@@ -1,10 +1,7 @@
 // @editing-modes: vim
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { SAVE_LOCKED_MESSAGE } from '../../src/domain/product-messages'
 import {
   allowRendererError,
-  attachmentPath,
   blockSaves,
   clickApplicationMenuQuit,
   exactMessage,
@@ -272,67 +269,7 @@ test(
   },
 )
 
-// @requirement PRODUCT.md §17.1
-// @requirement PRODUCT.md §20.2.20
-test('continues a rich Visual selection after keyboard and pointer preview round trips @linux', async ({
-  userDataDir,
-}) => {
-  const text = 'alpha\nbeta https://example.com'
-  seedDocument(userDataDir, {
-    document: {
-      roots: [
-        {
-          id: 'one',
-          text,
-          links: [{ start: 11, end: text.length, url: 'https://example.com' }],
-          attachment: { id: 'preview-image', mimeType: 'image/png' },
-          children: [],
-        },
-      ],
-    },
-    location: { currentParentId: null, selectedNodeId: 'one' },
-  })
-  mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-  writeFileSync(
-    attachmentPath(userDataDir, 'preview-image'),
-    Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAMgAAACWCAYAAACb3McZAAABmklEQVR4nO3TMRHAIADAQOSgqYpxBQZ6WWH44fcsGfNbG/g3bgfAywwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAOQJHaVsxH0sYAAAAASUVORK5CYII=',
-      'base64',
-    ),
-  )
-  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  const editor = node(window, 1)
-
-  for (const pointer of [false, true]) {
-    await editor.focus()
-    await window.keyboard.press('0')
-    await setCursor(editor, pointer ? 9 : 7)
-    await window.keyboard.press('v')
-    await window.keyboard.press(pointer ? 'h' : 'l')
-
-    if (pointer) await window.getByRole('button', { name: 'Open image preview' }).click()
-    else await window.keyboard.press('Meta+y')
-
-    await expect(window.getByRole('button', { name: 'Close image preview' })).toBeFocused()
-
-    if (pointer) await window.getByRole('button', { name: 'Close image preview' }).click()
-    else await window.keyboard.press('Escape')
-    await window.keyboard.press(pointer ? 'h' : 'l')
-
-    await expect(editor).toBeFocused()
-    expect(await window.evaluate(() => getSelection()?.toString())).toBe('eta')
-
-    await window.keyboard.press('d')
-
-    await expect(editor).toHaveText('alpha\nb https://example.com')
-
-    await window.keyboard.press('u')
-
-    await expect(editor).toHaveText(text)
-    await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com')
-  }
-})
-
+// src/renderer/selection-interruptions.browser.test.tsx owns the keyboard and pointer image preview round trips.
 // @requirement PRODUCT.md §16.2
 // @requirement PRODUCT.md §20.2.20
 test(

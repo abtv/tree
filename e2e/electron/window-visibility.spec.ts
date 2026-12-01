@@ -11,7 +11,8 @@ import {
   typeInto,
 } from './fixtures'
 
-test.describe('hidden window mode', () => {
+// The test-owned hidden-window entry, the native popup guard, window bounds and the close-to-quit path need Electron.
+test.describe('hidden window mode', { tag: '@boundary' }, () => {
   test('rejects native popup menus before they can reach the desktop', async ({ userDataDir }) => {
     const { app } = await launchTree(userDataDir, { windows: 'hidden' })
     const message = await app.evaluate(({ Menu }) => {

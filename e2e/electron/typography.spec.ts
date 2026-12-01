@@ -1,6 +1,5 @@
-// @editing-modes: both
+// @editing-modes: independent
 import {
-  describeForEachEditingMode,
   expect,
   launchTree,
   node,
@@ -11,7 +10,12 @@ import {
   typeInto,
 } from './fixtures'
 
-describeForEachEditingMode('typography', ({ mode, screenshotName }) => {
+// The disabled ligatures are set on the document root, whatever the editing mode. The shared Insert typography keeps
+// Standard-mode baselines (docs/DEVELOPMENT.md §8), so these cases run once, in Standard editing, with the baseline
+// names they had under the per-mode helper.
+test.describe('typography (standard editing)', { tag: '@render' }, () => {
+  test.use({ editingMode: 'standard' })
+
   // @requirement PRODUCT.md §20.3
   test('typed URL characters render as typed, without font ligatures', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -28,7 +32,7 @@ describeForEachEditingMode('typography', ({ mode, screenshotName }) => {
     await expect(editor).toHaveText('http://localhost:8080 test me')
     // The bundled font draws "://l" as a ligature that moves the second slash and reads as ": /l".
     await expect(editor).toHaveCSS('font-variant-ligatures', 'none')
-    if (mode === 'standard') await expect(editor).toHaveScreenshot(screenshotName('typed-url-without-ligatures.png'))
+    await expect(editor).toHaveScreenshot('typed-url-without-ligatures-standard.png')
   })
 
   // @requirement PRODUCT.md §20.3
@@ -45,6 +49,6 @@ describeForEachEditingMode('typography', ({ mode, screenshotName }) => {
 
     await expect(editor).toHaveAttribute('contenteditable', 'true')
     await expect(editor).toHaveCSS('font-variant-ligatures', 'none')
-    if (mode === 'standard') await expect(editor).toHaveScreenshot(screenshotName('linked-url-without-ligatures.png'))
+    await expect(editor).toHaveScreenshot('linked-url-without-ligatures-standard.png')
   })
 })

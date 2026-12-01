@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
-import { renderApp } from './test/browser-harness'
+import { page, userEvent } from 'vitest/browser'
+import { getSelectionRange, setCaret } from './editor-dom'
+import { editorAt, renderApp } from './test/browser-harness'
 
 // The title strip, location toolbar and status bar stay in place while only the content between them scrolls. These
 // cases moved from the Electron E2E suite: the bars are laid out by the production stylesheet in a page of the window
 // height, which needs no Electron window.
+const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
+
+function button(container: HTMLElement, label: string): HTMLElement {
+  const element = container.querySelector<HTMLElement>(`button[aria-label="${label}"]`)
+  if (element === null) throw new Error(`The ${label} button is not rendered`)
+  return element
+}
+
 function scrollContent(container: HTMLElement): HTMLElement {
   const viewport = container.querySelector<HTMLElement>('.scroll-viewport')
   if (viewport === null) throw new Error('The content area is not rendered')
@@ -92,5 +101,77 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
     } else {
       expect(indicator).toBeNull()
     }
+  })
+
+  // The pin's layout and its focus behavior moved from e2e/electron/always-on-top.spec.ts, which keeps the native
+  // window flag, the Window menu item and their restoration after a restart.
+  // @requirement PRODUCT.md §2.2
+  it('ends with the pin, whose tooltip opens above it inside the window while the pointer is over it', async () => {
+    const { container } = await renderApp({
+      vimEnabled: mode === 'vim',
+      document: { roots: [{ id: 'root', text: 'abc', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+    })
+    const toggle = await vi.waitFor(() => button(container, 'Pin window on top'))
+    const tooltip = toggle.parentElement!.querySelector<HTMLElement>('.status-tooltip')!
+    // An earlier case may have left the real pointer over the pin.
+    await userEvent.unhover(toggle)
+
+    await expect.poll(() => getComputedStyle(tooltip).visibility).toBe('hidden')
+
+    await userEvent.hover(toggle)
+
+    await expect.poll(() => getComputedStyle(tooltip).visibility).toBe('visible')
+    expect(tooltip.textContent).toBe('Pin window on top')
+    const tip = tooltip.getBoundingClientRect()
+    const pin = toggle.getBoundingClientRect()
+    const status = container.querySelector('.status-bar')!.getBoundingClientRect()
+
+    expect(tip.left).toBeGreaterThanOrEqual(0)
+    expect(tip.right).toBeLessThanOrEqual(innerWidth)
+    expect(tip.bottom).toBeLessThanOrEqual(pin.top)
+    expect(pin.top).toBeGreaterThanOrEqual(status.top)
+    expect(pin.bottom).toBeLessThanOrEqual(status.bottom)
+    expect(status.right - pin.right).toBeLessThanOrEqual(13)
+    const indicator = container.querySelector<HTMLElement>('[aria-label="Vim mode"]')
+    // The mode indicator sits immediately before the pin; standard editing shows none.
+    if (mode === 'vim') expect(indicator!.getBoundingClientRect().right + 12).toBe(pin.left)
+    else expect(indicator).toBeNull()
+
+    await userEvent.unhover(toggle)
+
+    await expect.poll(() => getComputedStyle(tooltip).visibility).toBe('hidden')
+  })
+
+  // @requirement PRODUCT.md §2.2
+  it('keeps the editor focused, with its caret and mode, when the pin is clicked', async () => {
+    const { container } = await renderApp({
+      vimEnabled: mode === 'vim',
+      document: { roots: [{ id: 'root', text: 'abc', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+    })
+    const editor = await editorAt(container, 1)
+    editor.focus()
+    // Vim Normal draws its caret as a one-character selection.
+    const caret = mode === 'vim' ? { start: 1, end: 2 } : { start: 1, end: 1 }
+    if (mode === 'vim') {
+      await expect.poll(vimMode).toBe('NORMAL')
+      await userEvent.keyboard('0l')
+    } else setCaret(editor, 1)
+    await expect.poll(() => getSelectionRange(editor)).toEqual(caret)
+
+    await userEvent.click(button(container, 'Pin window on top'))
+
+    await vi.waitFor(() => button(container, 'Unpin window from top'))
+    expect(document.activeElement).toBe(editor)
+    expect(getSelectionRange(editor)).toEqual(caret)
+    if (mode === 'vim') expect(vimMode()).toBe('NORMAL')
+
+    await userEvent.click(button(container, 'Unpin window from top'))
+
+    await vi.waitFor(() => button(container, 'Pin window on top'))
+    expect(document.activeElement).toBe(editor)
+    expect(getSelectionRange(editor)).toEqual(caret)
+    if (mode === 'vim') expect(vimMode()).toBe('NORMAL')
   })
 })

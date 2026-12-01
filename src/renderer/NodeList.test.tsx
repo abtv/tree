@@ -806,6 +806,26 @@ describe('NodeList drag interaction', () => {
     ).toBe(false)
   })
 
+  it('clears the document selection and prevents the default on a secondary enter-control press', () => {
+    const { container, getByRole } = renderRows()
+    const enter = getByRole('button', { name: 'Enter node 2' })
+    const selection = globalThis.getSelection()!
+
+    for (const press of ['mouseDown', 'pointerDown'] as const) {
+      const range = document.createRange()
+      range.selectNodeContents(rowElements(container)[1]!)
+      selection.addRange(range)
+
+      expect(selection.rangeCount).toBe(1)
+
+      const event = createEvent[press](enter, { button: 2 })
+      fireEvent(enter, event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(selection.rangeCount).toBe(0)
+    }
+  })
+
   it('ignores a duplicate press while a gesture is already pending', () => {
     vi.useFakeTimers()
     mockRowRects()

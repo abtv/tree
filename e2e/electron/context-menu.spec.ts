@@ -2,7 +2,6 @@
 import {
   describeForEachEditingMode,
   expect,
-  firePaste,
   launchTree,
   lockSystemClipboard,
   node,
@@ -38,9 +37,10 @@ async function lastEditorMenuLabels(app: ElectronApplication): Promise<(string |
   )
 }
 
+// The context-menu Paste differs between the editing modes, so this case runs in both.
 // @requirement PRODUCT.md §13.2
 describeForEachEditingMode('editable node context menu', () => {
-  test('routes Copy and Paste through the editor store path', async ({ userDataDir }) => {
+  test('routes Copy and Paste through the editor store path', { tag: '@boundary' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await lockSystemClipboard()
@@ -62,63 +62,17 @@ describeForEachEditingMode('editable node context menu', () => {
 
     await app.close()
   })
-
-  test('does not extend a text selection when the next node is right-clicked', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await lockSystemClipboard()
-    const first = node(window, 1)
-
-    await writeClipboardText(app, 'https://first.example')
-    await firePaste(first)
-
-    await expect(window.getByRole('link', { name: 'https://first.example' })).toBeVisible()
-
-    await setCursor(first, 0)
-    await window.keyboard.press('Enter')
-
-    const second = node(window, 2)
-
-    await writeClipboardText(app, 'https://second.example')
-    await second.focus()
-
-    await firePaste(second)
-
-    await expect(window.getByRole('link', { name: 'https://second.example' })).toBeVisible()
-
-    await setCursor(first, 0)
-    await chooseEditorMenuItem(app, 'Copy')
-    await second.click({ button: 'right' })
-
-    await expect.poll(() => window.evaluate(() => document.defaultView?.getSelection()?.toString() ?? '')).toBe('')
-
-    await app.close()
-  })
-
-  test('clears document selection when the disclosure circle is right-clicked', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await typeInto(node(window, 1), 'Parent')
-    await window.keyboard.press('End')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 2), 'Another parent')
-    await window.keyboard.press('End')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 3), 'aaa aaa fff - 1')
-    await window.keyboard.press('End')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 4), 'fdf')
-    await window.getByRole('button', { name: 'Enter node 4' }).click({ button: 'right' })
-
-    await expect.poll(() => window.evaluate(() => document.defaultView?.getSelection()?.toString() ?? '')).toBe('')
-
-    await app.close()
-  })
 })
 
-// The menu label does not pass through an editing-mode divergence, so this test runs once.
+// Secondary presses that must not change the document selection are owned by focused tests that assert the prevented
+// default and the cleared selection: NodeList.test.tsx (rows and the enter control), node-input-pointer-handlers.test.ts
+// and use-node-input-bindings.test.tsx (editors). The former Electron right-click cases did not detect those fixes
+// reverted, in hidden or visible windows.
+
+// The menu label does not pass through an editing-mode divergence, so these tests run once. Each requests the native
+// menu from the main process.
 // @requirement PRODUCT.md §13.2
-test.describe('editable node context menu (mode-independent)', () => {
+test.describe('editable node context menu (mode-independent)', { tag: '@boundary' }, () => {
   test('ends Replace when the native menu selects all text', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'a', text: 'alpha', children: [] }] },
@@ -145,17 +99,26 @@ test.describe('editable node context menu (mode-independent)', () => {
     await expect(editor).toHaveValue('alpha')
   })
 
+  // The three menu commands share one launch: each interrupts Insert on its own row, after an x on that row.
   // @requirement PRODUCT.md §20.2.19
-  for (const command of ['Select All', 'Cut', 'Paste']) {
-    test(`keeps the prior dot change after menu ${command} interrupts Insert`, async ({ userDataDir }) => {
-      await lockSystemClipboard()
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'a', text: 'ABC', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'a' },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const editor = node(window, 1)
-      await editor.focus()
+  test('keeps the prior dot change after menu Select All, Cut and Paste interrupt Insert', async ({ userDataDir }) => {
+    await lockSystemClipboard()
+    const commands = ['Select All', 'Cut', 'Paste'] as const
+    seedDocument(userDataDir, {
+      document: { roots: commands.map((_, index) => ({ id: `row-${index}`, text: 'ABC', children: [] })) },
+      location: { currentParentId: null, selectedNodeId: 'row-0' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+
+    for (const [index, command] of commands.entries()) {
+      const editor = node(window, index + 1)
+      if (index === 0) await editor.focus()
+      else {
+        await window.keyboard.press('j')
+        await window.keyboard.press('0')
+      }
+
+      await expect(editor).toBeFocused()
 
       await window.keyboard.press('x')
       await window.keyboard.press('i')
@@ -176,8 +139,8 @@ test.describe('editable node context menu (mode-independent)', () => {
       await window.keyboard.press('.')
 
       await expect(editor).toHaveValue(command === 'Cut' ? 'C' : command === 'Paste' ? 'ZBC' : 'BC')
-    })
-  }
+    }
+  })
 
   test('bounds long selections in the native Look Up menu label', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)

@@ -22,7 +22,8 @@ const usesDarkColors = (app: ElectronApplication): Promise<boolean> =>
 const windowBackground = (app: ElectronApplication): Promise<string> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBackgroundColor().toLowerCase())
 
-test.describe('appearance preference', () => {
+// The native View > Appearance menu, nativeTheme, the window background and title bar, and restarts need Electron.
+test.describe('appearance preference', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §9.3
   // @requirement PRODUCT.md §20.5
   test('starts Automatic, applies a manual choice at once and restores it after restart', async ({ userDataDir }) => {

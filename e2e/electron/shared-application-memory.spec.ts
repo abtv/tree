@@ -80,7 +80,8 @@ if (!Number.isInteger(burstSize) || burstSize < 8 || burstSize > 128)
 // ADR 0021 makes visible execution fresh. These measurements require hidden windows.
 if (process.env['TREE_E2E_VISIBLE'] === '1') throw new Error('Memory measurements require hidden execution.')
 
-test.describe('subsequent shared owner', () => {
+// These cases sample the heaps and native working sets of real Electron processes, which only Electron reports.
+test.describe('subsequent shared owner', { tag: '@boundary' }, () => {
   test.use({ sharedApplicationReset: 'reload' })
 
   test('measures successive edit/reset bursts after warm-up', async ({ userDataDir, sharedApplication }) => {
@@ -108,7 +109,7 @@ test.describe('subsequent shared owner', () => {
   })
 })
 
-test('measures matched fresh edit bursts as memory controls', async ({ userDataDir }) => {
+test('measures matched fresh edit bursts as memory controls', { tag: '@boundary' }, async ({ userDataDir }) => {
   test.setTimeout(600_000)
   const samples: unknown[] = []
   const probe = new MemoryProbe(test.info())
@@ -131,34 +132,38 @@ test('measures matched fresh edit bursts as memory controls', async ({ userDataD
     .attach('fresh-memory.json', { body: JSON.stringify(samples, null, 2), contentType: 'application/json' })
 })
 
-test('warms missing GPU accounting without showing the hidden window', async ({ userDataDir }) => {
-  const { app, window } = await launchTree(userDataDir)
-  let rendered = false
-  let captureAttempts = 0
-  const sample = await collectWithGpuMemory(
-    async () => {
-      const processes = await app.evaluate(({ app }) =>
-        app.getAppMetrics().map(({ type, memory }) => ({ type, workingSetSize: memory.workingSetSize })),
-      )
-      // Reproduce CI's missing GPU entry until the sampler requests real compositor work.
-      return { processes: rendered ? processes : processes.filter(({ type }) => type !== 'GPU') }
-    },
-    async () => {
-      captureAttempts += 1
-      // A hidden page may not have a compositor surface immediately after reload.
-      if (captureAttempts === 1) throw new Error('jsHandle.evaluate: Error: UnknownVizError')
-      await renderMemoryFrame(app, window)
-      rendered = true
-    },
-  )
+test(
+  'warms missing GPU accounting without showing the hidden window',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    const { app, window } = await launchTree(userDataDir)
+    let rendered = false
+    let captureAttempts = 0
+    const sample = await collectWithGpuMemory(
+      async () => {
+        const processes = await app.evaluate(({ app }) =>
+          app.getAppMetrics().map(({ type, memory }) => ({ type, workingSetSize: memory.workingSetSize })),
+        )
+        // Reproduce CI's missing GPU entry until the sampler requests real compositor work.
+        return { processes: rendered ? processes : processes.filter(({ type }) => type !== 'GPU') }
+      },
+      async () => {
+        captureAttempts += 1
+        // A hidden page may not have a compositor surface immediately after reload.
+        if (captureAttempts === 1) throw new Error('jsHandle.evaluate: Error: UnknownVizError')
+        await renderMemoryFrame(app, window)
+        rendered = true
+      },
+    )
 
-  expect(rendered).toBe(true)
-  expect(captureAttempts).toBeGreaterThanOrEqual(2)
-  expect(sample.processes.some(({ type, workingSetSize }) => type === 'GPU' && workingSetSize > 0)).toBe(true)
-  const main = await app.browserWindow(window)
-  try {
-    expect(await main.evaluate((main) => main.isVisible())).toBe(false)
-  } finally {
-    await main.dispose()
-  }
-})
+    expect(rendered).toBe(true)
+    expect(captureAttempts).toBeGreaterThanOrEqual(2)
+    expect(sample.processes.some(({ type, workingSetSize }) => type === 'GPU' && workingSetSize > 0)).toBe(true)
+    const main = await app.browserWindow(window)
+    try {
+      expect(await main.evaluate((main) => main.isVisible())).toBe(false)
+    } finally {
+      await main.dispose()
+    }
+  },
+)

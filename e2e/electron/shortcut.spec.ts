@@ -1,7 +1,8 @@
 // @editing-modes: independent
 import { expect, launchTree, node, readPersisted, test, tryReadPersisted, typeInto } from './fixtures'
 
-test.describe('Cmd+0', () => {
+// The real machine-global shortcut and the application-menu Quit accelerator with its save flush need Electron.
+test.describe('Cmd+0', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §9
   test('is registered globally and preserves the document and selection', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir, { shortcut: 'real' })
@@ -23,7 +24,7 @@ test.describe('Cmd+0', () => {
   })
 })
 
-test.describe('Cmd+Q', () => {
+test.describe('Cmd+Q', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §9.1
   test('quits the application from an editable node', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir, { shortcut: 'real' })

@@ -11,18 +11,22 @@ import {
   setMainWindowBounds,
 } from './fixtures'
 
+// The native application menu, second-instance activation, the single window, shell links, reload and window close
+// need Electron. The palette follows the emulated color scheme, so one launch checks both palettes.
 // @requirement PRODUCT.md §9.4
 // @requirement PRODUCT.md §9
 // @requirement PRODUCT.md §20.5
-for (const appearance of ['light', 'dark'] as const) {
-  test(`About Tree shares the renderer, uses the ${appearance} palette and restores focus`, async ({ userDataDir }) => {
+test(
+  'About Tree shares the renderer, follows the light and dark palettes and restores focus',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'note', text: 'A synthetic note', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'note' },
     })
-    const { app, window } = await launchTree(userDataDir, { appearance })
+    const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
     // Playwright defaults to light media independently of Electron's nativeTheme.
-    await window.emulateMedia({ colorScheme: appearance })
+    await window.emulateMedia({ colorScheme: 'light' })
     await setMainWindowBounds(app, { x: 100, y: 100, width: 900, height: 650 })
     const editor = window.locator('.node-input').first()
     await editor.focus()
@@ -50,14 +54,13 @@ for (const appearance of ['light', 'dark'] as const) {
     await expect
       .poll(() => about.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0))
       .toBe(true)
-    await expect(about).toHaveCSS('background-color', appearance === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)')
+    await expect(about).toHaveCSS('background-color', 'rgb(251, 248, 241)')
     const geometry = await about.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       return { x: bounds.x + bounds.width / 2 - innerWidth / 2, y: bounds.y + bounds.height / 2 - innerHeight / 2 }
     })
     expect(Math.abs(geometry.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(geometry.y)).toBeLessThanOrEqual(1)
-    await window.screenshot({ path: test.info().outputPath(`about-${appearance}.png`) })
 
     await app.evaluate(({ app }) => {
       app.emit('second-instance', {}, [], '')
@@ -99,26 +102,23 @@ for (const appearance of ['light', 'dark'] as const) {
     expect(await menuState()).toEqual(blocked)
     await expect(window.locator('.agenda-list')).toHaveCount(0)
 
-    if (appearance === 'light') {
-      await app.evaluate(({ shell }) => {
-        const opened: string[] = []
-        ;(globalThis as unknown as { aboutLinks: string[] }).aboutLinks = opened
-        shell.openExternal = async (url) => {
-          opened.push(url)
-        }
-      })
-      await about.getByRole('link', { name: 'MIT License' }).click()
-      await about.getByRole('link', { name: 'GitHub repository' }).click()
-      await expect
-        .poll(() => app.evaluate(() => (globalThis as unknown as { aboutLinks: string[] }).aboutLinks))
-        .toEqual(['https://github.com/abtv/tree/blob/main/LICENSE', 'https://github.com/abtv/tree'])
-      expect(app.windows()).toHaveLength(1)
-    }
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = []
+      ;(globalThis as unknown as { aboutLinks: string[] }).aboutLinks = opened
+      shell.openExternal = async (url) => {
+        opened.push(url)
+      }
+    })
+    await about.getByRole('link', { name: 'MIT License' }).click()
+    await about.getByRole('link', { name: 'GitHub repository' }).click()
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { aboutLinks: string[] }).aboutLinks))
+      .toEqual(['https://github.com/abtv/tree/blob/main/LICENSE', 'https://github.com/abtv/tree'])
+    expect(app.windows()).toHaveLength(1)
     await clickApplicationMenuItem(app, 'Tree', 'About Tree')
     await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
-    const opposite = appearance === 'light' ? 'dark' : 'light'
-    await window.emulateMedia({ colorScheme: opposite })
-    await expect(about).toHaveCSS('background-color', opposite === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)')
+    await window.emulateMedia({ colorScheme: 'dark' })
+    await expect(about).toHaveCSS('background-color', 'rgb(63, 63, 63)')
     await window.keyboard.press('Escape')
     await expect(about).not.toBeVisible()
     expect(await selection()).toEqual(before)
@@ -146,5 +146,5 @@ for (const appearance of ['light', 'dark'] as const) {
     const exited = app.waitForEvent('close')
     await closeMainWindow(app)
     await exited
-  })
-}
+  },
+)

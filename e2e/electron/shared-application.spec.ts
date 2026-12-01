@@ -28,34 +28,13 @@ function exited(child: ReturnType<Launched['app']['process']>): boolean {
   return child.exitCode !== null || child.signalCode !== null
 }
 
-test('adopted selector preserves visible and explicit fresh controls', () => {
-  const previousVisible = process.env['TREE_E2E_VISIBLE']
-  const previousReset = process.env['TREE_E2E_SHARED_RESET']
-  try {
-    for (const visible of ['0', '1']) {
-      for (const reset of ['off', 'reload', 'window']) {
-        process.env['TREE_E2E_VISIBLE'] = visible
-        process.env['TREE_E2E_SHARED_RESET'] = reset
-
-        expect(sharedApplicationAdopted()).toBe(visible === '1' || reset === 'off' ? 'off' : 'reload')
-      }
-    }
-    delete process.env['TREE_E2E_VISIBLE']
-    delete process.env['TREE_E2E_SHARED_RESET']
-
-    expect(sharedApplicationAdopted()).toBe('reload')
-  } finally {
-    if (previousVisible === undefined) delete process.env['TREE_E2E_VISIBLE']
-    else process.env['TREE_E2E_VISIBLE'] = previousVisible
-    if (previousReset === undefined) delete process.env['TREE_E2E_SHARED_RESET']
-    else process.env['TREE_E2E_SHARED_RESET'] = previousReset
-  }
-})
+// Every case below guards the ADR 0021 harness that reuses or replaces real Electron processes and windows. The
+// selector rule itself is unit-tested in scripts/e2e-shared-application.test.mts.
 
 // ADR 0021 makes visible execution fresh. Declare shared fault probes only in hidden runs.
 const hiddenInfrastructure = process.env['TREE_E2E_VISIBLE'] !== '1'
 if (hiddenInfrastructure) {
-  test.describe('shared reset and recovery infrastructure', () => {
+  test.describe('shared reset and recovery infrastructure', { tag: '@boundary' }, () => {
     // Infrastructure fault injection is deliberately outside adopted editing tests.
     test.use({ sharedApplicationReset: 'reload' })
 
@@ -309,25 +288,26 @@ if (hiddenInfrastructure) {
     })
   })
 
-  test('fresh execution disposes a retained shared owner before launching', async ({
-    userDataDir,
-    sharedApplication,
-  }) => {
-    const prior = sharedApplication.launched
+  test(
+    'fresh execution disposes a retained shared owner before launching',
+    { tag: '@boundary' },
+    async ({ userDataDir, sharedApplication }) => {
+      const prior = sharedApplication.launched
 
-    expect(prior, 'The preceding shared case must leave a retained owner for this transition.').toBeDefined()
+      expect(prior, 'The preceding shared case must leave a retained owner for this transition.').toBeDefined()
 
-    const priorChild = prior?.app.process()
-    const fresh = await launchTree(userDataDir)
+      const priorChild = prior?.app.process()
+      const fresh = await launchTree(userDataDir)
 
-    if (priorChild !== undefined) expect(exited(priorChild)).toBe(true)
-    expect(sharedApplication.launched).toBeUndefined()
-    expect(sharedApplication.rendererUrl).toBeUndefined()
-    expect(sharedApplication.bounds).toBeUndefined()
-    expect(fresh.window.url()).not.toBe('about:blank')
-  })
+      if (priorChild !== undefined) expect(exited(priorChild)).toBe(true)
+      expect(sharedApplication.launched).toBeUndefined()
+      expect(sharedApplication.rendererUrl).toBeUndefined()
+      expect(sharedApplication.bounds).toBeUndefined()
+      expect(fresh.window.url()).not.toBe('about:blank')
+    },
+  )
 
-  test.describe('subsequent shared owner', () => {
+  test.describe('subsequent shared owner', { tag: '@boundary' }, () => {
     test.use({ sharedApplicationReset: 'reload' })
     test('relaunches after fresh execution without stale worker metadata', async ({ userDataDir }) => {
       const launched = await launchTree(userDataDir)
@@ -338,7 +318,7 @@ if (hiddenInfrastructure) {
 }
 
 // Keep these last so hidden execution leaves a blank shared process for actual worker teardown.
-test.describe('adopted selector real launch', () => {
+test.describe('adopted selector real launch', { tag: '@boundary' }, () => {
   test.use({ sharedApplicationReset: sharedApplicationAdopted() })
   for (const sequence of [1, 2]) {
     test(`honors the selected isolation in launch ${sequence}`, async ({

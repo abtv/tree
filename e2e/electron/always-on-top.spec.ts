@@ -1,123 +1,49 @@
-// @editing-modes: both
+// @editing-modes: independent
+import type { ElectronApplication } from '@playwright/test'
 import {
   applicationMenuItemChecked,
   clickApplicationMenuItem,
   closeApp,
-  describeForEachEditingMode,
   expect,
   launchTree,
   node,
   test,
 } from './fixtures'
 
-describeForEachEditingMode('always-on-top window', ({ mode }) => {
-  // @requirement PRODUCT.md §2.2
-  test('toggles the native window flag and restores it after restart', async ({ userDataDir }) => {
-    const first = await launchTree(userDataDir)
-    const toggle = first.window.getByRole('button', { name: 'Pin window on top' })
+const alwaysOnTop = (app: ElectronApplication): Promise<boolean | undefined> =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop())
 
-    const tooltip = first.window.locator('.status-tooltip-anchor', { has: toggle }).locator('.status-tooltip')
-
-    await expect(tooltip).toBeHidden()
-
-    await toggle.hover()
-
-    await expect(tooltip).toBeVisible()
-    await expect(tooltip).toHaveText('Pin window on top')
-
-    const tooltipBox = await tooltip.boundingBox()
-    const windowSize = await first.window.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
-
-    expect(tooltipBox!.x).toBeGreaterThanOrEqual(0)
-    expect(tooltipBox!.x + tooltipBox!.width).toBeLessThanOrEqual(windowSize.width)
-    expect(tooltipBox!.y + tooltipBox!.height).toBeLessThanOrEqual((await toggle.boundingBox())!.y)
-
-    await first.window.mouse.move(200, 200)
-
-    await expect(tooltip).toBeHidden()
-
-    const toggleBox = await toggle.boundingBox()
-    const statusBox = await first.window.locator('.status-bar').boundingBox()
-
-    expect(toggleBox!.y).toBeGreaterThanOrEqual(statusBox!.y)
-    expect(toggleBox!.y + toggleBox!.height).toBeLessThanOrEqual(statusBox!.y + statusBox!.height)
-
-    if (mode === 'vim') {
-      // The mode indicator sits immediately before the pin at the right.
-      const indicatorBox = await first.window.getByLabel('Vim mode').boundingBox()
-
-      expect(indicatorBox!.x + indicatorBox!.width + 12).toBe(toggleBox!.x)
-    } else {
-      // Standard editing shows no mode indicator.
-      await expect(first.window.getByLabel('Vim mode')).toHaveCount(0)
-    }
-
-    expect(statusBox!.x + statusBox!.width - (toggleBox!.x + toggleBox!.width)).toBeLessThanOrEqual(13)
-
-    await toggle.click()
-
-    await expect(first.window.getByRole('button', { name: 'Unpin window from top' })).toBeVisible()
-    await expect
-      .poll(() => first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop()))
-      .toBe(true)
-
-    await closeApp(first.app)
-    const second = await launchTree(userDataDir)
-
-    await expect(second.window.getByRole('button', { name: 'Unpin window from top' })).toBeVisible()
-    await expect
-      .poll(() => second.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop()))
-      .toBe(true)
-  })
-
-  // @requirement PRODUCT.md §2.2
-  test('keeps the editor focused when the pin is clicked', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    await editor.focus()
-
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    await window.getByRole('button', { name: 'Pin window on top' }).click()
-
-    await expect(window.getByRole('button', { name: 'Unpin window from top' })).toBeVisible()
-    await expect(editor).toBeFocused()
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    await window.getByRole('button', { name: 'Unpin window from top' }).click()
-
-    await expect(window.getByRole('button', { name: 'Pin window on top' })).toBeVisible()
-    await expect(editor).toBeFocused()
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    await closeApp(app)
-  })
-
-  // @requirement PRODUCT.md §9.3
-  test('switches Float on Top from the Window menu and keeps the menu and status bar in step', async ({
-    userDataDir,
-  }) => {
+// src/renderer/sticky-bars.browser.test.tsx owns the pin's place in the status bar, its tooltip and the editor focus a
+// pin click keeps, in both editing modes; App.test.tsx owns the toggle and menu wiring. This case keeps the native window
+// flag, the Window menu item and the saved choice across a restart, through both the menu and the pin.
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §9.3
+test(
+  'switches Float on Top from the Window menu and the pin, keeps the native flag in step and restores it after restart',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
     const first = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(first.window, 1)
     await editor.focus()
-    const alwaysOnTop = (): Promise<boolean | undefined> =>
-      first.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop())
 
     expect(await applicationMenuItemChecked(first.app, 'Window', 'Float on Top')).toBe(false)
+    expect(await alwaysOnTop(first.app)).toBe(false)
 
     await clickApplicationMenuItem(first.app, 'Window', 'Float on Top')
 
     await expect(first.window.getByRole('button', { name: 'Unpin window from top' })).toBeVisible()
-    await expect.poll(alwaysOnTop).toBe(true)
+    await expect.poll(() => alwaysOnTop(first.app)).toBe(true)
     await expect(editor).toBeFocused()
 
     await first.window.getByRole('button', { name: 'Unpin window from top' }).click()
 
     await expect.poll(() => applicationMenuItemChecked(first.app, 'Window', 'Float on Top')).toBe(false)
+    await expect.poll(() => alwaysOnTop(first.app)).toBe(false)
 
     await first.window.getByRole('button', { name: 'Pin window on top' }).click()
 
     await expect.poll(() => applicationMenuItemChecked(first.app, 'Window', 'Float on Top')).toBe(true)
+    await expect.poll(() => alwaysOnTop(first.app)).toBe(true)
 
     await closeApp(first.app)
 
@@ -125,14 +51,13 @@ describeForEachEditingMode('always-on-top window', ({ mode }) => {
 
     await expect(second.window.getByRole('button', { name: 'Unpin window from top' })).toBeVisible()
     expect(await applicationMenuItemChecked(second.app, 'Window', 'Float on Top')).toBe(true)
+    await expect.poll(() => alwaysOnTop(second.app)).toBe(true)
 
     await clickApplicationMenuItem(second.app, 'Window', 'Float on Top')
 
     await expect(second.window.getByRole('button', { name: 'Pin window on top' })).toBeVisible()
-    await expect
-      .poll(() => second.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop()))
-      .toBe(false)
+    await expect.poll(() => alwaysOnTop(second.app)).toBe(false)
 
     await closeApp(second.app)
-  })
-})
+  },
+)

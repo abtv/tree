@@ -1,7 +1,8 @@
 // @editing-modes: independent
 import { expect, launchTree, node, test, typeInto } from './fixtures'
 
-test.describe('spellcheck', () => {
+// The Electron session's spellchecker setting has no browser counterpart.
+test.describe('spellcheck', { tag: '@boundary' }, () => {
   test('is disabled in the session and in the focused editor', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
