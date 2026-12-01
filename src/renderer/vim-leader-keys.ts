@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { advanceVimLeader, cancelVimLeader, hasPendingVimLeader, type VimLeaderCommand } from './vim-command-state'
-import { isNeutralKeydown } from './vim-keyboard-handler'
+import { isNeutralKeydown } from './vim-key-aliases'
 import type { VimTextCommandState } from './vim-session-finish'
 
 function pressId(event: Pick<globalThis.KeyboardEvent, 'code' | 'key'>): string {

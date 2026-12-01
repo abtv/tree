@@ -23,6 +23,20 @@ async function markCarol(vimEnabled = true) {
 }
 
 // @requirement PRODUCT.md §20.16.1
+it('marks the full phrase when a Visual text object ends with a keycap character', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: '(go 1️⃣)', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'a' },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+
+  for (const key of ['0', 'v', 'i', ')', ' ', 't', 'k']) await f.press(input, key)
+
+  expect(ready(f).document.keywords).toEqual(['go 1️⃣'])
+})
+
+// @requirement PRODUCT.md §20.16.1
 // @requirement PRODUCT.md §20.16.2
 it('marks the word under the Normal caret with Leader t k and draws every occurrence bold', async () => {
   const { f, input } = await markCarol()
@@ -151,6 +165,30 @@ it('opens a keyword with Cmd+click on an occurrence in the current-parent headin
   await settleApp()
 
   expect(ready(f).keywordView?.label).toBe('Carol')
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('keeps the heading motion count through a physical Shift keydown', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: ['first', 'middle', 'last'].map((id) => ({ id, text: `Carol ${id}`, children: [] })),
+      keywords: ['Carol'],
+    },
+  })
+  act(() => {
+    f.store.openKeyword('carol')
+    f.store.selectKeywordHeading()
+  })
+  await settleApp()
+  const heading = screen.getByRole('heading', { name: 'Carol' })
+  expect(heading).toHaveFocus()
+
+  await f.press(heading, '2')
+  await f.press(heading, 'Shift', { shiftKey: true })
+  await f.press(heading, 'G', { shiftKey: true })
+
+  expect(ready(f).focus.nodeId).toBe('middle')
 })
 
 // @requirement PRODUCT.md §20.16.4

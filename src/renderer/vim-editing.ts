@@ -1,4 +1,9 @@
-import { characterStart, moveCharacterOffset } from '../domain/text-characters'
+import {
+  characterBoundaries,
+  characterIndexAtOffset,
+  characterStart,
+  moveCharacterOffset,
+} from '../domain/text-characters'
 
 export type VimMode = 'insert' | 'normal' | 'replace' | 'visual' | 'visual-node'
 
@@ -43,13 +48,58 @@ export function imageTextReturnCursor(cursor: number, count: number, text: strin
 
 type CharacterClass = 'space' | 'word' | 'punctuation'
 
-// Mutation triage: only the `'space'` label is compared outside this function; `'word'` and
-// `'punctuation'` only have to differ from it and from each other, so replacing a label with the
-// empty string cannot change a motion or text-object result.
-function characterClass(character: string): CharacterClass {
-  if (/\s/u.test(character)) return 'space'
-  if (/[\p{L}\p{N}_]/u.test(character)) return 'word'
-  return 'punctuation'
+/** Word rules share a grapheme index without changing the UTF-16 offsets used by the editor. */
+function wordScanner(text: string, bigWord: boolean) {
+  const boundaries = characterBoundaries(text)
+  const last = boundaries.length - 1
+  const kindAt = (index: number): CharacterClass => {
+    const character = text.slice(boundaries[index]!, boundaries[index + 1]!)
+    if (/^\s/u.test(character)) return 'space'
+    if (bigWord || /^[\p{L}\p{N}_]/u.test(character)) return 'word'
+    return 'punctuation'
+  }
+  const startOfRun = (index: number, first: number): number => {
+    const kind = kindAt(index)
+    while (index > first && kindAt(index - 1) === kind) index -= 1
+    return index
+  }
+  const afterRun = (index: number, limit: number): number => {
+    const kind = kindAt(index)
+    while (index < limit && kindAt(index) === kind) index += 1
+    return index
+  }
+  return { boundaries, last, kindAt, startOfRun, afterRun }
+}
+
+function wordObjectRange(
+  text: string,
+  position: number,
+  modifier: 'i' | 'a',
+  bigWord: boolean,
+  count: number,
+): VimTextObjectRange | undefined {
+  // Use the full-node character index, but never consume another logical line as whitespace.
+  const { boundaries, kindAt, startOfRun, afterRun } = wordScanner(text, bigWord)
+  const first = characterIndexAtOffset(boundaries, lineStart(text, position))
+  const limit = characterIndexAtOffset(boundaries, lineEnd(text, position))
+  const index = characterIndexAtOffset(boundaries, position)
+  if (index >= limit) return undefined
+
+  let start = startOfRun(index, first)
+  let end = index
+  for (let step = 0; step < count; step += 1) {
+    // Inner objects count whitespace runs; around objects skip them.
+    if (modifier === 'a' && end < limit && kindAt(end) === 'space') end = afterRun(end, limit)
+    if (end >= limit) return undefined
+    end = afterRun(end, limit)
+  }
+
+  // Starting in whitespace already includes the leading separator. Otherwise prefer trailing space.
+  if (modifier === 'a' && kindAt(index) !== 'space') {
+    if (end < limit && kindAt(end) === 'space') end = afterRun(end, limit)
+    else if (start > first && kindAt(start - 1) === 'space') start = startOfRun(start - 1, first)
+  }
+  return { start: boundaries[start]!, end: boundaries[end]! }
 }
 
 export interface VimTextObjectRange {
@@ -68,39 +118,7 @@ export function textObjectRange(
 ): VimTextObjectRange | undefined {
   if (text.length === 0 || count < 1) return undefined
   const position = Math.max(0, Math.min(cursor, text.length - 1))
-  if ((object === 'w' || object === 'W') && text.includes('\n')) {
-    // Word objects stay on the caret's logical line, so `aw` never takes a line break as its space.
-    const start = lineStart(text, position)
-    const range = textObjectRange(text.slice(start, lineEnd(text, start)), position - start, modifier, object, count)
-    return range === undefined ? undefined : { start: start + range.start, end: start + range.end }
-  }
-  if (object === 'w' || object === 'W') {
-    const classify = (character: string): string =>
-      object === 'W' ? (/\s/u.test(character) ? 'space' : 'WORD') : characterClass(character)
-    const initialKind = classify(text[position]!)
-    let start = position
-    while (start > 0 && classify(text[start - 1]!) === initialKind) start -= 1
-
-    let end = position
-    for (let index = 0; index < count; index += 1) {
-      // Inner objects count whitespace runs; around objects count only non-whitespace runs.
-      if (modifier === 'a') while (end < text.length && /\s/u.test(text[end]!)) end += 1
-      if (end === text.length) return undefined
-
-      const kind = classify(text[end]!)
-      while (end < text.length && classify(text[end]!) === kind) end += 1
-    }
-
-    // Starting in whitespace already includes the leading separator. Otherwise prefer trailing space.
-    if (modifier === 'a' && initialKind !== 'space') {
-      if (end < text.length && /\s/u.test(text[end]!)) {
-        while (end < text.length && /\s/u.test(text[end]!)) end += 1
-      } else {
-        while (start > 0 && /\s/u.test(text[start - 1]!)) start -= 1
-      }
-    }
-    return { start, end }
-  }
+  if (object === 'w' || object === 'W') return wordObjectRange(text, position, modifier, object === 'W', count)
   if (object === '"' || object === "'" || object === '`')
     return quoteObjectRange(text, position, modifier, object, count)
   // Mutation triage: a stray close pops an injected or empty stack element, whose numeric
@@ -194,114 +212,65 @@ function quoteObjectRange(
   return { start: start + open + (inner ? 1 : 0), end: start + close + (inner ? 0 : 1) }
 }
 
-// Mutation triage: entering the run on whitespace consumes the same run before the whitespace
-// skip, and an inclusive or forced-true bound reads the empty string at the node edge.
 /** Whether `position` is the only position of an empty logical line, which Vim treats as a word. */
 function isEmptyLine(text: string, position: number): boolean {
   return text[position] === '\n' && (position === 0 || text[position - 1] === '\n')
 }
 
-export function moveWordForward(text: string, cursor: number): number {
-  let next = Math.max(0, Math.min(cursor, text.length))
-  if (next < text.length && characterClass(text[next] ?? '') !== 'space') {
-    const kind = characterClass(text[next] ?? '')
-    while (next < text.length && characterClass(text[next] ?? '') === kind) next += 1
-  }
-  while (next < text.length && characterClass(text[next] ?? '') === 'space') {
-    if (next > cursor && isEmptyLine(text, next)) return next
-    next += 1
-  }
-  return next
+type WordMotion = 'w' | 'W' | 'b' | 'B' | 'e' | 'E' | 'ge'
+
+export function isWordMotion(key: string): key is WordMotion {
+  return key === 'ge' || (key.length === 1 && 'wWbBeE'.includes(key))
 }
 
-export function moveWordBackward(text: string, cursor: number): number {
-  let next = Math.max(cursor - 1, 0)
-  while (next > 0 && characterClass(text[next] ?? '') === 'space') {
-    if (isEmptyLine(text, next)) return next
-    next -= 1
-  }
-  const kind = characterClass(text[next] ?? '')
-  while (next > 0 && characterClass(text[next - 1] ?? '') === kind) next -= 1
-  return next
-}
-
-// Mutation triage: an over-extended clamp is corrected by the terminal guard below; entering the
-// space skip from a non-space reaches the same run end; and inclusive bounds read the empty string
-// at the node edge.
-export function moveWordEnd(text: string, cursor: number): number {
+/** Resolve all steps in character indexes, then convert the result back to an editor offset. */
+export function wordMotionTarget(
+  text: string,
+  cursor: number,
+  motion: WordMotion,
+  count = 1,
+  changeToEnd = false,
+): number {
   if (text.length === 0) return 0
-  let next = Math.max(0, Math.min(cursor, text.length - 1))
-  if (characterClass(text[next] ?? '') !== 'space') next += 1
-  while (next < text.length && characterClass(text[next] ?? '') === 'space') next += 1
-  if (next >= text.length) return text.length - 1
-  const kind = characterClass(text[next] ?? '')
-  while (next + 1 < text.length && characterClass(text[next + 1] ?? '') === kind) next += 1
-  return next
-}
-
-// Mutation triage: as in `moveWordForward`, forcing the whitespace skip true reads only the node
-// edge, where the empty string is not whitespace.
-export function moveWORDForward(text: string, cursor: number): number {
-  let next = Math.max(0, Math.min(cursor, text.length))
-  while (next < text.length && !/\s/u.test(text[next] ?? '')) next += 1
-  while (next < text.length && /\s/u.test(text[next] ?? '')) {
-    if (next > cursor && isEmptyLine(text, next)) return next
-    next += 1
+  const { boundaries, last, kindAt, startOfRun, afterRun } = wordScanner(text, 'WBE'.includes(motion))
+  const wordStart = motion === 'w' || motion === 'W'
+  const backward = motion === 'b' || motion === 'B'
+  const emptyLine = (index: number): boolean => isEmptyLine(text, boundaries[index]!)
+  let target = characterIndexAtOffset(boundaries, cursor)
+  for (let step = 0; step < count; step += 1) {
+    const before = target
+    if (wordStart && !(changeToEnd && step === count - 1)) {
+      if (target < last && kindAt(target) !== 'space') target = afterRun(target, last)
+      while (target < last && kindAt(target) === 'space') {
+        if (target > before && emptyLine(target)) break
+        target += 1
+      }
+    } else if (backward) {
+      target = Math.max(target - 1, 0)
+      while (target > 0 && kindAt(target) === 'space' && !emptyLine(target)) target -= 1
+      if (!emptyLine(target)) target = startOfRun(target, 0)
+    } else if (motion === 'ge') {
+      if (target === 0) break
+      const current = Math.min(target, last - 1)
+      target -= 1
+      if (kindAt(current) !== 'space' && kindAt(target) === kindAt(current)) target = startOfRun(target, 0) - 1
+      while (target > 0 && kindAt(target) === 'space' && !emptyLine(target)) target -= 1
+      target = Math.max(0, target)
+    } else {
+      target = Math.min(target, last - 1)
+      if (!wordStart) {
+        if (kindAt(target) !== 'space') target += 1
+        while (target < last && kindAt(target) === 'space') target += 1
+      }
+      if (wordStart && motion === 'W' && kindAt(target) === 'space') {
+        target += 1
+        if (target < last && kindAt(target) !== 'space') target = afterRun(target, last)
+      } else if (target < last) target = afterRun(target, last)
+      target -= 1
+    }
+    if (target === before) break
   }
-  return next
-}
-
-export function moveWORDBackward(text: string, cursor: number): number {
-  let next = Math.max(cursor - 1, 0)
-  while (next > 0 && /\s/u.test(text[next] ?? '')) {
-    if (isEmptyLine(text, next)) return next
-    next -= 1
-  }
-  while (next > 0 && !/\s/u.test(text[next - 1] ?? '')) next -= 1
-  return next
-}
-
-// Mutation triage: an over-extended clamp falls through to the terminal guard; forcing the
-// non-whitespace test true lets the following run scan reach the same WORD end; and inclusive
-// bounds read the empty string at the node edge.
-export function moveWORDEnd(text: string, cursor: number): number {
-  if (text.length === 0) return 0
-  let next = Math.max(0, Math.min(cursor, text.length - 1))
-  if (!/\s/u.test(text[next] ?? '')) next += 1
-  while (next < text.length && /\s/u.test(text[next] ?? '')) next += 1
-  if (next >= text.length) return text.length - 1
-  while (next + 1 < text.length && !/\s/u.test(text[next + 1] ?? '')) next += 1
-  return next
-}
-
-// Mutation triage: the empty-text and non-positive-cursor guards both return `0` on their own, and
-// the inclusive scan bounds stop at the same non-matching or out-of-range character.
-export function moveWordEndBackward(text: string, cursor: number): number {
-  if (text.length === 0 || cursor <= 0) return 0
-  let next = Math.min(cursor - 1, text.length - 1)
-  const currentKind = characterClass(text[Math.min(cursor, text.length - 1)] ?? '')
-  if (currentKind !== 'space' && characterClass(text[next] ?? '') === currentKind) {
-    while (next >= 0 && characterClass(text[next] ?? '') === currentKind) next -= 1
-  }
-  while (next > 0 && /\s/u.test(text[next] ?? '') && !isEmptyLine(text, next)) next -= 1
-  return Math.max(0, next)
-}
-
-// Mutation triage: the empty-text guard returns `0`, and the unguarded path also returns `0`.
-export function currentWordEnd(text: string, cursor: number): number {
-  if (text.length === 0) return 0
-  let next = Math.max(0, Math.min(cursor, text.length - 1))
-  const kind = characterClass(text[next] ?? '')
-  while (next + 1 < text.length && characterClass(text[next + 1] ?? '') === kind) next += 1
-  return next
-}
-
-/** The last character of the WORD under the cursor, which `cW` changes through like `cE`. */
-export function currentWORDEnd(text: string, cursor: number): number {
-  if (text.length === 0) return 0
-  let next = Math.max(0, Math.min(cursor, text.length - 1))
-  while (next + 1 < text.length && !/\s/u.test(text[next + 1] ?? '')) next += 1
-  return next
+  return boundaries[target]!
 }
 
 export function findCharacter(

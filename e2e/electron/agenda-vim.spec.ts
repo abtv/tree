@@ -154,12 +154,14 @@ test(
     expect(secondLine).toBeGreaterThan(0)
 
     await window.keyboard.press('v')
+    await window.keyboard.press('g')
     await window.keyboard.press('j')
 
     await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
     await expect.poll(selectedText).toBe(text.slice(0, secondLine + 1))
     await expect(wrappedRow).toHaveAttribute('aria-selected', 'true')
 
+    await window.keyboard.press('g')
     await window.keyboard.press('k')
 
     await expect.poll(selectedText).toBe(text.slice(0, 1))

@@ -208,6 +208,84 @@ async function textFixture(node: TreeNode, mode: VimKeyboardState['mode'] = 'nor
 }
 
 // @requirement PRODUCT.md §20.2.20
+it('extends character Visual mode back to the previous word end with ge', async () => {
+  const f = await textFixture({ id: 'node', text: 'one two', children: [] })
+  f.input.setSelectionRange(4, 4)
+
+  f.press('v', 'g', 'e')
+
+  expect(f.vim.mode).toBe('visual')
+  expect([f.input.selectionStart, f.input.selectionEnd]).toEqual([2, 5])
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 2])
+
+  f.press('g', 'v')
+
+  expect(f.vim.mode).toBe('visual')
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([4, 2])
+})
+
+// @requirement PRODUCT.md §20.2.20
+it.each([
+  ['u', 'aBC', 'abc'],
+  ['U', 'aBC', 'ABC'],
+  ['~', 'aBC', 'Abc'],
+])('keeps the Visual case alias g%s', async (key, text, expected) => {
+  const f = await textFixture({ id: 'node', text, children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', 'i', 'w', 'g', key)
+
+  expect(f.node().text).toBe(expected)
+  expect(f.vim.mode).toBe('normal')
+})
+
+// @requirement PRODUCT.md §20.2.17
+it('keeps a compound character whole at the end of a Visual text object', async () => {
+  const f = await textFixture({ id: 'node', text: '(a👩‍💻) x', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', 'i', ')')
+
+  expect([f.input.selectionStart, f.input.selectionEnd]).toEqual([1, 7])
+  expect([f.commandState.visualAnchor, f.commandState.visualFocus]).toEqual([1, 2])
+})
+
+// @requirement PRODUCT.md §20.2.17
+it('keeps the existing Visual range when the inner block is empty', async () => {
+  const f = await textFixture({ id: 'node', text: '() x', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('v', 'i', ')', 'd')
+
+  expect(f.node().text).toBe(') x')
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: '(' })
+})
+
+// @requirement PRODUCT.md §20.2.16
+it('treats a zero after an operator as a motion despite the command count', async () => {
+  const f = await textFixture({ id: 'node', text: 'abc def', children: [] })
+  f.input.setSelectionRange(4, 4)
+
+  f.press('2', 'd', '0')
+
+  expect(f.node().text).toBe('def')
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: 'abc ' })
+  expect(f.commandState.pending).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.11
+it.each(['b', 'B'])('does not enter Insert when c%s cannot move back', async (motion) => {
+  const f = await textFixture({ id: 'node', text: 'abc def', children: [] })
+  f.input.setSelectionRange(0, 0)
+
+  f.press('c', motion)
+
+  expect(f.vim.mode).toBe('normal')
+  expect(f.node().text).toBe('abc def')
+  expect(f.commandState.pending).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.20
 it('keeps the Visual anchor and desired column across short lines, counts and reversed endpoints', async () => {
   const f = await textFixture({ id: 'node', text: 'abcdefghijklmnopqr', children: [] })
   vi.spyOn(f.input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 60))
@@ -226,7 +304,7 @@ it('keeps the Visual anchor and desired column across short lines, counts and re
     expect(f.commandState.visualAnchor).toBe(5)
     expect(f.commandState.visualFocus).toBe(9)
 
-    f.press('j')
+    f.press('g', 'j')
 
     expect(f.commandState.visualFocus).toBe(15)
     expect(f.input.value.slice(f.input.selectionStart, f.input.selectionEnd)).toBe('fghijklmnop')
@@ -241,6 +319,20 @@ it('keeps the Visual anchor and desired column across short lines, counts and re
     expect(f.commandState.visualAnchor).toBe(5)
     expect(dispose).toHaveBeenCalledTimes(4)
     expect(f.node().text).toBe('abcdefghijklmnopqr')
+
+    f.press('2', 'g', 'j')
+
+    expect(f.commandState.visualAnchor).toBe(5)
+    expect(f.commandState.visualFocus).toBe(15)
+
+    f.press('g', 'k')
+
+    expect(f.commandState.visualAnchor).toBe(5)
+    expect(f.commandState.visualFocus).toBe(9)
+
+    f.press('g', '0')
+
+    expect(f.commandState.verticalGoal).toBeUndefined()
   } finally {
     geometry.mockRestore()
   }

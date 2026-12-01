@@ -61,6 +61,36 @@ it('repeats an insertion before a link rather than inside its identical first ch
   expect(link()?.getAttribute('href')).toBe(url)
 })
 
+// @requirement PRODUCT.md §4.3
+// @requirement PRODUCT.md §20.2.20
+it('projects word and text-object ranges into a native rich-text selection', async () => {
+  const text = 'go [éx 👩‍💻] one two'
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text, children: [] }], keywords: ['go'] },
+    location: { currentParentId: null, selectedNodeId: 'a' },
+  })
+  const editor = () => editorLabelled(container, 'Node 1')
+  await vi.waitFor(editor)
+  expect(editor()).not.toBeInstanceOf(HTMLTextAreaElement)
+  editor().focus()
+  setCaret(editor(), text.indexOf('é'))
+
+  await userEvent.keyboard('dw')
+  await expect.poll(() => nodeText(editor())).toBe('go [👩‍💻] one two')
+  await userEvent.keyboard('u')
+  await expect.poll(() => nodeText(editor())).toBe(text)
+
+  setCaret(editor(), text.indexOf('['))
+  await userEvent.keyboard('vi]')
+  await expect.poll(() => document.getSelection()?.toString()).toBe('éx 👩‍💻')
+  await userEvent.keyboard('{Escape}')
+
+  setCaret(editor(), text.indexOf('two'))
+  await userEvent.keyboard('vge')
+  await expect.poll(() => document.getSelection()?.toString()).toBe('e t')
+})
+
 // @requirement PRODUCT.md §20.2.6
 it.each([false, true])('continues Replace after double-click word selection (plain, pending %s)', async (pending) => {
   const { container, node } = await renderApp({

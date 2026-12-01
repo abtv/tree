@@ -16,8 +16,8 @@ import {
   setSelectionRange,
 } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
-import { handleVimKey, handleVimNumberKey, isNeutralKeydown } from './vim-keyboard-handler'
-import { aliasVimKeyEvent } from './vim-key-aliases'
+import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
+import { aliasVimKeyEvent, isNeutralKeydown } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { agendaAllows } from './agenda-key-policy'

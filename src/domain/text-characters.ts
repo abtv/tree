@@ -15,7 +15,12 @@ export function characterBoundaries(text: string): readonly number[] {
 export function characterStart(text: string, offset: number): number {
   const boundaries = characterBoundaries(text)
   const clamped = Math.max(0, Math.min(offset, Math.max(0, text.length - 1)))
-  return boundaries[firstBoundaryAfter(boundaries, clamped) - 1] ?? 0
+  return boundaries[characterIndexAtOffset(boundaries, clamped)] ?? 0
+}
+
+/** Index of the visible character containing the offset, or the terminal boundary. */
+export function characterIndexAtOffset(boundaries: readonly number[], offset: number): number {
+  return Math.max(0, firstBoundaryAfter(boundaries, offset) - 1)
 }
 
 export function moveCharacterOffset(text: string, offset: number, direction: -1 | 1, count = 1): number {

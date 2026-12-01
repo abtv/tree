@@ -1,6 +1,6 @@
 import type { VimTextCommandState } from './vim-session-finish'
 import { beginVimCharacter, clearPending, takeVimCharacter } from './vim-command-state'
-import { moveWordBackward, moveWordEnd } from './vim-editing'
+import { wordMotionTarget } from './vim-editing'
 import { copyRange, clampCaret, selectionRange, type RowCaret, type RowCaretMode } from './agenda-row-caret'
 import { isTextMotion, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
@@ -179,7 +179,8 @@ function handleThinKey(
   if (event.altKey && !shortcuts.isWordMotion(event)) return false
   const left = key === 'ArrowLeft'
   if (shortcuts.isWordMotion(event)) {
-    extend(left ? moveWordBackward(text, caret.focus) : Math.min(length, moveWordEnd(text, caret.focus) + 1))
+    const word = wordMotionTarget(text, caret.focus, left ? 'b' : 'e')
+    extend(left ? word : moveCharacterOffset(text, word, 1))
     return true
   }
   if (!event.shiftKey && start !== end) {

@@ -2,6 +2,26 @@ import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 
 /**
+ * A standalone Shift, lock key, or input-method intermediate event is not a Vim command key.
+ * Keep a pending command intact until the actual key arrives, even before compositionstart.
+ */
+export function isNeutralKeydown(key: string): boolean {
+  return (
+    key === 'Shift' ||
+    key === 'CapsLock' ||
+    key === 'NumLock' ||
+    key === 'ScrollLock' ||
+    key === 'Fn' ||
+    key === 'FnLock' ||
+    key === 'AltGraph' ||
+    key === 'Dead' ||
+    key === 'Compose' ||
+    key === 'Process' ||
+    key === 'Unidentified'
+  )
+}
+
+/**
  * The Vim command a special key stands for in Normal and character Visual mode (`:help <Left>`,
  * `<S-Right>`, `<Home>`, `<End>`, `<BS>`, `<Del>`), so these keys reuse the command they name.
  */

@@ -10,6 +10,7 @@ import {
   readPersisted,
   setMainWindowBounds,
   setCursor,
+  pressShifted,
 } from './fixtures'
 
 const roots = [
@@ -187,7 +188,8 @@ test.describe('Vim editing only: keyword heading history', () => {
     // A count selects the counted row from the heading, as it does from a row.
     for (const key of ['g', 'g']) await window.keyboard.press(key)
     await expect(heading).toBeFocused()
-    for (const key of ['2', 'G']) await window.keyboard.press(key)
+    await window.keyboard.press('2')
+    await pressShifted(window, 'G')
     await expect(row('middle')).toBeFocused()
     for (const key of ['g', 'g']) await window.keyboard.press(key)
     await expect(heading).toBeFocused()

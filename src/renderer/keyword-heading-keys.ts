@@ -1,7 +1,9 @@
 import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
+import { locateNode } from '../domain/document'
 import { getCaret } from './editor-dom'
-import { appendVimCount, clearPending } from './vim-command-state'
+import { appendVimCount, clearPending, visualTextRange } from './vim-command-state'
+import { isNeutralKeydown } from './vim-key-aliases'
 import { firstNonWhitespace } from './vim-editing'
 import { parseCount } from './vim-text-commands'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -30,7 +32,7 @@ export function handleKeywordHeadingKey(
   event: KeyboardEvent<HTMLElement>,
   { store, shortcuts, normal, vim, persistenceLocked, openFind, navigateFind }: HeadingDependencies,
 ): void {
-  if (event.nativeEvent.isComposing || event.altKey) return
+  if (event.nativeEvent.isComposing || event.altKey || (normal && isNeutralKeydown(event.key))) return
   const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey
   const handled = (): void => {
     event.preventDefault()
@@ -118,11 +120,14 @@ export function toggleKeywordAtCaret(store: EditorStore, vim: VimTextCommandStat
     store.toggleKeywordPhrase(current.keywordView.label)
     return
   }
-  const { visualNodeId, visualAnchor, visualFocus } = vim.commandState
-  if (vim.mode === 'visual' && visualNodeId !== undefined && visualAnchor !== undefined && visualFocus !== undefined) {
+  const { visualNodeId } = vim.commandState
+  if (vim.mode === 'visual' && visualNodeId !== undefined) {
+    const node = locateNode(current.document, visualNodeId)?.node
+    const range = node === undefined ? undefined : visualTextRange(vim.commandState, node.text)
+    if (range === undefined) return
     const input = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     prepareVimCommand(vim, 'text-edit', input)
-    store.toggleKeyword(visualNodeId, Math.min(visualAnchor, visualFocus), Math.max(visualAnchor, visualFocus) + 1)
+    store.toggleKeyword(visualNodeId, range.start, range.end)
     return
   }
   // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.

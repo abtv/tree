@@ -1,26 +1,24 @@
 import { changeVimNumber } from '../domain/vim-number'
 import {
-  currentWORDEnd,
-  currentWordEnd,
   findCharacter,
+  isWordMotion,
   lineEnd,
   lineFirstNonBlank,
   lineLastCharacter,
   lineStart,
   normalLineCursor,
-  moveWORDBackward,
-  moveWORDEnd,
-  moveWORDForward,
-  moveWordBackward,
-  moveWordEnd,
-  moveWordEndBackward,
-  moveWordForward,
   textObjectRange,
+  vimPastePosition,
+  wordMotionTarget,
 } from './vim-editing'
 import type { LinkedTextEdit, LinkRange } from '../domain/document'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
-import { vimPastePosition } from './vim-editing'
-import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
+import {
+  characterBoundaries,
+  characterIndexAtOffset,
+  characterStart,
+  moveCharacterOffset,
+} from '../domain/text-characters'
 
 // Mutation triage: `Number('')` is `0`, which the surrounding `Math.max(1, ...)` raises to `1`, so
 // both the empty-string test and its forced-false branch are equivalent to the literal `1`.
@@ -116,42 +114,28 @@ export function textMotion(
     const last = lineEnd(text, cursor)
     end = Math.min(last, moveCharacterOffset(text, cursor, 1, count))
     target = Math.max(cursor, Math.min(end, lineLastCharacter(text, cursor)))
-  } else if (
-    motion === 'w' ||
-    motion === 'W' ||
-    motion === 'b' ||
-    motion === 'B' ||
-    motion === 'e' ||
-    motion === 'E' ||
-    motion === 'ge'
-  ) {
+  } else if (isWordMotion(motion)) {
     // `cw` and `cW` on a nonblank change through the word end, like `ce` and `cE` (Vim's special case).
     const changeToEnd = changeWord && (motion === 'w' || motion === 'W') && /\S/u.test(text[cursor] ?? '')
-    for (let index = 0; index < count; index += 1) {
-      const before = target
-      if (motion === 'b') target = moveWordBackward(text, target)
-      else if (motion === 'B') target = moveWORDBackward(text, target)
-      else if (motion === 'e') target = moveWordEnd(text, target)
-      else if (motion === 'E') target = moveWORDEnd(text, target)
-      else if (motion === 'ge') target = moveWordEndBackward(text, target)
-      else if (changeToEnd && index === count - 1)
-        target = motion === 'w' ? currentWordEnd(text, target) : currentWORDEnd(text, target)
-      else if (motion === 'W') target = moveWORDForward(text, target)
-      else target = moveWordForward(text, target)
-      if (target === before) break
-    }
-    // `ge` cannot move from the first character, so its operator fails there as in Vim.
-    if (motion === 'ge' && target === cursor) return undefined
+    target = wordMotionTarget(text, cursor, motion, count, changeToEnd)
+    // A backward word motion that cannot move must not start a change at the same position.
+    if (target === cursor && (motion === 'ge' || (operator && (motion === 'b' || motion === 'B')))) return undefined
     start = Math.min(cursor, target)
     end = Math.max(cursor, target)
     // `e`, `E`, and `ge` are inclusive: the range also covers the character at its far end.
-    if (motion === 'e' || motion === 'E' || changeToEnd) end = Math.min(length, end + 1)
-    else if (motion === 'ge') end = moveCharacterOffset(text, end, 1)
+    if (motion === 'e' || motion === 'E' || motion === 'ge' || changeToEnd) end = moveCharacterOffset(text, end, 1)
     else if (operator && (motion === 'w' || motion === 'W')) {
       // Vim: an operator `w` whose last word ends a line stops at that word's end, not on the next line.
-      let wordEnd = target
-      while (wordEnd > cursor && /\s/u.test(text[wordEnd - 1] ?? '')) wordEnd -= 1
-      if (text.slice(wordEnd, target).includes('\n')) end = wordEnd > cursor ? wordEnd : lineEnd(text, cursor)
+      const boundaries = characterBoundaries(text)
+      let boundary = characterIndexAtOffset(boundaries, target)
+      while (boundary > 0 && boundaries[boundary]! > cursor && /\s/u.test(text[boundaries[boundary - 1]!] ?? '')) {
+        boundary -= 1
+      }
+      const wordEnd = boundaries[boundary]!
+      if (text.slice(wordEnd, target).includes('\n')) {
+        const lineBoundary = boundaries[characterIndexAtOffset(boundaries, lineEnd(text, cursor))]!
+        end = wordEnd > cursor ? wordEnd : lineBoundary
+      }
     }
     // Mutation triage: a motion is at most two characters, so removing the `^` anchor cannot make a
     // non-find motion match `[fFtT].`.
@@ -163,9 +147,10 @@ export function textMotion(
     // Vim without `;` in 'cpoptions': an uncounted `;` or `,` repeating `t` or `T` skips the adjacent
     // match, so the repeat moves on instead of staying in front of the same character.
     const skipsAdjacent = repeat && count === 1 && (kind === 't' || kind === 'T')
-    // The skip never steps back onto the previous line.
+    // Compute the skip from the original line, not from a position on an adjacent line.
     if (skipsAdjacent && !forward && cursor <= first) return undefined
     const origin = skipsAdjacent ? moveCharacterOffset(text, cursor, forward ? 1 : -1) : cursor
+    if (skipsAdjacent && forward && origin >= lineEnd(text, cursor)) return undefined
     const found = findCharacter(
       text,
       origin,
@@ -297,10 +282,10 @@ export function calculateTextChange(
     nextCursor = start + Math.max(0, inserted.length - 1)
   } else if (change.kind === 'replace') {
     // `r` replaces whole characters, and only when the count fits before the line's end, as in Vim.
-    const last = lineEnd(text, cursor)
-    const following = characterBoundaries(text).filter((boundary) => boundary > cursor && boundary <= last)
-    if (cursor >= last || change.count <= 0 || following.length < change.count) return undefined
-    end = following[change.count - 1]!
+    if (change.count <= 0) return undefined
+    const lastReplaced = moveCharacterOffset(text, cursor, 1, change.count - 1)
+    end = moveCharacterOffset(text, lastReplaced, 1)
+    if (end === lastReplaced || end > lineEnd(text, cursor)) return undefined
     inserted = change.character.repeat(change.count)
     nextCursor = start + inserted.length - change.character.length
   } else if (change.kind === 'substitute') {

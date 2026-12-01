@@ -53,6 +53,7 @@ import { horizontalNavigation } from './vim-horizontal-navigation'
 import { normalLineCursor } from './vim-editing'
 import { agendaAllows } from './agenda-key-policy'
 import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
+import { isNeutralKeydown } from './vim-key-aliases'
 import type { ShortcutProfile } from './shortcut-profile'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 
@@ -79,35 +80,6 @@ const NODE_VISUAL_ALIASES: Readonly<Record<string, NodeVisualCommand>> = {
 
 /** The case operators after the `g` prefix: `gu`, `gU`, and `g~` (`docs/PRODUCT.md` §20.2.11). */
 const CASE_OPERATOR_MODES = { u: 'lower', U: 'upper', '~': 'toggle' } as const
-
-/**
- * Keydowns that never form a command key by themselves: modifier and lock keys, dead or compose
- * keys, and the `Process`/`Unidentified` keydowns a native input method can emit while it consumes
- * the key. A physical keyboard fires the modifier's keydown before the key it modifies, so `zO`,
- * `rA`, `d$`, `di)`, and `3G` arrive as a bare `Shift` keydown followed by the shifted key;
- * toggling Caps Lock mid-command and pressing a dead key before its composed character have the
- * same shape. Chromium reports an IME-consumed keydown as `Process` (keyCode 229) or
- * `Unidentified`, and it can arrive before `compositionstart` sets the composing state. Treating
- * any of them as the command key consumed the pending prefix, operator, or awaited-character
- * state, so the next key ran as an unrelated command. The Ctrl, Meta, and Alt keydowns never reach
- * here because their own events carry the matching modifier flag and the caller excludes it.
- */
-export function isNeutralKeydown(key: string): boolean {
-  return (
-    key === 'Shift' ||
-    key === 'CapsLock' ||
-    key === 'NumLock' ||
-    key === 'ScrollLock' ||
-    key === 'Fn' ||
-    key === 'FnLock' ||
-    key === 'AltGraph' ||
-    key === 'Dead' ||
-    key === 'Compose' ||
-    key === 'Process' ||
-    key === 'Unidentified'
-  )
-}
-
 function syncImageCaretAtCursor(
   vim: VimKeyboardState,
   node: TreeNode,
@@ -158,10 +130,21 @@ export function handleVimKey(
     event.preventDefault()
     return true
   }
-  const countDigit = /^[1-9]$/u.test(event.key) || (event.key === '0' && (commandState.pending?.count ?? '') !== '')
+  const assembly = commandState.pending
+  const countDigit = /^[1-9]$/u.test(event.key) || (event.key === '0' && (assembly?.count ?? '') !== '')
   if (!countDigit && event.key !== 'n' && event.key !== 'N') store.search.interruptNavigation()
   const normalArrow = vim.mode === 'normal' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')
-  if (!['j', 'k', 'J', 'K'].includes(event.key) && !normalArrow && !countDigit) commandState.verticalGoal = undefined
+  // Keep the desired column while assembling gj/gk. Only an actual j/k continues a pending g.
+  const startsG =
+    event.key === 'g' &&
+    assembly?.prefix === undefined &&
+    assembly?.operator === undefined &&
+    assembly?.awaiting === undefined
+  const keepsVerticalGoal =
+    assembly?.prefix === 'g'
+      ? assembly.operator === undefined && (event.key === 'j' || event.key === 'k')
+      : startsG || ['j', 'k', 'J', 'K'].includes(event.key) || normalArrow || countDigit
+  if (!keepsVerticalGoal) commandState.verticalGoal = undefined
   if (vim.mode === 'visual-node') {
     const handled = (): true => {
       event.preventDefault()
@@ -415,8 +398,11 @@ export function handleVimKey(
       // As in Vim, `{count}gg` goes to the counted row like `{count}G`.
       if (pending.count === '') vim.moveBoundary('parent', cursor)
       else vim.moveBoundary('last', cursor, count)
-    } else if (!visual && pending.operator === undefined && (event.key === 'j' || event.key === 'k')) {
-      // `j` and `k` already move by displayed line, so `gj` and `gk` are the same motions.
+    } else if (
+      pending.operator === undefined &&
+      (event.key === 'j' || event.key === 'k' || (visual && ['u', 'U', '~'].includes(event.key)))
+    ) {
+      // Reuse the display-line motions and the direct Visual case commands.
       commandState.pending = { count: pending.count, motionCount: '' }
       return handleVimKey(event, store, node, vim, shortcuts)
     } else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'd') {
@@ -441,8 +427,8 @@ export function handleVimKey(
         applyOperatorMotion(pending.operator, motion, totalCount)
       } else if (visual) {
         const range = textMotion(node.text, motionCursor, motion, count)
-        if (range !== undefined) {
-          setVisualRange(commandState, node.id, range.start, Math.max(range.start, range.end - 1), true)
+        if (range !== undefined && range.end > range.start) {
+          setVisualRange(commandState, node.id, range.start, characterStart(node.text, range.end - 1), true)
           setSelectionRange(input, range.start, range.end)
         }
       }
@@ -925,7 +911,7 @@ export function handleVimKey(
         position = result.cursor
       }
     }
-  } else if (!visual && event.key === 'g') {
+  } else if (event.key === 'g') {
     commandState.pending = { count: pending.count, motionCount: '', prefix: 'g' }
   } else if (!visual && event.key === 'z') {
     // A count before a fold command is discarded: Vim's fold keys take no count, and keeping the

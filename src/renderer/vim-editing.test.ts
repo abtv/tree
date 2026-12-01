@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  currentWordEnd,
   findCharacter,
+  wordMotionTarget,
   firstNonWhitespace,
   imageTextReturnCursor,
   lineLastCharacter,
-  moveWORDBackward,
-  moveWORDEnd,
-  moveWORDForward,
-  moveWordBackward,
-  moveWordEnd,
-  moveWordEndBackward,
-  moveWordForward,
   normalLineCursor,
   isImageCaretCursor,
   moveCharacterCursor,
@@ -110,10 +103,10 @@ describe('Vim image character positions (PRODUCT §4.3 and §20.2.9)', () => {
 
 describe('Vim text motions', () => {
   it('moves between word starts', () => {
-    expect(moveWordForward('one  two', 0)).toBe(5)
-    expect(moveWordForward('one  two', 5)).toBe(8)
-    expect(moveWordBackward('one  two', 8)).toBe(5)
-    expect(moveWordBackward('one  two', 5)).toBe(0)
+    expect(wordMotionTarget('one  two', 0, 'w')).toBe(5)
+    expect(wordMotionTarget('one  two', 5, 'w')).toBe(8)
+    expect(wordMotionTarget('one  two', 8, 'b')).toBe(5)
+    expect(wordMotionTarget('one  two', 5, 'b')).toBe(0)
   })
 
   it('finds the first non-whitespace character', () => {
@@ -122,14 +115,14 @@ describe('Vim text motions', () => {
   })
 
   it('treats punctuation runs as words and handles accented letters', () => {
-    expect(moveWordForward('foo.bar baz', 0)).toBe(3)
-    expect(moveWordForward('foo.bar baz', 3)).toBe(4)
-    expect(moveWordBackward('foo.bar baz', 4)).toBe(3)
-    expect(moveWordForward('café! next', 0)).toBe(4)
-    expect(moveWordEnd('foo.bar', 0)).toBe(2)
-    expect(moveWordEnd('foo.bar', 2)).toBe(3)
-    expect(moveWordEnd('foo.bar', 3)).toBe(6)
-    expect(currentWordEnd('foo.bar', 3)).toBe(3)
+    expect(wordMotionTarget('foo.bar baz', 0, 'w')).toBe(3)
+    expect(wordMotionTarget('foo.bar baz', 3, 'w')).toBe(4)
+    expect(wordMotionTarget('foo.bar baz', 4, 'b')).toBe(3)
+    expect(wordMotionTarget('café! next', 0, 'w')).toBe(4)
+    expect(wordMotionTarget('foo.bar', 0, 'e')).toBe(2)
+    expect(wordMotionTarget('foo.bar', 2, 'e')).toBe(3)
+    expect(wordMotionTarget('foo.bar', 3, 'e')).toBe(6)
+    expect(wordMotionTarget('foo.bar', 3, 'w', 1, true)).toBe(3)
   })
 
   it('finds counted characters in both directions without wrapping', () => {
@@ -153,11 +146,11 @@ describe('Vim text motions', () => {
   })
 
   it('moves by whitespace-delimited WORDs and backward word ends', () => {
-    expect(moveWORDForward('foo.bar  baz', 0)).toBe(9)
-    expect(moveWORDBackward('foo.bar  baz', 12)).toBe(9)
-    expect(moveWORDEnd('foo.bar  baz', 0)).toBe(6)
-    expect(moveWordEndBackward('one two.three', 13)).toBe(7)
-    expect(moveWordEndBackward('one two', 4)).toBe(2)
+    expect(wordMotionTarget('foo.bar  baz', 0, 'W')).toBe(9)
+    expect(wordMotionTarget('foo.bar  baz', 12, 'B')).toBe(9)
+    expect(wordMotionTarget('foo.bar  baz', 0, 'E')).toBe(6)
+    expect(wordMotionTarget('one two.three', 13, 'ge')).toBe(7)
+    expect(wordMotionTarget('one two', 4, 'ge')).toBe(2)
   })
 })
 
@@ -283,40 +276,40 @@ describe('Vim image text return cursor', () => {
 
 describe('Vim word motions at boundaries', () => {
   it('moves across whitespace runs and stops at the next word start', () => {
-    expect(moveWordForward('one  two', 0)).toBe(5)
-    expect(moveWordForward('one  two', 3)).toBe(5)
-    expect(moveWordForward('one  two', 5)).toBe(8)
-    expect(moveWordForward('a b', 0)).toBe(2)
-    expect(moveWordForward('one', 2)).toBe(3)
-    expect(moveWordForward('', 0)).toBe(0)
-    expect(moveWordBackward('one  two', 8)).toBe(5)
-    expect(moveWordBackward('one  two', 3)).toBe(0)
-    expect(moveWordBackward('', 0)).toBe(0)
+    expect(wordMotionTarget('one  two', 0, 'w')).toBe(5)
+    expect(wordMotionTarget('one  two', 3, 'w')).toBe(5)
+    expect(wordMotionTarget('one  two', 5, 'w')).toBe(8)
+    expect(wordMotionTarget('a b', 0, 'w')).toBe(2)
+    expect(wordMotionTarget('one', 2, 'w')).toBe(3)
+    expect(wordMotionTarget('', 0, 'w')).toBe(0)
+    expect(wordMotionTarget('one  two', 8, 'b')).toBe(5)
+    expect(wordMotionTarget('one  two', 3, 'b')).toBe(0)
+    expect(wordMotionTarget('', 0, 'b')).toBe(0)
   })
 
   it('moves to word ends, including across whitespace and the empty node', () => {
-    expect(moveWordEnd('one two', 0)).toBe(2)
-    expect(moveWordEnd('one two', 3)).toBe(6)
-    expect(moveWordEnd('one ', 0)).toBe(2)
-    expect(moveWordEnd('one  ', 2)).toBe(4)
-    expect(moveWordEnd('', 0)).toBe(0)
+    expect(wordMotionTarget('one two', 0, 'e')).toBe(2)
+    expect(wordMotionTarget('one two', 3, 'e')).toBe(6)
+    expect(wordMotionTarget('one ', 0, 'e')).toBe(2)
+    expect(wordMotionTarget('one  ', 2, 'e')).toBe(4)
+    expect(wordMotionTarget('', 0, 'e')).toBe(0)
   })
 
   it('moves by whitespace-delimited WORDs at boundaries', () => {
-    expect(moveWORDForward('foo  bar', 3)).toBe(5)
-    expect(moveWORDForward('foo', 3)).toBe(3)
-    expect(moveWORDBackward('foo  bar', 5)).toBe(0)
-    expect(moveWORDBackward('', 0)).toBe(0)
-    expect(moveWORDEnd('foo.bar  baz', 9)).toBe(11)
-    expect(moveWORDEnd('', 0)).toBe(0)
-    expect(moveWordEndBackward('one two', 0)).toBe(0)
-    expect(moveWordEndBackward('', 0)).toBe(0)
-    expect(moveWordEndBackward('one two', 4)).toBe(2)
+    expect(wordMotionTarget('foo  bar', 3, 'W')).toBe(5)
+    expect(wordMotionTarget('foo', 3, 'W')).toBe(3)
+    expect(wordMotionTarget('foo  bar', 5, 'B')).toBe(0)
+    expect(wordMotionTarget('', 0, 'B')).toBe(0)
+    expect(wordMotionTarget('foo.bar  baz', 9, 'E')).toBe(11)
+    expect(wordMotionTarget('', 0, 'E')).toBe(0)
+    expect(wordMotionTarget('one two', 0, 'ge')).toBe(0)
+    expect(wordMotionTarget('', 0, 'ge')).toBe(0)
+    expect(wordMotionTarget('one two', 4, 'ge')).toBe(2)
   })
 
   it('finds the current word end and handles the empty node', () => {
-    expect(currentWordEnd('foo.bar', 3)).toBe(3)
-    expect(currentWordEnd('', 0)).toBe(0)
+    expect(wordMotionTarget('foo.bar', 3, 'w', 1, true)).toBe(3)
+    expect(wordMotionTarget('', 0, 'w', 1, true)).toBe(0)
   })
 
   it('finds a counted character and returns the cursor for a zero count', () => {
@@ -436,13 +429,13 @@ describe('Vim word motions at clamped boundaries', () => {
     const text = 'one\n\ntwo'
     const indented = 'one\n  two'
 
-    for (const forward of [moveWordForward, moveWORDForward]) {
-      expect(forward(text, 0)).toBe(4)
-      expect(forward(text, 4)).toBe(5)
-      expect(forward(indented, 0)).toBe(6)
+    for (const motion of ['w', 'W'] as const) {
+      expect(wordMotionTarget(text, 0, motion)).toBe(4)
+      expect(wordMotionTarget(text, 4, motion)).toBe(5)
+      expect(wordMotionTarget(indented, 0, motion)).toBe(6)
     }
-    for (const backward of [moveWordBackward, moveWORDBackward, moveWordEndBackward]) {
-      expect(backward(text, 5)).toBe(4)
+    for (const motion of ['b', 'B', 'ge'] as const) {
+      expect(wordMotionTarget(text, 5, motion)).toBe(4)
     }
     expect(normalLineCursor(text, 3)).toBe(2)
     expect(normalLineCursor(text, 4)).toBe(4)
@@ -451,39 +444,39 @@ describe('Vim word motions at clamped boundaries', () => {
   })
 
   it('stops a word-end motion at the final punctuation run without passing the node edge', () => {
-    expect(moveWordEnd('word...', 4)).toBe(6)
-    expect(moveWordEnd('...', 0)).toBe(2)
+    expect(wordMotionTarget('word...', 4, 'e')).toBe(6)
+    expect(wordMotionTarget('...', 0, 'e')).toBe(2)
   })
 
   it('stops a backward word-end motion at the beginning of a punctuation-only prefix', () => {
-    expect(moveWordEndBackward('... word', 2)).toBe(0)
-    expect(moveWordEndBackward('...', 2)).toBe(0)
+    expect(wordMotionTarget('... word', 2, 'ge')).toBe(0)
+    expect(wordMotionTarget('...', 2, 'ge')).toBe(0)
   })
 
   it('clamps a cursor beyond the text for the end motions', () => {
-    expect(moveWordEnd('one two', 99)).toBe(6)
-    expect(moveWORDEnd('one two', 99)).toBe(6)
-    expect(currentWordEnd('ab', 99)).toBe(1)
-    expect(moveWordEndBackward('ab', 5)).toBe(0)
+    expect(wordMotionTarget('one two', 99, 'e')).toBe(6)
+    expect(wordMotionTarget('one two', 99, 'E')).toBe(6)
+    expect(wordMotionTarget('ab', 99, 'w', 1, true)).toBe(1)
+    expect(wordMotionTarget('ab', 5, 'ge')).toBe(0)
   })
 
   it('does not move a backward word motion below the start', () => {
-    expect(moveWordBackward('  a', 2)).toBe(0)
-    expect(moveWordBackward('  ', 2)).toBe(0)
-    expect(moveWORDBackward('  ', 2)).toBe(0)
-    expect(moveWordBackward('ab', 5)).toBe(2)
+    expect(wordMotionTarget('  a', 2, 'b')).toBe(0)
+    expect(wordMotionTarget('  ', 2, 'b')).toBe(0)
+    expect(wordMotionTarget('  ', 2, 'B')).toBe(0)
+    expect(wordMotionTarget('ab', 5, 'b')).toBe(0)
   })
 
   it('advances to the end of the next WORD run and stops at a non-space', () => {
-    expect(moveWORDForward('foo  bar', 3)).toBe(5)
-    expect(moveWORDEnd('   ab', 0)).toBe(4)
-    expect(moveWORDEnd('  a b', 0)).toBe(2)
-    expect(moveWORDEnd('a b', 0)).toBe(2)
-    expect(moveWordEnd('one  two three', 3)).toBe(7)
+    expect(wordMotionTarget('foo  bar', 3, 'W')).toBe(5)
+    expect(wordMotionTarget('   ab', 0, 'E')).toBe(4)
+    expect(wordMotionTarget('  a b', 0, 'E')).toBe(2)
+    expect(wordMotionTarget('a b', 0, 'E')).toBe(2)
+    expect(wordMotionTarget('one  two three', 3, 'e')).toBe(7)
   })
 
   it('finds the current word end at punctuation, counts and the terminal character', () => {
-    expect(currentWordEnd('foo.bar', 0)).toBe(2)
-    expect(currentWordEnd('.', 0)).toBe(0)
+    expect(wordMotionTarget('foo.bar', 0, 'w', 1, true)).toBe(2)
+    expect(wordMotionTarget('.', 0, 'w', 1, true)).toBe(0)
   })
 })

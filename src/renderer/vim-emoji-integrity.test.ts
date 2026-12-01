@@ -8,7 +8,7 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import { createVimKeyboardDouble } from './test/vim-keyboard-double'
 import { setNormalCaret } from './editor-dom'
 
-const TEXT = 'a👍🏽b 👩‍💻 c😀d é'
+const TEXT = 'a👍🏽b 👩‍💻 c😀d é éx'
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
 const graphemes = (text: string) => Array.from(segmenter.segment(text), (part) => part.segment)
 const boundaries = (text: string) => {
@@ -16,7 +16,7 @@ const boundaries = (text: string) => {
   for (const { index, segment } of segmenter.segment(text)) result.push(index + segment.length)
   return result
 }
-const ALLOWED = new Set([...graphemes(TEXT), 'z', 'Z', ')', '(', 'A', 'B', 'C', 'D', 'E', 'É'])
+const ALLOWED = new Set([...graphemes(TEXT), 'z', 'Z', ')', '(', 'A', 'B', 'C', 'D', 'E', 'É', 'É', 'X'])
 
 // `^a` is Ctrl+A; `^c`, `^x`, `^v` in the sequences below are sent as Cmd+C, Cmd+X and Cmd+V.
 function keyEvent(input: HTMLElement, raw: string) {
@@ -92,7 +92,7 @@ async function run(start: number, keys: string[]) {
   const state = double.commandState
   for (const end of [state.visualAnchor, state.visualFocus])
     if (end !== undefined && !valid.includes(end)) problems.push(`visual end ${end} off boundary`)
-  const register = (vim as unknown as { register?: { current?: { text?: string } } }).register?.current?.text
+  const register = vim.register.current.kind === 'text' ? vim.register.current.value : undefined
   if (register !== undefined && graphemes(register).some((part) => !ALLOWED.has(part)))
     problems.push(`register ${JSON.stringify(register)}`)
   input.remove()

@@ -190,14 +190,15 @@ export function advanceVimLeader(
 }
 
 /**
- * Accumulate a command or operator-motion count. Zero without a preceding count remains a motion.
+ * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
  * Agenda rows deliberately recognize zero from the command count only and restart a non-operator
- * assembly; editable text retains its assembly and recognizes a preceding motion count as well.
+ * assembly; editable text retains its assembly.
  * Callers resolve awaited characters and their surface-specific prefixes before offering digits.
  */
 export function appendVimCount(state: VimCommandState, key: string, surface: 'editor' | 'agenda-row'): boolean {
   const pending = state.pending ?? { count: '', motionCount: '' }
-  const zeroContinues = pending.count !== '' || (surface === 'editor' && pending.motionCount !== '')
+  const activeCount = surface === 'editor' && pending.operator !== undefined ? pending.motionCount : pending.count
+  const zeroContinues = activeCount !== ''
   if (!/^[1-9]$/u.test(key) && !(key === '0' && zeroContinues)) return false
 
   if (surface === 'agenda-row' && pending.operator === undefined)

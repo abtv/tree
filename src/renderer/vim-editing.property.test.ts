@@ -1,18 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import {
-  findCharacter,
-  moveWORDBackward,
-  moveWORDEnd,
-  moveWORDForward,
-  moveWordBackward,
-  moveWordEnd,
-  moveWordEndBackward,
-  moveWordForward,
-  textObjectRange,
-} from './vim-editing'
+import { findCharacter, wordMotionTarget, textObjectRange } from './vim-editing'
 import { imageTextReturnCursor, moveCharacterCursor } from './vim-editing'
-import { calculateTextChange, normalEditCursor } from './vim-text-commands'
+import { calculateTextChange, normalEditCursor, textMotion } from './vim-text-commands'
 import { propertyRuns } from '../test/property-runs'
 
 describe('Vim character-find invariants', () => {
@@ -143,18 +133,45 @@ describe('Vim character-cursor invariants with attachments', () => {
 })
 
 describe('Vim word-motion invariants', () => {
+  // @requirement PRODUCT.md §4.3
+  it('keeps counted word motions and word objects on complete visible characters', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('x', 'é', '𐐷', '👩‍💻', '1️⃣', '.', ' ', '\n'), { minLength: 1, maxLength: 40 }),
+        fc.nat(),
+        fc.integer({ min: 1, max: 12 }),
+        (characters, arbitraryCursor, count) => {
+          const text = characters.join('')
+          const boundaries = [0]
+          for (const character of characters) boundaries.push(boundaries.at(-1)! + character.length)
+          const cursor = boundaries[arbitraryCursor % characters.length]!
+
+          for (const motion of ['w', 'W', 'b', 'B', 'e', 'E', 'ge', 'iw', 'iW', 'aw', 'aW']) {
+            const range = textMotion(text, cursor, motion, count, false, true)
+            if (range === undefined) continue
+            expect(boundaries).toContain(range.target)
+            expect(boundaries).toContain(range.start)
+            expect(boundaries).toContain(range.end)
+            expect(range.end).toBeGreaterThanOrEqual(range.start)
+          }
+        },
+      ),
+      { numRuns: propertyRuns(300) },
+    )
+  })
+
   it('keeps every cursor within the node and moves in the requested direction', () => {
     fc.assert(
       fc.property(fc.string(), fc.nat(), (text, arbitraryCursor) => {
         const cursor = Math.min(arbitraryCursor, Math.max(0, text.length - 1))
 
-        const forward = moveWordForward(text, cursor)
-        const backward = moveWordBackward(text, cursor)
-        const end = moveWordEnd(text, cursor)
-        const wordForward = moveWORDForward(text, cursor)
-        const wordBackward = moveWORDBackward(text, cursor)
-        const wordEnd = moveWORDEnd(text, cursor)
-        const previousEnd = moveWordEndBackward(text, cursor)
+        const forward = wordMotionTarget(text, cursor, 'w')
+        const backward = wordMotionTarget(text, cursor, 'b')
+        const end = wordMotionTarget(text, cursor, 'e')
+        const wordForward = wordMotionTarget(text, cursor, 'W')
+        const wordBackward = wordMotionTarget(text, cursor, 'B')
+        const wordEnd = wordMotionTarget(text, cursor, 'E')
+        const previousEnd = wordMotionTarget(text, cursor, 'ge')
 
         expect(forward).toBeGreaterThanOrEqual(cursor)
         expect(forward).toBeLessThanOrEqual(text.length)

@@ -46,6 +46,10 @@ describe('Vim text command calculations', () => {
     expect(calculateTextChange('a👩‍💻b', 1, { kind: 'replace', character: 'z', count: 3 })).toBeUndefined()
   })
 
+  it('does not replace a complete CRLF when its first offset is still before the line end', () => {
+    expect(calculateTextChange('a\r\nb', 0, { kind: 'replace', character: 'z', count: 2 })).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §4.3
   it('enters Insert after the complete emoji with a', () => {
     expect(insertPosition('A👩‍💻Z', 1, 'a')).toBe(6)
@@ -368,6 +372,30 @@ describe('Vim logical lines in a multiline node', () => {
 })
 
 describe('Vim operator ranges', () => {
+  // @requirement PRODUCT.md §4.3
+  it.each([
+    ['w', 'delete', 0, 'next', 'éx '],
+    ['e', 'delete', 0, ' next', 'éx'],
+    ['W', 'change', 0, ' next', 'éx'],
+    ['iw', 'delete', 0, ' next', 'éx'],
+    ['aw', 'delete', 0, 'next', 'éx '],
+  ] as const)('keeps a decomposed letter inside the word for %s', (motion, kind, cursor, nextText, registerText) => {
+    expect(calculateTextChange('éx next', cursor, { kind, motion, count: 1 })).toMatchObject({
+      nextText,
+      registerText,
+    })
+  })
+
+  // @requirement PRODUCT.md §4.3
+  it.each([
+    ['e', 'a é z', 0, 2, 4],
+    ['E', 'a é z', 0, 2, 4],
+    ['w', '𐐷x z', 0, 4, 4],
+    ['b', '𐐷x z', 2, 0, 2],
+  ] as const)('moves by whole word characters for %s', (motion, text, cursor, target, end) => {
+    expect(textMotion(text, cursor, motion, 1)).toMatchObject({ target, end })
+  })
+
   // @requirement PRODUCT.md §20.2.11
   it.each([
     ['dge includes the character under the caret', 'foo bar', 5, 'delete', 'ge', 1, 'for'],
@@ -379,6 +407,14 @@ describe('Vim operator ranges', () => {
     ['dW removes spaces before a same-line WORD', 'go foo.bar  baz\nnext', 3, 'delete', 'W', 1, 'go baz\nnext'],
   ] as const)('%s', (_name, text, cursor, kind, motion, count, nextText) => {
     expect(calculateTextChange(text, cursor, { kind, motion, count })).toMatchObject({ nextText })
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  it('preserves the full line break when dw starts on a whitespace-only CRLF line', () => {
+    expect(calculateTextChange(' \r\nx', 0, { kind: 'delete', motion: 'w', count: 1 })).toMatchObject({
+      nextText: '\r\nx',
+      registerText: ' ',
+    })
   })
 
   it('makes no change for ge at the first character', () => {
@@ -395,6 +431,14 @@ describe('Vim operator ranges', () => {
 })
 
 describe('Vim character finds and whole characters', () => {
+  // @requirement PRODUCT.md §20.2.33
+  it('does not repeat a forward till-find from an empty line onto the next line', () => {
+    const text = 'a!b\n\na!b'
+
+    expect(textMotion(text, 4, ';t!', 1)).toBeUndefined()
+    expect(calculateTextChange(text, 4, { kind: 'delete', motion: ';t!', count: 1 })).toBeUndefined()
+  })
+
   // `1️⃣` is the digit 1 followed by two combining code points; `T1` and `f1` find its first one.
   const keycap = '1️⃣'
 
