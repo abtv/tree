@@ -12,14 +12,15 @@ Conceptually:
 
 ```json id="x4p9mt"
 {
-  "version": 6,
+  "version": 7,
   "document": {
     "roots": [
       {
         "id": "root-id",
         "text": "Root text",
+        "starred": true,
         "struckThrough": true,
-        "children": []
+        "children": [{ "id": "child-id", "text": "Child text", "children": [] }]
       }
     ]
   },
@@ -29,7 +30,7 @@ Conceptually:
   },
   "view": {
     "expandedIds": ["root-id"],
-    "starredExpandedIds": { "starred-id": ["child-id"] }
+    "starredExpandedIds": { "root-id": [] }
   }
 }
 ```

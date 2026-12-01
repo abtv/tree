@@ -134,7 +134,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Pending change** (domain) — A change that is not saved yet and waits for a save trigger. `PRODUCT.md §16.1`.
 
-**Put**, **yank** (product) — To insert the content of the local Vim register, and to copy content into it. Paste and copy use the system clipboard. `PRODUCT.md §20.2.13`, `PRODUCT.md §20.2.22`. *Avoid:* paste for a put, copy for a yank.
+**Put**, **yank** (product) — To insert the content of the local Vim register, and to copy content into it. Copy and paste use the system clipboard. A yank can also write to it. `PRODUCT.md §20.2.13`, `PRODUCT.md §20.2.22`. *Avoid:* paste for a put, copy for a yank.
 
 **Replaced Notes** (product) — The folder that keeps the desktop notes that an import replaced. `PRODUCT.md §25.4`, ADR 0024. *In code:* `notes-replacement.ts`.
 
@@ -150,7 +150,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Save-failure lock** (product) — The state after repeated failed saves, in which the application rejects document changes. `PRODUCT.md §16.2`, `ARCHITECTURE.md §13.8.2`, ADR 0010. *Avoid:* failure lock, persistence lock, read-only state. *In code:* `persistenceLocked`.
 
-**Save trigger** (product) — An event that starts an automatic save of the pending changes. The named triggers are volume, idle and quit. `PRODUCT.md §16.1`. *In code:* `save-policy.ts`.
+**Save trigger** (product) — An event that starts an automatic save of the pending changes. `PRODUCT.md §16.1`. *In code:* `save-policy.ts`.
 
 **Schema version** (domain) — The version number of the persisted document format. `ARCHITECTURE.md §13.5`. *Avoid:* document version. *In code:* `PersistedEditorState.version`.
 

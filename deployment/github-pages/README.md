@@ -13,9 +13,10 @@ its checks, which are listed under [GitHub Actions](../../docs/DEVELOPMENT_REFER
 Failed, missing, skipped or canceled checks block publication.
 The memory suite enforces sampled growth and footprint budgets; see [detection limits](../../docs/DEVELOPMENT.md#what-the-memory-suite-can-detect).
 Demo also waits for successful validation.
-Playwright's Chromium on Linux arm64 is the current browser gate; Google Chrome,
-Full Safari E2E and browser parity remain later work. The source demo workflow keeps
-publishing to its existing media site.
+Browser publication requires the full Chromium E2E suite on Linux arm64 and the
+[cross-platform smoke checks](../../docs/DEVELOPMENT_REFERENCE.md#cross-platform-smoke-checks),
+which include real Safari on macOS. Google Chrome verification, full Safari E2E
+and browser parity remain later work. The demo workflow publishes to its existing media site.
 
 Signing and transfer both reject cancellation and require their direct
 prerequisite to succeed.

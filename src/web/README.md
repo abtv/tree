@@ -59,8 +59,8 @@ The production package registers a Service Worker for offline startup and update
 the development server does not. After the menu reports **Ready to work offline**,
 the app can restart without Internet. Tree checks for updates at startup and
 after reconnecting. Once a new package is ready, **Update App** appears above
-**About Tree**, with a dot on the menu trigger. It saves pending edits before
-reloading; other Tree windows must be closed first. Interrupted downloads preserve
+**About Tree**, with a dot on the menu trigger. Close other Tree tabs and windows
+before updating. Tree saves pending edits before reloading. Interrupted downloads preserve
 the installed version. See
 [offline access and app updates](../../docs/product/browser.md#247-offline-access-and-app-updates).
 No recovery generations are added. Existing storage and save limitations below still apply.
@@ -276,8 +276,10 @@ Do not interact with the test windows while it runs.
 Safari uses isolated WebDriver sessions and a fresh origin; Electron uses
 synthetic profiles under `.scratch/safari-perf/`.
 
-For functional Safari smoke checks without performance measurements, use
-`npm run test:safari`; see [Development Reference](../../docs/DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
+`npm run test:safari` checks typing, synthetic URL paste, reload and image display
+in real Safari. `npm run test:smoke:safari` runs the shared CI scenario against a
+built browser package. See [Safari tool setup](../../docs/DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration)
+and [cross-platform smoke checks](../../docs/DEVELOPMENT_REFERENCE.md#cross-platform-smoke-checks).
 
 Results are written to `test-results/safari-perf-results.json`. They measure the
 time from a captured input/keyboard event to two animation frames, using the same

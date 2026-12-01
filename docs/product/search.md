@@ -2,15 +2,15 @@
 
 #### 20.2.26 Local Vim Register and Local Search
 
-* The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; character-wise Visual `y`, Normal `yy` and `dd`, and whole-node Visual `y` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
-* Named registers, macros, and marks are not supported.
+* The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; character Visual `y`, Normal `yy` and `dd`, and whole-node Visual `y` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
+* Named registers, macros, and Vim marks are not supported.
 
 Tree and Agenda support literal text search in standard editing and Vim.
 Regular expressions and Vim's `?` backward-search command are not supported.
 These are deliberate product limitations; backward navigation through matches remains available.
 
-`Cmd+F`
-opens local search in either editing mode. `/` also opens it in Vim Normal.
+`Cmd+F` opens local search in either editing mode, including Vim Visual mode.
+The `/` shortcut opens local search only in Vim Normal mode.
 `Cmd+;` opens global search (§20.14). In standard editing, a nonmodal Find panel
 opens at the upper right without moving the document layout. It selects the last confirmed query for
 replacement, or starts empty. Smart case ignores case unless the query contains an
@@ -108,8 +108,7 @@ bottom status bar, independently of the Find panel and without changing document
 Only that query is remembered in application-session memory; no search state is
 persisted in documents, view state, preferences or backups.
 
-Visual-mode search entry, backward `?` entry, regex and operator search motions are
-not supported.
+Vim operators do not accept search motions.
 
 #### 20.2.31 Search-Opened Folds
 

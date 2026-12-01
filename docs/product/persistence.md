@@ -59,7 +59,7 @@ Tree also preserves a newer-format interrupted save whose modification time is e
 
 The following state must be persisted:
 
-* the ordered top-level root nodes and their trees;
+* the ordered root nodes and their trees;
 * stable node IDs;
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;
@@ -73,7 +73,7 @@ Scrolling by the user is a pending change like a selection change, but it does n
 
 The scroll position is restored only at launch; the restore does not apply to navigation within a running session.
 
-The exact text cursor position does not need to be persisted.
+The exact caret position does not need to be persisted.
 
 The runtime navigation history does not need to be persisted.
 

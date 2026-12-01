@@ -6,7 +6,7 @@
 
 * `Cmd+P` opens Agenda for the entire document, including all roots, folded descendants, the current parent and its ancestors, regardless of Tree location or selection. Today is captured from the local calendar when Agenda opens; its Monday–Sunday week is displayed and its day container is initially selected. Closing and reopening always returns to the current week and Today.
 * Opening makes a best effort to center the complete Today block, including its heading and entries, within the content viewport. A block taller than the viewport starts at its heading with the ordinary context margin. Natural scroll limits apply; no blank padding is added just to center it. Alignment follows measured layout changes until explicit user scrolling or a subsequent command takes over.
-* `Cmd+P` closes Agenda and restores the originating Tree location, selection, and text cursor. It reveals the selected row. A pending Insert or Replace edit finishes before opening or closing. Replace returns to Normal, and whole-node Visual ends.
+* `Cmd+P` closes Agenda and restores the originating Tree location, selection, and caret. It reveals the selected row. A pending Insert or Replace edit finishes before opening or closing. Replace returns to Normal, and whole-node Visual ends.
 
 Holding `Cmd+P` repeatedly switches views at a pace that allows consistent rendering. The first press and separate presses respond immediately. Excess autorepeat events may merge into one pending switch; they must not create a growing queue. Repeated switches leave a rendering opportunity between view replacements. Releasing the shortcut, losing window focus, or starting another interaction cancels an unperformed repeat. On an unchanged document, repeated opening must reuse derived work where possible (§22.2). Each opening still captures the current origin and Today and starts with the normal initial Agenda presentation.
 
@@ -122,7 +122,7 @@ While the last date is removed, the status bar shows `Add a date to keep this no
 
 Agenda uses the document's Undo/Redo history (§10). Restored document content updates its occurrences, including restoring removed dates and pinning an active item when its last date is removed again. History does not change the captured Tree return location, Agenda folds or Tree expansion while the originating nodes still exist.
 
-After Undo or Redo, select the nearest visible occurrence of the change-site node relative to the current occurrence's day, choosing the earlier day on a tie. If none is visible, keep the current selection and focus. A selection whose row no longer exists falls back to the nearest displayed day. History focus uses the change-site text cursor when selecting that node. Persistence locking continues to reject document edits and Undo/Redo, while navigation remains available.
+After Undo or Redo, select the nearest visible occurrence of the change-site node relative to the current occurrence's day, choosing the earlier day on a tie. If none is visible, keep the current selection and focus. A selection whose row no longer exists falls back to the nearest displayed day. History focus uses the change-site caret when selecting that node. Persistence locking continues to reject document edits and Undo/Redo, while navigation remains available.
 
 `Cmd+Z` and `Cmd+Shift+Z` work throughout Agenda; Vim Normal `u` and `Ctrl+r` use the same history. Pending Insert and Replace sessions finish by the same rules as Tree before a history command.
 
@@ -134,7 +134,7 @@ Pending Cut/Paste operations apply only if their target node is still selected w
 
 * Canonical dates are recognized immediately after typing or pasting. Date emphasis preserves every character, caret offset and text-selection operation; dates remain editable text.
 * A single-date node has one editor; a node appearing on several days has an editor only at its active occurrence. Other direct-match occurrences display the current text, hyperlinks and attached image.
-* Native context-menu commands follow keyboard editing rules. Enter in standard editing or Vim Insert inserts a newline in the existing node rather than splitting it. Multiline paste inserts at the text cursor in that node and preserves hyperlinks, following §13. Normalize CRLF and CR line endings to LF, keeping the caret and hyperlink ranges aligned. Completion acceptance takes precedence.
+* Native context-menu commands follow keyboard editing rules. Enter in standard editing or Vim Insert inserts a newline in the existing node rather than splitting it. Multiline paste inserts at the caret in that node and preserves hyperlinks, following §13. Normalize CRLF and CR line endings to LF, keeping the caret and hyperlink ranges aligned. Completion acceptance takes precedence.
 * Image paste can attach an image to a node without one; a paste that would create a sibling for a second image does nothing. Overlapping image pastes obey the same restriction.
 
 ### 23.10 Structural Restrictions

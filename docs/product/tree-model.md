@@ -15,15 +15,15 @@ Projects
 
 A node may contain child nodes.
 
-The document is an implicit container for the top-level root nodes.
+The document is an implicit container for the root nodes.
 
 The implicit document container:
 
 * is not a tree node;
 * is not displayed or edited;
-* may contain multiple top-level root nodes.
+* may contain multiple root nodes.
 
-At the root level, the user views and edits the top-level root nodes. Below the root level, the user views the immediate children of a real current-parent node.
+At the root level, the user views and edits the root nodes. Below the root level, the user views the immediate children of a real current-parent node.
 
 The user enters a node to view and edit its children.
 
@@ -45,13 +45,13 @@ The visible center of each row's bullet, disclosure chevron, and selected-node f
 
 Alignment is judged from the painted result, not only element rectangles. The outer circle and inner point remain concentric; selecting a node changes the point's color, not its size or position. The gutter keeps one first-line reference across different letters, descenders and emoji; it does not follow the ink bounds of each word. Light and dark appearances preserve geometry, including at different display pixel densities.
 
-Nodes with one or more direct children display a muted outer circle surrounding their solid bullet, producing two concentric circles. Nodes without children display only the solid bullet. Clicking the circular indicator enters that node and displays its children; it does not place the text cursor or edit the node.
+Nodes with one or more direct children display a muted outer circle surrounding their solid bullet, producing two concentric circles. Nodes without children display only the solid bullet. Clicking the circular indicator enters that node and displays its children; it does not place the caret or edit the node.
 
 Nodes with children display a disclosure chevron to the left of their circular indicator: it points right when the node is collapsed and down when it is expanded. Clicking it expands or collapses that node inline without entering it, moving the text caret, or editing the node. Leaf rows retain the same text alignment without an active disclosure control. The selected node has a separate visible focus indication, whether or not it has children: its bullet is drawn in the ordinary text color instead of the muted gutter color, with the same size and center as the bullet of an unselected node. The editable current-parent heading has no disclosure chevron.
 
 Node text is always edited inline. A node must not have a persistent input border or card-like container.
 
-Pressing a node row places the text cursor, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
+Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
 
 Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 character cells of the editor's monospace font, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree (§5.1), and inserts a line break in Agenda (§23.9). Long unbroken strings are broken so that text never overflows horizontally.
 
@@ -130,9 +130,9 @@ Tree and Agenda use the same location bar insets and vertically centered 18px lo
 
 Below the root level, the bar displays the location path, beginning with the outline-root glyph and continuing through every ancestor to the current parent. The current parent is the final segment.
 
-The location path represents the current parent/location, not the selected child. The outline-root glyph and each ancestor segment are clickable navigation controls. Clicking the outline-root glyph returns to the top-level root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
+The location path represents the current parent/location, not the selected child. The outline-root glyph and each ancestor segment are clickable navigation controls. Clicking the outline-root glyph returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
 
-When navigation moves to an ancestor through the location path, the direct child on the path from the destination to the previous location becomes selected and its text cursor is placed at the beginning. Clicking the current-parent segment does nothing.
+When navigation moves to an ancestor through the location path, the direct child on the path from the destination to the previous location becomes selected and its caret is placed at the beginning. Clicking the current-parent segment does nothing.
 
 During a node drag, the root glyph below root level and every ancestor segment accept the dragged subtree as their last child (the last root for the glyph). The current-parent segment and the glyph at root level do not accept drops. Each segment's hit region spans its width and the bar's full height; an accepting segment shows the ordinary hover-surface color without animation or layout shift. Targets in the location bar take precedence over row targets; whitespace in the bar is invalid, and hovering the bar does not auto-scroll the list. A successful drop displays the destination's children and selects the moved node.
 
@@ -148,7 +148,7 @@ The location bar is sticky: it stays fixed at the top of the window while the co
 
 ### 2.3 Maximum Depth
 
-Node depth is counted from the top-level root nodes. A top-level root node is at level 1, its children are at level 2, and so on.
+Node depth is counted from the root nodes. A root node is at level 1, its children are at level 2, and so on.
 
 The maximum node depth is 20 levels. A node at level 20 may be entered, selected, and edited normally, but it cannot have children.
 
@@ -263,9 +263,9 @@ Only the presentation changes. The text stays `---`: it is edited, searched, cop
 
 On first launch, when no document exists:
 
-* create one empty top-level root node;
+* create one empty root node;
 * display it;
-* place the text cursor into it.
+* place the caret into it.
 
 Empty nodes follow §19.
 

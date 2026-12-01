@@ -4,7 +4,7 @@
 
 Desktop application for macOS that combines the hierarchical text editing model of Workflowy with the navigation model of Windows Explorer.
 
-The application stores an ordered collection of top-level root nodes. Each root node is the root of a tree of text nodes.
+The application stores an ordered collection of root nodes. Each root node is the root of a tree of text nodes.
 
 Each node:
 
@@ -14,7 +14,7 @@ Each node:
 * may contain at most one image attachment;
 * can be edited inline.
 
-The user's location is one level: either the top-level root nodes or the immediate children of the current parent. Nodes at that level may be expanded to show descendants inline (see §2.4).
+The user's location is one level: either the root nodes or the immediate children of the current parent. Nodes at that level may be expanded to show descendants inline (see §2.4).
 
 The application is keyboard-first. Mouse interaction is primarily used for moving nodes by drag-and-drop.
 

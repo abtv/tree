@@ -68,7 +68,7 @@
 
 * Whole-node Visual mode ends and returns to Normal mode when a drop changes the selected node's parent, whether it lands between rows, onto a row, or onto a breadcrumb entry.
 * Same-parent reordering does not end the mode.
-* A node drag ends character Visual mode for Normal mode when the drag starts, however it was pressed, because the drag clears the text selection (§11). A drag of the selected row returns the Normal caret where §11 places the text cursor; a drag of another row leaves the Normal caret at the active Visual end, as `Escape` does.
+* A node drag ends character Visual mode for Normal mode when the drag starts, however it was pressed, because the drag clears the text selection (§11). A drag of the selected row returns the Normal caret where §11 places the caret; a drag of another row leaves the Normal caret at the active Visual end, as `Escape` does.
 * The Vim register and `.` repeat are unchanged by drag-and-drop.
 
 #### 20.2.9 Motions and Undo
@@ -146,7 +146,7 @@ Normal mode also supports:
 * `gd` to enter the selected node, with the same behavior as `Cmd+.`.
 * `Enter` to open the image preview when the caret is on the node's image, or open the hyperlink at a text caret in the system's default hyperlink application, with the same behavior as `Cmd+click`; it does nothing when neither applies.
 * `Ctrl+o` to go back one parent level, with the same behavior as `Cmd+,`.
-* `v` to enter character-wise Visual mode.
+* `v` to enter character Visual mode.
 * `V` to enter whole-node Visual mode when a displayed sibling is selected; the editable current-parent heading cannot be selected with `V`.
 
 #### 20.2.13 Put Commands
@@ -170,7 +170,7 @@ Normal mode also supports:
 * The first node keeps its ID, hyperlink ranges move with their text, and the children of every joined node follow in sibling order with their IDs intact; children keep their depth, so a join never exceeds the maximum depth (§2.3).
 * If only one participating node has an attachment, the result keeps it; if two or more have attachments, even the same one, the whole join is rejected with the operation error `Cannot join nodes that both have attachments` and changes nothing.
 * A join is one undoable command, leaves the local Vim register unchanged, and puts the Normal caret at the first character of the appended text, clamped to the final text character or the attached image.
-* Whole-node Visual `gJ` joins the selected range the same way and returns to Normal mode; a range that cannot join keeps whole-node Visual mode and its selection. Character-wise Visual `gJ` is not a command.
+* Whole-node Visual `gJ` joins the selected range the same way and returns to Normal mode; a range that cannot join keeps whole-node Visual mode and its selection. Character Visual `gJ` is not a command.
 
 #### 20.2.15 Fold Commands
 
@@ -199,7 +199,7 @@ Normal mode also supports:
 
 #### 20.2.17 Text Objects
 
-* Text objects may follow `d`, `y`, or `c`, and may be selected in character-wise Visual mode.
+* Text objects may follow `d`, `y`, or `c`, and may be selected in character Visual mode.
 * `iw`, `aw`, `iW`, and `aW` select a word or whitespace-delimited WORD, with `a` including adjacent whitespace where available.
 * Counts follow Vim: `iw` and `iW` count each word/WORD run and each intervening whitespace run. `aw` and `aW` count only words/WORDs. Starting an around object in whitespace includes that leading run and the requested following words without adding trailing whitespace. Otherwise, around objects prefer trailing whitespace and include preceding whitespace when none follows. If the requested count is unavailable within the node, the command makes no change.
 * Inner and around quote objects use `"`, `'`, or backtick; bracket objects use either delimiter of `()`, `[]`, `{}`, or `<>`.
@@ -254,7 +254,7 @@ Normal mode also supports:
 * Vim yanks and Normal-mode `dd` also copy content to the system clipboard for external applications under the rules below.
 * Normal `dd` excludes descendants from the system clipboard even when the local register includes the node's subtree.
 * Copying to the system clipboard does not change the local register or the behavior of `p` and `P`.
-* In character-wise Visual mode, `y` copies only the selected text within the current node to the system clipboard.
+* In character Visual mode, `y` copies only the selected text within the current node to the system clipboard.
 * In Normal mode, `yy` on text copies the current node and all descendant text, including collapsed descendants, using the same preorder and four-space indentation as whole-node Visual `y` below. Counted `yy` copies the actual selected sibling forest, clamped at the last sibling. A single empty text leaf leaves the clipboard unchanged. Uncounted `yy` also copies the current-parent heading and its subtree without entering Visual mode.
 * On an image caret, `yy` copies no text to the system clipboard: one actual selected root copies its attached image; a counted yank covering multiple roots leaves the system clipboard unchanged. Text and image are copied separately, never together. The local register still contains complete subtrees.
 * Normal-mode `dd` copies only the removed node's own text or attached image according to the caret position before deletion. A deletion that changes nothing or removes multiple sibling nodes leaves the system clipboard unchanged. Clipboard failure reports an operation error without undoing the deletion or changing the local register; it does not affect undo or local puts.
@@ -276,7 +276,7 @@ Normal mode also supports:
 * These structural mutations are each one undoable command.
 * `>` moves the selected siblings, in order and with all descendants, to the end of the children of the unselected sibling immediately before the range; `<` moves them out of their parent to directly after that parent.
 * Unselected children stay under the original parent.
-* In character-wise Visual mode, the same keys move the current node with its whole subtree.
+* In character Visual mode, the same keys move the current node with its whole subtree.
 * Both keys keep the mode, the selection's endpoints and direction, and the selected character offsets, and leave the local Vim register unchanged. They open the collapsed fold that receives a moved range, so the selection stays visible, and change the displayed location only when `<` moves the selection out of it, in which case the location becomes the selection's new parent.
 * A count before `>` or `<` requests that many successive one-level moves as one undoable command and makes no change unless every level is possible. These cases make no change and show no error: `>` with no preceding unselected sibling, `<` on a root node, and any selection that includes the current-parent heading. A move that would place any moved node below level 20 (§2.3) shows the maximum-depth operation error and changes nothing.
 * Normal-mode `>>` and `<<` are not supported.

@@ -13,7 +13,7 @@ If the current node is the first visible row, and the current parent exists:
 * move selection to the editable current parent;
 * preserve the horizontal cursor position as much as possible, clamping it to the current parent's text length.
 
-If the current node is the first top-level root node:
+If the current node is the first root node:
 
 * keep the first root node selected;
 * place the caret at the beginning of its text.
@@ -41,7 +41,7 @@ For visible-row movements, cursor-position behavior is the same as for `↑`.
 
 `←` and `→` move between adjacent nodes when the caret is at the corresponding text boundary.
 
-In Normal mode, `h` and `l` move across the node's visible text characters and its optional image character, which follows the text. One visible character is one Unicode grapheme cluster: an emoji, including its skin tone, flag pair or joined sequence, takes one movement step and one block-caret position. Counts and character-wise Visual endpoints use those same boundaries. This visible-character rule takes precedence over component-level Vim movement for compound emoji. Standard editing and Vim Insert keep native Left/Right movement and selection over complete visible characters. An image-only node has the image as its sole character.
+In Normal mode, `h` and `l` move across the node's visible text characters and its optional image character, which follows the text. One visible character is one Unicode grapheme cluster: an emoji, including its skin tone, flag pair or joined sequence, takes one movement step and one block-caret position. Counts and character Visual endpoints use those same boundaries. This visible-character rule takes precedence over component-level Vim movement for compound emoji. Standard editing and Vim Insert keep native Left/Right movement and selection over complete visible characters. An image-only node has the image as its sole character.
 
 In Tree Normal mode, `l` from the final character selects the next visible row at its first character, and `h` from the first character selects the previous visible row at its final character. An attached image is the final character; an empty node without an image has one position. Crossing a node boundary consumes one movement step, and counts continue across as many visible rows as needed.
 
@@ -96,7 +96,7 @@ Current
 |
 ```
 
-The example above is a leaf. An expanded parent creates the empty node as its first child instead. The new node has empty text, is selected, and receives the text cursor at the beginning of its text. The UI does not display a `New node` placeholder.
+The example above is a leaf. An expanded parent creates the empty node as its first child instead. The new node has empty text, is selected, and receives the caret at the beginning of its text. The UI does not display a `New node` placeholder.
 
 ### Cursor at the beginning
 
@@ -115,7 +115,7 @@ Result:
 |Current
 ```
 
-The new sibling is empty, and the original node keeps its text, image, children, selection, and text cursor.
+The new sibling is empty, and the original node keeps its text, image, children, selection, and caret.
 
 ### Cursor in the middle
 
@@ -163,19 +163,19 @@ If the selected node has children:
 
 * display its children;
 * select the first child;
-* place the text cursor at the beginning of the first child's text.
+* place the caret at the beginning of the first child's text.
 
 If the selected node has no children:
 
 * display an empty list for that level;
 * do not create a child automatically;
-* keep the text cursor in the editable current-parent field.
+* keep the caret in the editable current-parent field.
 
 When the editable current parent is selected:
 
 * no child remains selected;
 * `Enter` creates a new empty first child immediately below the parent, before any existing children;
-* after `Enter`, the new child is selected and the text cursor moves to the beginning of its empty text;
+* after `Enter`, the new child is selected and the caret moves to the beginning of its empty text;
 * `↓` selects the first child and preserves the horizontal cursor position as much as possible, clamping it to the child's text length;
 * if the parent has no children, `↓` keeps the parent selected and places the caret at the end of the parent's text;
 * `↑` follows §4.1;
@@ -299,12 +299,12 @@ An empty node that has an attachment or children is still deleted this way, incl
 
 After the deletion:
 
-1. If a previous sibling exists, select its last visible row and place the text cursor at the end of that row's text. An expanded sibling's last visible descendant receives the caret; a collapsed sibling or a leaf receives it itself.
-2. Otherwise, if the current parent exists, select the editable current parent and place the text cursor at the end of its text.
-3. Otherwise, at the root level, select the next root node and place the text cursor at the beginning of its text.
+1. If a previous sibling exists, select its last visible row and place the caret at the end of that row's text. An expanded sibling's last visible descendant receives the caret; a collapsed sibling or a leaf receives it itself.
+2. Otherwise, if the current parent exists, select the editable current parent and place the caret at the end of its text.
+3. Otherwise, at the root level, select the next root node and place the caret at the beginning of its text.
 4. If the deleted node was the only root node, do nothing; the empty root is kept.
 
-When the deleted node is a visible descendant shown by inline expansion (§2.4), rule 2 selects its own parent with the text cursor at the end of its text and leaves the location unchanged. Only an explicit command — `Cmd+.`, `gd`, or the node's enter control — changes the location.
+When the deleted node is a visible descendant shown by inline expansion (§2.4), rule 2 selects its own parent with the caret at the end of its text and leaves the location unchanged. Only an explicit command — `Cmd+.`, `gd`, or the node's enter control — changes the location.
 
 This is an explicit user action; §19 forbids automatic deletion of empty nodes.
 
@@ -352,7 +352,7 @@ A continuous text-editing session ends when any of the following occurs:
 
 * five seconds pass without a text change, except in Vim Insert mode, where a pause does not end the session: as in Vim, the Insert session is one undo step until Insert mode or another boundary below ends it;
 * focus switches to another node or leaves the text field;
-* the user explicitly moves the text cursor or changes the text selection within the node, including with the macOS `Ctrl` caret keys such as `Ctrl+B` and `Ctrl+E`;
+* the user explicitly moves the caret or changes the text selection within the node, including with the macOS `Ctrl` caret keys such as `Ctrl+B` and `Ctrl+E`;
 * Vim editing is switched on or off;
 * the user cuts or pastes content;
 * the user performs a structural command, including node creation, splitting, deletion, or reordering;
@@ -383,20 +383,20 @@ Mouse drag-and-drop moves one node together with its subtree. Between-row gaps c
 
 On touch devices, holding the empty gutter beside a node or its trailing row margin starts the same drag after 200 ms. Holding text uses native text selection and its magnifier. The node dot and fold arrow keep the actions of §2.1 and §2.4. Touch dragging uses Tree's destinations and cancellation rules. Agenda does not support node dragging (§23.12). Moving more than 4 pixels before activation or releasing early cancels the hold. Browser scrolling, text selection and callouts are disabled only on the empty drag surfaces, preserving native gestures over text and elsewhere.
 
-Node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the text cursor at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row.
+Node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the caret at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row.
 
 * Once drag mode activates, the cursor changes to `grabbing`, text selection and caret movement stop, and the source row stays in place with its gray drag highlight. Keeping the source visible preserves its outline context while the user chooses a destination.
-* The node's text surface loses focus while the drag is active: any transient selection is cleared, no text can be selected, and pointer movement cannot move the text cursor.
+* The node's text surface loses focus while the drag is active: any transient selection is cleared, no text can be selected, and pointer movement cannot move the caret.
 * The outer quarter of a row's height, capped at 8 pixels, acts as the gaps before and after it; its middle accepts the dragged node as a child.
 * A gap shows a marker at the level chosen by horizontal movement from the press point: each full row-indent step right moves one level deeper, each step left moves one level shallower, and vertical movement alone keeps the source level. The level is clamped to the levels that gap permits.
 * The dragged node and its visible descendants cannot be drop targets; hovering their row middles or internal gaps shows the not-allowed cursor, and release changes nothing.
 * Releasing on an allowed gap or row completes the move. Releasing without changing the position leaves the document unchanged.
-* When the drag ends, focus and the text cursor return to the node at the position captured when dragging activated. A successful move preserves that position through deferred focus restoration and a change of displayed location, including when the input is remounted. The caret uses the resulting editing mode's normal rendering and preserves an attached-image caret and its saved text return position. Later navigation and undo/redo apply their own caret rules.
+* When the drag ends, focus and the caret return to the node at the position captured when dragging activated. A successful move preserves that position through deferred focus restoration and a change of displayed location, including when the input is remounted. The caret uses the resulting editing mode's normal rendering and preserves an attached-image caret and its saved text return position. Later navigation and undo/redo apply their own caret rules.
 * `Escape` cancels an active drag without moving the node, and cancellation keeps text selection disabled until the primary mouse button is released.
 
 Gap targets are resolved against the visible rows with the dragged block removed. The chosen level cannot be shallower than the row below or deeper than one level below the row above. A gap inside the dragged block is invalid. Drops may reorder siblings, indent beneath a visible node, or outdent to a displayed ancestor or the document root.
 
-The circular indicator is a dedicated pointer target for entering the node; it never places a text cursor or starts a row drag.
+The circular indicator is a dedicated pointer target for entering the node; it never places a caret or starts a row drag.
 
 While a node is being dragged, its row displays a subtle gray background. The highlight clears when the drag ends.
 

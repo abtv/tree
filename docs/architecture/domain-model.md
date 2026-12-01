@@ -47,7 +47,7 @@ Document
 └── Root Node
 ```
 
-The document is the implicit container for top-level root nodes. It is not itself a node and is not persisted as a synthetic node. Top-level root nodes have no parent node.
+The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node.
 
 A node contains:
 

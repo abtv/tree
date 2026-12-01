@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-10-20
 
+[ADR 0024](0024-desktop-notes-archive.md) later moved the writer and inflater into shared infrastructure and extended the `fflate` dependency to the desktop application.
+
 ## Context
 
 The browser version stores notes only in IndexedDB of one browser profile and origin. The Product Owner uses it daily and needs a copy that survives clearing site data. Export, import and a later folder backup must share one file format. The desktop application already defines a data directory: `document.json` plus `attachments/<id>.png`. Archive work is proportional to the size of the notes and images, while `docs/PRODUCT.md` §1.1 and §22 forbid noticeable pauses in editing. The production page had a content security policy with `worker-src 'none'`.

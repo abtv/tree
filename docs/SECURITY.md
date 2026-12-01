@@ -74,8 +74,7 @@ The macOS release workflow uses electron-builder; `npm run build` alone produces
 output. The production packaging configuration enforces these distribution controls:
 
 * Disable the `RunAsNode`, `EnableNodeOptionsEnvironmentVariable`, and
-  `EnableNodeCliInspectArguments` Electron fuses, as well as any adjacent `EnableRunAsNode` fuse
-  controls.
+  `EnableNodeCliInspectArguments` Electron fuses.
 * Enable `OnlyLoadAppFromAsar` and ASAR archive integrity validation.
 * Disable the `GrantFileProtocolExtraPrivileges` fuse. The renderer no longer loads from `file://`,
   so the extra `file:` privileges only widen what a compromised renderer could reach.
@@ -348,7 +347,8 @@ local tests do not establish those controls.
 | Desktop draft ownership, credentials and packaging policy | `scripts/release-draft.test.mts`, `scripts/release-guard.test.mts`, `scripts/release-security.test.mts` | `create-macos-release-draft.yml`: packaged fuse readback, CDP smoke, Developer ID signatures, notarization tickets and Gatekeeper checks before upload; complete GitHub asset set matched against original signer digests before automatic publication |
 | Renderer isolation | `src/electron/main/window.test.ts` | every `e2e/electron/*.spec.ts` launch |
 | Restricted navigation and external links | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
-| Renderer session permissions and network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
+| Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
+| Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |
 | Renderer origin and local-file reads | `src/electron/main/renderer-protocol.test.ts`, `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` |
 | Trusted IPC callers and payload validation | `src/electron/main/ipc-security.test.ts`, `src/electron/main/ipc-handlers.test.ts` | `e2e/electron/attachment-validation.spec.ts` |
 | Desktop notes export and import paths and hostile archives | `src/electron/main/ipc-handlers.test.ts` (argument-free notes requests), `src/electron/main/notes-archive-controller.test.ts`, `src/infrastructure/main/notes-archive/desktop-import-job.test.ts` | `e2e/electron/notes-archive-boundary.spec.ts`, `notes-import.spec.ts`, `notes-import-dialog.spec.ts` |
