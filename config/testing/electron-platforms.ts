@@ -2,7 +2,6 @@
 // Linux with a tag; screenshot/native cases keep their existing macOS ownership.
 export const linuxTag = /@linux\b/
 export const linuxFiles = [
-  'deletion',
   'empty-node',
   'tab-structure',
   'undo-sessions',

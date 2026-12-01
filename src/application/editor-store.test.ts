@@ -3307,6 +3307,8 @@ describe('EditorStore', () => {
     const store = new EditorStore(services, ids('unused'))
 
     await store.initialize()
+    // Start from a later caret, so the expected focus intent cannot be the initial one.
+    store.selectNode('r1', 1)
 
     store.moveSelection('up', 1)
 

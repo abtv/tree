@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: C3
+Next task: C4
 
 ## Objective
 
@@ -46,7 +46,7 @@ The agent decides, using these principles:
 ## Batch procedure (C1–C10)
 
 1. List the runtime cases with `npm run test:e2e -- --list <specs>` before changing anything.
-2. Classify each case as keep, merge, move or remove. Map every removed case to its retained tests by name in the scratch evidence.
+2. Classify each case as keep, merge, move or remove. Map every removed case to its retained tests by name in the scratch evidence. For each removal, find the commit that introduced the case (`git log -S'<title>' -- <spec>`); when it came from a `fix(...)` commit, read the fix and keep the regression at a level that reproduces its mechanism (real focus movement, native default action, layout, IPC or persistence), recording the verdict in the evidence.
 3. Add missing lower-level coverage first: App, hook or jsdom with a real store, or the browser tier for layout, caret or trusted input.
 4. Remove cases that lower levels cover; merge data or command variants into one launch; remove mode doubling where no mode difference is asserted; delete `screenshot({ path })` captures that nothing compares and every `.scratch/` path; replace setup typing with `seedDocument`.
 5. Give every retained case in the touched specs a reason tag and lower its count in `config/testing/e2e-reason-baseline.json`.
@@ -66,8 +66,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | B1 | Browser test tier, its ADR and one pilot | T1 | Tier runs inside `npm run check` and CI; the pilot fails under a temporary fault; full `npm run test:e2e` passes; `npm run audit` recorded; reviewer finds no blocking issue | High | Done (CI run pending the next push) |
 | C1 | Vim text editing batch | B1 | Batch procedure | Low | Done |
 | C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Done |
-| C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Ready |
-| C4 | Structure B batch | B1 | Batch procedure | Low | Planned |
+| C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Done |
+| C4 | Structure B batch | B1 | Batch procedure | Low | Ready |
 | C5 | Drag batch | B1 | Batch procedure | Low | Planned |
 | C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Planned |
 | C7 | Completion batch | B1 | Batch procedure | Low | Planned |
@@ -127,6 +127,8 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - B1 (2026-11-30): `@vitest/browser-playwright` 5.1.0 and `playwright` 1.64.1 (required peer) installed. The pilot `src/renderer/typed-input.browser.test.tsx` runs the former 12 Electron typing cases in about 4 s including Chrome startup (they took 15.8 s summed in Electron); a temporary link-caret fault failed its 6 URL cases. Electron keeps one `@render` typing case with the typography baseline; the full suite passed with 1217 cases. Full `npm run audit`: 20 moderate findings, all through `minimatch` in electron-builder, ESLint and Stryker (development only); `npm audit --omit=dev`: 0. The CI check job's Chromium install and 10-minute timeout are unverified until the next push. Until the owner adds the sandbox exclusion, run the tier through `npm run check`; a focused `npm run test:browser` fails inside the Claude Code sandbox with `listen EPERM`.
 - C1 (2026-12-01): runtime cases in the seven Vim specs 163 → 113 (16 fresh launches and 34 adopted reloads fewer). Keyboard-only rule cases were removed against focused tests checked by assertion; three moved to `src/renderer/App.vim-text-editing.test.tsx` and the Normal Home/End/Delete native-default case to `src/renderer/vim-normal-keys.browser.test.tsx`, each with a fault proof. Clipboard variants share one launch; 13 duplicate image-caret baselines were retired. Untagged without an Electron-only reason and left for later App or browser coverage: three vim-search cases and two vim-leader cases (Leader `e` and Leader `r`). The removed `@linux` keyboard cases shrink the Linux Electron subset; their rules run in the unit tier on every platform.
 - C2 (2026-12-01): runtime cases in the four Vim navigation specs 116 → 62 (14 fresh launches and 40 adopted reloads fewer). Native caret, selection and click cases that need no Electron boundary moved to `src/renderer/vim-navigation.browser.test.tsx`, including the breadcrumb and enter-control Visual exits with real focus movement; level-change rules moved to `src/renderer/App.vim-navigation.test.tsx`; light/dark baseline pairs share one launch. One untagged later candidate: the Agenda day-collapse Visual case in `vim-navigation-and-visual.spec.ts` needs an App test. F1 must also reassess tagged cases that the browser tier may now reproduce: click-only pointer cases tagged `@input` in the Vim specs (C1 and C2 followed the earlier pointer precedent) and wrapped-text cases tagged `@render` only because they resize the Electron window. The `@linux` subset lost 23 keyboard rule cases that still run in the unit tier.
+- C3 (2026-12-01): runtime cases in the seven Structure A specs 133 → 61 (47 fresh launches and 26 adopted reloads fewer); `deletion.spec.ts` retired. The Tab state matrix, Cmd+Backspace deletion and empty-node Backspace rules moved to `src/renderer/App.structure.test.tsx`; arrow, link-caret, location-path, disclosure-click and contrast cases moved to `navigation.browser.test.tsx` and `inline-expansion.browser.test.tsx`. Thirteen untagged later candidates remain (active-row 3, empty-node 1, inline-expansion 8, tab-structure 1). `editor-store.test.ts` “selects the next sibling when deleting a middle sibling” seeds a first sibling and passed under a deletion fault; App.structure now detects it, and the store test's title or seed should be corrected.
+- Fix-history audit of C1–C3 (2026-12-01): of 120 removed or moved cases, 33 came from fix commits; 31 are reproduced at their new level or by a retained Electron case. The two C1 double-click Replace variants from fix 1268d17b were rule-only and get trusted double-click browser cases in a follow-up. Batch step 2 now requires this check.
 - Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 
