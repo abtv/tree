@@ -421,3 +421,16 @@ Several apparently cheaper substitutions did not establish equivalent protection
 The instruction audit clarified property-test reuse, representative IPC boundary coverage and shared Vim native evidence in their owning policy files. Existing coverage must be assessed rather than edited or duplicated merely to satisfy a quota. The investigation did not establish that those earlier instructions caused the current suite size.
 
 Overlapping full coverage with Electron caused ten unrelated unit timeouts; sequential coverage passed unchanged in 28.20 s versus 122.11 s under contention. Treat this as evidence against competing local runners, not a product regression or justification for larger timeouts. The investigation also exposed a timing-command path defect: Playwright resolved the relative JSON output under the configuration directory. `test:e2e:timing` now uses the existing diagnostic wrapper's absolute-path resolution before summarizing the report.
+
+### E2E reduction and browser test tier (2026-12-01)
+
+The E2E reduction initiative introduced the E2E admission rule and its reason tags (Development Guide §8), the Chrome browser component tier ([ADR 0033](decisions/0033-browser-component-test-tier.md)) and ten area batches that moved rule, caret, layout and input cases to lower levels or merged their variants into one launch. Each removal was mapped to a retained test by assertion, checked against the fix commit that introduced it, and proven with a temporary production fault where the lower coverage was new. Two sequential full runs of `npm run test:e2e:timing` on the same local macOS host with hidden windows and six workers measured the suite before (runtime inputs of `6c9c4b5d`) and after (`a6879e58`):
+
+| Run | Cases | Wall | Summed | Launches | Launch phases | Teardown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before 1 | 1228 (1 failed) | 291.0 s | 1532.9 s | 1177 | 877.1 s | 104.7 s |
+| Before 2 | 1228 | 296.8 s | 1570.0 s | 1177 | 918.3 s | 105.5 s |
+| After 1 | 746 | 157.0 s | 820.1 s | 755 | 459.6 s | 56.0 s |
+| After 2 | 746 | 163.9 s | 856.5 s | 755 | 486.8 s | 57.9 s |
+
+Cases fell 39%, launches 36%, and the run means of wall and summed time about 45%. Dual-mode runs fell from 771.8 s to about 270 s summed. Static Electron declarations fell from 853 to 602. The failed baseline case was an intermittent `about-window.spec.ts` text check that passed ten isolated repeats and the second run. These are two local pairs, not a portable saving or a duration budget. The added lower coverage is cheap: in the final `npm run check` the unit suite ran 8300 tests (8219 before) with coverage in 36.4 s, and the browser tier ran 73 tests in 6.4 s including Chrome startup. 602 declarations remain, 115 of them untagged legacy cases within the per-file allowance of `config/testing/e2e-reason-baseline.json`; by Product Owner decision on 2026-12-01 they stay as tracked debt that cannot grow, and their migration is left to a later initiative.

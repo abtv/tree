@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
-Status: Active (owner decision pending)
-Next task: F1 part 2 or F2, per the owner decision under Findings
+Status: Awaiting owner acceptance
+Next task: none until the Product Owner accepts or rejects the result (see Acceptance)
 
 ## Objective
 
@@ -74,8 +74,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | C8 | Search and panel batch | B1 | Batch procedure | Low | Done |
 | C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Done |
 | C10 | Rendering batch | B1 | Batch procedure | Low | Done |
-| F1 | Strict admission | C1–C10 | Remaining specs tagged or reduced; allowance file and code removed; `npm run check` passes | Low | In progress (part 1 done; the 115 remaining untagged declarations await the owner decision recorded under Findings) |
-| F2 | Final comparison | F1 | Two timing runs compared with T2; result in `docs/DEVELOPMENT_REFERENCE.md` §4; plan set to `Awaiting owner acceptance` | Minimal plus runs | Planned |
+| F1 | Strict admission | C1–C10 | Untouched specs tagged or reduced; by owner decision A (2026-12-01) the allowance stays as tracked debt for the 115 remaining legacy declarations; `npm run check` passes | Low | Done |
+| F2 | Final comparison | F1 | Two timing runs compared with T2; result in `docs/DEVELOPMENT_REFERENCE.md` §4; plan set to `Awaiting owner acceptance` | Minimal plus runs | Done |
 
 ### T2: baseline timing
 
@@ -138,8 +138,13 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - C10 (2026-12-01): runtime cases in the 23 rendering specs 121 → 74 (49 launches fewer); text-wrapping, sticky-location-bar and location-path retired. Wrapping, scroll-edge fades, windowing, sticky bars, the location path and the tall-viewport Search growth moved to six browser-tier files that set the page size with `page.viewport`; twelve Standard baselines that differed from their kept Vim baselines only by the Vim block caret or the status label were retired (the native Insert caret stays baselined in attachment-validation `image-only-insert-empty` and `image-only-standard-blank-row` with `caret: 'initial'`). Cases whose only Electron reason was a window resize or native wheel were left untagged for F1: scroll-continuity, scroll-selection gg and H/M/L, windowed-list resize, two leave-layout-stability cases and layout-density. F1 should also reassess the row-drag `@input` tags (C5, C10). The unasserted `loading-font.png` capture in window-appearance stays as lifecycle evidence under DEVELOPMENT.md §9.
 - Intermediate measurement after C10 (2026-12-01, HEAD 378e19bf, same host and six workers as T2, `npm run test:e2e:timing`): 762 cases (759 passed; the three visible focus-loss cases of `selection-interruptions.spec.ts` failed their `document.hasFocus()` precondition with the owner away), 163.4 s wall, 857.4 s summed (including about 32 s of those three timeouts), 773 launches, 466.8 s launch phases, 55.4 s teardown. Compared with T2: cases −38%, wall −44%, summed −44%, launches −34%. 608 declarations remain, 157 untagged within the allowance.
 - F1 part 1 (2026-12-01): every declaration in the 13 specs no batch had touched is tagged or moved (59 → 43 runtime cases, 18 launches fewer): always-on-top collapses to one boundary case with pin layout, tooltip and focus in the browser tier; about-window and context-menu variants share launches; typography and date-like-indicator keep one explicit Standard group for their baselines; the shared-application selector check moved to `scripts/e2e-shared-application.test.mts`; the selection-interruptions preview round trip moved to the browser tier. Two context-menu right-click cases were removed because they still passed with their fixes (f9d79977, 1af79910) reverted; unit tests catch both mechanisms, including a new `NodeList.test.tsx` case for the previously unguarded 1af79910 enter-control press. Totals: 602 declarations, 115 untagged.
-- Owner decision pending (asked 2026-12-01): the 115 remaining untagged declarations, mostly browser-tier candidates, some needing attachment loading and a colour-scheme switch in the browser harness. Option A (recommended): run F2 now and keep the per-file allowance as tracked debt that cannot grow, with migration in a separate later initiative. Option B: add three tasks beyond the 15-task budget (browser harness support for attachments and themes, then two migration batches) and remove the allowance.
-- Final (F2): pending.
+- Owner decision (2026-12-01): option A. The 115 remaining untagged declarations, mostly browser-tier candidates (some need attachment loading and a colour-scheme switch in the browser harness), stay within the per-file allowance as tracked debt that cannot grow; their migration is a separate later initiative. Option B (three extra tasks to remove the allowance) was declined for now.
+- The three visible focus-loss cases of `selection-interruptions.spec.ts` pending since C4 passed with the owner present (4 of 4).
+- Final (F2, 2026-12-01, runtime inputs of `a6879e58`, same host and six workers as T2): 746 cases passed in both runs; wall 157.0 s and 163.9 s; summed 820.1 s and 856.5 s; 755 launches; launch phases 459.6 s and 486.8 s; teardown 56.0 s and 57.9 s. Against T2: cases −39%, launches −36%, wall and summed time about −45%. Recorded in `docs/DEVELOPMENT_REFERENCE.md` §4.
+
+## Acceptance
+
+Implementation is finished; the initiative is not closed. Delivered commits: `6c9c4b5d` (admission policy and check), `be15dac0` (plan), `a9e72869` (baseline), `293f66b4` (browser tier and pilot), `476c6e39` (C1), `f8d8bde0` (C1 follow-up), `994eaf13` (C2), `7e0adc47` (C3), `f218e3d6` (C4), `23901dba` (C5), `ec34f5d2` (C6), `54ab1772` (C7), `fe9b4e76` (C8), `188fcf6d` (C9), `378e19bf` (C10), `a6879e58` (F1 part 1) and the F2 commit. Limitations: the CI check job's Chromium install and 10-minute timeout are unverified until the next push; the Linux Electron subset lost keyboard rule cases that now run in the unit and browser tiers on every platform; 115 legacy untagged declarations remain as tracked debt. Owner inspection: run `npm run test:e2e:timing` and compare with the table in `docs/DEVELOPMENT_REFERENCE.md` §4; run `npm run check` to see the unit and browser tiers; optionally push to observe the CI check job. Accepting closes the initiative (plan and index row removed); rejecting records the issues and the next repair task within the closure allowance.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 
 ## Owner Involvement
