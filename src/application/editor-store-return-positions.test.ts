@@ -211,6 +211,21 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.16.4
+  it('records no Tree position when entering a root node from a keyword view', async () => {
+    const { store, measure } = await open()
+    store.toggleKeywordPhrase('Other')
+    expect(store.openKeyword('other')).toBe(true)
+    expect(snapshot(store).location.selectedNodeId).toBe('other')
+    measure(200)
+
+    store.enter()
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(returnRowTop(store)).toBeUndefined()
+  })
+
   it('replaces an older position of the same node when Agenda enters it again', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'other', 200)

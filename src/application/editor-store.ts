@@ -270,9 +270,7 @@ export class EditorStore {
           // Normal callers request saves only after initialization; retain this guard for
           // unavailable state rather than exposing the scheduler's callback publicly.
           if (state.status !== 'ready') return undefined
-          // A keyword view's rows are not the origin location's, so its row position is not saved.
-          const measured =
-            state.agenda === undefined && state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
+          const measured = this.treeRowTop(state)
           // Number.isFinite(undefined) is false too; the explicit check narrows the type.
           if (measured !== undefined && Number.isFinite(measured))
             this.selectedRowTop = Math.max(0, Math.round(measured))
@@ -577,7 +575,7 @@ export class EditorStore {
     const keywordOrigin = state.keywordView?.origin
     const origin =
       keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
-    const measured = state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
+    const measured = this.treeRowTop(state)
     if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
     const date = new Date()
     const today =
@@ -772,6 +770,11 @@ export class EditorStore {
    */
   public getRestoredSelectedRowTop(): number | undefined {
     return this.restoredSelectedRowTop
+  }
+
+  /** Only a row displayed in Tree can supply a position for that Tree location. */
+  private treeRowTop(state: ReadySnapshot): number | undefined {
+    return state.agenda === undefined && state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
   }
 
   /**
@@ -1437,8 +1440,7 @@ export class EditorStore {
       selected?.kind === 'node' ? { currentParentId: null, selectedNodeId: selected.nodeId } : state.location
     const transition = enterTransition(state.document, location)
     if (transition === undefined) return
-    // Agenda's rows are not the list going back shows, so entering from Agenda records no position.
-    const rowTop = state.agenda === undefined ? this.readSelectedRowTop?.() : undefined
+    const rowTop = this.treeRowTop(state)
     // An entry without a measurement must not leave an older position of the same node in place.
     if (rowTop !== undefined && Number.isFinite(rowTop))
       this.returnPositions.remember(location.selectedNodeId, location.currentParentId, rowTop)
