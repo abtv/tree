@@ -1,18 +1,14 @@
-// @editing-modes: both
+// @editing-modes: independent
 import {
-  allowRendererError,
   attachmentFiles,
+  attachmentPath,
   closeApp,
   configureHiddenParallelTests,
-  describeForEachEditingMode,
-  documentGenerations,
   documentPath,
-  exactMessage,
   expect,
   fireIdleSave,
   firePaste,
   idleSavePoll,
-  lockSystemClipboard,
   launchTree,
   node,
   parent,
@@ -29,8 +25,9 @@ import {
   writeClipboardText,
 } from './fixtures'
 import type { Page } from '@playwright/test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { onePixelPng } from '../../src/shared/png-test-utils'
 
 function rowsSeed(count: number, suffix = '') {
   return {
@@ -74,96 +71,40 @@ function viewportTop(locator: ReturnType<Page['getByRole']>): Promise<number> {
   })
 }
 
-function depthSeed(depth: number) {
-  const root = { id: 'n0', text: 'Level 1', children: [] as Array<{ id: string; text: string; children: never[] }> }
-  let current = root
-  for (let index = 1; index < depth; index += 1) {
-    const child = { id: `n${index}`, text: `Level ${index + 1}`, children: [] as never[] }
-    current.children.push(child)
-    current = child
-  }
+function recoverySeed(withImage: boolean) {
   return {
-    document: { roots: [root] },
-    location: { currentParentId: depth === 1 ? null : current.id, selectedNodeId: current.id },
+    document: {
+      roots: [
+        {
+          id: 'root',
+          text: 'Recover me',
+          children: [],
+          ...(withImage ? { attachment: { id: 'kept', mimeType: 'image/png' } } : {}),
+        },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'root' },
   }
 }
 
-function depthSeedWithLeaf(parentDepth: number) {
-  type BuiltNode = { id: string; text: string; children: BuiltNode[] }
-  const root: BuiltNode = { id: 'n0', text: 'Level 1', children: [] }
-  let current = root
-  for (let index = 1; index < parentDepth; index += 1) {
-    const child: BuiltNode = { id: `n${index}`, text: `Level ${index + 1}`, children: [] }
-    current.children.push(child)
-    current = child
-  }
-  const leaf: BuiltNode = { id: `n${parentDepth}`, text: `Level ${parentDepth + 1}`, children: [] }
-  current.children.push(leaf)
-  return {
-    document: { roots: [root] },
-    location: { currentParentId: current.id, selectedNodeId: leaf.id },
-  }
+/** Seeds an older retained generation whose node still holds an image, with the image file. */
+function seedImageGeneration(userDataDir: string): void {
+  seedDocument(userDataDir, recoverySeed(true))
+  const generation = join(userDataDir, 'data', 'document.1.json')
+
+  writeFileSync(generation, readFileSync(documentPath(userDataDir)))
+  const past = new Date(Date.now() - 60_000)
+
+  utimesSync(generation, past, past)
+  mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+  writeFileSync(attachmentPath(userDataDir, 'kept'), onePixelPng)
 }
 
-// Level 18 with two level-19 children, each holding a level-20 leaf: yanking the second subtree and
-// putting it after the first subtree's leaf would place its child at level 21.
-function overDepthPasteSeed() {
-  type BuiltNode = { id: string; text: string; children: BuiltNode[] }
-  const root: BuiltNode = { id: 'n0', text: 'Level 1', children: [] }
-  let current = root
-  for (let index = 1; index < 18; index += 1) {
-    const child: BuiltNode = { id: `n${index}`, text: `Level ${index + 1}`, children: [] }
-    current.children.push(child)
-    current = child
-  }
-  const target: BuiltNode = {
-    id: 'n18',
-    text: 'Level 19',
-    children: [{ id: 'n19', text: 'Level 20', children: [] }],
-  }
-  const source: BuiltNode = {
-    id: 'm18',
-    text: 'Source level 19',
-    children: [{ id: 'm19', text: 'Source level 20', children: [] }],
-  }
-  current.children.push(target, source)
-  return {
-    document: { roots: [root] },
-    location: { currentParentId: current.id, selectedNodeId: target.id },
-  }
-}
-
-test.describe('persistence', () => {
+// The maximum-depth rules live in `editor-store.test.ts`, `use-node-input-bindings.test.tsx`,
+// `document-serialization.test.ts` and `file-services.test.ts` (an over-depth file stays unchanged).
+// `drag-and-drop-hierarchy.spec.ts` keeps the real over-depth operation error.
+test.describe('persistence', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
-
-  // @requirement PRODUCT.md §2.3
-  test('rejects a child below level 20 without changing the editor or persisted bytes', async ({ userDataDir }) => {
-    seedDocument(userDataDir, depthSeed(20))
-    const before = readFileSync(`${userDataDir}/data/document.json`)
-    const { app, window } = await launchTree(userDataDir)
-
-    allowRendererError(exactMessage('Operation failed: Nodes cannot be nested deeper than 20 levels.'))
-
-    await window.keyboard.press('Enter')
-
-    await expect(window.getByRole('alert')).toHaveText(
-      'Operation failed: Nodes cannot be nested deeper than 20 levels.',
-    )
-    expect(readFileSync(`${userDataDir}/data/document.json`)).toEqual(before)
-
-    await closeApp(app)
-  })
-
-  test('shows the document error and leaves an over-depth file byte-for-byte unchanged', async ({ userDataDir }) => {
-    seedDocument(userDataDir, depthSeed(21))
-    const before = readFileSync(`${userDataDir}/data/document.json`)
-
-    allowRendererError(exactMessage('Operation failed: Nodes cannot be nested deeper than 20 levels.'))
-    const { window } = await launchTree(userDataDir, { expectReady: false })
-
-    await expect(window.getByRole('alert')).toContainText('Nodes cannot be nested deeper than 20 levels.')
-    expect(readFileSync(`${userDataDir}/data/document.json`)).toEqual(before)
-  })
 
   test('rejects unsafe persisted attachment ids and link destinations before writing', async ({ userDataDir }) => {
     const { window } = await launchTree(userDataDir)
@@ -317,7 +258,11 @@ test.describe('persistence', () => {
     await writeClipboardImage(first.app)
     await firePaste(node(first.window, 1))
 
-    await expect(first.window.getByAltText('Attached image')).toBeVisible()
+    const image = first.window.getByAltText('Attached image')
+
+    await expect(image).toBeVisible()
+    // The browser decoded the pasted bytes, not only laid out an image element.
+    expect(await image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
     unlockSystemClipboard()
 
@@ -351,151 +296,39 @@ test.describe('persistence', () => {
     await expect(second.window.getByRole('link', { name: 'https://example.com' })).toBeVisible()
   })
 
+  // A real deletion that leaves the image only in a generation is covered by `attachment-cleanup.spec.ts`;
+  // this case keeps the cleanup that a restarted application runs with no undo history.
   test('retains an attachment referenced only by a generation across restart', async ({ userDataDir }) => {
-    const first = await launchTree(userDataDir)
+    seedImageGeneration(userDataDir)
+    seedDocument(userDataDir, recoverySeed(false))
+    const { app, window } = await launchTree(userDataDir)
 
-    await typeInto(node(first.window, 1), 'Recover me')
-    await writeClipboardImage(first.app)
-    await firePaste(node(first.window, 1))
+    await expect(node(window, 1)).toHaveValue('Recover me')
+    await expect(window.getByAltText('Attached image')).toHaveCount(0)
+    await expect.poll(() => attachmentFiles(userDataDir)).toEqual(['kept.png'])
 
-    await expect(first.window.getByAltText('Attached image')).toBeVisible()
-
-    unlockSystemClipboard()
-
-    await expect.poll(() => attachmentFiles(userDataDir)).toHaveLength(1)
-    await expect
-      .poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.attachment?.id)
-      .toEqual(expect.any(String))
-
-    const attachmentId = readPersisted(userDataDir).document.roots[0]!.attachment!.id
-
-    await node(first.window, 1).focus()
-
-    await first.window.keyboard.press('Meta+Backspace')
-
-    await expect(first.window.getByAltText('Attached image')).toHaveCount(0)
-
-    await closeApp(first.app)
+    await closeApp(app)
 
     expect(readPersisted(userDataDir).document.roots[0]?.attachment).toBeUndefined()
-
-    const generation = documentGenerations(userDataDir).find((name) => {
-      const state = JSON.parse(readFileSync(join(userDataDir, 'data', name), 'utf8')) as {
-        document: { roots: { attachment?: { id: string } }[] }
-      }
-      return state.document.roots[0]?.attachment?.id === attachmentId
-    })
-
-    expect(generation).toBeDefined()
-    expect(attachmentFiles(userDataDir)).toEqual([`${attachmentId}.png`])
-
-    const second = await launchTree(userDataDir)
-
-    await expect(second.window.getByAltText('Attached image')).toHaveCount(0)
-    await expect.poll(() => attachmentFiles(userDataDir)).toEqual([`${attachmentId}.png`])
-
-    await closeApp(second.app)
-
-    expect(attachmentFiles(userDataDir)).toEqual([`${attachmentId}.png`])
+    expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
   })
 
   test('recovers a generation document including its image after the primary is damaged', async ({ userDataDir }) => {
-    const first = await launchTree(userDataDir)
-
-    await typeInto(node(first.window, 1), 'Recover me')
-    await writeClipboardImage(first.app)
-    await firePaste(node(first.window, 1))
-
-    await expect(first.window.getByAltText('Attached image')).toBeVisible()
-
-    unlockSystemClipboard()
-
-    await expect.poll(() => attachmentFiles(userDataDir)).toHaveLength(1)
-    await expect
-      .poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.attachment?.id)
-      .toEqual(expect.any(String))
-
-    const attachmentId = readPersisted(userDataDir).document.roots[0]!.attachment!.id
-
-    await node(first.window, 1).focus()
-
-    await first.window.keyboard.press('Meta+Backspace')
-
-    await expect(first.window.getByAltText('Attached image')).toHaveCount(0)
-
-    await closeApp(first.app)
-
-    const generation = documentGenerations(userDataDir).find((name) => {
-      const state = JSON.parse(readFileSync(join(userDataDir, 'data', name), 'utf8')) as {
-        document: { roots: { attachment?: { id: string } }[] }
-      }
-      return state.document.roots[0]?.attachment?.id === attachmentId
-    })
-
-    expect(generation).toBeDefined()
-
+    seedImageGeneration(userDataDir)
     writeFileSync(documentPath(userDataDir), '{ damaged')
-    const second = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
 
-    await expect(node(second.window, 1)).toHaveValue('Recover me')
-    await expect(second.window.getByAltText('Attached image')).toBeVisible()
-    expect(attachmentFiles(userDataDir)).toEqual([`${attachmentId}.png`])
+    await expect(node(window, 1)).toHaveValue('Recover me')
+    await expect(window.getByAltText('Attached image')).toBeVisible()
+    expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
 
-    await closeApp(second.app)
-  })
-
-  test('enters a level-20 leaf through its indicator and still rejects creating a child', async ({ userDataDir }) => {
-    seedDocument(userDataDir, depthSeedWithLeaf(19))
-    const before = readFileSync(documentPath(userDataDir))
-    const { window } = await launchTree(userDataDir)
-
-    allowRendererError(/^Operation failed: Nodes cannot be nested deeper than 20 levels\.$/)
-
-    await window.getByRole('button', { name: 'Enter node 1' }).click()
-
-    await expect(parent(window)).toHaveValue('Level 20')
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(0)
-
-    await window.keyboard.press('Enter')
-
-    await expect(window.getByRole('alert')).toHaveText(
-      'Operation failed: Nodes cannot be nested deeper than 20 levels.',
-    )
-    expect(readFileSync(documentPath(userDataDir))).toEqual(before)
-  })
-
-  test('rejects an over-depth paste without changing the persisted bytes or showing a save error', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, overDepthPasteSeed())
-    const before = readFileSync(documentPath(userDataDir))
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    allowRendererError(exactMessage('Operation failed: Nodes cannot be nested deeper than 20 levels.'))
-
-    // Yank the level-19 sibling subtree, enter the target's parent, and put the register after the
-    // level-20 node: the copied child would land at level 21, so the paste must reject in full.
-    await node(window, 2).focus()
-
-    await lockSystemClipboard()
-    await window.keyboard.press('y')
-    await window.keyboard.press('y')
-    await window.getByRole('button', { name: 'Enter node 1' }).click()
-
-    await expect(parent(window)).toHaveValue('Level 19')
-
-    await window.keyboard.press('p')
-
-    await expect(window.getByRole('alert')).toHaveText(
-      'Operation failed: Nodes cannot be nested deeper than 20 levels.',
-    )
-    await expect(window.locator('.save-error[role="status"]')).toHaveCount(0)
-    await expect(window.locator('.persistence-locked')).toHaveCount(0)
-    expect(readFileSync(documentPath(userDataDir))).toEqual(before)
+    await closeApp(app)
   })
 })
 
-describeForEachEditingMode('persistence of the selection', () => {
+// Restoring the document, current parent and selection reads the saved file in either editing mode. The
+// assertions check neither the startup mode nor the restored caret, so the case runs once.
+test.describe('persistence of the selection', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   // @requirement PRODUCT.md §16

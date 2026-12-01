@@ -90,12 +90,15 @@ async function inspectGeometry(page: Page, error = false): Promise<void> {
   if (error) expect(geometry.errorCount).toBeGreaterThan(0)
 }
 
-test.describe('desktop Export Notes', () => {
+// Command availability while an export runs or the document cannot open, and the command-panel entries,
+// are covered by `desktop-data-operations.test.ts`, `application-menu.test.ts` and `use-command-panel.test.tsx`;
+// `notes-import.spec.ts` imports from the load-error state through the command panel.
+test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §25.2
-  test('dismisses completed export feedback when colon opens the command panel', async ({ userDataDir }, testInfo) => {
+  test('dismisses completed export feedback when colon opens the command panel', async ({ userDataDir }) => {
     seed(userDataDir)
     const destination = join(userDataDir, 'Notes.zip')
     const { app, window } = await launchTree(userDataDir, { vimPreference: true })
@@ -113,7 +116,6 @@ test.describe('desktop Export Notes', () => {
     await expect(window.getByRole('combobox', { name: 'Command' })).toBeFocused()
     expect(await panel.count()).toBe(0)
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await window.screenshot({ path: testInfo.outputPath('command-after-export.png') })
 
     await window.keyboard.press('Escape')
 
@@ -122,124 +124,86 @@ test.describe('desktop Export Notes', () => {
     expect(exportedText(destination)).toBe('Synthetic export notes')
   })
 
-  // @requirement PRODUCT.md §20.2.28
-  test('exports through the command panel and blocks data commands while running', async ({ userDataDir }) => {
+  // The light and dark panels are captured in one flow; each appearance switch is asserted through the
+  // page background before its baselines.
+  // @requirement PRODUCT.md §25
+  // @requirement PRODUCT.md §25.1
+  // @requirement PRODUCT.md §25.2
+  test('flushes, exports in the background and shows running, done and failed panels', async ({ userDataDir }) => {
     seed(userDataDir)
-    const destination = join(userDataDir, 'Panel Notes.zip')
+    const destination = join(userDataDir, 'Notes.zip')
     const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    const panel = window.getByRole('complementary', { name: 'Notes activity' })
+    const capture = async (state: 'running' | 'done' | 'failed', order: readonly ('light' | 'dark')[]) => {
+      for (const appearance of order) {
+        await window.emulateMedia({ colorScheme: appearance })
 
+        await expect(window.locator('html')).toHaveCSS(
+          'background-color',
+          appearance === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)',
+        )
+        await expect(panel).toHaveScreenshot(`export-${state}-${appearance}.png`)
+      }
+    }
+
+    await window.clock.install()
     await choosePath(app, destination)
+    await node(window, 1).fill('The latest notes before export')
     await holdExport(app)
-    await node(window, 1).focus()
-
-    await window.keyboard.press('Meta+Shift+p')
-    await window.getByRole('combobox', { name: 'Command' }).fill('export-notes')
-    await window.keyboard.press('Enter')
+    await startExport(app)
     await waitForExport(app)
 
-    await window.keyboard.press('Meta+Shift+p')
-    await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
+    await expect(panel).toContainText('Exporting Notes…')
+    expect(existsSync(destination)).toBe(false)
+    expect(await availability(app)).toEqual([false, false])
 
-    await expect(window.locator('#command-import-notes')).toHaveAttribute('aria-disabled', 'true')
+    await inspectGeometry(window)
+    await capture('running', ['light', 'dark'])
 
-    await window.screenshot({ path: '.scratch/menu-command-parity/disabled-data-command.png' })
+    // The worker already took its snapshot. Later editing remains usable and is saved separately.
+    await node(window, 1).fill('Editing continues during export')
+    await fireIdleSave(window)
+
+    // A save briefly renames the primary away; retry the read as well as its assertion.
+    await expect(async () => {
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Editing continues during export')
+    }).toPass(idleSavePoll)
+
+    await app.evaluate(() => globalThis.__treeArchiveWorkers.release())
+
+    await expect(panel).toContainText('Exported “Notes.zip”.')
+    expect(exportedText(destination)).toBe('The latest notes before export')
+    await expect(panel.getByRole('button', { name: 'OK' })).toHaveCount(0)
+    await capture('done', ['dark', 'light'])
+
+    await window.clock.fastForward(5000)
+
+    await expect(panel).toHaveCount(0)
+
+    await blockSaves(app)
+    allowRendererError(
+      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
+    )
+    await node(window, 1).fill('A pending edit cannot be saved')
+    await startExport(app)
+
+    await expect(panel).toContainText('Export failed. Your latest changes could not be saved:')
+
+    await inspectGeometry(window, true)
+    await capture('failed', ['light', 'dark'])
+    await window.clock.fastForward(6000)
+
+    await expect(panel).toBeVisible()
+
+    await panel.getByRole('button', { name: 'OK' }).focus()
+
     await window.keyboard.press('Enter')
 
-    await expect(window.getByRole('combobox', { name: 'Command' })).toBeFocused()
+    await expect(panel).toHaveCount(0)
+    await expect(node(window, 1)).toBeFocused()
 
-    await window.keyboard.press('Escape')
-    await app.evaluate(() => {
-      globalThis.__treeArchiveWorkers.release()
-    })
-
-    await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText('Exported')
-    expect(exportedText(destination)).toBe('Synthetic export notes')
+    await restoreSaves(app)
   })
-
-  for (const appearance of ['light', 'dark'] as const) {
-    // @requirement PRODUCT.md §25
-    // @requirement PRODUCT.md §25.1
-    // @requirement PRODUCT.md §25.2
-    test(`flushes, exports in the background and shows running, done and failed panels (${appearance})`, async ({
-      userDataDir,
-    }) => {
-      seed(userDataDir)
-      const destination = join(userDataDir, 'Notes.zip')
-      const { app, window } = await launchTree(userDataDir, { appearance, vimPreference: false })
-
-      await window.emulateMedia({ colorScheme: appearance })
-
-      await expect(window.locator('html')).toHaveCSS(
-        'background-color',
-        appearance === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)',
-      )
-
-      await window.clock.install()
-      await choosePath(app, destination)
-      await node(window, 1).fill('The latest notes before export')
-      await holdExport(app)
-      await startExport(app)
-      await waitForExport(app)
-      const panel = window.getByRole('complementary', { name: 'Notes activity' })
-
-      await expect(panel).toContainText('Exporting Notes…')
-      expect(existsSync(destination)).toBe(false)
-      expect(await availability(app)).toEqual([false, false])
-
-      await inspectGeometry(window)
-
-      await expect(panel).toHaveScreenshot(`export-running-${appearance}.png`)
-
-      await window.screenshot({ path: `.scratch/desktop-notes-export/running-${appearance}.png` })
-
-      // The worker already took its snapshot. Later editing remains usable and is saved separately.
-      await node(window, 1).fill('Editing continues during export')
-      await fireIdleSave(window)
-
-      // A save briefly renames the primary away; retry the read as well as its assertion.
-      await expect(async () => {
-        expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Editing continues during export')
-      }).toPass(idleSavePoll)
-
-      await app.evaluate(() => globalThis.__treeArchiveWorkers.release())
-
-      await expect(panel).toContainText('Exported “Notes.zip”.')
-      expect(exportedText(destination)).toBe('The latest notes before export')
-      await expect(panel.getByRole('button', { name: 'OK' })).toHaveCount(0)
-      await expect(panel).toHaveScreenshot(`export-done-${appearance}.png`)
-
-      await window.clock.fastForward(5000)
-
-      await expect(panel).toHaveCount(0)
-
-      await blockSaves(app)
-      allowRendererError(
-        exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-      )
-      await node(window, 1).fill('A pending edit cannot be saved')
-      await startExport(app)
-
-      await expect(panel).toContainText('Export failed. Your latest changes could not be saved:')
-
-      await inspectGeometry(window, true)
-
-      await expect(panel).toHaveScreenshot(`export-failed-${appearance}.png`)
-
-      await window.screenshot({ path: `.scratch/desktop-notes-export/failed-${appearance}.png` })
-      await window.clock.fastForward(6000)
-
-      await expect(panel).toBeVisible()
-
-      await panel.getByRole('button', { name: 'OK' }).focus()
-
-      await window.keyboard.press('Enter')
-
-      await expect(panel).toHaveCount(0)
-      await expect(node(window, 1)).toBeFocused()
-
-      await restoreSaves(app)
-    })
-  }
 
   // @requirement PRODUCT.md §25.2
   test('cancels the native choice and active export while preserving an existing archive', async ({ userDataDir }) => {
@@ -353,15 +317,5 @@ test.describe('desktop Export Notes', () => {
     await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
     expect(exportedText(destination)).toBe('ABCthetic export notes')
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('ABCthetic export notes')
-  })
-
-  // @requirement PRODUCT.md §25.1
-  test('disables export and keeps import available in the load-error state', async ({ userDataDir }) => {
-    mkdirSync(join(userDataDir, 'data'), { recursive: true })
-    writeFileSync(join(userDataDir, 'data', 'document.json'), 'invalid notes')
-    const { app, window } = await launchTree(userDataDir, { expectReady: false })
-
-    await expect(window.getByText('Tree could not open this document')).toBeVisible()
-    expect(await availability(app)).toEqual([false, true])
   })
 })

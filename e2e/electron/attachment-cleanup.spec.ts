@@ -41,7 +41,7 @@ function readCleanupCount(app: ElectronApplication): Promise<number> {
   return app.evaluate(() => (globalThis as typeof globalThis & { cleanupCount?: number }).cleanupCount ?? 0)
 }
 
-test.describe('attachment cleanup', () => {
+test.describe('attachment cleanup', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §17
   test('retains a deleted image while a recovery generation references it and removes it afterwards', async ({
     userDataDir,

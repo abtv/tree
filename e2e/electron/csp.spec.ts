@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, launchTree, node, seedDocument, test, typeInto } from './fixtures'
 
-test.describe('content security policy', () => {
+test.describe('content security policy', { tag: '@boundary' }, () => {
   test('is present and does not block application resources', async ({ userDataDir }) => {
     const { window } = await launchTree(userDataDir)
 

@@ -11,7 +11,7 @@ import {
   typeInto,
 } from './fixtures'
 
-test.describe('unexpected renderer errors', () => {
+test.describe('unexpected renderer errors', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §21
   test('shows the fallback and reloads the last saved document', async ({ userDataDir }) => {
     // Quit flushes the document deterministically, so the last saved document is a known baseline.

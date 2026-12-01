@@ -26,12 +26,12 @@ import {
   writeClipboardText,
 } from './fixtures'
 
-test.describe('save failure lock', () => {
+test.describe('save failure lock', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   // @requirement PRODUCT.md §11
   // @requirement PRODUCT.md §20.1
-  test('stops drag autoscroll when a save failure locks editing', async ({ userDataDir }, testInfo) => {
+  test('stops drag autoscroll when a save failure locks editing', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: Array.from({ length: 100 }, (_, index) => ({ id: `n${index}`, text: `Row ${index}`, children: [] })),
@@ -65,7 +65,6 @@ test.describe('save failure lock', () => {
     await window.mouse.move(viewport.x + viewport.width / 2, viewport.y + viewport.height - 1)
 
     await expect.poll(scrollTop).toBeGreaterThan(100)
-    await window.screenshot({ path: testInfo.outputPath('drag-scrolling.png') })
 
     await fireIdleSave(window)
 
@@ -76,7 +75,6 @@ test.describe('save failure lock', () => {
     await window.waitForTimeout(300)
 
     expect(await scrollTop()).toBe(stopped)
-    await window.screenshot({ path: testInfo.outputPath('drag-cancelled.png') })
     await window.mouse.up()
 
     await expect(input).not.toBeEditable()

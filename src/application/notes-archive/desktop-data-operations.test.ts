@@ -1048,6 +1048,11 @@ describe('desktop notes operations', () => {
       canImport: false,
       canInstallUpdate: false,
     })
+    // The command panel offers the same entries as the File menu, disabled while the export runs.
+    expect(operations.menuCommands.getSnapshot().map(({ name, enabled }) => ({ name, enabled }))).toEqual([
+      { name: 'export-notes', enabled: false },
+      { name: 'import-notes', enabled: false },
+    ])
 
     progress({ imagesDone: 1, imageCount: 2 })
 
@@ -1059,6 +1064,7 @@ describe('desktop notes operations', () => {
 
     expect(api.startNotesExport).toHaveBeenCalledOnce()
     expect(operations.getSnapshot()).toEqual({ phase: 'done', text: 'Exported “Notes.zip”.', autoDismiss: true })
+    expect(operations.menuCommands.getSnapshot().every(({ enabled }) => enabled)).toBe(true)
 
     await vi.advanceTimersByTimeAsync(4999)
 

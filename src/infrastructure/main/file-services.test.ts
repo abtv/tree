@@ -785,6 +785,26 @@ describe('file services', () => {
     await expect(services.load()).rejects.toThrow()
   })
 
+  // @requirement PRODUCT.md §2.3
+  it('rejects a primary with a node below level 20 and leaves it byte-for-byte unchanged', async () => {
+    const { directory, services } = await servicesForTest()
+    let node: { id: string; text: string; children: unknown[] } = { id: 'n20', text: 'Level 21', children: [] }
+    for (let level = 19; level >= 0; level -= 1)
+      node = { id: `n${level}`, text: `Level ${level + 1}`, children: [node] }
+    const primary = JSON.stringify({
+      version: 2,
+      document: { roots: [node] },
+      location: { currentParentId: null, selectedNodeId: 'n0' },
+    })
+
+    await writeFile(join(directory, 'document.json'), primary, 'utf8')
+
+    await expect(services.load()).rejects.toThrow('Nodes cannot be nested deeper than 20 levels.')
+
+    expect(await readFile(join(directory, 'document.json'), 'utf8')).toBe(primary)
+    await expect(readFile(join(directory, 'document.json.tmp'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it.each([false, true])(
     'rejects a null primary without changing files (with recovery files: %s)',
     async (withRecovery) => {
@@ -1393,15 +1413,18 @@ describe('notes export and import support', () => {
     expect(await readdir(join(directory, 'attachments'))).toEqual(['new.png'])
   })
 
+  // @requirement PRODUCT.md §25.4
   it('never opens the replaced notes when the imported document is damaged', async () => {
-    const { userData, services, create } = await archiveServicesForTest()
+    const { userData, directory, services, create } = await archiveServicesForTest()
 
     await services.load()
+    await services.writeAttachment('old', new Uint8Array([1]))
     await services.save(stateWithoutImage('Old'))
     await services.save(stateWithoutImage('Older generation exists'))
     const staging = await services.createStagingDirectory()
+    const damaged = '{"version":2,"document":'
 
-    await writeFile(join(staging, 'document.json'), '{"version":2,"document":')
+    await writeFile(join(staging, 'document.json'), damaged)
     await writeFile(
       join(userData, '.notes-import', 'commit.json'),
       JSON.stringify({ staging: basename(staging), replaced: 'damaged' }),
@@ -1410,6 +1433,18 @@ describe('notes export and import support', () => {
     const restarted = create()
     await expect(restarted.load()).rejects.toThrow(SyntaxError)
     expect(restarted.isNotesRecoveryRequired()).toBe(false)
+
+    // Recovery completed the replacement: the previous notes are kept aside, never reopened.
+    const folder = join(userData, 'Replaced Notes', 'damaged')
+
+    expect((await readdir(folder)).sort()).toEqual(['attachments', 'document.1.json', 'document.json'])
+    expect(JSON.parse(await readFile(join(folder, 'document.json'), 'utf8'))).toEqual(
+      stateWithoutImage('Older generation exists'),
+    )
+    expect(await readdir(join(folder, 'attachments'))).toEqual(['old.png'])
+    expect(await readFile(join(directory, 'document.json'), 'utf8')).toBe(damaged)
+    expect(await generationFiles(directory)).toEqual([])
+    await expect(readFile(join(userData, '.notes-import', 'commit.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it.each(['replace', 'save', 'image write', 'cleanup'] as const)(

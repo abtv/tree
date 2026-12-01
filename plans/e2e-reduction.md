@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: C9
+Next task: C10
 
 ## Objective
 
@@ -72,8 +72,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Done |
 | C7 | Completion batch | B1 | Batch procedure | Low | Done |
 | C8 | Search and panel batch | B1 | Batch procedure | Low | Done |
-| C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Ready |
-| C10 | Rendering batch | B1 | Batch procedure | Low | Planned |
+| C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Done |
+| C10 | Rendering batch | B1 | Batch procedure | Low | Ready |
 | F1 | Strict admission | C1–C10 | Remaining specs tagged or reduced; allowance file and code removed; `npm run check` passes | Low | Planned |
 | F2 | Final comparison | F1 | Two timing runs compared with T2; result in `docs/DEVELOPMENT_REFERENCE.md` §4; plan set to `Awaiting owner acceptance` | Minimal plus runs | Planned |
 
@@ -134,6 +134,7 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - C6 (2026-12-01): runtime cases in the Agenda specs except completion 108 → 74 (38 launches fewer); `agenda-week.spec.ts` retired. The seven read-only Replace command variants of `agenda-vim.spec.ts` share one launch with an independent reset per step; Agenda search, week shifting and J/K moved to real App and store tests (`App.agenda-search.test.tsx`, `App.agenda-week.test.tsx`, `App.flat-agenda.test.tsx`). Sixteen untagged later candidates remain (several need the browser tier to load attachment images). For C7: after C6 the only Standard Cmd+V and Cmd+Z in an Agenda editor in Electron are in `agenda-completion.spec.ts`; keep them or an equivalent.
 - C7 (2026-12-01): runtime cases in the completion, emoji, link-styling and date-indicator specs 67 → 34 (33 launches fewer). Tree and Agenda editors share one binding set and completion wrapper, so the full date, emoji and paste flows run as complementary view × mode pairs instead of full matrices; relative-unit, coincident-choice and hyperlink-exclusion rules moved to `App.completion.test.tsx`; Vim emoji stepping and the date-like indicator flows moved to the browser tier. The Agenda Standard Cmd+V and Cmd+Z coverage from the C6 note stays in `agenda-completion.spec.ts`. Ten untagged later candidates remain, several needing a colour-scheme switch in the browser tier. For F1: `date-like-indicator.spec.ts` still declares `both` although only its Standard block runs (kept for the `-standard` baseline names).
 - C8 (2026-12-01): runtime cases in the search, keyword, command-panel, image-search, line-number, marked and starred specs 129 → 96 (43 launches fewer). Search, Agenda Find (now also in Standard editing), keyword and command-panel rules moved to real App and store tests and `keywords.browser.test.tsx`; the arrow-scroll probe absorbed the duplicate scroll case and its per-repeat limit is now derived from the row height plus the popup edge inset; marked and starred restarts share one real relaunch run. Thirty-six untagged later candidates remain; most are browser-tier candidates for F1. Observation: a day-header click discards an open Find draft but keeps confirmed Find feedback, which matches `docs/product/search.md` (only node-text clicks close the panel).
+- C9 (2026-12-01): runtime cases in the 16 boundary specs 162 → 123 (45 launches fewer). Historical formats 2–6, recovery generation ordering, depth rejection, attachment validation variants, clipboard representation rules, Replace quit-flush variants, update consent and notes availability moved to domain, real-temp-file, store and component tests; formats 1 and 7 keep real launches; restarts used only as setup are seeded; notes export and import theme runs share one launch with every baseline. The independent review confirmed that each procedure §9 failure path (pending-save flush, save failure, timeout, retry, duplicate requests, menu quit, window close, renderer unavailability) and each SECURITY.md boundary check keeps a real Electron case. Optional later tidy: move `e2e/document-formats.ts`, now also imported by a domain test, under `src/` as a test utility.
 - Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 

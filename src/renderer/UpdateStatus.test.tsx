@@ -2,9 +2,31 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { UpdateStatus } from './UpdateStatus'
-import type { TreeApi, UpdateCommandsState } from '../shared/ipc'
+import type { AppUpdateStatus, TreeApi, UpdateCommandsState } from '../shared/ipc'
 
 afterEach(cleanup)
+
+// @requirement PRODUCT.md §26
+it.each([
+  ['available', 'Update available. Choose Download Update.'],
+  [42, 'Downloading update… 42%'],
+  ['download-failed', 'Download failed. Try Download Update again.'],
+  ['ready', 'Update ready'],
+  ['failed', 'Update failed. Check for Updates to retry.'],
+  ['installing', 'Preparing to restart…'],
+  [null, null],
+] satisfies Array<[AppUpdateStatus, string | null]>)('shows the %s status as %j', async (status, text) => {
+  window.treeApi = {
+    getUpdateCommands: async () => ({ 'check-for-updates': true, 'update-app': false, status }),
+    onUpdateCommandsChanged: () => () => undefined,
+  } as unknown as TreeApi
+  const view = render(<UpdateStatus hidden={false} />)
+
+  await act(async () => undefined)
+
+  expect(view.container.querySelector('.update-status')?.textContent ?? null).toBe(text)
+  expect(screen.queryByRole('button')).toBeNull()
+})
 
 it('keeps newer events over a late snapshot and restores progress after feedback', async () => {
   let listener!: (state: UpdateCommandsState) => void

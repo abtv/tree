@@ -1,20 +1,13 @@
 // @editing-modes: independent
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { onePixelPng } from '../../src/electron/main/png-test-utils'
-import {
-  closeApp,
-  configureHiddenParallelTests,
-  documentPath,
-  expect,
-  launchTree,
-  node,
-  seedDocument,
-  test,
-} from './fixtures'
+import { closeApp, documentPath, expect, launchTree, node, seedDocument, test } from './fixtures'
 
-// A replacement interrupted at each step of its journal (ADR 0024) must open the imported notes on
-// the next start and keep every previous file in the Replaced Notes folder.
+// A replacement interrupted after its journal (ADR 0024) must open the imported notes on the next start
+// and keep every previous file in the Replaced Notes folder. `notes-replacement.property.test.ts` stops
+// recovery at every file operation, and `file-services.test.ts` covers the completed replacement report and
+// a damaged imported document; this start runs every recovery move in the real application.
 
 const FOLDER = '2026-10-23 14-05-09'
 const OLD_DOCUMENT_FILES = ['document.json', 'document.3.json', 'document.json.bak'] as const
@@ -59,87 +52,34 @@ const importedDocument = JSON.stringify({
   location: { currentParentId: null, selectedNodeId: 'imported' },
 })
 
-/** Applies the first steps of the commit, as a crash after them would leave the files. */
-const STAGES: ReadonlyArray<{ name: string; apply: (userDataDir: string, staging: string) => void }> = [
-  { name: 'after the journal', apply: () => {} },
-  {
-    name: 'after the primary document moved',
-    apply: (userDataDir) => {
-      const folder = join(userDataDir, 'Replaced Notes', FOLDER)
-      mkdirSync(folder, { recursive: true })
-      renameSync(documentPath(userDataDir), join(folder, 'document.json'))
-    },
-  },
-  {
-    name: 'after every previous file moved',
-    apply: (userDataDir) => {
-      const folder = join(userDataDir, 'Replaced Notes', FOLDER)
-      mkdirSync(folder, { recursive: true })
-      for (const name of OLD_DOCUMENT_FILES) renameSync(join(userDataDir, 'data', name), join(folder, name))
-      renameSync(join(userDataDir, 'data', 'attachments'), join(folder, 'attachments'))
-    },
-  },
-  {
-    name: 'after the imported images moved in',
-    apply: (userDataDir, staging) => {
-      const folder = join(userDataDir, 'Replaced Notes', FOLDER)
-      mkdirSync(folder, { recursive: true })
-      for (const name of OLD_DOCUMENT_FILES) renameSync(join(userDataDir, 'data', name), join(folder, name))
-      renameSync(join(userDataDir, 'data', 'attachments'), join(folder, 'attachments'))
-      renameSync(join(staging, 'attachments'), join(userDataDir, 'data', 'attachments'))
-    },
-  },
-]
-
 // @requirement PRODUCT.md §25.4
-test.describe('interrupted notes replacement', () => {
-  configureHiddenParallelTests()
-
-  for (const stage of STAGES) {
-    test(`completes a replacement interrupted ${stage.name}`, async ({ userDataDir }) => {
-      seedOldNotes(userDataDir)
-      const previous = readFileSync(documentPath(userDataDir), 'utf8')
-
-      stage.apply(userDataDir, stageImport(userDataDir, importedDocument))
-
-      // Recovery focuses the import result panel, so no editing session is needed.
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-      await expect(node(window, 1)).toHaveValue('Imported notes')
-
-      const result = window.getByRole('complementary', { name: 'Notes activity' })
-
-      await expect(result.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
-
-      await closeApp(app)
-      const folder = join(userDataDir, 'Replaced Notes', FOLDER)
-
-      expect(readdirSync(folder).sort()).toEqual(['attachments', ...OLD_DOCUMENT_FILES].sort())
-      expect(readFileSync(join(folder, 'document.json'), 'utf8')).toBe(previous)
-      expect(readdirSync(join(folder, 'attachments'))).toEqual(['old.png'])
-
-      const data = readdirSync(join(userDataDir, 'data'))
-
-      expect(data.filter((name) => /^document\.(\d+\.json|json\.bak)$/.test(name))).toEqual([])
-      expect(readdirSync(join(userDataDir, 'data', 'attachments'))).toEqual(['new.png'])
-      expect(readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
-    })
-  }
-
-  test('never opens the previous notes when the imported document is damaged', async ({ userDataDir }) => {
+test.describe('interrupted notes replacement', { tag: '@boundary' }, () => {
+  test('completes a replacement interrupted after the journal', async ({ userDataDir }) => {
     seedOldNotes(userDataDir)
+    const previous = readFileSync(documentPath(userDataDir), 'utf8')
 
-    stageImport(userDataDir, '{"version":1,"document":')
+    stageImport(userDataDir, importedDocument)
 
-    const { app, window } = await launchTree(userDataDir, { expectReady: false })
+    // Recovery focuses the import result panel, so no editing session is needed.
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await expect(window.getByRole('alert')).toContainText('Tree could not open this document')
-    await expect(window.getByRole('textbox')).toHaveCount(0)
+    await expect(node(window, 1)).toHaveValue('Imported notes')
+
+    const result = window.getByRole('complementary', { name: 'Notes activity' })
+
+    await expect(result.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
 
     await closeApp(app)
     const folder = join(userDataDir, 'Replaced Notes', FOLDER)
 
     expect(readdirSync(folder).sort()).toEqual(['attachments', ...OLD_DOCUMENT_FILES].sort())
-    expect(existsSync(join(userDataDir, '.notes-import', 'commit.json'))).toBe(false)
+    expect(readFileSync(join(folder, 'document.json'), 'utf8')).toBe(previous)
+    expect(readdirSync(join(folder, 'attachments'))).toEqual(['old.png'])
+
+    const data = readdirSync(join(userDataDir, 'data'))
+
+    expect(data.filter((name) => /^document\.(\d+\.json|json\.bak)$/.test(name))).toEqual([])
+    expect(readdirSync(join(userDataDir, 'data', 'attachments'))).toEqual(['new.png'])
+    expect(readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
   })
 })

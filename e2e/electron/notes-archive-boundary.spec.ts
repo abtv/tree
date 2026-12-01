@@ -110,14 +110,14 @@ async function writeBrowserArchive(path: string): Promise<Uint8Array> {
 
 const entries = (directory: string) => (existsSync(directory) ? readdirSync(directory).sort() : [])
 
-test.describe('desktop notes archive boundary', () => {
+test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   // @requirement PRODUCT.md §25.1
   // @requirement PRODUCT.md §25.4
   test('protects a confirmed import after startup recovery fails and finishes it on reload', async ({
     userDataDir,
-  }, testInfo) => {
+  }) => {
     seedNotesWithImage(userDataDir, 'Previous notes', 'old')
     const previous = readFileSync(documentPath(userDataDir))
     const directory = join(userDataDir, '.notes-import')
@@ -147,7 +147,6 @@ test.describe('desktop notes archive boundary', () => {
     await window.keyboard.press('Meta+Shift+p')
     await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
     await expect(window.locator('#command-import-notes')).toHaveAttribute('aria-disabled', 'true')
-    await window.screenshot({ path: testInfo.outputPath('recovery-command.png') })
     expect(await importEnabled()).toBe(false)
     await window.keyboard.press('Enter')
     await expect(window.getByRole('combobox', { name: 'Command' })).toBeVisible()

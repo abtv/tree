@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { historicalNotes } from '../../e2e/document-formats'
 import {
   MAX_DOCUMENT_DEPTH,
   assertDocument,
@@ -569,6 +570,23 @@ describe('persisted state validator conformance', () => {
     expect(
       parsePersistedState({ ...validState, version, view: { expandedIds: ['root'], selectedRowTop: 120 } }).view,
     ).toEqual({ expandedIds: [] })
+  })
+
+  // The same fixtures open through real files in the Electron and browser end-to-end suites.
+  it.each([1, 2, 3, 4, 5, 6, 7])('opens historical format %i and saves its notes in the current format', (version) => {
+    const stored = historicalNotes(version)
+
+    expect(validatePersistedState(stored)).toBe(stored)
+
+    const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
+    const saved = serializeState(parsed.document, parsed.location, parsed.view)
+
+    expect(saved).toEqual({
+      version: 7,
+      document: stored.document,
+      location: stored.location,
+      view: stored.view ?? { expandedIds: [] },
+    })
   })
 
   it('validates node text without rereading it to construct unused copies', () => {

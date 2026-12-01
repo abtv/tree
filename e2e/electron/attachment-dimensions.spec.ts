@@ -80,7 +80,9 @@ async function expectLoadedImage(row: Locator): Promise<void> {
   await expect(image).toHaveJSProperty('naturalWidth', 160)
 }
 
-test.describe('Image space reserved from the stored size', () => {
+// Each case holds the real attachment-read IPC and measures rows in the Electron window while the stored
+// image loads or fails.
+test.describe('Image space reserved from the stored size', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §17.1
   test('zo opens a branch whose image never displayed without moving the row below it again', async ({
     userDataDir,

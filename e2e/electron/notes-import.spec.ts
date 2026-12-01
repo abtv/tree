@@ -1,5 +1,5 @@
 // @editing-modes: independent
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildZip } from '../../src/application/test/zip-builder'
@@ -66,150 +66,152 @@ async function holdBundledFont(window: Page) {
   }
 }
 
-test.describe('desktop Import Notes', () => {
+test.describe('desktop Import Notes', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
-  for (const appearance of ['light', 'dark'] as const) {
-    // @requirement PRODUCT.md §25.3
-    // @requirement PRODUCT.md §25.4
-    // @requirement PRODUCT.md §20.5
-    test(`imports an older archive through the menu and reloads with a persistent Finder result (${appearance})`, async ({
-      userDataDir,
-    }) => {
-      seed(userDataDir)
-      const path = join(userDataDir, 'Browser Notes.zip')
+  // One import captures both appearances; each switch is asserted through the page background before its
+  // baselines, and media emulation survives the window reload. The File menu path imports in the cases below.
+  // @requirement PRODUCT.md §25.3
+  // @requirement PRODUCT.md §25.4
+  // @requirement PRODUCT.md §20.5
+  test('imports an older archive through the command panel and reloads with a persistent Finder result', async ({
+    userDataDir,
+  }) => {
+    seed(userDataDir)
+    const path = join(userDataDir, 'Browser Notes.zip')
 
-      archive(path)
-      const { app, window } = await launchTree(userDataDir, { appearance, vimPreference: false })
+    archive(path)
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    const capture = async (target: Locator, name: string, order: readonly ('light' | 'dark')[]) => {
+      for (const appearance of order) {
+        await window.emulateMedia({ colorScheme: appearance })
 
-      await window.emulateMedia({ colorScheme: appearance })
+        await expect(window.locator('html')).toHaveCSS(
+          'background-color',
+          appearance === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)',
+        )
+        await expect(target).toHaveScreenshot(`${name}-${appearance}.png`)
+      }
+    }
 
-      await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
+    await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
 
-      const preference = readFileSync(vimPreferencePath(userDataDir))
+    const preference = readFileSync(vimPreferencePath(userDataDir))
 
-      await app.evaluate(({ dialog, shell }, chosen) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
-        shell.showItemInFolder = (folder) => {
-          ;(globalThis as typeof globalThis & { shownFolder?: string }).shownFolder = folder
-        }
-      }, path)
-      // Keep synthetic screenshot display text stable; the real commit and Finder path stay intact.
-      await app.evaluate((_electron, channel) => {
-        globalThis.__treeIpc.wrap(channel, async (original, ...args) => {
-          const result = (await original(...args)) as { replacedFolder: string | null } | null
-          if (result !== null) (globalThis as ImportNoticeProbe).importNoticeReturned = true
-          return result === null
-            ? null
-            : { ...result, replacedFolder: '~/Library/Application Support/Tree/Replaced Notes/2026-10-23 14-05-09' }
-        })
-      }, ipcChannels.takeNotesImportNotice)
-      if (appearance === 'light') {
-        await node(window, 1).focus()
-        await window.keyboard.press('Meta+Shift+p')
-        await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
-        await window.keyboard.press('Enter')
-      } else await clickApplicationMenuItem(app, 'File', 'Import Notes…')
-      const confirmation = window.getByRole('dialog', { name: 'Replace Current Notes?' })
+    await app.evaluate(({ dialog, shell }, chosen) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+      shell.showItemInFolder = (folder) => {
+        ;(globalThis as typeof globalThis & { shownFolder?: string }).shownFolder = folder
+      }
+    }, path)
+    // Keep synthetic screenshot display text stable; the real commit and Finder path stay intact.
+    await app.evaluate((_electron, channel) => {
+      globalThis.__treeIpc.wrap(channel, async (original, ...args) => {
+        const result = (await original(...args)) as { replacedFolder: string | null } | null
+        if (result !== null) (globalThis as ImportNoticeProbe).importNoticeReturned = true
+        return result === null
+          ? null
+          : { ...result, replacedFolder: '~/Library/Application Support/Tree/Replaced Notes/2026-10-23 14-05-09' }
+      })
+    }, ipcChannels.takeNotesImportNotice)
+    await node(window, 1).focus()
+    await window.keyboard.press('Meta+Shift+p')
+    await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
+    await window.keyboard.press('Enter')
+    const confirmation = window.getByRole('dialog', { name: 'Replace Current Notes?' })
 
-      await expect(confirmation).toBeVisible()
-      await expect(confirmation).toContainText('contains 1 node and 0 images.')
-      await expect(confirmation).toContainText('moves them to the Replaced Notes folder.')
-      await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
-      expect(
-        await confirmation.evaluate((element) => {
-          const dialog = element.getBoundingClientRect()
-          const buttons = [...element.querySelectorAll('button')].map((button) => button.getBoundingClientRect())
-          return (
-            dialog.left >= 0 &&
-            dialog.right <= innerWidth &&
-            dialog.top >= 0 &&
-            dialog.bottom <= innerHeight &&
-            buttons.every((button, index) =>
-              buttons
-                .slice(index + 1)
-                .every(
-                  (next) =>
-                    button.right <= next.left ||
-                    next.right <= button.left ||
-                    button.bottom <= next.top ||
-                    next.bottom <= button.top,
-                ),
-            )
+    await expect(confirmation).toBeVisible()
+    await expect(confirmation).toContainText('contains 1 node and 0 images.')
+    await expect(confirmation).toContainText('moves them to the Replaced Notes folder.')
+    await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    expect(
+      await confirmation.evaluate((element) => {
+        const dialog = element.getBoundingClientRect()
+        const buttons = [...element.querySelectorAll('button')].map((button) => button.getBoundingClientRect())
+        return (
+          dialog.left >= 0 &&
+          dialog.right <= innerWidth &&
+          dialog.top >= 0 &&
+          dialog.bottom <= innerHeight &&
+          buttons.every((button, index) =>
+            buttons
+              .slice(index + 1)
+              .every(
+                (next) =>
+                  button.right <= next.left ||
+                  next.right <= button.left ||
+                  button.bottom <= next.top ||
+                  next.bottom <= button.top,
+              ),
           )
-        }),
-      ).toBe(true)
-      await expect(confirmation).toHaveScreenshot(`import-confirmation-${appearance}.png`)
+        )
+      }),
+    ).toBe(true)
+    await capture(confirmation, 'import-confirmation', ['light', 'dark'])
 
-      await window.screenshot({ path: `.scratch/desktop-notes-import/confirmation-${appearance}.png` })
-      const replace = confirmation.getByRole('button', { name: 'Replace Notes', exact: true })
-      if (appearance === 'light') {
-        // A reload can finish reading the document before the first editor frame is ready.
-        // The notice must not be consumed while the bundled font holds that frame.
-        const font = await holdBundledFont(window)
-        try {
-          await replace.click()
+    const replace = confirmation.getByRole('button', { name: 'Replace Notes', exact: true })
+    // A reload can finish reading the document before the first editor frame is ready.
+    // The notice must not be consumed while the bundled font holds that frame.
+    const font = await holdBundledFont(window)
 
-          await expect.poll(font.requested).toBe(true)
-          await window.evaluate(
-            () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-          )
-          expect(await app.evaluate(() => (globalThis as ImportNoticeProbe).importNoticeReturned)).toBeUndefined()
-        } finally {
-          await font.release()
-        }
-      } else await replace.click()
+    try {
+      await replace.click()
 
-      await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
-
-      const panel = window.getByRole('complementary', { name: 'Notes activity' })
-
-      await expect(panel).toContainText('Imported “Browser Notes.zip”. Your previous notes are in')
-      await expect(panel.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
-      await expect(panel.getByRole('button', { name: 'OK', exact: true })).toHaveCSS('outline-width', '2px')
-      await expect(panel.getByRole('button', { name: 'OK', exact: true })).toHaveCSS('outline-style', 'solid')
-      expect(
-        await panel.evaluate((element) => {
-          const panel = element.getBoundingClientRect()
-          const footer = document.querySelector('.status-bar')!.getBoundingClientRect()
-          return (
-            panel.left >= 0 && panel.right <= innerWidth && panel.top >= footer.top && panel.bottom <= footer.bottom
-          )
-        }),
-      ).toBe(true)
-      await expect(panel).toHaveScreenshot(`import-result-${appearance}.png`)
-
-      await window.screenshot({ path: `.scratch/desktop-notes-import/result-${appearance}.png` })
-      const folders = readdirSync(join(userDataDir, 'Replaced Notes'))
-
-      expect(folders).toHaveLength(1)
-      expect(
-        JSON.parse(readFileSync(join(userDataDir, 'Replaced Notes', folders[0]!, 'document.json'), 'utf8')).document
-          .roots[0].text,
-      ).toBe('Previous synthetic notes')
-      expect(readdirSync(join(userDataDir, 'data')).filter((name) => /^document\.\d+\.json$/.test(name))).toEqual([])
-      expect(readFileSync(vimPreferencePath(userDataDir))).toEqual(preference)
-
-      await panel.getByRole('button', { name: 'Show in Finder' }).click()
-
-      expect(await app.evaluate(() => (globalThis as typeof globalThis & { shownFolder?: string }).shownFolder)).toBe(
-        realpathSync(join(userDataDir, 'Replaced Notes', folders[0]!)),
+      await expect.poll(font.requested).toBe(true)
+      await window.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
       )
+      expect(await app.evaluate(() => (globalThis as ImportNoticeProbe).importNoticeReturned)).toBeUndefined()
+    } finally {
+      await font.release()
+    }
 
-      await window.clock.install()
-      await window.clock.fastForward(6000)
+    await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
 
-      await expect(panel).toBeVisible()
+    const panel = window.getByRole('complementary', { name: 'Notes activity' })
 
-      await panel.getByRole('button', { name: 'OK', exact: true }).click()
+    await expect(panel).toContainText('Imported “Browser Notes.zip”. Your previous notes are in')
+    await expect(panel.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
+    await expect(panel.getByRole('button', { name: 'OK', exact: true })).toHaveCSS('outline-width', '2px')
+    await expect(panel.getByRole('button', { name: 'OK', exact: true })).toHaveCSS('outline-style', 'solid')
+    expect(
+      await panel.evaluate((element) => {
+        const panel = element.getBoundingClientRect()
+        const footer = document.querySelector('.status-bar')!.getBoundingClientRect()
+        return panel.left >= 0 && panel.right <= innerWidth && panel.top >= footer.top && panel.bottom <= footer.bottom
+      }),
+    ).toBe(true)
+    await capture(panel, 'import-result', ['dark', 'light'])
 
-      await expect(panel).toHaveCount(0)
-      await expect(node(window, 1)).toBeFocused()
-      expect(readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
+    const folders = readdirSync(join(userDataDir, 'Replaced Notes'))
 
-      await closeApp(app)
-    })
-  }
+    expect(folders).toHaveLength(1)
+    expect(
+      JSON.parse(readFileSync(join(userDataDir, 'Replaced Notes', folders[0]!, 'document.json'), 'utf8')).document
+        .roots[0].text,
+    ).toBe('Previous synthetic notes')
+    expect(readdirSync(join(userDataDir, 'data')).filter((name) => /^document\.\d+\.json$/.test(name))).toEqual([])
+    expect(readFileSync(vimPreferencePath(userDataDir))).toEqual(preference)
+
+    await panel.getByRole('button', { name: 'Show in Finder' }).click()
+
+    expect(await app.evaluate(() => (globalThis as typeof globalThis & { shownFolder?: string }).shownFolder)).toBe(
+      realpathSync(join(userDataDir, 'Replaced Notes', folders[0]!)),
+    )
+
+    await window.clock.install()
+    await window.clock.fastForward(6000)
+
+    await expect(panel).toBeVisible()
+
+    await panel.getByRole('button', { name: 'OK', exact: true }).click()
+
+    await expect(panel).toHaveCount(0)
+    await expect(node(window, 1)).toBeFocused()
+    expect(readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
+
+    await closeApp(app)
+  })
 
   // @requirement PRODUCT.md §25.3
   test('starts the transient import notice timeout when the restored window can present it', async ({
@@ -301,7 +303,6 @@ test.describe('desktop Import Notes', () => {
       )
       .toEqual({ panelGap: 0, viewportGap: 0 })
 
-    await window.screenshot({ path: '.scratch/menu-command-parity/load-error-command.png' })
     await window.keyboard.press('Enter')
     const dialog = window.getByRole('dialog')
 

@@ -1,6 +1,6 @@
 // @editing-modes: independent
 import type { ElectronApplication } from '@playwright/test'
-import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { historicalNotes, savedHistoricalNotes } from '../document-formats'
 import { controlPostedTasksWithClock } from '../search-clock'
 import { onePixelPng } from '../../src/shared/png-test-utils'
@@ -47,10 +47,12 @@ async function holdAttachmentWrite(app: ElectronApplication, rejectFirst = false
   }, rejectFirst)
 }
 
-test.describe('persistence reliability regressions', () => {
+test.describe('persistence reliability regressions', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
+  // `document-serialization.test.ts` opens every historical format and `e2e/web/storage.spec.mts` saves
+  // each one. The oldest and newest formats keep the real file, header-read IPC, quit and restart path.
+  for (const version of [1, 7]) {
     test(`opens format ${version} directly and preserves the notes on save`, async ({ userDataDir }) => {
       seedDocument(userDataDir, historicalNotes(version))
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
@@ -133,75 +135,8 @@ test.describe('persistence reliability regressions', () => {
     for (const [path, bytes] of files) expect(readFileSync(path, 'utf8')).toBe(bytes)
   })
 
-  test('recovers a valid backup newer than an unsupported temporary document', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: 'Recovered backup', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const backup = readFileSync(documentPath(userDataDir))
-
-    writeFileSync(`${documentPath(userDataDir)}.bak`, backup)
-    writeFileSync(documentPath(userDataDir), '{ damaged')
-    writeFileSync(`${documentPath(userDataDir)}.tmp`, '{"version":999}')
-    const past = new Date(Date.now() - 60_000)
-    utimesSync(`${documentPath(userDataDir)}.tmp`, past, past)
-
-    const { window } = await launchTree(userDataDir)
-
-    await expect(node(window, 1)).toHaveValue('Recovered backup')
-    expect(readFileSync(documentPath(userDataDir))).toEqual(backup)
-    expect(readFileSync(`${documentPath(userDataDir)}.tmp`, 'utf8')).toBe('{"version":999}')
-  })
-
-  test('loads a newer interrupted save over an older committed primary', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: 'Committed', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const interrupted = JSON.stringify({
-      version: 1,
-      document: { roots: [{ id: 'root', text: 'Interrupted', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-
-    writeFileSync(`${documentPath(userDataDir)}.tmp`, interrupted)
-    const past = new Date(Date.now() - 60_000)
-
-    utimesSync(documentPath(userDataDir), past, past)
-
-    const { window } = await launchTree(userDataDir)
-
-    await expect(node(window, 1)).toHaveValue('Interrupted')
-    expect(readFileSync(documentPath(userDataDir), 'utf8')).toBe(interrupted)
-    expect(existsSync(`${documentPath(userDataDir)}.tmp`)).toBe(false)
-  })
-
-  test('recovers a valid generation when the primary fails domain validation', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: 'Generation', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const generationPath = join(userDataDir, 'data', 'document.1.json')
-
-    writeFileSync(generationPath, readFileSync(documentPath(userDataDir)))
-    const past = new Date(Date.now() - 60_000)
-
-    utimesSync(generationPath, past, past)
-    writeFileSync(
-      documentPath(userDataDir),
-      JSON.stringify({
-        version: 2,
-        document: { roots: 'not an array' },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      }),
-    )
-
-    const { window } = await launchTree(userDataDir)
-
-    await expect(node(window, 1)).toHaveValue('Generation')
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Generation')
-  })
-
+  // Candidate ordering, validation and promotion rules use real files in `file-services.test.ts`; this
+  // case keeps one real startup recovery, its missing-image display and a usable editor.
   test('opens a recovery document whose image is missing', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -218,6 +153,10 @@ test.describe('persistence reliability regressions', () => {
 
     await expect(window.getByText('Image could not be loaded.')).toBeVisible()
     expect(readFileSync(documentPath(userDataDir))).toEqual(candidate)
+
+    await typeInto(node(window, 1), 'still editable')
+
+    await expect(node(window, 1)).toHaveValue('still editable')
   })
 
   test('keeps a failed save visible and runs deferred cleanup after a successful save', async ({ userDataDir }) => {
