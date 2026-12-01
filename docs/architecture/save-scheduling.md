@@ -34,4 +34,4 @@ Performance assessment (PRODUCT.md §22.1): these completion and admission check
 
 #### 13.8.5 Browser Save Status
 
-The browser adapter derives its save status and native close warning from the acknowledged document, pending document writes, unfinished cut/paste operations, and buffered editor text. The editor store reports transitions into and out of its set of pending edits. The reporting uses constant-size bookkeeping and no storage operations.
+The browser adapter derives its save status and native close warning from the acknowledged document, pending document writes, unfinished cut/paste operations, and buffered editor text. The editor store reports transitions into and out of its set of pending edits. The attachment-size enrichment function records a shared identity for snapshots that differ only by that enrichment, including snapshots in Undo history. The browser compares these identities when snapshot references differ. This uses constant-time lookups and one weakly keyed entry per enriched snapshot and its source. It adds no writes or syncs and retains no document through the identity map.

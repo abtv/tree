@@ -8,6 +8,16 @@ import type { AttachmentId, Document, TreeNode } from './document-types'
  */
 export type AttachmentSizeMode = 'fill' | 'replace'
 
+const sizeEnrichmentIdentities = new WeakMap<Document, symbol>()
+
+/** Tests whether two snapshots differ at most by attachment-size enrichment. */
+export function sameDocumentExceptAttachmentSizes(first: Document, second: Document | undefined): boolean {
+  if (first === second) return true
+  if (second === undefined) return false
+  const identity = sizeEnrichmentIdentities.get(first)
+  return identity !== undefined && identity === sizeEnrichmentIdentities.get(second)
+}
+
 /** The ids of attachments that some node references without a stored size, once each, in tree order. */
 export function attachmentIdsWithoutDimensions(document: Document): AttachmentId[] {
   if (attachmentSummary(document).size === 0) return []
@@ -80,6 +90,9 @@ export function attachmentSizeEnrichment(
       if (roots !== document.roots) {
         next = { ...document, roots }
         inheritAttachmentIds(document, next)
+        const identity = sizeEnrichmentIdentities.get(document) ?? Symbol()
+        sizeEnrichmentIdentities.set(document, identity)
+        sizeEnrichmentIdentities.set(next, identity)
       }
     }
     documents.set(document, next)

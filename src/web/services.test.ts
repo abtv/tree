@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EditorStore } from '../application/editor-store'
+import { EditorStore } from '../application/editor-store'
 import { serializeState } from '../domain/document'
 import { installBrowserPrototype } from './services'
 import { applyAppearance } from './appearance'
@@ -222,6 +222,33 @@ describe('browser editing service contracts', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await Promise.resolve()
     expect(f.status()).toBe('Editing — not saved yet')
+  })
+
+  // @requirement PRODUCT.md §1.4
+  it('keeps saved notes clean when the editor fills in dimensions from an image header', async () => {
+    const f = fixture()
+    f.values.set(
+      'document:head',
+      serializeState(
+        { roots: [{ id: 'root', text: 'saved', children: [], attachment: { id: 'photo', mimeType: 'image/png' } }] },
+        { currentParentId: null, selectedNodeId: 'root' },
+      ),
+    )
+    f.values.set('blobs:photo', transparentPng)
+    const bridge = await installBrowserPrototype()
+    const store = new EditorStore(bridge.services, () => 'unused')
+    bridge.connect(store)
+
+    await store.initialize()
+    await vi.waitFor(() =>
+      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ attachment: { width: 2, height: 1 } }] } }),
+    )
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+
+    expect(f.status()).toBe('Saved locally in this browser')
+    expect(unload.defaultPrevented).toBe(false)
+    expect(f.put).not.toHaveBeenCalled()
   })
 
   it('keeps a changed document dirty until its successful retry clears the save error', async () => {

@@ -2,12 +2,13 @@ import type { EditorServices } from '../application/editor-store-types'
 import type { EditorStore } from '../application/editor-store'
 import type { TreeApi } from '../shared/ipc'
 import { isAppearancePreference, type AppearancePreference } from '../shared/appearance'
-import { requireNode, serializeState, validatePersistedState } from '../domain/document'
+import { requireNode, serializeState, validatePersistedState, type Document } from '../domain/document'
 import { readEditableContent } from '../renderer/editor-dom'
 import { extractClipboardLinks } from '../shared/clipboard-links'
 import { MAX_ATTACHMENT_BYTES } from '../shared/attachment-limits'
 import { readPngDimensions } from '../shared/png-validation'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
+import { sameDocumentExceptAttachmentSizes } from '../domain/attachment-size-enrichment'
 import { applyAppearance } from './appearance'
 import { validatePngAttachment } from './attachment-validation'
 import { isAndroid, isIPhoneOrIPad } from './device'
@@ -85,7 +86,7 @@ export async function installBrowserPrototype(): Promise<{
   let store: EditorStore | undefined
   let pendingEdit = false
   let pendingDocumentWrites = 0
-  let savedDocument: unknown
+  let savedDocument: Document | undefined
   let saveFailed = false
   let lastInput: HTMLElement | undefined
   const hasBufferedEdit = () => {
@@ -109,7 +110,10 @@ export async function installBrowserPrototype(): Promise<{
     const state = store?.getSnapshot()
     return (
       state?.status === 'ready' &&
-      (buffered || pendingEdit || pendingDocumentWrites > 0 || state.document !== savedDocument)
+      (buffered ||
+        pendingEdit ||
+        pendingDocumentWrites > 0 ||
+        !sameDocumentExceptAttachmentSizes(state.document, savedDocument))
     )
   }
   const updateStatus = () => {
@@ -186,7 +190,8 @@ export async function installBrowserPrototype(): Promise<{
     },
     async save(value) {
       // A previous transaction can replace the durable document after Undo restores it on screen.
-      const changesDocument = value.document !== savedDocument || pendingDocumentWrites > 0
+      const changesDocument =
+        pendingDocumentWrites > 0 || !sameDocumentExceptAttachmentSizes(value.document, savedDocument)
       if (changesDocument) pendingDocumentWrites++
       status('Saving…')
       try {

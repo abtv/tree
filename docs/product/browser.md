@@ -66,6 +66,8 @@ pending edits. An accepted cut or paste counts as pending while it waits for cli
 Undoing to the previously saved text also remains pending while an older write can replace it.
 The save status and close warning cover both cases. Dismissing the warning lets Tree finish saving.
 
+Filling or correcting image dimensions in an otherwise saved document leaves it marked as saved and does not trigger a close warning (§17).
+
 Copying a stored image starts the browser clipboard request during the user's
 command while its image data loads asynchronously. A missing image or denied
 clipboard access reports an operation error and leaves the document unchanged.

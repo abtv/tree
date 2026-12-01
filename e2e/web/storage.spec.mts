@@ -3,6 +3,7 @@ import { test, expect, capture, primaryKey } from './fixtures.mts'
 import type { Page } from '@playwright/test'
 import { historicalNotes, savedHistoricalNotes } from '../document-formats.ts'
 import { onePixelPng } from '../../src/shared/png-test-utils.ts'
+import { serializeState } from '../../src/domain/document.ts'
 import { holdHeadAcknowledgement, readStored, writeStored } from './data-helpers.mts'
 
 const ready = (page: Page) => page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
@@ -72,6 +73,41 @@ for (const version of [1, 2, 3, 4, 5, 6, 7]) {
     }
   })
 }
+
+// The browser must allow native close after the real IndexedDB load and PNG header read.
+// @requirement PRODUCT.md §1.4
+test('closes without a warning after filling in a saved image size', async ({ newContext, baseURL }) => {
+  const context = await newContext()
+  const page = await context.newPage()
+  await page.goto(baseURL!)
+  await ready(page)
+  await page.evaluate((bytes) => window.treeApi.writeAttachment('photo', new Uint8Array(bytes)), [...onePixelPng])
+  const head = serializeState(
+    { roots: [{ id: 'root', text: 'Saved image', attachment: { id: 'photo', mimeType: 'image/png' }, children: [] }] },
+    { currentParentId: null, selectedNodeId: 'root' },
+  )
+  await writeStored(page, 'document', 'head', head)
+
+  await page.reload()
+  await ready(page)
+  await page.waitForFunction(() => {
+    const state = window.prototypeStore.getSnapshot()
+    return state.status === 'ready' && state.document.roots[0]?.attachment?.width === 1
+  })
+  await page.locator('#tree-menu-button').click()
+
+  await expect(page.locator('#prototype-save-status')).toHaveText('Saved locally in this browser')
+  expect(await readStored(page, 'document', 'head')).toEqual(head)
+  const warning = new Promise<string>((resolve) => {
+    page.once('dialog', async (dialog) => {
+      resolve(dialog.type())
+      await dialog.dismiss()
+    })
+  })
+  const result = Promise.race([page.waitForEvent('close').then(() => 'closed'), warning])
+  await page.close({ runBeforeUnload: true })
+  expect(await result).toBe('closed')
+})
 
 test('protects an Undo while the previous document write awaits acknowledgement', async ({ newContext, baseURL }) => {
   const context = await newContext()
