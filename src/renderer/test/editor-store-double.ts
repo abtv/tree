@@ -103,6 +103,10 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     applyAgenda: vi.fn(),
     getAgendaRows: vi.fn(() => []),
     getSnapshot,
+    isPersistenceLocked: vi.fn(() => {
+      const state = getSnapshot()
+      return state.status === 'ready' && state.persistenceLocked === true
+    }),
     subscribe: vi.fn(() => () => undefined),
     getVisibleRows: vi.fn(() => {
       const value = getSnapshot()
@@ -129,9 +133,9 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     selectNode: vi.fn(),
     editText: vi.fn(),
     editContent: vi.fn(),
-    replaceTextRange: vi.fn(),
+    replaceTextRange: vi.fn(() => true),
     insertInTextSession: vi.fn(() => true),
-    replaceTextRanges: vi.fn(),
+    replaceTextRanges: vi.fn(() => true),
     deleteLink: vi.fn(() => false),
     copy: vi.fn(async () => false),
     copyVimContent: vi.fn(async () => false),

@@ -771,15 +771,21 @@ export function handleVimKey(
     setVisualRange(commandState, node.id, focus, anchor, node.text.length > 0)
     setSelectionRange(input, Math.min(anchor, focus), moveCharacterOffset(node.text, Math.max(anchor, focus), 1))
   } else if (visual && (event.key === 'd' || event.key === 'y' || event.key === 'x')) {
-    if (selection.start !== selection.end) {
+    const hasSelection = selection.start !== selection.end
+    if (event.key !== 'y') {
+      const applied = hasSelection
+        ? store.replaceTextRange(node.id, selection.start, selection.end, '')
+        : !store.isPersistenceLocked()
+      if (!applied) return handled()
+    }
+    if (hasSelection) {
       vim.register.current = { kind: 'text', value: node.text.slice(selection.start, selection.end) }
     }
     if (event.key === 'y')
       void store
         .copyVimContent(vimSelectionClipboardContent(node.text, selection.start, selection.end))
         .catch((error: unknown) => store.reportError(error))
-    if (event.key !== 'y' && selection.start !== selection.end) {
-      store.replaceTextRange(node.id, selection.start, selection.end, '')
+    if (event.key !== 'y' && hasSelection) {
       vim.imageTextCursor.current = undefined
       recordRepeatChange(commandState, {
         kind: 'delete',
@@ -796,16 +802,18 @@ export function handleVimKey(
     )
   } else if (visual && (event.key === 'c' || event.key === 's')) {
     if (selection.start !== selection.end) {
+      // The Insert that follows shares this change's undo step, as in Vim.
+      if (!store.replaceTextRange(node.id, selection.start, selection.end, '', true)) return handled()
       vim.register.current = { kind: 'text', value: node.text.slice(selection.start, selection.end) }
       const nextText = node.text.slice(0, selection.start) + node.text.slice(selection.end)
-      // The Insert that follows shares this change's undo step, as in Vim.
-      store.replaceTextRange(node.id, selection.start, selection.end, '', true)
       vim.beginInsert(node.id, nextText, selection.start, {
         kind: 'change',
         motion: 'x',
         count: characterCount(node.text, selection.start, selection.end),
       })
       vim.scheduleCaret(input, selection.start)
+    } else if (store.isPersistenceLocked()) {
+      return handled()
     }
     clearVisualRange(commandState)
     vim.setMode('insert')
@@ -988,26 +996,32 @@ function applyTextChange(
 ): { text: string; cursor: number } | undefined {
   const result = calculateTextChange(node.text, cursor, change, replay, node.links ?? [])
   if (result === undefined) return undefined
-  if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
   if (result.kind === 'yank') {
+    if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
     // Vim leaves the caret on the first yanked character, so `yiw` and `yb` move it back.
     if (result.start !== cursor) syncImageCaretAtCursor(vim, node, input, result.start)
     return undefined
   }
-  if (replay && result.nextText === node.text) return undefined
-  if (result.nextText !== node.text) {
+  // A change that enters Insert shares its undo step with the text typed there, as in Vim.
+  const startsTyping = !replay && (change.kind === 'change' || change.kind === 'substitute')
+  const changesText = result.nextText !== node.text
+  if (changesText) {
     // A case change rewrites around hyperlinks as one edit list; every other change is one range.
-    if (result.edits === undefined) {
-      // A change that enters Insert shares its undo step with the text typed there, as in Vim.
-      const applied =
-        !replay && (change.kind === 'change' || change.kind === 'substitute')
-          ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)
-          : store.replaceTextRange(node.id, result.start, result.end, result.inserted)
-      if (change.kind === 'number' && applied === false) return undefined
-    } else store.replaceTextRanges(node.id, result.edits)
+    if (result.edits !== undefined) {
+      if (!store.replaceTextRanges(node.id, result.edits)) return undefined
+    } else {
+      const applied = startsTyping
+        ? store.replaceTextRange(node.id, result.start, result.end, result.inserted, true)
+        : store.replaceTextRange(node.id, result.start, result.end, result.inserted)
+      if (!applied) return undefined
+    }
     vim.imageTextCursor.current = undefined
+  } else if (store.isPersistenceLocked()) {
+    return undefined
   }
-  if (!replay && (change.kind === 'change' || change.kind === 'substitute')) {
+  if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
+  if (replay && !changesText) return undefined
+  if (startsTyping) {
     vim.beginInsert(node.id, result.nextText, result.start, change)
     vim.setMode('insert')
     vim.scheduleCaret(input, result.start)
@@ -1022,8 +1036,8 @@ function applyTextChange(
         : normalLineCursor(result.nextText, Math.min(result.nextCursor, lastCharacter))
     const next = editCaretTransition(prior, nextCursor, result.nextText.length, node.attachment !== undefined)
     // An unchanged text produces no store update and no render to consume deferred work.
-    vim.applyCaretState(node.id, next, false, result.nextText === node.text ? 'immediate' : 'after-edit')
-    if (!replay && result.nextText !== node.text) recordRepeatChange(vim.commandState, change)
+    vim.applyCaretState(node.id, next, false, changesText ? 'after-edit' : 'immediate')
+    if (!replay && changesText) recordRepeatChange(vim.commandState, change)
   }
   return {
     text: result.nextText,
@@ -1054,8 +1068,8 @@ function applyVisualCase(
 ): void {
   if (selection.start === selection.end) return
   const edits = caseEdits(node.text, node.links ?? [], selection.start, selection.end, mode)
+  if (!store.replaceTextRanges(node.id, edits)) return
   const recasedLength = applyTextEdits(node.text, edits).length
-  store.replaceTextRanges(node.id, edits)
   vim.imageTextCursor.current = undefined
   // A case change that alters nothing keeps the saved change for `.`, like the operator forms.
   if (edits.length > 0)

@@ -2569,6 +2569,7 @@ describe('EditorStore', () => {
 
     expect(store.applyNodeVisual('p', 'b', 'b', forest, '', 2)).toBeUndefined()
     expect(store.replaceTextRange('b', 0, 1, 'ZZ')).toBe(false)
+    expect(store.replaceTextRanges('b', [{ start: 0, end: 1, inserted: 'ZZ' }])).toBe(false)
     expect(store.getSnapshot()).toBe(before)
   })
 
@@ -6254,8 +6255,9 @@ describe('EditorStore', () => {
 
     await store.initialize()
 
-    store.replaceTextRanges('root', [{ start: 2, end: 2, inserted: '' }])
+    const accepted = store.replaceTextRanges('root', [{ start: 2, end: 2, inserted: '' }])
 
+    expect(accepted).toBe(true)
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'plain' }] } })
 
     store.undo()

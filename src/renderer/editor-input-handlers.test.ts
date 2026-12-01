@@ -48,7 +48,6 @@ function createStore(): EditorStore {
     pasteSubtree: vi.fn(() => true),
     pasteNodeForest: vi.fn(() => true),
     redo: vi.fn(),
-    replaceTextRange: vi.fn(),
     reportError: vi.fn(),
     undo: vi.fn(),
   })
@@ -206,6 +205,140 @@ async function textFixture(node: TreeNode, mode: VimKeyboardState['mode'] = 'nor
   }
   return { ...harness, ...keyboard, input, press, dispatch, caretRequests }
 }
+
+describe('Vim text commands rejected by the persistence lock', () => {
+  async function lockedTextFixture(suffix = '') {
+    const node: TreeNode = { id: 'node', text: 'one two' + suffix, children: [] }
+    const f = await textFixture(node, 'normal', {
+      document: { roots: [node, { id: 'empty', text: '', children: [] }] },
+      services: { save: vi.fn().mockRejectedValue(new Error('save blocked')) },
+    })
+    f.input.setSelectionRange(0, 0)
+    f.press('x', 'r', 'a')
+    expect(f.node().text).toBe('ae two' + suffix)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(f.store.flushPersistence()).rejects.toThrow('save blocked')
+    }
+    expect(f.snapshot().persistenceLocked).toBe(true)
+    f.input.setSelectionRange(3, 3)
+    return f
+  }
+
+  function editState(f: Awaited<ReturnType<typeof lockedTextFixture>>) {
+    const { document, focus } = f.snapshot()
+    return {
+      document,
+      focus,
+      mode: f.vim.mode,
+      register: f.vim.register.current,
+      repeat: f.commandState.lastChange,
+      selection: [f.input.selectionStart, f.input.selectionEnd],
+      visualRange: [f.commandState.visualAnchor, f.commandState.visualFocus],
+    }
+  }
+
+  // @requirement PRODUCT.md §20.2.19
+  it.each(['x', 'cw', 'rz', 'gUw', '2.'])('leaves Normal text edit %s unapplied', async (keys) => {
+    const f = await lockedTextFixture()
+    const prior = editState(f)
+    f.caretRequests.length = 0
+    vi.mocked(f.vim.applyCaretState).mockClear()
+
+    f.press(...keys)
+
+    expect(editState(f)).toEqual(prior)
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.caretRequests).toEqual([])
+    expect(f.vim.applyCaretState).not.toHaveBeenCalled()
+    expect(f.vim.beginInsert).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  // @requirement PRODUCT.md §20.2.20
+  it.each(['d', 'x', 'c', 's', 'U', 'gU'])('keeps the character Visual selection when %s is rejected', async (keys) => {
+    const f = await lockedTextFixture()
+    f.press('v', 'l')
+    expect(f.vim.mode).toBe('visual')
+    const prior = editState(f)
+    f.caretRequests.length = 0
+    vi.mocked(f.vim.applyCaretState).mockClear()
+
+    f.press(...keys)
+
+    expect(editState(f)).toEqual(prior)
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.caretRequests).toEqual([])
+    expect(f.vim.applyCaretState).not.toHaveBeenCalled()
+    expect(f.vim.beginInsert).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §16.2
+  it.each([
+    ['2ra', ' aa', 7, []],
+    ['s', '\n\nend', 7, []],
+    ['U', ' ABC', 7, ['v', 'l']],
+  ])('keeps mode, selection and caret for a disabled no-op (%s)', async (keys, suffix, cursor, preparation) => {
+    const f = await lockedTextFixture(suffix)
+    f.input.setSelectionRange(cursor, cursor)
+    f.press(...preparation)
+    const prior = editState(f)
+
+    f.press(...keys)
+
+    expect(editState(f)).toEqual(prior)
+  })
+
+  // @requirement PRODUCT.md §16.2
+  it.each(['d', 'x', 'c', 's'])('keeps character Visual on an empty node when %s is disabled', async (key) => {
+    const f = await lockedTextFixture()
+    f.store.selectNode('empty', 0)
+    f.input.value = ''
+    f.press('v')
+    expect(f.vim.mode).toBe('visual')
+    const prior = editState(f)
+
+    f.press(key)
+
+    expect(editState(f)).toEqual(prior)
+  })
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('stops counted Visual put replay at the first rejected repetition', async () => {
+  const f = await textFixture({ id: 'node', text: 'abc', children: [] })
+  const previous = { kind: 'overwrite', text: 'XY', replaced: 1 } as const
+  f.commandState.lastChange = previous
+  f.input.setSelectionRange(0, 0)
+  const apply = f.store.replaceTextRange.bind(f.store)
+  const replace = vi.spyOn(f.store, 'replaceTextRange').mockImplementationOnce(apply).mockReturnValueOnce(false)
+
+  f.press('3', '.')
+
+  expect(replace).toHaveBeenCalledTimes(2)
+  expect(f.node().text).toBe('XYbc')
+  expect(f.commandState.lastChange).toBe(previous)
+  expect(f.caretRequests).toEqual([1])
+
+  f.store.undo()
+
+  expect(f.node().text).toBe('abc')
+})
+
+// @requirement PRODUCT.md §20.2.19
+it('copies the replaced word to the register when a completed change repeats with identical text', async () => {
+  const f = await textFixture({ id: 'node', text: 'bar bar', children: [] })
+  const prior = { kind: 'change', motion: 'w', count: 1, insertedText: 'bar' } as const
+  f.commandState.lastChange = prior
+  f.vim.register.current = { kind: 'text', value: 'foo' }
+  f.input.setSelectionRange(4, 4)
+
+  f.press('.')
+
+  expect(f.node().text).toBe('bar bar')
+  expect(f.vim.register.current).toEqual({ kind: 'text', value: 'bar' })
+  expect(f.commandState.lastChange).toBe(prior)
+  expect(f.caretRequests).toEqual([])
+})
 
 // @requirement PRODUCT.md §20.2.20
 it('extends character Visual mode back to the previous word end with ge', async () => {

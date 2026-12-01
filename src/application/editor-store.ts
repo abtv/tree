@@ -1203,11 +1203,20 @@ export class EditorStore {
     this.textSession.endIfStandalone()
   }
 
+  /** The same write gate used by text edits, including sealed and read-only stores. */
+  public isPersistenceLocked(): boolean {
+    return (
+      this.services.readOnly === true ||
+      this.editSeals.size > 0 ||
+      (this.runtime.snapshot.status === 'ready' && this.runtime.snapshot.persistenceLocked === true)
+    )
+  }
+
   /**
    * Replaces a text range as one undoable change of its own. With `startsTyping`, the replacement
    * instead opens the node's typing session, so the text typed next joins its undo step: a Vim change
    * command and the Insert it starts undo together, as in Vim.
-   * Returns false when the persistence lock rejected the edit, so callers can leave the register alone.
+   * Returns false when the persistence lock rejects the edit, so callers can keep their editing state.
    */
   public replaceTextRange(nodeId: NodeId, start: number, end: number, text: string, startsTyping = false): boolean {
     const state = this.runtime.ready()
@@ -1241,20 +1250,21 @@ export class EditorStore {
     return true
   }
 
-  /** Apply disjoint edits to one node's text as a single undoable change. */
-  public replaceTextRanges(nodeId: NodeId, edits: readonly LinkedTextEdit[]): void {
+  /** Apply disjoint edits as one undoable change, or return false if persistence is locked. */
+  public replaceTextRanges(nodeId: NodeId, edits: readonly LinkedTextEdit[]): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return
+    if (this.isPersistenceLocked()) return false
     const node = requireNode(state.document, nodeId).node
     // Like the single-range path, an absent link list produces no retained ranges
     // even if a fallback entry fails normalization.
     const replacement = replaceLinkedTextRanges(node.text, node.links ?? [], edits)
-    if (replacement.text === node.text) return
+    if (replacement.text === node.text) return true
     // markNextEditStandalone ends the session too; the no-change guard above must
     // keep ongoing direct typing grouped instead of introducing this boundary.
     this.endTextSession()
     this.textSession.markNextEditStandalone()
     this.editContent(nodeId, replacement.text, replacement.links, replacement.createsNewLink)
+    return true
   }
 
   public deleteLink(nodeId: NodeId, cursor: number): boolean {
@@ -2426,15 +2436,6 @@ export class EditorStore {
       ...(result.lock ? { persistenceLocked: true } : {}),
     }
     this.runtime.emit()
-  }
-
-  private isPersistenceLocked(): boolean {
-    // Only a ready snapshot has persistenceLocked, so the status check is redundant.
-    return (
-      this.services.readOnly === true ||
-      this.editSeals.size > 0 ||
-      (this.runtime.snapshot.status === 'ready' && this.runtime.snapshot.persistenceLocked === true)
-    )
   }
 }
 

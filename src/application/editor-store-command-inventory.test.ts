@@ -55,6 +55,7 @@ const exclusions: Record<string, string> = {
   editContent: 'Rich-link edits need link-aware generated inputs; the generator currently edits plain text.',
   replaceTextRange: 'Range editing is covered by text and Vim properties; not generated here.',
   replaceTextRanges: 'Multi-range link-preserving edits need range-aware generated inputs.',
+  isPersistenceLocked: 'Read-only write gate covered by persistence tests and blocked Vim command tests.',
   deleteLink: 'Link deletion needs link-aware generated documents.',
   copy: 'Clipboard output needs writable clipboard services; this harness only supplies input.',
   copyVimContent:

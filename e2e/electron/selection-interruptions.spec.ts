@@ -271,11 +271,12 @@ test(
 
 // src/renderer/selection-interruptions.browser.test.tsx owns the keyboard and pointer image preview round trips.
 // @requirement PRODUCT.md §16.2
+// @requirement PRODUCT.md §20.2.19
 // @requirement PRODUCT.md §20.2.20
 test(
   'continues Visual motions after canceling quit confirmation @linux',
   { tag: '@boundary' },
-  async ({ userDataDir }) => {
+  async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'one' },
@@ -295,6 +296,41 @@ test(
       await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
     }
     await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
+    await expect(editor).not.toBeEditable()
+    const mode = window.getByLabel('Vim mode')
+    const textSelection = () =>
+      editor.evaluate((element) => {
+        const input = element as HTMLTextAreaElement
+        return { start: input.selectionStart, end: input.selectionEnd, text: input.value }
+      })
+    await window.keyboard.press('0')
+    await window.keyboard.press('l')
+    const normal = await textSelection()
+    expect(normal.start).toBe(1)
+
+    await window.keyboard.press('c')
+    await window.keyboard.press('w')
+
+    await expect(mode).toHaveText('NORMAL')
+    await expect(editor).toBeFocused()
+    expect(await textSelection()).toEqual(normal)
+    await window.screenshot({ path: testInfo.outputPath('locked-vim-normal.png') })
+
+    await window.keyboard.press('v')
+    await window.keyboard.press('l')
+
+    await expect(mode).toHaveText('VISUAL')
+    expect(await textSelection()).toEqual({ start: 1, end: 3, text: normal.text })
+
+    await window.keyboard.press('U')
+    await window.keyboard.press('d')
+
+    await expect(mode).toHaveText('VISUAL')
+    await expect(editor).toBeFocused()
+    expect(await textSelection()).toEqual({ start: 1, end: 3, text: normal.text })
+    expect(await readSaveAttempts(app)).toBe(3)
+    await window.screenshot({ path: testInfo.outputPath('locked-vim-visual.png') })
+    await window.keyboard.press('Escape')
 
     for (const escape of [false, true]) {
       await setCursor(editor, 1)
