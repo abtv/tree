@@ -272,6 +272,7 @@ export function startVimReplace(
   session: VimEditSessionState,
   draft: Omit<VimReplaceSession, 'typed'>,
 ): void {
+  if (store.isPersistenceLocked()) return
   beginReplaceSession(session, draft)
   store.interruptPendingClipboardEdits(draft.nodeId)
 }
@@ -290,15 +291,25 @@ export function finishReplaceSession(
   applyCount = false,
 ): boolean {
   const { store, session: sessionState, commandState, readAuthority, applyCaretState } = deps
+  const finish = applyCount ? 'escape' : 'interruption'
+  if (store.isPersistenceLocked()) {
+    if (sessionState.replace !== undefined) sessionState.replace.deferredFinish ??= finish
+    return false
+  }
   const typedSession = takeReplaceSession(sessionState)
   if (typedSession === undefined) return false
   const once = resolveReplaceCommit(typedSession)
   if (once === undefined) return false
   // Only Escape completes a counted `R` with its repetitions, as in Vim.
-  const session = applyCount ? countedReplaceSession(typedSession) : typedSession
+  const session =
+    (typedSession.deferredFinish ?? finish) === 'escape' ? countedReplaceSession(typedSession) : typedSession
   const commit = resolveReplaceCommit(session)!
   const { finalText, replacedStart, replacedEnd, rawCursor } = commit
-  store.replaceTextRange(session.nodeId, replacedStart, replacedEnd, session.typed)
+  if (!store.replaceTextRange(session.nodeId, replacedStart, replacedEnd, session.typed)) {
+    typedSession.deferredFinish ??= finish
+    sessionState.replace = typedSession
+    return false
+  }
   const count = session === typedSession ? 1 : (typedSession.count ?? 1)
   recordRepeatChange(commandState, {
     kind: 'overwrite',
@@ -307,7 +318,12 @@ export function finishReplaceSession(
     // A Replace always records its count, so a count before `.` replaces it; a Visual put has none.
     count,
   })
+  // A delayed write commits the draft without moving the caret after the session already ended.
+  if (typedSession.deferredFinish !== undefined) return true
   const state = store.getSnapshot()
+  // A locked draft can be saved later, after navigation has focused a different editor.
+  const focusedNodeId = state.status === 'ready' ? state.focus?.nodeId : undefined
+  if (input === undefined && focusedNodeId !== undefined && focusedNodeId !== session.nodeId) return true
   const hasAttachment =
     state.status === 'ready' && requireNode(state.document, session.nodeId).node.attachment !== undefined
   const prior =

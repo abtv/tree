@@ -316,7 +316,7 @@ export function createEditorKeyDownHandler({
           )
         }
         store.endTextSession()
-      } else vim.handleReplaceKey(event.currentTarget, event.key)
+      } else if (!store.isPersistenceLocked()) vim.handleReplaceKey(event.currentTarget, event.key)
       return
     }
     if (

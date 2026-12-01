@@ -2566,6 +2566,84 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('hello')
   })
 
+  // @requirement PRODUCT.md §16.2
+  it.each([
+    ['node', 'Escape', '3', 'XXX'],
+    ['node', 'blur', '3', 'X'],
+    ['peer', 'Escape', '3', 'XXX'],
+    ['peer', 'blur', '3', 'X'],
+    ['peer', 'Escape', '999999999999', 'X'],
+  ])('recovers a Replace on %s first ended by %s with count %s', async (target, firstFinish, count, repeatedText) => {
+    let shouldFail = true
+    const save = vi.fn(async () => {
+      if (shouldFail) throw new Error('save failure')
+    })
+    const f = await fixture({
+      document: { roots: [node('node', 'hello'), node('peer', 'another node')] },
+      services: { save },
+    })
+    const element = f.input()
+    save.mockClear()
+    element.setSelectionRange(0, 0)
+    f.press('x')
+    expect(f.node().text).toBe('ello')
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await act(async () => vi.runOnlyPendingTimersAsync())
+      expect(save).toHaveBeenCalledTimes(attempt)
+    }
+    for (const digit of count) f.press(digit)
+    f.press('R')
+    f.press('X')
+    expect(element.value).toBe('Xllo')
+    await act(async () => vi.runOnlyPendingTimersAsync())
+    expect(f.snapshot().persistenceLocked).toBe(true)
+
+    f.press('Q')
+    expect(element.value).toBe('Xllo')
+    if (firstFinish === 'blur') act(() => f.bindings().onBlur())
+    f.press('Escape')
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
+    expect(f.node().text).toBe('ello')
+
+    f.press('R')
+    expect(f.result.current.vimMode).toBe('normal')
+    act(() => f.bindings().onBlur())
+
+    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
+    await expect(act(async () => f.store.flushPersistence())).rejects.toThrow('save failure')
+    expect(f.bindings().readReplaceDraft?.()).toBe('Xllo')
+
+    const destination = f.input(target)
+    act(() => f.store.selectNode(target, 0))
+    expect(f.result.current.readSearchCaret()).toBe(0)
+
+    const unlockedTexts: string[] = []
+    const unsubscribe = f.store.subscribe(() => {
+      if (!f.snapshot().persistenceLocked) unlockedTexts.push(f.node('node').text)
+    })
+    shouldFail = false
+    await act(async () => f.store.flushPersistence())
+    unsubscribe()
+
+    const recoveredText = repeatedText + 'ello'.slice(repeatedText.length)
+    expect(unlockedTexts[0]).toBe(recoveredText)
+    expect(f.snapshot().persistenceLocked).toBeUndefined()
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(f.node('node').text).toBe(recoveredText)
+    expect(f.bindings('node').readReplaceDraft?.()).toBeUndefined()
+    expect(f.snapshot().location.selectedNodeId).toBe(target)
+    expect(f.result.current.readSearchCaret()).toBe(0)
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ document: f.snapshot().document }))
+
+    destination.setSelectionRange(1, 1)
+    f.press('.')
+
+    const beforeRepeat = target === 'node' ? recoveredText : 'another node'
+    expect(f.node(target).text).toBe(beforeRepeat[0] + repeatedText + beforeRepeat.slice(1 + repeatedText.length))
+  })
+
   it('ignores context menus while persistence is locked and tolerates a missing menu API', async () => {
     const f = await fixture({
       services: {

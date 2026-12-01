@@ -617,6 +617,7 @@ export function handleVimKey(
     vim.setMode('insert')
     setCaret(input, insertPosition(node.text, cursor, entry))
   } else if (!visual && event.key === 'R') {
+    if (store.isPersistenceLocked()) return handled()
     vim.beginReplace(node.id, input, node.text, cursor, count)
     vim.setMode('replace')
     setCaret(input, cursor)

@@ -90,6 +90,8 @@ After three consecutive failed save attempts, the application stops saving autom
 
 A paste started before the lock must not change the document or restart automatic saving when its clipboard read or image write finishes after the lock. An image already being written is cleaned up if no document references it.
 
+If the lock arrives during Vim Replace, Tree retains the text already typed in that node. Escape returns to Normal and completes a counted Replace. Losing focus first ends Replace with one copy. A failed write keeps the previous change for `.`. A successful quit retry saves the retained draft without moving the user's current caret, including after navigation to another node.
+
 Quitting and closing the window from the locked state still attempt a final save:
 
 * if the save succeeds, the application exits with every pending change persisted;

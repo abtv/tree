@@ -2422,16 +2422,19 @@ export class EditorStore {
     if (result.status === 'success') {
       // Locking and the quit prompt both follow a failure that set saveError, and only this success
       // path clears any of the three, so the saveError check alone decides whether to publish.
+      const wasLocked = this.runtime.snapshot.persistenceLocked === true
       const changed =
         this.runtime.snapshot.saveError !== undefined ||
-        this.runtime.snapshot.persistenceLocked === true ||
+        wasLocked ||
         this.runtime.snapshot.quitWithoutSavingPrompt === true
       const next = { ...this.runtime.snapshot }
       delete next.saveError
       delete next.persistenceLocked
       delete next.quitWithoutSavingPrompt
       this.runtime.snapshot = next
-      if (changed) this.runtime.emit()
+      // Commit any retained renderer draft before publishing that editing is available again.
+      if (wasLocked) this.finishPendingEdits()
+      if (changed && this.runtime.snapshot === next) this.runtime.emit()
       return
     }
     this.runtime.snapshot = {

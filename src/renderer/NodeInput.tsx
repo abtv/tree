@@ -194,11 +194,12 @@ export function NodeInput({
     )
   }
 
+  const editable = richEditingEnabled && !disabled
   return (
     <div
       {...commonProps}
-      contentEditable={!disabled && richEditingEnabled}
-      tabIndex={richEditingEnabled ? undefined : 0}
+      contentEditable={editable}
+      tabIndex={editable ? undefined : 0}
       ref={attach}
       aria-multiline="true"
       role="textbox"

@@ -11,6 +11,7 @@ import {
   finishReplaceSession,
   finishStructuralInsertSession,
   prepareVimCommand,
+  startVimReplace,
   switchVimEditing,
   type VimTextCommandState,
 } from './vim-session-finish'
@@ -153,6 +154,47 @@ describe('counted Insert copies', () => {
 })
 
 describe('Replace completion', () => {
+  it('retains the existing draft when a new Replace starts during a save lock', async () => {
+    const f = await fixture()
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
+    const draft = f.session.replace!
+    draft.typed = 'X'
+    vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(true)
+
+    startVimReplace(f.store, f.session, { nodeId: 'node', baseline: 'hello', position: 3 })
+
+    expect(f.session.replace).toBe(draft)
+    expect(f.session.replace?.typed).toBe('X')
+  })
+
+  it('commits a draft without moving the caret when another node already has focus', async () => {
+    const f = await fixture()
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
+    f.session.replace!.typed = 'X'
+    f.store.createSiblingWithText('after', 'peer')
+
+    expect(finishReplaceSession(f.deps)).toBe(true)
+
+    expect(f.node('node').text).toBe('Xello')
+    expect(f.applyCaretState).not.toHaveBeenCalled()
+  })
+
+  it('keeps the previous dot and the pending draft when the store rejects Replace', async () => {
+    const f = await fixture()
+    const previous = { kind: 'delete', motion: 'l', count: 1 } as const
+    f.commandState.lastChange = previous
+    beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
+    f.session.replace!.typed = 'X'
+    vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
+
+    expect(finishReplaceSession(f.deps, undefined, true, false, true)).toBe(false)
+
+    expect(f.commandState.lastChange).toBe(previous)
+    expect(f.session.replace?.typed).toBe('X')
+    expect(f.node().text).toBe('hello')
+    expect(f.applyCaretState).not.toHaveBeenCalled()
+  })
+
   // @requirement PRODUCT.md §20.2.4
   it('commits a counted Replace repeated only when Escape applies the count', async () => {
     const f = await fixture()

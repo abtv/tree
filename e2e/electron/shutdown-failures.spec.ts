@@ -20,6 +20,7 @@ import {
   readPersisted,
   readSaveAttempts,
   restoreSaves,
+  seedDocument,
   setCursor,
   test,
   tryReadPersisted,
@@ -370,6 +371,79 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     await closed
 
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('aXYd')
+  })
+
+  // @requirement PRODUCT.md §16.2
+  // @requirement PRODUCT.md §20.2.5
+  test('saves a Replace draft on retry after a background save lock', async ({ userDataDir }, testInfo) => {
+    const url = 'https://example.test'
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'draft', text: '', children: [] },
+          { id: 'peer', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'draft' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
+    allowRendererError(
+      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
+    )
+    allowRendererError(exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"))
+    allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
+    await window.clock.install()
+    await blockSaves(app, { countAttempts: true })
+    const editor = node(window, 1)
+    const mode = window.getByLabel('Vim mode')
+    await typeInto(editor, 'abcd')
+    await window.keyboard.press('Escape')
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await fireIdleSave(window)
+      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
+    }
+    await window.keyboard.press('0')
+    await window.keyboard.press('l')
+    await window.keyboard.press('R')
+    await window.keyboard.type('XY')
+    await expect(editor).toHaveValue('aXYd')
+
+    await fireIdleSave(window)
+
+    await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(3)
+    await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
+    await expect(editor).not.toBeEditable()
+    await expect(editor).toHaveValue('aXYd')
+    await window.screenshot({ path: testInfo.outputPath('locked-vim-replace-draft.png') })
+
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('0')
+    await window.keyboard.press('l')
+
+    await expect(mode).toHaveText('NORMAL')
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveJSProperty('selectionStart', 1)
+    await window.keyboard.press('j')
+    const peer = node(window, 2)
+    await expect(peer).toBeFocused()
+
+    await clickApplicationMenuQuit(app)
+    await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toBeVisible()
+    await window.getByRole('button', { name: 'Cancel' }).click()
+    await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toHaveCount(0)
+    await expect(peer).toBeFocused()
+    await expect(editor).toHaveValue('aXYd')
+    expect(app.process().exitCode).toBeNull()
+
+    await restoreSaves(app)
+    const closed = new Promise<void>((resolve) => app.once('close', resolve))
+
+    await clickApplicationMenuQuit(app)
+    await closed
+
+    expect(readPersisted(userDataDir).document.roots.map((root) => root.text)).toEqual(['aXYd', url])
   })
 
   test('keeps the app open after a window-close save failure and quits on an immediate retry', async ({

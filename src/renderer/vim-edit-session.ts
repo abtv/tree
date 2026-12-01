@@ -72,6 +72,8 @@ export interface VimReplaceSession {
   selectionEnd?: number
   /** The count of a counted `R`: Escape repeats the typed text that many times. */
   count?: number
+  /** The first attempt to finish this draft while writing was blocked. */
+  deferredFinish?: 'escape' | 'interruption'
 }
 
 /** The session a counted `R` commits at Escape: its typed text repeated `count` times. */
