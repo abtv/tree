@@ -10,10 +10,12 @@ import { requireNode } from '../domain/document'
 import { agendaRowLabel } from './agenda-labels'
 import { arrivalCaret, type RowCaret } from './agenda-row-caret'
 import { createAgendaKeyDownHandler, type AgendaRowText } from './agenda-row-keyboard'
+import { createEditorKeyDownHandler } from './editor-input-handlers'
 import type { VimTextCommandState } from './vim-session-finish'
 import * as viewport from './scroll-viewport'
 import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
 import { createRealStoreHarness } from './test/real-store-harness'
+import { createVimKeyboardDouble } from './test/vim-keyboard-double'
 import { createVimCommandState } from './vim-command-state'
 
 const NESTED: Document = {
@@ -24,14 +26,21 @@ type Press = { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean }
 
 const primary = (platform: ShortcutPlatform): Press => (platform === 'apple' ? { meta: true } : { ctrl: true })
 
-async function fixture(platform: ShortcutPlatform, vimMode: VimTextCommandState['mode'] | 'standard' = 'normal') {
+async function fixture(
+  platform: ShortcutPlatform,
+  vimMode: VimTextCommandState['mode'] | 'standard' = 'normal',
+  surface: 'row' | 'editor' = 'row',
+) {
   const harness = await createRealStoreHarness({
     services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 12 }) },
     document: NESTED,
   })
   harness.store.openAgenda(2)
+  const editorVim =
+    surface === 'editor' && vimMode !== 'standard' ? createVimKeyboardDouble('item', { mode: vimMode }).vim : undefined
   const vim: VimTextCommandState | undefined =
-    vimMode === 'standard'
+    editorVim ??
+    (vimMode === 'standard'
       ? undefined
       : {
           mode: vimMode,
@@ -40,7 +49,7 @@ async function fixture(platform: ShortcutPlatform, vimMode: VimTextCommandState[
           setMode: (next) => {
             vim!.mode = next
           },
-        }
+        })
   let caret: RowCaret = arrivalCaret('')
   const copied: string[] = []
   const rowText: AgendaRowText = {
@@ -64,15 +73,25 @@ async function fixture(platform: ShortcutPlatform, vimMode: VimTextCommandState[
       copied.push(text)
     },
   }
-  const handler = createAgendaKeyDownHandler({
-    store: harness.store,
-    vim,
-    rowText,
-    shortcuts: shortcutProfile(platform),
-  })
+  const input = document.createElement('textarea')
+  input.value = harness.node('item').text
+  const handler =
+    surface === 'editor'
+      ? createEditorKeyDownHandler({
+          store: harness.store,
+          node: harness.node('item'),
+          vim: editorVim,
+          shortcuts: shortcutProfile(platform),
+          isComposing: () => false,
+          setSelectAllNodeId: vi.fn(),
+          onPreviewAttachment: vi.fn(),
+          shiftFocusedNode: vi.fn(),
+        })
+      : createAgendaKeyDownHandler({ store: harness.store, vim, rowText, shortcuts: shortcutProfile(platform) })
   const press = (key: string, modifiers: Press = {}) => {
     const event = {
       key,
+      currentTarget: surface === 'editor' ? input : undefined,
       ctrlKey: modifiers.ctrl ?? false,
       metaKey: modifiers.meta ?? false,
       altKey: modifiers.alt ?? false,
@@ -97,8 +116,81 @@ async function fixture(platform: ShortcutPlatform, vimMode: VimTextCommandState[
 const platforms: ShortcutPlatform[] = ['apple', 'other']
 const isMatch = (row: { kind: string; role?: string }): boolean => row.kind === 'node' && row.role === 'match'
 const isDay = (row: { kind: string }): boolean => row.kind === 'day'
+const surfaces = platforms.flatMap((platform) =>
+  (['editor', 'row'] as const).map((surface) => [platform, surface] as const),
+)
 
 afterEach(() => vi.restoreAllMocks())
+
+describe('Agenda cancels unfinished Normal commands before viewport and history commands', () => {
+  // @requirement PRODUCT.md §20.2.16
+  it.each(surfaces)('cancels before measuring the viewport (%s, %s)', async (platform, surface) => {
+    const f = await fixture(platform, 'normal', surface)
+    f.selectRow(surface === 'editor' ? isMatch : isDay)
+    const bounds = vi.spyOn(viewport, 'viewportBounds').mockReturnValue({ top: 0, bottom: 100 })
+    const before = f.snapshot()
+    const caret = f.caret()
+
+    for (const key of ['d', 'u']) {
+      for (const prefix of ['3', 'd', 'g', 'f']) {
+        bounds.mockClear()
+        f.press(prefix)
+        expect(f.vim?.commandState.pending).toBeDefined()
+
+        f.press('Control', { ctrl: true })
+        const event = f.press(key, { ctrl: true })
+
+        expect(event.preventDefault).toHaveBeenCalled()
+        expect(bounds).not.toHaveBeenCalled()
+        expect(f.vim?.commandState.pending).toBeUndefined()
+        expect(f.vim?.mode).toBe('normal')
+        expect(f.snapshot().agenda?.selectedKey).toBe(before.agenda?.selectedKey)
+        expect(f.caret()).toEqual(caret)
+      }
+      f.press(key, { ctrl: true })
+      expect(bounds).toHaveBeenCalledOnce()
+    }
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it.each(surfaces)(
+    'cancels before undo or redo and leaves the next command available (%s, %s)',
+    async (platform, surface) => {
+      const f = await fixture(platform, 'normal', surface)
+      f.selectRow(surface === 'editor' ? isMatch : isDay)
+      const undo = vi.spyOn(f.store, 'undo')
+      const redo = vi.spyOn(f.store, 'redo')
+
+      f.press('3')
+      f.press('u')
+      f.press('3')
+      f.press('r', { ctrl: true })
+
+      expect(undo).not.toHaveBeenCalled()
+      expect(redo).not.toHaveBeenCalled()
+      expect(f.vim?.commandState.pending).toBeUndefined()
+
+      f.press('u')
+      f.press('r', { ctrl: true })
+
+      expect(undo).toHaveBeenCalledOnce()
+      expect(redo).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each(surfaces)('uses u as an awaited find character instead of undo (%s, %s)', async (platform, surface) => {
+    const f = await fixture(platform, 'normal', surface)
+    f.selectRow(surface === 'editor' ? isMatch : isDay)
+    const undo = vi.spyOn(f.store, 'undo')
+
+    f.press('f')
+    f.press('u')
+
+    expect(f.vim?.commandState.lastFind).toEqual({ kind: 'f', character: 'u' })
+    expect(f.vim?.commandState.pending).toBeUndefined()
+    expect(undo).not.toHaveBeenCalled()
+  })
+})
 
 describe('Agenda keyboard primary commands on each profile', () => {
   it.each(platforms)('keeps Normal counters inert on a read-only row (%s)', async (platform) => {

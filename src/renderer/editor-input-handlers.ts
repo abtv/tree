@@ -4,7 +4,7 @@ import type { EditorStore } from '../application/editor-store'
 import type { TreeNode } from '../domain/document'
 import type { EditorContextMenuCommand } from '../shared/ipc'
 import { editCaretTransition } from './vim-caret-transition'
-import { clearCommandAssembly, clearPending, setVisualRange } from './vim-command-state'
+import { clearCommandAssembly, clearPending, discardUnfinishedCommand, setVisualRange } from './vim-command-state'
 import {
   getCaret,
   getSelectionRange,
@@ -36,21 +36,6 @@ export type {
   VimTextChange,
   VimViewportMotion,
 } from './vim-keyboard-types'
-
-/**
- * A Ctrl-modified Normal-mode command is dispatched here instead of in `handleVimKey`, so it must
- * apply the rule the in-handler commands apply for itself: an unfinished command — a pending count,
- * operator, prefix, or a command awaiting a character or delimiter (`r`, `f`/`F`/`t`/`T`, a surround
- * stage) — is discarded and the command makes no change, as `u`, `i`, `o`, `R`, `S`, and `H`/`M`/`L`
- * already do. A Ctrl-modified key can never be the awaited character, so unlike plain `u` it always
- * discards. Without this a half-typed command followed by `Ctrl+r` redid a change while the same
- * prefix followed by `u` correctly did nothing.
- */
-function discardsUnfinishedCommand(vim: VimKeyboardState): boolean {
-  if (vim.commandState.pending === undefined) return false
-  clearPending(vim.commandState)
-  return true
-}
 
 function selectEditorText(
   input: HTMLElement,
@@ -242,7 +227,7 @@ export function createEditorKeyDownHandler({
         event.key.toLowerCase() === 'o'
       ) {
         event.preventDefault()
-        if (discardsUnfinishedCommand(vim)) return
+        if (discardUnfinishedCommand(vim.commandState)) return
         prepareVimCommand(vim, 'navigation', event.currentTarget)
         store.applyAgenda({ kind: 'return-timeline', key: agenda.selectedKey })
         return
@@ -253,8 +238,8 @@ export function createEditorKeyDownHandler({
         (((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !primary) ||
           (vim?.mode === 'normal' && event.ctrlKey && (event.key === 'd' || event.key === 'u')))
       ) {
-        if (vim?.mode !== 'normal' || !['ArrowUp', 'ArrowDown'].includes(event.key))
-          prepareVimCommand(vim, 'navigation', event.currentTarget)
+        // Normal navigation must see the pending command before it can decide whether to move.
+        if (vim?.mode !== 'normal') prepareVimCommand(vim, 'navigation', event.currentTarget)
         createAgendaKeyDownHandler({ store, vim, shortcuts })(event)
         return
       }
@@ -343,7 +328,7 @@ export function createEditorKeyDownHandler({
       (event.key === 'd' || event.key === 'u')
     ) {
       event.preventDefault()
-      if (discardsUnfinishedCommand(vim)) return
+      if (discardUnfinishedCommand(vim.commandState)) return
       vim.moveViewport(node.id, event.key === 'd' ? 'half-down' : 'half-up', cursor)
       return
     }
@@ -356,7 +341,7 @@ export function createEditorKeyDownHandler({
       event.key.toLowerCase() === 'o'
     ) {
       event.preventDefault()
-      if (discardsUnfinishedCommand(vim)) return
+      if (discardUnfinishedCommand(vim.commandState)) return
       store.leave()
       vim.syncImageCaretToFocus()
       return
@@ -370,7 +355,7 @@ export function createEditorKeyDownHandler({
       event.key.toLowerCase() === 'r'
     ) {
       event.preventDefault()
-      if (discardsUnfinishedCommand(vim)) return
+      if (discardUnfinishedCommand(vim.commandState)) return
       store.redo()
       vim.syncImageCaretToFocus()
       return
@@ -397,7 +382,7 @@ export function createEditorKeyDownHandler({
       !(primary && isMappedPrimaryKey(event.key))
     ) {
       event.preventDefault()
-      discardsUnfinishedCommand(vim)
+      discardUnfinishedCommand(vim.commandState)
       return
     }
     if (vim !== undefined && !event.metaKey && !event.ctrlKey && !event.altKey) {

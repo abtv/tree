@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { focusedAgendaDay } from '../application/agenda-state'
 import type { EditorStore } from '../application/editor-store'
-import { appendVimCount, clearCommandAssembly, clearPending } from './vim-command-state'
+import { appendVimCount, clearCommandAssembly, clearPending, discardUnfinishedCommand } from './vim-command-state'
 import type { VimTextCommandState } from './vim-session-finish'
 import { viewportBounds, viewportScrollEdges, viewportScroller } from './scroll-viewport'
 import { contextViewport, viewportMotionTarget } from './vim-viewport-motion'
@@ -462,6 +462,16 @@ export function createAgendaKeyDownHandler({
       return
     }
     event.preventDefault()
+    if (vimCtrl && vim?.mode === 'normal') {
+      if (discardUnfinishedCommand(vim.commandState)) return
+      if (event.key === 'o') {
+        beforeSelect?.(true)
+        rowText?.setCaret(arrivalCaret(row.key))
+        store.applyAgenda({ kind: 'return-timeline', key: row.key })
+      } else if (event.key === 'r') store.redo()
+      else if (event.key === 'd' || event.key === 'u') viewportMotion(event.key === 'd' ? 'half-down' : 'half-up', 1)
+      return
+    }
     if (event.key === 'Escape') {
       if (vim?.mode === 'normal' && store.search.session.getSnapshot().visible) store.hideSearch()
       if (rowText !== undefined && vim?.mode === 'visual') {
@@ -551,7 +561,7 @@ export function createAgendaKeyDownHandler({
     }
     if (rowTextKey()) return
     if (vim !== undefined) clearPending(vim.commandState)
-    if (event.altKey) return
+    if (event.altKey || event.ctrlKey) return
     if (normal && !event.ctrlKey && pending?.prefix === 'z') {
       beforeSelect?.(false)
       const operations = {
@@ -567,23 +577,6 @@ export function createAgendaKeyDownHandler({
       if (operation !== undefined) store.applyAgenda({ kind: 'fold', key: row.key, operation })
       return
     }
-    if (event.ctrlKey) {
-      if (!normal || pending?.prefix !== undefined) return
-      if (event.key === 'o') {
-        if (pending !== undefined) return
-        beforeSelect?.(true)
-        rowText?.setCaret(arrivalCaret(row.key))
-        store.applyAgenda({ kind: 'return-timeline', key: row.key })
-        return
-      }
-      if (event.key === 'r') {
-        store.redo()
-        return
-      }
-      if (!['d', 'u'].includes(event.key)) return
-      viewportMotion(event.key === 'd' ? 'half-down' : 'half-up', count)
-      return
-    }
     if (normal && event.key === 'd' && pending?.prefix === 'g') {
       if (row.kind === 'day') {
         beforeSelect?.(false)
@@ -592,7 +585,7 @@ export function createAgendaKeyDownHandler({
       } else if (row.kind === 'node') {
         store.enter()
       }
-    } else if (normal && event.key === 'u' && pending?.prefix === undefined) store.undo()
+    } else if (normal && event.key === 'u' && pending === undefined) store.undo()
     else if (normal && pending?.prefix === 'g' && (event.key === 'j' || event.key === 'k')) {
       // `j` and `k` already move by displayed line, so `gj` and `gk` are the same motions.
       finishClickReplace()

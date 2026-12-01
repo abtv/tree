@@ -810,7 +810,10 @@ test.describe('Agenda Vim commands', () => {
     },
   )
 
-  test('lands boundary and viewport motions on destination text before its image', async ({ userDataDir }) => {
+  // @requirement PRODUCT.md §20.2.16
+  test('lands boundary and viewport motions on destination text before its image', async ({
+    userDataDir,
+  }, testInfo) => {
     seedDocument(userDataDir, {
       document: {
         roots: [{ ...node('image', '  2026-10-09 Image'), attachment: { id: 'image', mimeType: 'image/png' } }],
@@ -832,6 +835,7 @@ test.describe('Agenda Vim commands', () => {
     await row(window, dayKey(10, 9)).click()
     await window.keyboard.press('Meta+.')
     const editor = row(window, nodeKey(10, 9, 'image')).locator('.node-input')
+    const scrollTop = () => window.locator('.scroll-viewport').evaluate((element) => element.scrollTop)
 
     await editor.click()
     await window.keyboard.press('Escape')
@@ -852,10 +856,33 @@ test.describe('Agenda Vim commands', () => {
       await expect(editor).not.toHaveClass(/node-input-image-caret/)
     }
 
+    // Ctrl+d after a count must not move even the caret within the same editable row.
+    await setCursor(editor, 8)
+    const editorScroll = await scrollTop()
+    await window.keyboard.press('3')
+    await window.keyboard.press('Control+d')
+
+    await expect(editor).toBeFocused()
+    await expect.poll(cursor).toBe(8)
+    expect(await scrollTop()).toBe(editorScroll)
+    await editor.screenshot({ path: testInfo.outputPath('agenda-editor-cancelled-viewport.png') })
+
+    await window.keyboard.press('Control+d')
+
+    await expect.poll(cursor).toBe(2)
+
     await window.keyboard.press('g')
     await window.keyboard.press('g')
 
-    await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
+    const heading = row(window, dayKey(10, 9))
+    await expect(heading).toHaveAttribute('aria-selected', 'true')
+    const headingScroll = await scrollTop()
+    await window.keyboard.press('3')
+    await window.keyboard.press('Control+d')
+
+    await expect(heading).toHaveAttribute('aria-selected', 'true')
+    expect(await scrollTop()).toBe(headingScroll)
+    await heading.screenshot({ path: testInfo.outputPath('agenda-heading-cancelled-viewport.png') })
 
     await window.keyboard.press('Control+d')
 

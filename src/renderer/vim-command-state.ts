@@ -72,6 +72,13 @@ export function clearPending(state: VimCommandState): void {
   state.pending = undefined
 }
 
+/** A direct Normal command cancels existing assembly instead of running (PRODUCT §20.2.16). */
+export function discardUnfinishedCommand(state: VimCommandState): boolean {
+  if (state.pending === undefined) return false
+  clearPending(state)
+  return true
+}
+
 export type VimLeaderCommand =
   | 'global-search'
   | 'go-to-root'
