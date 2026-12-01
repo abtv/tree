@@ -487,10 +487,13 @@ export function createEditorKeyDownHandler({
       const range = vim?.mode === 'visual-node' ? vim.nodeVisual.selection() : undefined
       const cursor = getCaret(event.currentTarget)
       prepareVimCommand(vim, 'selection-command', event.currentTarget)
-      const snapshot = store.getSnapshot()
-      if (snapshot.status === 'ready' && snapshot.agenda !== undefined)
-        store.toggleStrikethrough(range?.anchorId ?? node.id, range?.focusId ?? node.id, cursor)
-      else store.toggleStrikethrough(range?.anchorId ?? node.id, range?.focusId ?? node.id)
+      const anchorId = range?.anchorId ?? node.id
+      const focusId = range?.focusId ?? node.id
+      const changed =
+        agenda === undefined
+          ? store.toggleStrikethrough(anchorId, focusId)
+          : store.toggleStrikethrough(anchorId, focusId, cursor)
+      if (changed && vim?.mode === 'insert') vim.finishInsert(event.currentTarget)
     } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'y') {
       event.preventDefault()
       if (node.attachment !== undefined) {
@@ -531,7 +534,7 @@ export function createEditorKeyDownHandler({
       if (store.backspaceAtStart(cursor)) vim?.finishInsert(event.currentTarget)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      store.createSiblingOrFirstChild(cursor)
+      if (store.createSiblingOrFirstChild(cursor) && vim?.mode === 'insert') vim.finishInsert(event.currentTarget)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       store.moveSelection('up', cursor)

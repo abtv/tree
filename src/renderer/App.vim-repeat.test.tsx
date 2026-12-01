@@ -5,6 +5,35 @@ import { expect, it } from 'vitest'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 // @requirement PRODUCT.md §20.2.19
+it.each(['create sibling', 'toggle strikethrough'])(
+  'ends counted Insert capture on %s at the same node',
+  async (action) => {
+    const f = await createAppHarness({
+      vimEnabled: true,
+      document: { roots: [{ id: 'a', text: 'abc', children: [] }] },
+    })
+    const input = screen.getByRole('textbox', { name: 'Node 1' })
+    await f.focus(input)
+    for (const key of ['x', '3', 'i']) await f.press(input, key)
+    await f.input(input, 'Zbc', 1)
+    await f.focus(input, 0)
+
+    await f.press(input, 'Enter', { metaKey: action === 'toggle strikethrough' })
+
+    expect(f.snapshot().location.selectedNodeId).toBe('a')
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+    if (action === 'toggle strikethrough') expect(f.node('a').struckThrough).toBe(true)
+    else expect(f.snapshot().document.roots.map(({ text }) => text)).toEqual(['', 'Zbc'])
+    const active = document.activeElement as HTMLElement
+    await f.press(active, 'Escape')
+    expect(f.node('a').text).toBe('Zbc')
+    await f.press(active, '0')
+    await f.press(active, '.')
+    expect(f.node('a').text).toBe('bc')
+  },
+)
+
+// @requirement PRODUCT.md §20.2.19
 it.each(['o', 'O', 'c', 's'])(
   'keeps the previous dot change when a pointer interrupts structural %s',
   async (command) => {

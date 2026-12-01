@@ -1559,9 +1559,9 @@ export class EditorStore {
     if (transition !== undefined || state.keywordView !== undefined) this.markPersistedChange()
   }
 
-  public createSiblingOrFirstChild(cursor: number): void {
+  public createSiblingOrFirstChild(cursor: number): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return
+    if (this.isPersistenceLocked()) return false
     const transition = createSiblingOrFirstChildTransition(
       state.document,
       state.location,
@@ -1572,7 +1572,7 @@ export class EditorStore {
     )
     if (transition.kind === 'rejected') {
       this.reportError(new Error(transition.message))
-      return
+      return false
     }
     this.endTextSession()
     this.applyStructural(
@@ -1580,6 +1580,7 @@ export class EditorStore {
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
     )
+    return true
   }
 
   public createSibling(position: 'before' | 'after'): boolean {

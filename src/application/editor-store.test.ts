@@ -300,7 +300,7 @@ describe('EditorStore', () => {
   describe('locked structural commands', () => {
     const source: TreeNode = { id: 'source', text: 'Source', children: [] }
     it.each([
-      ['split', (store: EditorStore) => store.createSiblingOrFirstChild(1)],
+      ['split', (store: EditorStore) => store.createSiblingOrFirstChild(1), false],
       ['star', (store: EditorStore) => store.toggleStarNode(), false],
       ['mark', (store: EditorStore) => store.toggleMarkNode(), false],
       ['child', (store: EditorStore) => store.createChild(), false],
@@ -2843,10 +2843,12 @@ describe('EditorStore', () => {
 
     await store.initialize()
     store.editText('root', 'Current')
-    store.createSiblingOrFirstChild(3)
+
+    const changed = store.createSiblingOrFirstChild(3)
 
     const state = store.getSnapshot()
 
+    expect(changed).toBe(true)
     expect(state.status).toBe('ready')
     if (state.status === 'ready') {
       expect(state.document.roots.map((node) => [node.id, node.text])).toEqual([
