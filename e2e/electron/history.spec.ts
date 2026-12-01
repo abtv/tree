@@ -19,13 +19,17 @@ import {
   writeClipboardText,
 } from './fixtures'
 
+// Vim resolves its pending Insert session before Cmd+Z and Cmd+Shift+Z, so the native text, creation and split
+// history keeps both modes. App.history-identity.test.tsx checks complete split documents and restored identities
+// through the real App and store.
 describeForEachEditingMode('undo and redo', () => {
-  test('undoes and redoes a text edit', async ({ userDataDir }) => {
+  test('undoes and redoes a text edit, a node creation and a split', { tag: '@input' }, async ({ userDataDir }) => {
     const { window } = await launchTree(userDataDir)
+    const rows = window.locator('[aria-label^="Node "]')
 
-    await typeInto(node(window, 1), 'First')
+    await typeInto(node(window, 1), 'Current')
 
-    await expect(node(window, 1)).toHaveValue('First')
+    await expect(node(window, 1)).toHaveValue('Current')
 
     await window.keyboard.press('Meta+z')
 
@@ -33,42 +37,35 @@ describeForEachEditingMode('undo and redo', () => {
 
     await window.keyboard.press('Meta+Shift+z')
 
-    await expect(node(window, 1)).toHaveValue('First')
-  })
+    await expect(node(window, 1)).toHaveValue('Current')
 
-  test('undoes a structural node creation', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
-
-    await typeInto(node(window, 1), 'A')
+    // A node created right after typing is a step of its own, so its Undo keeps the typed text.
+    await setCursor(node(window, 1), 'Current'.length)
+    await typeInto(node(window, 1), '!')
     await window.keyboard.press('Enter')
 
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(2)
+    await expect(rows).toHaveCount(2)
 
     await window.keyboard.press('Meta+z')
 
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
-    await expect(node(window, 1)).toHaveValue('A')
-  })
+    await expect(rows).toHaveCount(1)
+    await expect(node(window, 1)).toHaveValue('Current!')
 
-  test('undoes and redoes a split', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
-
-    await typeInto(node(window, 1), 'Current')
     await setCursor(node(window, 1), 3)
     await window.keyboard.press('Enter')
 
     await expect(node(window, 1)).toHaveValue('Cur')
-    await expect(node(window, 2)).toHaveValue('rent')
+    await expect(node(window, 2)).toHaveValue('rent!')
 
     await window.keyboard.press('Meta+z')
 
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
-    await expect(node(window, 1)).toHaveValue('Current')
+    await expect(rows).toHaveCount(1)
+    await expect(node(window, 1)).toHaveValue('Current!')
 
     await window.keyboard.press('Meta+Shift+z')
 
     await expect(node(window, 1)).toHaveValue('Cur')
-    await expect(node(window, 2)).toHaveValue('rent')
+    await expect(node(window, 2)).toHaveValue('rent!')
   })
 })
 
@@ -76,78 +73,66 @@ describeForEachEditingMode('undo and redo', () => {
 test.describe('undo and redo (mode-independent)', () => {
   // @requirement PRODUCT.md §10
   // @requirement PRODUCT.md §18
-  test('undoes and redoes node and subtree deletion with stable IDs', async ({ userDataDir }) => {
+  test('undoes and redoes node and subtree deletion with stable IDs', { tag: '@input' }, async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'a', text: 'A', children: [] },
+          { id: 'b', text: 'B', children: [] },
+          { id: 'c', text: 'C', children: [{ id: 'work', text: 'Work', children: [] }] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'b' },
+    })
     const { window } = await launchTree(userDataDir)
+    const rowId = (index: number) => window.locator('.node-row').nth(index).getAttribute('data-node-id')
 
-    await typeInto(node(window, 1), 'A')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 2), 'B')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 3), 'C')
-
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(3)
-
-    const bId = await window.locator('.node-row').nth(1).getAttribute('data-node-id')
-
-    expect(bId).toBeTruthy()
-
-    await node(window, 2).focus()
+    await expect(node(window, 2)).toBeFocused()
 
     await window.keyboard.press('Meta+Backspace')
 
-    expect(await nodeTexts(window)).toEqual(['A', 'C'])
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'C'])
 
     await window.keyboard.press('Meta+z')
 
-    expect(await nodeTexts(window)).toEqual(['A', 'B', 'C'])
-    expect(await window.locator('.node-row').nth(1).getAttribute('data-node-id')).toBe(bId)
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'B', 'C'])
+    expect(await rowId(1)).toBe('b')
 
     await window.keyboard.press('Meta+Shift+z')
 
-    expect(await nodeTexts(window)).toEqual(['A', 'C'])
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'C'])
 
     await window.keyboard.press('Meta+z')
 
     await expect.poll(() => nodeTexts(window)).toEqual(['A', 'B', 'C'])
 
-    // Give B a child, then delete B's whole subtree.
-    await node(window, 2).focus()
-
-    await window.keyboard.press('Meta+.')
-    await window.keyboard.press('Enter')
-    await typeInto(node(window, 1), 'Work')
-    const childId = await window.locator('.node-row').nth(0).getAttribute('data-node-id')
-
-    expect(childId).toBeTruthy()
-
-    await window.keyboard.press('Meta+,')
-
-    await node(window, 2).focus()
+    // Deleting C removes its child too; Undo restores both identities.
+    await node(window, 3).focus()
 
     await window.keyboard.press('Meta+Backspace')
 
-    expect(await nodeTexts(window)).toEqual(['A', 'C'])
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'B'])
 
     await window.keyboard.press('Meta+z')
 
-    expect(await nodeTexts(window)).toEqual(['A', 'B', 'C'])
-    expect(await window.locator('.node-row').nth(1).getAttribute('data-node-id')).toBe(bId)
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'B', 'C'])
+    expect(await rowId(2)).toBe('c')
 
-    await node(window, 2).focus()
+    await node(window, 3).focus()
 
     await window.keyboard.press('Meta+.')
 
     await expect(node(window, 1)).toHaveValue('Work')
-    expect(await window.locator('.node-row').nth(0).getAttribute('data-node-id')).toBe(childId)
+    expect(await rowId(0)).toBe('work')
 
     await window.keyboard.press('Meta+,')
 
     await window.keyboard.press('Meta+Shift+z')
 
-    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'C'])
+    await expect.poll(() => nodeTexts(window)).toEqual(['A', 'B'])
   })
 
-  test('undoes and redoes sibling reordering', async ({ userDataDir }) => {
+  test('undoes and redoes sibling reordering', { tag: '@input' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: ['A', 'B', 'C', 'D'].map((text) => ({ id: text, text, children: [] })) },
       location: { currentParentId: null, selectedNodeId: 'D' },
@@ -170,7 +155,7 @@ test.describe('undo and redo (mode-independent)', () => {
     await expect.poll(() => nodeTexts(window)).toEqual(['A', 'D', 'B', 'C'])
   })
 
-  test('undoes and redoes text and multiline paste', async ({ userDataDir }) => {
+  test('undoes and redoes text and multiline paste', { tag: '@boundary' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await typeInto(node(window, 1), 'ab')
@@ -206,7 +191,7 @@ test.describe('undo and redo (mode-independent)', () => {
     expect(await nodeTexts(window)).toEqual(['one', 'twoabXYZ'])
   })
 
-  test('undoes and redoes image paste and image-bearing deletion', async ({ userDataDir }) => {
+  test('undoes and redoes image paste and image-bearing deletion', { tag: '@boundary' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await writeClipboardImage(app)

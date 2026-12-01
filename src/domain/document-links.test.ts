@@ -339,6 +339,23 @@ describe('link normalization and edit outcomes', () => {
     expect(reconcileLinkTextEdit(url, [link], '')).toEqual({ links: [], createsNewLink: false })
   })
 
+  it('restores a corrected link through its draft without linking the adjacent characters', () => {
+    const text = `A${url}B`
+    const linked = { start: 1, end: 1 + url.length, url }
+
+    const invalid = reconcileLinkTextEdit(text, [linked], 'Ahtps://a.testB')
+
+    expect(invalid).toEqual({
+      links: [],
+      draft: { start: 1, end: url.length, url: 'htps://a.test' },
+      createsNewLink: false,
+    })
+
+    const restored = reconcileLinkTextEdit('Ahtps://a.testB', [], text, invalid.draft)
+
+    expect(restored).toEqual({ links: [linked], createsNewLink: false })
+  })
+
   // @requirement PRODUCT.md §13
   it.each([`x${url}`, `${url}]`])('recognizes a URL when deleting an invalid character from %s', (source) => {
     const before = reconcileLinkTextEdit('', [], source)
