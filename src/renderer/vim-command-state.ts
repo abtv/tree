@@ -211,6 +211,18 @@ export function appendVimCount(state: VimCommandState, key: string, surface: 'ed
   return true
 }
 
+/** Delete edits a motion count while its operator waits, or returns to idle after the last command digit. */
+export function removeVimCountDigit(state: VimCommandState): boolean {
+  const pending = state.pending
+  if (pending === undefined || pending.prefix !== undefined || pending.awaiting !== undefined) return false
+  const typing = pending.operator === undefined ? 'count' : 'motionCount'
+  if (pending[typing] === '') return false
+  const remaining = pending[typing].slice(0, -1)
+  if (remaining === '' && pending.operator === undefined) clearPending(state)
+  else state.pending = { ...pending, [typing]: remaining }
+  return true
+}
+
 /** Begin a character motion or Normal-mode replacement, retaining any operator and its counts. */
 export function beginVimCharacter(
   state: VimCommandState,

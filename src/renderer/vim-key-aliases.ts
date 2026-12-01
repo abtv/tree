@@ -1,5 +1,5 @@
 import type { VimMode } from './vim-editing'
-import type { VimCommandState } from './vim-command-state'
+import { removeVimCountDigit, type VimCommandState } from './vim-command-state'
 
 /**
  * A standalone Shift, lock key, or input-method intermediate event is not a Vim command key.
@@ -55,12 +55,7 @@ export function aliasVimKeyEvent<E extends { key: string; shiftKey: boolean }>(
   // After a prefix (`g`, `z`, a text-object `i`/`a`, or Leader) a special key is not a command, so
   // the raw key cancels it as in Vim.
   if (pending?.prefix !== undefined) return event
-  // The count being typed is the motion count once an operator waits, and the command count before.
-  const typing = pending?.operator === undefined ? 'count' : 'motionCount'
-  if (event.key === 'Delete' && pending !== undefined && pending[typing] !== '') {
-    state.pending = { ...pending, [typing]: pending[typing].slice(0, -1) }
-    return undefined
-  }
+  if (event.key === 'Delete' && removeVimCountDigit(state)) return undefined
   if (event.key === 'Delete' && pending?.operator !== undefined) return event
   if (event.key === 'Home' && pending !== undefined) state.pending = { ...pending, count: '', motionCount: '' }
   return Object.create(event, { key: { value: alias, enumerable: true } }) as E

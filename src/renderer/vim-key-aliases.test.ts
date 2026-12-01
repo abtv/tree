@@ -52,6 +52,9 @@ describe('Vim special-key aliases', () => {
 
     expect(aliasVimKeyEvent(event('Delete'), 'normal', state)).toBeUndefined()
     expect(state.pending).toEqual({ count: '1', motionCount: '' })
+
+    expect(aliasVimKeyEvent(event('Delete'), 'normal', state)).toBeUndefined()
+    expect(state.pending).toBeUndefined()
   })
 
   it('removes the last motion count digit with Delete while an operator waits', () => {

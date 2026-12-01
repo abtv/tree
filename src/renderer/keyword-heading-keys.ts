@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { locateNode } from '../domain/document'
 import { getCaret } from './editor-dom'
-import { appendVimCount, clearPending, visualTextRange } from './vim-command-state'
+import { appendVimCount, clearPending, removeVimCountDigit, visualTextRange } from './vim-command-state'
 import { isNeutralKeydown } from './vim-key-aliases'
 import { firstNonWhitespace } from './vim-editing'
 import { parseCount } from './vim-text-commands'
@@ -52,6 +52,10 @@ export function handleKeywordHeadingKey(
       handled()
       clearPending(command)
       vim?.restoreVisual?.()
+      return
+    }
+    if (event.key === 'Delete' && removeVimCountDigit(command)) {
+      handled()
       return
     }
     if (command.pending?.prefix === undefined && appendVimCount(command, event.key, 'agenda-row')) {

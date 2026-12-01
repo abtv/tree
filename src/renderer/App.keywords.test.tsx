@@ -185,6 +185,8 @@ it('keeps the heading motion count through a physical Shift keydown', async () =
   expect(heading).toHaveFocus()
 
   await f.press(heading, '2')
+  await f.press(heading, '3')
+  await f.press(heading, 'Delete')
   await f.press(heading, 'Shift', { shiftKey: true })
   await f.press(heading, 'G', { shiftKey: true })
 
