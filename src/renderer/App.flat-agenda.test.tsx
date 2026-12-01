@@ -73,6 +73,71 @@ it.each([false, true])('stops on day separators without editing content (Vim %s)
   expect(separator).toHaveFocus()
 })
 
+// @requirement PRODUCT.md §23.4
+// @requirement PRODUCT.md §23.14
+it('moves by ten with J and K on labels and editors and keeps a count through Shift while V stays inactive', async () => {
+  const day = today + 1
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: Array.from({ length: 26 }, (_, index) => ({
+        id: `n${index}`,
+        text: `2026-10-09 Row ${index}`,
+        children: [],
+      })),
+    },
+  })
+  act(() => {
+    f.store.openAgenda()
+    f.store.applyAgenda({ kind: 'select', key: `node:${day}:n0` })
+  })
+  await settleApp()
+  const row = (key: string) => f.container.querySelector<HTMLElement>(`[data-agenda-key="${key}"]`)!
+  const editor = (id: string) => row(`node:${day}:${id}`).querySelector<HTMLElement>('.node-input')!
+  // A physical keyboard fires Shift's own keydown before the capital key.
+  const shifted = async (target: HTMLElement, key: string) => {
+    await f.press(target, 'Shift', { shiftKey: true })
+    await f.press(target, key, { shiftKey: true })
+  }
+  await f.focus(editor('n0'), 0)
+
+  await shifted(editor('n0'), 'J')
+
+  expect(editor('n10')).toHaveFocus()
+
+  await shifted(editor('n10'), 'K')
+
+  expect(editor('n0')).toHaveFocus()
+
+  fireEvent.click(row(`day:${day}`))
+  await settleApp()
+  await shifted(row(`day:${day}`), 'J')
+
+  expect(editor('n9')).toHaveFocus()
+
+  await shifted(editor('n9'), 'K')
+
+  expect(row(`day:${day}`)).toHaveAttribute('aria-selected', 'true')
+  expect(row(`day:${day}`)).toHaveFocus()
+
+  act(() => f.store.applyAgenda({ kind: 'select', key: `node:${day}:n0` }))
+  await settleApp()
+  await f.focus(editor('n0'), 0)
+  await f.press(editor('n0'), 'Escape')
+  await shifted(editor('n0'), 'V')
+  await f.press(editor('n0'), '2')
+  await shifted(editor('n0'), 'J')
+
+  expect(editor('n20')).toHaveFocus()
+  expect(f.container.querySelectorAll('.agenda-row-visual-selected')).toHaveLength(0)
+
+  await shifted(editor('n20'), 'K')
+
+  expect(editor('n10')).toHaveFocus()
+  expect(f.container.querySelectorAll('.agenda-row-visual-selected')).toHaveLength(0)
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
 it.each([false, true])('blocks node operations and folds only days (Vim %s)', async (vimEnabled) => {
   const f = await createAppHarness({ vimEnabled, document: { roots } })
   act(() => f.store.openAgenda())

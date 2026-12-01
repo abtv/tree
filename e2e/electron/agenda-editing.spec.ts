@@ -38,13 +38,11 @@ function seed(userDataDir: string): void {
   })
 }
 
-test.describe('Agenda concurrent clipboard writes', () => {
+test.describe('Agenda concurrent clipboard writes', { tag: '@boundary' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §23.9
-  test('keeps day selection when a clipboard read finishes after leaving the target', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('keeps day selection when a clipboard read finishes after leaving the target', async ({ userDataDir }) => {
     seed(userDataDir)
     const original = readPersisted(userDataDir).document
     const { app, window } = await launchTree(userDataDir)
@@ -103,7 +101,6 @@ test.describe('Agenda concurrent clipboard writes', () => {
     await expect(window.locator('.agenda-row[data-node-id="first"]').first()).toHaveText(
       '2026-10-09 Prepare 2026-10-11',
     )
-    await window.screenshot({ path: testInfo.outputPath('agenda-pending-paste.png') })
     await closeApp(app)
 
     expect(readPersisted(userDataDir).document).toEqual(original)
@@ -176,25 +173,23 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
     const original = readPersisted(userDataDir).document
     if (mode === 'vim') await window.keyboard.press('Escape')
     const day = window.locator(`.agenda-row[data-agenda-key="${dayKey(10, 9)}"]`)
-    for (const target of [day]) {
-      await target.click()
-      // App.agenda-policy.test.tsx owns the full command matrix with the real App/store.
-      // Retain native Tab focus suppression and a prohibited editing key for every row role.
-      for (const key of ['Tab', mode === 'vim' ? 'i' : 'Backspace']) {
-        await window.keyboard.press(key)
+    await day.click()
+    // App.agenda-policy.test.tsx owns the full command matrix with the real App/store.
+    // Retain native Tab focus suppression and a prohibited editing key on a day and a direct match.
+    for (const key of ['Tab', mode === 'vim' ? 'i' : 'Backspace']) {
+      await window.keyboard.press(key)
 
-        await expect(target).toBeFocused()
-        await expect(target).toHaveAttribute('aria-selected', 'true')
-        if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      }
-
-      await fireIdleSave(window)
-      await window.evaluate(() =>
-        (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
-      )
-
-      expect(readPersisted(userDataDir).document).toEqual(original)
+      await expect(day).toBeFocused()
+      await expect(day).toHaveAttribute('aria-selected', 'true')
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
     }
+
+    await fireIdleSave(window)
+    await window.evaluate(() =>
+      (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
+    )
+
+    expect(readPersisted(userDataDir).document).toEqual(original)
 
     await window.locator('.agenda-role-match').first().click()
     const input = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
@@ -227,68 +222,151 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
     expect(readPersisted(userDataDir).document).toEqual(original)
   })
 
+  // A press in an editor is a mode difference: Vim prepares its pointer handling first.
   // @requirement PRODUCT.md §23.9
-  test('retains hyperlinks on inactive direct matches and opens them with Cmd-click', async ({ userDataDir }) => {
-    const url = 'https://example.com'
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'context',
-            text: url,
-            links: [{ start: 0, end: url.length, url }],
-            children: [
-              {
-                id: 'first',
-                text: `2026-10-09 ${url} 2026-10-11`,
-                children: [],
-                links: [{ start: 11, end: 11 + url.length, url }],
-              },
-            ],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'context' },
-    })
-    const { window, app } = await launchTree(userDataDir)
+  test(
+    'retains hyperlinks on inactive direct matches and opens them with Cmd-click',
+    { tag: ['@boundary', '@render'] },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com'
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'context',
+              text: url,
+              links: [{ start: 0, end: url.length, url }],
+              children: [
+                {
+                  id: 'first',
+                  text: `2026-10-09 ${url} 2026-10-11`,
+                  children: [],
+                  links: [{ start: 11, end: 11 + url.length, url }],
+                },
+              ],
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'context' },
+      })
+      const { window, app } = await launchTree(userDataDir)
 
-    await setMainWindowContentSize(app, screenshotContentSize)
-    await app.evaluate(({ shell }) => {
-      const control = globalThis as typeof globalThis & { openedAgendaUrls?: string[] }
-      control.openedAgendaUrls = []
-      shell.openExternal = async (url: string): Promise<void> => {
-        control.openedAgendaUrls!.push(url)
+      await setMainWindowContentSize(app, screenshotContentSize)
+      await app.evaluate(({ shell }) => {
+        const control = globalThis as typeof globalThis & { openedAgendaUrls?: string[] }
+        control.openedAgendaUrls = []
+        shell.openExternal = async (url: string): Promise<void> => {
+          control.openedAgendaUrls!.push(url)
+        }
+      })
+      await setAgendaToday(window)
+      await window.keyboard.press('Meta+p')
+      const links = window.locator('.agenda-role-match a')
+
+      await expect(links).toHaveCount(2)
+      await expect(window.locator('.agenda-role-context a')).toHaveCount(0)
+
+      for (const appearance of ['light', 'dark'] as const) {
+        await window.emulateMedia({ colorScheme: appearance })
+        await window.mouse.move(600, 20)
+
+        if (mode === 'standard') await expect(window).toHaveScreenshot(screenshotName(`agenda-links-${appearance}.png`))
       }
-    })
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-    const links = window.locator('.agenda-role-match a')
+      const initialUrl = window.url()
 
-    await expect(links).toHaveCount(2)
-    await expect(window.locator('.agenda-role-context a')).toHaveCount(0)
+      await links.last().click({ modifiers: ['Meta'] })
 
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.emulateMedia({ colorScheme: appearance })
-      await window.mouse.move(600, 20)
+      await expect
+        .poll(() => app.evaluate(() => (globalThis as { openedAgendaUrls?: string[] }).openedAgendaUrls ?? []))
+        .toEqual(['https://example.com/'])
+      expect(window.url()).toBe(initialUrl)
 
-      if (mode === 'standard') await expect(window).toHaveScreenshot(screenshotName(`agenda-links-${appearance}.png`))
-    }
-    const initialUrl = window.url()
+      await links.first().click()
 
-    await links.last().click({ modifiers: ['Meta'] })
+      await expect(window.getByRole('textbox', { name: 'Agenda node first', exact: true })).toBeFocused()
+      expect(await app.evaluate(() => (globalThis as { openedAgendaUrls?: string[] }).openedAgendaUrls ?? [])).toEqual([
+        'https://example.com/',
+      ])
+    },
+  )
 
-    await expect
-      .poll(() => app.evaluate(() => (globalThis as { openedAgendaUrls?: string[] }).openedAgendaUrls ?? []))
-      .toEqual(['https://example.com/'])
-    expect(window.url()).toBe(initialUrl)
+  // @requirement PRODUCT.md §23.9
+  // @requirement PRODUCT.md §23.7
+  test(
+    'edits emphasized text and preserves the editor and caret when its active day changes',
+    {
+      tag: '@render',
+    },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const { window, app } = await launchTree(userDataDir)
 
-    await links.first().click()
+      await setMainWindowContentSize(app, screenshotContentSize)
+      await setAgendaToday(window)
+      await window.keyboard.press('Meta+p')
+      await window.locator('.agenda-row[data-node-id="first"]').first().click()
+      const input = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
 
-    await expect(window.getByRole('textbox', { name: 'Agenda node first', exact: true })).toBeFocused()
-    expect(await app.evaluate(() => (globalThis as { openedAgendaUrls?: string[] }).openedAgendaUrls ?? [])).toEqual([
-      'https://example.com/',
-    ])
-  })
+      await expect(input).toBeFocused()
+
+      if (mode === 'vim') {
+        await window.keyboard.press('Escape')
+        await window.keyboard.press('i')
+      }
+
+      await setCursor(input, 10)
+      await input.evaluate((element) => {
+        ;(globalThis as unknown as { originalAgendaInput: Element }).originalAgendaInput = element
+      })
+      await window.keyboard.press('Backspace')
+      await window.keyboard.press('Backspace')
+      await window.keyboard.type('10')
+
+      await expect(input).toHaveText('2026-10-10 Prepare 2026-10-11')
+      await expect(input).toBeFocused()
+      expect(
+        await input.evaluate(
+          (element) => element === (globalThis as unknown as { originalAgendaInput: Element }).originalAgendaInput,
+        ),
+      ).toBe(true)
+      await expect(input.locator('.agenda-date-active')).toHaveText('2026-10-11')
+      // Once the original date becomes incomplete, Oct 11 is nearest; completing Oct 10 adds a mirror.
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+
+      await window.keyboard.type('!')
+
+      await expect(input).toHaveText('2026-10-10! Prepare 2026-10-11')
+
+      await window.keyboard.press('Meta+Enter')
+
+      await expect(input).toHaveClass(/node-input-struck/u)
+      await expect(input).toBeFocused()
+
+      for (const appearance of ['light', 'dark'] as const) {
+        await window.emulateMedia({ colorScheme: appearance })
+        await window.mouse.move(600, 20)
+        // Native macOS scrollbars fade independently of CSS animations. Exclude only their edge.
+        const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
+
+        if (mode === 'standard')
+          await expect(window).toHaveScreenshot(screenshotName(`agenda-editing-${appearance}.png`), { clip })
+      }
+      const geometry = await input.evaluate((element) => ({
+        text: element.textContent,
+        height: element.getBoundingClientRect().height,
+        activeHeight: element.querySelector('.agenda-date-active')!.getBoundingClientRect().height,
+      }))
+
+      expect(geometry.text).toBe('2026-10-10! Prepare 2026-10-11')
+      expect(geometry.height).toBeGreaterThanOrEqual(geometry.activeHeight)
+    },
+  )
+})
+
+test.describe('Agenda clipboard boundary', { tag: ['@boundary', '@render'] }, () => {
+  test.use({ editingMode: 'standard' })
+
+  // A synthetic paste has no editing-mode difference; Standard owns the restored-image baselines.
   // @requirement PRODUCT.md §23.9
   test('pastes multiline text and a real image through the shared clipboard boundary', async ({ userDataDir }) => {
     seed(userDataDir)
@@ -364,12 +442,17 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
       await restarted.window.emulateMedia({ colorScheme: appearance })
       await restarted.window.mouse.move(600, 20)
 
-      if (mode === 'standard')
-        await expect(restarted.window).toHaveScreenshot(screenshotName(`agenda-clipboard-${appearance}.png`))
+      await expect(restarted.window).toHaveScreenshot(`agenda-clipboard-${appearance}-standard.png`)
     }
   })
-  // @requirement PRODUCT.md §23.9
-  test('keeps Chromium composition and repeated key input continuous in decorated text', async ({ userDataDir }) => {
+})
+
+// Vim Insert runs the editor with the Vim key handler, which composition and key repeat must pass through.
+// @requirement PRODUCT.md §23.9
+test(
+  'keeps Chromium composition and repeated key input continuous in decorated text',
+  { tag: '@input' },
+  async ({ userDataDir }) => {
     seed(userDataDir)
     const { window } = await launchTree(userDataDir)
 
@@ -377,10 +460,8 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
     await window.keyboard.press('Meta+p')
     await window.locator('.agenda-row[data-node-id="first"]').first().click()
     const input = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('i')
 
     await setCursor(input, 11)
     await input.evaluate((element) => {
@@ -413,115 +494,18 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
     await expect(input).toHaveText('2026-10-09 日本aaaPrepare 2026-10-11')
 
     await session.detach()
-  })
-  // @requirement PRODUCT.md §23.9
-  // @requirement PRODUCT.md §23.7
-  test('edits emphasized text and preserves the editor and caret when its active day changes', async ({
-    userDataDir,
-  }) => {
-    seed(userDataDir)
-    const { window, app } = await launchTree(userDataDir)
+  },
+)
 
-    await setMainWindowContentSize(app, screenshotContentSize)
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-    await window.locator('.agenda-row[data-node-id="first"]').first().click()
-    const input = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
-
-    await expect(input).toBeFocused()
-
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
-
-    await setCursor(input, 10)
-    await input.evaluate((element) => {
-      ;(globalThis as unknown as { originalAgendaInput: Element }).originalAgendaInput = element
-    })
-    await window.keyboard.press('Backspace')
-    await window.keyboard.press('Backspace')
-    await window.keyboard.type('10')
-
-    await expect(input).toHaveText('2026-10-10 Prepare 2026-10-11')
-    await expect(input).toBeFocused()
-    expect(
-      await input.evaluate(
-        (element) => element === (globalThis as unknown as { originalAgendaInput: Element }).originalAgendaInput,
-      ),
-    ).toBe(true)
-    await expect(input.locator('.agenda-date-active')).toHaveText('2026-10-11')
-    // Once the original date becomes incomplete, Oct 11 is nearest; completing Oct 10 adds a mirror.
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-
-    await window.keyboard.type('!')
-
-    await expect(input).toHaveText('2026-10-10! Prepare 2026-10-11')
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(input).toHaveClass(/node-input-struck/u)
-    await expect(input).toBeFocused()
-
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.emulateMedia({ colorScheme: appearance })
-      await window.mouse.move(600, 20)
-      // Native macOS scrollbars fade independently of CSS animations. Exclude only their edge.
-      const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
-
-      if (mode === 'standard')
-        await expect(window).toHaveScreenshot(screenshotName(`agenda-editing-${appearance}.png`), { clip })
-    }
-    const geometry = await input.evaluate((element) => ({
-      text: element.textContent,
-      height: element.getBoundingClientRect().height,
-      activeHeight: element.querySelector('.agenda-date-active')!.getBoundingClientRect().height,
-    }))
-
-    expect(geometry.text).toBe('2026-10-10! Prepare 2026-10-11')
-    expect(geometry.height).toBeGreaterThanOrEqual(geometry.activeHeight)
-  })
-
-  // @requirement PRODUCT.md §23.10
-  test('blocks structural commands and day editing while retaining direct text editing', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const { window } = await launchTree(userDataDir)
-
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-    const context = window.locator(`.agenda-row[data-agenda-key="${dayKey(10, 9)}"]`)
-
-    await context.click()
-    for (const key of ['Tab', 'Shift+Tab', 'Meta+Backspace', 'Meta+Enter', 'Enter', 'Backspace', 'i', 'o', 'R'])
-      await window.keyboard.press(key)
-
-    await expect(context).toBeFocused()
-    await expect(context).toContainText('Fri Oct 9')
-    await expect(context.locator('.node-input')).toHaveCount(0)
-
-    await window.locator('.agenda-row[data-node-id="first"]').first().click()
-    const input = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
-
-    await setCursor(input, 12)
-    for (const key of ['Tab', 'Shift+Tab', 'Meta+Backspace', 'Meta+,']) await window.keyboard.press(key)
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      for (const command of ['>', '<', 'dd', 'dj', 'dk', 'cj', 'ck', 'yj', 'yk', 'gp', 'gP', 'gJ', 'p', 'P', 'V'])
-        await window.keyboard.type(command)
-    }
-
-    await expect(input).toHaveText('2026-10-09 Prepare 2026-10-11')
-    await expect(input).toBeFocused()
-
-    await window.keyboard.press('Meta+p')
-
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Context')
-    expect(readPersisted(userDataDir).document.roots[0]!.children.map((entry) => entry.id)).toEqual(['first', 'second'])
-  })
-
-  // @requirement PRODUCT.md §23.9
-  // @requirement PRODUCT.md §23.8
-  test('uses ordinary Cut and Paste and history, and persists edits across restart', async ({ userDataDir }) => {
+// One mode is enough: an Agenda editor reaches Cmd+X/V/Z and Cmd+Shift+Z through the same keydown handler as a
+// Tree editor (createEditorKeyDownHandler), whose Standard and Vim branches `editing.spec.ts` "system clipboard
+// commands" keeps in both modes; `agenda-live.spec.ts` keeps Standard Cmd+Z in Agenda.
+// @requirement PRODUCT.md §23.9
+// @requirement PRODUCT.md §23.8
+test(
+  'uses ordinary Cut and Paste and history, and persists edits across restart',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
     seed(userDataDir)
     const { window, app } = await launchTree(userDataDir)
 
@@ -577,15 +561,5 @@ describeForEachEditingMode('Agenda editing', ({ mode, screenshotName }) => {
     await expect(restarted.window.locator('.agenda-row[data-node-id="first"]').first()).toHaveText(
       '2026-10-09 READY Prepare 2026-10-11',
     )
-  })
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.10
-})
+  },
+)

@@ -34,175 +34,186 @@ const caretOffset = (field: Locator): Promise<number> =>
   })
 
 // @requirement PRODUCT.md §23.4
-test('walks wrapped visual lines with j and k before crossing Agenda nodes', async ({ userDataDir }, testInfo) => {
-  const text = `2026-10-10 ${'Wrapped navigation words. '.repeat(150)}`
-  seedDocument(userDataDir, {
-    document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
-    location: { currentParentId: null, selectedNodeId: 'wrapped' },
-  })
-  const { window } = await launchTree(userDataDir)
+test(
+  'walks wrapped visual lines with j and k before crossing Agenda nodes',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    const text = `2026-10-10 ${'Wrapped navigation words. '.repeat(150)}`
+    seedDocument(userDataDir, {
+      document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
+      location: { currentParentId: null, selectedNodeId: 'wrapped' },
+    })
+    const { window } = await launchTree(userDataDir)
 
-  await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
-  const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
-  await window.keyboard.press('0')
-  await window.keyboard.press('j')
+    await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
+    const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
+    await window.keyboard.press('0')
+    await window.keyboard.press('j')
 
-  await expect(input).toBeFocused()
-  const secondLine = await caretOffset(input)
-  expect(secondLine).toBeGreaterThan(0)
+    await expect(input).toBeFocused()
+    const secondLine = await caretOffset(input)
+    expect(secondLine).toBeGreaterThan(0)
 
-  await window.keyboard.press('k')
+    await window.keyboard.press('k')
 
-  await expect(input).toBeFocused()
-  await expect.poll(() => caretOffset(input)).toBe(0)
+    await expect(input).toBeFocused()
+    await expect.poll(() => caretOffset(input)).toBe(0)
 
-  await window.keyboard.press('ArrowDown')
+    await window.keyboard.press('ArrowDown')
 
-  await expect.poll(() => caretOffset(input)).toBe(secondLine)
+    await expect.poll(() => caretOffset(input)).toBe(secondLine)
 
-  await window.keyboard.press('ArrowUp')
+    await window.keyboard.press('ArrowUp')
 
-  await expect.poll(() => caretOffset(input)).toBe(0)
+    await expect.poll(() => caretOffset(input)).toBe(0)
 
-  await window.keyboard.type('10j')
-  const counted = await caretOffset(window.locator('.node-input:focus'))
-  await input.click()
-  await window.keyboard.press('0')
-  for (let index = 0; index < 10; index++) await window.keyboard.press('j')
+    await window.keyboard.type('10j')
+    const counted = await caretOffset(window.locator('.node-input:focus'))
+    await input.click()
+    await window.keyboard.press('0')
+    for (let index = 0; index < 10; index++) await window.keyboard.press('j')
 
-  await expect.poll(() => caretOffset(window.locator('.node-input:focus'))).toBe(counted)
+    await expect.poll(() => caretOffset(window.locator('.node-input:focus'))).toBe(counted)
 
-  await input.click()
+    await input.click()
 
-  await window.keyboard.press('$')
-  await window.keyboard.press('j')
-  const next = window.getByRole('textbox', { name: 'Agenda node next', exact: true })
+    await window.keyboard.press('$')
+    await window.keyboard.press('j')
+    const next = window.getByRole('textbox', { name: 'Agenda node next', exact: true })
 
-  await expect(next).toBeFocused()
+    await expect(next).toBeFocused()
 
-  await window.keyboard.press('0')
-  await window.keyboard.press('k')
+    await window.keyboard.press('0')
+    await window.keyboard.press('k')
 
-  await expect(input).toBeFocused()
-  expect(await caretOffset(input)).toBeGreaterThan(secondLine)
-  const visible = await input.evaluate((element) => {
-    const caret = document.getSelection()!.getRangeAt(0).getBoundingClientRect()
-    const viewport = element.closest('.scroll-viewport')!.getBoundingClientRect()
-    return caret.top >= viewport.top && caret.bottom <= viewport.bottom
-  })
+    await expect(input).toBeFocused()
+    expect(await caretOffset(input)).toBeGreaterThan(secondLine)
+    const visible = await input.evaluate((element) => {
+      const caret = document.getSelection()!.getRangeAt(0).getBoundingClientRect()
+      const viewport = element.closest('.scroll-viewport')!.getBoundingClientRect()
+      return caret.top >= viewport.top && caret.bottom <= viewport.bottom
+    })
 
-  expect(visible).toBe(true)
-  await window.screenshot({ path: testInfo.outputPath('agenda-wrapped-vertical-arrival.png') })
-  await window.emulateMedia({ colorScheme: 'dark' })
-  await window.screenshot({ path: testInfo.outputPath('agenda-wrapped-vertical-arrival-dark.png') })
-})
+    expect(visible).toBe(true)
+  },
+)
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §20.2.20
-test('keeps the Visual selection visible on the tinted active line of an Agenda entry', async ({ userDataDir }) => {
-  const text = `2026-10-10 ${'A synthetic entry with enough words to wrap. '.repeat(4)}`
-  seedDocument(userDataDir, {
-    document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
-    location: { currentParentId: null, selectedNodeId: 'wrapped' },
-  })
-  const { app, window } = await launchTree(userDataDir)
-  await setMainWindowContentSize(app, { width: 640, height: 420 })
-  const wrappedRow = row(window, nodeKey(10, 10, 'wrapped'))
+test(
+  'keeps the Visual selection visible on the tinted active line of an Agenda entry',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    const text = `2026-10-10 ${'A synthetic entry with enough words to wrap. '.repeat(4)}`
+    seedDocument(userDataDir, {
+      document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
+      location: { currentParentId: null, selectedNodeId: 'wrapped' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await setMainWindowContentSize(app, { width: 640, height: 420 })
+    const wrappedRow = row(window, nodeKey(10, 10, 'wrapped'))
 
-  await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
-  await window.keyboard.type('04l')
-  await window.keyboard.press('v')
-  await window.keyboard.press('j')
+    await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
+    await window.keyboard.type('04l')
+    await window.keyboard.press('v')
+    await window.keyboard.press('j')
 
-  // The pale highlight differs from the tint by less than the default per-pixel threshold.
-  await expect(wrappedRow).toHaveAttribute('style', /--active-line-top: 20px/)
-  await expect(wrappedRow).toHaveScreenshot('agenda-visual-active-line-selection-light.png', { threshold: 0.02 })
+    // The pale highlight differs from the tint by less than the default per-pixel threshold.
+    await expect(wrappedRow).toHaveAttribute('style', /--active-line-top: 20px/)
+    await expect(wrappedRow).toHaveScreenshot('agenda-visual-active-line-selection-light.png', { threshold: 0.02 })
 
-  await window.emulateMedia({ colorScheme: 'dark' })
+    await window.emulateMedia({ colorScheme: 'dark' })
 
-  await expect(wrappedRow).toHaveScreenshot('agenda-visual-active-line-selection-dark.png', { threshold: 0.02 })
-})
+    await expect(wrappedRow).toHaveScreenshot('agenda-visual-active-line-selection-dark.png', { threshold: 0.02 })
+  },
+)
 
 // @requirement PRODUCT.md §20.2.20
 // @requirement PRODUCT.md §23.4
-test('extends character Visual by displayed line within a multi-line Agenda entry', async ({
-  userDataDir,
-}, testInfo) => {
-  const text = `2026-10-10 ${'Wrapped selection words. '.repeat(60)}`
-  seedDocument(userDataDir, {
-    document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
-    location: { currentParentId: null, selectedNodeId: 'wrapped' },
-  })
-  const { window } = await launchTree(userDataDir)
-  const selectedText = (): Promise<string> => window.evaluate(() => getSelection()?.toString() ?? '')
-  const wrappedRow = row(window, nodeKey(10, 10, 'wrapped'))
+test(
+  'extends character Visual by displayed line within a multi-line Agenda entry',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    const text = `2026-10-10 ${'Wrapped selection words. '.repeat(60)}`
+    seedDocument(userDataDir, {
+      document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
+      location: { currentParentId: null, selectedNodeId: 'wrapped' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const selectedText = (): Promise<string> => window.evaluate(() => getSelection()?.toString() ?? '')
+    const wrappedRow = row(window, nodeKey(10, 10, 'wrapped'))
 
-  await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
-  const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
-  await window.keyboard.press('0')
-  await window.keyboard.press('j')
-  const secondLine = await caretOffset(input)
-  await window.keyboard.press('k')
+    await openAndSelect(window, nodeKey(10, 10, 'wrapped'))
+    const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
+    await window.keyboard.press('0')
+    await window.keyboard.press('j')
+    const secondLine = await caretOffset(input)
+    await window.keyboard.press('k')
 
-  await expect.poll(() => caretOffset(input)).toBe(0)
-  expect(secondLine).toBeGreaterThan(0)
+    await expect.poll(() => caretOffset(input)).toBe(0)
+    expect(secondLine).toBeGreaterThan(0)
 
-  await window.keyboard.press('v')
-  await window.keyboard.press('j')
+    await window.keyboard.press('v')
+    await window.keyboard.press('j')
 
-  await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
-  await expect.poll(selectedText).toBe(text.slice(0, secondLine + 1))
-  await expect(wrappedRow).toHaveAttribute('aria-selected', 'true')
-  await window.screenshot({ path: testInfo.outputPath('agenda-visual-wrapped-selection.png') })
+    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
+    await expect.poll(selectedText).toBe(text.slice(0, secondLine + 1))
+    await expect(wrappedRow).toHaveAttribute('aria-selected', 'true')
 
-  await window.keyboard.press('k')
+    await window.keyboard.press('k')
 
-  await expect.poll(selectedText).toBe(text.slice(0, 1))
+    await expect.poll(selectedText).toBe(text.slice(0, 1))
 
-  await window.keyboard.type('9J')
-  const clamped = await selectedText()
+    await window.keyboard.type('9J')
+    const clamped = await selectedText()
 
-  expect(clamped.length).toBeGreaterThan(secondLine + 1)
+    expect(clamped.length).toBeGreaterThan(secondLine + 1)
 
-  await window.keyboard.press('j')
+    await window.keyboard.press('j')
 
-  await expect(input).toBeFocused()
-  await expect(wrappedRow).toHaveAttribute('aria-selected', 'true')
-  expect(await selectedText()).toBe(clamped)
-  await window.screenshot({ path: testInfo.outputPath('agenda-visual-wrapped-bottom.png') })
-})
+    await expect(input).toBeFocused()
+    await expect(wrappedRow).toHaveAttribute('aria-selected', 'true')
+    expect(await selectedText()).toBe(clamped)
+  },
+)
 
 // @requirement PRODUCT.md §23.4
-test('counted wrapped motion measures windowed Agenda destinations like repeated motion', async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    document: {
-      roots: Array.from({ length: 150 }, (_, index) =>
-        node(`row-${index}`, `2026-10-10 Row ${index} ${'Windowed wrapped text. '.repeat(24)}`),
-      ),
-    },
-    location: { currentParentId: null, selectedNodeId: 'row-0' },
-  })
-  const { window } = await launchTree(userDataDir)
+test(
+  'counted wrapped motion measures windowed Agenda destinations like repeated motion',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: Array.from({ length: 150 }, (_, index) =>
+          node(`row-${index}`, `2026-10-10 Row ${index} ${'Windowed wrapped text. '.repeat(24)}`),
+        ),
+      },
+      location: { currentParentId: null, selectedNodeId: 'row-0' },
+    })
+    const { window } = await launchTree(userDataDir)
 
-  await openAndSelect(window, nodeKey(10, 10, 'row-0'))
-  await window.keyboard.press('0')
-  await window.keyboard.type('100j')
-  const countedKey = await window.locator('.agenda-row[aria-selected="true"]').getAttribute('data-agenda-key')
-  const countedCursor = await caretOffset(window.locator('.node-input:focus'))
+    await openAndSelect(window, nodeKey(10, 10, 'row-0'))
+    await window.keyboard.press('0')
+    await window.keyboard.type('100j')
+    const countedKey = await window.locator('.agenda-row[aria-selected="true"]').getAttribute('data-agenda-key')
+    const countedCursor = await caretOffset(window.locator('.node-input:focus'))
 
-  await window.keyboard.type('gg')
-  await row(window, nodeKey(10, 10, 'row-0')).click()
-  await window.keyboard.press('0')
-  for (let index = 0; index < 100; index++) await window.keyboard.press('j')
+    await window.keyboard.type('gg')
+    await row(window, nodeKey(10, 10, 'row-0')).click()
+    await window.keyboard.press('0')
+    for (let index = 0; index < 100; index++) await window.keyboard.press('j')
 
-  await expect(window.locator('.agenda-row[aria-selected="true"]')).toHaveAttribute('data-agenda-key', countedKey!)
-  await expect.poll(() => caretOffset(window.locator('.node-input:focus'))).toBe(countedCursor)
-  await expect(window.locator('.agenda-row[aria-hidden="true"]')).toHaveCount(0)
-})
+    await expect(window.locator('.agenda-row[aria-selected="true"]')).toHaveAttribute('data-agenda-key', countedKey!)
+    await expect.poll(() => caretOffset(window.locator('.node-input:focus'))).toBe(countedCursor)
+    await expect(window.locator('.agenda-row[aria-hidden="true"]')).toHaveCount(0)
+  },
+)
 
-for (const interruption of ['pointer', 'focus'] as const) {
-  // @requirement PRODUCT.md §23.4
-  test(`resets the desired column after ${interruption} interrupts a selected day`, async ({ userDataDir }) => {
+// @requirement PRODUCT.md §23.4
+test(
+  'resets the desired column after a pointer or focus interrupts a selected day',
+  { tag: '@input' },
+  async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [node('before', `2026-10-09 ${'a'.repeat(50)}`), node('after', `2026-10-10 ${'b'.repeat(70)}`)],
@@ -210,32 +221,45 @@ for (const interruption of ['pointer', 'focus'] as const) {
       location: { currentParentId: null, selectedNodeId: 'before' },
     })
     const { window } = await launchTree(userDataDir)
-
-    await openAndSelect(window, nodeKey(10, 9, 'before'))
-    await window.keyboard.press('$')
-    await window.keyboard.press('j')
-    await window.keyboard.press('j')
     const day = row(window, dayKey(10, 10))
-
-    await expect(day).toHaveAttribute('aria-selected', 'true')
-
-    if (interruption === 'pointer') await day.click()
-    else {
-      await window.getByRole('button', { name: 'Pin window on top' }).focus()
-      await day.focus()
-    }
-    await window.keyboard.press('j')
+    const before = row(window, nodeKey(10, 9, 'before'))
     const after = window.getByRole('textbox', { name: 'Agenda node after', exact: true })
 
-    await expect(after).toBeFocused()
-    expect(await caretOffset(after)).toBeLessThan(20)
-  })
-}
+    await openAndSelect(window, nodeKey(10, 9, 'before'))
+    for (const interruption of ['pointer', 'focus'] as const) {
+      // Each pass sets a long desired column again from the end of the earlier entry.
+      if (interruption === 'focus') {
+        await before.click()
+        await before.locator('.node-input').click()
+        await window.keyboard.press('Escape')
+      }
+
+      await expect(before.locator('.node-input')).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+
+      await window.keyboard.press('$')
+      await window.keyboard.press('j')
+      await window.keyboard.press('j')
+
+      await expect(day).toHaveAttribute('aria-selected', 'true')
+
+      if (interruption === 'pointer') await day.click()
+      else {
+        await window.getByRole('button', { name: 'Pin window on top' }).focus()
+        await day.focus()
+      }
+      await window.keyboard.press('j')
+
+      await expect(after, interruption).toBeFocused()
+      expect(await caretOffset(after), interruption).toBeLessThan(20)
+    }
+  },
+)
 
 // @requirement PRODUCT.md §23.4
 test('keeps horizontal image carets separate across repeated Agenda occurrences and a focused-day heading', async ({
   userDataDir,
-}, testInfo) => {
+}) => {
   const text = '2026-10-09 2026-10-10 Shared'
   seedDocument(userDataDir, {
     document: { roots: [{ ...node('shared', text), attachment: { id: 'image', mimeType: 'image/png' } }] },
@@ -294,7 +318,6 @@ test('keeps horizontal image carets separate across repeated Agenda occurrences 
   await window.keyboard.press('h')
   await expect(second).toHaveClass(/node-input-image-caret/)
 
-  await window.screenshot({ path: testInfo.outputPath('agenda-horizontal-mirror-image.png') })
   await day.click()
   await window.keyboard.press('Meta+.')
   const heading = window.locator('.agenda-focused-heading')
@@ -315,69 +338,70 @@ test('keeps horizontal image carets separate across repeated Agenda occurrences 
 
 // @requirement PRODUCT.md §20.2.20
 // @requirement PRODUCT.md §23.4
-test('extends character Visual by displayed line within a tall row without an editor and keeps its end visible', async ({
-  userDataDir,
-}, testInfo) => {
-  // A contextual ancestor row has no editor; in a narrow window its label wraps over several lines.
-  const text = `Context ${'contextual ancestor words '.repeat(20)}`
-  const items = Array.from({ length: 30 }, (_, index) => node(`item-${index}`, `2026-10-09 Item ${index}`))
-  seedDocument(userDataDir, {
-    document: { roots: [...items, node('context', text, [node('plan', '2026-10-10 Plan')])] },
-    location: { currentParentId: null, selectedNodeId: 'item-0' },
-  })
-  const { app, window } = await launchTree(userDataDir)
-  await setMainWindowContentSize(app, { width: 420, height: 420 })
-  await openAndSelect(window, nodeKey(10, 9, 'item-29'))
-  const path = window.locator('.agenda-row-path').first()
-  const viewport = window.locator('.scroll-viewport')
-  const selection = path.locator('.agenda-selection')
-  const selectedText = async (): Promise<string> => (await selection.allTextContents()).join('')
-  const scrollTop = (): Promise<number> => viewport.evaluate((element) => element.scrollTop)
+test(
+  'extends character Visual by displayed line within a tall row without an editor and keeps its end visible',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    // A contextual ancestor row has no editor; in a narrow window its label wraps over several lines.
+    const text = `Context ${'contextual ancestor words '.repeat(20)}`
+    const items = Array.from({ length: 30 }, (_, index) => node(`item-${index}`, `2026-10-09 Item ${index}`))
+    seedDocument(userDataDir, {
+      document: { roots: [...items, node('context', text, [node('plan', '2026-10-10 Plan')])] },
+      location: { currentParentId: null, selectedNodeId: 'item-0' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await setMainWindowContentSize(app, { width: 420, height: 420 })
+    await openAndSelect(window, nodeKey(10, 9, 'item-29'))
+    const path = window.locator('.agenda-row-path').first()
+    const viewport = window.locator('.scroll-viewport')
+    const selection = path.locator('.agenda-selection')
+    const selectedText = async (): Promise<string> => (await selection.allTextContents()).join('')
+    const scrollTop = (): Promise<number> => viewport.evaluate((element) => element.scrollTop)
 
-  // Keyboard arrival from above reveals only the path's first line at the bottom context.
-  await window.keyboard.press('0')
-  for (let step = 0; step < 6 && (await path.getAttribute('aria-selected')) !== 'true'; step++)
+    // Keyboard arrival from above reveals only the path's first line at the bottom context.
+    await window.keyboard.press('0')
+    for (let step = 0; step < 6 && (await path.getAttribute('aria-selected')) !== 'true'; step++)
+      await window.keyboard.press('j')
+
+    await expect(path).toHaveAttribute('aria-selected', 'true')
+
+    // Leave only the path's first line inside the viewport, so the clamped endpoint needs a reveal.
+    await viewport.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const pathTop = element.querySelector('.agenda-row-path')!.getBoundingClientRect().top
+      element.scrollTop -= bounds.bottom - 30 - pathTop
+    })
+    await window.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const before = await scrollTop()
+    await window.keyboard.press('v')
+    await window.keyboard.press('j')
+    const oneLine = await selectedText()
+
+    expect(oneLine.length).toBeGreaterThan(1)
+    expect(text.startsWith(oneLine)).toBe(true)
+
+    await window.keyboard.type('9J')
+
+    await expect.poll(async () => (await selectedText()).length).toBeGreaterThan(oneLine.length)
+    const clamped = await selectedText()
     await window.keyboard.press('j')
 
-  await expect(path).toHaveAttribute('aria-selected', 'true')
+    expect(await selectedText()).toBe(clamped)
+    await expect(path).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(scrollTop).toBeGreaterThan(before)
+    const endVisible = await selection.last().evaluate((element) => {
+      const rects = element.getClientRects()
+      const end = rects[rects.length - 1]!
+      const bounds = element.closest('.scroll-viewport')!.getBoundingClientRect()
+      return end.top >= bounds.top && end.bottom <= bounds.bottom
+    })
 
-  // Leave only the path's first line inside the viewport, so the clamped endpoint needs a reveal.
-  await viewport.evaluate((element) => {
-    const bounds = element.getBoundingClientRect()
-    const pathTop = element.querySelector('.agenda-row-path')!.getBoundingClientRect().top
-    element.scrollTop -= bounds.bottom - 30 - pathTop
-  })
-  await window.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const before = await scrollTop()
-  await window.keyboard.press('v')
-  await window.keyboard.press('j')
-  const oneLine = await selectedText()
-
-  expect(oneLine.length).toBeGreaterThan(1)
-  expect(text.startsWith(oneLine)).toBe(true)
-
-  await window.keyboard.type('9J')
-
-  await expect.poll(async () => (await selectedText()).length).toBeGreaterThan(oneLine.length)
-  const clamped = await selectedText()
-  await window.keyboard.press('j')
-
-  expect(await selectedText()).toBe(clamped)
-  await expect(path).toHaveAttribute('aria-selected', 'true')
-  await expect.poll(scrollTop).toBeGreaterThan(before)
-  const endVisible = await selection.last().evaluate((element) => {
-    const rects = element.getClientRects()
-    const end = rects[rects.length - 1]!
-    const bounds = element.closest('.scroll-viewport')!.getBoundingClientRect()
-    return end.top >= bounds.top && end.bottom <= bounds.bottom
-  })
-
-  expect(endVisible).toBe(true)
-  await window.screenshot({ path: testInfo.outputPath('agenda-visual-path-bottom.png') })
-})
+    expect(endVisible).toBe(true)
+  },
+)
 
 // @requirement PRODUCT.md §23.4
-test('continues h and l through Agenda editors, paths and dates', async ({ userDataDir }, testInfo) => {
+test('continues h and l through Agenda editors, paths and dates', async ({ userDataDir }) => {
   seedPending(userDataDir)
   const { window } = await launchTree(userDataDir)
 
@@ -414,7 +438,6 @@ test('continues h and l through Agenda editors, paths and dates', async ({ userD
   await expect(path).toHaveAttribute('aria-selected', 'true')
   await window.keyboard.type('0h')
   await expect(day).toHaveAttribute('aria-selected', 'true')
-  await window.screenshot({ path: testInfo.outputPath('agenda-horizontal-day.png') })
 
   await window.keyboard.type('$vl')
   await expect(day).toHaveAttribute('aria-selected', 'true')
@@ -423,55 +446,6 @@ test('continues h and l through Agenda editors, paths and dates', async ({ userD
   await expect(day).toHaveAttribute('aria-selected', 'true')
   await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 })
-
-// @requirement PRODUCT.md §23.4
-// @requirement PRODUCT.md §23.14
-test('J and K navigate Agenda labels and matches by ten while V stays inactive', async ({ userDataDir }, testInfo) => {
-  seedDocument(userDataDir, {
-    document: { roots: Array.from({ length: 26 }, (_, i) => node(`n${i}`, `2026-10-09 Row ${i}`)) },
-    location: { currentParentId: null, selectedNodeId: 'n0' },
-  })
-  const { window } = await launchTree(userDataDir)
-
-  await openAndSelect(window, nodeKey(10, 9, 'n0'))
-  await window.keyboard.press('Shift+J')
-
-  await expect(row(window, nodeKey(10, 9, 'n10')).locator('.node-input')).toBeFocused()
-
-  await window.keyboard.press('Shift+K')
-
-  await expect(row(window, nodeKey(10, 9, 'n0')).locator('.node-input')).toBeFocused()
-
-  await row(window, dayKey(10, 9)).locator('.agenda-label').click()
-  await window.keyboard.press('Shift+J')
-
-  await expect(row(window, nodeKey(10, 9, 'n9')).locator('.node-input')).toBeFocused()
-
-  await window.keyboard.press('Shift+K')
-
-  await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
-
-  await row(window, nodeKey(10, 9, 'n0'))
-    .locator('.node-input')
-    .click()
-  await window.keyboard.press('Escape')
-  await window.keyboard.press('Shift+V')
-  await window.keyboard.press('2')
-  await window.keyboard.press('Shift+J')
-
-  await expect(row(window, nodeKey(10, 9, 'n20')).locator('.node-input')).toBeFocused()
-  await expect(window.locator('.agenda-row-visual-selected')).toHaveCount(0)
-
-  await window.keyboard.press('Shift+K')
-
-  await expect(window.locator('.agenda-row-visual-selected')).toHaveCount(0)
-  await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-  await window.screenshot({ path: testInfo.outputPath('fast-agenda-normal.png') })
-})
-const message = (window: Page) => window.locator('.status-bar-message')
-const persistedTexts = (userDataDir: string): string[] =>
-  readPersisted(userDataDir).document.roots[0]!.children.map((child) => child.text)
 
 function seedPending(userDataDir: string): void {
   seedDocument(userDataDir, {
@@ -492,55 +466,57 @@ function seedPending(userDataDir: string): void {
 for (const part of ['upper', 'lower'] as const) {
   // @requirement PRODUCT.md §20.2.6
   // @requirement PRODUCT.md §20.8
-  test(`defers revealing an oversized Agenda row clicked in the ${part} part of the viewport`, async ({
-    userDataDir,
-  }, testInfo) => {
-    const text = `2026-10-10 ${'Synthetic wrapped Agenda text. '.repeat(120)}`
-    seedDocument(userDataDir, {
-      document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
-      location: { currentParentId: null, selectedNodeId: 'wrapped' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setMainWindowContentSize(app, { width: 640, height: 420 })
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-    const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
-    const viewport = window.locator('.scroll-viewport')
-    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
-    await expect(input).not.toBeFocused()
-    const [{ top, bottom }, before] = await input.evaluate((element) => {
-      const viewport = element.closest('.scroll-viewport')!
-      const { top, bottom } = viewport.getBoundingClientRect()
-      viewport.scrollTop += element.getBoundingClientRect().top - top + 25
-      return [{ top, bottom }, viewport.scrollTop] as const
-    })
-    const boxes = await characterBoxes(input)
-    const inViewport = (box: (typeof boxes)[number]) => box.left > 120 && box.top > top + 80 && box.bottom <= bottom - 4
-    const offset = part === 'upper' ? boxes.findIndex(inViewport) : boxes.findLastIndex(inViewport)
-    expect(offset).toBeGreaterThan(0)
-    const box = boxes[offset]!
-    if (part === 'lower') expect(bottom - box.bottom).toBeLessThan(30)
-    await window.mouse.move((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+  test(
+    `defers revealing an oversized Agenda row clicked in the ${part} part of the viewport`,
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      const text = `2026-10-10 ${'Synthetic wrapped Agenda text. '.repeat(120)}`
+      seedDocument(userDataDir, {
+        document: { roots: [node('wrapped', text), node('next', '2026-10-10 Next')] },
+        location: { currentParentId: null, selectedNodeId: 'wrapped' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await setMainWindowContentSize(app, { width: 640, height: 420 })
+      await setAgendaToday(window)
+      await window.keyboard.press('Meta+p')
+      const input = window.getByRole('textbox', { name: 'Agenda node wrapped', exact: true })
+      const viewport = window.locator('.scroll-viewport')
+      const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+      await expect(input).not.toBeFocused()
+      const [{ top, bottom }, before] = await input.evaluate((element) => {
+        const viewport = element.closest('.scroll-viewport')!
+        const { top, bottom } = viewport.getBoundingClientRect()
+        viewport.scrollTop += element.getBoundingClientRect().top - top + 25
+        return [{ top, bottom }, viewport.scrollTop] as const
+      })
+      const boxes = await characterBoxes(input)
+      const inViewport = (box: (typeof boxes)[number]) =>
+        box.left > 120 && box.top > top + 80 && box.bottom <= bottom - 4
+      const offset = part === 'upper' ? boxes.findIndex(inViewport) : boxes.findLastIndex(inViewport)
+      expect(offset).toBeGreaterThan(0)
+      const box = boxes[offset]!
+      if (part === 'lower') expect(bottom - box.bottom).toBeLessThan(30)
+      await window.mouse.move((box.left + box.right) / 2, (box.top + box.bottom) / 2)
 
-    await window.mouse.down()
-    await expect(input).toBeFocused()
-    const whileHeld = await scrollTop()
-    await window.mouse.up()
+      await window.mouse.down()
+      await expect(input).toBeFocused()
+      const whileHeld = await scrollTop()
+      await window.mouse.up()
 
-    expect(whileHeld).toBe(before)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect.poll(scrollTop).toBeLessThan(before)
-    const caret = await caretGeometry(window)
-    expect(caret.offset).toBe(offset)
-    expect(caret.top).toBeGreaterThanOrEqual(0)
-    expect(caret.bottom).toBeGreaterThanOrEqual(0)
-    expect(await window.evaluate(() => getSelection()?.toString())).toBe(text[offset])
-    await window.screenshot({ path: testInfo.outputPath(`agenda-click-${part}-after-reveal.png`) })
-  })
+      expect(whileHeld).toBe(before)
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect.poll(scrollTop).toBeLessThan(before)
+      const caret = await caretGeometry(window)
+      expect(caret.offset).toBe(offset)
+      expect(caret.top).toBeGreaterThanOrEqual(0)
+      expect(caret.bottom).toBeGreaterThanOrEqual(0)
+      expect(await window.evaluate(() => getSelection()?.toString())).toBe(text[offset])
+    },
+  )
 }
 
 // @requirement PRODUCT.md §20.2.6
-test('enters character Visual from a pointer drag in an Agenda editor', async ({ userDataDir }) => {
+test('enters character Visual from a pointer drag in an Agenda editor', { tag: '@input' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [node('first', '2026-10-10 alpha beta gamma'), node('second', '2026-10-10 delta epsilon zeta')],
@@ -578,39 +554,41 @@ test('enters character Visual from a pointer drag in an Agenda editor', async ({
 })
 
 // @requirement PRODUCT.md §20.2.6
-test('places the Normal block on the Agenda character under a click on its right half or past the line end', async ({
-  userDataDir,
-}) => {
-  seedDocument(userDataDir, {
-    document: { roots: [node('first', '2026-10-10 alpha beta gamma')] },
-    location: { currentParentId: null, selectedNodeId: 'first' },
-  })
-  const { window } = await launchTree(userDataDir)
-  await openAndSelect(window, nodeKey(10, 10, 'first'))
-  const first = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
-  const boxes = await characterBoxes(first)
-  const y = (boxes[18]!.top + boxes[18]!.bottom) / 2
-  const caret = () =>
-    first.evaluate((element) => {
-      const prefix = document.createRange()
-      prefix.selectNodeContents(element)
-      const range = getSelection()!.getRangeAt(0)
-      prefix.setEnd(range.startContainer, range.startOffset)
-      return [prefix.toString().length, range.toString()]
+test(
+  'places the Normal block on the Agenda character under a click on its right half or past the line end',
+  { tag: '@input' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [node('first', '2026-10-10 alpha beta gamma')] },
+      location: { currentParentId: null, selectedNodeId: 'first' },
     })
+    const { window } = await launchTree(userDataDir)
+    await openAndSelect(window, nodeKey(10, 10, 'first'))
+    const first = window.getByRole('textbox', { name: 'Agenda node first', exact: true })
+    const boxes = await characterBoxes(first)
+    const y = (boxes[18]!.top + boxes[18]!.bottom) / 2
+    const caret = () =>
+      first.evaluate((element) => {
+        const prefix = document.createRange()
+        prefix.selectNodeContents(element)
+        const range = getSelection()!.getRangeAt(0)
+        prefix.setEnd(range.startContainer, range.startOffset)
+        return [prefix.toString().length, range.toString()]
+      })
 
-  // The right half of `e` is still `e`, as in Vim.
-  await window.mouse.click(boxes[18]!.left + (boxes[18]!.right - boxes[18]!.left) * 0.8, y)
+    // The right half of `e` is still `e`, as in Vim.
+    await window.mouse.click(boxes[18]!.left + (boxes[18]!.right - boxes[18]!.left) * 0.8, y)
 
-  await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  expect(await caret()).toEqual([18, 'e'])
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    expect(await caret()).toEqual([18, 'e'])
 
-  // Past the end of the line, the click is on its last character.
-  const box = (await first.boundingBox())!
-  await window.mouse.click(box.x + box.width - 3, y)
+    // Past the end of the line, the click is on its last character.
+    const box = (await first.boundingBox())!
+    await window.mouse.click(box.x + box.width - 3, y)
 
-  expect(await caret()).toEqual([26, 'a'])
-})
+    expect(await caret()).toEqual([26, 'a'])
+  },
+)
 
 /** Open Agenda, put the focus in a direct match's editor and return to Normal. */
 async function openAndSelect(window: Page, key: string): Promise<void> {
@@ -622,181 +600,215 @@ async function openAndSelect(window: Page, key: string): Promise<void> {
 }
 
 test.describe('Agenda Vim commands', () => {
-  for (const command of ['ArrowDown', 'ArrowUp', 'Meta+p', 'Meta+.', 'Meta+z', 'Meta+Shift+z', 'Meta+,']) {
-    test(`ends read-only Replace before keyboard command ${command}`, async ({ userDataDir }) => {
-      seedPending(userDataDir)
-      const { window } = await launchTree(userDataDir)
+  // The App harness loses Replace during read-only row focus and click setup (docs/DEVELOPMENT_REFERENCE.md §4),
+  // so the command variants share one launch. Each step first restores the timeline, Normal mode and the editor.
+  test('ends read-only Replace before each keyboard command', { tag: '@input' }, async ({ userDataDir }) => {
+    seedPending(userDataDir)
+    const { window } = await launchTree(userDataDir)
+    const plan = row(window, nodeKey(10, 9, 'plan'))
+    const editor = plan.locator('.node-input')
+    const day = row(window, dayKey(10, 9))
+    const heading = window.locator('.agenda-focused-heading')
+    const mode = window.getByLabel('Vim mode')
 
-      await openAndSelect(window, nodeKey(10, 9, 'plan'))
+    await openAndSelect(window, nodeKey(10, 9, 'plan'))
+    // ArrowDown types into the plan, so it runs last; Cmd+Z and Cmd+Shift+Z find an untouched history.
+    for (const command of ['ArrowUp', 'Meta+p', 'Meta+.', 'Meta+z', 'Meta+Shift+z', 'Meta+,', 'ArrowDown']) {
       if (command === 'Meta+,') {
-        await row(window, dayKey(10, 9)).click()
+        await day.click()
         await window.keyboard.press('Meta+.')
-        await row(window, nodeKey(10, 9, 'plan')).click()
-        await row(window, nodeKey(10, 9, 'plan'))
-          .locator('.node-input')
-          .focus()
+
+        await expect(heading).toBeVisible()
+
+        await plan.click()
+        await editor.focus()
       }
 
-      await window.keyboard.press('R')
-      await row(window, dayKey(10, 9)).click()
+      await expect(editor, command).toBeFocused()
+      await expect(mode, command).toHaveText('NORMAL')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await window.keyboard.press('R')
+      await day.click()
+
+      await expect(mode, command).toHaveText('REPLACE')
 
       await window.keyboard.press(command)
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(mode, command).toHaveText('NORMAL')
 
       if (command === 'ArrowDown') {
         await expect(window.locator('.agenda-row-path[aria-selected="true"]')).toBeFocused()
 
         await window.keyboard.press('ArrowDown')
 
-        await expect(row(window, nodeKey(10, 9, 'plan')).locator('.node-input')).toBeFocused()
+        await expect(editor).toBeFocused()
 
         await window.keyboard.press('i')
         await window.keyboard.type('Q')
 
-        await expect(row(window, nodeKey(10, 9, 'plan')).locator('.node-input')).toContainText('Q')
+        await expect(editor).toContainText('Q')
+        continue
       }
-    })
-  }
+
+      if (command === 'Meta+p') {
+        await expect(window.locator('.agenda-list')).toHaveCount(0)
+
+        await window.keyboard.press('Meta+p')
+      }
+      if (command === 'Meta+.') {
+        await expect(heading).toBeVisible()
+
+        await window.keyboard.press('Meta+,')
+      }
+
+      await expect(heading).toHaveCount(0)
+      await expect(editor).toHaveText('2026-10-09 Prepare')
+
+      await plan.click()
+      await editor.click()
+      await window.keyboard.press('Escape')
+    }
+  })
 
   for (const pending of [false, true]) {
-    test(`preserves Replace through Agenda row clicks and read-only rows (pending ${pending})`, async ({
-      userDataDir,
-    }) => {
-      seedPending(userDataDir)
+    test(
+      `preserves Replace through Agenda row clicks and read-only rows (pending ${pending})`,
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedPending(userDataDir)
+        const { window } = await launchTree(userDataDir)
+
+        await openAndSelect(window, nodeKey(10, 9, 'plan'))
+        const editor = row(window, nodeKey(10, 9, 'plan')).locator('.node-input')
+
+        await setCursor(editor, 11)
+        await window.keyboard.press('R')
+        if (pending) await window.keyboard.type('X')
+
+        const separator = window.locator('.agenda-row-separator').first()
+        await separator.click()
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+        await expect(separator).toBeFocused()
+        const caret = separator.locator('.agenda-caret')
+        await expect(caret).toHaveCSS('border-left-style', 'solid')
+        await expect(caret).toHaveCSS('border-left-width', '1px')
+        expect((await caret.boundingBox())!.height).toBeGreaterThan(0)
+
+        await row(window, dayKey(10, 9)).locator('.agenda-label').click()
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+        await expect(row(window, dayKey(10, 9))).toBeFocused()
+
+        await window.keyboard.type('ZY')
+
+        await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
+
+        if (pending) await expect(window.locator('.agenda-list')).toHaveScreenshot('agenda-replace-readonly-row.png')
+
+        const destination = row(window, nodeKey(10, 9, 'other'))
+
+        await destination.locator('.node-enter-control').click()
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+
+        const nextInput = destination.locator('.node-input')
+
+        await expect(nextInput).toBeFocused()
+        if (pending) await expect(window.locator('.agenda-list')).toHaveScreenshot('agenda-replace-editable-row.png')
+
+        await window.keyboard.type('Y')
+
+        await expect(nextInput).toHaveText('Y026-10-09 Other')
+
+        await window.keyboard.press('Escape')
+        await window.keyboard.press('Meta+z')
+
+        await expect(destination.locator('.node-input')).toHaveText('2026-10-09 Other')
+
+        await row(window, nodeKey(10, 9, 'plan')).click()
+
+        await expect(row(window, nodeKey(10, 9, 'plan')).locator('.node-input')).toHaveText(
+          `2026-10-09 ${pending ? 'X' : 'P'}repare`,
+        )
+      },
+    )
+  }
+
+  test(
+    'keeps Replace through an inactive occurrence and a focused-day heading, then resumes editing',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [node('multi', '2026-10-09 2026-10-10 Shared'), node('other', '2026-10-09 Other')] },
+        location: { currentParentId: null, selectedNodeId: 'multi' },
+      })
       const { window } = await launchTree(userDataDir)
 
-      await openAndSelect(window, nodeKey(10, 9, 'plan'))
-      const editor = row(window, nodeKey(10, 9, 'plan')).locator('.node-input')
-
-      await setCursor(editor, 11)
+      await openAndSelect(window, nodeKey(10, 9, 'multi'))
       await window.keyboard.press('R')
-      if (pending) await window.keyboard.type('X')
-
-      const separator = window.locator('.agenda-row-separator').first()
-      await separator.click()
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      await expect(separator).toBeFocused()
-      const caret = separator.locator('.agenda-caret')
-      await expect(caret).toHaveCSS('border-left-style', 'solid')
-      await expect(caret).toHaveCSS('border-left-width', '1px')
-      expect((await caret.boundingBox())!.height).toBeGreaterThan(0)
-      await window.screenshot({ path: test.info().outputPath(`replace-separator-${pending}.png`) })
-
-      await row(window, dayKey(10, 9)).locator('.agenda-label').click()
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      await expect(row(window, dayKey(10, 9))).toBeFocused()
-
-      await window.keyboard.type('ZY')
-
-      await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
-
-      if (pending) await expect(window.locator('.agenda-list')).toHaveScreenshot('agenda-replace-readonly-row.png')
-
-      const destination = row(window, nodeKey(10, 9, 'other'))
-
-      await destination.locator('.node-enter-control').click()
+      await row(window, nodeKey(10, 10, 'multi'))
+        .locator('.node-enter-control')
+        .click()
 
       await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
 
-      const nextInput = destination.locator('.node-input')
+      const active = row(window, nodeKey(10, 10, 'multi')).locator('.node-input')
 
-      await expect(nextInput).toBeFocused()
-      if (pending) await expect(window.locator('.agenda-list')).toHaveScreenshot('agenda-replace-editable-row.png')
+      await expect(active).toBeFocused()
 
-      await window.keyboard.type('Y')
+      await window.keyboard.type('X')
 
-      await expect(nextInput).toHaveText('Y026-10-09 Other')
+      await expect(active).toHaveText('X026-10-09 2026-10-10 Shared')
 
       await window.keyboard.press('Escape')
       await window.keyboard.press('Meta+z')
+      await row(window, dayKey(10, 9)).click()
+      await window.keyboard.press('Meta+.')
+      const editor = row(window, nodeKey(10, 9, 'other')).locator('.node-input')
 
-      await expect(destination.locator('.node-input')).toHaveText('2026-10-09 Other')
+      await row(window, nodeKey(10, 9, 'other')).click()
+      await editor.focus()
 
-      await row(window, nodeKey(10, 9, 'plan')).click()
+      await window.keyboard.press('R')
+      await row(window, dayKey(10, 9)).click()
 
-      await expect(row(window, nodeKey(10, 9, 'plan')).locator('.node-input')).toHaveText(
-        `2026-10-09 ${pending ? 'X' : 'P'}repare`,
-      )
-    })
-  }
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
 
-  test('keeps Replace through an inactive occurrence and a focused-day heading, then resumes editing', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [node('multi', '2026-10-09 2026-10-10 Shared'), node('other', '2026-10-09 Other')] },
-      location: { currentParentId: null, selectedNodeId: 'multi' },
-    })
-    const { window } = await launchTree(userDataDir)
+      await window.keyboard.type('Z')
 
-    await openAndSelect(window, nodeKey(10, 9, 'multi'))
-    await window.keyboard.press('R')
-    await row(window, nodeKey(10, 10, 'multi'))
-      .locator('.node-enter-control')
-      .click()
+      await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await row(window, nodeKey(10, 9, 'other'))
+        .locator('.node-enter-control')
+        .click()
 
-    const active = row(window, nodeKey(10, 10, 'multi')).locator('.node-input')
+      await expect(editor).toBeFocused()
 
-    await expect(active).toBeFocused()
+      await window.keyboard.type('Y')
 
-    await window.keyboard.type('X')
+      await expect(editor).toHaveText('Y026-10-09 Other')
 
-    await expect(active).toHaveText('X026-10-09 2026-10-10 Shared')
+      await window.keyboard.press('Escape')
 
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('Meta+z')
-    await row(window, dayKey(10, 9)).click()
-    await window.keyboard.press('Meta+.')
-    const editor = row(window, nodeKey(10, 9, 'other')).locator('.node-input')
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-    await row(window, nodeKey(10, 9, 'other')).click()
-    await editor.focus()
+      await window.keyboard.press('R')
+      await row(window, dayKey(10, 9)).click()
 
-    await window.keyboard.press('R')
-    await row(window, dayKey(10, 9)).click()
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      // A press on a blank area, such as the mode indicator, keeps the row's focus and its mode (PRODUCT §20).
+      await window.getByLabel('Vim mode').click()
 
-    await window.keyboard.type('Z')
+      await expect(row(window, dayKey(10, 9))).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
 
-    await expect(row(window, dayKey(10, 9))).toHaveAttribute('aria-selected', 'true')
+      await window.keyboard.press('Escape')
 
-    await row(window, nodeKey(10, 9, 'other'))
-      .locator('.node-enter-control')
-      .click()
-
-    await expect(editor).toBeFocused()
-
-    await window.keyboard.type('Y')
-
-    await expect(editor).toHaveText('Y026-10-09 Other')
-
-    await window.keyboard.press('Escape')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    await window.keyboard.press('R')
-    await row(window, dayKey(10, 9)).click()
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    // A press on a blank area, such as the mode indicator, keeps the row's focus and its mode (PRODUCT §20).
-    await window.getByLabel('Vim mode').click()
-
-    await expect(row(window, dayKey(10, 9))).toBeFocused()
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    await window.keyboard.press('Escape')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    },
+  )
 
   test('lands boundary and viewport motions on destination text before its image', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -986,109 +998,79 @@ test.describe('Agenda Vim commands', () => {
 
   // @requirement PRODUCT.md §23.9
   // @requirement PRODUCT.md §23.10
-  test('Normal Enter opens links and images without splitting or leaving Agenda', async ({ userDataDir }) => {
-    const url = 'https://example.com'
-    const text = `2026-10-09 ${url}`
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'linked',
-            text,
-            children: [],
-            links: [{ start: 11, end: text.length, url }],
-            attachment: { id: 'image', mimeType: 'image/png' },
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'linked' },
-    })
+  test(
+    'Normal Enter opens links and images without splitting or leaving Agenda',
+    { tag: '@boundary' },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com'
+      const text = `2026-10-09 ${url}`
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'linked',
+              text,
+              children: [],
+              links: [{ start: 11, end: text.length, url }],
+              attachment: { id: 'image', mimeType: 'image/png' },
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'linked' },
+      })
 
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    writeFileSync(
-      attachmentPath(userDataDir, 'image'),
-      Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
-        'base64',
-      ),
-    )
-    const { window, app } = await launchTree(userDataDir)
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(
+        attachmentPath(userDataDir, 'image'),
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+          'base64',
+        ),
+      )
+      const { window, app } = await launchTree(userDataDir)
 
-    await app.evaluate(({ shell }) => {
-      const state = globalThis as typeof globalThis & { agendaOpenedUrls?: string[] }
-      state.agendaOpenedUrls = []
-      shell.openExternal = async (url) => {
-        state.agendaOpenedUrls!.push(url)
-      }
-    })
-    await openAndSelect(window, nodeKey(10, 9, 'linked'))
-    const input = row(window, nodeKey(10, 9, 'linked')).locator('.node-input')
+      await app.evaluate(({ shell }) => {
+        const state = globalThis as typeof globalThis & { agendaOpenedUrls?: string[] }
+        state.agendaOpenedUrls = []
+        shell.openExternal = async (url) => {
+          state.agendaOpenedUrls!.push(url)
+        }
+      })
+      await openAndSelect(window, nodeKey(10, 9, 'linked'))
+      const input = row(window, nodeKey(10, 9, 'linked')).locator('.node-input')
 
-    await setCursor(input, 12)
-    await window.keyboard.press('Enter')
+      await setCursor(input, 12)
+      await window.keyboard.press('Enter')
 
-    await expect
-      .poll(() => app.evaluate(() => (globalThis as { agendaOpenedUrls?: string[] }).agendaOpenedUrls))
-      .toEqual(['https://example.com/'])
-    await expect(input).toBeFocused()
+      await expect
+        .poll(() => app.evaluate(() => (globalThis as { agendaOpenedUrls?: string[] }).agendaOpenedUrls))
+        .toEqual(['https://example.com/'])
+      await expect(input).toBeFocused()
 
-    await window.keyboard.press('2')
-    await window.keyboard.press('Enter')
+      await window.keyboard.press('2')
+      await window.keyboard.press('Enter')
 
-    expect(await app.evaluate(() => (globalThis as { agendaOpenedUrls?: string[] }).agendaOpenedUrls)).toHaveLength(1)
+      expect(await app.evaluate(() => (globalThis as { agendaOpenedUrls?: string[] }).agendaOpenedUrls)).toHaveLength(1)
 
-    await window.keyboard.press('$')
-    await window.keyboard.press('l')
+      await window.keyboard.press('$')
+      await window.keyboard.press('l')
 
-    await expect(row(window, nodeKey(10, 9, 'linked')).getByRole('button', { name: 'Open image preview' })).toHaveClass(
-      /attachment-image-caret/,
-    )
+      await expect(
+        row(window, nodeKey(10, 9, 'linked')).getByRole('button', { name: 'Open image preview' }),
+      ).toHaveClass(/attachment-image-caret/)
 
-    await window.keyboard.press('Enter')
+      await window.keyboard.press('Enter')
 
-    await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
-    await expect(window.getByRole('img', { name: 'Attached image preview' })).toBeVisible()
+      await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
+      await expect(window.getByRole('img', { name: 'Attached image preview' })).toBeVisible()
 
-    await window.keyboard.press('Escape')
+      await window.keyboard.press('Escape')
 
-    await expect(input).toBeFocused()
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(window.locator('.agenda-list')).toBeVisible()
-    expect(readPersisted(userDataDir).document.roots).toHaveLength(1)
-    expect(readPersisted(userDataDir).document.roots[0]!.text).toBe(text)
-  })
-
-  // @requirement PRODUCT.md §23.14
-
-  // @requirement PRODUCT.md §23.14
-
-  // @requirement PRODUCT.md §23.14
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.11
-
-  // @requirement PRODUCT.md §23.13
-
-  // @requirement PRODUCT.md §23.13
-
-  // @requirement PRODUCT.md §23.13
-
-  // @requirement PRODUCT.md §23.13
-  test('p without a pending move changes nothing on a day and with a node register', async ({ userDataDir }) => {
-    seedPending(userDataDir)
-    const { window } = await launchTree(userDataDir)
-
-    await openAndSelect(window, nodeKey(10, 9, 'plan'))
-    await window.keyboard.press('p')
-    await window.keyboard.press('P')
-    await row(window, dayKey(10, 10)).locator('.agenda-label').click()
-    await window.keyboard.press('p')
-
-    await expect(message(window)).toHaveCount(0)
-    expect(persistedTexts(userDataDir)).toEqual(['2026-10-09 Prepare', '2026-10-09 Other', '2026-10-16 Later'])
-    await expect(row(window, nodeKey(10, 9, 'plan'))).toHaveCount(1)
-  })
-
-  // @requirement PRODUCT.md §23.13
+      await expect(input).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(window.locator('.agenda-list')).toBeVisible()
+      expect(readPersisted(userDataDir).document.roots).toHaveLength(1)
+      expect(readPersisted(userDataDir).document.roots[0]!.text).toBe(text)
+    },
+  )
 })

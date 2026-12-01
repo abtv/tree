@@ -25,9 +25,10 @@ async function expectSeparatedDays(window: Page): Promise<void> {
   for (const gap of gaps) expect(gap).toBeGreaterThan(0)
 }
 
-describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
+// These cases assert no editing-mode difference and run once, in Vim editing.
+test.describe('Flat Agenda', () => {
   // @requirement PRODUCT.md §23.12
-  test('mouse and touch holds cannot drag a dated node to another day', async ({ userDataDir }) => {
+  test('mouse and touch holds cannot drag a dated node to another day', { tag: '@input' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -75,75 +76,28 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
 
   // @requirement PRODUCT.md §23.1
   // @requirement PRODUCT.md §23.6
-  test('opens a windowed oversized Today at its heading and leading entries', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          ...Array.from({ length: 25 }, (_, index) => ({
-            id: `before-${index}`,
-            text: `2026-10-07 Earlier ${index}`,
-            children: [],
-          })),
-          {
-            id: 'large-today',
-            text: 'Today context',
-            children: Array.from({ length: 150 }, (_, index) => ({
-              id: `today-${index}`,
-              text: `2026-10-08 Today task ${index}`,
-              children: [],
-            })),
-          },
-          { id: 'later', text: '2026-10-09 Later', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'before-0' },
-    })
-    const { window, app } = await launchTree(userDataDir, { shortcut: 'stub' })
-    await setMainWindowContentSize(app, { width: 680, height: 620 })
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-
-    await expect
-      .poll(() =>
-        window.evaluate(() => {
-          const viewport = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
-          const heading = document.querySelector('.agenda-today')!.getBoundingClientRect()
-          return Math.abs(heading.top - viewport.top - 25)
-        }),
-      )
-      .toBeLessThan(2)
-    await expect(window.getByRole('textbox', { name: 'Agenda node today-0', exact: true })).toBeInViewport()
-    expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
-    await expect(window.locator('.agenda-today')).toHaveAttribute('aria-selected', 'true')
-    await window.screenshot({ path: test.info().outputPath(`opening-oversized-${mode}.png`) })
-  })
-
-  for (const surroundingCount of [18, 160]) {
-    test(`centers the complete Today block on opening and relinquishes scrolling to the user (${surroundingCount})`, async ({
-      userDataDir,
-    }) => {
+  test(
+    'opens a windowed oversized Today at its heading and leading entries',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
           roots: [
-            ...Array.from({ length: surroundingCount }, (_, index) => ({
+            ...Array.from({ length: 25 }, (_, index) => ({
               id: `before-${index}`,
               text: `2026-10-07 Earlier ${index}`,
               children: [],
             })),
             {
-              id: 'today-context',
-              text: 'A parent path with enough context to wrap in a narrower window',
-              children: Array.from({ length: 6 }, (_, index) => ({
+              id: 'large-today',
+              text: 'Today context',
+              children: Array.from({ length: 150 }, (_, index) => ({
                 id: `today-${index}`,
                 text: `2026-10-08 Today task ${index}`,
                 children: [],
               })),
             },
-            ...Array.from({ length: surroundingCount }, (_, index) => ({
-              id: `after-${index}`,
-              text: `2026-10-09 Later ${index}`,
-              children: [],
-            })),
+            { id: 'later', text: '2026-10-09 Later', children: [] },
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'before-0' },
@@ -152,39 +106,90 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
       await setMainWindowContentSize(app, { width: 680, height: 620 })
       await setAgendaToday(window)
       await window.keyboard.press('Meta+p')
-      const viewport = window.locator('.scroll-viewport')
-      const today = window.locator('.agenda-today')
 
       await expect
         .poll(() =>
           window.evaluate(() => {
-            const bounds = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
+            const viewport = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
             const heading = document.querySelector('.agenda-today')!.getBoundingClientRect()
-            const end = document
-              .querySelector('[data-node-id="today-5"]')!
-              .closest('.agenda-entry')!
-              .getBoundingClientRect()
-            return Math.abs((heading.top + end.bottom) / 2 - (bounds.top + bounds.bottom) / 2)
+            return Math.abs(heading.top - viewport.top - 25)
           }),
         )
         .toBeLessThan(2)
-      await expect(today).toHaveAttribute('aria-selected', 'true')
-      await expect(window.getByRole('textbox', { name: 'Agenda node today-5' })).toBeInViewport()
-      await window.screenshot({
-        path: test.info().outputPath(`opening-centered-${surroundingCount}-${mode}.png`),
-      })
+      await expect(window.getByRole('textbox', { name: 'Agenda node today-0', exact: true })).toBeInViewport()
+      expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
+      await expect(window.locator('.agenda-today')).toHaveAttribute('aria-selected', 'true')
+    },
+  )
 
-      const original = await viewport.evaluate((element) => element.scrollTop)
-      await viewport.hover()
-      await window.mouse.wheel(0, 180)
-      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(original + 100)
-      const afterWheel = await viewport.evaluate((element) => element.scrollTop)
-      await window.evaluate(async () => {
-        dispatchEvent(new Event('resize'))
-        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-      })
-      expect(await viewport.evaluate((element) => element.scrollTop)).toBe(afterWheel)
-    })
+  for (const surroundingCount of [18, 160]) {
+    test(
+      `centers the complete Today block on opening and relinquishes scrolling to the user (${surroundingCount})`,
+      {
+        tag: '@render',
+      },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: {
+            roots: [
+              ...Array.from({ length: surroundingCount }, (_, index) => ({
+                id: `before-${index}`,
+                text: `2026-10-07 Earlier ${index}`,
+                children: [],
+              })),
+              {
+                id: 'today-context',
+                text: 'A parent path with enough context to wrap in a narrower window',
+                children: Array.from({ length: 6 }, (_, index) => ({
+                  id: `today-${index}`,
+                  text: `2026-10-08 Today task ${index}`,
+                  children: [],
+                })),
+              },
+              ...Array.from({ length: surroundingCount }, (_, index) => ({
+                id: `after-${index}`,
+                text: `2026-10-09 Later ${index}`,
+                children: [],
+              })),
+            ],
+          },
+          location: { currentParentId: null, selectedNodeId: 'before-0' },
+        })
+        const { window, app } = await launchTree(userDataDir, { shortcut: 'stub' })
+        await setMainWindowContentSize(app, { width: 680, height: 620 })
+        await setAgendaToday(window)
+        await window.keyboard.press('Meta+p')
+        const viewport = window.locator('.scroll-viewport')
+        const today = window.locator('.agenda-today')
+
+        await expect
+          .poll(() =>
+            window.evaluate(() => {
+              const bounds = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
+              const heading = document.querySelector('.agenda-today')!.getBoundingClientRect()
+              const end = document
+                .querySelector('[data-node-id="today-5"]')!
+                .closest('.agenda-entry')!
+                .getBoundingClientRect()
+              return Math.abs((heading.top + end.bottom) / 2 - (bounds.top + bounds.bottom) / 2)
+            }),
+          )
+          .toBeLessThan(2)
+        await expect(today).toHaveAttribute('aria-selected', 'true')
+        await expect(window.getByRole('textbox', { name: 'Agenda node today-5' })).toBeInViewport()
+
+        const original = await viewport.evaluate((element) => element.scrollTop)
+        await viewport.hover()
+        await window.mouse.wheel(0, 180)
+        await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(original + 100)
+        const afterWheel = await viewport.evaluate((element) => element.scrollTop)
+        await window.evaluate(async () => {
+          dispatchEvent(new Event('resize'))
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        })
+        expect(await viewport.evaluate((element) => element.scrollTop)).toBe(afterWheel)
+      },
+    )
   }
 
   test('retains the last dated entry until leaving it and then shows seven empty days', async ({ userDataDir }) => {
@@ -196,7 +201,7 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
     await setMainWindowContentSize(app, { width: 980, height: 800 })
     await setAgendaToday(window)
     await window.keyboard.press('Meta+p')
-    if (mode === 'vim') await window.keyboard.press('Escape')
+    await window.keyboard.press('Escape')
     const todayMessage = window.locator('.agenda-row-day.agenda-today')
     await expect(todayMessage.locator('.agenda-label')).toHaveText('Thu Oct 8')
     await expect(todayMessage.locator('button')).toHaveCount(0)
@@ -206,7 +211,7 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
 
     const input = window.getByRole('textbox', { name: 'Agenda node only' })
     await input.click()
-    if (mode === 'vim') await window.keyboard.press('i')
+    await window.keyboard.press('i')
     await window.keyboard.press('Meta+a')
     await window.keyboard.type('Undated')
     await expect(input).toHaveText('Undated')
@@ -215,54 +220,55 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
     await expect(input).toHaveCount(0)
     await expect(window.locator('.agenda-row-day')).toHaveCount(7)
     await expect(todayMessage.locator('.agenda-label')).toHaveText('Thu Oct 8')
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.emulateMedia({ colorScheme: appearance })
-      await window.screenshot({ path: test.info().outputPath(`empty-${appearance}-${mode}.png`) })
-    }
     await window.keyboard.press('Meta+p')
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Undated')
   })
 
-  test('windows nested matches and retains the active editor across large scroll jumps', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 180 }, (_, index) => ({
-          id: `parent-${index}`,
-          text: `Project ${index}: ${'Long synthetic context for a wrapping path label. '.repeat(3)}`,
-          children: [{ id: `item-${index}`, text: `2026-10-08 Task ${index}`, children: [] }],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'parent-0' },
-    })
-    const { window, app } = await launchTree(userDataDir, { shortcut: 'stub' })
-    await setMainWindowContentSize(app, { width: 680, height: 620 })
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-    const viewport = window.locator('.scroll-viewport')
-    await expect(window.getByRole('textbox', { name: 'Agenda node item-0' })).toBeInViewport()
-    expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
+  test(
+    'windows nested matches and retains the active editor across large scroll jumps',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 180 }, (_, index) => ({
+            id: `parent-${index}`,
+            text: `Project ${index}: ${'Long synthetic context for a wrapping path label. '.repeat(3)}`,
+            children: [{ id: `item-${index}`, text: `2026-10-08 Task ${index}`, children: [] }],
+          })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'parent-0' },
+      })
+      const { window, app } = await launchTree(userDataDir, { shortcut: 'stub' })
+      await setMainWindowContentSize(app, { width: 680, height: 620 })
+      await setAgendaToday(window)
+      await window.keyboard.press('Meta+p')
+      const viewport = window.locator('.scroll-viewport')
+      await expect(window.getByRole('textbox', { name: 'Agenda node item-0' })).toBeInViewport()
+      expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
 
-    await viewport.evaluate((element) => {
-      element.scrollTo({ top: element.scrollHeight })
-      // A pending geometry notification must not restore the opening Today position before scroll delivery.
-      globalThis.dispatchEvent(new Event('resize'))
-    })
-    const last = window.getByRole('textbox', { name: 'Agenda node item-179' })
-    await expect(last).toBeInViewport()
-    await last.click()
-    await viewport.evaluate((element) => element.scrollTo({ top: 0 }))
-    await expect(window.getByRole('textbox', { name: 'Agenda node item-0' })).toBeInViewport()
-    await expect(last).toHaveCount(1)
-    await expect(last).toBeFocused()
-    await expect(last.locator('xpath=ancestor::*[contains(@class,"agenda-entry")]')).toHaveClass(/agenda-row-pinned/)
-    await viewport.evaluate((element) => element.scrollTo({ top: element.scrollHeight }))
-    await expect(last).toBeInViewport()
-    await window.screenshot({ path: test.info().outputPath(`windowed-${mode}.png`) })
-  })
+      await viewport.evaluate((element) => {
+        element.scrollTo({ top: element.scrollHeight })
+        // A pending geometry notification must not restore the opening Today position before scroll delivery.
+        globalThis.dispatchEvent(new Event('resize'))
+      })
+      const last = window.getByRole('textbox', { name: 'Agenda node item-179' })
+      await expect(last).toBeInViewport()
+      await last.click()
+      await viewport.evaluate((element) => element.scrollTo({ top: 0 }))
+      await expect(window.getByRole('textbox', { name: 'Agenda node item-0' })).toBeInViewport()
+      await expect(last).toHaveCount(1)
+      await expect(last).toBeFocused()
+      await expect(last.locator('xpath=ancestor::*[contains(@class,"agenda-entry")]')).toHaveClass(/agenda-row-pinned/)
+      await viewport.evaluate((element) => element.scrollTo({ top: element.scrollHeight }))
+      await expect(last).toBeInViewport()
+    },
+  )
+})
 
+describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
   // @requirement PRODUCT.md §23.2
   // @requirement PRODUCT.md §23.4
-  test('groups nodes under selectable read-only paths', async ({ userDataDir }) => {
+  test('groups nodes under selectable read-only paths', { tag: '@render' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -430,6 +436,5 @@ describeForEachEditingMode('Flat Agenda', ({ mode, screenshotName }) => {
       'Work › Tree › Agenda',
       'Personal › Home',
     ])
-    await window.screenshot({ path: test.info().outputPath(`focused-${mode}.png`) })
   })
 })
