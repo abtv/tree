@@ -198,7 +198,7 @@ Cancel, at any point before Replace Notes, leaves the notes unchanged. A failure
 
 ### 24.5 Automatic Folder Backup
 
-**Back Up to Folder…** appears in the Data block only when the browser provides a directory picker and writable file handles (Chromium-based browsers). Like the other Data controls, it follows the shortcut and command-panel rule of §24. Choosing it opens a read/write folder picker. Cancelling leaves the backup choice and all files unchanged. It is disabled while another Data operation runs or editing is locked (§16.2).
+**Back Up to Folder…** appears in the Data block only when the browser provides a directory picker and writable file handles (Chromium-based browsers). The command panel also offers this action (§20.2.30). Choosing it opens a read/write folder picker. Cancelling leaves the backup choice and all files unchanged. It is disabled while another Data operation runs or editing is locked (§16.2).
 
 A new folder starts a backup after pending edits are saved and the folder choice is stored. The choice belongs to this browser profile and origin and is stored with Tree's other preferences. An active backup changes the command to **Stop Backing Up**. Stopping removes the choice and stops the worker; it never removes files. Choose Back Up to Folder… again to change folders.
 

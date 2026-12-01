@@ -75,14 +75,14 @@ A `Kind: technical` entry is out of scope for this role. Such a question require
 
 ## 6. Per-tool model configuration
 
-The only per-tool detail that should ever need updating on its own — everything else lives in §1-§5.
+The table lists the repository defaults. Sections 1–5 define the role contracts.
 
 | Tool | Provider | Primary role | Planner | Reviewer | Product verifier | Product researcher |
 | --- | --- | --- | --- | --- | --- | --- |
 | Codex CLI | OpenAI | `gpt-6.2-sol`, medium effort (`.codex/config.toml`) | `gpt-6.2-sol`, high effort | `gpt-6.2-astra`, high effort | `gpt-6.2-sol`, medium effort | `gpt-6.2-sol`, medium effort |
 | Claude Code | Anthropic | `sonnet` (`.claude/settings.json` `model`) | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` | `claude-opus-5-5`, `effort: high` |
 
-Changing a model/effort choice is a one-line edit in the owning tool's native config (`.codex/agents/*.toml` or the `model:`/`effort:` frontmatter fields in `.claude/agents/*.md`) and never requires touching §1-§5.
+When a default changes, update its native configuration and this table. Subagent defaults live in `.codex/agents/*.toml` and the frontmatter of `.claude/agents/*.md`.
 
 ## 7. Known limitations
 

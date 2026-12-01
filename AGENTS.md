@@ -86,7 +86,7 @@ Keep ordinary shortcuts application-scoped; use `globalShortcut` only for an exp
 
 ## 5. Product Changes
 
-Before planning or implementing behavior, read procedure §5. Identify requirements and gaps before code changes. A clear owner request authorizes the behavior it describes, not additional capabilities. Update `docs/PRODUCT.md`, implement within scope, and complete tests, validation, review, and documentation.
+Before planning or implementing behavior, read procedure §5. Identify requirements and gaps before code changes. A clear owner request authorizes the behavior it describes, not additional capabilities. Update the owning section under `docs/product/`, implement within scope, and complete tests, validation, review, and documentation.
 
 ### Requirement gaps
 

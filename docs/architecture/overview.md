@@ -82,14 +82,14 @@ The application is organized conceptually into the following layers:
                ▼
 ┌─────────────────────────────┐
 │      Application Layer      │
-│        Commands / Use Cases │
+│ Commands, navigation, undo  │
 └──────────────┬──────────────┘
                │
                ▼
 ┌─────────────────────────────┐
 │         Domain              │
-│ Tree / Navigation / History │
-└────────────────────────────┘
+│ Trees and tree operations   │
+└─────────────────────────────┘
 
 ┌─────────────────────────────┐
 │       Infrastructure        │

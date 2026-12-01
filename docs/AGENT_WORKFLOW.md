@@ -68,13 +68,13 @@ Apply the scope, preservation, permission, and simplicity rules in [AGENTS.md §
 
 ## 5. Product Changes
 
-`docs/PRODUCT.md` is the source of truth for user-visible behavior.
+`docs/PRODUCT.md` maps each requirement (`PRODUCT.md §N`) to its file under `docs/product/`.
 
 When a requested change modifies product behavior:
 
 1. Identify the affected product requirements.
 2. Treat a clear Product Owner request as authorization for the behavior it describes. Resolve remaining ambiguity under the gap rule below; do not infer authorization for additional behavior.
-3. Update `docs/PRODUCT.md` to describe the authorized behavior.
+3. Update the owning requirement. Update the index when the section map changes.
 4. Plan and implement within the authorized scope under §8. A separate implementation-plan approval is not required for ordinary engineering decisions.
 5. Add or update tests.
 6. Complete the applicable validation, review, product verification, documentation, and commit requirements in §§10-13.
@@ -89,7 +89,7 @@ Find the gaps before implementing, not in the middle of implementing. When plann
 
 Classify each gap:
 
-* **Minor.** It concerns an edge case, leaves the requirement's main flow intact, is reversible in a later change, and one option is clearly more consistent with the principles `docs/PRODUCT.md` already records than the alternatives are. Choose that option, write the resulting behavior into `docs/PRODUCT.md` as part of the change, implement it, and report the decision and the principle it followed in the delivery report.
+* **Minor.** It concerns an edge case, leaves the requirement's main flow intact, is reversible in a later change, and one option is clearly more consistent with the principles `docs/PRODUCT.md` already records than the alternatives are. Choose that option, update the owning requirement, implement it, and report the decision and the principle it followed in the delivery report.
 * **Material.** It changes a requirement's main flow, is not reversible in a later change, touches data or persistence, or two reasonable readings would produce a different user experience. Raise it under §14 before implementing.
 
 Size of the implementation is not the measure. A change that gives the user something they could not do before is material by definition, however small its code: a new command, mode, control, gesture, or screen enters the product for good and is expensive to withdraw. Settling an edge case of behavior the product already has stays minor.
@@ -98,7 +98,7 @@ A gap is material whenever the agent cannot name the specific recorded principle
 
 An accumulation of minor decisions is itself material. When one task needs more than three of them, the requirement is underspecified: stop and raise that, rather than filling it in a decision at a time. Count every behavior the agent settles itself, including the details that follow from a Product Owner's answer to an earlier question, such as how long a remembered state lives or which neighbouring commands keep it. Raise them together in the one question asked before implementation.
 
-An approved initiative may explicitly delegate reversible UX decisions within named areas using Product Owner-provided priorities and decision principles. Within those areas, the agent may choose between reasonable UX alternatives and resolve more than three related details without another approval, provided each choice stays within the authorized outcome and follows a recorded principle. Record the choice, rationale and affected requirement in the plan and update `docs/PRODUCT.md`. This delegation overrides the minor-gap count and alternative-UX escalation triggers only within its stated boundary; it does not authorize new capabilities outside scope, unspecified destructive or migration behavior, changes to major architecture, or weakening standing product commitments. If no supplied principle resolves a material tradeoff, escalate it under §14. Outside an explicit delegation, the gap rules above remain unchanged.
+An approved initiative may explicitly delegate reversible UX decisions within named areas using Product Owner-provided priorities and decision principles. Within those areas, the agent may choose between reasonable UX alternatives and resolve more than three related details without another approval, provided each choice stays within the authorized outcome and follows a recorded principle. Record the choice, rationale and affected requirement in the plan and update the owning requirement. This delegation overrides the minor-gap count and alternative-UX escalation triggers only within its stated boundary; it does not authorize new capabilities outside scope, unspecified destructive or migration behavior, changes to major architecture, or weakening standing product commitments. If no supplied principle resolves a material tradeoff, escalate it under §14. Outside an explicit delegation, the gap rules above remain unchanged.
 
 By default no area is exploratory, and the rule above applies everywhere. The Product Owner marks an area exploratory explicitly, with the marker `docs/PRODUCT.md` §1.2 defines, and removes it once the behavior settles. The agent never marks or unmarks an area itself, and never infers that an area is exploratory from how new or incomplete it looks.
 
@@ -168,8 +168,8 @@ Write every initiative plan so that a future session, possibly using a smaller m
 
 Before completion, extract knowledge that remains useful into its durable owner:
 
-* current product behavior into `docs/PRODUCT.md`;
-* current architecture and constraints into `docs/ARCHITECTURE.md`;
+* current product behavior into the owning section under `docs/product/`;
+* current architecture and constraints into the owning section under `docs/architecture/`;
 * development and verification practices into `docs/DEVELOPMENT.md`;
 * significant architectural choices and rationale into an ADR.
 

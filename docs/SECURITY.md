@@ -168,8 +168,9 @@ implemented in `src/web/services.ts`.
   CRC-32 to match, so a Deflate bomb allocates at most its declared, limited size.
   The document must pass the same validation as loading; each referenced image
   passes the PNG byte, structure and dimension limits and the browser decoder, one
-  image at a time. Names and `document.json` keep a byte-order mark, so it rejects
-  them. Import never overwrites a stored image, replaces the stored head in one
+  image at a time. UTF-8 decoding preserves any leading byte-order mark. Entry-name
+  validation rejects names with that prefix, and JSON parsing rejects a prefixed
+  `document.json`. Import never overwrites a stored image, replaces the stored head in one
   transaction only after the user confirms, and removes the images it staged on
   cancel or failure; a journal written with each image lets the next start remove
   those of a closed tab, so repeated abandoned imports cannot fill the storage

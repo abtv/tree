@@ -13,5 +13,5 @@ Layer-specific rules for `src/renderer/` and `src/infrastructure/renderer/`. The
 ## Tests
 
 * jsdom tests opt in with `// @vitest-environment jsdom`. Run `npm test -- src/renderer`.
-* Browser component tests are named `*.browser.test.tsx` and render through `test/browser-harness.tsx` in headless Chrome (ADR 0033). Use them for real layout, focus, caret, selection and key-by-key input that need no Electron boundary; `npm run test:browser` runs them.
+* Browser component tests use `*.browser.test.ts` or `*.browser.test.tsx`. Component rendering uses `test/browser-harness.tsx` with headless Google Chrome on macOS or Playwright Chromium elsewhere (ADR 0033). Use them for real layout, focus, caret, selection and key-by-key input that need no Electron boundary; `npm run test:browser` runs them.
 * Assert observable UI behavior rather than internal component state.

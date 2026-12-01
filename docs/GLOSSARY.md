@@ -82,7 +82,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
-**Global search** (product) — The search over every node of the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search All Nodes…`. *In code:* `GlobalSearchSession`, `node-search.ts`.
+**Global search** (product) — The search across all nodes and keywords in the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search All Nodes…`. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
 

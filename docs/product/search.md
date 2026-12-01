@@ -11,8 +11,10 @@ These are deliberate product limitations; backward navigation through matches re
 
 `Cmd+F` opens local search in either editing mode, including Vim Visual mode.
 The `/` shortcut opens local search only in Vim Normal mode.
-`Cmd+;` opens global search (§20.14). In standard editing, a nonmodal Find panel
-opens at the upper right without moving the document layout. It selects the last confirmed query for
+`Cmd+;` opens global search (§20.14).
+
+In standard editing, `Cmd+F` opens a nonmodal Find panel
+at the upper right without moving the document layout. It selects the last confirmed query for
 replacement, or starts empty. Smart case ignores case unless the query contains an
 uppercase character. Matches do not overlap and do not cross node boundaries.
 Displayed link text participates, including phrases crossing a link boundary.
@@ -94,8 +96,8 @@ deactivating the window, or opening the command panel also cancels the unconfirm
 draft; scrolling and disclosure controls retain the exceptions above. Prompt text,
 including `n`, `N` and `:`, remains literal. Native composition owns its input.
 
-Insert retains highlights; edits update local matches and show pending recount
-instead of a stale count. Document revisions invalidate obsolete destinations.
+Insert mode retains highlights. Edits update local matches and start a recount
+with the same delayed indicator described above. Document revisions invalidate obsolete destinations.
 Changing Tree location or presentation closes active search. Disabling Vim closes
 entry and hides search feedback. Both retain the last confirmed query for recall.
 

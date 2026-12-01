@@ -6,7 +6,7 @@ An attachment reference may store the image's natural size as optional `width` a
 
 After `initialize` publishes the loaded document, `EditorStore` starts a background backfill without awaiting it. `attachmentIdsWithoutDimensions` lists each attachment some node references without a size, and `EditorServices.readAttachmentDimensions` reads their headers in batches of at most `MAX_ATTACHMENT_SIZE_BATCH` (100) ids. Desktop uses the trusted, validated `tree:read-attachment-dimensions` channel; the file service reads only the first 24 bytes of each file in its serialized queue, returning null for a missing file, an invalid header, or a file it cannot read, which it logs as a failure without failing the rest of the batch. The browser adapter reads each stored IndexedDB value, which it cannot read partially, and parses only its header. A failed batch is skipped. The store applies every result in one publication through `attachmentSizeEnrichment` (`src/domain/attachment-size-enrichment.ts`), which, like the hidden OCR enrichment of §5.2, updates the current, undo and redo documents without a history entry, copies only changed ancestor paths, shares replacements across snapshots and keeps attachment summaries. It marks no pending change: the next ordinary save writes the sizes. A decoded image whose natural size differs from the stored one reports it through `recordAttachmentDimensions`; reports arriving within 100 ms are applied together in the same way, replacing the stored size. Both paths do nothing while the persistence lock holds.
 
-Performance assessment (PRODUCT.md §22.1): no write or sync of its own; insertion parses 24 bytes; loading adds two integer checks per attachment; the backfill reads one 24-byte header per legacy image outside keyboard input and adds one document walk per snapshot when it publishes; a correction compares two numbers per image load; memory grows by two numbers per attachment. `src/application/editor-store-attachment-sizes.performance.test.ts` guards loading and backfilling 1,000 images.
+Performance assessment (PRODUCT.md §22.1): no write or sync of its own; insertion parses 24 bytes; loading adds two integer checks per attachment; the backfill runs outside keyboard input. It reads the 24-byte header on desktop. In the browser it fetches the full image value from IndexedDB to inspect the header. Publishing adds one document walk per snapshot; a correction compares two numbers per image load; memory grows by two numbers per attachment. `src/application/editor-store-attachment-sizes.performance.test.ts` guards loading and backfilling 1,000 images.
 
 ---
 
@@ -29,7 +29,7 @@ Attachment storage is responsible for:
 
 * creating attachment files;
 * reading attachment files;
-* reading the image size from an attachment's PNG header without reading the rest of the file (§13.7);
+* reading only the PNG header to obtain the attachment dimensions on desktop (§13.7);
 * deleting unused attachment files;
 * ensuring attachment references remain valid;
 * flushing attachment bytes and the attachments directory entry before a write reports success.

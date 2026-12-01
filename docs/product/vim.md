@@ -5,7 +5,7 @@
 #### 20.2.1 Toggle and Preference
 
 * Vim-inspired editing is optional.
-* Edit > Vim Editing switches it on and off. The command panel's `toggle-vim-editing` command also switches it off from Vim Normal mode (§20.2.28).
+* Edit > Vim Editing switches it on and off. The command panel also offers `toggle-vim-editing` (§20.2.28).
 * The status bar shows the mode indicator while Vim editing is enabled, but has no `VIM` button or editing-preference toggle.
 * No keyboard shortcut switches it.
 * Switching the preference keeps editor focus and applies the caret behavior in §20.2.3.
@@ -153,7 +153,7 @@ Normal mode also supports:
 
 Normal mode also supports:
 
-* `p` and `P` to put the most recent local Vim register after or before the current node.
+* `p` and `P` put the contents of the local Vim register. A text put inserts after or before the current character (§20.2.21).
 * A node or sibling-forest put with `p` follows the same visible-outline rule as `o`: on an expanded selected node with children, it puts the content as the first children; on a collapsed node or a leaf, it puts after the node's entire subtree as siblings. The displayed location and existing folds stay unchanged, and the first inserted node is selected. `P` puts siblings before the selected node, like `O`.
 * On the current-parent heading, `p` puts first children even when it has no children; `P` does nothing because a sibling of the heading would lie outside the displayed location. Putting a node into its own children is rejected with the descendant error below, because the target lies inside the source. A text put is unchanged by this rule.
 * A plain-text put from an image caret inserts the text before that image and leaves the Normal caret on the final inserted text character, with the image caret hidden.
@@ -244,10 +244,10 @@ Normal mode also supports:
 #### 20.2.21 Registers and Puts in Normal Mode
 
 * In Normal mode, `yy` copies the selected node and its entire subtree, while `dd` copies it before deleting it.
-* If the most recent register action was Visual-mode text yank/delete or a character deletion, `p` and `P` insert that text after or before the current character.
-* If the most recent register action was `yy` or `dd`, `p` and `P` insert a copy of the stored subtree as a sibling after or before the current node, except that `p` on an expanded node with children or on the editable current-parent heading puts it as that node's first children, as the `p` and `P` rule above defines; `P` on the heading does nothing.
+* When the register holds plain text, `p` and `P` insert that text after or before the current character.
+* When the register holds a subtree or sibling forest, `p` and `P` insert copies of its nodes and descendants at the positions defined in §20.2.13.
 * Subtree puts preserve text, hyperlinks, and attachments and assign fresh node IDs to every pasted node.
-* Yank, delete, change, case, and successful plain-text put commands return to Normal mode.
+* Yank, delete, case and successful plain-text put commands keep Normal mode active. A successful change command enters Insert mode (§20.2.11).
 
 #### 20.2.22 System Clipboard
 
@@ -293,7 +293,7 @@ Normal mode also supports:
 * The move keeps the editing mode, focus, caret, and text selection. In Normal mode it discards an unfinished command. In Replace mode it commits any buffered replacement as one undoable edit, performs the move as a separate command, and continues in Replace mode with a new replacement session at the same caret. In Insert mode the move ends the current text undo session and keeps Insert mode active.
 * Whole-node Visual mode keeps its range through the move, and an active image caret keeps its saved text position.
 * Each Tab press requests one level and uses the same maximum-depth behavior as `>` and `<`.
-* When the current parent is a zoomed node, Shift+Tab does not move a direct child of that node, or a selected range of its direct children, outside the current location; it is a no-op that preserves the pending edit session and editor state. A deeper descendant may move out one level when it remains inside the current parent's subtree. This location boundary applies to Tab shortcuts only, not to Vim `<`.
+* When Tree has a current parent, Shift+Tab does not move a direct child of that parent, or a selected range of its direct children, outside the current location; it is a no-op that preserves the pending edit session and editor state. A deeper descendant may move out one level when it remains inside the current parent's subtree. This location boundary applies to Tab shortcuts only, not to Vim `<`.
 * Outside a node editor, Tab and Shift+Tab retain native focus traversal, including navigation to the status-bar controls. This node-focused Tab behavior is a deliberate exception to macOS focus traversal, in service of the keyboard-first editing model (§1.1).
 
 #### 20.2.25 Restoring a Selection with gv

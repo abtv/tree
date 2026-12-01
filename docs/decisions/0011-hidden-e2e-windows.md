@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-20
 
+The platform limits below describe the suite at adoption. The full local suite still requires a macOS display. The Linux functional subset uses Xvfb, as described in [Development Reference §1](../DEVELOPMENT_REFERENCE.md#chromium-container-tests).
+
 ## Context
 
 The end-to-end suite launches the real Electron application for every test. Application windows appeared on the developer's desktop and stole focus, which made the suite disruptive to run and prevented parallel work. Playwright's Electron driver can drive a `show: false` window, and Playwright's Electron loader already appends the Chromium switches that keep timers and rendering unthrottled, so a hidden window still renders, accepts synthetic input, and stays screenshot-capable.

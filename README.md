@@ -28,7 +28,7 @@ The Agenda gathers dated nodes from the entire outline into a Monday–Sunday we
 
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree search in the dark appearance, with two matches for book highlighted in the meetup branch.">
 
-Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches node text throughout the document. Vim Normal also supports `/`, `n` and `N` for local search.
+Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches for nodes and keywords throughout the document. Vim Normal also supports `/`, `n` and `N` for local search.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 
@@ -38,7 +38,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 
 * **Nested outlines.** Edit text inline, expand branches, or enter a node to focus on its children.
 * **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, Visual, and Replace modes.
-* **Easy organization.** Move nodes and their branches with keyboard commands or drag-and-drop, and undo or redo edits.
+* **Easy organization.** Use `Tab` and `Shift+Tab` to move a node and its subtree one level in or out. Drag nodes to reorder them or move them to another parent. Undo or redo edits.
 * **Keywords.** Mark a word or phrase once with `toggle-keyword` (`<Leader>tk` in Vim); every occurrence turns bold. `Cmd`+click on a keyword or select it in Global Search to open it as a parent of every node that mentions it.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. The desktop application can automatically recover from retained document versions.
