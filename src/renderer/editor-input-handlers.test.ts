@@ -751,7 +751,7 @@ describe('editor keyboard handler', () => {
 
     press('J', 'K', 'g', 'J', '3', 'J', '2', 'K', 'g', 'K')
 
-    expect(vi.mocked(vim.nodeVisual.join).mock.calls).toEqual([[false]])
+    expect(vi.mocked(vim.nodeVisual.join).mock.calls).toEqual([[]])
     expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
       ['down', 10],
       ['up', 10],
