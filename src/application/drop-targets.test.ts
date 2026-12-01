@@ -128,6 +128,15 @@ describe('dropTargetAtGap', () => {
     expect(dropTargetAtGap(rows, b, 3, 0)).toEqual(target(null, 1))
   })
 
+  it('moves a distant node into an expanded branch after its last child and that child’s hidden block', () => {
+    const d = blockOf(rows, 'd')
+
+    expect(gapLevels(rows, d, 3)).toEqual({ min: 0, max: 2 })
+    expect(dropTargetAtGap(rows, d, 3, 1)).toEqual(target('a', 2))
+    expect(dropTargetAtGap(rows, d, 3, 0)).toEqual(target(null, 1))
+    expect(isNoOpDrop(rows, d, target('a', 2))).toBe(false)
+  })
+
   it('puts the node first when the only level is between an expanded node and its first child', () => {
     expect(dropTargetAtGap(rows, b, 1, 1)).toEqual(target('a', 0))
   })

@@ -1,7 +1,7 @@
 # E2E Test Reduction and Browser Test Tier
 
 Status: Active
-Next task: C5
+Next task: C6
 
 ## Objective
 
@@ -68,8 +68,8 @@ Line numbers refer to `685b0fde`. Batch figures give runtime cases and the audit
 | C2 | Vim navigation and Visual batch | B1 | Batch procedure | Low | Done |
 | C3 | Structure A batch | B1 | Batch procedure; the App test for the Tab-structure state matrix exists before any removal | Low | Done |
 | C4 | Structure B batch | B1 | Batch procedure | Low | Done (three focus-loss reruns pending; see Findings) |
-| C5 | Drag batch | B1 | Batch procedure | Low | Ready |
-| C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Planned |
+| C5 | Drag batch | B1 | Batch procedure | Low | Done |
+| C6 | Agenda batch | B1 | Batch procedure; `agenda-vim.spec.ts:625` runs in one launch | Low | Ready |
 | C7 | Completion batch | B1 | Batch procedure | Low | Planned |
 | C8 | Search and panel batch | B1 | Batch procedure | Low | Planned |
 | C9 | Boundary batch | B1 | Batch procedure; the reviewer confirms the procedure §9 failure-path list | Low | Planned |
@@ -130,6 +130,7 @@ Expected files: `package.json`, `package-lock.json`, `config/testing/vitest.brow
 - C3 (2026-12-01): runtime cases in the seven Structure A specs 133 → 61 (47 fresh launches and 26 adopted reloads fewer); `deletion.spec.ts` retired. The Tab state matrix, Cmd+Backspace deletion and empty-node Backspace rules moved to `src/renderer/App.structure.test.tsx`; arrow, link-caret, location-path, disclosure-click and contrast cases moved to `navigation.browser.test.tsx` and `inline-expansion.browser.test.tsx`. Thirteen untagged later candidates remain (active-row 3, empty-node 1, inline-expansion 8, tab-structure 1). `editor-store.test.ts` “selects the next sibling when deleting a middle sibling” seeds a first sibling and passed under a deletion fault; App.structure now detects it, and the store test's title or seed should be corrected.
 - Fix-history audit of C1–C3 (2026-12-01): of 120 removed or moved cases, 33 came from fix commits; 31 are reproduced at their new level or by a retained Electron case. The two C1 double-click Replace variants from fix 1268d17b were rule-only and get trusted double-click browser cases in a follow-up. Batch step 2 now requires this check.
 - C4 (2026-12-01): runtime cases in editing, history, undo-sessions, hyperlink, preview and selection-interruptions 97 → 39 (58 fresh launches fewer). Typing over a selection, paste at the caret and Standard Escape moved to `src/renderer/editing.browser.test.tsx`; undo-session pause, Vim Insert hold and node switch moved to `src/renderer/App.undo-sessions.test.tsx`; a link-draft correction rule moved to `document-links.test.ts`; preview close paths share one launch with real pointer input. Nine untagged later candidates (editing 4 Enter cases named in §8, hyperlink 1, preview 3, selection-interruptions 1). Pending: the three visible focus-loss cases of `selection-interruptions.spec.ts` (changed only by their tag) failed their `document.hasFocus()` precondition while the owner was away; rerun `npm run test:e2e -- e2e/electron/selection-interruptions.spec.ts` with the owner at the screen before F2.
+- C5 (2026-12-01): runtime cases in drag-and-drop, drag-and-drop-hierarchy and external-drop 72 → 37 (35 fresh launches fewer). Drag gesture rules are owned by NodeList and drop-target tests; the Escape-cancel with Find feedback moved to `App.test.tsx`; per-mode reductions keep each destination and expansion state in each editing mode, and presses in an editor (including a drag from an unfocused row) stay in both modes. The over-depth row offer is now asserted in the retained gap-error case. The browser tier was not used: `userEvent.pointer` could drive row drags, but the hold timer would run in real time. Untagged later candidates: drag-and-drop quick click (52) and text selection before the hold (265), both modes; F1 should reassess `@input` row-drag tags against that API.
 - Final (F2): pending.
 - Electron performance runs: not needed; the dependency is tooling only and no production code changes (procedure §10).
 

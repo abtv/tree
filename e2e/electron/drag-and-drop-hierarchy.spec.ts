@@ -158,272 +158,300 @@ async function selectionOffsets(input: ReturnType<typeof node>): Promise<number[
   })
 }
 
+// `App.test.tsx` owns the breadcrumb move and editing-state matrices through the real App and store. These real-pointer
+// cases keep native capture, toolbar hit testing and focus timing; a case without an asserted mode difference runs in
+// one editing mode.
 // @requirement PRODUCT.md §2.2
 // @requirement PRODUCT.md §10
 // @requirement PRODUCT.md §11
 describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
-  for (const focused of [false, true]) {
-    test(`moves an image-only subtree from a ${focused ? 'focused' : 'unfocused'} row onto a breadcrumb`, async ({
-      userDataDir,
-    }) => {
+  // Only Vim draws an image caret, which each remount must restore. The second drag starts from the row that the
+  // first Undo focused again.
+  if (mode === 'vim')
+    test(
+      'moves an image-only subtree from an unfocused and then a focused row onto a breadcrumb',
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: {
+            roots: [
+              {
+                id: 'p',
+                text: 'Parent',
+                children: [
+                  { id: 'x', text: '', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
+                  { id: 'other', text: 'Other', children: [] },
+                ],
+              },
+            ],
+          },
+          location: { currentParentId: 'p', selectedNodeId: 'other' },
+        })
+        seedAttachmentImage(userDataDir, 'image')
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const row = window.locator('.node-row[data-node-id="x"]')
+        const input = row.locator('.node-input')
+
+        for (const focused of [false, true]) {
+          if (focused) {
+            await expect(input).toBeFocused()
+            await expect(input).toHaveClass(/node-input-image-caret/)
+          } else await expect(input).not.toBeFocused()
+
+          // Use the visible row gutter; the collapsed editor has no separate hit area above its image.
+          await startRowDrag(window, row, { xOffset: 1 })
+          await hoverBreadcrumb(window, '.location-root')
+
+          await expect(window.locator('.location-root')).toHaveClass(/location-drop-target/)
+
+          await window.mouse.up()
+
+          await expect(input).toBeFocused()
+          await expect(window.getByAltText('Attached image')).toBeVisible()
+          await expect(window.locator('.location-current')).toHaveCount(0)
+          await expect(input).toHaveClass(/node-input-image-caret/)
+
+          await window.keyboard.press('Meta+z')
+
+          await expect(input).toBeFocused()
+          await expect(window.locator('.location-current')).toHaveText('Parent')
+        }
+      },
+    )
+
+  // The real-pointer history cases below cover Cmd+Z and Cmd+Shift+Z in both modes; this case adds Vim's own keys.
+  if (mode === 'vim')
+    test(
+      'finds the moved node after unrelated navigation, including Vim undo keys',
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, breadcrumbSeed())
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const source = window.locator('.node-row[data-node-id="x"] .node-input')
+
+        await startRowDrag(window, source)
+        await hoverBreadcrumb(window, '.location-root')
+        await window.mouse.up()
+        await window.locator('.node-row[data-node-id="tail"] .node-enter-control').click()
+
+        await expect(window.locator('.location-current')).toHaveText('Last root')
+
+        await window.keyboard.press('u')
+
+        await expect(window.locator('.location-current')).toHaveText('Parent')
+        await expect(source).toBeFocused()
+
+        await window.keyboard.press('Control+r')
+
+        await expect(window.locator('.location-current')).toHaveCount(0)
+        await expect(source).toBeFocused()
+
+        await startRowDrag(window, source)
+        await hoverBreadcrumb(window, '.location-root')
+
+        await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
+        await expect(window.locator('.location-drop-target')).toHaveCount(0)
+
+        await window.mouse.up()
+
+        await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
+      },
+    )
+
+  for (const destination of ['ancestor', 'root']) {
+    // App.test.tsx covers all eight destination × expansion × editing-mode combinations.
+    // Keep each destination and expansion in each mode across four real-pointer cases:
+    // Standard ancestor/hidden + root/visible; Vim ancestor/visible + root/hidden.
+    const expanded = (destination === 'ancestor') === (mode === 'vim')
+    test(
+      `appends to ${destination} and undo ${expanded ? 'keeps the visible level' : 'navigates to the hidden node'}`,
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, breadcrumbSeed(expanded))
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const source = window.locator('.node-row[data-node-id="x"] .node-input')
+
+        await startRowDrag(window, source, { xOffset: mode === 'vim' ? 24 : 8 })
+        const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+
+        if (mode === 'vim') expect(frozenCursor).toBeGreaterThan(0)
+
+        const selector = destination === 'root' ? '.location-root' : '.location-segment[data-breadcrumb-id="r"]'
+
+        await hoverBreadcrumb(window, selector)
+
+        await expect(window.locator('.location-drop-target')).toHaveCount(1)
+        await expect(window.locator('.node-row-drop-before, .node-row-drop-after, .node-row-drop-on')).toHaveCount(0)
+
+        await window.mouse.up()
+
+        await expect(source).toBeFocused()
+        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
+        expect(await selectionOffsets(source)).toEqual([frozenCursor, frozenCursor + (mode === 'vim' ? 1 : 0)])
+        if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        await expect(source).toHaveValue('Moved')
+        await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
+        await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
+
+        await window.keyboard.press('Meta+z')
+
+        await expect(source).toBeFocused()
+        if (expanded) {
+          await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
+          await expect(window.locator('.node-row[data-node-id="x"]')).toHaveAttribute(
+            'data-depth',
+            destination === 'root' ? '2' : '1',
+          )
+        } else await expect(window.locator('.location-current')).toHaveText('Parent')
+        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
+
+        await window.keyboard.press('Meta+Shift+z')
+
+        await expect(source).toBeFocused()
+        // A redone root is hidden from the old parent's location; a visible ancestor location stays.
+        await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
+        await expect(window.locator('.location-drop-target')).toHaveCount(0)
+      },
+    )
+  }
+
+  // Both modes assert their own caret rendering: the Vim block covers one character.
+  test(
+    'restores a rich-text caret after a breadcrumb remount and then accepts a new caret',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com'
+      const text = `Read ${url}`
       seedDocument(userDataDir, {
         document: {
           roots: [
             {
               id: 'p',
               text: 'Parent',
-              children: [
-                { id: 'x', text: '', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
-                { id: 'other', text: 'Other', children: [] },
-              ],
+              children: [{ id: 'x', text, links: [{ start: 5, end: text.length, url }], children: [] }],
             },
           ],
         },
-        location: { currentParentId: 'p', selectedNodeId: focused ? 'x' : 'other' },
+        location: { currentParentId: 'p', selectedNodeId: 'x' },
       })
-      seedAttachmentImage(userDataDir, 'image')
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const row = window.locator('.node-row[data-node-id="x"]')
-
-      // Use the visible row gutter; the collapsed editor has no separate hit area above its image.
-      await startRowDrag(window, row, { xOffset: 1 })
-      await hoverBreadcrumb(window, '.location-root')
-
-      await expect(window.locator('.location-root')).toHaveClass(/location-drop-target/)
-
-      await window.mouse.up()
-      const input = row.locator('.node-input')
-
-      await expect(input).toBeFocused()
-      await expect(window.getByAltText('Attached image')).toBeVisible()
-      await expect(window.locator('.location-current')).toHaveCount(0)
-      if (mode === 'vim') await expect(input).toHaveClass(/node-input-image-caret/)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect(input).toBeFocused()
-      await expect(window.locator('.location-current')).toHaveText('Parent')
-    })
-  }
-
-  test('finds the moved node after unrelated navigation, including Vim undo keys', async ({ userDataDir }) => {
-    seedDocument(userDataDir, breadcrumbSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const source = window.locator('.node-row[data-node-id="x"] .node-input')
-
-    await startRowDrag(window, source)
-    await hoverBreadcrumb(window, '.location-root')
-    await window.mouse.up()
-    await window.locator('.node-row[data-node-id="tail"] .node-enter-control').click()
-
-    await expect(window.locator('.location-current')).toHaveText('Last root')
-
-    await window.keyboard.press(mode === 'vim' ? 'u' : 'Meta+z')
-
-    await expect(window.locator('.location-current')).toHaveText('Parent')
-    await expect(source).toBeFocused()
-
-    await window.keyboard.press(mode === 'vim' ? 'Control+r' : 'Meta+Shift+z')
-
-    await expect(window.locator('.location-current')).toHaveCount(0)
-    await expect(source).toBeFocused()
-
-    await startRowDrag(window, source)
-    await hoverBreadcrumb(window, '.location-root')
-
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-    await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-    await window.mouse.up()
-
-    await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
-  })
-  for (const destination of ['ancestor', 'root']) {
-    // App.test.tsx covers all eight destination × expansion × editing-mode combinations.
-    // Keep each destination and expansion in each mode across four real-pointer cases:
-    // Standard ancestor/hidden + root/visible; Vim ancestor/visible + root/hidden.
-    const expanded = (destination === 'ancestor') === (mode === 'vim')
-    test(`appends to ${destination} and undo ${expanded ? 'keeps the visible level' : 'navigates to the hidden node'}`, async ({
-      userDataDir,
-    }) => {
-      seedDocument(userDataDir, breadcrumbSeed(expanded))
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       const source = window.locator('.node-row[data-node-id="x"] .node-input')
 
-      await startRowDrag(window, source, { xOffset: mode === 'vim' ? 24 : 8 })
-      const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+      await expect(source).toHaveAttribute('contenteditable', 'true')
 
-      if (mode === 'vim') expect(frozenCursor).toBeGreaterThan(0)
+      await startRowDrag(window, source, { xOffset: 24 })
+      const frozen = await selectionOffsets(source)
+      if (frozen === null) throw new Error('The rich drag source had no selection.')
 
-      const selector = destination === 'root' ? '.location-root' : '.location-segment[data-breadcrumb-id="r"]'
+      expect(frozen[0]).toBeGreaterThan(0)
 
-      await hoverBreadcrumb(window, selector)
-
-      await expect(window.locator('.location-drop-target')).toHaveCount(1)
-      await expect(window.locator('.node-row-drop-before, .node-row-drop-after, .node-row-drop-on')).toHaveCount(0)
-
+      await hoverBreadcrumb(window, '.location-root')
       await window.mouse.up()
 
       await expect(source).toBeFocused()
-      expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
-      expect(await selectionOffsets(source)).toEqual([frozenCursor, frozenCursor + (mode === 'vim' ? 1 : 0)])
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(source).toHaveValue('Moved')
-      await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
-      await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
+      await expect(window.locator('.location-current')).toHaveCount(0)
+      await expect(source).toHaveText(text)
+      await expect(source.getByRole('link')).toHaveAttribute('href', url)
+      await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0], frozen[0]! + (mode === 'vim' ? 1 : 0)])
+
+      await window.keyboard.press(mode === 'vim' ? 'l' : 'ArrowRight')
+
+      await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0]! + 1, frozen[0]! + (mode === 'vim' ? 2 : 1)])
 
       await window.keyboard.press('Meta+z')
 
+      await expect(window.locator('.location-current')).toHaveText('Parent')
       await expect(source).toBeFocused()
-      if (expanded) {
-        await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
-        await expect(window.locator('.node-row[data-node-id="x"]')).toHaveAttribute(
-          'data-depth',
-          destination === 'root' ? '2' : '1',
-        )
-      } else await expect(window.locator('.location-current')).toHaveText('Parent')
-      expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
+      await expect.poll(() => selectionOffsets(source)).toEqual([0, mode === 'vim' ? 1 : 0])
+    },
+  )
 
-      await window.keyboard.press('Meta+Shift+z')
+  // The drag claims Escape the same way in both modes; Vim is where Escape is also a mode command.
+  if (mode === 'vim')
+    test(
+      'rejects the current parent and toolbar whitespace, and clears cancelled breadcrumb highlights',
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, breadcrumbSeed())
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const source = window.locator('.node-row[data-node-id="x"] .node-input')
 
-      await expect(source).toBeFocused()
-      // A redone root is hidden from the old parent's location; a visible ancestor location stays.
-      await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
-      await expect(window.locator('.location-drop-target')).toHaveCount(0)
-    })
-  }
+        await startRowDrag(window, source)
+        await hoverBreadcrumb(window, '.location-segment[data-breadcrumb-id="p"]')
 
-  test('restores a rich-text caret after a breadcrumb remount and then accepts a new caret', async ({
-    userDataDir,
-  }) => {
-    const url = 'https://example.com'
-    const text = `Read ${url}`
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'p',
-            text: 'Parent',
-            children: [{ id: 'x', text, links: [{ start: 5, end: text.length, url }], children: [] }],
-          },
-        ],
+        await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
+        await expect(window.locator('.location-drop-target')).toHaveCount(0)
+
+        await window.mouse.up()
+
+        await expect(window.locator('.location-current')).toHaveText('Parent')
+
+        await startRowDrag(window, source)
+        await hoverBreadcrumb(window, '.location-root')
+
+        await expect(window.locator('.location-drop-target')).toHaveCount(1)
+
+        const toolbar = await window.locator('.location-bar').boundingBox()
+        if (toolbar === null) throw new Error('The toolbar was not rendered.')
+
+        await window.mouse.move(toolbar.x + toolbar.width - 2, toolbar.y + toolbar.height / 2)
+
+        await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
+        await expect(window.locator('.location-drop-target')).toHaveCount(0)
+
+        await hoverBreadcrumb(window, '.location-root')
+        await window.keyboard.press('Escape')
+
+        await expect(window.locator('.location-drop-target')).toHaveCount(0)
+
+        await window.mouse.up()
+
+        await expect(source).toBeFocused()
+        await expect(window.locator('.location-current')).toHaveText('Parent')
       },
-      location: { currentParentId: 'p', selectedNodeId: 'x' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const source = window.locator('.node-row[data-node-id="x"] .node-input')
+    )
 
-    await expect(source).toHaveAttribute('contenteditable', 'true')
+  // The shared drop highlight uses Standard-mode baselines (docs/DEVELOPMENT.md §8).
+  if (mode === 'standard')
+    test(
+      'highlights the full ancestor hit region in both appearances without shifting layout',
+      { tag: '@render' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, breadcrumbSeed())
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const toolbar = window.locator('.location-bar')
+        const ancestor = window.locator('.location-segment[data-breadcrumb-id="r"]')
+        const before = await ancestor.boundingBox()
 
-    await startRowDrag(window, source, { xOffset: 24 })
-    const frozen = await selectionOffsets(source)
-    if (frozen === null) throw new Error('The rich drag source had no selection.')
+        await startRowDrag(window, window.locator('.node-row[data-node-id="x"] .node-input'))
+        await hoverBreadcrumb(window, '.location-segment[data-breadcrumb-id="r"]')
 
-    expect(frozen[0]).toBeGreaterThan(0)
+        await expect(ancestor).toHaveClass(/location-drop-target/)
+        expect(await ancestor.boundingBox()).toEqual(before)
 
-    await hoverBreadcrumb(window, '.location-root')
-    await window.mouse.up()
+        const geometry = await ancestor.evaluate((element) => {
+          const bar = element.closest('.location-bar')!.getBoundingClientRect()
+          const segment = element.getBoundingClientRect()
+          return { top: segment.top - bar.top, bottom: bar.bottom - segment.bottom }
+        })
 
-    await expect(source).toBeFocused()
-    await expect(window.locator('.location-current')).toHaveCount(0)
-    await expect(source).toHaveText(text)
-    await expect(source.getByRole('link')).toHaveAttribute('href', url)
-    await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0], frozen[0]! + (mode === 'vim' ? 1 : 0)])
+        expect(geometry.top).toBe(0)
+        expect(geometry.bottom).toBeLessThanOrEqual(1)
+        await expect(toolbar).toHaveScreenshot('breadcrumb-target-standard-light.png')
 
-    for (const appearance of ['light', 'dark'] as const) {
-      await window.emulateMedia({ colorScheme: appearance })
-      await window.screenshot({ path: test.info().outputPath(`rich-drop-caret-${mode}-${appearance}.png`) })
-    }
+        await window.emulateMedia({ colorScheme: 'dark' })
 
-    await window.keyboard.press(mode === 'vim' ? 'l' : 'ArrowRight')
+        await expect(toolbar).toHaveScreenshot('breadcrumb-target-standard-dark.png')
 
-    await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0]! + 1, frozen[0]! + (mode === 'vim' ? 2 : 1)])
-
-    await window.keyboard.press('Meta+z')
-
-    await expect(window.locator('.location-current')).toHaveText('Parent')
-    await expect(source).toBeFocused()
-    await expect.poll(() => selectionOffsets(source)).toEqual([0, mode === 'vim' ? 1 : 0])
-  })
-
-  test('rejects the current parent and toolbar whitespace, and clears cancelled breadcrumb highlights', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, breadcrumbSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const source = window.locator('.node-row[data-node-id="x"] .node-input')
-
-    await startRowDrag(window, source)
-    await hoverBreadcrumb(window, '.location-segment[data-breadcrumb-id="p"]')
-
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-    await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-    await window.mouse.up()
-
-    await expect(window.locator('.location-current')).toHaveText('Parent')
-
-    await startRowDrag(window, source)
-    await hoverBreadcrumb(window, '.location-root')
-
-    await expect(window.locator('.location-drop-target')).toHaveCount(1)
-
-    const toolbar = await window.locator('.location-bar').boundingBox()
-    if (toolbar === null) throw new Error('The toolbar was not rendered.')
-
-    await window.mouse.move(toolbar.x + toolbar.width - 2, toolbar.y + toolbar.height / 2)
-
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-    await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-    await hoverBreadcrumb(window, '.location-root')
-    await window.keyboard.press('Escape')
-
-    await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-    await window.mouse.up()
-
-    await expect(source).toBeFocused()
-    await expect(window.locator('.location-current')).toHaveText('Parent')
-  })
-
-  test('highlights the full ancestor hit region in both appearances without shifting layout', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, breadcrumbSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const toolbar = window.locator('.location-bar')
-    const ancestor = window.locator('.location-segment[data-breadcrumb-id="r"]')
-    const before = await ancestor.boundingBox()
-
-    await startRowDrag(window, window.locator('.node-row[data-node-id="x"] .node-input'))
-    await hoverBreadcrumb(window, '.location-segment[data-breadcrumb-id="r"]')
-
-    await expect(ancestor).toHaveClass(/location-drop-target/)
-    expect(await ancestor.boundingBox()).toEqual(before)
-
-    const geometry = await ancestor.evaluate((element) => {
-      const bar = element.closest('.location-bar')!.getBoundingClientRect()
-      const segment = element.getBoundingClientRect()
-      return { top: segment.top - bar.top, bottom: bar.bottom - segment.bottom }
-    })
-
-    expect(geometry.top).toBe(0)
-    expect(geometry.bottom).toBeLessThanOrEqual(1)
-    if (mode === 'standard') await expect(toolbar).toHaveScreenshot('breadcrumb-target-standard-light.png')
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-
-    if (mode === 'standard') await expect(toolbar).toHaveScreenshot('breadcrumb-target-standard-dark.png')
-
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
-  })
+        await window.keyboard.press('Escape')
+        await window.mouse.up()
+      },
+    )
 
   // App.test.tsx owns the full state × destination matrix. Native breadcrumb cases retain
   // Standard input, pending Replace finalization and character Visual through a remount.
   for (const state of mode === 'vim' ? ['replace', 'visual'] : ['insert']) {
-    test(`resolves ${state} mode and its caret after a breadcrumb drop`, async ({ userDataDir }) => {
+    test(`resolves ${state} mode and its caret after a breadcrumb drop`, { tag: '@input' }, async ({ userDataDir }) => {
       seedDocument(userDataDir, breadcrumbSeed())
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       const source = window.locator('.node-row[data-node-id="x"] .node-input')
@@ -455,70 +483,86 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
 // @requirement PRODUCT.md §2.4
 // @requirement PRODUCT.md §11
 // @requirement PRODUCT.md §20.2.8
+// `NodeList.test.tsx` and `drop-targets.test.ts` own gap levels, outdents, moves into expanded branches, invalid row and
+// gap targets, and Escape cancellation. `editor-store.test.ts` owns the depth error of every move target.
 describeForEachEditingMode('hierarchy drag and drop', ({ mode }) => {
   // The complementary native row cases retain Normal, pending Insert and whole-node Visual.
   const states = mode === 'vim' ? ['normal', 'insert', 'visual-node'] : ['insert']
   for (const state of states) {
-    test(`keeps the caret and resolves ${state} editing when dropping onto a row`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, hierarchySeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const source = window.locator('.node-row[data-node-id="b"] .node-input')
-      await source.focus()
-      if (mode === 'vim') {
-        if (state === 'insert') await window.keyboard.press('i')
-        if (state === 'replace') await window.keyboard.press('R')
-        if (state === 'visual') await window.keyboard.press('v')
-        if (state === 'visual-node') await window.keyboard.press('V')
-      }
-      if (state === 'replace' || state === 'insert') await window.keyboard.type('x')
+    test(
+      `keeps the caret and resolves ${state} editing when dropping onto a row`,
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, hierarchySeed())
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const source = window.locator('.node-row[data-node-id="b"] .node-input')
+        await source.focus()
+        if (mode === 'vim') {
+          if (state === 'insert') await window.keyboard.press('i')
+          if (state === 'replace') await window.keyboard.press('R')
+          if (state === 'visual') await window.keyboard.press('v')
+          if (state === 'visual-node') await window.keyboard.press('V')
+        }
+        if (state === 'replace' || state === 'insert') await window.keyboard.type('x')
 
-      await startRowDrag(window, source)
-      const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
-      const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
-      if (parent === null) throw new Error('The target row was not rendered.')
+        await startRowDrag(window, source)
+        const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
+        const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
+        if (parent === null) throw new Error('The target row was not rendered.')
 
-      await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
+        await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
 
-      await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
+        await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
 
-      await window.mouse.up()
+        await window.mouse.up()
 
-      await expect(source).toBeFocused()
-      await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
-      await expect(source).toHaveValue(state === 'replace' ? 'xravo' : state === 'insert' ? 'xBravo' : 'Bravo')
-      expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
+        await expect(source).toBeFocused()
+        await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
+        await expect(source).toHaveValue(state === 'replace' ? 'xravo' : state === 'insert' ? 'xBravo' : 'Bravo')
+        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
 
-      if (mode === 'vim') {
-        const expectedMode = state === 'insert' ? 'INSERT' : state === 'visual' ? 'VISUAL' : 'NORMAL'
+        if (mode === 'vim') {
+          const expectedMode = state === 'insert' ? 'INSERT' : state === 'visual' ? 'VISUAL' : 'NORMAL'
 
-        await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
-      }
-    })
+          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
+        }
+      },
+    )
   }
 
-  test('selects a source dragged from its unfocused gutter and starts its caret', async ({ userDataDir }) => {
-    const seed = hierarchySeed()
-    seed.location = { currentParentId: null, selectedNodeId: 'c' }
-    seedDocument(userDataDir, seed)
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  // The press lands on the gutter, not on an editor, so the source selection runs once.
+  if (mode === 'standard')
+    test(
+      'selects a source dragged from its unfocused gutter and starts its caret',
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        const seed = hierarchySeed()
+        seed.location = { currentParentId: null, selectedNodeId: 'c' }
+        seedDocument(userDataDir, seed)
+        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await startRowDrag(window, window.locator('.node-row[data-node-id="b"]'), { xOffset: 1 })
-    const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
-    if (parent === null) throw new Error('The target row was not rendered.')
+        await startRowDrag(window, window.locator('.node-row[data-node-id="b"]'), { xOffset: 1 })
+        const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
+        if (parent === null) throw new Error('The target row was not rendered.')
 
-    await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
-    await window.mouse.up()
-    const source = window.locator('.node-row[data-node-id="b"] .node-input')
+        await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
+        await window.mouse.up()
+        const source = window.locator('.node-row[data-node-id="b"] .node-input')
 
-    await expect(source).toBeFocused()
-    expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-    await expect(window.locator('.node-row[data-node-id="b"] .node-focus-marker')).toHaveCount(1)
-  })
+        await expect(source).toBeFocused()
+        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
+        await expect(window.locator('.node-row[data-node-id="b"] .node-focus-marker')).toHaveCount(1)
+      },
+    )
 
-  for (const expanded of [false, true]) {
-    test(`appends onto ${expanded ? 'an expanded' : 'a collapsed'} node, opens its fold, and supports undo and redo`, async ({
-      userDataDir,
-    }) => {
+  // `App.test.tsx`'s drag editing-state matrix opens a collapsed receiver with Undo and Redo in every editing state, and
+  // the row cases above drop onto a collapsed row in both modes. One real-pointer history case per mode keeps each
+  // receiver state: Vim collapsed and Standard expanded.
+  const expanded = mode === 'standard'
+  test(
+    `appends onto ${expanded ? 'an expanded' : 'a collapsed'} node, opens its fold, and supports undo and redo`,
+    { tag: '@input' },
+    async ({ userDataDir }) => {
       seedDocument(userDataDir, hierarchySeed())
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       if (expanded) await openAlpha(window)
@@ -560,312 +604,177 @@ describeForEachEditingMode('hierarchy drag and drop', ({ mode }) => {
       await window.keyboard.press('Meta+Shift+z')
 
       await expect(moved).toHaveAttribute('data-depth', '1')
-    })
-  }
+    },
+  )
 
-  test('outlines only the receiving row in both appearances and keeps the edge band as a gap', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const target = window.locator('.node-row[data-node-id="c"]')
-    const before = await target.boundingBox()
-    if (before === null) throw new Error('The leaf row was not rendered.')
-    if (mode === 'vim') await window.keyboard.press('V')
+  // Vim presses V first, so each mode has its own rendered state and baseline.
+  test(
+    'outlines only the receiving row in both appearances and keeps the edge band as a gap',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, hierarchySeed())
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const target = window.locator('.node-row[data-node-id="c"]')
+      const before = await target.boundingBox()
+      if (before === null) throw new Error('The leaf row was not rendered.')
+      if (mode === 'vim') await window.keyboard.press('V')
 
-    await dragOntoRow(window, 'b', 'c')
+      await dragOntoRow(window, 'b', 'c')
 
-    await expect(target).toHaveClass(/node-row-drop-on/)
-    await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
-    await expect(window.locator('.node-row-drop-before, .node-row-drop-after')).toHaveCount(0)
-    expect(await target.boundingBox()).toEqual(before)
+      await expect(target).toHaveClass(/node-row-drop-on/)
+      await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
+      await expect(window.locator('.node-row-drop-before, .node-row-drop-after')).toHaveCount(0)
+      expect(await target.boundingBox()).toEqual(before)
 
-    const captureNodeList = async (appearance: 'light' | 'dark') => {
-      const bounds = await window.locator('.node-list').boundingBox()
-      if (bounds === null) throw new Error('The node list was not visible for its screenshot.')
+      const captureNodeList = async (appearance: 'light' | 'dark') => {
+        const bounds = await window.locator('.node-list').boundingBox()
+        if (bounds === null) throw new Error('The node list was not visible for its screenshot.')
 
-      await expect(window).toHaveScreenshot(`hierarchy-row-target-${mode}-${appearance}.png`, { clip: bounds })
-    }
+        await expect(window).toHaveScreenshot(`hierarchy-row-target-${mode}-${appearance}.png`, { clip: bounds })
+      }
 
-    await captureNodeList('light')
-    await window.emulateMedia({ colorScheme: 'dark' })
-    const darkBox = await target.boundingBox()
-    if (darkBox === null) throw new Error('The dark receiving row was not rendered.')
+      await captureNodeList('light')
+      await window.emulateMedia({ colorScheme: 'dark' })
+      const darkBox = await target.boundingBox()
+      if (darkBox === null) throw new Error('The dark receiving row was not rendered.')
 
-    await window.mouse.move(darkBox.x + 30, darkBox.y + darkBox.height / 2)
+      await window.mouse.move(darkBox.x + 30, darkBox.y + darkBox.height / 2)
 
-    await expect(target).toHaveClass(/node-row-drop-on/)
+      await expect(target).toHaveClass(/node-row-drop-on/)
 
-    await captureNodeList('dark')
+      await captureNodeList('dark')
 
-    await expect(target).toHaveClass(/node-row-drop-on/)
+      await expect(target).toHaveClass(/node-row-drop-on/)
 
-    await window.emulateMedia({ colorScheme: 'light' })
+      await window.emulateMedia({ colorScheme: 'light' })
 
-    const edgeBox = await target.boundingBox()
-    if (edgeBox === null) throw new Error('The receiving row was not rendered after appearance switching.')
+      const edgeBox = await target.boundingBox()
+      if (edgeBox === null) throw new Error('The receiving row was not rendered after appearance switching.')
 
-    await window.mouse.move(edgeBox.x + 30, edgeBox.y + 2)
+      await window.mouse.move(edgeBox.x + 30, edgeBox.y + 2)
 
-    await expect(target).toHaveClass(/node-row-drop-before/)
-    await expect(window.locator('.node-row-drop-on')).toHaveCount(0)
+      await expect(target).toHaveClass(/node-row-drop-before/)
+      await expect(window.locator('.node-row-drop-on')).toHaveCount(0)
 
-    await window.mouse.move(edgeBox.x + 30, edgeBox.y + edgeBox.height / 2)
+      await window.mouse.move(edgeBox.x + 30, edgeBox.y + edgeBox.height / 2)
 
-    await expect(target).toHaveClass(/node-row-drop-on/)
+      await expect(target).toHaveClass(/node-row-drop-on/)
 
-    await window.mouse.up()
+      await window.mouse.up()
 
-    await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
-    await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Charlie', 'Bravo'])
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
+      await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
+      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Charlie', 'Bravo'])
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    },
+  )
 
-  test('prohibits the source and its descendant row middles and cancels an accepting row with Escape', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  // Vim presses V first, so each mode has its own rendered state and baseline.
+  test(
+    'nests at the selected gap level, supports undo and redo, and survives restart',
+    { tag: ['@render', '@boundary'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, hierarchySeed())
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await openAlpha(window)
-    const before = await nodeTexts(window)
+      await openAlpha(window)
 
-    await startRowDrag(window, window.locator('.node-row[data-node-id="a"] .node-input'))
+      await node(window, 4).focus()
+      if (mode === 'vim') await window.keyboard.press('V')
 
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
+      await dragToGap(window, 'b', 'b', 'top', 1)
+      const movedRow = window.locator('.node-row[data-node-id="b"]')
 
-    const child = await window.locator('.node-row[data-node-id="a1"]').boundingBox()
-    if (child === null) throw new Error('The descendant row was not rendered.')
+      await expect(movedRow).toHaveClass(/node-row-drop-before/)
 
-    await window.mouse.move(child.x + 30, child.y + child.height / 2)
+      const captureNodeList = async (appearance: 'light' | 'dark') => {
+        const bounds = await window.locator('.node-list').boundingBox()
+        if (bounds === null) throw new Error('The node list was not visible for its screenshot.')
 
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-    await expect(window.locator('.node-row-drop-on')).toHaveCount(0)
+        await expect(window).toHaveScreenshot(`hierarchy-level-marker-${mode}-${appearance}.png`, { clip: bounds })
+      }
 
-    await window.mouse.up()
+      await captureNodeList('light')
 
-    expect(await nodeTexts(window)).toEqual(before)
+      const geometry = await movedRow.evaluate((row) => {
+        const rowBox = row.getBoundingClientRect()
+        const left = Number.parseFloat(getComputedStyle(row, '::before').left)
+        const child = document.querySelector('[data-node-id="a1"]')!.getBoundingClientRect()
+        return { childLeft: child.left, rowLeft: rowBox.left, markerLeft: left }
+      })
 
-    await dragOntoRow(window, 'b', 'a')
+      expect(geometry.rowLeft + geometry.markerLeft).toBeCloseTo(geometry.childLeft, 0)
 
-    await expect(window.locator('.node-row[data-node-id="a"]')).toHaveClass(/node-row-drop-on/)
+      await window.emulateMedia({ colorScheme: 'dark' })
+      await captureNodeList('dark')
+      await window.emulateMedia({ colorScheme: 'light' })
+      await window.mouse.up()
 
-    await window.keyboard.press('Escape')
+      await expect(movedRow).toHaveAttribute('data-depth', '1')
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-    await expect(window.locator('.node-row-drop-on')).toHaveCount(0)
+      await window.keyboard.press('Meta+z')
 
-    await window.mouse.up()
+      await expect(movedRow).toHaveAttribute('data-depth', '0')
 
-    expect(await nodeTexts(window)).toEqual(before)
-    await expect(window.locator('.node-row[data-node-id="b"] .node-input')).toBeFocused()
-  })
+      await window.keyboard.press('Meta+Shift+z')
 
-  test('offers an over-depth row target and reports the operation error without moving', async ({ userDataDir }) => {
-    seedDocument(userDataDir, depthLimitSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const message = `Operation failed: Nodes cannot be nested deeper than ${MAX_DOCUMENT_DEPTH} levels.`
+      await expect(movedRow).toHaveAttribute('data-depth', '1')
 
-    allowRendererError(exactMessage(message))
-    const target = window.locator(`.node-row[data-node-id="depth-${MAX_DOCUMENT_DEPTH}"]`)
+      await closeApp(app)
+      const reopened = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await dragOntoRow(window, 'source', `depth-${MAX_DOCUMENT_DEPTH}`)
-    await settleAtViewportEnd(window)
-    const settled = await target.boundingBox()
-    if (settled === null) throw new Error('The receiving row was not rendered after auto-scroll.')
+      await openAlpha(reopened.window)
 
-    await window.mouse.move(settled.x + 30, settled.y + settled.height / 2)
-
-    await expect(target).toHaveClass(/node-row-drop-on/)
-    await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
-
-    await window.mouse.up()
-
-    await expect(window.getByRole('alert')).toHaveText(message)
-    await expect(window.locator('.node-row[data-node-id="source"]')).toHaveAttribute('data-depth', '0')
-  })
-
-  test('nests at the selected gap level, supports undo and redo, and survives restart', async ({ userDataDir }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(window)
-
-    await node(window, 4).focus()
-    if (mode === 'vim') await window.keyboard.press('V')
-
-    await dragToGap(window, 'b', 'b', 'top', 1)
-    const movedRow = window.locator('.node-row[data-node-id="b"]')
-
-    await expect(movedRow).toHaveClass(/node-row-drop-before/)
-
-    const captureNodeList = async (appearance: 'light' | 'dark') => {
-      const bounds = await window.locator('.node-list').boundingBox()
-      if (bounds === null) throw new Error('The node list was not visible for its screenshot.')
-
-      await expect(window).toHaveScreenshot(`hierarchy-level-marker-${mode}-${appearance}.png`, { clip: bounds })
-    }
-
-    await captureNodeList('light')
-
-    const geometry = await movedRow.evaluate((row) => {
-      const rowBox = row.getBoundingClientRect()
-      const left = Number.parseFloat(getComputedStyle(row, '::before').left)
-      const child = document.querySelector('[data-node-id="a1"]')!.getBoundingClientRect()
-      return { childLeft: child.left, rowLeft: rowBox.left, markerLeft: left }
-    })
-
-    expect(geometry.rowLeft + geometry.markerLeft).toBeCloseTo(geometry.childLeft, 0)
-
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await captureNodeList('dark')
-    await window.emulateMedia({ colorScheme: 'light' })
-    await window.mouse.up()
-
-    await expect(movedRow).toHaveAttribute('data-depth', '1')
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    await window.keyboard.press('Meta+z')
-
-    await expect(movedRow).toHaveAttribute('data-depth', '0')
-
-    await window.keyboard.press('Meta+Shift+z')
-
-    await expect(movedRow).toHaveAttribute('data-depth', '1')
-
-    await closeApp(app)
-    const reopened = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(reopened.window)
-
-    await expect(reopened.window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
-  })
-
-  test('outdents a visible child to the root at the selected gap level', async ({ userDataDir }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(window)
-
-    await dragToGap(window, 'a1', 'c', 'bottom', -1)
-    await window.mouse.up()
-
-    await expect
-      .poll(() => nodeTexts(window))
-      .toEqual(['Alpha', 'Alpha child two', 'Bravo', 'Charlie', 'Alpha child one'])
-    await expect(window.locator('.node-row[data-node-id="a1"]')).toHaveAttribute('data-depth', '0')
-  })
-
-  test('moves a distant root node into the expanded branch after its hidden sibling block', async ({ userDataDir }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(window)
-
-    await dragToGap(window, 'c', 'b', 'top', 1)
-    await window.mouse.up()
-
-    await expect
-      .poll(() => nodeTexts(window))
-      .toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Charlie', 'Bravo'])
-    await expect(window.locator('.node-row[data-node-id="c"]')).toHaveAttribute('data-depth', '1')
-  })
-
-  test('shows a prohibiting cursor over a gap inside the dragged subtree and changes nothing', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(window)
-    const before = await nodeTexts(window)
-
-    await dragToGap(window, 'a', 'a1', 'top', 0)
-
-    await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-    await expect(window.locator('.node-row-drop-before, .node-row-drop-after')).toHaveCount(0)
-
-    await window.mouse.up()
-
-    expect(await nodeTexts(window)).toEqual(before)
-    await expect(window.locator('.node-row-dragging')).toHaveCount(0)
-  })
-
-  test('Escape cancels a gap move without changing hierarchy', async ({ userDataDir }) => {
-    seedDocument(userDataDir, hierarchySeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await openAlpha(window)
-
-    await dragToGap(window, 'b', 'b', 'top', 1)
-
-    await expect(window.locator('.node-row[data-node-id="b"]')).toHaveClass(/node-row-drop-before/)
-
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
-
-    await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '0')
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
-
-  test('preserves whole-node Visual mode for a same-parent reorder', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Alpha', children: [] },
-          { id: 'b', text: 'Bravo', children: [] },
-          { id: 'c', text: 'Charlie', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'b' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    if (mode === 'vim') {
-      await node(window, 2).focus()
-
-      await window.keyboard.press('V')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-    }
-
-    await dragToGap(window, 'b', 'a', 'top', 0)
-    await window.mouse.up()
-
-    await expect.poll(() => nodeTexts(window)).toEqual(['Bravo', 'Alpha', 'Charlie'])
-    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-  })
+      await expect(reopened.window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
+    },
+  )
 })
 
+// One real drag past the depth limit offers the deepest row middle, then releases on the gap after it and keeps the
+// operation error path; the auto-scroll under the held pointer depends on the Electron window. `editor-store.test.ts`
+// owns the same error for every move target.
 // @requirement PRODUCT.md §2.3
 // @requirement PRODUCT.md §11
 test.describe('hierarchy drag depth limit', () => {
-  test('reports an over-depth gap drop and preserves the document', async ({ userDataDir }) => {
-    seedDocument(userDataDir, depthLimitSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  test(
+    'offers an over-depth row target and reports an over-depth gap drop without changing the document',
+    {
+      tag: '@input',
+    },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, depthLimitSeed())
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    allowRendererError(exactMessage('Operation failed: Nodes cannot be nested deeper than 20 levels.'))
+      allowRendererError(exactMessage('Operation failed: Nodes cannot be nested deeper than 20 levels.'))
 
-    const last = window.locator(`.node-row[data-node-id="depth-${MAX_DOCUMENT_DEPTH}"]`)
-    const source = window.locator('.node-row[data-node-id="source"] .node-input')
-    const sourceBox = await source.boundingBox()
-    const lastBox = await last.boundingBox()
-    if (sourceBox === null || lastBox === null) throw new Error('The depth-limit drag rows were not rendered.')
+      const last = window.locator(`.node-row[data-node-id="depth-${MAX_DOCUMENT_DEPTH}"]`)
+      const source = window.locator('.node-row[data-node-id="source"] .node-input')
+      const sourceBox = await source.boundingBox()
+      const lastBox = await last.boundingBox()
+      if (sourceBox === null || lastBox === null) throw new Error('The depth-limit drag rows were not rendered.')
 
-    await startRowDrag(window, source, { xOffset: 8 })
-    await window.mouse.move(sourceBox.x + 8 + 20 * 20, lastBox.y + lastBox.height - 2, { steps: 5 })
-    await settleAtViewportEnd(window)
-    const settledBox = await last.boundingBox()
-    if (settledBox === null) throw new Error('The last depth-limit row was not rendered after auto-scroll.')
+      await startRowDrag(window, source, { xOffset: 8 })
+      await window.mouse.move(sourceBox.x + 8 + 20 * 20, lastBox.y + lastBox.height - 2, { steps: 5 })
+      await settleAtViewportEnd(window)
+      const settledBox = await last.boundingBox()
+      if (settledBox === null) throw new Error('The last depth-limit row was not rendered after auto-scroll.')
 
-    await window.mouse.move(sourceBox.x + 8 + 20 * 20, settledBox.y + settledBox.height - 2)
+      await window.mouse.move(settledBox.x + 30, settledBox.y + settledBox.height / 2)
 
-    await expect(window.locator('.node-row-drop-after')).toHaveCount(1)
+      await expect(last).toHaveClass(/node-row-drop-on/)
+      await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
 
-    await window.mouse.up()
+      await window.mouse.move(sourceBox.x + 8 + 20 * 20, settledBox.y + settledBox.height - 2)
 
-    await expect(window.getByRole('alert')).toHaveText(
-      'Operation failed: Nodes cannot be nested deeper than 20 levels.',
-    )
-    await expect(source).toHaveValue('Source')
-    await expect(window.locator('.node-row[data-node-id="source"]')).toHaveAttribute('data-depth', '0')
-  })
+      await expect(window.locator('.node-row-drop-after')).toHaveCount(1)
+
+      await window.mouse.up()
+
+      await expect(window.getByRole('alert')).toHaveText(
+        'Operation failed: Nodes cannot be nested deeper than 20 levels.',
+      )
+      await expect(source).toHaveValue('Source')
+      await expect(window.locator('.node-row[data-node-id="source"]')).toHaveAttribute('data-depth', '0')
+    },
+  )
 })

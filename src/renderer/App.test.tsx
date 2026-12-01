@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render as renderReact, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { EditorStore, type ClipboardValue, type EditorServices } from '../application/editor-store'
 import type { Document } from '../domain/document'
 import { QUIT_WITHOUT_SAVING_PROMPT, SAVE_LOCKED_MESSAGE } from '../domain/product-messages'
@@ -2938,6 +2938,77 @@ describe('App', () => {
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', location: { selectedNodeId: 'sibling' } })
     expect(screen.getByText('INSERT')).toBeInTheDocument()
   })
+
+  // @requirement PRODUCT.md §11
+  it.each([false, true])(
+    'cancels an active drag with Escape while Find feedback stays visible (Vim %s)',
+    async (vim) => {
+      const original = { roots: ['apple', 'B', 'C', 'D'].map((text) => ({ id: text, text, children: [] })) }
+      const store = await createSeededStore(original, { currentParentId: null, selectedNodeId: 'D' })
+      renderReact(<App initialVimEnabled={vim} store={store} />)
+      // jsdom lays out nothing, so only geometry is substituted. Find, its document-level Escape owner, the drag's
+      // window-level Escape claim and the store are real; DOM capture order decides which owner acts first.
+      mockAppDragRects()
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => new DOMRect(0, 0, 0, 0),
+      })
+      onTestFinished(() => {
+        Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+      })
+      vi.useFakeTimers()
+      const settle = (): void => {
+        act(() => vi.advanceTimersByTime(32))
+      }
+      const source = (): HTMLTextAreaElement => document.querySelector('.node-row[data-node-id="D"] textarea')!
+
+      settle()
+      act(() => source().focus())
+      fireEvent.keyDown(source(), vim ? { key: '/' } : { key: 'f', metaKey: true })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'apple' } })
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search' }), { key: 'Enter' })
+      settle()
+
+      expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
+
+      if (!vim) {
+        // Leave the query, then show its feedback again without a draft, as in the reported flow.
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+        fireEvent.keyDown(document.activeElement!, { key: 'g', metaKey: true })
+        settle()
+
+        expect(document.querySelector('.local-search-panel')).not.toBeNull()
+      }
+
+      // Rows start at y=48 and are 24 pixels tall: press D and move into the upper band of B.
+      fireEvent.pointerDown(source(), {
+        pointerId: 1,
+        button: 0,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientX: 100,
+        clientY: 132,
+      })
+      fireEvent.mouseDown(source(), { button: 0 })
+      act(() => vi.advanceTimersByTime(HOLD_ACTIVATION_MS))
+      fireEvent.pointerMove(source(), { pointerId: 1, clientX: 100, clientY: 74 })
+
+      expect(document.body).toHaveClass('node-drag-active')
+      expect(document.querySelectorAll('.node-row-drop-before, .node-row-drop-after')).toHaveLength(1)
+
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+      expect(document.querySelector('.node-row-dragging')).toBeNull()
+      expect(document.querySelector('.node-row-drop-before, .node-row-drop-after')).toBeNull()
+      expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
+      if (!vim) expect(document.querySelector('.local-search-panel')).not.toBeNull()
+
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 74 })
+      settle()
+
+      expect(store.getSnapshot()).toMatchObject({ status: 'ready', document: original })
+    },
+  )
 
   it('shows a loading state before the document is ready', () => {
     render(<App initialVimEnabled store={createStore()} />)
