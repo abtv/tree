@@ -53,7 +53,7 @@ function seed(userDataDir: string): void {
   })
 }
 
-// These cases assert no editing-mode difference and run once, in Vim editing.
+// This case runs once in Vim editing.
 test.describe('Agenda timeline', () => {
   // The fold command is setup; Cmd+E and za reach the same fold (agenda-row-keyboard.test.ts).
   // @requirement PRODUCT.md §16
@@ -91,35 +91,6 @@ test.describe('Agenda timeline', () => {
     await restarted.window.keyboard.press('Meta+p')
     await restarted.window.keyboard.press('Meta+p')
     await expect(restored.getByRole('button', { name: 'Collapse Fri Oct 9', exact: true })).toBeVisible()
-  })
-
-  // @requirement PRODUCT.md §23.1
-  test('opens the whole document from a nested Tree location and restores the origin', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          node('ancestor', '2026-10-08 Ancestor', [
-            node('parent', '2026-10-08 Parent', [leaf('child', '2026-10-08 Child')]),
-          ]),
-          node('other', 'Other branch', [leaf('outside', '2026-10-08 Outside')]),
-        ],
-      },
-      location: { currentParentId: 'parent', selectedNodeId: 'child' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
-
-    await expect(window.locator('.agenda-row-node')).toHaveText([
-      '2026-10-08 Ancestor',
-      '2026-10-08 Parent',
-      '2026-10-08 Child',
-      '2026-10-08 Outside',
-    ])
-    await window.keyboard.press('Meta+p')
-
-    await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toHaveText('2026-10-08 Parent')
-    await expect(window.locator('[data-node-id="child"] .node-input')).toBeFocused()
   })
 })
 

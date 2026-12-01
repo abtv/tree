@@ -8,7 +8,6 @@ import {
   launchTree as launchTreeBase,
   lockSystemClipboard,
   node,
-  nodeTexts,
   pressShifted,
   seedDocument,
   setCursor,
@@ -36,74 +35,6 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 // shifted-key order of Normal commands, native text-editing keys, application shortcuts, pointer and blur
 // interruptions, the system clipboard and committed Replace baselines.
 test.describe('Vim editing: text editing', () => {
-  // @requirement PRODUCT.md §20.2.10
-  // @requirement PRODUCT.md §20.2.19
-  test(
-    'keeps one typed edit when its count is too large and rejects oversized dot counts',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'first', text: 'abc', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'first' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const editor = node(window, 1)
-      // Before the guard, this count throws at string allocation even with one typed character.
-      const oversized = '999999999999'
-      await setCursor(editor, 0)
-
-      await window.keyboard.type(oversized + 'iX')
-      await window.keyboard.press('Escape')
-
-      await expect(editor).toHaveValue('Xabc')
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-      await window.keyboard.type(oversized + '.')
-
-      await expect(editor).toHaveValue('Xabc')
-
-      await window.keyboard.press('.')
-
-      await expect(editor).toHaveValue('XXabc')
-
-      await window.keyboard.press('u')
-      await expect(editor).toHaveValue('Xabc')
-      await window.keyboard.press('u')
-      await expect(editor).toHaveValue('abc')
-      await setCursor(editor, 0)
-
-      await window.keyboard.type(oversized)
-      await pressShifted(window, 'R')
-      await window.keyboard.type('X')
-      await window.keyboard.press('Escape')
-
-      await expect(editor).toHaveValue('Xbc')
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await setCursor(editor, 1)
-
-      await window.keyboard.press('.')
-
-      await expect(editor).toHaveValue('XXc')
-
-      await window.keyboard.press('u')
-
-      await expect(editor).toHaveValue('Xbc')
-
-      await window.keyboard.press('o')
-      await window.keyboard.press('Escape')
-      await expect.poll(() => nodeTexts(window)).toEqual(['Xbc', ''])
-
-      await window.keyboard.type('101.')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Xbc', ''])
-      await expect(node(window, 2)).toBeFocused()
-
-      await window.keyboard.press('.')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Xbc', '', ''])
-    },
-  )
-
   // @requirement PRODUCT.md §4.3
   test(
     'deletes, replaces, puts after and overwrites a joined emoji whole (rich)',

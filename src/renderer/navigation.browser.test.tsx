@@ -1,12 +1,10 @@
 import { expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { setCaret } from './editor-dom'
 import { caretOffset, renderApp } from './test/browser-harness'
 
-// Arrow-key navigation and location-path clicks in standard editing, which Vim Insert shares. They moved here from
-// e2e/electron/navigation.spec.ts, which keeps entering and leaving nodes with the application shortcuts, the circular
-// indicator click and the shared-reset poison regression. Trusted keys reach real editors, so an arrow key that lost
-// its preventDefault would also move the destination caret natively.
+// e2e/electron/navigation.spec.ts keeps the application shortcuts and the shared-reset regression.
+// Trusted keys reach real editors here, so an arrow key that lost its preventDefault would also move the caret.
 const url = 'https://example.com'
 
 function fixture(container: HTMLElement) {
@@ -197,6 +195,41 @@ it('moves left and right across sibling and parent boundaries', async () => {
   await userEvent.keyboard('{End}{ArrowRight}')
 
   await at(() => row(1), 0)
+})
+
+// @requirement PRODUCT.md §2.1
+it('enters a parent and a leaf by clicking their bullets', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'root', text: 'Parent', children: [{ id: 'child', text: 'Child', children: [] }] }] },
+    location: { currentParentId: null, selectedNodeId: 'root' },
+  })
+  const { row, heading, focusedOn } = fixture(container)
+  const bullet = page.getByRole('button', { name: 'Enter node 1', exact: true })
+  const expectBulletSize = () => {
+    const dot = getComputedStyle(bullet.element(), '::before')
+    expect(dot.width).toBe('7px')
+    expect(dot.height).toBe('7px')
+  }
+  await focusedOn(() => row(1))
+  await userEvent.keyboard('i')
+  await expect.poll(() => container.querySelector('[aria-label="Vim mode"]')?.textContent).toBe('INSERT')
+
+  expectBulletSize()
+  expect(getComputedStyle(bullet.element()).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+  await bullet.click()
+
+  await focusedOn(() => row(1))
+  expect((heading() as HTMLTextAreaElement).value).toBe('Parent')
+  expect((row(1) as HTMLTextAreaElement).value).toBe('Child')
+  expectBulletSize()
+  expect(getComputedStyle(bullet.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+
+  await bullet.click()
+
+  await focusedOn(heading)
+  expect((heading() as HTMLTextAreaElement).value).toBe('Child')
+  expect(container.querySelectorAll('[aria-label^="Node "]')).toHaveLength(0)
 })
 
 it('navigates to ancestors and the root through the location path', async () => {

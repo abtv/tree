@@ -5,7 +5,6 @@ import {
   launchTree,
   node,
   parent,
-  seedDocument,
   setMainWindowBounds,
   sharedApplicationAdopted,
   test,
@@ -90,56 +89,6 @@ describeForEachEditingMode('navigation', () => {
 
       await expect(node(window, 1)).toHaveValue('Projects')
       await expect(node(window, 1)).toBeFocused()
-    },
-  )
-})
-
-test.describe('navigation (one editing mode)', () => {
-  test(
-    'clicks the circular indicator to enter a node with children and a childless node',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [{ id: 'parent', text: 'Parent', children: [{ id: 'child', text: 'Child', children: [] }] }],
-        },
-        location: { currentParentId: null, selectedNodeId: 'parent' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      const parentIndicator = window.getByRole('button', { name: 'Enter node 1' })
-      const indicatorAppearance = await parentIndicator.evaluate((element) => {
-        const button = getComputedStyle(element)
-        const bullet = getComputedStyle(element, '::before')
-        return { background: button.backgroundColor, bulletWidth: bullet.width, bulletHeight: bullet.height }
-      })
-
-      expect(indicatorAppearance.background).not.toBe('rgba(0, 0, 0, 0)')
-      expect(indicatorAppearance.bulletWidth).toBe('7px')
-      expect(indicatorAppearance.bulletHeight).toBe('7px')
-
-      await parentIndicator.click()
-
-      await expect(parent(window)).toHaveValue('Parent')
-      await expect(node(window, 1)).toHaveValue('Child')
-      await expect(node(window, 1)).toBeFocused()
-
-      const leafIndicator = window.getByRole('button', { name: 'Enter node 1' })
-      const leafAppearance = await leafIndicator.evaluate((element) => {
-        const button = getComputedStyle(element)
-        const bullet = getComputedStyle(element, '::before')
-        return { background: button.backgroundColor, bulletWidth: bullet.width, bulletHeight: bullet.height }
-      })
-
-      expect(leafAppearance.background).toBe('rgba(0, 0, 0, 0)')
-      expect(leafAppearance.bulletWidth).toBe('7px')
-      expect(leafAppearance.bulletHeight).toBe('7px')
-
-      await leafIndicator.click()
-
-      await expect(parent(window)).toHaveValue('Child')
-      await expect(window.locator('[aria-label^="Node "]')).toHaveCount(0)
-      await expect(parent(window)).toBeFocused()
     },
   )
 })

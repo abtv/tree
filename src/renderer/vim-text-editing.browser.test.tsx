@@ -24,6 +24,59 @@ function editorLabelled(container: HTMLElement, label: string): HTMLElement {
   return element
 }
 
+// @requirement PRODUCT.md §20.2.10
+// @requirement PRODUCT.md §20.2.19
+it('keeps one typed edit when its count is too large and rejects oversized dot counts', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'first', text: 'abc', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'first' },
+  })
+  const editor = () => editorLabelled(container, 'Node 1')
+  const text = () => nodeText(editor())
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('.node-row .node-input'), nodeText)
+  // This count used to throw during string allocation even with one typed character.
+  const oversized = '999999999999'
+  await vi.waitFor(editor)
+  editor().focus()
+  setCaret(editor(), 0)
+
+  await userEvent.keyboard(oversized + 'iX{Escape}')
+
+  await expect.poll(text).toBe('Xabc')
+  expect(vimMode()).toBe('NORMAL')
+
+  await userEvent.keyboard(oversized + '.')
+  expect(text()).toBe('Xabc')
+  await userEvent.keyboard('.')
+  await expect.poll(text).toBe('XXabc')
+  await userEvent.keyboard('u')
+  await expect.poll(text).toBe('Xabc')
+  await userEvent.keyboard('u')
+  await expect.poll(text).toBe('abc')
+
+  setCaret(editor(), 0)
+  await userEvent.keyboard(oversized + '{Shift>}R{/Shift}X{Escape}')
+
+  await expect.poll(text).toBe('Xbc')
+  expect(vimMode()).toBe('NORMAL')
+  setCaret(editor(), 1)
+  await userEvent.keyboard('.')
+  await expect.poll(text).toBe('XXc')
+  await userEvent.keyboard('u')
+  await expect.poll(text).toBe('Xbc')
+
+  await userEvent.keyboard('o{Escape}')
+  await expect.poll(rows).toEqual(['Xbc', ''])
+
+  await userEvent.keyboard('101.')
+
+  expect(rows()).toEqual(['Xbc', ''])
+  expect(document.activeElement).toBe(editorLabelled(container, 'Node 2'))
+  await userEvent.keyboard('.')
+  await expect.poll(rows).toEqual(['Xbc', '', ''])
+})
+
 // @requirement PRODUCT.md §20.2.16
 // @requirement PRODUCT.md §20.2.19
 it('repeats an insertion before a link rather than inside its identical first character', async () => {
