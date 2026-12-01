@@ -515,6 +515,52 @@ describe('link normalization and edit outcomes', () => {
 })
 
 describe('replaceLinkedText', () => {
+  // @requirement PRODUCT.md §20.2.16
+  it('does not mistake a repeated character beside a link for a character inside it', () => {
+    const url = 'https://a.test'
+    const link = { start: 0, end: url.length, url }
+
+    expect(replaceLinkedText(`h${url}`, [{ ...link, start: 1, end: url.length + 1 }], 0, 1, '')).toEqual({
+      text: url,
+      links: [link],
+      createsNewLink: false,
+    })
+    expect(replaceLinkedText(`${url}t`, [link], url.length, url.length + 1, '')).toEqual({
+      text: url,
+      links: [link],
+      createsNewLink: false,
+    })
+    // Deleting the link's own h produces identical text but must invalidate the touched link.
+    expect(replaceLinkedText(`h${url}`, [{ ...link, start: 1, end: url.length + 1 }], 1, 2, '')).toEqual({
+      text: url,
+      links: [],
+      createsNewLink: false,
+    })
+  })
+
+  it('keeps the original link when inserting directly before it', () => {
+    const url = 'https://a.test'
+    const prefix = 'https://b.test/'
+
+    expect(replaceLinkedText(url, [{ start: 0, end: url.length, url }], 0, 0, prefix)).toEqual({
+      text: prefix + url,
+      links: [{ start: prefix.length, end: prefix.length + url.length, url }],
+      createsNewLink: false,
+    })
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it('does not expand an untouched link into a neighboring word after an explicit deletion', () => {
+    const url = 'https://a.test'
+    const link = { start: 0, end: url.length, url }
+
+    expect(replaceLinkedText(`${url} B`, [link], url.length, url.length + 1, '')).toEqual({
+      text: `${url}B`,
+      links: [link],
+      createsNewLink: false,
+    })
+  })
+
   it('preserves unaffected links and shifts them around an edit', () => {
     const url = 'https://example.com'
     const text = `before ${url} after`

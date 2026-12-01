@@ -174,53 +174,77 @@ test.describe('external hyperlinks (Vim editing only)', () => {
   })
 
   // @requirement PRODUCT.md §20.2.12
-  test('opens the hyperlink under the Normal-mode caret with Enter', { tag: '@boundary' }, async ({ userDataDir }) => {
-    const url = 'https://example.com/page'
-    const text = `A${url}B`
-    const link = { start: 1, end: 1 + url.length, url }
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text, links: [link], children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    // Normal mode is the editor's real startup state; most other E2E tests opt into an
-    // Insert-mode session instead, so this test asks for the default explicitly.
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
+  // @requirement PRODUCT.md §20.2.16
+  test(
+    'opens the hyperlink under the Normal-mode caret with Enter',
+    { tag: '@boundary' },
+    async ({ userDataDir }, testInfo) => {
+      const url = 'https://example.com/page'
+      const text = `h${url}B`
+      const link = { start: 1, end: 1 + url.length, url }
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text, links: [link], children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      // Normal mode is the editor's real startup state; most other E2E tests opt into an
+      // Insert-mode session instead, so this test asks for the default explicitly.
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
 
-    await app.evaluate(({ shell }) => {
-      const control = globalThis as typeof globalThis & { __openedUrls?: string[] }
-      control.__openedUrls = []
-      shell.openExternal = async (openedUrl: string): Promise<void> => {
-        control.__openedUrls!.push(openedUrl)
-      }
-    })
-    const editor = node(window, 1)
+      await app.evaluate(({ shell }) => {
+        const control = globalThis as typeof globalThis & { __openedUrls?: string[] }
+        control.__openedUrls = []
+        shell.openExternal = async (openedUrl: string): Promise<void> => {
+          control.__openedUrls!.push(openedUrl)
+        }
+      })
+      const editor = node(window, 1)
 
-    await expect(editor).toHaveCSS('cursor', 'default')
+      await expect(editor).toHaveCSS('cursor', 'default')
 
-    const openedUrls = () => app.evaluate(() => (globalThis as { __openedUrls?: string[] }).__openedUrls ?? [])
+      const openedUrls = () => app.evaluate(() => (globalThis as { __openedUrls?: string[] }).__openedUrls ?? [])
 
-    // Adjacent-before ("A", index 0): no link there, Enter does nothing.
-    await setCursor(editor, 0)
-    await window.keyboard.press('Enter')
+      // Adjacent-before ("h", index 0): no link there, Enter does nothing.
+      await setCursor(editor, 0)
+      await window.keyboard.press('Enter')
 
-    await expect.poll(openedUrls).toEqual([])
+      await expect.poll(openedUrls).toEqual([])
 
-    // First character of the link.
-    await setCursor(editor, link.start)
-    await window.keyboard.press('Enter')
+      // First character of the link.
+      await setCursor(editor, link.start)
+      await window.keyboard.press('Enter')
 
-    await expect.poll(openedUrls).toEqual([url])
+      await expect.poll(openedUrls).toEqual([url])
 
-    // Last character of the link.
-    await setCursor(editor, link.end - 1)
-    await window.keyboard.press('Enter')
+      // Last character of the link.
+      await setCursor(editor, link.end - 1)
+      await window.keyboard.press('Enter')
 
-    await expect.poll(openedUrls).toEqual([url, url])
+      await expect.poll(openedUrls).toEqual([url, url])
 
-    // Adjacent-after ("B", index link.end): no link there, Enter does nothing.
-    await setCursor(editor, link.end)
-    await window.keyboard.press('Enter')
+      // Adjacent-after ("B", index link.end): no link there, Enter does nothing.
+      await setCursor(editor, link.end)
+      await window.keyboard.press('Enter')
 
-    await expect.poll(openedUrls).toEqual([url, url])
-  })
+      await expect.poll(openedUrls).toEqual([url, url])
+
+      // The adjacent h and the first character of the URL are identical. Delete only the adjacent h.
+      await setCursor(editor, 0)
+      await window.keyboard.press('x')
+
+      const anchor = editor.getByRole('link', { name: url, exact: true })
+      await expect.poll(() => nodeTexts(window)).toEqual([`${url}B`])
+      await expect(anchor).toHaveAttribute('href', url)
+      await editor.screenshot({ path: testInfo.outputPath('hyperlink-after-adjacent-vim-delete.png') })
+      await window.keyboard.press('Enter')
+      await expect.poll(openedUrls).toEqual([url, url, url])
+
+      await window.keyboard.press('u')
+
+      await expect.poll(() => nodeTexts(window)).toEqual([text])
+      await expect(anchor).toHaveAttribute('href', url)
+      await setCursor(editor, 0)
+      await window.keyboard.press('Enter')
+      await expect.poll(openedUrls).toEqual([url, url, url])
+    },
+  )
 })

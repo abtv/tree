@@ -24,6 +24,43 @@ function editorLabelled(container: HTMLElement, label: string): HTMLElement {
   return element
 }
 
+// @requirement PRODUCT.md §20.2.16
+// @requirement PRODUCT.md §20.2.19
+it('repeats an insertion before a link rather than inside its identical first character', async () => {
+  const url = 'https://a.test'
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'source', text: 'plain', children: [] },
+        { id: 'target', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'source' },
+  })
+  const source = () => editorLabelled(container, 'Node 1')
+  const target = () => editorLabelled(container, 'Node 2')
+  const link = () => target().querySelector('a')
+  await vi.waitFor(source)
+  source().focus()
+  setCaret(source(), 0)
+  await userEvent.keyboard('ih{Escape}')
+  await expect.poll(() => nodeText(source())).toBe('hplain')
+  target().focus()
+  setCaret(target(), 0)
+
+  await userEvent.keyboard('.')
+
+  await expect.poll(() => nodeText(target())).toBe(`h${url}`)
+  expect(link()?.textContent).toBe(url)
+  expect(link()?.getAttribute('href')).toBe(url)
+
+  await userEvent.keyboard('u')
+
+  await expect.poll(() => nodeText(target())).toBe(url)
+  expect(link()?.getAttribute('href')).toBe(url)
+})
+
 // @requirement PRODUCT.md §20.2.6
 it.each([false, true])('continues Replace after double-click word selection (plain, pending %s)', async (pending) => {
   const { container, node } = await renderApp({

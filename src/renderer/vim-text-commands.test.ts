@@ -97,6 +97,47 @@ describe('Vim text command calculations', () => {
     ).toEqual({ kind: 'edit', start: 2, end: 3, inserted: 'XY', nextText: 'abXY', nextCursor: 3 })
   })
 
+  // @requirement PRODUCT.md §20.2.16
+  it('replays an insertion or deletion at its exact offset beside identical text', () => {
+    const url = 'https://a.test'
+
+    expect(calculateTextChange(url, 0, { kind: 'insert', entry: 'i', insertedText: 'h' }, true)).toMatchObject({
+      start: 0,
+      end: 0,
+      inserted: 'h',
+      nextText: `h${url}`,
+    })
+    expect(
+      calculateTextChange(`h${url}`, 0, { kind: 'insert', entry: 'i', insertedText: '', deleteCount: 1 }, true),
+    ).toMatchObject({ start: 0, end: 1, inserted: '', nextText: url })
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it('keeps a substitute without typed text at its original range', () => {
+    const url = 'https://a.test'
+    const change = { kind: 'substitute', count: 1, insertedText: '', insertOffset: 2 } as const
+
+    expect(calculateTextChange(`h${url}`, 0, change, true)).toMatchObject({
+      start: 0,
+      end: 1,
+      inserted: '',
+      nextText: url,
+    })
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it('merges adjacent deletions when a replayed substitute includes Backspace', () => {
+    const url = 'https://a.test'
+    const change = { kind: 'substitute', count: 1, insertedText: '', insertOffset: -1, deleteCount: 1 } as const
+
+    expect(calculateTextChange(`hh${url}`, 1, change, true)).toMatchObject({
+      start: 0,
+      end: 2,
+      inserted: '',
+      nextText: url,
+    })
+  })
+
   it('replays a deletion-only Insert edit at the caret left by Escape', () => {
     expect(
       calculateTextChange(

@@ -4,6 +4,7 @@ import {
   insertLinks,
   isHttpUrl,
   reconcileLinkTextEdit,
+  replaceLinkedText,
   replaceLinkedTextRanges,
   type LinkedTextEdit,
 } from './document-links'
@@ -42,6 +43,30 @@ const scenario = fc
         return { text, link, edits }
       })
   })
+
+// @requirement PRODUCT.md §20.2.16
+it('retains the exact URL and its offsets when repeated text is removed next to a link', () => {
+  fc.assert(
+    fc.property(fc.webUrl().filter(isHttpUrl), fc.integer({ min: 1, max: 3 }), (url, count) => {
+      const prefix = url.slice(0, count)
+      const suffix = url.slice(-count)
+      const link = { start: prefix.length, end: prefix.length + url.length, url }
+      const text = prefix + url + suffix
+
+      expect(replaceLinkedText(text, [link], 0, prefix.length, '')).toEqual({
+        text: url + suffix,
+        links: [{ start: 0, end: url.length, url }],
+        createsNewLink: false,
+      })
+      expect(replaceLinkedText(text, [link], link.end, text.length, '')).toEqual({
+        text: prefix + url,
+        links: [link],
+        createsNewLink: false,
+      })
+    }),
+    { numRuns: propertyRuns(100) },
+  )
+})
 
 describe('replaceLinkedTextRanges invariants', () => {
   it('aligns all pasted URL ranges after arbitrary ordinary words and whitespace', () => {

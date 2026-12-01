@@ -360,17 +360,28 @@ export function calculateTextChange(
   // Mutation triage: this OR is evaluated only once `replay` is true, and callers set `replay` only
   // for insert/change/substitute, so forcing one disjunct true cannot change a replay.
   if (replay && (change.kind === 'insert' || change.kind === 'change' || change.kind === 'substitute')) {
-    const baseline = text.slice(0, start) + text.slice(end)
-    const position = Math.max(0, Math.min(start + (change.insertOffset ?? 0), baseline.length))
-    const finalText =
-      baseline.slice(0, position) +
-      inserted +
-      baseline.slice(Math.min(baseline.length, position + (change.deleteCount ?? 0)))
-    const edit = textDifference(text, finalText)
+    const baselineLength = text.length - (end - start)
+    const position = Math.max(0, Math.min(start + (change.insertOffset ?? 0), baselineLength))
+    const after = Math.min(baselineLength, position + (change.deleteCount ?? 0))
     nextCursor = Math.max(0, position + inserted.length - 1)
-    start = edit.start
-    end = edit.end
-    inserted = edit.inserted
+    // The splice is exact when Insert edits at one site. Re-diffing could move it into identical
+    // neighboring text, including the first character of a hyperlink.
+    if (start === end) {
+      start = position
+      end = after
+    } else if (position <= start && after >= start) {
+      // The typing splice touches the initial removal in the shortened text. Together they
+      // replace one range in the original text, even when Backspace extends it to the left.
+      end += after - start
+      start = position
+    } else if (position !== after || inserted !== '') {
+      const baseline = text.slice(0, start) + text.slice(end)
+      const finalText = baseline.slice(0, position) + inserted + baseline.slice(after)
+      const edit = textDifference(text, finalText)
+      start = edit.start
+      end = edit.end
+      inserted = edit.inserted
+    }
   }
   const nextText = text.slice(0, start) + inserted + text.slice(end)
   return {

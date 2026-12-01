@@ -62,6 +62,8 @@ abcXYZdef
 
 When an edit changes linked text into a valid HTTP(S) URL, its clickable destination follows the displayed text, and the link color and underline update immediately. If the edited text is no longer a valid HTTP(S) URL, the link color and underline disappear immediately and the text remains editable. When further editing makes that text a valid HTTP(S) URL again, link behavior and styling return immediately. Editing a link does not turn unrelated text or neighboring links into part of that link. Pasting text inside an existing hyperlink follows the same rule: the clickable destination follows the new covered text, and the link disappears when that text is no longer a valid HTTP(S) URL.
 
+When a command supplies an exact text range, the edit preserves the address and text of any hyperlink outside the range and shifts its offsets as needed. Inserting directly before a link is outside it. Appending non-whitespace text at its end can still extend it.
+
 ### 13.1 Selecting, copying, cutting, and pasting linked text
 
 `Cmd+A` visibly selects all text in the currently focused node, including its hyperlinks.

@@ -73,7 +73,17 @@ export function reconcileLinkTextEdit(
     oldEnd -= 1
     newEnd -= 1
   }
-  const delta = nextText.length - text.length
+  return reconcileLinkEditAt(links, nextText, { start, oldEnd, newEnd }, { kind: 'inferred', draft })
+}
+
+function reconcileLinkEditAt(
+  links: readonly LinkRange[],
+  nextText: string,
+  { start, oldEnd, newEnd }: { start: number; oldEnd: number; newEnd: number },
+  source: { kind: 'explicit' } | { kind: 'inferred'; draft: LinkRange | undefined },
+): { links: LinkRange[]; draft?: LinkRange; createsNewLink: boolean } {
+  const draft = source.kind === 'inferred' ? source.draft : undefined
+  const delta = newEnd - oldEnd
   // At the only use below, containment plus link.end === start implies oldEnd === start;
   // forcing this flag true is equivalent, whereas false loses whitespace append handling.
   const isPureAppend = start === oldEnd
@@ -82,6 +92,9 @@ export function reconcileLinkTextEdit(
     // start <= oldEnd, so the final start <= link.end guard follows from oldEnd <= link.end.
     // A malformed element in an otherwise empty fallback array cannot pass the first bound.
     if (!(link.start <= start && oldEnd <= link.end && start <= link.end)) return false
+    // A known insertion at the first character's offset precedes the link. Keep the existing
+    // suffix-typing behavior at its other end, where non-whitespace extends the link.
+    if (source.kind === 'explicit' && isPureAppend && start === link.start) return false
     // A pure append exactly at a link's end that starts with whitespace begins new, unrelated
     // text rather than extending the link; leave the link untouched instead of absorbing it.
     if (isPureAppend && link.end === start && insertedIntroducesWhitespace) return false
@@ -120,22 +133,36 @@ export function reconcileLinkTextEdit(
   // The loop bounds make both indexed characters present; their ?? fallbacks are defensive.
   while (tokenStart > 0 && !/\s/.test(nextText[tokenStart - 1] ?? '')) tokenStart -= 1
   while (tokenEnd < nextText.length && !/\s/.test(nextText[tokenEnd] ?? '')) tokenEnd += 1
-  const created = Array.from(recognizeHttpLinks(nextText.slice(tokenStart, tokenEnd)), (link) => ({
+  const recognized = Array.from(recognizeHttpLinks(nextText.slice(tokenStart, tokenEnd)), (link) => ({
     ...link,
     start: tokenStart + link.start,
     end: tokenStart + link.end,
   })).filter((link) =>
     start === newEnd ? link.start <= start && start <= link.end : link.start < newEnd && start < link.end,
   )
-  if (created.length > 0) {
+  if (recognized.length > 0 && source.kind === 'explicit') {
+    // The command did not touch these ranges. A recognized token can include an existing link
+    // after a boundary deletion, but cannot replace it or mark it as newly created.
+    const existing = normalizeLinks(retained, nextText)
+    let index = 0
+    const created = recognized.filter((link) => {
+      while (index < existing.length && existing[index]!.end <= link.start) index += 1
+      return index === existing.length || link.end <= existing[index]!.start
+    })
+    return {
+      links: created.length === 0 ? existing : [...existing, ...created].sort((a, b) => a.start - b.start),
+      createsNewLink: created.length > 0,
+    }
+  }
+  if (recognized.length > 0) {
     // Token endpoints are a whitespace boundary or a string endpoint. A nonempty
     // matching URL cannot be immediately adjacent across that boundary, so strict
     // versus inclusive comparisons here agree for normalized links.
-    const first = created[0]!.start
-    const last = created.at(-1)!.end
+    const first = recognized[0]!.start
+    const last = recognized.at(-1)!.end
     const untouched = retained.filter((link) => link.end <= first || link.start >= last)
     return {
-      links: normalizeLinks([...untouched, ...created], nextText),
+      links: normalizeLinks([...untouched, ...recognized], nextText),
       createsNewLink: true,
     }
   }
@@ -195,7 +222,13 @@ export function replaceLinkedText(
   const from = Math.max(0, Math.min(start, end, text.length))
   const to = Math.max(from, Math.min(Math.max(start, end), text.length))
   const nextText = `${text.slice(0, from)}${insertedText}${text.slice(to)}`
-  const reconciled = reconcileLinkTextEdit(text, links, nextText)
+  if (text === nextText) return { text, links: normalizeLinks(links, text), createsNewLink: false }
+  const reconciled = reconcileLinkEditAt(
+    links,
+    nextText,
+    { start: from, oldEnd: to, newEnd: from + insertedText.length },
+    { kind: 'explicit' },
+  )
   return { text: nextText, links: reconciled.links, createsNewLink: reconciled.createsNewLink }
 }
 
