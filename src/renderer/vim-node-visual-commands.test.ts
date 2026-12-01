@@ -63,7 +63,7 @@ describe('whole-node Visual restoration and movement', () => {
     for (const direction of ['up', 'down', 'first', 'last'] as const) moveNodeVisual(deps, direction)
     for (const command of ['d', 'c', 'y', 'p', 'P'] as const) commandNodeVisual(deps, command)
     shiftNodeVisual(deps, 'in', 1)
-    joinNodeVisual(deps, true)
+    joinNodeVisual(deps)
     rememberNodeRange(deps.commandState, before.document, 'b', 'c')
     restoreVisual(deps)
 
@@ -334,7 +334,7 @@ describe('whole-node Visual mutations', () => {
 
     commandNodeVisual(deps, 'd')
     shiftNodeVisual(deps, 'in', 1)
-    joinNodeVisual(deps, true)
+    joinNodeVisual(deps)
 
     expect(deps.snapshot().document).toBe(document)
     expect(deps.changeVimMode).not.toHaveBeenCalled()
@@ -348,7 +348,7 @@ describe('whole-node Visual mutations', () => {
     commandNodeVisual(deps, 'd')
     verticalOperator(deps, 'a', 'd', 'down', 1)
     shiftNodeVisual(deps, 'in', 1)
-    joinNodeVisual(deps, true)
+    joinNodeVisual(deps)
 
     expect(deps.changeVimMode).not.toHaveBeenCalled()
     expect(deps.commandState.lastChange).toBeUndefined()
@@ -377,14 +377,14 @@ describe('whole-node Visual mutations', () => {
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
   })
 
-  it.each([true, false])('joins a reversed span with spaced=%s and ends Visual', async (spaced) => {
+  it('joins a reversed span and ends Visual', async () => {
     const deps = await setup()
     deps.nodeVisualSelection = { anchorId: 'c', focusId: 'b' }
 
-    joinNodeVisual(deps, spaced)
+    joinNodeVisual(deps)
 
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['a', spaced ? 'b charlie' : 'bcharlie'])
-    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2, spaced })
+    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['a', 'bcharlie'])
+    expect(deps.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
     expect(deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
@@ -394,7 +394,7 @@ describe('whole-node Visual mutations', () => {
     const deps = await setup()
     deps.nodeVisualSelection = { anchorId: 'c', focusId: 'c' }
 
-    joinNodeVisual(deps, true)
+    joinNodeVisual(deps)
 
     expect(deps.changeVimMode).not.toHaveBeenCalled()
     expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()

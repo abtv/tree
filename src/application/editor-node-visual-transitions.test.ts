@@ -17,11 +17,11 @@ describe('whole-node Visual transitions', () => {
   it('returns a joined transition with the first node and join-point focus for a reverse range', () => {
     const input: Document = { roots: ['a', 'b'].map((id) => ({ id, text: id, children: [] })) }
 
-    const result = nodeVisualJoinTransition(input, location, 'b', 'a', true)
+    const result = nodeVisualJoinTransition(input, location, 'b', 'a')
 
     expect(result.kind).toBe('joined')
     if (result.kind !== 'joined') throw new Error('Expected join')
-    expect(result.transition.document.roots).toEqual([{ id: 'a', text: 'a b', children: [] }])
+    expect(result.transition.document.roots).toEqual([{ id: 'a', text: 'ab', children: [] }])
     expect(result.transition.focus).toEqual({ nodeId: 'a', cursor: 1 })
     expect(result.transition.location).toEqual(location)
   })
@@ -50,7 +50,7 @@ describe('whole-node Visual transitions', () => {
     const at = { currentParentId: 'heading', selectedNodeId: 'heading' }
 
     expect(nodeVisualShiftTransition(input, at, 'in', 'heading', 'heading', 1, 0)).toEqual({ kind: 'none' })
-    expect(nodeVisualJoinTransition(input, at, 'heading', 'heading', true)).toEqual({ kind: 'none' })
+    expect(nodeVisualJoinTransition(input, at, 'heading', 'heading')).toEqual({ kind: 'none' })
   })
 
   it('allows indent with outdent confinement enabled', () => {
@@ -137,14 +137,14 @@ describe('whole-node Visual transitions', () => {
   it('returns a no-op for stale join and shift endpoints and for a forward join on the final sibling', () => {
     const input: Document = { roots: [{ id: 'a', text: 'A', children: [] }] }
 
-    expect(forwardJoinTransition(input, location, 'a', 2, true)).toEqual({ kind: 'none' })
-    expect(nodeVisualJoinTransition(input, location, 'a', 'a', true)).toEqual({ kind: 'none' })
-    expect(forwardJoinTransition(input, location, 'missing', 2, true)).toEqual({ kind: 'none' })
+    expect(forwardJoinTransition(input, location, 'a', 2)).toEqual({ kind: 'none' })
+    expect(nodeVisualJoinTransition(input, location, 'a', 'a')).toEqual({ kind: 'none' })
+    expect(forwardJoinTransition(input, location, 'missing', 2)).toEqual({ kind: 'none' })
     for (const [anchor, focus] of [
       ['missing', 'a'],
       ['a', 'missing'],
     ] as const) {
-      expect(nodeVisualJoinTransition(input, location, anchor, focus, true)).toEqual({ kind: 'none' })
+      expect(nodeVisualJoinTransition(input, location, anchor, focus)).toEqual({ kind: 'none' })
       expect(nodeVisualShiftTransition(input, location, 'in', anchor, focus, 1, 0)).toEqual({ kind: 'none' })
     }
   })

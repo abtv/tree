@@ -311,14 +311,11 @@ export async function applyCommand(
       break
     }
     case 'join': {
-      // Either Normal `J` over a count of following siblings, or a Visual range ending at the selection.
+      // Either Normal `gJ` over a count of following siblings, or a Visual range ending at the selection.
       const siblings = locateNode(state.document, state.location.selectedNodeId)?.siblings ?? []
-      if (action.a % 2 === 0) store.joinNodes({ count: 1 + (action.b % 4) }, action.text.length % 2 === 0)
+      if (action.a % 2 === 0) store.joinNodes({ count: 1 + (action.b % 4) })
       else if (siblings.length > 0)
-        store.joinNodes(
-          { anchorId: siblings[action.b % siblings.length]!.id, focusId: state.location.selectedNodeId },
-          action.text.length % 2 === 0,
-        )
+        store.joinNodes({ anchorId: siblings[action.b % siblings.length]!.id, focusId: state.location.selectedNodeId })
       break
     }
     case 'strike': {

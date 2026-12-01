@@ -249,7 +249,7 @@ interface JoinNodeVisualDeps {
 
 // `gJ` ends whole-node Visual mode only when the join happened; a rejected or impossible
 // join leaves the mode and the selected range alone.
-export function joinNodeVisual(deps: JoinNodeVisualDeps, spaced: boolean): void {
+export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
   const { store, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, setNodeVisualSelection } =
     deps
   if (nodeVisualSelection === undefined) return
@@ -261,8 +261,8 @@ export function joinNodeVisual(deps: JoinNodeVisualDeps, spaced: boolean): void 
   const focus = anchor?.siblings.findIndex((node) => node.id === focusId) ?? -1
   if (anchor === undefined || focus < 0) return
   const span = Math.abs(anchor.index - focus) + 1
-  if (!store.joinNodes({ anchorId, focusId }, spaced)) return
-  recordRepeatChange(commandState, { kind: 'structural-join', span, spaced })
+  if (!store.joinNodes({ anchorId, focusId })) return
+  recordRepeatChange(commandState, { kind: 'structural-join', span })
   changeVimMode('normal')
   syncImageCaretToFocus()
   clearCommandAssembly(commandState)

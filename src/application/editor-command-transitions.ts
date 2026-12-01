@@ -497,7 +497,7 @@ export function joinPreviousTextTransition(
   )
     return undefined
 
-  const result = joinSiblingRange(document, previous.id, 2, false)
+  const result = joinSiblingRange(document, previous.id, 2)
   if (result.kind !== 'joined') return undefined
   return {
     document: result.document,

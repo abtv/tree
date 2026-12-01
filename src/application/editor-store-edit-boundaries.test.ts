@@ -33,7 +33,7 @@ it.each(['indent', 'join', 'strikethrough', 'move', 'backspace'] as const)(
     const typed = document()
 
     if (command === 'indent') store.shiftNodeVisual('in', 'root', 'root')
-    else if (command === 'join') store.joinNodes({ count: 2 }, true)
+    else if (command === 'join') store.joinNodes({ count: 2 })
     else if (command === 'strikethrough') store.toggleStrikethrough('root', 'root')
     else if (command === 'move') store.moveNodeToParent('root', 'before', 0)
     else store.backspaceAtStart(0)

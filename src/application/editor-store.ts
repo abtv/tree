@@ -1913,19 +1913,19 @@ export class EditorStore {
   }
 
   /**
-   * Normal `J` / `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the following
-   * siblings, and whole-node Visual `J` / `gJ` joins the range between `range.anchorId` and
+   * Normal `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the following
+   * siblings, and whole-node Visual `gJ` joins the range between `range.anchorId` and
    * `range.focusId`. Either is one undoable command; returns whether it changed the document. A
    * range with two attached nodes is reported and changes nothing.
    */
-  public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }, spaced: boolean): boolean {
+  public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }): boolean {
     const state = this.runtime.ready()
     // The following siblings a join merges may not be listed in a keyword view (§20.16.4).
     if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
     const result =
       'count' in target
-        ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count, spaced)
-        : nodeVisualJoinTransition(state.document, state.location, target.anchorId, target.focusId, spaced)
+        ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count)
+        : nodeVisualJoinTransition(state.document, state.location, target.anchorId, target.focusId)
     if (result.kind === 'none') return false
     if (result.kind === 'rejected') {
       this.reportError(new Error(result.message))

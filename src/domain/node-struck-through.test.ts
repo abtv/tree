@@ -139,7 +139,7 @@ describe('independent strikethrough', () => {
     const document = { roots: [node('a', false, [node('a1', true)]), node('b', true, [node('b1')])] }
 
     const shifted = shiftSiblingRange(document, 'b', 1, 'in')
-    const joined = joinSiblingRange(document, 'a', 2, false)
+    const joined = joinSiblingRange(document, 'a', 2)
     const replaced = replaceSiblingRange(document, 'b1', 1, [node('new', true)])
 
     if (shifted.kind !== 'moved' || joined.kind !== 'joined') throw new Error('Expected structural changes')

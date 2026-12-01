@@ -415,7 +415,7 @@ describe('the keyword view', () => {
     const before = ready(store)
 
     expect(store.shiftNodeVisual('out', 'reviews', 'reviews')).toBe(false)
-    expect(store.joinNodes({ count: 2 }, true)).toBe(false)
+    expect(store.joinNodes({ count: 2 })).toBe(false)
     expect(store.backspaceAtStart(0)).toBe(false)
     expect(store.moveNodeToParent('reviews', null, 0)).toBe(false)
     store.moveNodeTo('reviews', 0)

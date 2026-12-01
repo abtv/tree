@@ -859,25 +859,25 @@ describe('EditorStore', () => {
     it('joins the selected node with the next one, selects the first, and puts the caret on the join point', async () => {
       const store = await load('a')
 
-      expect(store.joinNodes({ count: 1 }, true)).toBe(true)
+      expect(store.joinNodes({ count: 1 })).toBe(true)
 
       const snapshot = ready(store)
 
       expect(
         snapshot.document.roots.map((root) => [root.id, root.text, root.children.map((child) => child.id)]),
       ).toEqual([
-        ['a', 'alpha beta', ['a1', 'b1']],
+        ['a', 'alpha    beta', ['a1', 'b1']],
         ['c', 'gamma', []],
         ['d', 'delta', []],
       ])
       expect(snapshot.location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
-      expect(snapshot.focus).toMatchObject({ nodeId: 'a', cursor: 5 })
+      expect(snapshot.focus).toMatchObject({ nodeId: 'a', cursor: 7 })
     })
 
     it('keeps the texts unchanged for gJ', async () => {
       const store = await load('a')
 
-      expect(store.joinNodes({ count: 1 }, false)).toBe(true)
+      expect(store.joinNodes({ count: 1 })).toBe(true)
       expect(ready(store).document.roots[0]!.text).toBe('alpha    beta')
       expect(ready(store).focus).toMatchObject({ cursor: 7 })
     })
@@ -886,21 +886,21 @@ describe('EditorStore', () => {
       const store = await load('a')
       const before = ready(store).document
 
-      expect(store.joinNodes({ count: 3 }, true)).toBe(true)
-      expect(ready(store).document.roots.map((root) => root.text)).toEqual(['alpha beta gamma', 'delta'])
+      expect(store.joinNodes({ count: 3 })).toBe(true)
+      expect(ready(store).document.roots.map((root) => root.text)).toEqual(['alpha    betagamma', 'delta'])
 
       store.undo()
 
       expect(ready(store).document).toBe(before)
 
-      // `9J` from `c` reaches only `d`; the single attachment moves to the retained node.
+      // `9gJ` from `c` reaches only `d`; the single attachment moves to the retained node.
       const clamped = await load('c')
 
-      expect(clamped.joinNodes({ count: 9 }, true)).toBe(true)
+      expect(clamped.joinNodes({ count: 9 })).toBe(true)
       expect(ready(clamped).document.roots.map((root) => [root.id, root.text, root.attachment])).toEqual([
         ['a', 'alpha  ', undefined],
         ['b', '  beta', undefined],
-        ['c', 'gamma delta', image],
+        ['c', 'gammadelta', image],
       ])
     })
 
@@ -908,27 +908,27 @@ describe('EditorStore', () => {
       const last = await load('d')
       const lastBefore = ready(last)
 
-      expect(last.joinNodes({ count: 1 }, true)).toBe(false)
+      expect(last.joinNodes({ count: 1 })).toBe(false)
       expect(ready(last)).toBe(lastBefore)
 
       const heading = await load('a', 'a')
       const headingBefore = ready(heading)
 
-      expect(heading.joinNodes({ count: 1 }, true)).toBe(false)
-      expect(heading.joinNodes({ anchorId: 'a', focusId: 'a' }, true)).toBe(false)
+      expect(heading.joinNodes({ count: 1 })).toBe(false)
+      expect(heading.joinNodes({ anchorId: 'a', focusId: 'a' })).toBe(false)
       expect(ready(heading)).toBe(headingBefore)
     })
 
     it('joins a whole-node Visual range in either direction', async () => {
       const store = await load('c')
 
-      expect(store.joinNodes({ anchorId: 'c', focusId: 'a' }, true)).toBe(true)
-      expect(ready(store).document.roots.map((root) => root.text)).toEqual(['alpha beta gamma', 'delta'])
+      expect(store.joinNodes({ anchorId: 'c', focusId: 'a' })).toBe(true)
+      expect(ready(store).document.roots.map((root) => root.text)).toEqual(['alpha    betagamma', 'delta'])
 
       const single = await load('b')
       const before = ready(single)
 
-      expect(single.joinNodes({ anchorId: 'b', focusId: 'b' }, true)).toBe(false)
+      expect(single.joinNodes({ anchorId: 'b', focusId: 'b' })).toBe(false)
       expect(ready(single)).toBe(before)
     })
 
@@ -950,7 +950,7 @@ describe('EditorStore', () => {
       await store.initialize()
       const before = ready(store).document
 
-      expect(store.joinNodes({ count: 1 }, true)).toBe(false)
+      expect(store.joinNodes({ count: 1 })).toBe(false)
       expect(ready(store).document).toBe(before)
       expect(ready(store).operationError).toBe('Cannot join nodes that both have attachments')
     })
@@ -968,7 +968,7 @@ describe('EditorStore', () => {
       const before = store.getSnapshot()
 
       expect(before).toMatchObject({ status: 'ready', persistenceLocked: true })
-      expect(store.joinNodes({ count: 1 }, true)).toBe(false)
+      expect(store.joinNodes({ count: 1 })).toBe(false)
       expect(store.getSnapshot()).toBe(before)
     })
   })
@@ -1475,7 +1475,7 @@ describe('EditorStore', () => {
       // A join keeps the first node's state.
       store.selectNode('b', 0)
 
-      expect(store.joinNodes({ count: 2 }, false)).toBe(true)
+      expect(store.joinNodes({ count: 2 })).toBe(true)
       expect(struck(store)).toEqual(['b'])
 
       // A subtree put copies the strikethrough with the node; a move keeps it.

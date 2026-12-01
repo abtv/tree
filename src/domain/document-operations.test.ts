@@ -143,7 +143,7 @@ describe('document operation content and retention outcomes', () => {
       moveSubtree(document, 'other', 'root', 0),
       shiftSiblingRange(document, 'other', 1, 'in'),
       shiftSiblingRange(document, 'nested', 1, 'out'),
-      joinSiblingRange(document, 'root', 2, false),
+      joinSiblingRange(document, 'root', 2),
     ]
     const results = [
       deleteLink(document, 'root', url.length)!,

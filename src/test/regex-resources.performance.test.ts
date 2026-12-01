@@ -17,9 +17,9 @@ it('bounds work for internal whitespace and malformed Markdown', () => {
   }
   const start = performance.now()
 
-  const joined = joinSiblingRange(document, 'a', 2, true)
+  const joined = joinSiblingRange(document, 'a', 2)
   expect(joined.kind).toBe('joined')
-  if (joined.kind === 'joined') expect(joined.document.roots[0]!.text).toBe(`${text} next`)
+  if (joined.kind === 'joined') expect(joined.document.roots[0]!.text).toBe(`${text}next`)
   findBrokenLinks({ content: '['.repeat(80_000), filePath: '/synthetic.md' })
   expect([...markdownLinks('['.repeat(80_000), true)]).toEqual([])
   expect([...markdownLinks(`${'[a]('.repeat(20_000)}bad)`, true)]).toEqual([])

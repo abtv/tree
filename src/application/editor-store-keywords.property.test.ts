@@ -148,7 +148,7 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
       if (onRow) store.deleteSiblingRange(1 + (step.b % 3))
       break
     case 'join':
-      if (onRow) store.joinNodes({ count: 1 + (step.b % 3) }, step.b % 2 === 0)
+      if (onRow) store.joinNodes({ count: 1 + (step.b % 3) })
       break
     case 'backspace':
       if (onRow) store.backspaceAtStart(0)

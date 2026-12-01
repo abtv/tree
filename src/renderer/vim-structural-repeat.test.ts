@@ -42,7 +42,7 @@ describe('structural repeat replay', () => {
         location: { currentParentId: null, selectedNodeId: 'missing' },
       },
     })
-    const change = kind === 'structural-delete' ? { kind, span: 1 } : { kind, span: 1, spaced: true }
+    const change = { kind, span: 1 }
 
     expect(repeatStructural({ store, session: createVimEditSessionState() }, change, 0)).toBe(false)
   })
@@ -73,7 +73,7 @@ describe('structural repeat replay', () => {
     expect(
       repeatStructural(
         { store: real.store, session: createVimEditSessionState() },
-        { kind: 'structural-join', span: 1, spaced: true },
+        { kind: 'structural-join', span: 1 },
         0,
       ),
     ).toBe(false)
@@ -188,14 +188,14 @@ describe('structural repeat replay', () => {
   it('rejects a Visual span without an ending sibling', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-join', span: 4, spaced: true }, 0)).toBe(false)
+    expect(repeatStructural(deps, { kind: 'structural-join', span: 4 }, 0)).toBe(false)
   })
 
   it('joins the exact sibling span', async () => {
     const deps = await setup()
 
-    expect(repeatStructural(deps, { kind: 'structural-join', span: 2, spaced: true }, 0)).toBe(true)
-    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['a b', 'c'])
+    expect(repeatStructural(deps, { kind: 'structural-join', span: 2 }, 0)).toBe(true)
+    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['ab', 'c'])
   })
 
   it('keeps the register when a shift is unavailable', async () => {

@@ -72,7 +72,7 @@ export type VimStructuralChange =
     }
   | { kind: 'structural-forest-put'; position: 'before' | 'after'; source: NodeForest; past?: boolean; repeat?: number }
   | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number; count: number }
-  | { kind: 'structural-join'; span: number; spaced: boolean }
+  | { kind: 'structural-join'; span: number }
   | { kind: 'structural-open'; position: 'before' | 'after'; text: string }
   | { kind: 'structural-child-open'; text: string }
   | {
@@ -227,8 +227,8 @@ export interface VimKeyboardState {
     command: (command: NodeVisualCommand, count?: number) => void
     /** `>` (`in`) or `<` (`out`) over the selected sibling range, `count` levels. */
     shift: (direction: 'in' | 'out', count: number, confineOutdentToCurrentParent?: boolean) => void
-    /** `J` (`spaced`) or `gJ` over the selected sibling range; leaves whole-node Visual mode on success. */
-    join: (spaced: boolean) => void
+    /** `gJ` over the selected sibling range; leaves whole-node Visual mode on success. */
+    join: () => void
     /** The selected whole-node range, for application commands such as `Cmd+Enter` that act on all of it. */
     selection: () => { anchorId: string; focusId: string } | undefined
   }

@@ -356,9 +356,9 @@ describe('session and command ports', () => {
 
     expect(f.deps.shiftNodeVisual).toHaveBeenCalledWith('in', 3)
 
-    f.vim.nodeVisual.join(true)
+    f.vim.nodeVisual.join()
 
-    expect(f.deps.joinNodeVisual).toHaveBeenCalledWith(true)
+    expect(f.deps.joinNodeVisual).toHaveBeenCalledWith()
 
     f.vim.shiftCurrentNode('node', 'out', 2, { start: 1, end: 3 })
 

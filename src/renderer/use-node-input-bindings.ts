@@ -512,22 +512,16 @@ export function useNodeInputBindings({
     [store, nodeVisualSelection],
   )
 
-  const joinNodeVisual = useCallback(
-    (spaced: boolean): void => {
-      nodeVisualCommands.joinNodeVisual(
-        {
-          store,
-          commandState: vimCommandState.current,
-          nodeVisualSelection,
-          changeVimMode,
-          syncImageCaretToFocus,
-          setNodeVisualSelection,
-        },
-        spaced,
-      )
-    },
-    [store, nodeVisualSelection, setNodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimCommandState],
-  )
+  const joinNodeVisual = useCallback((): void => {
+    nodeVisualCommands.joinNodeVisual({
+      store,
+      commandState: vimCommandState.current,
+      nodeVisualSelection,
+      changeVimMode,
+      syncImageCaretToFocus,
+      setNodeVisualSelection,
+    })
+  }, [store, nodeVisualSelection, setNodeVisualSelection, changeVimMode, syncImageCaretToFocus, vimCommandState])
 
   const shiftCurrentNode = useCallback(
     (

@@ -53,8 +53,7 @@ export function repeatStructural(deps: StructuralRepeatDeps, change: VimStructur
     if (end === undefined) return false
     if (change.kind === 'structural-shift')
       return store.shiftNodeVisual(change.direction, located.node.id, end.id, change.count, cursor)
-    if (change.kind === 'structural-join')
-      return store.joinNodes({ anchorId: located.node.id, focusId: end.id }, change.spaced)
+    if (change.kind === 'structural-join') return store.joinNodes({ anchorId: located.node.id, focusId: end.id })
     const result = store.applyNodeVisual(
       change.command,
       located.node.id,

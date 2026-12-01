@@ -193,7 +193,7 @@ export function handleVimKey(
       return handled()
     } else if (event.key === 'J' && commandState.pending?.prefix === 'g') {
       clearPending(commandState)
-      vim.nodeVisual.join(false)
+      vim.nodeVisual.join()
     } else if ((event.key === 'J' || event.key === 'K') && commandState.pending?.prefix !== undefined) {
       clearPending(commandState)
     } else if (['j', 'k', 'J', 'K'].includes(event.key)) {
@@ -440,14 +440,14 @@ export function handleVimKey(
   }
 
   /** Normal `gJ`: join this node with the following siblings; a count joins that many. */
-  const joinNodes = (spaced: boolean): void => {
+  const joinNodes = (): void => {
     const state = store.getSnapshot()
     if (state.status !== 'ready') return
     const located = locateNode(state.document, node.id)
     if (located === undefined) return
     const span = Math.min(Math.max(2, count), located.siblings.length - located.index)
-    if (store.joinNodes({ count }, spaced)) {
-      recordRepeatChange(commandState, { kind: 'structural-join', span, spaced })
+    if (store.joinNodes({ count })) {
+      recordRepeatChange(commandState, { kind: 'structural-join', span })
       vim.syncImageCaretToFocus()
     }
   }
@@ -457,7 +457,7 @@ export function handleVimKey(
     if (!visual && pending.operator === undefined && (event.key === 'p' || event.key === 'P')) {
       putRegister(event.key, true)
     } else if (!visual && pending.operator === undefined && event.key === 'J') {
-      joinNodes(false)
+      joinNodes()
     } else if (!visual && pending.operator === undefined && event.key === 'v') {
       vim.restoreVisual()
     } else if (event.key === 'e') {

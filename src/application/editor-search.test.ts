@@ -1071,7 +1071,7 @@ it('recounts structural deletion, split, join and history before navigating curr
 
   store.selectNode('a', 0)
 
-  expect(store.joinNodes({ count: 2 }, false)).toBe(true)
+  expect(store.joinNodes({ count: 2 })).toBe(true)
 
   await vi.runAllTimersAsync()
 

@@ -2660,7 +2660,7 @@ describe('editor keyboard handler', () => {
       const store = createStore()
       const input = textInput()
       const { handle, vim } = vimHandler(store, node)
-      const saved = { kind: 'structural-join', span: 2, spaced: true } as const
+      const saved = { kind: 'structural-join', span: 2 } as const
       vim.commandState.lastChange = saved
 
       handle(keyEvent(input, 'Enter', { metaKey: true }))
@@ -4004,7 +4004,7 @@ describe('editor keyboard handler', () => {
       press('g', 'J')
 
       expect(snapshot().document.roots.length).toBeLessThan(3)
-      expect(vim.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2, spaced: false })
+      expect(vim.commandState.lastChange).toEqual({ kind: 'structural-join', span: 2 })
     })
   })
 

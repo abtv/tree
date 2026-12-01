@@ -612,12 +612,12 @@ describe('document invariants', () => {
 
   it('joinSiblingRange merges only the later nodes, keeps every other node and attachment, and shares children', () => {
     fc.assert(
-      fc.property(forest, fc.nat(), fc.integer({ min: 1, max: 4 }), fc.boolean(), (rawForest, seed, count, spaced) => {
+      fc.property(forest, fc.nat(), fc.integer({ min: 1, max: 4 }), (rawForest, seed, count) => {
         const document = materialize(rawForest)
         const first = pick(document, seed)
         const before = locateNode(document, first.id)!
 
-        const result = joinSiblingRange(document, first.id, count, spaced)
+        const result = joinSiblingRange(document, first.id, count)
         const range = before.siblings.slice(before.index, before.index + count)
         if (count < 2 || before.index + count > before.siblings.length) {
           expect(result.kind).toBe('impossible')
@@ -647,7 +647,7 @@ describe('document invariants', () => {
         after.node.children.forEach((child, index) => expect(child).toBe(children[index]))
 
         expect(after.siblings.length).toBe(before.siblings.length - (count - 1))
-        if (!spaced) expect(after.node.text).toBe(range.map((node) => node.text).join(''))
+        expect(after.node.text).toBe(range.map((node) => node.text).join(''))
         expect(result.cursor).toBeGreaterThanOrEqual(0)
         expect(result.cursor).toBeLessThanOrEqual(after.node.text.length)
         assertDocument(result.document)
