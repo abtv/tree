@@ -1,4 +1,4 @@
-import { locateNode, type Document, type Location } from '../domain/document'
+import { locateNode, type Document } from '../domain/document'
 import { rememberNodeVisual, type VimCommandState, type VimVisualMemory } from './vim-command-state'
 
 /**
@@ -10,23 +10,6 @@ export type VisualRestore =
   | { kind: 'nodes'; anchorId: string; focusId: string }
 
 /**
- * A node is displayed when the current parent is the node itself or one of its ancestors and every
- * ancestor below the current parent is expanded (`docs/PRODUCT.md` §2.4).
- */
-function isDisplayed(
-  ancestors: readonly { readonly id: string }[],
-  nodeId: string,
-  location: Location,
-  isExpanded: (nodeId: string) => boolean,
-): boolean {
-  const parentId = location.currentParentId
-  if (nodeId === parentId) return true
-  const start = parentId === null ? 0 : ancestors.findIndex((ancestor) => ancestor.id === parentId) + 1
-  if (parentId !== null && start === 0) return false
-  return ancestors.slice(start).every((ancestor) => isExpanded(ancestor.id))
-}
-
-/**
  * Resolve the remembered selection against the current document. Returns undefined — `gv` does
  * nothing — when any node of it was deleted or replaced, a character offset no longer exists, the
  * nodes are no longer exactly one contiguous sibling range, the range would include the
@@ -35,13 +18,13 @@ function isDisplayed(
 export function resolveVisualMemory(
   memory: VimVisualMemory | undefined,
   document: Document,
-  location: Location,
-  isExpanded: (nodeId: string) => boolean,
+  headingId: string | null,
+  isDisplayed: (nodeId: string) => boolean,
 ): VisualRestore | undefined {
   if (memory === undefined) return undefined
   if (memory.kind === 'text') {
     const located = locateNode(document, memory.nodeId)
-    if (located === undefined || !isDisplayed(located.ancestors, memory.nodeId, location, isExpanded)) return undefined
+    if (located === undefined || !isDisplayed(memory.nodeId)) return undefined
     const length = located.node.text.length
     // An empty text holds offset zero, unless the remembered text was emptied after the selection.
     if (memory.hadText && length === 0) return undefined
@@ -49,7 +32,7 @@ export function resolveVisualMemory(
     if (memory.anchor > last || memory.focus > last) return undefined
     return { ...memory }
   }
-  if (memory.anchorId === location.currentParentId || memory.focusId === location.currentParentId) return undefined
+  if (memory.anchorId === headingId || memory.focusId === headingId) return undefined
   const anchor = locateNode(document, memory.anchorId)
   if (anchor === undefined) return undefined
   const focusIndex = anchor.siblings.findIndex((node) => node.id === memory.focusId)
@@ -57,7 +40,7 @@ export function resolveVisualMemory(
   const low = Math.min(anchor.index, focusIndex)
   const range = anchor.siblings.slice(low, Math.max(anchor.index, focusIndex) + 1)
   if (range.length !== memory.ids.length || range.some((node, index) => node.id !== memory.ids[index])) return undefined
-  if (!isDisplayed(anchor.ancestors, memory.anchorId, location, isExpanded)) return undefined
+  if (!isDisplayed(memory.anchorId)) return undefined
   return { kind: 'nodes', anchorId: memory.anchorId, focusId: memory.focusId }
 }
 

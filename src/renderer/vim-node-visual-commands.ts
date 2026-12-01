@@ -1,7 +1,7 @@
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { locateNode, requireNode } from '../domain/document'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
-import { isNodeExpanded } from '../application/expansion-state'
+import type { AgendaRow } from '../application/agenda-rows'
 import type { NodeVisualSelection, PendingVisualSelection } from './node-input-types'
 import {
   beginStructuralVisual,
@@ -33,13 +33,32 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
     schedulePendingVisualSelection,
   } = deps
   const state = store.getSnapshot()
-  if (state.status !== 'ready') return
-  const restore = resolveVisualMemory(commandState.lastVisual, state.document, state.location, (id) =>
-    isNodeExpanded(state.expansion, id),
+  const memory = commandState.lastVisual
+  if (state.status !== 'ready' || memory === undefined) return
+  if (memory.kind === 'nodes' && (state.agenda !== undefined || state.keywordView !== undefined)) return
+
+  let occurrence: AgendaRow | undefined
+  if (state.agenda !== undefined && memory.kind === 'text') {
+    // Memory belongs to the node. Prefer its selected occurrence when it appears on several days.
+    for (const row of store.getAgendaRows()) {
+      if (row.kind !== 'node' || row.nodeId !== memory.nodeId) continue
+      occurrence ??= row
+      if (row.key === state.agenda.selectedKey) {
+        occurrence = row
+        break
+      }
+    }
+    if (occurrence === undefined) return
+  }
+  const heading = state.keywordView === undefined && state.agenda === undefined ? state.location.currentParentId : null
+  const restore = resolveVisualMemory(
+    memory,
+    state.document,
+    heading,
+    (id) => occurrence !== undefined || id === heading || store.getVisibleRows().some((row) => row.node.id === id),
   )
   if (restore === undefined) return
   if (restore.kind === 'nodes') {
-    if (state.agenda !== undefined || state.keywordView !== undefined) return
     setNodeVisualSelection({ anchorId: restore.anchorId, focusId: restore.focusId })
     store.selectNode(restore.focusId, 0)
     changeVimMode('visual-node')
@@ -50,7 +69,8 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   const anchor = characterStart(text, restore.anchor)
   const focus = characterStart(text, restore.focus)
   const start = Math.min(anchor, focus)
-  store.selectNode(restore.nodeId, start)
+  if (occurrence !== undefined) store.applyAgenda({ kind: 'select', key: occurrence.key, cursor: start })
+  else store.selectNode(restore.nodeId, start)
   // The range belongs to Visual mode from its first moment, so the blur of the node being left and
   // the projection's ownership check both see the restored range rather than none.
   setVisualRange(commandState, restore.nodeId, anchor, focus, restore.hadText)

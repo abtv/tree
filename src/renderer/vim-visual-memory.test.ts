@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Document, Location, TreeNode } from '../domain/document'
+import { displayedNodes, type Document, type Location, type TreeNode } from '../domain/document'
+import { buildVisibleRows } from '../application/visible-rows'
 import { createVimCommandState, type VimVisualMemory } from './vim-command-state'
-import { rememberIncomingNodes, rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
+import { rememberIncomingNodes, rememberNodeRange, resolveVisualMemory as resolveInView } from './vim-visual-memory'
 
 const node = (id: string, text = id, children: TreeNode[] = []): TreeNode => ({ id, text, children })
 const documentOf = (...roots: TreeNode[]): Document => ({ roots }) as Document
@@ -11,6 +12,17 @@ const at = (selectedNodeId: string, currentParentId: string | null = null): Loca
 })
 const collapsed = (): boolean => false
 const expanded = (): boolean => true
+
+function resolveVisualMemory(
+  memory: VimVisualMemory | undefined,
+  document: Document,
+  location: Location,
+  expanded: (id: string) => boolean,
+) {
+  const heading = location.currentParentId
+  const rows = buildVisibleRows(displayedNodes(document, heading), expanded, heading)
+  return resolveInView(memory, document, heading, (id) => id === heading || rows.some((row) => row.node.id === id))
+}
 
 const nodes = (anchorId: string, focusId: string, ids: string[]): VimVisualMemory => ({
   kind: 'nodes',

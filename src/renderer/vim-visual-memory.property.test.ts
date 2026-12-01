@@ -57,12 +57,7 @@ it('only restores a whole-node memory whose nodes are still exactly one contiguo
 
         const editedIds = applyEdits(originalIds, edits)
         const edited = documentOf(editedIds.map((id) => node(id)))
-        const restored = resolveVisualMemory(
-          memory,
-          edited,
-          { currentParentId: null, selectedNodeId: editedIds[0] ?? anchorId },
-          () => true,
-        )
+        const restored = resolveVisualMemory(memory, edited, null, () => true)
         const from = editedIds.indexOf(anchorId)
         const to = editedIds.indexOf(focusId)
         const expected = from < 0 || to < 0 ? undefined : editedIds.slice(Math.min(from, to), Math.max(from, to) + 1)
@@ -96,7 +91,7 @@ it('only restores a character memory whose offsets still exist in the text', () 
         const restored = resolveVisualMemory(
           { kind: 'text', nodeId: 'n', anchor, focus, hadText: length > 0 },
           documentOf([{ id: 'n', text, children: [] }]),
-          { currentParentId: null, selectedNodeId: 'n' },
+          null,
           () => true,
         )
         const last = Math.max(0, length - 1)

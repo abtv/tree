@@ -48,6 +48,12 @@ export function handleKeywordHeadingKey(
   }
   const command = vim?.commandState
   if (normal && command !== undefined && plain) {
+    if (command.pending?.prefix === 'g' && event.key === 'v') {
+      handled()
+      clearPending(command)
+      vim?.restoreVisual?.()
+      return
+    }
     if (command.pending?.prefix === undefined && appendVimCount(command, event.key, 'agenda-row')) {
       handled()
       return

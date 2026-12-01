@@ -617,6 +617,7 @@ export function useNodeInputBindings({
       finishReplace: (input, retreatCursor, preserveDomSelection) =>
         finishVimReplace(input, retreatCursor, preserveDomSelection),
       finishInsert: finishVimInsert,
+      restoreVisual,
       nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
       register: registerHandle,
       getCaretState: (nodeId, cursor, imageActive) =>
@@ -630,6 +631,7 @@ export function useNodeInputBindings({
     [
       finishVimReplace,
       finishVimInsert,
+      restoreVisual,
       changeVimMode,
       vimCommandState,
       registerHandle,

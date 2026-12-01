@@ -301,7 +301,7 @@ Normal mode also supports:
 * Normal `gv` restores the most recent character-wise or whole-node Visual selection with its direction. After a Visual put it selects the incoming content, and after a shift it selects the moved range.
 * The selection is remembered by node identity, only for the latest selection and only within the running renderer session.
 * Any change that deletes or replaces a node of the remembered range, or removes a remembered character offset from the node's text, invalidates it; `gv` then does nothing and shows no error. A character offset is removed when the text becomes shorter than the offset, or becomes empty after it held text. A whole-node range whose nodes are no longer one contiguous sibling range in their original order, including because other nodes were inserted between its ends or the nodes were reordered, is invalid.
-* When the restored range is hidden by a collapsed fold or is not displayed at the current location, `gv` does nothing.
+* When the restored range is hidden by a collapsed fold or is not displayed at the current location, `gv` does nothing. The current Tree, keyword view or Agenda supplies the displayed rows. Restoring Agenda text selects its displayed occurrence and keeps the selected occurrence when the node appears more than once.
 * `gv` does nothing in a Visual mode.
 
 #### 20.2.27 Unsupported Keys, Composition and Selection Offsets

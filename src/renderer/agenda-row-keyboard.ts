@@ -495,6 +495,10 @@ export function createAgendaKeyDownHandler({
     const textMode = normal || vim?.mode === 'visual'
     // The character after `f`, `F`, `t`, `T` or `r` is data, never a count or a prefix.
     if (pending?.awaiting !== undefined && rowTextKey()) return
+    if (pending?.prefix === 'g' && pending.operator !== undefined && vim !== undefined) {
+      clearPending(vim.commandState)
+      return
+    }
     if (
       normal &&
       !event.ctrlKey &&
@@ -515,8 +519,15 @@ export function createAgendaKeyDownHandler({
       return
     }
     if (textMode && !event.ctrlKey && !event.altKey && appendVimCount(vim.commandState, event.key, 'agenda-row')) return
-    if (textMode && !event.ctrlKey && !event.altKey && event.key === 'g' && pending?.prefix === undefined) {
-      vim.commandState.pending = { count: pending?.count ?? '', motionCount: '', prefix: 'g' }
+    if (
+      textMode &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      event.key === 'g' &&
+      pending?.prefix === undefined &&
+      pending?.awaiting === undefined
+    ) {
+      vim.commandState.pending = { count: '', motionCount: '', ...pending, prefix: 'g' }
       return
     }
     if (normal && !event.ctrlKey && !event.altKey && event.key === 'z' && pending?.prefix === undefined) {
@@ -577,7 +588,9 @@ export function createAgendaKeyDownHandler({
       if (operation !== undefined) store.applyAgenda({ kind: 'fold', key: row.key, operation })
       return
     }
-    if (normal && event.key === 'd' && pending?.prefix === 'g') {
+    if (normal && event.key === 'v' && pending?.prefix === 'g') {
+      vim.restoreVisual?.()
+    } else if (normal && event.key === 'd' && pending?.prefix === 'g') {
       if (row.kind === 'day') {
         beforeSelect?.(false)
         rowText?.setCaret(arrivalCaret(row.key))

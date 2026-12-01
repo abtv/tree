@@ -13,6 +13,7 @@ import {
 import { createVimEditSessionState } from './vim-edit-session'
 import type { NodeVisualSelection } from './node-input-types'
 import { rememberNodeRange } from './vim-visual-memory'
+import { dayNumberOf } from '../domain/calendar-date'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 
@@ -21,6 +22,7 @@ const node = (id: string, children: TreeNode[] = []): TreeNode => ({ id, text: i
 async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'), { ...node('c'), text: 'charlie' }]) {
   const real = await createRealStoreHarness({
     document: { roots },
+    services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 14 }) },
     clock: { setTimeout: () => 0, clearTimeout: () => undefined },
   })
   return {
@@ -36,6 +38,49 @@ async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'),
 }
 
 describe('whole-node Visual restoration and movement', () => {
+  it('keeps the selected Agenda occurrence when restoring text shown on two days', async () => {
+    const deps = await setup([{ ...node('a'), text: '2026-10-14 and 2026-10-15' }])
+    deps.store.openAgenda()
+    const occurrences = deps.store.getAgendaRows().filter((row) => row.kind === 'node' && row.nodeId === 'a')
+    expect(occurrences).toHaveLength(2)
+    const second = occurrences[1]!
+    deps.store.applyAgenda({ kind: 'select', key: second.key })
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'a', anchor: 6, focus: 1, hadText: true }
+
+    restoreVisual(deps)
+
+    expect(deps.snapshot().agenda?.selectedKey).toBe(second.key)
+    expect(deps.snapshot().focus.cursor).toBe(1)
+    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
+  })
+  it.each(['keyword', 'agenda'])('restores only displayed character ranges in the %s view', async (view) => {
+    const deps = await setup([node('hidden'), node('parent', [{ ...node('child'), text: '2026-10-14 Alex' }])])
+    if (view === 'keyword') {
+      deps.store.toggleKeywordPhrase('Alex')
+      expect(deps.store.openKeyword('alex')).toBe(true)
+    } else {
+      deps.store.openAgenda()
+    }
+    const before = deps.snapshot()
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
+
+    restoreVisual(deps)
+
+    expect(deps.snapshot()).toBe(before)
+    expect(deps.changeVimMode).not.toHaveBeenCalled()
+
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
+    restoreVisual(deps)
+
+    expect(deps.snapshot().focus.nodeId).toBe('child')
+    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
+    if (view === 'agenda') {
+      expect(deps.store.getAgendaRows().find((row) => row.key === deps.snapshot().agenda?.selectedKey)).toMatchObject({
+        kind: 'node',
+        nodeId: 'child',
+      })
+    }
+  })
   // @requirement PRODUCT.md §4.3
   it('restores a whole compound emoji as the remembered Visual character', async () => {
     const deps = await setup([{ ...node('c'), text: 'A👩‍💻Z' }])
