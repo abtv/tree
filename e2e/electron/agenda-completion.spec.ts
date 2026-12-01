@@ -15,53 +15,10 @@ import {
   clickApplicationMenuItem,
 } from './fixtures'
 
-describeForEachEditingMode('Date completion', ({ mode, screenshotName }) => {
-  // @requirement PRODUCT.md §20.9.1
-  // @requirement PRODUCT.md §20.9.2
-  test(
-    'shows agreed relative units while preserving literal input until acceptance',
-    { tag: '@linux' },
-    async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'n', text: '', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      await window.clock.setFixedTime(new Date(2026, 9, 25, 12))
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-
-      await setCursor(input, 0)
-      await window.keyboard.type('in 2 week')
-      const popup = window.getByRole('listbox', { name: 'Date suggestions' })
-
-      await expect(popup.getByRole('option')).toHaveCount(1)
-      await expect(popup.getByRole('option')).toContainText('2026-11-08')
-      await expect(popup.getByRole('option')).toContainText('Sun · in 2 weeks')
-
-      const text = (): Promise<string> =>
-        input.evaluate((element) =>
-          element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
-        )
-
-      await expect.poll(text).toBe('in 2 week')
-
-      await window.screenshot({ path: testInfo.outputPath(screenshotName('relative-unit-agreement.png')) })
-      await window.keyboard.type('s')
-
-      await expect(popup.getByRole('option', { selected: true })).toContainText('in 2 weeks')
-
-      await window.keyboard.press('Enter')
-
-      await expect.poll(text).toBe('2026-11-08')
-      await expect(popup).toHaveCount(0)
-    },
-  )
-
+// natural-date.test.ts owns the expression tables. App.completion.test.tsx owns relative-unit descriptions, coincident
+// Monday and month choices, hyperlink exclusion and the refinement, replacement and Undo matrices through the real App
+// and store. These cases keep real keyboard, pointer, clipboard, menu and window behavior.
+describeForEachEditingMode('Date completion', ({ mode }) => {
   // @requirement PRODUCT.md §20.9
   test(
     'keeps plain-editor arrows in the popup until dismissal, then resumes node navigation',
@@ -132,320 +89,117 @@ describeForEachEditingMode('Date completion', ({ mode, screenshotName }) => {
     },
   )
 
-  // @requirement PRODUCT.md §20.9.1
-  // @requirement PRODUCT.md §20.9.3
-  test(
-    'keeps coincident Monday and month choices distinct through refinement',
-    { tag: '@linux' },
-    async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'n', text: 'Plan ', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      await window.clock.setFixedTime(new Date(2026, 4, 25, 12))
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-
-      await setCursor(input, 5)
-      await window.keyboard.type('next mon')
-      const popup = window.getByRole('listbox', { name: 'Date suggestions' })
-      const rows = popup.getByRole('option')
-
-      await expect(rows).toHaveCount(4)
-      await expect(rows.nth(0)).toContainText('2026-06-01')
-      await expect(rows.nth(0)).toContainText('next monday')
-      await expect(rows.nth(1)).toContainText('2026-06-01')
-      await expect(rows.nth(1)).toContainText('next month')
-      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
-
-      await window.screenshot({ path: testInfo.outputPath(screenshotName('coincident-month-monday.png')) })
-      await window.keyboard.press('ArrowDown')
-      const selected = popup.getByRole('option', { selected: true })
-
-      await expect(selected).toContainText('next month')
-
-      await window.keyboard.type('t')
-
-      await expect(rows).toHaveCount(3)
-      await expect(selected).toContainText('next month')
-
-      await window.keyboard.press('Backspace')
-
-      await expect(rows).toHaveCount(4)
-      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true')
-
-      await window.keyboard.type('d')
-
-      await expect(rows).toHaveCount(1)
-      await expect(selected).toContainText('next monday')
-
-      await window.keyboard.press('Enter')
-
-      await expect
-        .poll(() =>
-          input.evaluate((element) =>
-            element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
-          ),
-        )
-        .toBe('Plan 2026-06-01')
-      await expect(input).toBeFocused()
-    },
-  )
-
-  for (const view of ['Tree', 'Agenda'] as const) {
-    // App.completion.test.tsx owns grammar/refinement, replacement and Undo matrices.
-    // Keep real typing, browser Tab suppression and preferred-row visibility in both views/modes.
+  // Tree keeps both modes: a press on another editor and Vim's pre-resolved Cmd+Z, Cmd+A and Cmd+V differ by mode.
+  // Agenda editors share the Tree bindings (App.tsx nodeInputBindings), so Agenda runs once, in Standard, which keeps
+  // the Standard Cmd+V and Cmd+Z in an Agenda editor; agenda-editing.spec.ts keeps Vim Cmd+V and Cmd+Z there.
+  for (const view of mode === 'standard' ? (['Tree', 'Agenda'] as const) : (['Tree'] as const)) {
     // @requirement PRODUCT.md §20.9
-    test(`accepts a visible preferred date with native Tab in ${view}`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      await setAgendaToday(window)
-      if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
-      }
-      const input = window.getByRole('textbox', {
-        name: view === 'Agenda' ? 'Agenda node n' : 'Node 1',
-        exact: true,
-      })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-
-      await setCursor(input, 16)
-      await window.keyboard.type('in September')
-      const popup = window.getByRole('listbox', { name: 'Date suggestions' })
-      const selected = popup.getByRole('option', { selected: true })
-
-      await expect(selected).toContainText('2027-09-01')
-      await expect
-        .poll(() =>
-          selected.evaluate((element) => {
-            const row = element.getBoundingClientRect()
-            const container = element.closest('.date-popup')!.getBoundingClientRect()
-            return row.top >= container.top && row.bottom <= container.bottom
-          }),
-        )
-        .toBe(true)
-
-      await window.keyboard.press('Tab')
-
-      await expect.poll(() => input.textContent()).toBe('2026-10-08 Plan 2027-09-01')
-      await expect(input).toBeFocused()
-      await expect(popup).toHaveCount(0)
-      await expect(window.locator('.node-input')).toHaveCount(1)
-      await expect
-        .poll(() =>
-          input.evaluate((element) => {
-            const selection = globalThis.getSelection()!
-            const range = selection.getRangeAt(0).cloneRange()
-            range.selectNodeContents(element)
-            range.setEnd(selection.anchorNode!, selection.anchorOffset)
-            return [range.toString().length, selection.isCollapsed]
-          }),
-        )
-        .toEqual([26, true])
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-    })
-
-    // Expression tables live in natural-date.test.ts; retain the real edit/accept/Undo path here.
-    // @requirement PRODUCT.md §20.9
-    test(`preserves suffixes and ignores uncertain text and paste in ${view}`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
-            { id: 'other', text: '2026-10-08 Other', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window, app } = await launchTree(userDataDir)
-
-      await setAgendaToday(window)
-      if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
-      }
-      const input =
-        view === 'Agenda'
-          ? window.getByRole('textbox', { name: 'Agenda node n', exact: true })
-          : window.getByRole('textbox', { name: 'Node 1', exact: true })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-
-      await setCursor(input, 30)
-      const popup = window.getByRole('listbox', { name: 'Date suggestions' })
-
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Backspace')
-      await window.keyboard.type('s')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('Enter')
-      const text = async (): Promise<string> =>
-        input.evaluate((element) =>
-          element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
-        )
-
-      await expect.poll(text).toBe('2026-10-08 2027-01-16 morning')
-
-      await window.evaluate(() =>
-        document.addEventListener('keydown', (event) => {
-          if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
-        }),
-      )
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(text).toBe('2026-10-08 in one hundred days morning')
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 to')
-
-      await expect(popup).toHaveCount(0)
-
-      await writeClipboardText(app, 'next Friday')
-      await setCursor(input, (await text()).length)
-      await window.keyboard.press('Meta+v')
-
-      await expect.poll(text).toContain('next Friday')
-      await expect(popup).toHaveCount(0)
-
-      await writeClipboardText(app, ' tomorrow')
-      await firePaste(input)
-
-      await expect.poll(text).toContain(' tomorrow')
-
-      unlockSystemClipboard()
-
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Friday')
-
-      await expect(popup).toBeVisible()
-
-      const other =
-        view === 'Agenda'
-          ? window.locator('.agenda-row[data-node-id="other"]')
-          : window.getByRole('textbox', { name: 'Node 2', exact: true })
-
-      await other.click()
-
-      await expect(popup).toHaveCount(0)
-    })
-
-    if (view === 'Agenda') {
-      // @requirement PRODUCT.md §20.9
-      test('does not offer completion inside hyperlink text', { tag: '@linux' }, async ({ userDataDir }) => {
-        const url = 'https://example.com/tomorrow'
+    test(
+      `preserves suffixes and ignores uncertain text and paste in ${view}`,
+      { tag: '@boundary' },
+      async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
             roots: [
-              { id: 'n', text: `2026-10-08 ${url}`, links: [{ start: 11, end: 11 + url.length, url }], children: [] },
+              { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
+              { id: 'other', text: '2026-10-08 Other', children: [] },
             ],
           },
           location: { currentParentId: null, selectedNodeId: 'n' },
         })
-        const { window } = await launchTree(userDataDir)
-
-        await setAgendaToday(window)
-        await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
-        const input = window.getByRole('textbox', { name: 'Agenda node n', exact: true })
-        if (mode === 'vim') {
-          await window.keyboard.press('Escape')
-          await window.keyboard.press('i')
-        }
-
-        await setCursor(input, 11 + url.length)
-        await window.keyboard.press('Backspace')
-        await window.keyboard.type('w')
-
-        await expect(input.locator('a')).toHaveCount(1)
-        await expect(window.getByRole('listbox', { name: 'Date suggestions' })).toHaveCount(0)
-      })
-    }
-
-    if (view === 'Tree') {
-      // @requirement PRODUCT.md §20.9
-      test('keeps the popup inside the window at the bottom and right edges', async ({ userDataDir }, testInfo) => {
-        const roots = Array.from({ length: 30 }, (_, index) => ({
-          id: `r${index}`,
-          text: index === 29 ? `${'a'.repeat(45)} ` : `Row ${index}`,
-          children: [],
-        }))
-        seedDocument(userDataDir, {
-          document: { roots },
-          location: { currentParentId: null, selectedNodeId: 'r29' },
-        })
         const { window, app } = await launchTree(userDataDir)
 
         await setAgendaToday(window)
-        await setMainWindowContentSize(app, { width: 360, height: 240 })
-        const input = window.getByRole('textbox', { name: 'Node 30', exact: true })
+        if (view === 'Agenda') {
+          await window.keyboard.press('Meta+p')
+          await window.locator('.agenda-row[data-node-id="n"]').click()
+        }
+        const input =
+          view === 'Agenda'
+            ? window.getByRole('textbox', { name: 'Agenda node n', exact: true })
+            : window.getByRole('textbox', { name: 'Node 1', exact: true })
         if (mode === 'vim') {
           await window.keyboard.press('Escape')
           await window.keyboard.press('i')
         }
 
-        await setCursor(input, 46)
-        await window.keyboard.type('next week')
-        const popup = window.locator('.date-popup')
+        await setCursor(input, 30)
+        const popup = window.getByRole('listbox', { name: 'Date suggestions' })
+
+        await expect(popup).toHaveCount(0)
+
+        await window.keyboard.press('Backspace')
+        await window.keyboard.type('s')
 
         await expect(popup).toBeVisible()
 
-        const geometry = await window.evaluate(() => {
-          const box = document.querySelector('.date-popup')!.getBoundingClientRect()
-          const row = Array.from(document.querySelectorAll('.node-row')).at(-1)!.getBoundingClientRect()
-          return {
-            box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
-            rowTop: row.top,
-            width: document.documentElement.clientWidth,
-            height: document.documentElement.clientHeight,
-          }
-        })
+        await window.keyboard.press('Enter')
+        const text = async (): Promise<string> =>
+          input.evaluate((element) =>
+            element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
+          )
 
-        expect(geometry.box.left).toBeGreaterThanOrEqual(0)
-        expect(geometry.box.right).toBeLessThanOrEqual(geometry.width)
-        expect(geometry.box.top).toBeGreaterThanOrEqual(0)
-        expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.height)
-        expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.rowTop)
+        await expect.poll(text).toBe('2026-10-08 2027-01-16 morning')
 
-        const rows = await popup.getByRole('option').evaluateAll((options) =>
-          options.map((option) => {
-            const spans = Array.from(option.querySelectorAll('span'))
-            return spans.map((span) => {
-              const range = document.createRange()
-              range.selectNodeContents(span)
-              return range.getClientRects().length
-            })
+        await window.evaluate(() =>
+          document.addEventListener('keydown', (event) => {
+            if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
           }),
         )
+        await window.keyboard.press('Meta+z')
 
-        expect(rows).toEqual(Array.from({ length: 7 }, () => [1, 1]))
+        await expect.poll(text).toBe('2026-10-08 in one hundred days morning')
+        await expect(popup).toHaveCount(0)
 
-        await window.screenshot({ path: testInfo.outputPath(screenshotName('date-popup-content-width.png')) })
-      })
-    }
+        await window.keyboard.press('Meta+a')
+        await window.keyboard.type('2026-10-08 to')
 
-    // @requirement PRODUCT.md §20.9
-    test(`accepts, cycles, cancels and undoes completion in ${view}`, async ({ userDataDir }, testInfo) => {
+        await expect(popup).toHaveCount(0)
+
+        await writeClipboardText(app, 'next Friday')
+        await setCursor(input, (await text()).length)
+        await window.keyboard.press('Meta+v')
+
+        await expect.poll(text).toContain('next Friday')
+        await expect(popup).toHaveCount(0)
+
+        await writeClipboardText(app, ' tomorrow')
+        await firePaste(input)
+
+        await expect.poll(text).toContain(' tomorrow')
+
+        unlockSystemClipboard()
+
+        await expect(popup).toHaveCount(0)
+
+        await window.keyboard.press('Meta+a')
+        await window.keyboard.type('2026-10-08 Friday')
+
+        await expect(popup).toBeVisible()
+
+        const other =
+          view === 'Agenda'
+            ? window.locator('.agenda-row[data-node-id="other"]')
+            : window.getByRole('textbox', { name: 'Node 2', exact: true })
+
+        await other.click()
+
+        await expect(popup).toHaveCount(0)
+      },
+    )
+  }
+
+  // Tree and Agenda editors share the completion bindings (App.tsx nodeInputBindings), so each view runs in one mode
+  // and each mode in one view: Tree in Standard with the shared popup baselines, Agenda in Vim. emoji-completion.spec.ts
+  // runs the complementary pairs, and "preserves suffixes and ignores uncertain text and paste" runs both Tree modes.
+  const acceptanceView = mode === 'standard' ? 'Tree' : 'Agenda'
+
+  // @requirement PRODUCT.md §20.9
+  test(
+    `accepts, cycles, cancels and undoes completion in ${acceptanceView}`,
+    { tag: ['@boundary', '@render'] },
+    async ({ userDataDir }) => {
+      const view = acceptanceView
       seedDocument(userDataDir, {
         document: {
           roots: [
@@ -481,10 +235,46 @@ describeForEachEditingMode('Date completion', ({ mode, screenshotName }) => {
           )
           .toBe(text)
       }
-
-      await setCursor(input, 16)
-      await window.keyboard.type('tomor')
       const popup = window.getByRole('listbox', { name: 'Date suggestions' })
+      const selected = popup.getByRole('option', { selected: true })
+
+      // Native Tab accepts the preferred date, which the popup shows in view, without moving focus or a node.
+      await setCursor(input, 16)
+      await window.keyboard.type('in September')
+
+      await expect(selected).toContainText('2027-09-01')
+      await expect
+        .poll(() =>
+          selected.evaluate((element) => {
+            const row = element.getBoundingClientRect()
+            const container = element.closest('.date-popup')!.getBoundingClientRect()
+            return row.top >= container.top && row.bottom <= container.bottom
+          }),
+        )
+        .toBe(true)
+
+      await window.keyboard.press('Tab')
+
+      await assertText('2026-10-08 Plan 2027-09-01')
+      await expect(input).toBeFocused()
+      await expect(popup).toHaveCount(0)
+      // Each seeded node keeps its one editor: Tab created no node.
+      await expect(window.locator('.node-input')).toHaveCount(2)
+      await expect
+        .poll(() =>
+          input.evaluate((element) => {
+            const selection = globalThis.getSelection()!
+            const range = selection.getRangeAt(0).cloneRange()
+            range.selectNodeContents(element)
+            range.setEnd(selection.anchorNode!, selection.anchorOffset)
+            return [range.toString().length, selection.isCollapsed]
+          }),
+        )
+        .toEqual([26, true])
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type('2026-10-08 Plan tomor')
 
       await expect(popup).toBeVisible()
       await expect(popup.getByRole('option')).toHaveCount(1)
@@ -626,7 +416,6 @@ describeForEachEditingMode('Date completion', ({ mode, screenshotName }) => {
         await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
         await expect(input).toBeFocused()
 
-        await window.screenshot({ path: testInfo.outputPath(`date-${view}-dismissed-insert.png`) })
         await window.keyboard.press('Escape')
 
         await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
@@ -654,6 +443,65 @@ describeForEachEditingMode('Date completion', ({ mode, screenshotName }) => {
       await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
 
       await expect(popup).toHaveCount(0)
+    },
+  )
+})
+
+// The popup's placement is shared by both editing modes; the Vim key handler only prepares Insert typing here.
+test.describe('Date completion popup edges', { tag: '@render' }, () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.9
+  test('keeps the popup inside the window at the bottom and right edges', async ({ userDataDir }) => {
+    const roots = Array.from({ length: 30 }, (_, index) => ({
+      id: `r${index}`,
+      text: index === 29 ? `${'a'.repeat(45)} ` : `Row ${index}`,
+      children: [],
+    }))
+    seedDocument(userDataDir, {
+      document: { roots },
+      location: { currentParentId: null, selectedNodeId: 'r29' },
     })
-  }
+    const { window, app } = await launchTree(userDataDir)
+
+    await setAgendaToday(window)
+    await setMainWindowContentSize(app, { width: 360, height: 240 })
+    const input = window.getByRole('textbox', { name: 'Node 30', exact: true })
+
+    await setCursor(input, 46)
+    await window.keyboard.type('next week')
+    const popup = window.locator('.date-popup')
+
+    await expect(popup).toBeVisible()
+
+    const geometry = await window.evaluate(() => {
+      const box = document.querySelector('.date-popup')!.getBoundingClientRect()
+      const row = Array.from(document.querySelectorAll('.node-row')).at(-1)!.getBoundingClientRect()
+      return {
+        box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
+        rowTop: row.top,
+        width: document.documentElement.clientWidth,
+        height: document.documentElement.clientHeight,
+      }
+    })
+
+    expect(geometry.box.left).toBeGreaterThanOrEqual(0)
+    expect(geometry.box.right).toBeLessThanOrEqual(geometry.width)
+    expect(geometry.box.top).toBeGreaterThanOrEqual(0)
+    expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.height)
+    expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.rowTop)
+
+    const rows = await popup.getByRole('option').evaluateAll((options) =>
+      options.map((option) => {
+        const spans = Array.from(option.querySelectorAll('span'))
+        return spans.map((span) => {
+          const range = document.createRange()
+          range.selectNodeContents(span)
+          return range.getClientRects().length
+        })
+      }),
+    )
+
+    expect(rows).toEqual(Array.from({ length: 7 }, () => [1, 1]))
+  })
 })

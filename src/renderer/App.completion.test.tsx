@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { LinkRange } from '../domain/document'
+import { setSelectionRange } from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 type View = 'Tree' | 'Agenda'
 
-async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Plan ', suffix = '') {
+async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Plan ', suffix = '', links?: LinkRange[]) {
   const f = await createAppHarness({
     vimEnabled,
     document: {
       roots: [
-        { id: 'n', text: prefix + suffix, children: [] },
+        { id: 'n', text: prefix + suffix, ...(links === undefined ? {} : { links }), children: [] },
         { id: 'other', text: '2026-10-09 Other', children: [] },
       ],
     },
@@ -95,7 +97,107 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
     if (vimEnabled) expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
   })
 
+  // @requirement PRODUCT.md §20.9.1
+  // @requirement PRODUCT.md §20.9.2
+  it('describes the agreed relative unit while the typed text stays literal until acceptance', async () => {
+    const f = await fixture('Tree', vimEnabled, '')
+    expect(f.editor()).toBeInstanceOf(HTMLTextAreaElement)
+
+    await f.edit('in 2 week')
+
+    expect(f.dates()).toEqual(['2026-10-22'])
+    expect(f.options()[0]).toHaveTextContent('Thu · in 2 weeks')
+    f.assertText('in 2 week')
+
+    await f.edit('in 2 weeks')
+
+    expect(f.selected()).toHaveTextContent('Thu · in 2 weeks')
+    f.assertText('in 2 weeks')
+
+    await f.acceptAndUndo('in 2 weeks', '2026-10-22')
+  })
+
+  // @requirement PRODUCT.md §20.9.1
+  // @requirement PRODUCT.md §20.9.3
+  it('keeps coincident Monday and month choices distinct through refinement', async () => {
+    // Monday 2026-06-01 is both next Monday and the first anchor of next month.
+    vi.setSystemTime(new Date(2026, 4, 25, 12))
+    const f = await fixture('Tree', vimEnabled, 'Plan ')
+    const option = (index: number) => f.options()[index]!
+
+    await f.edit('next mon')
+
+    expect(f.options()).toHaveLength(4)
+    expect(option(0)).toHaveTextContent('2026-06-01')
+    expect(option(0)).toHaveTextContent('next monday')
+    expect(option(1)).toHaveTextContent('2026-06-01')
+    expect(option(1)).toHaveTextContent('next month')
+    expect(option(0)).toHaveAttribute('aria-selected', 'true')
+
+    await f.press('ArrowDown')
+
+    expect(f.selected()).toHaveTextContent('next month')
+
+    await f.edit('next mont')
+
+    expect(f.options()).toHaveLength(3)
+    expect(f.selected()).toHaveTextContent('next month')
+
+    await f.edit('next mon')
+
+    expect(f.options()).toHaveLength(4)
+    expect(option(1)).toHaveAttribute('aria-selected', 'true')
+
+    await f.edit('next mond')
+
+    expect(f.options()).toHaveLength(1)
+    expect(f.selected()).toHaveTextContent('next monday')
+
+    await f.acceptAndUndo('next mond', '2026-06-01')
+  })
+
   describe.each(['Tree', 'Agenda'] as const)('%s rich editor', (view) => {
+    // @requirement PRODUCT.md §20.9
+    it('does not offer completion inside hyperlink text but does after it', async () => {
+      const url = 'https://example.com/tomorrow'
+      const prefix = '2026-10-08 '
+      const f = await fixture(view, vimEnabled, prefix + url, '', [
+        { start: prefix.length, end: prefix.length + url.length, url },
+      ])
+      const anchors = () => f.editor().querySelectorAll('a')
+      // Model the browser's DOM mutation and input event for a key typed inside the link, as Chrome keeps the
+      // character in the anchor; App harness `input` would replace the anchor with plain text.
+      const typeInLink = async (text: string, inputType: string) => {
+        act(() => {
+          const anchor = anchors()[0]!
+          anchor.textContent = text
+          setSelectionRange(f.editor(), prefix.length + text.length, prefix.length + text.length)
+          fireEvent.input(f.editor(), { inputType })
+        })
+        await settleApp()
+      }
+      expect(anchors()).toHaveLength(1)
+
+      await typeInLink(url.slice(0, -1), 'deleteContentBackward')
+      await typeInLink(url, 'insertText')
+
+      expect(f.popup()).toBeNull()
+      expect(anchors()).toHaveLength(1)
+      expect(f.node('n').text).toBe(prefix + url)
+      expect(f.editor()).toHaveFocus()
+
+      // The same expression after the link opens suggestions, so the exclusion above is not vacuous.
+      act(() => {
+        f.editor().append(' tomor')
+        setSelectionRange(f.editor(), prefix.length + url.length + 6, prefix.length + url.length + 6)
+        fireEvent.input(f.editor(), { inputType: 'insertText' })
+      })
+      await settleApp()
+
+      expect(f.dates()).toEqual(['2026-10-09'])
+      expect(anchors()).toHaveLength(1)
+    })
+
     // @requirement PRODUCT.md §20.9.1
     it('retains a chosen weekday through refinement and one Undo', async () => {
       const f = await fixture(view, vimEnabled)

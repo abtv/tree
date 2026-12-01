@@ -2,7 +2,7 @@
 import { expect, launchTree, seedDocument, test } from './fixtures'
 
 // @requirement PRODUCT.md §2.5
-test('keeps completion after toggling a node and searching for its text', async ({ userDataDir }, testInfo) => {
+test('keeps completion after toggling a node and searching for its text', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -41,16 +41,10 @@ test('keeps completion after toggling a node and searching for its text', async 
   // Striking the only child leaves its parent, and the parent's path label, normal.
   await expect(window.locator('[data-result-id="done"] .recent-node-path')).toContainText('#standup')
   await expect(window.locator('[data-result-id="done"] .recent-node-path .node-text-struck')).toHaveCount(0)
-  for (const appearance of ['light', 'dark'] as const) {
-    await window.emulateMedia({ colorScheme: appearance })
-    await window.screenshot({ path: testInfo.outputPath(`struck-search-${appearance}.png`) })
-  }
 })
 
 // @requirement PRODUCT.md §2.5
-test('shows completion in breadcrumbs, starred Search entries and searched parent paths', async ({
-  userDataDir,
-}, testInfo) => {
+test('shows completion in breadcrumbs, starred Search entries and searched parent paths', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -81,21 +75,18 @@ test('shows completion in breadcrumbs, starred Search entries and searched paren
     await expect(window.locator('.location-current')).toHaveCSS('text-decoration-line', 'line-through')
     await expect(window.locator('.location-current')).toHaveCSS('color', muted)
     await expect(window.locator('.location-link')).toHaveCSS('text-decoration-line', 'none')
-    await window.screenshot({ path: testInfo.outputPath(`breadcrumbs-${appearance}.png`) })
 
     await window.keyboard.press('Meta+;')
     const title = window.locator('[data-result-id="leaf"] .recent-node-text')
     await expect(title).toHaveCSS('text-decoration-line', 'line-through')
     await expect(title).toHaveCSS('color', muted)
     await expect(window.locator('[data-result-id="other"] .recent-node-text')).toHaveCSS('text-decoration-line', 'none')
-    await window.screenshot({ path: testInfo.outputPath(`initial-${appearance}.png`) })
 
     await window.getByRole('searchbox').fill('task')
     await expect(title).toHaveCSS('text-decoration-line', 'line-through')
     const path = window.locator('[data-result-id="leaf"] .recent-node-path')
     await expect(path.locator('.node-text-struck')).toHaveText('Done branch')
     await expect(path).toHaveCSS('text-decoration-line', 'none')
-    await window.screenshot({ path: testInfo.outputPath(`search-${appearance}.png`) })
     await window.keyboard.press('Escape')
   }
 })

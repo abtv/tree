@@ -6,7 +6,6 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
-  screenshotContentSize,
   setMainWindowContentSize,
   test,
   closeApp,
@@ -29,11 +28,331 @@ async function expectCatalogSize(popup: Locator, size: number): Promise<void> {
   }
 }
 
-describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
+// emoji-completion.test.ts owns the shortcode tables, including text that offers nothing; the controller and hook
+// tests own selection and dismissal. These cases keep real keyboard, pointer and Unicode editing in the textarea and
+// the rich editor.
+describeForEachEditingMode('Emoji completion', ({ mode }) => {
   // @requirement PRODUCT.md §20.12
-  test('shares accepted MRU between Tree and Agenda and preserves it across restart', async ({
-    userDataDir,
-  }, testInfo) => {
+  test('accepts plain-editor emoji and restores literal text', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'n', text: 'Plan :rkt suffix', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'n' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+    const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
+
+    await expect(popup).toHaveCount(0)
+
+    if (mode === 'vim') {
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('i')
+    }
+
+    await setCursor(input, 9)
+    await window.keyboard.press('Backspace')
+    await window.keyboard.type('t')
+
+    await expect(popup).toBeVisible()
+
+    const rocket = popup.getByRole('option').filter({ hasText: ':rocket:' })
+
+    await expect(rocket).toBeVisible()
+
+    await rocket.click()
+
+    await expect(input).toHaveValue('Plan 🚀 suffix')
+
+    await window.keyboard.type('!')
+
+    await expect(input).toHaveValue('Plan 🚀! suffix')
+    await expect(input).toBeFocused()
+
+    await window.keyboard.press('Meta+z')
+    await window.keyboard.press('Meta+z')
+
+    await expect(input).toHaveValue('Plan :rkt suffix')
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.press('Meta+a')
+    await window.keyboard.type(':1')
+
+    await expect(popup.getByRole('option').first()).toContainText(':100:')
+
+    await window.keyboard.type('00')
+
+    // Fixed catalog examples keep this oracle independent of the matching algorithm.
+    await expect(popup.getByRole('option')).toHaveCount(2)
+    await expect(popup.getByRole('option').filter({ hasText: ':clock1030:' })).toBeVisible()
+    await expect(popup.getByRole('option', { selected: true })).toContainText(':100:')
+
+    await window.keyboard.press('Enter')
+
+    await expect(input).toHaveValue('💯')
+    await expect(input).toBeFocused()
+
+    await window.keyboard.press('Meta+z')
+
+    await expect(input).toHaveValue(':100')
+    await expect(popup).toHaveCount(0)
+
+    for (const [shortcode, emoji] of [
+      ['+1', '👍'],
+      ['-1', '👎'],
+    ] as const) {
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type(`:${shortcode}`)
+
+      await expect(popup.getByRole('option')).toHaveCount(1)
+
+      await window.keyboard.press('Enter')
+
+      await expect(input).toHaveValue(emoji)
+    }
+  })
+
+  // Agenda editors share these bindings (App.tsx nodeInputBindings) and block structural Tab with or without a popup;
+  // agenda-editing.spec.ts keeps native Tab suppression in an Agenda editor in both modes, and
+  // use-node-input-bindings.test.tsx owns Tab and Shift+Tab around the popup in both modes.
+  // @requirement PRODUCT.md §20.12
+  // @requirement PRODUCT.md §20.2.24
+  // @requirement PRODUCT.md §23.10
+  test('accepts with Tab and preserves structural Tab after dismissal in Tree', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'parent', text: '2026-10-08 Parent', children: [] },
+          { id: 'n', text: '2026-10-08 Plan ', children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'n' },
+    })
+    const { window } = await launchTree(userDataDir)
+
+    await setAgendaToday(window)
+    const input = window.getByRole('textbox', { name: 'Node 2', exact: true })
+    if (mode === 'vim') {
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('i')
+    }
+
+    await setCursor(input, 16)
+    const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
+    const row = window.locator('.node-row[data-node-id="n"]')
+
+    await window.keyboard.type(':roc')
+
+    await expect(popup).toBeVisible()
+
+    await window.keyboard.press('ArrowDown')
+
+    await expect(popup.getByRole('option', { selected: true })).toContainText(':rocket:')
+
+    await window.keyboard.press('Tab')
+
+    await expect(popup).toHaveCount(0)
+    await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan 🚀')
+    await expect(row).toHaveAttribute('data-depth', '0')
+    await expect(input).toBeFocused()
+
+    await window.evaluate(() =>
+      document.addEventListener('keydown', (event) => {
+        if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
+      }),
+    )
+    await window.keyboard.press('Meta+z')
+
+    await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan :roc')
+    await expect(popup).toHaveCount(0)
+
+    await setCursor(input, 20)
+    await window.keyboard.press('Backspace')
+    await window.keyboard.type('c')
+
+    await expect(popup).toBeVisible()
+
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('Tab')
+
+    await expect(row).toHaveAttribute('data-depth', '1')
+    await expect(input).toBeFocused()
+
+    await window.keyboard.press('Backspace')
+    await window.keyboard.type('c')
+
+    await expect(popup).toBeVisible()
+
+    await window.keyboard.press('Shift+Tab')
+
+    await expect(popup).toHaveCount(0)
+    await expect(row).toHaveAttribute('data-depth', '0')
+    await expect(input).toBeFocused()
+    await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan :roc')
+    if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+  })
+
+  // Tree and Agenda editors share the completion bindings (App.tsx nodeInputBindings), so each view runs in one mode
+  // and each mode in one view: Tree in Vim and Agenda in Standard, complementing the date flow of
+  // agenda-completion.spec.ts. That flow owns the Command keydown, Ctrl+N and Ctrl+P, and popup placement.
+  const acceptanceView = mode === 'vim' ? 'Tree' : 'Agenda'
+
+  // @requirement PRODUCT.md §20.12
+  test(`accepts, selects, ignores and undoes emoji in ${acceptanceView}`, async ({ userDataDir }) => {
+    const view = acceptanceView
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'n' },
+    })
+    const { window } = await launchTree(userDataDir)
+
+    await setAgendaToday(window)
+    if (view === 'Agenda') {
+      await window.keyboard.press('Meta+p')
+      await window.locator('.agenda-row[data-node-id="n"]').click()
+    }
+    const input = window.getByRole('textbox', { name: view === 'Agenda' ? 'Agenda node n' : 'Node 1', exact: true })
+    if (mode === 'vim') {
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('i')
+    }
+    const readText = async (): Promise<string> =>
+      input.evaluate((element) =>
+        element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
+      )
+    const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
+
+    await setCursor(input, 16)
+    await window.keyboard.type(':')
+
+    await expectCatalogSize(popup, Object.keys(catalog).length)
+
+    await window.keyboard.press('ArrowUp')
+
+    await expect(popup.getByRole('option').last()).toHaveAttribute('aria-selected', 'true')
+
+    await window.keyboard.press('ArrowDown')
+
+    await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+
+    await window.keyboard.type('r')
+
+    await expectCatalogSize(popup, matchingShortcodes('r').length)
+
+    await window.keyboard.type('oc')
+
+    await expectCatalogSize(popup, matchingShortcodes('roc').length)
+    await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+    await expect(popup.getByRole('option').nth(1)).toContainText('🚀')
+
+    await window.keyboard.press('ArrowDown')
+
+    await expect(popup.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+    await expect(input).toBeFocused()
+
+    await window.keyboard.press('Enter')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
+    await expect(input).toBeFocused()
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.type('!')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🚀!')
+
+    await window.keyboard.press('Meta+z')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
+
+    await window.keyboard.press('Meta+z')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan :roc')
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.press('Meta+Shift+z')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.press('Meta+a')
+    await window.keyboard.type('2026-10-08 Plan :wtech')
+    await popup.getByRole('option').filter({ hasText: ':woman_technologist:' }).click()
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 👩‍💻')
+    await expect(input).toBeFocused()
+
+    await window.keyboard.type('!')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 👩‍💻!')
+
+    await window.keyboard.press('Backspace')
+    await window.keyboard.press('Backspace')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan ')
+
+    await window.keyboard.type(':roc ')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan :roc ')
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.type(':rocke')
+
+    await expect(popup).toBeVisible()
+
+    await window.keyboard.press('Escape')
+
+    await expect(popup).toHaveCount(0)
+    await expect.poll(readText).toBe('2026-10-08 Plan :roc :rocke')
+
+    if (mode === 'vim') {
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      await expect(input).toBeFocused()
+
+      await window.keyboard.press('Escape')
+
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+
+      await window.keyboard.press('i')
+    }
+
+    await window.keyboard.press('Meta+a')
+    await window.keyboard.type('2026-10-08 Plan :rocke')
+
+    await expect(popup).toBeVisible()
+
+    await setCursor(input, 0)
+
+    await expect(popup).toHaveCount(0)
+
+    await window.keyboard.press('Meta+a')
+    await window.keyboard.type('2026-10-08 Plan :rocke')
+
+    await expect(popup).toBeVisible()
+
+    await window.keyboard.press('Enter')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
+    await expect(popup).toHaveCount(0)
+    await expect(window.getByRole('listbox', { name: 'Date suggestions' })).toHaveCount(0)
+
+    await window.keyboard.press('Meta+a')
+    await window.keyboard.type('2026-10-08 Plan :cat')
+
+    await expect(popup.getByRole('option', { selected: true })).toContainText(':cat:')
+    await expect(popup.getByRole('option').nth(1)).toContainText(':cat2:')
+
+    await window.keyboard.press('Enter')
+
+    await expect.poll(readText).toBe('2026-10-08 Plan 🐱')
+  })
+})
+
+// Accepted emoji history is mode-independent application state; the Agenda editor reaches it through the Tree
+// bindings, and the restart checks the persisted order.
+test.describe('Emoji completion history', { tag: '@boundary' }, () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.12
+  test('shares accepted MRU between Tree and Agenda and preserves it across restart', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'n' },
@@ -51,7 +370,6 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
 
     await expect(popup.getByRole('option').nth(0)).toContainText(':cat:')
     await expect(popup.getByRole('option').nth(1)).toContainText(':rocket:')
-    await first.window.screenshot({ path: testInfo.outputPath(screenshotName('emoji-mru.png')) })
 
     await first.window.keyboard.type('r')
 
@@ -60,7 +378,6 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
     await first.window.keyboard.press('Meta+p')
     await first.window.locator('.agenda-row[data-node-id="n"]').click()
     const agendaInput = first.window.getByRole('textbox', { name: 'Agenda node n', exact: true })
-    if (mode === 'vim') await first.window.keyboard.press('i')
     const length = await agendaInput.evaluate((element) => element.textContent!.length)
     await setCursor(agendaInput, length)
     await first.window.keyboard.type(' :')
@@ -81,6 +398,12 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
     await expect(options.nth(1)).toContainText(':cat:')
     await expect(options.nth(2)).toContainText(`:${Object.keys(catalog).toSorted()[0]}:`)
   })
+})
+
+// Popup scrolling and placement depend on the Electron window size, not on the editing mode; the Vim key handler only
+// prepared Insert typing in these cases.
+test.describe('Emoji completion in a small window', { tag: '@render' }, () => {
+  test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.12
   test('keeps all keyboard-selected suggestions visible in a small window', async ({ userDataDir }) => {
@@ -92,10 +415,6 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
 
     await setMainWindowContentSize(app, { width: 360, height: 240 })
     const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
 
     await setCursor(input, 5)
     await window.keyboard.type(':ma')
@@ -158,7 +477,7 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
   })
 
   // @requirement PRODUCT.md §20.12
-  test('keeps an open short suggestion list reachable when the window shrinks', async ({ userDataDir }, testInfo) => {
+  test('keeps an open short suggestion list reachable when the window shrinks', async ({ userDataDir }) => {
     const rowsBefore = 12
     seedDocument(userDataDir, {
       document: {
@@ -176,10 +495,6 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
     const { window, app } = await launchTree(userDataDir)
     await setMainWindowContentSize(app, { width: 800, height: 720 })
     const input = window.getByRole('textbox', { name: `Node ${rowsBefore + 1}`, exact: true })
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
     await setCursor(input, 5)
 
     await window.keyboard.type(':rkt')
@@ -215,358 +530,5 @@ describeForEachEditingMode('Emoji completion', ({ mode, screenshotName }) => {
         }),
       )
       .toBe(true)
-    await window.screenshot({ path: testInfo.outputPath(screenshotName('emoji-resized.png')) })
   })
-
-  // @requirement PRODUCT.md §20.12
-  test('accepts plain-editor emoji and restores literal text', async ({ userDataDir }, testInfo) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'n', text: 'Plan :rkt suffix', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'n' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-    const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
-
-    await expect(popup).toHaveCount(0)
-
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
-
-    await setCursor(input, 9)
-    await window.keyboard.press('Backspace')
-    await window.keyboard.type('t')
-
-    await expect(popup).toBeVisible()
-
-    const rocket = popup.getByRole('option').filter({ hasText: ':rocket:' })
-
-    await expect(rocket).toBeVisible()
-
-    await window.screenshot({ path: testInfo.outputPath(screenshotName('emoji-fuzzy-rkt.png')) })
-    await rocket.click()
-
-    await expect(input).toHaveValue('Plan 🚀 suffix')
-
-    await window.keyboard.type('!')
-
-    await expect(input).toHaveValue('Plan 🚀! suffix')
-    await expect(input).toBeFocused()
-
-    await window.keyboard.press('Meta+z')
-    await window.keyboard.press('Meta+z')
-
-    await expect(input).toHaveValue('Plan :rkt suffix')
-    await expect(popup).toHaveCount(0)
-
-    await window.keyboard.press('Meta+a')
-    await window.keyboard.type(':1')
-
-    await expect(popup.getByRole('option').first()).toContainText(':100:')
-
-    await window.screenshot({ path: testInfo.outputPath(screenshotName('emoji-numeric-prefix.png')) })
-    await window.keyboard.type('00')
-
-    // Fixed catalog examples keep this oracle independent of the matching algorithm.
-    await expect(popup.getByRole('option')).toHaveCount(2)
-    await expect(popup.getByRole('option').filter({ hasText: ':clock1030:' })).toBeVisible()
-    await expect(popup.getByRole('option', { selected: true })).toContainText(':100:')
-
-    await window.keyboard.press('Enter')
-
-    await expect(input).toHaveValue('💯')
-    await expect(input).toBeFocused()
-
-    await window.keyboard.press('Meta+z')
-
-    await expect(input).toHaveValue(':100')
-    await expect(popup).toHaveCount(0)
-
-    for (const [shortcode, emoji] of [
-      ['+1', '👍'],
-      ['-1', '👎'],
-    ] as const) {
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type(`:${shortcode}`)
-
-      await expect(popup.getByRole('option')).toHaveCount(1)
-
-      await window.keyboard.press('Enter')
-
-      await expect(input).toHaveValue(emoji)
-    }
-  })
-
-  for (const view of ['Tree', 'Agenda'] as const) {
-    // @requirement PRODUCT.md §20.12
-    // @requirement PRODUCT.md §20.2.24
-    // @requirement PRODUCT.md §23.10
-    test(`accepts with Tab and preserves structural Tab after dismissal in ${view}`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'parent', text: '2026-10-08 Parent', children: [] },
-            { id: 'n', text: '2026-10-08 Plan ', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      await setAgendaToday(window)
-      if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
-      }
-      const input = window.getByRole('textbox', { name: view === 'Agenda' ? 'Agenda node n' : 'Node 2', exact: true })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-
-      await setCursor(input, 16)
-      const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
-      const row = window.locator(`${view === 'Agenda' ? '.agenda-row' : '.node-row'}[data-node-id="n"]`)
-
-      await window.keyboard.type(':roc')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('ArrowDown')
-
-      await expect(popup.getByRole('option', { selected: true })).toContainText(':rocket:')
-
-      await window.keyboard.press('Tab')
-
-      await expect(popup).toHaveCount(0)
-      await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan 🚀')
-      if (view === 'Tree') await expect(row).toHaveAttribute('data-depth', '0')
-      await expect(input).toBeFocused()
-
-      await window.evaluate(() =>
-        document.addEventListener('keydown', (event) => {
-          if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
-        }),
-      )
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan :roc')
-      await expect(popup).toHaveCount(0)
-
-      await setCursor(input, 20)
-      await window.keyboard.press('Backspace')
-      await window.keyboard.type('c')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('Tab')
-
-      if (view === 'Tree') await expect(row).toHaveAttribute('data-depth', '1')
-      await expect(input).toBeFocused()
-
-      await window.keyboard.press('Backspace')
-      await window.keyboard.type('c')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('Shift+Tab')
-
-      await expect(popup).toHaveCount(0)
-      if (view === 'Tree') await expect(row).toHaveAttribute('data-depth', '0')
-      await expect(input).toBeFocused()
-      await expect.poll(() => input.evaluate((element) => element.textContent)).toBe('2026-10-08 Plan :roc')
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-    })
-
-    // @requirement PRODUCT.md §20.12
-    test(`accepts, selects, ignores and undoes emoji in ${view}`, async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window, app } = await launchTree(userDataDir)
-
-      await setAgendaToday(window)
-      await setMainWindowContentSize(app, screenshotContentSize)
-      if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
-      }
-      const input = window.getByRole('textbox', { name: view === 'Agenda' ? 'Agenda node n' : 'Node 1', exact: true })
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-      const readText = async (): Promise<string> =>
-        input.evaluate((element) =>
-          element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
-        )
-      const popup = window.getByRole('listbox', { name: 'Emoji suggestions' })
-
-      await setCursor(input, 16)
-      await window.keyboard.type(':')
-
-      await expectCatalogSize(popup, Object.keys(catalog).length)
-
-      await window.keyboard.press('ArrowUp')
-
-      await expect(popup.getByRole('option').last()).toHaveAttribute('aria-selected', 'true')
-
-      await window.keyboard.press('ArrowDown')
-
-      await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
-
-      await window.screenshot({ path: testInfo.outputPath(screenshotName(`emoji-${view}-colon.png`)) })
-      await window.keyboard.type('r')
-
-      await expectCatalogSize(popup, matchingShortcodes('r').length)
-
-      await window.keyboard.type('oc')
-
-      await expectCatalogSize(popup, matchingShortcodes('roc').length)
-      await expect(popup.getByRole('option').nth(1)).toContainText('🚀')
-
-      await window.keyboard.down('Meta')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.up('Meta')
-      await window.keyboard.press('ArrowDown')
-
-      await expect(popup.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
-
-      await window.keyboard.press('ArrowUp')
-
-      await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
-      await expect(input).toBeFocused()
-
-      await window.keyboard.press('Control+n')
-
-      await expect(popup.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
-
-      await window.keyboard.press('Control+p')
-
-      await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
-
-      await window.keyboard.press('Control+n')
-      const geometry = await input.evaluate((element) => {
-        const box = document.querySelector('.date-popup')!.getBoundingClientRect()
-        const row = element.closest('.node-row, .agenda-row')!.getBoundingClientRect()
-        return { top: box.top, bottom: row.bottom, left: box.left, right: box.right, width: innerWidth }
-      })
-
-      expect(Math.abs(geometry.top - geometry.bottom)).toBeLessThan(1)
-      expect(geometry.left).toBeGreaterThanOrEqual(0)
-      expect(geometry.right).toBeLessThanOrEqual(geometry.width)
-
-      for (const appearance of ['light', 'dark'] as const) {
-        await window.emulateMedia({ colorScheme: appearance })
-        await window.screenshot({ path: testInfo.outputPath(screenshotName(`emoji-${view}-${appearance}.png`)) })
-      }
-
-      await window.keyboard.press('Enter')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
-      await expect(input).toBeFocused()
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.type('!')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🚀!')
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan :roc')
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Plan :wtech')
-      await popup.getByRole('option').filter({ hasText: ':woman_technologist:' }).click()
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 👩‍💻')
-      await expect(input).toBeFocused()
-
-      await window.keyboard.type('!')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 👩‍💻!')
-
-      await window.keyboard.press('Backspace')
-      await window.keyboard.press('Backspace')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan ')
-
-      await window.keyboard.type(':roc ')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan :roc ')
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.type(':rocke')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('Escape')
-
-      await expect(popup).toHaveCount(0)
-      await expect.poll(readText).toBe('2026-10-08 Plan :roc :rocke')
-
-      if (mode === 'vim') {
-        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-        await expect(input).toBeFocused()
-
-        await window.screenshot({ path: testInfo.outputPath(`emoji-${view}-dismissed-insert.png`) })
-        await window.keyboard.press('Escape')
-
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-        await window.keyboard.press('i')
-      }
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Plan :rocke')
-
-      await expect(popup).toBeVisible()
-
-      await setCursor(input, 0)
-
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Plan :no_such_emoji https://roc 12:roc')
-
-      await expect(popup).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Plan :rocke')
-
-      await expect(popup).toBeVisible()
-
-      await window.keyboard.press('Enter')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🚀')
-      await expect(popup).toHaveCount(0)
-      await expect(window.getByRole('listbox', { name: 'Date suggestions' })).toHaveCount(0)
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('2026-10-08 Plan :cat')
-
-      await expect(popup.getByRole('option', { selected: true })).toContainText(':cat:')
-      await expect(popup.getByRole('option').nth(1)).toContainText(':cat2:')
-
-      await window.keyboard.press('Enter')
-
-      await expect.poll(readText).toBe('2026-10-08 Plan 🐱')
-    })
-  }
 })
