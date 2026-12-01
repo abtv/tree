@@ -7,7 +7,7 @@ The owner authorized all five reproduced defects from the December 1 audit for c
 | Task | Implementation and acceptance | Status |
 | --- | --- | --- |
 | Browser save status | Browser services and attachment-size enrichment. Reading image dimensions in saved notes permits closing without a warning or a write. Pending edits and intervening writes remain protected through Undo. | Delivered |
-| Scroll autosave | Editor save scheduler. Scrolling while a failed attachment cleanup awaits retry schedules the ordinary idle save and cleanup in order. | In progress |
+| Scroll autosave | Editor save scheduler. Scrolling while a failed attachment cleanup awaits retry schedules the ordinary idle save and cleanup in order. | Delivered |
 | Command panel | A new panel accepts input during a history write. Late history keeps the user's selection. Repeated pin commands respect the latest choice. Normal quit drains queued command history before closing. | In progress |
 | Desktop archive picker | Main-process notes archive controller. Reloading the renderer retires its pending file choice. A late selection releases the panel and update installation becomes available again. | In progress |
 | Keyword view | Editor store. Opening a keyword captures the selected Tree row position for saves, including a subsequent change of keyword or opening Agenda. | In progress |

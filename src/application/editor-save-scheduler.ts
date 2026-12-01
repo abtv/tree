@@ -23,10 +23,11 @@ export interface SaveSchedulerContext {
 
 export type SaveSchedulerResult = { status: 'success' } | { status: 'failure'; error: unknown; lock: boolean }
 type SaveRequestReason = 'automatic' | 'flush'
+type TimerPurpose = 'idle-save' | 'cleanup-retry'
 
 export class EditorSaveScheduler {
   private readonly persistence: PersistenceCoordinator
-  private saveTimer: unknown
+  private timer: { purpose: TimerPurpose; handle: unknown } | undefined
   private changesPending = false
   private insertedWordsWatermark = 0
   private savedWordsWatermark = 0
@@ -66,20 +67,16 @@ export class EditorSaveScheduler {
     this.persistence.requestAttachmentCleanup()
   }
 
-  // Mutation triage: guards that only skip `clearTimeout(undefined)` are equivalent, because clearing
-  // an unarmed timer is a no-op. A pending change with no armed timer (a locked editor) defers the
-  // cleanup retry anyway, so returning early in `scheduleCleanupRetry` is equivalent there too.
-  private cancelSaveTimer(): void {
-    if (this.saveTimer !== undefined) {
-      this.clock.clearTimeout(this.saveTimer)
-      this.saveTimer = undefined
-    }
+  private cancelTimer(): void {
+    if (this.timer === undefined) return
+    this.clock.clearTimeout(this.timer.handle)
+    this.timer = undefined
   }
 
   public markPersistedChange(): void {
     this.changesPending = true
     if (this.context.isPersistenceLocked()) return
-    this.scheduleIdleSave()
+    this.armTimer('idle-save')
   }
 
   /**
@@ -89,8 +86,8 @@ export class EditorSaveScheduler {
    */
   public markPersistedChangeWithoutDelay(): void {
     this.changesPending = true
-    if (this.context.isPersistenceLocked() || this.saveTimer !== undefined) return
-    this.scheduleIdleSave()
+    if (this.context.isPersistenceLocked() || this.timer?.purpose === 'idle-save') return
+    this.armTimer('idle-save')
   }
 
   public noteChange(insertedWords: number, saveImmediately: boolean): void {
@@ -113,29 +110,22 @@ export class EditorSaveScheduler {
 
   private requestPolicySave(reason: SaveRequestReason = 'automatic'): void {
     if (!this.changesPending || !this.canRequestSave(reason)) return
-    this.cancelSaveTimer()
+    this.cancelTimer()
     this.changesPending = false
     this.persistence.requestSave()
   }
 
-  private scheduleIdleSave(): void {
-    if (this.saveTimer !== undefined) this.clock.clearTimeout(this.saveTimer)
-    this.saveTimer = this.clock.setTimeout(() => {
-      this.saveTimer = undefined
-      this.requestPolicySave()
-    }, this.timing.idleMilliseconds)
-  }
-
-  private scheduleCleanupRetry(): void {
-    // A pending change already has its idle save armed. The coordinator keeps the failed cleanup
-    // requested, so that save retries it, and replacing the timer would postpone a save that
-    // PRODUCT.md §16.1 requires at the idle interval.
-    if (this.changesPending && this.saveTimer !== undefined) return
-    if (this.saveTimer !== undefined) this.clock.clearTimeout(this.saveTimer)
-    this.saveTimer = this.clock.setTimeout(() => {
-      this.saveTimer = undefined
-      this.persistence.requestAttachmentCleanup()
-    }, this.timing.cleanupRetryMilliseconds)
+  private armTimer(purpose: TimerPurpose): void {
+    // The coordinator includes deferred cleanup in the next save. Keep that save's deadline.
+    if (purpose === 'cleanup-retry' && this.timer?.purpose === 'idle-save') return
+    this.cancelTimer()
+    const delay = purpose === 'idle-save' ? this.timing.idleMilliseconds : this.timing.cleanupRetryMilliseconds
+    const handle = this.clock.setTimeout(() => {
+      this.timer = undefined
+      if (purpose === 'idle-save') this.requestPolicySave()
+      else this.persistence.requestAttachmentCleanup()
+    }, delay)
+    this.timer = { purpose, handle }
   }
 
   private handlePersistenceResult(error: unknown | undefined, kind?: PersistenceFailureKind): void {
@@ -150,14 +140,14 @@ export class EditorSaveScheduler {
     if (kind === 'cleanup') {
       this.consecutiveCleanupFailures += 1
       this.consecutiveSaveFailures = 0
-      if (this.consecutiveCleanupFailures < CLEANUP_MAX_CONSECUTIVE_FAILURES) this.scheduleCleanupRetry()
+      if (this.consecutiveCleanupFailures < CLEANUP_MAX_CONSECUTIVE_FAILURES) this.armTimer('cleanup-retry')
     } else {
       // Cleanup-only work can report an earlier save error again without another save attempt.
       if (kind === 'save') this.consecutiveSaveFailures += 1
       this.changesPending = true
-      if (this.consecutiveSaveFailures < SAVE_MAX_CONSECUTIVE_FAILURES) this.scheduleIdleSave()
+      if (this.consecutiveSaveFailures < SAVE_MAX_CONSECUTIVE_FAILURES) this.armTimer('idle-save')
       else {
-        this.cancelSaveTimer()
+        this.cancelTimer()
         this.persistence.discardPendingSaves()
         lock = true
       }

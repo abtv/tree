@@ -337,6 +337,30 @@ describe('EditorSaveScheduler failure lifecycle', () => {
 })
 
 describe('EditorSaveScheduler cleanup retry', () => {
+  // @requirement PRODUCT.md §16.1
+  it('arms the idle save when the first scroll follows a failed cleanup', async () => {
+    const { clock, save, cleanupAttachments, scheduler, report } = createHarness()
+    const error = new Error('unlink')
+    cleanupAttachments.mockRejectedValueOnce(error)
+    scheduler.requestAttachmentCleanup()
+    await settle()
+
+    await clock.advanceTo(100)
+    scheduler.markPersistedChangeWithoutDelay()
+    await clock.advanceTo(IDLE)
+    scheduler.markPersistedChangeWithoutDelay()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(report).toHaveBeenLastCalledWith({ status: 'failure', error, lock: false })
+
+    await clock.advanceTo(IDLE + 100)
+
+    expect(save).toHaveBeenCalledOnce()
+    expect(cleanupAttachments).toHaveBeenCalledTimes(2)
+    expect(scheduler.hasPendingChanges()).toBe(false)
+    expect(report).toHaveBeenLastCalledWith({ status: 'success' })
+  })
+
   it('bounds cleanup retries without saving or locking, retaining work for a later flush', async () => {
     const { clock, save, cleanupAttachments, scheduler, locked } = createHarness()
     cleanupAttachments.mockRejectedValue(new Error('unlink'))
