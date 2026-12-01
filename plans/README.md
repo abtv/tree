@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [State audit follow-ups](state-audit-follow-ups.md) | In progress | Correct and validate the five authorized defects. |
+| [State audit follow-ups](state-audit-follow-ups.md) | Awaiting owner acceptance | Confirm acceptance of the five fixes and whether any follow-up tasks remain. |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

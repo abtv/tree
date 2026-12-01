@@ -275,10 +275,7 @@ export class EditorStore {
           // Normal callers request saves only after initialization; retain this guard for
           // unavailable state rather than exposing the scheduler's callback publicly.
           if (state.status !== 'ready') return undefined
-          const measured = this.treeRowTop(state)
-          // Number.isFinite(undefined) is false too; the explicit check narrows the type.
-          if (measured !== undefined && Number.isFinite(measured))
-            this.selectedRowTop = Math.max(0, Math.round(measured))
+          this.captureTreeRowTop(state)
           const { expandedIds, starredExpandedIds } = savedExpansionViews(this.searchOwner.persistentExpansion(state))
           const selectedRowTop = this.selectedRowTop
           const agendaFolds = this.agendaFoldMemory.persisted
@@ -427,10 +424,12 @@ export class EditorStore {
    * node mentions opens with only its heading, which then holds the selection.
    */
   public openKeyword(key: string, cursor?: number): boolean {
-    const label = findKeyword(this.runtime.ready().document, key)
+    const previous = this.runtime.ready()
+    const label = findKeyword(previous.document, key)
     if (label === undefined) return false
     // A keyword view lists Tree nodes, so opening one from Agenda first returns to Tree.
-    const fromAgenda = this.runtime.ready().agenda !== undefined
+    this.captureTreeRowTop(previous)
+    const fromAgenda = previous.agenda !== undefined
     this.closeAgenda()
     const state = this.runtime.ready()
     const members = nodesWithKeyword(state.document, key)
@@ -580,8 +579,7 @@ export class EditorStore {
     const keywordOrigin = state.keywordView?.origin
     const origin =
       keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
-    const measured = this.treeRowTop(state)
-    if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
+    this.captureTreeRowTop(state)
     const date = new Date()
     const today =
       this.services.today?.() ??
@@ -780,6 +778,11 @@ export class EditorStore {
   /** Only a row displayed in Tree can supply a position for that Tree location. */
   private treeRowTop(state: ReadySnapshot): number | undefined {
     return state.agenda === undefined && state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
+  }
+
+  private captureTreeRowTop(state: ReadySnapshot): void {
+    const measured = this.treeRowTop(state)
+    if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
   }
 
   /**

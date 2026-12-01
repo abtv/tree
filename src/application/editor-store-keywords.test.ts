@@ -561,6 +561,28 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §16.1
+  it.each(['Tree', 'Agenda'])('keeps the last Tree row measurement when opening keywords from %s', async (from) => {
+    const { store, saves } = await setup()
+    let measured = 120
+    store.registerSelectedRowTopReader(() => measured)
+    store.noteViewportChange()
+    if (from === 'Agenda') {
+      store.openAgenda()
+      measured = 35
+    }
+
+    store.openKeyword('alex')
+    measured = 70
+    store.openKeyword('bob')
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0]?.view?.selectedRowTop).toBe(120)
+    expect(saves[0]?.location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('returns to its origin with the caret and saves the origin while it is open', async () => {
     const { store, saves } = await setup()
     store.selectNode('other', 3)
