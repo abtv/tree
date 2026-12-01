@@ -1,15 +1,6 @@
-// @editing-modes: both
+// @editing-modes: independent
 import type { Page } from '@playwright/test'
-import {
-  describeForEachEditingMode,
-  expect,
-  firePaste,
-  launchTree,
-  node,
-  seedDocument,
-  test,
-  writeClipboardImageSized,
-} from './fixtures'
+import { expect, firePaste, launchTree, node, seedDocument, test, writeClipboardImageSized } from './fixtures'
 
 function seed(): { document: unknown; location: unknown } {
   return {
@@ -83,7 +74,13 @@ function gutterAlignment(window: Page, rowIndex: number): Promise<GutterAlignmen
     })
 }
 
-describeForEachEditingMode('node gutter alignment', ({ screenshotName }) => {
+// The gutter, its markers and their geometry do not depend on the editing mode. The editing mode changes only the
+// focused editor's caret: the Vim specs keep the Normal block, the visible Insert caret keeps the `caret: 'initial'`
+// baselines of attachment-validation.spec.ts (`image-only-insert-empty`, `image-only-standard-blank-row`), and
+// active-row.spec.ts keeps the standard-editing focus and active-row baselines. These cases run once, in Vim Normal
+// mode, and keep their `-vim` baselines.
+test.describe('node gutter alignment', { tag: '@render' }, () => {
+  // Committed baselines at both pixel densities, painted by the Electron renderer at the canonical scale.
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.1.1
   test('preserves painted markers with emoji, nesting and focus at both pixel densities', async ({ userDataDir }) => {
@@ -191,7 +188,7 @@ describeForEachEditingMode('node gutter alignment', ({ screenshotName }) => {
               captureBeyondViewport: true,
             })
             expect(Buffer.from(screenshot.data, 'base64')).toMatchSnapshot(
-              screenshotName(`painted-gutter-${scale}x-${appearance}-${selected}.png`),
+              `painted-gutter-${scale}x-${appearance}-${selected}-vim.png`,
               { threshold: 0.02, maxDiffPixels: 0 },
             )
           }
@@ -203,18 +200,48 @@ describeForEachEditingMode('node gutter alignment', ({ screenshotName }) => {
     }
   })
 
+  // A committed baseline of the focus marker, with its geometry and colors checked first in the same window.
   // @requirement PRODUCT.md §2.1
-  test('centers the bullet and disclosure triangle on the first line of node text', async ({ userDataDir }) => {
+  test('draws the selected-node bullet in the text color and centers the gutter on the first line of node text', async ({
+    userDataDir,
+  }) => {
     seedDocument(userDataDir, seed())
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
+    // The selected-node bullet is drawn in the text color on top of the muted bullet.
+    const selected = await window
+      .locator('.node-row')
+      .nth(0)
+      .evaluate((row) => {
+        const marker = row.querySelector('.node-focus-marker')
+        const control = row.querySelector('.node-enter-control')
+        if (!marker || !control) throw new Error('Expected the focus marker and enter control')
+        const markerRect = marker.getBoundingClientRect()
+        const controlRect = control.getBoundingClientRect()
+        return {
+          color: getComputedStyle(marker).backgroundColor,
+          width: markerRect.width,
+          dx: markerRect.left + markerRect.width / 2 - (controlRect.left + controlRect.width / 2),
+          dy: markerRect.top + markerRect.height / 2 - (controlRect.top + controlRect.height / 2),
+          bulletColor: getComputedStyle(control, '::before').backgroundColor,
+          textColor: getComputedStyle(row.querySelector('.node-input') as Element).color,
+        }
+      })
+
+    expect(selected.color).toBe(selected.textColor)
+    expect(selected.color).not.toBe(selected.bulletColor)
+    expect(selected.width).toBe(7)
+    expect(Math.abs(selected.dx)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(selected.dy)).toBeLessThanOrEqual(0.5)
+
+    // The bullet and the disclosure triangle are centered on the first line of node text.
     const leaf = await gutterAlignment(window, 0)
 
     expect(leaf.triangleCenter).toBeNull()
     expect(Math.abs(leaf.enterControlCenter - leaf.textCenter)).toBeLessThanOrEqual(1)
     expect(leaf.focusMarkerCenter).not.toBeNull()
     expect(Math.abs((leaf.focusMarkerCenter as number) - leaf.enterControlCenter)).toBeLessThanOrEqual(1)
-    await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('node-focus-marker-alignment.png'))
+    await expect(window.locator('.node-list')).toHaveScreenshot('node-focus-marker-alignment-vim.png')
 
     await window.locator('.node-row').nth(1).click()
     const unfocused = await gutterAlignment(window, 0)
@@ -262,81 +289,55 @@ describeForEachEditingMode('node gutter alignment', ({ screenshotName }) => {
     )
     expect((await gutterAlignment(window, 1)).focusMarkerCenter).toBeNull()
   })
-
-  // @requirement PRODUCT.md §2.1
-  test('draws the selected-node bullet in the text color on top of the muted bullet', async ({ userDataDir }) => {
-    seedDocument(userDataDir, seed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    const selected = await window
-      .locator('.node-row')
-      .nth(0)
-      .evaluate((row) => {
-        const marker = row.querySelector('.node-focus-marker')
-        const control = row.querySelector('.node-enter-control')
-        if (!marker || !control) throw new Error('Expected the focus marker and enter control')
-        const markerRect = marker.getBoundingClientRect()
-        const controlRect = control.getBoundingClientRect()
-        return {
-          color: getComputedStyle(marker).backgroundColor,
-          width: markerRect.width,
-          dx: markerRect.left + markerRect.width / 2 - (controlRect.left + controlRect.width / 2),
-          dy: markerRect.top + markerRect.height / 2 - (controlRect.top + controlRect.height / 2),
-          bulletColor: getComputedStyle(control, '::before').backgroundColor,
-          textColor: getComputedStyle(row.querySelector('.node-input') as Element).color,
-        }
-      })
-
-    expect(selected.color).toBe(selected.textColor)
-    expect(selected.color).not.toBe(selected.bulletColor)
-    expect(selected.width).toBe(7)
-    expect(Math.abs(selected.dx)).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(selected.dy)).toBeLessThanOrEqual(0.5)
-  })
 })
 
 test.describe('node gutter alignment (Vim editing only)', () => {
+  // The image arrives through the system clipboard.
   // @requirement PRODUCT.md §2.1
-  test('keeps the gutter of an image-only row at the single-line text position', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'text', text: 'Text', children: [] },
-          { id: 'image', text: '', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'text' },
-    })
-    // Normal mode collapses the focused image-only editor to its single line, which is the state
-    // whose gutter must sit beside the image's top edge. In Insert mode or standard editing the
-    // focused empty editor shows a normal-height insertion line above the image (PRODUCT.md §2.1),
-    // so that relationship does not apply there.
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-    const editor = node(window, 2)
-    await editor.focus()
+  test(
+    'keeps the gutter of an image-only row at the single-line text position',
+    { tag: '@boundary' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'text', text: 'Text', children: [] },
+            { id: 'image', text: '', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'text' },
+      })
+      // Normal mode collapses the focused image-only editor to its single line, which is the state
+      // whose gutter must sit beside the image's top edge. In Insert mode or standard editing the
+      // focused empty editor shows a normal-height insertion line above the image (PRODUCT.md §2.1),
+      // so that relationship does not apply there.
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
+      const editor = node(window, 2)
+      await editor.focus()
 
-    await writeClipboardImageSized(app, 80, 80)
-    await firePaste(editor)
+      await writeClipboardImageSized(app, 80, 80)
+      await firePaste(editor)
 
-    await expect(window.locator('.node-row').nth(1)).toHaveClass(/node-row-image-only/)
+      await expect(window.locator('.node-row').nth(1)).toHaveClass(/node-row-image-only/)
 
-    await editor.focus()
-    const text = await gutterAlignment(window, 0)
-    const imageOnly = await gutterAlignment(window, 1)
+      await editor.focus()
+      const text = await gutterAlignment(window, 0)
+      const imageOnly = await gutterAlignment(window, 1)
 
-    expect(text.focusMarkerCenter).toBeNull()
-    expect(imageOnly.focusMarkerCenter).not.toBeNull()
+      expect(text.focusMarkerCenter).toBeNull()
+      expect(imageOnly.focusMarkerCenter).not.toBeNull()
 
-    // Same offset from the row top as a single-line text row, for the bullet and the focus marker.
-    const textOffset = text.enterControlCenter - text.rowTop
+      // Same offset from the row top as a single-line text row, for the bullet and the focus marker.
+      const textOffset = text.enterControlCenter - text.rowTop
 
-    expect(Math.abs(imageOnly.enterControlCenter - imageOnly.rowTop - textOffset)).toBeLessThanOrEqual(1)
-    expect(Math.abs((imageOnly.focusMarkerCenter as number) - imageOnly.enterControlCenter)).toBeLessThanOrEqual(1)
+      expect(Math.abs(imageOnly.enterControlCenter - imageOnly.rowTop - textOffset)).toBeLessThanOrEqual(1)
+      expect(Math.abs((imageOnly.focusMarkerCenter as number) - imageOnly.enterControlCenter)).toBeLessThanOrEqual(1)
 
-    // That position sits beside the image's top edge: within the image, above its middle.
-    const imageTop = imageOnly.imageTop as number
+      // That position sits beside the image's top edge: within the image, above its middle.
+      const imageTop = imageOnly.imageTop as number
 
-    expect(imageOnly.enterControlCenter).toBeGreaterThanOrEqual(imageTop)
-    expect(imageOnly.enterControlCenter).toBeLessThan(imageOnly.imageCenter as number)
-  })
+      expect(imageOnly.enterControlCenter).toBeGreaterThanOrEqual(imageTop)
+      expect(imageOnly.enterControlCenter).toBeLessThan(imageOnly.imageCenter as number)
+    },
+  )
 })

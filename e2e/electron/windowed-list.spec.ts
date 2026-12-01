@@ -1,9 +1,8 @@
-// @editing-modes: both
+// @editing-modes: independent
 import type { Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  describeForEachEditingMode,
   expect,
   launchTree,
   screenshotContentSize,
@@ -94,262 +93,108 @@ async function rowTilingProblems(window: Page): Promise<string[]> {
   })
 }
 
-describeForEachEditingMode('windowed node list', ({ screenshotName }) => {
-  // @requirement PRODUCT.md §20.1
-  test('preserves text, focus and caret while splitting and merging across 100 rows', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(100))
-    const { window } = await launchTree(userDataDir)
-    const input = row(window, 1)
-    await input.focus()
-    await input.evaluate((element: HTMLTextAreaElement) => {
-      element.setSelectionRange(element.value.length, element.value.length)
-    })
-
-    for (let index = 0; index < 3; index += 1) {
-      await expect(window.locator('.node-row')).toHaveCount(100)
-
-      await window.keyboard.press('Enter')
-
-      await expect(window.locator('.node-list')).toHaveClass(/node-list-windowed/)
-      expect(await window.locator('.node-row').count()).toBeLessThan(100)
-      await expect(row(window, 2)).toBeFocused()
-      await expect(row(window, 2)).toHaveValue('')
-
-      await window.keyboard.press('Backspace')
-
-      await expect(window.locator('.node-list')).not.toHaveClass(/node-list-windowed/)
-      await expect(input).toBeFocused()
-      await expect(input).toHaveValue('Child 0')
-      await expect(input).toHaveJSProperty('selectionStart', 7)
-      await expect(input).toHaveJSProperty('selectionEnd', 7)
-    }
-
-    await window.keyboard.type('!')
-
-    await expect(input).toHaveValue('Child 0!')
-    await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toHaveValue('Root')
-    await window.screenshot({ path: `.scratch/earlier-windowing/${screenshotName('threshold-boundary.png')}` })
-  })
-
+// src/renderer/windowed-list.browser.test.tsx owns splitting and merging at the threshold, keyboard navigation, typing,
+// Undo and Redo in off-screen rows, and rows that grow when edited; NodeList.test.tsx owns the auto-scroll rules: an
+// unwindowed list, the toolbar stop and the window recomputation. These cases keep the real pointer drags, the window
+// resize and the attachment read, and assert no editing-mode difference, so they run once, in Vim Insert.
+test.describe('windowed node list', () => {
+  // A committed baseline of the drag feedback. Its drag starts in the free gutter rather than in an editor, so the
+  // standard-editing run that differed only in the Vim status label was dropped.
   // @requirement PRODUCT.md §11
-  test('keeps an unfocused drag source mounted while the viewport scrolls away', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(600))
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'keeps an unfocused drag source mounted while the viewport scrolls away',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, wideSeed(600))
+      const { app, window } = await launchTree(userDataDir)
 
-    await setMainWindowContentSize(app, screenshotContentSize)
-    const source = window.locator('.node-row[data-node-id="c2"]')
+      await setMainWindowContentSize(app, screenshotContentSize)
+      const source = window.locator('.node-row[data-node-id="c2"]')
 
-    // The free gutter starts a row drag without moving focus from c0 to the source input.
-    await startRowDrag(window, source, { xOffset: 1 })
+      // The free gutter starts a row drag without moving focus from c0 to the source input.
+      await startRowDrag(window, source, { xOffset: 1 })
 
-    await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
+      await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
 
-    await window.evaluate(() => {
-      document.querySelector('.scroll-viewport')!.scrollTop = 7500
-    })
+      await window.evaluate(() => {
+        document.querySelector('.scroll-viewport')!.scrollTop = 7500
+      })
 
-    await expect(source).toHaveClass(/node-row-pinned/)
-    await expect(source).toHaveClass(/node-row-dragging/)
-    await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
-    expect(await window.locator('.node-row').count()).toBeLessThan(100)
-    expect(await rowTilingProblems(window)).toEqual([])
+      await expect(source).toHaveClass(/node-row-pinned/)
+      await expect(source).toHaveClass(/node-row-dragging/)
+      await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
+      expect(await window.locator('.node-row').count()).toBeLessThan(100)
+      expect(await rowTilingProblems(window)).toEqual([])
 
-    const receivingRow = window.locator('.node-row[data-node-id="c302"]')
-    const receivingBox = await receivingRow.boundingBox()
-    if (receivingBox === null) throw new Error('The row under the scrolled drag was not rendered.')
+      const receivingRow = window.locator('.node-row[data-node-id="c302"]')
+      const receivingBox = await receivingRow.boundingBox()
+      if (receivingBox === null) throw new Error('The row under the scrolled drag was not rendered.')
 
-    await window.mouse.move(receivingBox.x + 30, receivingBox.y + receivingBox.height / 2)
+      await window.mouse.move(receivingBox.x + 30, receivingBox.y + receivingBox.height / 2)
 
-    await expect(receivingRow).toHaveClass(/node-row-drop-on/)
+      await expect(receivingRow).toHaveClass(/node-row-drop-on/)
 
-    const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
+      const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
 
-    await expect(window).toHaveScreenshot(screenshotName('windowed-unfocused-drag-scrolled.png'), { clip })
+      // The mode-toggle suite owns the Vim status label in this image.
+      await expect(window).toHaveScreenshot('windowed-unfocused-drag-scrolled-vim.png', { clip })
 
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
+      await window.keyboard.press('Escape')
+      await window.mouse.up()
 
-    await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
-    await expect(source).toHaveCount(0)
-    await expect(window.locator('.node-row-dragging')).toHaveCount(0)
-  })
+      await expect(window.locator('.node-row[data-node-id="c0"] .node-focus-marker')).toHaveCount(1)
+      await expect(source).toHaveCount(0)
+      await expect(window.locator('.node-row-dragging')).toHaveCount(0)
+    },
+  )
 
-  test('keyboard navigation reaches and types into an off-screen row', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(200))
-    const { window } = await launchTree(userDataDir)
-
-    await row(window, 1).focus()
-
-    await expect(row(window, 1)).toBeFocused()
-
-    for (let index = 0; index < 60; index += 1) await window.keyboard.press('ArrowDown')
-
-    await expect(row(window, 61)).toBeFocused()
-    await expect(row(window, 1)).toHaveCount(0)
-
-    await window.keyboard.type('x')
-
-    await expect(row(window, 61)).toHaveValue(/x/)
-  })
-
-  test('undo and redo while scrolled restore the edited row', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(600))
-    const { window } = await launchTree(userDataDir)
-
-    for (let index = 0; index < 40; index += 1) await window.keyboard.press('ArrowDown')
-
-    await expect(row(window, 41)).toBeFocused()
-    await expect(row(window, 41)).toBeInViewport()
-    await expect
-      .poll(() => window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0))
-      .toBeGreaterThan(0)
-
-    await window.keyboard.type('y')
-
-    await expect(row(window, 41)).toHaveValue(/y/)
-
-    await window.keyboard.press('Meta+z')
-
-    await expect(row(window, 41)).toBeFocused()
-    await expect(row(window, 41)).toHaveValue('Child 40')
-
-    await window.keyboard.press('Meta+Shift+z')
-
-    await expect(row(window, 41)).toBeFocused()
-    await expect(row(window, 41)).toHaveValue(/y/)
-  })
-})
-
-test.describe('windowed node list (mode-independent)', () => {
+  // A real pointer drag held at the Electron window's bottom edge.
   // @requirement PRODUCT.md §20.1
-  test('dragging near the window edge auto-scrolls to an off-screen position', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(600))
-    const { window } = await launchTree(userDataDir)
+  test(
+    'dragging near the window edge auto-scrolls to an off-screen position',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, wideSeed(600))
+      const { window } = await launchTree(userDataDir)
 
-    const source = window.locator('.node-row').first()
-    const box = await source.boundingBox()
-    if (box === null) throw new Error('The source row was not rendered.')
-    const innerHeight = await window.evaluate(() => globalThis.innerHeight)
-    const x = box.x + box.width / 2
+      const source = window.locator('.node-row').first()
+      const box = await source.boundingBox()
+      if (box === null) throw new Error('The source row was not rendered.')
+      const innerHeight = await window.evaluate(() => globalThis.innerHeight)
+      const x = box.x + box.width / 2
 
-    await startRowDrag(window, source, { xOffset: box.width / 2 })
+      await startRowDrag(window, source, { xOffset: box.width / 2 })
 
-    await expect(window.locator('.node-row-dragging')).toHaveCount(1)
+      await expect(window.locator('.node-row-dragging')).toHaveCount(1)
 
-    await window.mouse.move(x, box.y + box.height, { steps: 5 })
-    await window.mouse.move(x, innerHeight - 8, { steps: 10 })
+      await window.mouse.move(x, box.y + box.height, { steps: 5 })
+      await window.mouse.move(x, innerHeight - 8, { steps: 10 })
 
-    await expect
-      .poll(() => window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0))
-      .toBeGreaterThan(500)
+      await expect
+        .poll(() => window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0))
+        .toBeGreaterThan(500)
 
-    const dropRow = window.locator('.node-row').nth(20)
-    const dropBox = await dropRow.boundingBox()
-    if (dropBox === null) throw new Error('The windowed drop row was not rendered after scrolling.')
+      const dropRow = window.locator('.node-row').nth(20)
+      const dropBox = await dropRow.boundingBox()
+      if (dropBox === null) throw new Error('The windowed drop row was not rendered after scrolling.')
 
-    await window.mouse.move(x, dropBox.y + 1, { steps: 5 })
-    const scrollY = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)
+      await window.mouse.move(x, dropBox.y + 1, { steps: 5 })
+      const scrollY = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)
 
-    await window.mouse.up()
+      await window.mouse.up()
 
-    await expect
-      .poll(() =>
-        window.evaluate(() => {
-          const target = [...document.querySelectorAll('textarea')].find((input) => input.value === 'Child 0')
-          const label = target?.getAttribute('aria-label') ?? ''
-          return Number.parseInt(label.replace('Node ', ''), 10)
-        }),
-      )
-      .toBeGreaterThan(1)
-    expect(scrollY).toBeGreaterThan(500)
-  })
-
-  // @requirement PRODUCT.md §20.1
-  test('dragging near the window edge auto-scrolls a list below the windowing threshold', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(100))
-    const { window } = await launchTree(userDataDir)
-    const scrollTop = (): Promise<number> =>
-      window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)
-
-    const source = window.locator('.node-row').first()
-    const box = await source.boundingBox()
-    if (box === null) throw new Error('The source row was not rendered.')
-    const innerHeight = await window.evaluate(() => globalThis.innerHeight)
-    const x = box.x + box.width / 2
-
-    expect(await window.locator('.node-row').count()).toBe(100)
-
-    await startRowDrag(window, source, { xOffset: box.width / 2 })
-
-    await expect(window.locator('.node-row-dragging')).toHaveCount(1)
-
-    await window.mouse.move(x, box.y + box.height, { steps: 5 })
-    await window.mouse.move(x, innerHeight - 8, { steps: 10 })
-
-    await expect.poll(scrollTop).toBeGreaterThan(300)
-
-    await window.mouse.move(x, 70, { steps: 10 })
-
-    await expect.poll(scrollTop).toBeLessThan(50)
-
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
-
-    await expect(window.locator('.node-row-dragging')).toHaveCount(0)
-  })
-
-  // @requirement PRODUCT.md §20.1
-  test('dragging over the location toolbar does not auto-scroll the list', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(120))
-    const { window } = await launchTree(userDataDir)
-    const scrollTop = (): Promise<number> =>
-      window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)
-
-    const source = window.locator('.node-row').first()
-    const box = await source.boundingBox()
-    if (box === null) throw new Error('The source row was not rendered.')
-    const innerHeight = await window.evaluate(() => globalThis.innerHeight)
-    const x = box.x + box.width / 2
-
-    await startRowDrag(window, source, { xOffset: box.width / 2 })
-    await window.mouse.move(x, box.y + box.height, { steps: 5 })
-    await window.mouse.move(x, innerHeight - 8, { steps: 10 })
-
-    await expect.poll(scrollTop).toBeGreaterThan(300)
-
-    // A single jump, so no intermediate pointer event passes through the top edge margin.
-    const toolbar = await window.locator('.location-bar').boundingBox()
-    if (toolbar === null) throw new Error('The location toolbar was not rendered.')
-
-    await window.mouse.move(x, toolbar.y + toolbar.height / 2)
-    const resting = await scrollTop()
-    await window.waitForTimeout(300)
-
-    expect(await scrollTop()).toBe(resting)
-
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
-  })
-
-  test('dragging at the window edge does not scroll a list that fits the window', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(5))
-    const { window } = await launchTree(userDataDir)
-
-    const source = window.locator('.node-row').first()
-    const box = await source.boundingBox()
-    if (box === null) throw new Error('The source row was not rendered.')
-    const innerHeight = await window.evaluate(() => globalThis.innerHeight)
-    const x = box.x + box.width / 2
-
-    await startRowDrag(window, source, { xOffset: box.width / 2 })
-    await window.mouse.move(x, innerHeight - 8, { steps: 10 })
-    await window.waitForTimeout(300)
-
-    expect(await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)).toBe(0)
-
-    await window.keyboard.press('Escape')
-    await window.mouse.up()
-  })
+      await expect
+        .poll(() =>
+          window.evaluate(() => {
+            const target = [...document.querySelectorAll('textarea')].find((input) => input.value === 'Child 0')
+            const label = target?.getAttribute('aria-label') ?? ''
+            return Number.parseInt(label.replace('Node ', ''), 10)
+          }),
+        )
+        .toBeGreaterThan(1)
+      expect(scrollY).toBeGreaterThan(500)
+    },
+  )
 
   test('resizing the window re-wraps rows and keeps navigation and focus correct', async ({ userDataDir }) => {
     seedDocument(
@@ -381,64 +226,44 @@ test.describe('windowed node list (mode-independent)', () => {
     expect(await rowTilingProblems(window)).toEqual([])
   })
 
-  test('editing a row to wrapped text grows the row and the list height', async ({ userDataDir }) => {
-    seedDocument(userDataDir, wideSeed(600))
-    const { window } = await launchTree(userDataDir)
+  // The image arrives through the real attachment read.
+  test(
+    'loading an attachment image grows its row and shifts later rows',
+    { tag: '@boundary' },
+    async ({ userDataDir }) => {
+      seedAttachmentImage(userDataDir, 'img-40')
+      seedDocument(
+        userDataDir,
+        wideSeed(600, (index) => (index === 40 ? { attachmentId: 'img-40' } : {})),
+      )
+      const { window } = await launchTree(userDataDir)
 
-    const listHeightBefore = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0)
-    const baseRowHeight = await rowHeight(window, 1)
+      const listHeightBefore = await window.evaluate(
+        () => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0,
+      )
+      const baseRowHeight = await rowHeight(window, 1)
+      for (let index = 0; index < 40; index += 1) await window.keyboard.press('ArrowDown')
 
-    await row(window, 3).fill(wrappedRowText)
+      await expect(row(window, 41)).toBeFocused()
 
-    await expect.poll(() => rowHeight(window, 3)).toBeGreaterThan(30)
+      await expect(window.getByAltText('Attached image')).toBeVisible()
+      await expect.poll(() => rowHeight(window, 41)).toBeGreaterThan(100)
+      await expect
+        .poll(async () => {
+          const height = await rowHeight(window, 41)
+          const listHeight = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0)
+          return Math.abs(listHeight - listHeightBefore - (height - baseRowHeight))
+        })
+        .toBeLessThan(1)
 
-    await expect
-      .poll(async () => {
-        const height = await rowHeight(window, 3)
-        const listHeight = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0)
-        return Math.abs(listHeight - listHeightBefore - (height - baseRowHeight))
-      })
-      .toBeLessThan(1)
+      expect(await rowTilingProblems(window)).toEqual([])
 
-    await row(window, 3).focus()
-    for (let index = 0; index < 60; index += 1) await window.keyboard.press('ArrowDown')
+      await row(window, 41).focus()
+      for (let index = 0; index < 5; index += 1) await window.keyboard.press('ArrowDown')
 
-    await expect(row(window, 63)).toBeFocused()
-    await expect(row(window, 63)).toBeInViewport()
-    expect(await rowTilingProblems(window)).toEqual([])
-  })
-
-  test('loading an attachment image grows its row and shifts later rows', async ({ userDataDir }) => {
-    seedAttachmentImage(userDataDir, 'img-40')
-    seedDocument(
-      userDataDir,
-      wideSeed(600, (index) => (index === 40 ? { attachmentId: 'img-40' } : {})),
-    )
-    const { window } = await launchTree(userDataDir)
-
-    const listHeightBefore = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0)
-    const baseRowHeight = await rowHeight(window, 1)
-    for (let index = 0; index < 40; index += 1) await window.keyboard.press('ArrowDown')
-
-    await expect(row(window, 41)).toBeFocused()
-
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-    await expect.poll(() => rowHeight(window, 41)).toBeGreaterThan(100)
-    await expect
-      .poll(async () => {
-        const height = await rowHeight(window, 41)
-        const listHeight = await window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollHeight ?? 0)
-        return Math.abs(listHeight - listHeightBefore - (height - baseRowHeight))
-      })
-      .toBeLessThan(1)
-
-    expect(await rowTilingProblems(window)).toEqual([])
-
-    await row(window, 41).focus()
-    for (let index = 0; index < 5; index += 1) await window.keyboard.press('ArrowDown')
-
-    await expect(row(window, 46)).toBeFocused()
-    await expect(row(window, 46)).toBeInViewport()
-    expect(await rowTilingProblems(window)).toEqual([])
-  })
+      await expect(row(window, 46)).toBeFocused()
+      await expect(row(window, 46)).toBeInViewport()
+      expect(await rowTilingProblems(window)).toEqual([])
+    },
+  )
 })

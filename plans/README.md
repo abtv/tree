@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [E2E test reduction and browser test tier](e2e-reduction.md) | Active | C10 |
+| [E2E test reduction and browser test tier](e2e-reduction.md) | Active | F1 |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

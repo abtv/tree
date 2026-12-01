@@ -19,10 +19,11 @@ async function contrastOnDocument(element: Locator): Promise<number> {
   })
 }
 
+// Committed baselines of a real save failure and a missing attachment in each appearance.
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §16.2
 // @requirement PRODUCT.md §17.1
-test('keeps save and inline image errors readable in every appearance', async ({ userDataDir }, testInfo) => {
+test('keeps save and inline image errors readable in every appearance', { tag: '@render' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -62,7 +63,6 @@ test('keeps save and inline image errors readable in every appearance', async ({
       save: await contrastOnDocument(saveError),
       image: await contrastOnDocument(imageError),
     }
-    await window.screenshot({ path: testInfo.outputPath(`errors-${appearance}.png`) })
 
     const description = `${appearance}: ${JSON.stringify(contrast)}`
     expect(Math.min(contrast.save, contrast.image), description).toBeGreaterThanOrEqual(4.5)

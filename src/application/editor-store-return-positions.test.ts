@@ -69,6 +69,7 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBe(300)
   })
 
+  // @requirement PRODUCT.md §20.7
   it('restores the selected ancestor through the location path and forgets the levels it skips', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 300)

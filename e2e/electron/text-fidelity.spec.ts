@@ -177,7 +177,8 @@ async function expectLigaturesDetected(window: Page, source: Locator, name: stri
   }
 }
 
-test.describe('text fidelity', () => {
+// Pixel comparisons of the bundled typeface as the Electron renderer draws it at the canonical scale.
+test.describe('text fidelity', { tag: '@render' }, () => {
   // @requirement PRODUCT.md §20.3
   test('draws risky character sequences exactly as stored, in plain and linked nodes', async ({ userDataDir }) => {
     const url = 'http://localhost:8080'

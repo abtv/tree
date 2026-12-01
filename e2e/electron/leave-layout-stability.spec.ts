@@ -9,7 +9,6 @@ import {
   screenshotContentSize,
   seedDocument,
   setMainWindowContentSize,
-  startRowDrag,
   test,
 } from './fixtures'
 import { solidPng } from './solid-png'
@@ -64,65 +63,72 @@ async function enterRoundTripLevels(window: Page): Promise<{ parentTop: number; 
   return { parentTop, childTop }
 }
 
+// editor-store-return-positions.test.ts owns which position each way back restores, including the location path and
+// positions forgotten after Undo; these cases keep the real-window geometry and the attachment image cache.
 test.describe('Layout stability when leaving a node', () => {
+  // The image is read through the real attachment boundary into the decoded-image cache.
   // @requirement PRODUCT.md §7.1
-  test('keeps the rows below an image in place while Ctrl+o restores the parent level', async ({ userDataDir }) => {
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    writeFileSync(attachmentPath(userDataDir, 'img1'), solidPng(200, 120))
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'inbox', text: 'Inbox', children: [{ id: 'item', text: 'Item', children: [] }] },
-          { id: 'image', text: '', attachment: { id: 'img1', mimeType: 'image/png' }, children: [] },
-          { id: 'last', text: 'Last row', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'inbox' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const lastRow = window.locator('[data-node-id="last"]')
-
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-
-    const settledTop = (await lastRow.boundingBox())?.y
-
-    await window.keyboard.press('g')
-    await window.keyboard.press('d')
-
-    await expect(window.locator('.node-row')).toHaveCount(1)
-
-    // A hidden window on a loaded CI runner can go without animation frames, so the layout is
-    // sampled at every DOM mutation and image load instead; reading the rectangle forces layout.
-    await window.evaluate(() => {
-      const observed = globalThis as unknown as { __lastRowTops: number[]; __sampleLastRowTop: () => void }
-      observed.__lastRowTops = []
-      observed.__sampleLastRowTop = (): void => {
-        const top = document.querySelector('[data-node-id="last"]')?.getBoundingClientRect().top
-        const tops = observed.__lastRowTops
-        if (top !== undefined && tops[tops.length - 1] !== Math.round(top)) tops.push(Math.round(top))
-      }
-      new MutationObserver(observed.__sampleLastRowTop).observe(document.body, {
-        attributes: true,
-        characterData: true,
-        childList: true,
-        subtree: true,
+  test(
+    'keeps the rows below an image in place while Ctrl+o restores the parent level',
+    { tag: '@boundary' },
+    async ({ userDataDir }) => {
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'img1'), solidPng(200, 120))
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'inbox', text: 'Inbox', children: [{ id: 'item', text: 'Item', children: [] }] },
+            { id: 'image', text: '', attachment: { id: 'img1', mimeType: 'image/png' }, children: [] },
+            { id: 'last', text: 'Last row', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'inbox' },
       })
-      document.addEventListener('load', observed.__sampleLastRowTop, true)
-    })
-    await window.keyboard.press('Control+o')
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const lastRow = window.locator('[data-node-id="last"]')
 
-    await expect(window.getByAltText('Attached image')).toBeVisible()
+      await expect(window.getByAltText('Attached image')).toBeVisible()
 
-    await window.waitForTimeout(300)
+      const settledTop = (await lastRow.boundingBox())?.y
 
-    const tops = await window.evaluate(() => {
-      const observed = globalThis as unknown as { __lastRowTops: number[]; __sampleLastRowTop: () => void }
-      observed.__sampleLastRowTop()
-      return observed.__lastRowTops
-    })
+      await window.keyboard.press('g')
+      await window.keyboard.press('d')
 
-    expect(tops).toEqual([Math.round(settledTop ?? -1)])
-  })
+      await expect(window.locator('.node-row')).toHaveCount(1)
+
+      // A hidden window on a loaded CI runner can go without animation frames, so the layout is
+      // sampled at every DOM mutation and image load instead; reading the rectangle forces layout.
+      await window.evaluate(() => {
+        const observed = globalThis as unknown as { __lastRowTops: number[]; __sampleLastRowTop: () => void }
+        observed.__lastRowTops = []
+        observed.__sampleLastRowTop = (): void => {
+          const top = document.querySelector('[data-node-id="last"]')?.getBoundingClientRect().top
+          const tops = observed.__lastRowTops
+          if (top !== undefined && tops[tops.length - 1] !== Math.round(top)) tops.push(Math.round(top))
+        }
+        new MutationObserver(observed.__sampleLastRowTop).observe(document.body, {
+          attributes: true,
+          characterData: true,
+          childList: true,
+          subtree: true,
+        })
+        document.addEventListener('load', observed.__sampleLastRowTop, true)
+      })
+      await window.keyboard.press('Control+o')
+
+      await expect(window.getByAltText('Attached image')).toBeVisible()
+
+      await window.waitForTimeout(300)
+
+      const tops = await window.evaluate(() => {
+        const observed = globalThis as unknown as { __lastRowTops: number[]; __sampleLastRowTop: () => void }
+        observed.__sampleLastRowTop()
+        return observed.__lastRowTops
+      })
+
+      expect(tops).toEqual([Math.round(settledTop ?? -1)])
+    },
+  )
 
   // @requirement PRODUCT.md §7.1
   test('returns each entered row to its window position on nested Ctrl+o', async ({ userDataDir }) => {
@@ -148,85 +154,6 @@ test.describe('Layout stability when leaving a node', () => {
     await window.waitForTimeout(300)
 
     expect(await offset(window, 'r30', parentTop)).toBeLessThanOrEqual(1)
-  })
-
-  // @requirement PRODUCT.md §7.1
-  test('uses normal reveal after Undo removes a remembered ancestor even if Redo restores it', async ({
-    userDataDir,
-  }, testInfo) => {
-    const leaf = (id: string, text: string) => ({ id, text, children: [] })
-    const rows = (prefix: string, count: number) =>
-      Array.from({ length: count }, (_, index) => leaf(`${prefix}-${index}`, `Row ${prefix} ${index}`))
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          ...rows('before', 12),
-          { id: 'parent', text: 'Parent', children: [leaf('sibling', 'First child')] },
-          { id: 'moving', text: 'Moving', children: [leaf('child', 'Child')] },
-          ...rows('after', 24),
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'moving' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setMainWindowContentSize(app, screenshotContentSize)
-    const parent = window.locator('.node-row[data-node-id="parent"]')
-    const moving = window.locator('.node-row[data-node-id="moving"]')
-    const viewport = window.locator('.scroll-viewport')
-    const breadcrumb = window.getByRole('button', { name: 'Parent', exact: true })
-
-    await startRowDrag(window, moving.locator('.node-input'))
-    const target = await parent.boundingBox()
-    if (target === null) throw new Error('The receiving row is not laid out.')
-    await window.mouse.move(target.x + 30, target.y + target.height / 2)
-    await expect(parent).toHaveClass(/node-row-drop-on/)
-    await window.mouse.up()
-    await expect(moving).toHaveAttribute('data-depth', '1')
-    await expect(moving.locator('.node-input')).toBeFocused()
-    await viewport.evaluate((element) => (element.scrollTop = 0))
-    const naturalTop = await rowTop(window, 'parent')
-
-    // Remember a visibly different position that this same root list can restore.
-    await viewport.evaluate((element) => (element.scrollTop = 130))
-    await expect.poll(() => offset(window, 'parent', naturalTop)).toBeGreaterThan(100)
-    await window.screenshot({ path: testInfo.outputPath('remembered-root-position.png') })
-    await parent.locator('.node-enter-control').click()
-    await expect(window.locator('.location-current')).toHaveText('Parent')
-    await moving.locator('.node-enter-control').click()
-    await expect(window.locator('.location-current')).toHaveText('Moving')
-    await expect(breadcrumb).toBeVisible()
-
-    await window.keyboard.press('u')
-
-    await expect(window.locator('.location-current')).toHaveText('Moving')
-    await expect(breadcrumb).toHaveCount(0)
-
-    await window.keyboard.press('Control+r')
-
-    await expect(window.locator('.location-current')).toHaveText('Moving')
-    await expect(breadcrumb).toBeVisible()
-
-    await window.keyboard.press('Control+o')
-    await selectedRow(window, 'moving')
-    await window.keyboard.press('Control+o')
-    await selectedRow(window, 'parent')
-
-    await expect.poll(() => offset(window, 'parent', naturalTop)).toBeLessThanOrEqual(1)
-    await window.screenshot({ path: testInfo.outputPath('ordinary-root-reveal.png') })
-  })
-
-  // @requirement PRODUCT.md §7.1
-  // @requirement PRODUCT.md §20.7
-  test('returns the entered row to its window position through the location path', async ({ userDataDir }) => {
-    seedRoundTrip(userDataDir)
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setMainWindowContentSize(app, screenshotContentSize)
-    const { parentTop } = await enterRoundTripLevels(window)
-
-    await window.getByRole('button', { name: 'Top level' }).click()
-
-    await selectedRow(window, 'r30')
-    await expect.poll(() => offset(window, 'r30', parentTop)).toBeLessThanOrEqual(1)
   })
 
   // @requirement PRODUCT.md §7.1
@@ -256,48 +183,53 @@ test.describe('Layout stability when leaving a node', () => {
     await expect.poll(async () => Math.abs((await contentBottom()) - (await rowBottom()))).toBeLessThanOrEqual(1)
   })
 
+  // The image is read through the real attachment boundary into the decoded-image cache.
   // @requirement PRODUCT.md §17.1
-  test('shows a previously displayed image in the first render after Agenda closes', async ({ userDataDir }) => {
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    writeFileSync(attachmentPath(userDataDir, 'img1'), solidPng(1600, 1000))
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'first', text: 'First', children: [] },
-          { id: 'image', text: '', attachment: { id: 'img1', mimeType: 'image/png' }, children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'first' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-
-    await window.keyboard.press('Meta+p')
-
-    await expect(window.locator('[data-node-id="image"]')).toHaveCount(0)
-
-    // Mutation callbacks run before the browser paints the remounted row, so a decoded image here
-    // is already part of its first frame.
-    await window.evaluate(() => {
-      const observed = globalThis as unknown as { __imageFirstRender: string | undefined }
-      observed.__imageFirstRender = undefined
-      const observer = new MutationObserver(() => {
-        const row = document.querySelector('[data-node-id="image"]')
-        if (row === null) return
-        const image = row.querySelector<HTMLImageElement>('img.attachment-image')
-        observed.__imageFirstRender =
-          image === null ? 'missing' : image.complete && image.naturalWidth > 0 ? 'decoded' : 'loading'
-        observer.disconnect()
+  test(
+    'shows a previously displayed image in the first render after Agenda closes',
+    { tag: '@boundary' },
+    async ({ userDataDir }) => {
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'img1'), solidPng(1600, 1000))
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'first', text: 'First', children: [] },
+            { id: 'image', text: '', attachment: { id: 'img1', mimeType: 'image/png' }, children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'first' },
       })
-      observer.observe(document.body, { childList: true, subtree: true })
-    })
-    await window.keyboard.press('Meta+p')
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await expect(window.getByAltText('Attached image')).toBeVisible()
+      await expect(window.getByAltText('Attached image')).toBeVisible()
 
-    expect(
-      await window.evaluate(() => (globalThis as unknown as { __imageFirstRender?: string }).__imageFirstRender),
-    ).toBe('decoded')
-  })
+      await window.keyboard.press('Meta+p')
+
+      await expect(window.locator('[data-node-id="image"]')).toHaveCount(0)
+
+      // Mutation callbacks run before the browser paints the remounted row, so a decoded image here
+      // is already part of its first frame.
+      await window.evaluate(() => {
+        const observed = globalThis as unknown as { __imageFirstRender: string | undefined }
+        observed.__imageFirstRender = undefined
+        const observer = new MutationObserver(() => {
+          const row = document.querySelector('[data-node-id="image"]')
+          if (row === null) return
+          const image = row.querySelector<HTMLImageElement>('img.attachment-image')
+          observed.__imageFirstRender =
+            image === null ? 'missing' : image.complete && image.naturalWidth > 0 ? 'decoded' : 'loading'
+          observer.disconnect()
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      })
+      await window.keyboard.press('Meta+p')
+
+      await expect(window.getByAltText('Attached image')).toBeVisible()
+
+      expect(
+        await window.evaluate(() => (globalThis as unknown as { __imageFirstRender?: string }).__imageFirstRender),
+      ).toBe('decoded')
+    },
+  )
 })

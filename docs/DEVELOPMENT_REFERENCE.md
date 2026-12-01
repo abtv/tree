@@ -162,7 +162,9 @@ The existing platform allocation keeps the Tree/Agenda and pixel-frame specs on
 macOS; `global-search.spec.ts` runs on Linux. Browser smoke does not check scroll frames.
 
 The first two check continuous row coverage after large scroll jumps and preserve
-the pinned editor/caret in both editing modes. Coverage sums the union of visible
+the pinned editor/caret. Agenda runs in both editing modes because its pinned
+selection differs by mode; Tree runs once because its editor holds the same
+collapsed caret in Vim Insert as in standard editing. Coverage sums the union of visible
 row intervals, so internal holes cannot pass through their outer bounding box.
 The frame checks exercise wheel direction changes, wrapped rows, window resizing
 and delayed attachment growth in Tree and Agenda. Search (`Cmd+;`) additionally

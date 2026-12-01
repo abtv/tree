@@ -32,7 +32,7 @@ function textCursorOffenders(page: Page): Promise<string[]> {
 
 describeForEachEditingMode('pointer cursor', ({ mode }) => {
   // @requirement PRODUCT.md §20.8
-  test('keeps the cursor on a clicked empty final line of a clipped Tree node', async ({ userDataDir }, testInfo) => {
+  test('keeps the cursor on a clicked empty final line of a clipped Tree node', async ({ userDataDir }) => {
     const text = 'Synthetic text line.\n'.repeat(60)
     seedDocument(userDataDir, {
       document: {
@@ -81,7 +81,6 @@ describeForEachEditingMode('pointer cursor', ({ mode }) => {
     expect(after.end).toBe(text.length)
     expect(after.scroll).toBeLessThan(before)
     expect(after.gap).toBeGreaterThanOrEqual(0)
-    await window.screenshot({ path: testInfo.outputPath(`tree-empty-final-line-${mode}.png`), caret: 'initial' })
   })
 
   // @requirement PRODUCT.md §20
