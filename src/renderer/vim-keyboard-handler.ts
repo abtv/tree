@@ -17,7 +17,7 @@ import {
   unmountedNodeGeometry,
 } from './editor-dom'
 import {
-  calculateSurround,
+  applyTextEdits,
   caseEdits,
   calculateTextChange,
   insertPosition,
@@ -33,10 +33,8 @@ import type {
   VimKeyboardState,
   VimPendingCommand,
   VimStructuralChange,
-  VimSurroundChange,
   VimTextChange,
 } from './vim-keyboard-types'
-import { applySurroundEdits, surroundDelimiterKey, surroundLineRange } from './vim-surround'
 import {
   appendVimCount,
   beginVimCharacter,
@@ -86,7 +84,7 @@ const CASE_OPERATOR_MODES = { u: 'lower', U: 'upper', '~': 'toggle' } as const
  * Keydowns that never form a command key by themselves: modifier and lock keys, dead or compose
  * keys, and the `Process`/`Unidentified` keydowns a native input method can emit while it consumes
  * the key. A physical keyboard fires the modifier's keydown before the key it modifies, so `zO`,
- * `rA`, `d$`, `ys{`, and `3G` arrive as a bare `Shift` keydown followed by the shifted key;
+ * `rA`, `d$`, `di)`, and `3G` arrive as a bare `Shift` keydown followed by the shifted key;
  * toggling Caps Lock mid-command and pressing a dead key before its composed character have the
  * same shape. Chromium reports an IME-consumed keydown as `Process` (keyCode 229) or
  * `Unidentified`, and it can arrive before `compositionstart` sets the composing state. Treating
@@ -139,13 +137,7 @@ export function handleVimNumberKey(
   const pending = state.pending
   clearPending(state)
   state.verticalGoal = undefined
-  if (
-    pending?.operator !== undefined ||
-    pending?.prefix !== undefined ||
-    pending?.awaiting !== undefined ||
-    pending?.surround !== undefined
-  )
-    return
+  if (pending?.operator !== undefined || pending?.prefix !== undefined || pending?.awaiting !== undefined) return
   applyTextChange(store, node, event.currentTarget, getCaret(event.currentTarget), vim, {
     kind: 'number',
     amount: parseCount(pending?.count ?? '') * (event.key.toLowerCase() === 'a' ? 1 : -1),
@@ -257,7 +249,7 @@ export function handleVimKey(
   }
   const operatorChangeKind = (operator: 'd' | 'y' | 'c'): 'delete' | 'yank' | 'change' =>
     operator === 'd' ? 'delete' : operator === 'c' ? 'change' : 'yank'
-  /** Finish a `d`, `y`, `c`, `ys`, `gu`, `gU`, or `g~` operator once its motion is known. */
+  /** Finish a `d`, `y`, `c`, `gu`, `gU`, or `g~` operator once its motion is known. */
   const applyOperatorMotion = (
     operator: NonNullable<VimPendingCommand['operator']>,
     motion: string,
@@ -272,21 +264,11 @@ export function handleVimKey(
       })
       return
     }
-    if (operator !== 's') {
-      applyTextChange(store, node, input, cursor, vim, {
-        kind: operatorChangeKind(operator),
-        motion,
-        count: motionTotal,
-      })
-      return
-    }
-    const range = textMotion(node.text, cursor, motion, motionTotal, false, true)
-    if (range === undefined) return
-    commandState.pending = {
-      count: '',
-      motionCount: '',
-      surround: { stage: 'delimiter', start: range.start, end: range.end },
-    }
+    applyTextChange(store, node, input, cursor, vim, {
+      kind: operatorChangeKind(operator),
+      motion,
+      count: motionTotal,
+    })
   }
 
   if (event.key === 'Escape') {
@@ -301,51 +283,6 @@ export function handleVimKey(
   const count = parseCount(pending.count)
   const motionCount = parseCount(pending.motionCount)
   const totalCount = count * motionCount
-
-  const surround = pending.surround
-  if (surround !== undefined) {
-    clearPending(commandState)
-    if (event.key.length !== 1) return handled()
-    if (surround.stage === 'target') {
-      if (surroundDelimiterKey(event.key) === undefined) return handled()
-      if (surround.operation === 'delete')
-        applySurround(store, node, input, node.text, cursor, vim, {
-          kind: 'surround-delete',
-          target: event.key,
-          count: surround.count,
-        })
-      else
-        commandState.pending = {
-          count: '',
-          motionCount: '',
-          surround: { stage: 'replacement', target: event.key, count: surround.count },
-        }
-      return handled()
-    }
-    if (surround.stage === 'replacement') {
-      applySurround(store, node, input, node.text, cursor, vim, {
-        kind: 'surround-change',
-        target: surround.target,
-        delimiter: event.key,
-        count: surround.count,
-      })
-      return handled()
-    }
-    const applied = applySurround(store, node, input, node.text, surround.start, vim, {
-      kind: 'surround-add',
-      motion: 'x',
-      // `x` counts whole characters, so the range is measured in characters, not code units.
-      count: characterCount(node.text, surround.start, surround.end),
-      delimiter: event.key,
-    })
-    // A failed Visual surround keeps the selection so the delimiter can be retyped, matching how
-    // a failed Visual put remains in Visual mode.
-    if (surround.fromVisual === true && applied !== undefined) {
-      clearVisualRange(commandState)
-      vim.setMode('normal')
-    }
-    return handled()
-  }
 
   const character = takeVimCharacter(commandState, event.key)
   if (character !== undefined) {
@@ -363,7 +300,7 @@ export function handleVimKey(
 
   const snapshot = store.getSnapshot()
   if (snapshot.status === 'ready' && snapshot.agenda !== undefined) {
-    // Awaited characters and surround delimiters above are text, even when they look like commands.
+    // Awaited characters above are text, even when they look like commands.
     const plainPut = !visual && ['p', 'P'].includes(event.key) && !pending.operator && !pending.prefix
     // Consume dd before Tree's node-deletion dispatch.
     if (!visual && pending.operator === 'd' && event.key === 'd' && pending.prefix === undefined) {
@@ -516,7 +453,7 @@ export function handleVimKey(
   if (appendVimCount(commandState, event.key, 'editor')) return handled()
 
   if (pending.operator !== undefined) {
-    if (pending.operator !== 's' && event.key === pending.operator && pending.motionCount === '') {
+    if (event.key === pending.operator && pending.motionCount === '') {
       clearPending(commandState)
       if (pending.operator === 'u' || pending.operator === 'U' || pending.operator === '~') {
         // `guu`, `gUU`, and `g~~` act on the caret's line and, with a count, the following lines.
@@ -567,31 +504,6 @@ export function handleVimKey(
           motion: 'all',
           count: parseCount(pending.count),
         })
-      return handled()
-    }
-    // `s` after a case operator is not a surround; it falls through and cancels the command.
-    if (event.key === 's' && (pending.operator === 'd' || pending.operator === 'y' || pending.operator === 'c')) {
-      if (pending.operator === 'y') {
-        commandState.pending = { ...pending, operator: 's' }
-      } else
-        commandState.pending = {
-          count: '',
-          motionCount: '',
-          surround: { stage: 'target', operation: pending.operator === 'd' ? 'delete' : 'change', count },
-        }
-      return handled()
-    }
-    if (event.key === 's' && pending.operator === 's') {
-      if (pending.count !== '' || pending.motionCount !== '') {
-        clearPending(commandState)
-        return handled()
-      }
-      const range = surroundLineRange(node.text, cursor)
-      commandState.pending = {
-        count: '',
-        motionCount: '',
-        surround: { stage: 'delimiter', start: range.start, end: range.end },
-      }
       return handled()
     }
     if (beginVimCharacter(commandState, event.key, 'operator')) return handled()
@@ -911,13 +823,6 @@ export function handleVimKey(
     }
     clearVisualRange(commandState)
     vim.setMode('insert')
-  } else if (visual && event.key === 'S') {
-    if (selection.start !== selection.end)
-      commandState.pending = {
-        count: '',
-        motionCount: '',
-        surround: { stage: 'delimiter', start: selection.start, end: selection.end, fromVisual: true },
-      }
   } else if (visual && (event.key === 'u' || event.key === 'U' || event.key === '~')) {
     applyVisualCase(
       store,
@@ -1000,17 +905,6 @@ export function handleVimKey(
         }
         return handled()
       }
-      if (last.kind.startsWith('surround-')) {
-        let text = node.text
-        let position = cursor
-        for (let index = 0; index < count; index += 1) {
-          const result = applySurround(store, node, input, text, position, vim, last as VimSurroundChange)
-          if (result === undefined) break
-          text = result.text
-          position = result.cursor
-        }
-        return handled()
-      }
       // As in Vim, a count before `.` replaces the count of a counted text change instead of
       // repeating the change (`3x` then `2.` deletes two characters), and later dots keep it.
       const recounted = pending.count === '' ? undefined : withRepeatCount(last as VimTextChange, count)
@@ -1064,35 +958,6 @@ export function handleVimKey(
     }
   } else return false
   return handled()
-}
-
-/**
- * Apply a surround command as one edit so it is a single undoable change and links inside the
- * surrounded range keep their offsets. Returns false when the command matched nothing.
- */
-function applySurround(
-  store: EditorStore,
-  node: TreeNode,
-  input: HTMLElement,
-  text: string,
-  cursor: number,
-  vim: VimKeyboardState,
-  change: VimSurroundChange,
-): { text: string; cursor: number } | undefined {
-  const result = calculateSurround(text, cursor, change)
-  if (result === undefined) return undefined
-  store.replaceTextRanges(node.id, result.edits)
-  // An unchanged text produces no store update and no render to consume deferred work.
-  syncImageCaretAtCursor(
-    vim,
-    node,
-    input,
-    result.cursor,
-    result.nextText.length,
-    result.nextText === text ? 'immediate' : 'after-edit',
-  )
-  recordRepeatChange(vim.commandState, change)
-  return { text: result.nextText, cursor: result.cursor }
 }
 
 /**
@@ -1203,7 +1068,7 @@ function applyVisualCase(
 ): void {
   if (selection.start === selection.end) return
   const edits = caseEdits(node.text, node.links ?? [], selection.start, selection.end, mode)
-  const recasedLength = applySurroundEdits(node.text, edits).length
+  const recasedLength = applyTextEdits(node.text, edits).length
   store.replaceTextRanges(node.id, edits)
   vim.imageTextCursor.current = undefined
   // A case change that alters nothing keeps the saved change for `.`, like the operator forms.

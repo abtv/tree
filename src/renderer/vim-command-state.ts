@@ -211,7 +211,7 @@ export function beginVimCharacter(
 ): boolean {
   if (!(['f', 'F', 't', 'T'].includes(key) || (key === 'r' && context === 'normal'))) return false
   const pending = state.pending ?? { count: '', motionCount: '' }
-  if (pending.prefix !== undefined || pending.surround !== undefined) return false
+  if (pending.prefix !== undefined) return false
   state.pending = {
     ...pending,
     awaiting: key as NonNullable<VimPendingCommand['awaiting']>,

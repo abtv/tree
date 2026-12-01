@@ -54,11 +54,6 @@ export type VimTextChange =
       motion?: string
     }
 
-export type VimSurroundChange =
-  | { kind: 'surround-add'; motion: string; count: number; delimiter: string }
-  | { kind: 'surround-delete'; target: string; count: number }
-  | { kind: 'surround-change'; target: string; delimiter: string; count: number }
-
 export type VimStructuralChange =
   | { kind: 'structural-delete'; span: number }
   | {
@@ -85,46 +80,37 @@ export type VimStructuralChange =
       repeat?: number
     }
 
-export type VimRepeatChange = VimTextChange | VimSurroundChange | VimStructuralChange
+export type VimRepeatChange = VimTextChange | VimStructuralChange
 
 export interface VimFindCommand {
   kind: 'f' | 'F' | 't' | 'T'
   character: string
 }
 
-/** The keystrokes a surround command still needs after `ys`, `ds`, or `cs`. */
-export type VimSurroundStage =
-  | { stage: 'delimiter'; start: number; end: number; fromVisual?: boolean }
-  | { stage: 'target'; operation: 'delete' | 'change'; count: number }
-  | { stage: 'replacement'; target: string; count: number }
-
 interface VimCommandCounts {
   count: string
   motionCount: string
 }
 
-/** `u`, `U`, and `~` are the case operators `gu`, `gU`, and `g~`; `s` is the `ys` surround. */
-type VimPendingOperator = 'd' | 'y' | 'c' | 's' | 'u' | 'U' | '~'
+/** `u`, `U`, and `~` are the case operators `gu`, `gU`, and `g~`. */
+type VimPendingOperator = 'd' | 'y' | 'c' | 'u' | 'U' | '~'
 
 type VimCountPending = {
   operator?: never
   prefix?: never
   awaiting?: never
-  surround?: never
 }
 
 type VimOperatorPending = {
   operator: VimPendingOperator
   prefix?: never
   awaiting?: never
-  surround?: never
 }
 
 type VimPrefixPending = {
   prefix: 'g' | 'i' | 'a' | 'z'
   operator?: VimPendingOperator
   awaiting?: never
-  surround?: never
 }
 
 export type VimLeaderPrefix = 'leader' | 'leader-toggle' | 'leader-help' | 'leader-file'
@@ -134,33 +120,17 @@ type VimLeaderPending = {
   deadline?: number | undefined
   operator?: never
   awaiting?: never
-  surround?: never
 }
 
 type VimCharacterPending = {
   awaiting: 'f' | 'F' | 't' | 'T' | 'r'
   operator?: VimPendingOperator
   prefix?: never
-  surround?: never
-}
-
-type VimSurroundPending = {
-  surround: VimSurroundStage
-  operator?: never
-  prefix?: never
-  awaiting?: never
 }
 
 /** Existing payload fields discriminate local assembly variants; undefined pending means idle. */
 export type VimPendingCommand = VimCommandCounts &
-  (
-    | VimCountPending
-    | VimOperatorPending
-    | VimPrefixPending
-    | VimLeaderPending
-    | VimCharacterPending
-    | VimSurroundPending
-  )
+  (VimCountPending | VimOperatorPending | VimPrefixPending | VimLeaderPending | VimCharacterPending)
 
 /**
  * The fold transitions the `z` keys request (`docs/PRODUCT.md` §20.2.15). The per-node commands act

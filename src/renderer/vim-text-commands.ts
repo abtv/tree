@@ -17,17 +17,8 @@ import {
   moveWordForward,
   textObjectRange,
 } from './vim-editing'
-import {
-  applySurroundEdits,
-  surroundChangeEdits,
-  surroundDeleteEdits,
-  surroundLineRange,
-  surroundWrapEdits,
-  type VimSurroundEdits,
-} from './vim-surround'
 import type { LinkedTextEdit, LinkRange } from '../domain/document'
-import type { VimFindCommand } from './vim-keyboard-types'
-import type { VimSurroundChange, VimTextChange } from './vim-keyboard-types'
+import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import { vimPastePosition } from './vim-editing'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 
@@ -68,7 +59,7 @@ interface TextMotionResult {
 /**
  * The target and range of a Normal or Visual motion. Line-wise motions (`0`, `^`, `$`, `h`, `l`, `X`,
  * finds and the whole-line `all`) act on the caret's logical line, as in Vim; `x` is the unclamped
- * character count that Visual and surround replays use. `operator` marks an operator range, where a
+ * character count that Visual replays use. `operator` marks an operator range, where a
  * `w` that crosses a line break ends at the last word it moved over.
  */
 export function textMotion(
@@ -348,7 +339,7 @@ export function calculateTextChange(
     }
     if (start === end) return undefined
     caseEditList = caseEdits(text, links, start, end, change.mode)
-    const recased = applySurroundEdits(text, caseEditList)
+    const recased = applyTextEdits(text, caseEditList)
     inserted = recased.slice(start, recased.length - (text.length - end))
     // `~` advances past the changed text; an operator leaves the caret at the start of its range.
     nextCursor = change.motion === undefined ? start + inserted.length : start
@@ -398,27 +389,13 @@ export function calculateTextChange(
   }
 }
 
-export type CalculatedSurround = VimSurroundEdits & { nextText: string }
-
-/** Resolve a surround command into the disjoint edits that apply it and the resulting text. */
-export function calculateSurround(
-  text: string,
-  cursor: number,
-  change: VimSurroundChange,
-): CalculatedSurround | undefined {
-  const resolved = resolveSurroundEdits(text, cursor, change)
-  if (resolved === undefined) return undefined
-  return { ...resolved, nextText: applySurroundEdits(text, resolved.edits) }
-}
-
-function resolveSurroundEdits(text: string, cursor: number, change: VimSurroundChange): VimSurroundEdits | undefined {
-  if (change.kind === 'surround-delete') return surroundDeleteEdits(text, cursor, change.target, change.count)
-  if (change.kind === 'surround-change')
-    return surroundChangeEdits(text, cursor, change.target, change.delimiter, change.count)
-  const range =
-    change.motion === 'line'
-      ? surroundLineRange(text, cursor)
-      : textMotion(text, cursor, change.motion, change.count, false, true)
-  if (range === undefined) return undefined
-  return surroundWrapEdits(range.start, range.end, change.delimiter)
+/** Apply an ordered list of disjoint text edits, leaving the unedited spans in place. */
+export function applyTextEdits(text: string, edits: readonly LinkedTextEdit[]): string {
+  let output = ''
+  let consumed = 0
+  for (const edit of edits) {
+    output += text.slice(consumed, edit.start) + edit.inserted
+    consumed = edit.end
+  }
+  return output + text.slice(consumed)
 }

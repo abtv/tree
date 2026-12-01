@@ -70,20 +70,20 @@ describe('createVimCommandState', () => {
 })
 
 describe('pending command input', () => {
-  it.each<VimPendingCommand>([
-    { count: '2', motionCount: '', prefix: 'g' },
-    { count: '', motionCount: '', surround: { stage: 'replacement', target: '(', count: 1 } },
-  ])('keeps an unresolved prefix or surround available to its adapter (%j)', (pending) => {
-    const state = populatedState()
-    state.pending = pending
+  it.each<VimPendingCommand>([{ count: '2', motionCount: '', prefix: 'g' }])(
+    'keeps an unresolved prefix available to its adapter (%j)',
+    (pending) => {
+      const state = populatedState()
+      state.pending = pending
 
-    const accepted = beginVimCharacter(state, 'f', 'normal')
+      const accepted = beginVimCharacter(state, 'f', 'normal')
 
-    expect(accepted).toBe(false)
-    expect(state.pending).toBe(pending)
-    expect(takeVimCharacter(state, 'x')).toBeUndefined()
-    expect(state.lastFind).toBe(find)
-  })
+      expect(accepted).toBe(false)
+      expect(state.pending).toBe(pending)
+      expect(takeVimCharacter(state, 'x')).toBeUndefined()
+      expect(state.lastFind).toBe(find)
+    },
+  )
 
   it.each(['0', 'g', 'ArrowLeft', 'F1', 'F12', '1️⃣'])(
     'leaves a non-count key available to the command adapter (%s)',

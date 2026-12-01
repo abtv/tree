@@ -716,7 +716,7 @@ describe('editor keyboard handler', () => {
     expect(vim.verticalOperator).toHaveBeenNthCalledWith(5, 'node', 'd', 'up', 2)
     expect(vim.commandState.pending).toBeUndefined()
 
-    // `ys` is a surround prefix, not a vertical operator, and a plain `j` keeps navigating.
+    // An unsupported `s` cancels the operator, so the next `j` is not an operator motion.
     vi.mocked(vim.verticalOperator).mockClear()
 
     press('y', 's', 'j')
@@ -2244,7 +2244,6 @@ describe('editor keyboard handler', () => {
       { count: '', motionCount: '', prefix: 'z' },
       { count: '', motionCount: '', awaiting: 'r' },
       { count: '', motionCount: '', awaiting: 'f' },
-      { count: '', motionCount: '', surround: { stage: 'target', operation: 'delete', count: 1 } },
     ]
 
     for (const pending of unfinished) {
@@ -4757,14 +4756,27 @@ describe('editor keyboard handler', () => {
     expect(fixture.node().text).toBe('1234ababab')
   })
 
-  // @requirement PRODUCT.md §20.2.33
-  it('surrounds with ys and w only up to the end of the caret line', async () => {
-    const fixture = await textFixture({ id: 'node', text: 'ab cd\nef', children: [] })
-    fixture.input.setSelectionRange(3, 3)
+  // @requirement PRODUCT.md §20.2.27
+  it.each(['y', 'd', 'c'])('cancels %ss without changing text, caret, register or dot', async (operator) => {
+    const f = await textFixture({ id: 'node', text: '"one" two', children: [] })
+    f.input.setSelectionRange(2, 2)
+    const previousChange = { kind: 'delete', motion: 'l', count: 1 } as const
+    f.commandState.lastChange = previousChange
+    const previousRegister = { kind: 'text', value: 'kept' } as const
+    f.vim.register.current = previousRegister
 
-    fixture.press('y', 's', 'w', ')')
+    f.press(operator, 's')
 
-    expect(fixture.node().text).toBe('ab (cd)\nef')
+    expect(f.commandState.pending).toBeUndefined()
+    expect(f.commandState.lastChange).toBe(previousChange)
+    expect(f.vim.register.current).toBe(previousRegister)
+    expect(f.input.selectionStart).toBe(2)
+    expect(f.node().text).toBe('"one" two')
+    expect(f.vim.mode).toBe('normal')
+
+    f.press('.')
+
+    expect(f.node().text).toBe('"oe" two')
   })
 
   // @requirement PRODUCT.md §20.2.19

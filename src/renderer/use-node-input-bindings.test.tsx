@@ -1339,19 +1339,6 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  it('moves the caret to the surround start when changing a pair to itself leaves the text unchanged', async () => {
-    const f = await fixture({ document: { roots: [node('node', '"abc" x')] } })
-    f.input().setSelectionRange(2, 2)
-    for (const key of ['c', 's', '"', '"']) f.press(key)
-
-    expect(f.node().text).toBe('"abc" x')
-    expect(getCaret(f.input())).toBe(0)
-
-    f.press('x')
-
-    expect(f.node().text).toBe('abc" x')
-  })
-
   it('abandons a queued focus pass after a newer same-node pointer selection', async () => {
     const tasks: (() => void)[] = []
     vi.stubGlobal('queueMicrotask', (task: () => void) => tasks.push(task))
@@ -3773,84 +3760,20 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  it.each([
-    ['foo bar', 0, ['y', 's', 'i', 'w', '"'], '"foo" bar'],
-    ['say "hi" now', 5, ['d', 's', '"'], 'say hi now'],
-    ['say "hi" now', 5, ['c', 's', '"', ')'], 'say (hi) now'],
-    ['  foo', 3, ['y', 's', 's', ')'], '  (foo)'],
-  ] as const)('applies surround commands as one undoable edit: %s', async (text, cursor, keys, expected) => {
-    const f = await fixture({ document: { roots: [node('a', text)] } })
-    f.input().setSelectionRange(cursor, cursor)
-    for (const key of keys) f.press(key)
-
-    expect(f.node().text).toBe(expected)
-
-    act(() => f.store.undo())
-
-    expect(f.node().text).toBe(text)
-  })
-
-  it('repeats surround at the new word rather than fixed offsets', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'one two')] } })
-    f.input().setSelectionRange(0, 0)
-    for (const key of ['y', 's', 'i', 'w', ']']) f.press(key)
-    f.input().setSelectionRange(6, 6)
-
-    f.press('.')
-
-    expect(f.node().text).toBe('[one] [two]')
-  })
-
-  it.each([
-    ['2', 'y', 's', 's', ')'],
-    ['y', 's', 'i', 'w', 'z'],
-    ['d', 's', '"'],
-    ['d', 's', 'w'],
-  ])('leaves text unchanged for unsupported surround sequence %j', async (...keys) => {
-    const f = await fixture(),
-      before = f.snapshot().document
-    f.input().setSelectionRange(0, 0)
-    for (const key of keys) f.press(key)
-
-    expect(f.snapshot().document).toBe(before)
-  })
-
-  it('leaves an image-only node untouched by every surround command', async () => {
-    const f = await fixture({ document: { roots: [image('')] } }),
-      before = f.snapshot().document
-    for (const sequence of [
-      ['y', 's', 'i', 'w', ')'],
-      ['y', 's', 's', ')'],
-      ['d', 's', ')'],
-      ['c', 's', ')', '"'],
-    ]) {
-      for (const key of sequence) f.press(key)
-
-      expect(f.snapshot().document).toBe(before)
-    }
-
-    expect(f.result.current.vimMode).toBe('normal')
-  })
-
-  it('surrounds character Visual selection with S and returns to Normal mode', async () => {
+  // @requirement PRODUCT.md §20.2.27
+  it('keeps the character Visual selection when S is unsupported', async () => {
     const f = await fixture({ document: { roots: [node('a', 'foo bar')] } })
     f.input().setSelectionRange(0, 0)
-
-    f.press('v')
-    f.press('l')
-    f.press('l')
-    f.press('S')
-    f.press('z')
+    for (const key of ['v', 'l', 'l', 'S', '}']) f.press(key)
 
     expect(f.node().text).toBe('foo bar')
     expect(f.result.current.vimMode).toBe('visual')
     expect([f.input().selectionStart, f.input().selectionEnd]).toEqual([0, 3])
 
-    f.press('S')
-    f.press('}')
+    f.press('s')
 
-    expect(f.node().text).toBe('{foo} bar')
-    expect(f.result.current.vimMode).toBe('normal')
+    expect(f.node().text).toBe(' bar')
+    expect(f.result.current.vimMode).toBe('insert')
   })
 
   // @requirement PRODUCT.md §20.2.6

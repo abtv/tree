@@ -7,9 +7,11 @@ Date: 2026-09-26
 
 Node text carries hyperlink ranges as offsets into that text, so every text edit must restate those offsets. Native input can provide only the resulting string. In that case `reconcileLinkTextEdit` recovers one changed region by comparing the common prefix and suffix of the old and new strings. Commands with an exact range do not need this inference. When a plain character and its neighboring link character are identical, deleting either produces the same text but only deleting inside the link changes its destination or validity.
 
-A diff can express only one contiguous changed region. Vim-surround commands change two places at once — they add, remove, or replace a delimiter at each end of a range while leaving the text between them untouched. Routing such a command through a single diffing edit collapses both ends into one region spanning the whole range, so every hyperlink inside the range is treated as rewritten and dropped. Wrapping the entire text of a node is the worst case, because there is then no common prefix or suffix at all and the inferred region covers everything.
+A diff can express only one contiguous changed region. Vim-surround commands originally motivated disjoint edits because they changed two places at once: they added, removed, or replaced a delimiter at each end of a range while leaving the text between them untouched. Routing such a command through a single diffing edit collapses both ends into one region spanning the whole range, so every hyperlink inside the range is treated as rewritten and dropped. Wrapping the entire text of a node is the worst case, because there is then no common prefix or suffix at all and the inferred region covers everything.
 
 Splitting the command into two successive single-region edits would restate the offsets correctly but would also produce two history entries, so a single undo would leave the text half-surrounded.
+
+Vim-surround bindings were later removed. Vim case commands still need this decision because they edit the text on either side of a hyperlink without editing the link itself.
 
 ## Decision
 

@@ -18,7 +18,7 @@ function aliasFor(key: string, shiftKey: boolean): string | undefined {
 /**
  * Return the event to dispatch for a Vim key: an alias event whose `key` is the named command, the
  * original event when no alias applies, or `undefined` when the key was consumed here. Awaited
- * characters, surround delimiters and keys after a prefix keep the original key, so `f` followed by
+ * characters and keys after a prefix keep the original key, so `f` followed by
  * an arrow still cancels instead of finding `h`. `Delete` while a count is typed removes its last digit,
  * and `Home` ignores a typed count, as in Vim.
  */
@@ -31,7 +31,7 @@ export function aliasVimKeyEvent<E extends { key: string; shiftKey: boolean }>(
   const alias = aliasFor(event.key, event.shiftKey)
   if (alias === undefined || state === undefined) return event
   const pending = state.pending
-  if (pending?.awaiting !== undefined || pending?.surround !== undefined) return event
+  if (pending?.awaiting !== undefined) return event
   // After a prefix (`g`, `z`, a text-object `i`/`a`, or Leader) a special key is not a command, so
   // the raw key cancels it as in Vim.
   if (pending?.prefix !== undefined) return event

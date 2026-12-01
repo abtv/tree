@@ -135,15 +135,7 @@ type WriteOp =
   | { slot: 'clearCommandAssembly' }
 
 const commandCounts = { count: fc.string({ maxLength: 3 }), motionCount: fc.string({ maxLength: 3 }) }
-const operator = fc.constantFrom(
-  'd' as const,
-  'y' as const,
-  'c' as const,
-  's' as const,
-  'u' as const,
-  'U' as const,
-  '~' as const,
-)
+const operator = fc.constantFrom('d' as const, 'y' as const, 'c' as const, 'u' as const, 'U' as const, '~' as const)
 const pendingArbitrary: fc.Arbitrary<VimPendingCommand | undefined> = fc.option(
   fc.oneof(
     fc.record(commandCounts),
@@ -158,22 +150,6 @@ const pendingArbitrary: fc.Arbitrary<VimPendingCommand | undefined> = fc.option(
       ...commandCounts,
       operator,
       awaiting: fc.constantFrom('f' as const, 'F' as const, 't' as const, 'T' as const),
-    }),
-    fc.record({
-      ...commandCounts,
-      surround: fc.oneof(
-        fc.record({ stage: fc.constant('delimiter' as const), start: fc.nat(10), end: fc.nat(20) }),
-        fc.record({
-          stage: fc.constant('target' as const),
-          operation: fc.constantFrom('delete' as const, 'change' as const),
-          count: fc.integer({ min: 1, max: 9 }),
-        }),
-        fc.record({
-          stage: fc.constant('replacement' as const),
-          target: characterKey,
-          count: fc.integer({ min: 1, max: 9 }),
-        }),
-      ),
     }),
   ),
   { nil: undefined },

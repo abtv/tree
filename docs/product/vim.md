@@ -126,7 +126,6 @@ Normal mode also supports:
 * `d`, `y`, and `c` followed by an in-node motion (`h`, `l`, `w`, `W`, `b`, `B`, `e`, `E`, `ge`, `0`, `^`, `$`, `f`, `F`, `t`, `T`, `;`, or `,`) to delete, copy, or change the covered text; `dw`, `d$`, `cw`, `c$`, and `yw` are supported examples; `c` enters Insert mode after changing text.
 * `d`, `y`, and `c` followed by `j` or `k` to operate on whole subtrees: `dj` covers the current node and the next sibling, `d2j` the current node and the following two, and `dk` the previous sibling and the current node, each including every descendant.
 * The operator and motion counts multiply and clamp at the first and last sibling, so at a boundary the range is the current node alone; expanded descendant rows never count as separate members, and the range never includes the editable current-parent heading, on which these commands do nothing. `y` copies the ordered forest into the local Vim register, `d` copies and removes it as one undoable command, and `c` copies it, replaces the whole range with one fresh empty node at its first position as one undoable command, and enters Insert mode in that node. A command that cannot complete changes neither the document nor the register.
-* `ys` followed by an in-node motion or text object and a delimiter to surround the covered text, `yss` and a delimiter to surround the caret's line from its first non-whitespace character, `ds` and a delimiter to remove the nearest enclosing pair, and `cs` followed by a target and a replacement delimiter to change that pair.
 * `D` as `d$` and `C` as `c$`, operating from the caret through the end of the caret's line, and `Y` as `y$`, copying that text into the local Vim register without changing the document or the saved change for `.`.
 * `gu`, `gU`, and `g~` followed by an in-node motion or text object to lowercase, uppercase, or toggle the case of the covered text, and `guu`, `gUU`, and `g~~` for the caret's line.
 * Counts follow the underlying motion and multiply when given on both sides (`2gU3w`); a count before `guu`, `gUU`, or `g~~` adds the following lines of the node. The caret moves to the start of the covered range, and a range that matches nothing, or whose case does not change, changes nothing.
@@ -190,7 +189,7 @@ Normal mode also supports:
 * Plain-text `p` and `P` repeat the register value by the requested count in one edit.
 * `0` remains the beginning-of-text motion when no count is pending.
 * Counts do not extend in-node text edits across nodes. They apply to the Normal commands described above and to Normal `gJ` (§20.2.14). In whole-node Visual mode, counts apply to `>`, `<`, `p`, `P`, `j`, `k`, `J`, and `K` (§20.2.23). Sibling creation and fold commands do not take a count.
-* `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` do not accept a count. Each of them discards a command that is still being assembled — a pending count, operator, prefix, or a command awaiting a character or delimiter — and makes no change; a command awaiting a character or delimiter takes `u` as that character instead, and the `g` prefix takes it as the `gu` operator.
+* `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` do not accept a count. Each of them discards a command that is still being assembled — a pending count, operator, prefix, or a command awaiting a character — and makes no change; a command awaiting a character takes `u` as that character instead, and the `g` prefix takes it as the `gu` operator.
 * Word-motion deletion and yanking stop at the next word start, while `cw` and `cW` change through the current word or WORD end when the caret is on non-whitespace; `$`, `e`, and `E` ranges include the character at their far end and `ge` ranges also include the character under the caret, as in Vim; `ge` from the first character makes no change.
 * A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
 * Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
@@ -203,31 +202,21 @@ Normal mode also supports:
 * Counts follow Vim: `iw` and `iW` count each word/WORD run and each intervening whitespace run. `aw` and `aW` count only words/WORDs. Starting an around object in whitespace includes that leading run and the requested following words without adding trailing whitespace. Otherwise, around objects prefer trailing whitespace and include preceding whitespace when none follows. If the requested count is unavailable within the node, the command makes no change.
 * Inner and around quote objects use `"`, `'`, or backtick; bracket objects use either delimiter of `()`, `[]`, `{}`, or `<>`.
 * Quote objects follow Vim on the caret's line: on a quote, the pair is found by counting quotes from the line start; elsewhere the nearest quote before the caret opens the pair, or the first quote after the caret when none precedes it, so the object between two quoted strings is the text between them. A backslash escapes a quote. An around quote object also includes the whitespace after the closing quote, or before the opening quote when none follows; a count of two or more on an inner quote object includes the quotes without whitespace.
-* Inner objects exclude delimiters; around objects include them. Surround commands act on the quote pair itself, without its surrounding whitespace.
+* Inner objects exclude delimiters; around objects include them.
 * Bracket objects choose the nearest enclosing matched pair and counts choose successively outer pairs.
 * Unmatched objects make no change.
 * Text objects stay within the current node.
 
-#### 20.2.18 Surround Delimiters
-
-* Surround delimiters are `(`, `[`, `{`, `<`, their closing counterparts, `"`, `'`, and backtick, with `b`, `r`, `B`, and `a` accepted as aliases for `)`, `]`, `}`, and `>`.
-* An opening bracket adds one space inside the pair, while its closing counterpart adds none; removing or changing a pair named by an opening bracket also strips one such space from each side when present.
-* `ds` and `cs` accept either delimiter of a pair, act on the nearest enclosing pair, and a count selects successively outer pairs.
-* An unmatched pair or an unsupported delimiter makes no change.
-* The caret moves to the start of the affected range, and each surround command is one undoable change that preserves hyperlinks inside and outside the affected text.
-* In character-wise Visual mode, `S` followed by a delimiter surrounds the selection and returns to Normal mode; a surround that makes no change leaves the selection intact and remains in Visual mode.
-* Surround commands stay within the current node.
-
 #### 20.2.19 Dot Repeat
 
-* `.` repeats the last completed Vim change at the current caret or node, including text changes, surround commands, counted `dd`, subtree puts, shifts, joins, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
+* `.` repeats the last completed Vim change at the current caret or node, including text changes, counted `dd`, subtree puts, shifts, joins, case commands, `o` and `O` with text typed before Escape, and whole-node Visual mutations.
 * A completed Insert, change, or substitute session that ended with Escape is recorded as a text change and repeats at the current caret in any node, including a different one.
 * An Insert session that was interrupted by `Enter` or a split, breadcrumb or enter-control navigation, pointer focus, an application shortcut, a Vim toggle, undo or redo, or a shutdown flush is not recorded, and the previous repeatable change is kept.
 * This interruption rule also applies to structural Insert sessions started by `o`, `O`, or whole-node Visual `c` or `s`. The focus transfer that creates their new node does not interrupt the new session. A text pointer press, including one within the same node, interrupts recording.
 * Select-all, cut, and paste interrupt Insert recording through keyboard shortcuts, the editor context menu, and native paste events. Insert mode stays active and the command edits or selects the current text normally. Copy and a cut with no selected text do not interrupt recording.
 * A repeated deletion-only Insert edit leaves the Normal caret one position left of its insertion point, clamped at the beginning, as the original Escape does.
 * Repeated `o` opens a first child of the current node when the original `o` opened from a parent heading, or, when the original `o` opened from a selected node, applies the `o` rule above to the current node (a first child when expanded with children, otherwise a sibling after its subtree); repeated `O` opens a sibling above the current node.
-* As in Vim, a count before `.` replaces the count of a repeated text change, so `3x` followed by `2.` deletes two characters and a later `.` keeps the new count; this covers operators with a motion or text object, `x`, `X`, `s`, `r`, `~`, case operators, line commands such as `cc`, `S` and `gUU`, Insert and Replace, and text puts. Other repeated changes — structural commands, surround commands and a character Visual put — repeat that many times, stopping at the first failed repetition and keeping those that already completed.
+* As in Vim, a count before `.` replaces the count of a repeated text change, so `3x` followed by `2.` deletes two characters and a later `.` keeps the new count; this covers operators with a motion or text object, `x`, `X`, `s`, `r`, `~`, case operators, line commands such as `cc`, `S` and `gUU`, Insert and Replace, and text puts. Other repeated changes — structural commands and a character Visual put — repeat that many times, stopping at the first failed repetition and keeping those that already completed.
 * Each structural repetition is a separate undoable command and subtree puts assign fresh IDs on every repetition.
 * A repeated whole-node mutation applies to the original number of siblings starting at the current node; if that many siblings are unavailable, it makes no change.
 * A repeated `p` applies the put rule above to the current node, so it goes into the first children of an expanded branch or the current-parent heading, and after a collapsed branch or a leaf.
@@ -245,7 +234,6 @@ Normal mode also supports:
 * `y` copies the selection into an application-local plain-text register; `d` and `x` copy and delete it; and `c` and `s` copy and delete it before entering Insert mode.
 * When Visual deletion removes the final text character before an attached image, the Normal caret lands on the image.
 * Visual `u`, `U`, and `~` lowercase, uppercase, or toggle the case of the selection and return to Normal mode with the caret at the start of the operated range.
-* Visual `S` surrounds the selection as described above.
 * Visual `p` replaces the selection with a non-empty plain-text register and then stores the removed selection as the new register; Visual `P` performs the same replacement and keeps the incoming register. A count repeats the incoming text before the replacement, in one edit. A successful put returns to Normal mode with the caret on the final inserted character.
 * A Visual put with an empty or structured subtree register, or one the application cannot apply, does nothing, leaves the register unchanged, and remains in Visual mode.
 
@@ -315,6 +303,8 @@ Normal mode also supports:
 #### 20.2.27 Unsupported Keys, Composition and Selection Offsets
 
 * Unsupported unmodified keys do not edit text in Normal or Visual mode.
+* In Normal mode, `s` after a pending `y`, `d`, or `c` cancels that operator without changing the text, caret, register, or dot repeat. The next key starts a new command.
+* In character Visual mode, uppercase `S` is unsupported and leaves the selection and mode unchanged.
 * Application shortcuts using modifier keys retain their existing behavior.
 * Vim handling is suspended during native text composition in the editor that started it. Removing that editor or moving focus to another control releases the suspension, even if the original editor receives no composition-end event.
 * While the same editor has focus, a new text decoration, such as a Find match or date, waits until composition ends before changing the editor or its markup.
@@ -350,10 +340,10 @@ On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the curr
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 
-* A node's text can hold line breaks (§23.9, §13). As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, `g~~` and `yss` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
+* A node's text can hold line breaks (§23.9, §13). As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
 * `x`, `X`, `s`, `r`, `~` and Replace typing never delete or replace a line break; Replace inserts before it. `{count}$`, `{count}D`, `{count}C` and `{count}Y` reach the end of the following lines, clamped at the last one, and with a count above one they fail on the last line. `{count}cc`, `{count}S` and `{count}guu` cover that many lines, clamped at the last one.
 * A text that ends with a line break has no Normal position on its empty final line: the caret stays on the last character of the line before it, as on any line break.
 * `w`, `W`, `b`, `B` and `ge` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.
 * The Normal caret never rests on the line break that ends a nonempty line. `h` and `l` cross it like Vim's `whichwrap+=h,l`, `Escape` from Insert at a line start stays on that line, and `p` on an empty line puts its text on that line.
 * As in Vim, in Normal and character Visual mode `ArrowLeft` and `ArrowRight` act as `h` and `l`, `Shift+ArrowLeft` and `Shift+ArrowRight` as `b` and `w`, `Home` as `0` (ignoring a typed count), `End` as `$`, and `Backspace` as `h`, including after an operator and on Agenda rows without an editor.
-* `Delete` acts as `x`; while a count is being typed it removes the count's last digit instead. A key awaited after `f`, `t`, `r` or a surround command, and a key after a `g`, `z`, text-object or Leader prefix, keeps its own meaning, so an arrow there cancels the command.
+* `Delete` acts as `x`; while a count is being typed it removes the count's last digit instead. A key awaited after `f`, `t`, or `r`, and a key after a `g`, `z`, text-object or Leader prefix, keeps its own meaning, so an arrow there cancels the command.

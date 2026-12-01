@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  calculateSurround,
   calculateTextChange,
   caseEdits,
   insertPosition,
@@ -365,12 +364,6 @@ describe('Vim logical lines in a multiline node', () => {
 
   it('never leaves the caret on the line break after x deletes a line’s last character', () => {
     expect(calculateTextChange(text, 12, { kind: 'delete', motion: 'l', count: 1 })).toMatchObject({ nextCursor: 11 })
-  })
-
-  it('surrounds only the caret line with yss', () => {
-    expect(
-      calculateSurround(text, 9, { kind: 'surround-add', motion: 'line', count: 1, delimiter: ')' })?.nextText,
-    ).toBe('ab cd\n  (ef gh)\n\nij')
   })
 })
 
@@ -775,17 +768,5 @@ describe('Vim text changes beyond deletion', () => {
     expect(calculateTextChange('one two', 4, { kind: 'delete', motion: 'x', count: 1 })).toMatchObject({
       nextCursor: 4,
     })
-  })
-})
-
-describe('Vim surround calculation through the command resolver', () => {
-  it('resolves a surround delete and change into edits', () => {
-    expect(calculateSurround('say "hi" now', 5, { kind: 'surround-delete', target: '"', count: 1 })).toMatchObject({
-      nextText: 'say hi now',
-      cursor: 4,
-    })
-    expect(
-      calculateSurround('say "hi" now', 5, { kind: 'surround-change', target: '"', delimiter: ')', count: 1 }),
-    ).toMatchObject({ nextText: 'say (hi) now' })
   })
 })

@@ -906,61 +906,38 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
-    // Physical shifted-key order (docs/DEVELOPMENT.md §8): Shift's own keydown arrives before `)` and `{`.
-    // @requirement PRODUCT.md §20.2.18
-    test('adds, changes, and deletes surrounding pairs in Normal mode', { tag: '@input' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'root', text: 'one two three', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const editor = node(window, 1)
-      await editor.focus()
+    // @requirement PRODUCT.md §20.2.10
+    // @requirement PRODUCT.md §20.2.27
+    test(
+      'keeps shifted S as a Normal substitute but leaves the Visual selection unchanged',
+      { tag: '@input' },
+      async ({ userDataDir }, testInfo) => {
+        seedDocument(userDataDir, {
+          document: { roots: [{ id: 'root', text: 'one two', children: [] }] },
+          location: { currentParentId: null, selectedNodeId: 'root' },
+        })
+        const { window } = await launchTree(userDataDir)
+        const editor = node(window, 1)
+        await setCursor(editor, 0)
+        for (const key of ['v', 'l', 'l']) await window.keyboard.press(key)
 
-      await setCursor(editor, 4)
-      await lockSystemClipboard()
-      await window.keyboard.press('y')
-      await window.keyboard.press('s')
-      await window.keyboard.press('i')
-      await window.keyboard.press('w')
-      await window.keyboard.press('"')
+        // Shift has a physical keydown of its own before the uppercase key.
+        await pressShifted(window, 'S')
+        await pressShifted(window, '}')
 
-      await expect(editor).toHaveValue('one "two" three')
+        await expect(editor).toHaveValue('one two')
+        await expect(editor).toHaveJSProperty('selectionStart', 0)
+        await expect(editor).toHaveJSProperty('selectionEnd', 3)
+        await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
+        await editor.screenshot({ path: testInfo.outputPath('retained-visual-selection.png') })
+        await window.keyboard.press('Escape')
 
-      await setCursor(editor, 5)
-      await window.keyboard.press('c')
-      await window.keyboard.press('s')
-      await window.keyboard.press('"')
-      await pressShifted(window, ')')
+        await pressShifted(window, 'S')
 
-      await expect(editor).toHaveValue('one (two) three')
-
-      await setCursor(editor, 5)
-      await window.keyboard.press('d')
-      await window.keyboard.press('s')
-      await pressShifted(window, ')')
-
-      await expect(editor).toHaveValue('one two three')
-
-      // The opening bracket pads the inside; its closing counterpart does not.
-      await setCursor(editor, 4)
-      await lockSystemClipboard()
-      await window.keyboard.press('y')
-      await window.keyboard.press('s')
-      await window.keyboard.press('i')
-      await window.keyboard.press('w')
-      await pressShifted(window, '{')
-
-      await expect(editor).toHaveValue('one { two } three')
-
-      // Deleting with the opening key strips that padding again.
-      await setCursor(editor, 6)
-      await window.keyboard.press('d')
-      await window.keyboard.press('s')
-      await pressShifted(window, '{')
-
-      await expect(editor).toHaveValue('one two three')
-    })
+        await expect(editor).toHaveValue('')
+        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      },
+    )
   })
 
   // Fresh application: this seed starts inside a nested location.

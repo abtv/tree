@@ -76,7 +76,7 @@ Headers scroll with the content; none is sticky. Transitions between Agenda and 
 * Vim Normal and Visual give `Left`, `Right`, `Home`, `End` and `Backspace` their Vim meaning (§20.2.9). Up and Down keep the row navigation above.
 * Day text is copied as displayed, in its original case.
 * A pointer click on another row selects it with the caret at offset zero, and a click on the row that is already selected leaves its caret where it is.
-* Every command that would insert, change, delete, put, join, indent, surround or repeat text does nothing on these rows and keeps document, caret and mode unchanged.
+* Every command that would insert, change, delete, put, join, indent or repeat text does nothing on these rows and keeps document, caret and mode unchanged.
 
 #### Opening Tree from Agenda
 
@@ -139,7 +139,7 @@ Pending Cut/Paste operations apply only if their target node is still selected w
 
 ### 23.10 Structural Restrictions
 
-Agenda never creates or deletes nodes, reorders siblings, or changes real parents. It has no command to move an occurrence between days. Changing a node's dates or mark can change its day membership (§23.7, §23.12). `Tab`, `Shift+Tab`, `Cmd+Backspace`, `Cmd+,` on a node, Vim `>`/`<`, `gJ`, `dj`/`dk`, `cj`/`ck`, `yj`/`yk`, `gp`/`gP`, and structural dot repeats do nothing and retain focus, caret, mode and text. Awaited text characters and surround delimiters still work. These restrictions do not override completion acceptance (§20.9, §20.12).
+Agenda never creates or deletes nodes, reorders siblings, or changes real parents. It has no command to move an occurrence between days. Changing a node's dates or mark can change its day membership (§23.7, §23.12). `Tab`, `Shift+Tab`, `Cmd+Backspace`, `Cmd+,` on a node, Vim `>`/`<`, `gJ`, `dj`/`dk`, `cj`/`ck`, `yj`/`yk`, `gp`/`gP`, and structural dot repeats do nothing and retain focus, caret, mode and text. Awaited text characters still work. These restrictions do not override completion acceptance (§20.9, §20.12).
 
 `Backspace` on an empty direct match retains the node, including when it has no children. Removing text or dates never deletes a node automatically.
 

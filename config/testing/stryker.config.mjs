@@ -21,7 +21,6 @@ const config = {
     // Renderer modules with no React, DOM, or Electron imports; hooks and components stay out of scope.
     'src/renderer/vim-editing.ts',
     'src/renderer/vim-text-commands.ts',
-    'src/renderer/vim-surround.ts',
     'src/renderer/vim-caret-transition.ts',
     'src/renderer/caret-projection-state.ts',
     'src/renderer/vim-vertical-navigation.ts',
