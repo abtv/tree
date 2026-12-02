@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
 
 const dependencyFields = ['dependencies', 'devDependencies', 'optionalDependencies'] as const
 
 type Manifest = Partial<Record<(typeof dependencyFields)[number], Record<string, string>>>
 
-const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as Manifest
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as Manifest & {
+  overrides?: Record<string, string>
+}
 const lockfile = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8')) as {
-  packages: Record<string, Manifest & { version?: string }>
+  packages: Record<string, Manifest & { version?: string; dev?: boolean }>
 }
 
 it('declares exact versions for every direct dependency under ADR 0006', () => {
@@ -29,3 +32,14 @@ it('keeps direct dependency declarations and resolved lockfile versions synchron
     }
   }
 })
+
+it.runIf(manifest.overrides?.['tar@^7']?.startsWith('8.'))(
+  'does not require the node-gyp header downloader while tar uses the v8 API',
+  () => {
+    const nativePackages = Object.entries(lockfile.packages)
+      .filter(([path, pkg]) => !pkg.dev && existsSync(resolve(import.meta.dirname, '..', path, 'binding.gyp')))
+      .map(([path]) => path || '.')
+
+    expect(nativePackages).toEqual([])
+  },
+)
