@@ -984,6 +984,47 @@ describe('notes archive controller: import', () => {
     expect(dependencies.decodePng).toHaveBeenCalledOnce()
   })
 
+  it('keeps the next export cancellable while an abandoned import worker finishes stopping', async () => {
+    const { controller, scripted, userData } = await setup({ worker: 'scripted' })
+    await controller.chooseImportArchive()
+    const preparation = controller.prepareImport()
+    const importWorker = await waitForWorker(scripted)
+    let finishExit!: () => void
+    const exiting = new Promise<void>((resolve) => {
+      finishExit = resolve
+    })
+    importWorker.beforeExit = () => exiting
+    let exportJob: ReturnType<typeof controller.startExport> | undefined
+
+    try {
+      importWorker.send({
+        type: 'prepared',
+        fileBytes: 10,
+        incoming: { nodeCount: 1, imageCount: 0, missingImageCount: 0 },
+        current: { nodeCount: 2, imageCount: 1 },
+      })
+      await vi.waitFor(() => expect(importWorker.terminated).toBe(true))
+      await controller.cancel()
+      expect(await readdir(join(userData, '.notes-import'))).toEqual([])
+      await controller.chooseExportDestination()
+      exportJob = controller.startExport()
+      await vi.waitFor(() => expect(scripted).toHaveLength(2))
+
+      finishExit()
+      await preparation
+
+      await expect(controller.chooseImportArchive()).rejects.toThrow(BUSY_MESSAGE)
+      await controller.cancel()
+      await expect(exportJob).resolves.toEqual({ ok: false, canceled: true })
+      expect(scripted[1]!.terminated).toBe(true)
+    } finally {
+      finishExit()
+      await preparation
+      scripted[1]?.send({ type: 'error', message: 'Export ended.' })
+      await exportJob
+    }
+  })
+
   it('keeps the notes and resumes when the replacement fails before its journal', async () => {
     const { controller, destinations, fileServices, userData } = await setup()
 

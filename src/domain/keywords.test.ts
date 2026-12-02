@@ -374,9 +374,11 @@ describe('recognizing keywords', () => {
   it('recognizes nothing without keywords and caches occurrences by node identity', () => {
     const value = node('n', 'alex')
     const matcher = new KeywordMatcher(['alex'])
+    const empty = new KeywordMatcher([])
 
-    expect(new KeywordMatcher([]).empty).toBe(true)
-    expect(new KeywordMatcher([]).nodeKeywords(value)).toEqual([])
+    expect(empty.empty).toBe(true)
+    expect(empty.find(value.text)).toEqual([])
+    expect(empty.nodeKeywords(value)).toEqual([])
     expect(matcher.nodeKeywords(value)).toBe(matcher.nodeKeywords(value))
   })
 
@@ -421,6 +423,27 @@ describe('recognizing keywords', () => {
     expect(nodesWithKeyword(document, 'foo bar').map(({ id }) => id)).toEqual(['both', 'long'])
     // A node listed before stays listed even without an occurrence.
     expect(nodesWithKeyword(document, 'foo', new Set(['both'])).map(({ id }) => id)).toEqual(['both', 'short', 'long'])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §22.1
+  it('keeps listed nodes after their keyword is removed without searching unrelated text', () => {
+    let unrelatedReads = 0
+    const kept = node('kept', 'Removed')
+    const other: TreeNode = {
+      id: 'other',
+      children: [],
+      get text() {
+        unrelatedReads += 1
+        return 'Remaining'
+      },
+    }
+    const document: Document = { roots: [kept, other], keywords: ['Remaining'] }
+
+    const listed = nodesWithKeyword(document, 'removed', new Set([kept.id]))
+
+    expect(listed).toEqual([kept])
+    expect(unrelatedReads).toBe(0)
   })
 })
 

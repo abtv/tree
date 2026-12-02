@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   attachImage,
   attachmentSummary,
+  buildNodeIndex,
   cloneDocument,
   cloneNodeWithNewIds,
   createFirstChild,
@@ -14,6 +15,7 @@ import {
   insertSiblingBefore,
   insertSubtreeSibling,
   joinSiblingRange,
+  locateNode,
   moveSibling,
   moveSubtree,
   pasteMultilineText,
@@ -174,6 +176,37 @@ describe('document operation content and retention outcomes', () => {
 
     expect(attachmentSummary(initial)).toBe(attachmentSummary(createFirstChild(initial, 'empty', 'child')))
   })
+  it.each([
+    ['marked', toggleMarkNode],
+    ['starred', toggleStarNode],
+    ['struckThrough', (document: Document, id: string) => toggleStrikethrough(document, id, id)],
+  ] as const)('finds a %s node after editing without rescanning an untouched branch', (flag, toggle) => {
+    let unrelatedReads = 0
+    const children = [{ id: 'unrelated-child', text: '', children: [] }]
+    const document: Document = {
+      roots: [
+        { id: 'edited', text: '', children: [] },
+        {
+          id: 'unrelated',
+          text: '',
+          get children() {
+            unrelatedReads += 1
+            return children
+          },
+        },
+      ],
+    }
+    buildNodeIndex(document)
+    attachmentSummary(document)
+    unrelatedReads = 0
+
+    const updated = toggle(document, 'edited')
+
+    if (updated === undefined) throw new Error('Expected the existing node to be changed')
+    expect(locateNode(updated, 'edited')?.node[flag]).toBe(true)
+    expect(unrelatedReads).toBe(0)
+  })
+
   // @requirement PRODUCT.md §2.4
   it('selects the collapsed child beneath an expanded root at the root location', () => {
     const document: Document = {

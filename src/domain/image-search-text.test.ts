@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { attachmentSummary } from './document-attachments'
 import { imageSearchTextEnrichment } from './image-search-text'
 import type { TreeNode } from './document-types'
 
@@ -15,6 +16,7 @@ it('updates a nested image without changing its ancestors attachments or unrelat
   const other = image('other', 'Other recognition')
   const parent = { ...image('parent', 'Parent recognition'), children: [target] }
   const document = { roots: [parent, other] }
+  const summary = attachmentSummary(document)
 
   const result = imageSearchTextEnrichment('target', 'Recognized')(document)
 
@@ -22,6 +24,7 @@ it('updates a nested image without changing its ancestors attachments or unrelat
   expect(result.roots[0]!.children[0]!.attachment?.searchText).toBe('Recognized')
   expect(result.roots[1]).toBe(other)
   expect(target.attachment?.searchText).toBeUndefined()
+  expect(attachmentSummary(result)).toBe(summary)
 })
 
 it('preserves the document when the recognized value is already present', () => {
@@ -44,4 +47,42 @@ it('finds a moved image when the previous nested path no longer exists', () => {
 
   expect(result.roots[0]).toBe(moved.roots[0])
   expect(result.roots[1]!.attachment?.searchText).toBe('Recognized')
+})
+
+// @requirement PRODUCT.md §15.1
+it('does not reuse a previous image position occupied by another attachment', () => {
+  const target = image('target')
+  const other = image('other', 'Other recognition')
+  const enrich = imageSearchTextEnrichment('target', 'Recognized')
+  enrich({ roots: [target, other] })
+  const reordered = { roots: [other, target] }
+
+  const result = enrich(reordered)
+
+  expect(result.roots[0]).toBe(other)
+  expect(result.roots[1]!.attachment?.searchText).toBe('Recognized')
+})
+
+// @requirement PRODUCT.md §22.1
+it('does not scan a history snapshot known to have no copy of the image', () => {
+  let branchReads = 0
+  const target = image('target')
+  const unrelated: TreeNode = {
+    id: 'unrelated',
+    text: '',
+    get children() {
+      branchReads += 1
+      return []
+    },
+  }
+  const enrich = imageSearchTextEnrichment('target', 'Recognized')
+  enrich({ roots: [target, unrelated] })
+  const removed = { roots: [unrelated] }
+  attachmentSummary(removed)
+  branchReads = 0
+
+  const result = enrich(removed)
+
+  expect(result).toBe(removed)
+  expect(branchReads).toBe(0)
 })
