@@ -177,7 +177,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'does not repeat an Insert session interrupted by pointer focus',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -359,7 +359,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'moves buffered Replace from a linked editor to the clicked text in another node',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         const url = 'https://example.org'
         seedDocument(userDataDir, {
@@ -392,7 +392,7 @@ test.describe('Vim editing: text editing', () => {
     // @requirement PRODUCT.md §20.2.6
     test(
       'continues Replace at the clicked caret of the same node and undoes each click-separated edit',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: { roots: [{ id: 'root', text: 'abcdef', children: [] }] },
@@ -430,7 +430,7 @@ test.describe('Vim editing: text editing', () => {
     // @requirement PRODUCT.md §20.2.6
     test(
       'continues Replace in another node after committing the pending replacement',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -466,29 +466,33 @@ test.describe('Vim editing: text editing', () => {
     )
 
     // @requirement PRODUCT.md §20.2.6
-    test('continues Replace in another node when nothing was typed yet', { tag: '@input' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'root', text: 'abcd', children: [] },
-            { id: 'peer', text: 'peer', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const editor = node(window, 1)
-      await editor.focus()
+    test(
+      'continues Replace in another node when nothing was typed yet',
+      { tag: ['@linux', '@input'] },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: {
+            roots: [
+              { id: 'root', text: 'abcd', children: [] },
+              { id: 'peer', text: 'peer', children: [] },
+            ],
+          },
+          location: { currentParentId: null, selectedNodeId: 'root' },
+        })
+        const { window } = await launchTree(userDataDir)
+        const editor = node(window, 1)
+        await editor.focus()
 
-      await setCursor(editor, 0)
-      await window.keyboard.press('R')
-      await node(window, 2).click({ position: { x: 1, y: 8 } })
-      await window.keyboard.type('Y')
+        await setCursor(editor, 0)
+        await window.keyboard.press('R')
+        await node(window, 2).click({ position: { x: 1, y: 8 } })
+        await window.keyboard.type('Y')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      await expect(editor).toHaveValue('abcd')
-      await expect(node(window, 2)).toHaveValue('Yeer')
-    })
+        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+        await expect(editor).toHaveValue('abcd')
+        await expect(node(window, 2)).toHaveValue('Yeer')
+      },
+    )
 
     // @requirement PRODUCT.md §20.2.6
     test(
@@ -557,43 +561,47 @@ test.describe('Vim editing: text editing', () => {
 
     // The only Electron case for leaving an entered image caret through Replace and Escape (DEVELOPMENT.md §8
     // image-caret invariant); the attachment renders from a real file.
-    test('leaves an image caret on replacement text after Escape', { tag: '@boundary' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [{ id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-        },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      })
-      seedAttachmentImage(userDataDir, 'image')
-      const { window } = await launchTree(userDataDir)
-      const editor = node(window, 1)
-      await editor.focus()
+    test(
+      'leaves an image caret on replacement text after Escape',
+      { tag: ['@linux', '@boundary'] },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: {
+            roots: [{ id: 'root', text: 'abcd', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
+          },
+          location: { currentParentId: null, selectedNodeId: 'root' },
+        })
+        seedAttachmentImage(userDataDir, 'image')
+        const { window } = await launchTree(userDataDir)
+        const editor = node(window, 1)
+        await editor.focus()
 
-      await setCursor(editor, 1)
-      await editor.press('j')
+        await setCursor(editor, 1)
+        await editor.press('j')
 
-      await expect(editor).toHaveClass(/node-input-image-caret/)
+        await expect(editor).toHaveClass(/node-input-image-caret/)
 
-      await window.keyboard.press('R')
-      await window.keyboard.type('XY')
-      await window.keyboard.press('Escape')
+        await window.keyboard.press('R')
+        await window.keyboard.type('XY')
+        await window.keyboard.press('Escape')
 
-      await expect(editor).toHaveValue('abcdXY')
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(editor).not.toHaveClass(/node-input-image-caret/)
-      await expect(editor).toHaveJSProperty('selectionStart', 5)
-      await expect(editor).toHaveJSProperty('selectionEnd', 6)
+        await expect(editor).toHaveValue('abcdXY')
+        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        await expect(editor).not.toHaveClass(/node-input-image-caret/)
+        await expect(editor).toHaveJSProperty('selectionStart', 5)
+        await expect(editor).toHaveJSProperty('selectionEnd', 6)
 
-      await editor.press('l')
+        await editor.press('l')
 
-      await expect(editor).toHaveClass(/node-input-image-caret/)
+        await expect(editor).toHaveClass(/node-input-image-caret/)
 
-      await editor.press('h')
+        await editor.press('h')
 
-      await expect(editor).not.toHaveClass(/node-input-image-caret/)
-      await expect(editor).toHaveJSProperty('selectionStart', 5)
-      await expect(editor).toHaveJSProperty('selectionEnd', 6)
-    })
+        await expect(editor).not.toHaveClass(/node-input-image-caret/)
+        await expect(editor).toHaveJSProperty('selectionStart', 5)
+        await expect(editor).toHaveJSProperty('selectionEnd', 6)
+      },
+    )
   })
 
   // Fresh applications: Playwright media emulation survives renderer reload.
@@ -699,7 +707,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'ends a pending Replace session on Cmd+Shift+Z with a valid Normal caret',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -742,7 +750,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'commits a pending Replace session before entering the node with its enter control',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -769,7 +777,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'commits a pending Replace session before Cmd+Backspace deletes the node',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -858,29 +866,33 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
-    test('commits a pending Replace session before Cmd+A selects all', { tag: '@input' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'root', text: 'abcd', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const editor = node(window, 1)
-      await editor.focus()
+    test(
+      'commits a pending Replace session before Cmd+A selects all',
+      { tag: ['@linux', '@input'] },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: { roots: [{ id: 'root', text: 'abcd', children: [] }] },
+          location: { currentParentId: null, selectedNodeId: 'root' },
+        })
+        const { window } = await launchTree(userDataDir)
+        const editor = node(window, 1)
+        await editor.focus()
 
-      await setCursor(editor, 2)
-      await window.keyboard.press('R')
-      await window.keyboard.type('X')
+        await setCursor(editor, 2)
+        await window.keyboard.press('R')
+        await window.keyboard.type('X')
 
-      await expect(editor).toHaveValue('abXd')
+        await expect(editor).toHaveValue('abXd')
 
-      await window.keyboard.press('Meta+a')
+        await window.keyboard.press('Meta+a')
 
-      // The select-all feedback render must not rewind the committed replacement to the stored text.
-      await expect(editor).toHaveValue('abXd')
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(editor).toHaveJSProperty('selectionStart', 0)
-      await expect(editor).toHaveJSProperty('selectionEnd', 4)
-    })
+        // The select-all feedback render must not rewind the committed replacement to the stored text.
+        await expect(editor).toHaveValue('abXd')
+        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        await expect(editor).toHaveJSProperty('selectionStart', 0)
+        await expect(editor).toHaveJSProperty('selectionEnd', 4)
+      },
+    )
 
     test(
       'commits a pending Replace session before Cmd+A and Cmd+X cut the visible selection',
@@ -917,7 +929,7 @@ test.describe('Vim editing: text editing', () => {
 
     test(
       'does not record a plain Insert session as repeatable after entering the node with its enter control',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -987,7 +999,7 @@ test.describe('Vim editing: text editing', () => {
   // Fresh application: this seed starts inside a nested location.
   test(
     'does not record a plain Insert session as repeatable after a breadcrumb navigates to an ancestor',
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {

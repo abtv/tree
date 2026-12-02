@@ -67,7 +67,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     test(
       `extends character Visual across wrapped ${rich ? 'rich' : 'plain'} lines without leaving the node`,
       {
-        tag: '@render',
+        tag: ['@linux', '@render'],
       },
       async ({ userDataDir }) => {
         const base = 'A synthetic note with enough words to wrap over several visible lines. '.repeat(30)
@@ -672,7 +672,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   // @requirement PRODUCT.md §20.2.19
   test(
     'discards structural dot recording when a pointer click lands elsewhere',
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
@@ -744,7 +744,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     test(
       `preserves the previous dot change after a pointer interrupts structural ${command}`,
       {
-        tag: '@input',
+        tag: ['@linux', '@input'],
       },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
@@ -1068,7 +1068,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         // @requirement PRODUCT.md §20.2.6
         test(
           'places the Normal block by character on lines separated by hard line breaks',
-          { tag: '@input' },
+          { tag: ['@linux', '@input'] },
           async ({ userDataDir }) => {
             seedDocument(userDataDir, {
               document: { roots: [{ id: 'first', text: 'alpha\n\nbeta gamma', children: [] }] },
@@ -1245,7 +1245,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
     test(
       'places the Normal caret where a click lands inside a select-all selection',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: { roots: [{ id: 'first', text: 'alpha beta gamma', children: [] }] },
@@ -1895,7 +1895,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     // @requirement PRODUCT.md §20.8
     test(
       'H and L choose rows clear of the edge context and do not scroll',
-      { tag: '@render' },
+      { tag: ['@linux', '@render'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, longNestedSeed())
         const { window } = await launchTree(userDataDir)
@@ -2100,7 +2100,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   test(
     'ends character Visual at the Normal block when an undo or a top-level leave changes nothing',
     {
-      tag: '@input',
+      tag: ['@linux', '@input'],
     },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
