@@ -59,6 +59,34 @@ function fixture() {
 }
 
 describe('offline package lifecycle', () => {
+  it('requires a fresh update request when another window is open at admission', async () => {
+    const f = fixture()
+    f.install()
+    await f.emit('install')
+    const writer = { id: 'writer', url: base }
+    f.scope.clients.matchAll.mockResolvedValue([writer]).mockResolvedValueOnce([writer, { id: 'second', url: base }])
+    const reply = { onmessage: null as ((event: { data: string }) => void) | null, postMessage: vi.fn() }
+    reply.postMessage.mockImplementation((message) => {
+      if (message === 'prepared') reply.onmessage!({ data: 'commit' })
+    })
+    const request = {
+      data: { type: 'tree-offline-status', prepareUpdate: true, assets: [`${base}assets/app.js`] },
+      source: { id: writer.id },
+      ports: [reply],
+    }
+
+    await f.emit('message', request)
+
+    expect(reply.postMessage).toHaveBeenCalledExactlyOnceWith('other-windows')
+    expect(f.scope.skipWaiting).not.toHaveBeenCalled()
+
+    reply.postMessage.mockClear()
+    await f.emit('message', request)
+
+    expect(reply.postMessage.mock.calls).toEqual([['prepared'], ['activating']])
+    expect(f.scope.skipWaiting).toHaveBeenCalledOnce()
+  })
+
   it('refuses a second window that opens while the requesting runtime is being pinned', async () => {
     const f = fixture()
     f.install('running')

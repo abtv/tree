@@ -230,7 +230,12 @@ describe('browser editing service contracts', () => {
     f.values.set(
       'document:head',
       serializeState(
-        { roots: [{ id: 'root', text: 'saved', children: [], attachment: { id: 'photo', mimeType: 'image/png' } }] },
+        {
+          roots: [
+            { id: 'root', text: 'saved', children: [], attachment: { id: 'photo', mimeType: 'image/png' } },
+            { id: 'other', text: 'another row', children: [] },
+          ],
+        },
         { currentParentId: null, selectedNodeId: 'root' },
       ),
     )
@@ -241,7 +246,9 @@ describe('browser editing service contracts', () => {
 
     await store.initialize()
     await vi.waitFor(() =>
-      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ attachment: { width: 2, height: 1 } }] } }),
+      expect(store.getSnapshot()).toMatchObject({
+        document: { roots: [{ attachment: { width: 2, height: 1 } }, { id: 'other' }] },
+      }),
     )
     const unload = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(unload)
@@ -249,6 +256,21 @@ describe('browser editing service contracts', () => {
     expect(f.status()).toBe('Saved locally in this browser')
     expect(unload.defaultPrevented).toBe(false)
     expect(f.put).not.toHaveBeenCalled()
+
+    store.selectNode('other', 0)
+    const savingView = store.flushPersistence()
+    await vi.waitFor(() => expect(f.transactions).toHaveLength(1))
+    const savingUnload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(savingUnload)
+    f.transactions[0]!.oncomplete!()
+    await savingView
+
+    expect(savingUnload.defaultPrevented).toBe(false)
+    expect(f.put).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ location: { currentParentId: null, selectedNodeId: 'other' } }),
+      'head',
+    )
+    expect(f.status()).toBe('Saved locally in this browser')
   })
 
   it('keeps a changed document dirty until its successful retry clears the save error', async () => {

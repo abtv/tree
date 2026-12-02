@@ -365,6 +365,45 @@ describe('update save boundary', () => {
     expect(f.worker.postMessage).toHaveBeenCalledOnce()
   })
 
+  it('still activates the chosen waiting update when the active package reports a mismatch during the save', async () => {
+    vi.useFakeTimers()
+    const active = new Worker()
+    active.state = 'activated'
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    let finishSave!: () => void
+    const save = new Promise<void>((resolve) => {
+      finishSave = resolve
+    })
+    const f = await controller(() => save, { active })
+    f.container.controller = active
+    const probe = active.postMessage.mock.calls[0]![1][0]!
+    f.worker.postMessage.mockImplementationOnce((_, ports) =>
+      prepare(ports[0]!, () => {
+        f.worker.state = 'activated'
+        f.registration.waiting = null
+        f.registration.active = f.worker
+        f.container.controller = f.worker
+      }),
+    )
+
+    f.button.click()
+    probe.postMessage({ ready: false })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(probe.close).toHaveBeenCalledOnce()
+    expect(f.worker.postMessage).not.toHaveBeenCalled()
+    expect(f.suspendWrites).not.toHaveBeenCalled()
+
+    finishSave()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(f.worker.postMessage).toHaveBeenCalledOnce()
+    expect(active.postMessage).toHaveBeenCalledOnce()
+    expect(f.suspendWrites).toHaveBeenCalledOnce()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('rechecks the waiting package after saving before sending an activation request', async () => {
     let finish!: () => void
     const f = await controller(
