@@ -67,20 +67,23 @@ describe('joinSiblingRange', () => {
 
   it('moves hyperlink ranges with their text', () => {
     const url = 'https://example.com'
+    const lastUrl = 'https://example.org'
     const linked: Document = {
       roots: [
         { id: 'a', text: `see ${url} `, links: [{ start: 4, end: 4 + url.length, url }], children: [] },
         { id: 'b', text: ` ${url} end`, links: [{ start: 1, end: 1 + url.length, url }], children: [] },
+        { id: 'c', text: ` ${lastUrl}`, links: [{ start: 1, end: 1 + lastUrl.length, url: lastUrl }], children: [] },
       ],
     }
+    const prefix = `see ${url}  ${url} end `
 
-    const result = joined(linked, 'a', 2)
-    const text = `see ${url}  ${url} end`
+    const result = joined(linked, 'a', 3)
 
-    expect(result.document.roots[0]!.text).toBe(text)
+    expect(result.document.roots[0]!.text).toBe(prefix + lastUrl)
     expect(result.document.roots[0]!.links).toEqual([
       { start: 4, end: 4 + url.length, url },
       { start: 6 + url.length, end: 6 + 2 * url.length, url },
+      { start: prefix.length, end: prefix.length + lastUrl.length, url: lastUrl },
     ])
   })
 

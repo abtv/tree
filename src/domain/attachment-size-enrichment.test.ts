@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { attachmentIdsWithoutDimensions, attachmentSizeEnrichment } from './attachment-size-enrichment'
+import {
+  attachmentIdsWithoutDimensions,
+  attachmentSizeEnrichment,
+  sameDocumentExceptAttachmentSizes,
+} from './attachment-size-enrichment'
 import { attachmentSummary, type Document, type TreeNode } from './document'
 
 function image(id: string, attachmentId: string, size?: { width: number; height: number }): TreeNode {
@@ -78,6 +82,22 @@ describe('attachment size enrichment', () => {
 
     expect(previous.roots[0]).toBe(next.roots[0])
     expect(enrich(current)).toBe(next)
+  })
+
+  it('distinguishes size corrections from text edits and from an unacknowledged snapshot', () => {
+    const saved: Document = { roots: [image('a', 'photo')] }
+    const edited: Document = { roots: [{ ...saved.roots[0]!, text: 'New caption' }] }
+    const fill = attachmentSizeEnrichment(new Map([['photo', { width: 2, height: 1 }]]), 'fill')
+    const correct = attachmentSizeEnrichment(new Map([['photo', { width: 3, height: 1 }]]), 'replace')
+
+    const filled = fill(saved)
+    const corrected = correct(filled)
+    const correctedEdit = correct(fill(edited))
+
+    expect(sameDocumentExceptAttachmentSizes(corrected, saved)).toBe(true)
+    expect(sameDocumentExceptAttachmentSizes(edited, saved)).toBe(false)
+    expect(sameDocumentExceptAttachmentSizes(correctedEdit, corrected)).toBe(false)
+    expect(sameDocumentExceptAttachmentSizes(corrected, undefined)).toBe(false)
   })
 
   it('skips tree traversal when the cached snapshot contains no images', () => {

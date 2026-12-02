@@ -537,6 +537,22 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('starts a new undo step when the same row is edited from a keyword view', async () => {
+    const { store } = await setup()
+    store.selectNode('vim', 0)
+    store.editText('vim', 'Alex needs Vim today')
+
+    expect(store.openKeyword('alex')).toBe(true)
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+    store.editText('vim', 'Alex needs Vim tomorrow')
+    store.undo()
+
+    expect(textOf(store, 'vim')).toBe('Alex needs Vim today')
+    store.undo()
+    expect(textOf(store, 'vim')).toBe('Alex needs Vim')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('stays open through Undo and Redo and keeps the heading after removing the keyword there', async () => {
     const { store } = await setup()
     store.openKeyword('alex')

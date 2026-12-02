@@ -4,6 +4,7 @@ import {
   wordMotionTarget,
   firstNonWhitespace,
   imageTextReturnCursor,
+  lineFirstNonBlank,
   lineLastCharacter,
   normalLineCursor,
   isImageCaretCursor,
@@ -410,6 +411,7 @@ describe('Vim text-object boundaries', () => {
   it.each([
     ['no quote after the caret', '"x" a', 4],
     ['an unclosed quote', 'a "x', 0],
+    ['the opening delimiter of a later unclosed quote', '"one" "two', 6],
     ['a quote only on another line', '"a"\nb', 4],
     ['an empty first line before a quoted line', '\n"ab"', 0],
   ] as const)('selects nothing for %s', (_name, text, cursor) => {
@@ -441,6 +443,25 @@ describe('Vim word motions at clamped boundaries', () => {
     expect(normalLineCursor(text, 4)).toBe(4)
     expect(lineLastCharacter(text, 4)).toBe(4)
     expect(vimPastePosition(text, 4, true)).toBe(4)
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it('reaches the end of the next WORD when counted cW steps through an empty line', () => {
+    const text = 'one\n\ntwo three'
+
+    expect(wordMotionTarget(text, 0, 'W', 2, true)).toBe(7)
+  })
+
+  it('moves ge from within indentation to the preceding empty line', () => {
+    const text = 'abc\n\n  def'
+
+    expect(wordMotionTarget(text, 6, 'ge')).toBe(4)
+  })
+
+  it('uses the start of a whitespace-only middle line as its first nonblank position', () => {
+    const text = 'one\n \t\n two'
+
+    expect(lineFirstNonBlank(text, 5)).toBe(4)
   })
 
   it('stops a word-end motion at the final punctuation run without passing the node edge', () => {

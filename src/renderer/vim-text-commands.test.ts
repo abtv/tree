@@ -177,6 +177,48 @@ describe('Vim text command calculations', () => {
     expect(projected.createsNewLink).toBe(true)
   })
 
+  // @requirement PRODUCT.md §20.2.19
+  it.each([
+    ['an insertion', 'Z', 0, 'Zq'],
+    ['a deletion', '', 1, ''],
+  ] as const)('replays %s across a link after a substitute', (_name, inserted, deleted, tail) => {
+    const url = 'https://a.test'
+    const text = `x ${url} q`
+    const link = { start: 2, end: 2 + url.length, url }
+
+    const result = calculateTextChange(
+      text,
+      0,
+      { kind: 'substitute', count: 1, insertOffset: text.length - 2, insertedText: inserted, deleteCount: deleted },
+      true,
+    )
+
+    if (result?.kind !== 'edit' || result.edits === undefined) throw new Error('Expected separate edit ranges')
+    expect(result.nextText).toBe(` ${url} ${tail}`)
+    expect(replayLinkedTextSplices(text, [link], result.edits)).toEqual({
+      text: result.nextText,
+      links: [{ start: 1, end: 1 + url.length, url }],
+      createsNewLink: false,
+    })
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('clamps a replayed typing offset to the end of a shorter node without losing its link', () => {
+    const url = 'https://a.test'
+    const text = `pre x ${url}`
+    const link = { start: 6, end: text.length, url }
+    const change = { kind: 'substitute', count: 1, insertOffset: text.length + 5, insertedText: ' Z' } as const
+
+    const result = calculateTextChange(text, 4, change, true)
+
+    if (result?.kind !== 'edit' || result.edits === undefined) throw new Error('Expected separate edit ranges')
+    expect(replayLinkedTextSplices(text, [link], result.edits)).toEqual({
+      text: `pre  ${url} Z`,
+      links: [{ start: 5, end: text.length - 1, url }],
+      createsNewLink: false,
+    })
+  })
+
   it('replays a deletion-only Insert edit at the caret left by Escape', () => {
     expect(
       calculateTextChange(

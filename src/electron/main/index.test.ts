@@ -395,6 +395,40 @@ describe('packaged desktop update wiring', () => {
     expect(f.state().updateReady).toBe(true)
   })
 
+  // @requirement PRODUCT.md §25.1
+  it.each(['downloaded', 'offered'] as const)(
+    'updates the menu when an abandoned panel closes (%s)',
+    async (status) => {
+      const f = await packagedSetup()
+      const archive = mocks.createArchive.mock.lastCall![0] as NotesArchiveControllerDependencies
+      mocks.archive.isIdle.mockReturnValue(false)
+      if (status === 'downloaded') f.downloaded()
+      else f.updater.emit('update-available', testUpdateInfo('1.2.4'))
+      f.window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+      f.ipc.setNotesMenuState!({ canImport: true, canExport: true, canInstallUpdate: true })
+      f.window.webContents.emit('did-stop-loading')
+      await Promise.resolve()
+      expect(f.state().updateReady).toBe(false)
+      mocks.menu.mockClear()
+
+      mocks.archive.isIdle.mockReturnValue(true)
+      archive.onCanceledChoiceSettled!()
+
+      if (status === 'downloaded') expect(f.state().updateReady).toBe(true)
+      else expect(mocks.menu).not.toHaveBeenCalled()
+    },
+  )
+
+  it('accepts a panel closing without an updater in an unpackaged build', async () => {
+    await setup()
+    const archive = mocks.createArchive.mock.lastCall![0] as NotesArchiveControllerDependencies
+    mocks.menu.mockClear()
+
+    archive.onCanceledChoiceSettled!()
+
+    expect(mocks.menu).not.toHaveBeenCalled()
+  })
+
   it('does not republish update actions when loading finishes with an undownloaded offer', async () => {
     const f = await packagedSetup()
     f.updater.emit('update-available', testUpdateInfo('1.2.4'))

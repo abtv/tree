@@ -83,6 +83,10 @@ it('uses explicit save and cleanup intervals without changing other clock timers
   expect(save).not.toHaveBeenCalled()
 
   await clock.advanceTo(300)
+
+  expect(save).toHaveBeenCalledOnce()
+  expect(cleanupAttachments).not.toHaveBeenCalled()
+
   scheduler.requestAttachmentCleanup()
   await settle()
   await clock.advanceTo(999)

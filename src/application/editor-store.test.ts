@@ -2297,6 +2297,7 @@ describe('EditorStore', () => {
     const before = store.getSnapshot()
 
     expect(store.pasteNodeForest('a', 'after', forest, 2)).toBe(false)
+    expect(store.applyNodeVisual('p', 'a', 'a', forest, '', 2)).toBeUndefined()
     expect(store.applyNodeVisual('P', 'a', 'a', forest, '', 2)).toBeUndefined()
 
     expect(store.getSnapshot()).toBe(before)
@@ -2714,7 +2715,7 @@ describe('EditorStore', () => {
       const before = store.getSnapshot()
       if (before.status !== 'ready') throw new Error('Expected a ready editor.')
 
-      if (command === 'split') store.createSiblingOrFirstChild(0)
+      if (command === 'split') expect(store.createSiblingOrFirstChild(0)).toBe(false)
       else if (command === 'child') expect(store.createChild()).toBe(false)
       else store.createChildWithText('Inserted')
 
@@ -2907,6 +2908,33 @@ describe('EditorStore', () => {
       location: { selectedNodeId: 'next' },
       focus: { nodeId: 'next', cursor: 0 },
     })
+  })
+
+  // @requirement PRODUCT.md §8.2
+  it('moves a final empty inline child after its parent on Enter', async () => {
+    const services = loadedState(
+      { roots: [{ id: 'parent', text: 'Parent', children: [{ id: 'empty', text: '', children: [] }] }] },
+      { currentParentId: null, selectedNodeId: 'parent' },
+    )
+    const createId = vi.fn(() => 'unused')
+    const store = new EditorStore(services, createId)
+    await store.initialize()
+    store.toggleExpansion('parent')
+    store.selectNode('empty', 0)
+
+    const moved = store.createSiblingOrFirstChild(0)
+
+    expect(moved).toBe(true)
+    expect(store.getSnapshot()).toMatchObject({
+      document: {
+        roots: [
+          { id: 'parent', children: [] },
+          { id: 'empty', text: '' },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'empty' },
+    })
+    expect(createId).not.toHaveBeenCalled()
   })
 
   it.each([false, true])('Enter at text end follows the selected parent expansion (expanded: %s)', async (expanded) => {
@@ -4604,6 +4632,72 @@ describe('EditorStore', () => {
     expect(finishNewSession).not.toHaveBeenCalled()
     await store.flushPersistence()
     expect(finishNewSession).toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §20.2.30
+  it('keeps a queued history write visible to quit after its predecessor completes', async () => {
+    const { services } = deferredSaveServices()
+    const store = new EditorStore(services, ids('root'))
+    await store.initialize()
+    let release!: () => void
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const second = vi.fn(() => blocked)
+    store.queueCommandHistoryWrite(async () => {})
+    store.queueCommandHistoryWrite(second)
+    await vi.waitFor(() => expect(second).toHaveBeenCalledOnce())
+
+    let flushed = false
+    const flush = store.flushPersistence().then(() => {
+      flushed = true
+    })
+    await tick()
+    const finishedBeforeHistory = flushed
+    release()
+    await flush
+
+    expect(finishedBeforeHistory).toBe(false)
+    expect(services.saves).toHaveLength(0)
+  })
+
+  // @requirement PRODUCT.md §20.2.30
+  it('waits for command history queued during the second document drain', async () => {
+    const { services, pending } = deferredSaveServices()
+    const store = new EditorStore(services, ids('root'))
+    await store.initialize()
+    let releaseFirst!: () => void
+    let releaseSecond!: () => void
+    const firstBlocked = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    const secondBlocked = new Promise<void>((resolve) => {
+      releaseSecond = resolve
+    })
+    const first = vi.fn(() => firstBlocked)
+    const second = vi.fn(() => secondBlocked)
+    store.queueCommandHistoryWrite(first)
+    let flushed = false
+    const flush = store.flushPersistence().then(() => {
+      flushed = true
+    })
+    await vi.waitFor(() => expect(first).toHaveBeenCalledOnce())
+    await tick()
+
+    store.editText('root', 'one two three four five six seven eight nine ten')
+    await vi.waitFor(() => expect(pending).toHaveLength(1))
+    releaseFirst()
+    await tick()
+    store.queueCommandHistoryWrite(second)
+    await vi.waitFor(() => expect(second).toHaveBeenCalledOnce())
+    pending[0]!.resolve()
+    await tick()
+    const finishedBeforeHistory = flushed
+    releaseSecond()
+    await flush
+
+    expect(finishedBeforeHistory).toBe(false)
+    expect(services.saves).toHaveLength(1)
   })
 
   it('waits for the immediate save a post-save pending-edit commit requests', async () => {

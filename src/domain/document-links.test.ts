@@ -516,6 +516,16 @@ describe('link normalization and edit outcomes', () => {
 })
 
 describe('replaceLinkedText', () => {
+  it('does not turn unchanged plain URL text into a hyperlink', () => {
+    const url = 'https://a.test'
+
+    expect(replaceLinkedText(url, [], 0, url.length, url)).toEqual({
+      text: url,
+      links: [],
+      createsNewLink: false,
+    })
+  })
+
   // @requirement PRODUCT.md §20.2.16
   it('does not mistake a repeated character beside a link for a character inside it', () => {
     const url = 'https://a.test'
@@ -682,7 +692,6 @@ describe('replayLinkedTextSplices', () => {
     ['precedes a previous range', 0, 0],
     ['starts below zero', -1, 0],
     ['ends before its start', 3, 2],
-    ['ends beyond the original text', 2, 100],
     ['has a fractional start', 2.5, 3],
     ['has a fractional end', 2, 3.5],
   ] as const)('keeps the original text and links when a splice %s', (_name, start, end) => {
@@ -694,6 +703,19 @@ describe('replayLinkedTextSplices', () => {
       { start: 0, end: 1, inserted: '' },
       { start, end, inserted: 'changed' },
       { start: text.length, end: text.length, inserted: ' https://b.test' },
+    ])
+
+    expect(result).toEqual({ text, links, createsNewLink: false })
+  })
+
+  it('rejects the whole replay if its final splice extends beyond the original text', () => {
+    const url = 'https://a.test'
+    const text = `x ${url}`
+    const links = [{ start: 2, end: text.length, url }]
+
+    const result = replayLinkedTextSplices(text, links, [
+      { start: 0, end: 1, inserted: 'edited' },
+      { start: text.length, end: text.length + 1, inserted: ' https://b.test' },
     ])
 
     expect(result).toEqual({ text, links, createsNewLink: false })

@@ -168,7 +168,10 @@ it('opens a keyword with Cmd+click on an occurrence in the current-parent headin
 })
 
 // @requirement PRODUCT.md §20.16.4
-it('keeps the heading motion count through a physical Shift keydown', async () => {
+it.each([
+  ['a count', ['2', '3'], 'middle'],
+  ['a counted prefix', ['2', '3', 'g'], 'last'],
+] as const)('handles Delete after %s on the keyword heading', async (_label, keys, node) => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
@@ -184,13 +187,12 @@ it('keeps the heading motion count through a physical Shift keydown', async () =
   const heading = screen.getByRole('heading', { name: 'Carol' })
   expect(heading).toHaveFocus()
 
-  await f.press(heading, '2')
-  await f.press(heading, '3')
+  for (const key of keys) await f.press(heading, key)
   await f.press(heading, 'Delete')
   await f.press(heading, 'Shift', { shiftKey: true })
   await f.press(heading, 'G', { shiftKey: true })
 
-  expect(ready(f).focus.nodeId).toBe('middle')
+  expect(ready(f).focus.nodeId).toBe(node)
 })
 
 // @requirement PRODUCT.md §20.16.4

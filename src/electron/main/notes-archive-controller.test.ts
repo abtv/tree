@@ -126,7 +126,9 @@ class ScriptedWorker extends EventEmitter implements ArchiveWorkerHandle {
   }
 }
 
-async function setup(options: { worker?: 'real' | 'scripted'; withNotes?: boolean } = {}) {
+async function setup(
+  options: { worker?: 'real' | 'scripted'; withNotes?: boolean; onChoiceSettled?: () => void } = {},
+) {
   const home = await mkdtemp(join(tmpdir(), 'tree-notes-controller-'))
   roots.push(home)
   const userData = join(home, 'Library', 'Application Support', 'Tree')
@@ -165,6 +167,7 @@ async function setup(options: { worker?: 'real' | 'scripted'; withNotes?: boolea
     decodePng: vi.fn((bytes: Uint8Array) => bytes.byteLength > 0),
     sendProgress: vi.fn(),
     showItemInFolder: vi.fn(),
+    ...(options.onChoiceSettled === undefined ? {} : { onCanceledChoiceSettled: options.onChoiceSettled }),
     homeDirectory: home,
     now: () => NOW,
   }
@@ -844,6 +847,44 @@ describe('notes archive controller: import', () => {
 
     expect(await readdir(join(userData, '.notes-import'))).toEqual([])
   })
+
+  it('keeps a new file choice when cleanup of an abandoned panel finishes', async () => {
+    const { controller, destinations, dialogs, fileServices, userData } = await setup()
+    await writeArchive(join(destinations, 'Tree Notes 2026-10-20.zip'), headWithImages([]), {})
+    await controller.chooseImportArchive()
+    await controller.prepareImport()
+    let closePanel!: () => void
+    dialogs.showSaveDialog.mockReturnValueOnce(
+      new Promise((resolve) => {
+        closePanel = () => resolve({ canceled: true })
+      }),
+    )
+    let releaseCleanup!: () => void
+    const cleanup = new Promise<void>((resolve) => {
+      releaseCleanup = resolve
+    })
+    const discard = fileServices.discardStagingDirectory
+    vi.spyOn(fileServices, 'discardStagingDirectory').mockImplementationOnce(async (directory) => {
+      await cleanup
+      await discard(directory)
+    })
+
+    const oldPanel = controller.chooseExportDestination()
+    const cancel = controller.cancel()
+    try {
+      closePanel()
+      await oldPanel
+      await expect(controller.chooseImportArchive()).resolves.toMatchObject({ ok: true })
+    } finally {
+      releaseCleanup()
+      await cancel
+    }
+
+    expect(await readdir(join(userData, '.notes-import'))).toEqual([])
+    await expect(controller.prepareImport()).resolves.toMatchObject({ ok: true })
+    await controller.cancel()
+  })
+
   it('prepares a browser archive, replaces the notes and reports the Replaced Notes folder once', async () => {
     const { controller, destinations, data, userData, dependencies, fileServices } = await setup()
     const incoming = headWithImages(['b', 'missing'], 'Imported')
@@ -1027,11 +1068,30 @@ describe('notes archive controller: import', () => {
 })
 
 describe('notes archive controller: quitting', () => {
-  it.each(['export', 'import'] as const)('discards a late %s choice after cancellation', async (kind) => {
-    const { controller, dialogs, destinations } = await setup()
+  it('discards an abandoned import choice when there is no cancellation observer', async () => {
+    const { controller } = await setup()
+
+    const choosing = controller.chooseImportArchive()
+    await controller.cancel()
+
+    await expect(choosing).resolves.toEqual({ ok: false, canceled: true })
+    expect(controller.isIdle!()).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §25.1
+  it.each([
+    ['export', 'selected'],
+    ['export', 'rejected'],
+    ['export', 'quitting'],
+    ['import', 'selected'],
+    ['import', 'rejected'],
+    ['import', 'quitting'],
+  ] as const)('discards a canceled %s panel that settles while %s', async (kind, outcome) => {
+    const settled = vi.fn()
+    const { controller, dialogs, destinations } = await setup({ onChoiceSettled: settled })
     let finish!: () => void
-    const gate = new Promise<void>((resolve) => {
-      finish = resolve
+    const gate = new Promise<void>((resolve, reject) => {
+      finish = () => (outcome === 'rejected' ? reject(new Error('The panel closed')) : resolve())
     })
     const path = join(destinations, 'late.zip')
     dialogs.showSaveDialog.mockImplementationOnce(async () => {
@@ -1042,16 +1102,28 @@ describe('notes archive controller: quitting', () => {
       await gate
       return { canceled: false, filePaths: [path] }
     })
-    const choice = kind === 'export' ? controller.chooseExportDestination() : controller.chooseImportArchive()
+    const choose = () => (kind === 'export' ? controller.chooseExportDestination() : controller.chooseImportArchive())
+    const choice = choose()
 
     await controller.cancel()
+    if (outcome === 'quitting') expect(controller.shutdown()).toBeNull()
+
     expect(controller.isIdle!()).toBe(false)
+    expect(settled).not.toHaveBeenCalled()
+    settled.mockImplementation(() => expect(controller.isIdle!()).toBe(true))
+
     finish()
 
     await expect(choice).resolves.toEqual({ ok: false, canceled: true })
     expect(controller.isIdle!()).toBe(true)
+    expect(settled).toHaveBeenCalledTimes(outcome === 'quitting' ? 0 : 1)
     await expect(controller.prepareImport()).rejects.toThrow('No archive was chosen.')
     await expect(controller.startExport()).rejects.toThrow('No export destination was chosen.')
+
+    if (outcome !== 'quitting') {
+      await expect(choose()).resolves.toMatchObject({ ok: true })
+      expect(settled).toHaveBeenCalledTimes(1)
+    }
   })
 
   it.each(['export', 'import'] as const)('ignores a completed %s panel choice after shutdown began', async (kind) => {

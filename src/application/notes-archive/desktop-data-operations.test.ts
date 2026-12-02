@@ -1205,7 +1205,7 @@ describe('desktop notes operations', () => {
   })
 
   it('stops listeners and timers on disposal and ignores a late native choice', async () => {
-    const { operations, api, stops } = harness()
+    const { operations, api, store, stops } = harness()
     const choice = deferred<{ ok: true; fileName: string }>()
     api.chooseNotesExportDestination.mockReturnValueOnce(choice.promise)
 
@@ -1214,6 +1214,7 @@ describe('desktop notes operations', () => {
     choice.resolve({ ok: true, fileName: 'Late.zip' })
     await job
 
+    expect(store.flushPersistence).not.toHaveBeenCalled()
     expect(api.startNotesExport).not.toHaveBeenCalled()
     for (const stop of stops) expect(stop).toHaveBeenCalledOnce()
     expect(api.cancelNotesOperation).toHaveBeenCalledOnce()

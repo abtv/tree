@@ -311,6 +311,15 @@ describe('insertRepeatChange', () => {
     expect(insertRepeatChange(session, 'abc')).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.2.19
+  it('keeps a large substitute count because it counts removed characters, not copies of typed text', () => {
+    const change = { kind: 'substitute', count: 600_000 } as const
+
+    const saved = insertRepeatChange({ nodeId: 'a', baseline: '', position: 0, change }, 'ok')
+
+    expect(saved).toEqual({ ...change, insertedText: 'ok', insertOffset: 0, deleteCount: 0 })
+  })
+
   it('still captures a zero-length diff for an unchanged change or substitute session', () => {
     expect(
       insertRepeatChange(
