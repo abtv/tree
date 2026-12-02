@@ -347,6 +347,11 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange(' one.two', 2, 'i', 'w')).toEqual({ start: 1, end: 4 })
   })
 
+  // @requirement PRODUCT.md §20.2.17
+  it('does not include preceding punctuation as an around-word separator', () => {
+    expect(textObjectRange('one.two', 5, 'a', 'w')).toEqual({ start: 4, end: 7 })
+  })
+
   it('selects around a WORD run and extends over following whitespace', () => {
     expect(textObjectRange('one.two  three', 1, 'a', 'W')).toEqual({ start: 0, end: 9 })
   })
@@ -374,6 +379,11 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange('a(b)c', 1, 'a', '(')).toEqual({ start: 1, end: 4 })
   })
 
+  // @requirement PRODUCT.md §20.2.17
+  it.each([0, 4])('ignores a bracket pair outside the caret at %i', (cursor) => {
+    expect(textObjectRange('a(b)c', cursor, 'i', '(')).toBeUndefined()
+  })
+
   it('selects both bracket delimiters from either side', () => {
     expect(textObjectRange('a<b>', 2, 'i', '<')).toEqual({ start: 2, end: 3 })
     expect(textObjectRange('a<b>', 2, 'a', '<')).toEqual({ start: 1, end: 4 })
@@ -383,6 +393,13 @@ describe('Vim text-object boundaries', () => {
   it('selects a quote pair when the cursor sits on either delimiter', () => {
     expect(textObjectRange('"x"', 0, 'i', '"')).toEqual({ start: 1, end: 2 })
     expect(textObjectRange('"x"', 2, 'i', '"')).toEqual({ start: 1, end: 2 })
+  })
+
+  // @requirement PRODUCT.md §20.2.17
+  it('skips the escaped quote when matching the opening delimiter under the caret', () => {
+    const text = '"a\\"b"'
+
+    expect(textObjectRange(text, 0, 'i', '"')).toEqual({ start: 1, end: 5 })
   })
 
   // @requirement PRODUCT.md §20.2.17
@@ -426,6 +443,19 @@ describe('Vim text-object boundaries', () => {
 })
 
 describe('Vim word motions at clamped boundaries', () => {
+  // @requirement PRODUCT.md §20.2.33
+  it('keeps the Normal caret on the first empty line', () => {
+    expect(normalLineCursor('\ntext', 0)).toBe(0)
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  it.each(['w', 'W'] as const)('stops %s on the next consecutive empty line', (motion) => {
+    const text = 'one\n\n\n  two'
+
+    expect(wordMotionTarget(text, 4, motion)).toBe(5)
+    expect(wordMotionTarget(text, 4, motion, 2)).toBe(8)
+  })
+
   // @requirement PRODUCT.md §20.2.33
   it('stops on an empty middle line and lets a second motion leave it', () => {
     const text = 'one\n\ntwo'

@@ -389,7 +389,7 @@ describe('Vim repeated find motion', () => {
     ['; after T. moves on to the previous match', 'a.b.c', 4, ';T.', 1, 2],
     [', after t. (as T) moves on to the previous match', '.a.b', 3, ';T.', 1, 1],
     ['a counted ; counts the adjacent match, as in Vim', 'a.b.c', 0, ';t.', 2, 2],
-    ['; after f. is unchanged by the adjacent rule', 'a.b.c', 1, ';f.', 1, 3],
+    ['; after f. stops at the adjacent match', 'a..b.', 1, ';f.', 1, 2],
   ] as const)('%s', (_name, text, cursor, motion, count, target) => {
     expect(textMotion(text, cursor, motion, count)?.target).toBe(target)
   })
@@ -416,6 +416,7 @@ describe('Vim logical lines in a multiline node', () => {
     ['^ to the first non-blank', 12, '^', 1, 8],
     ['$ to the line end', 8, '$', 1, 12],
     ['2$ to the end of the next line', 0, '2$', 1, 12],
+    ['a counted $ past the final line', 0, '$', 9, 16],
     ['w stops on an empty line', 11, 'w', 1, 14],
     ['b stops on an empty line', 15, 'b', 1, 14],
     ['l stops on the last character', 11, 'l', 5, 12],
@@ -449,6 +450,7 @@ describe('Vim logical lines in a multiline node', () => {
     ['~ with a count past the line end', 11, { kind: 'case', mode: 'toggle', count: 9 }, 'ab cd\n  ef GH\n\nij'],
     ['guu', 9, { kind: 'case', mode: 'upper', motion: 'all', count: 1 }, 'ab cd\n  EF GH\n\nij'],
     ['p on an empty line', 14, { kind: 'paste', after: true, text: 'z' }, 'ab cd\n  ef gh\nz\nij'],
+    ['a on an empty line', 14, { kind: 'insert', entry: 'a', insertedText: '!' }, 'ab cd\n  ef gh\n!\nij'],
     ['A text after the line', 8, { kind: 'insert', entry: 'A', insertedText: '!' }, 'ab cd\n  ef gh!\n\nij'],
     ['I text at the first non-blank', 12, { kind: 'insert', entry: 'I', insertedText: '!' }, 'ab cd\n  !ef gh\n\nij'],
   ] as const)('edits the caret line for %s', (_name, cursor, change, nextText) => {
@@ -517,8 +519,24 @@ describe('Vim operator ranges', () => {
     })
   })
 
+  // @requirement PRODUCT.md §20.2.33
+  it.each([
+    ['the last word without trailing spaces', 'one  \n  two', 0, '  \n  two', 'one'],
+    ['the indentation without a preceding line break', 'one\n  two', 4, 'one\ntwo', '  '],
+  ] as const)('deletes %s with dw', (_name, text, cursor, nextText, registerText) => {
+    const result = calculateTextChange(text, cursor, { kind: 'delete', motion: 'w', count: 1 })
+
+    expect(result).toMatchObject({ kind: 'edit', nextText, registerText })
+  })
+
+  // @requirement PRODUCT.md §20.2.16
+  it.each(['b', 'B'])('does not start a change with c%s at the first character', (motion) => {
+    expect(calculateTextChange('one two', 0, { kind: 'change', motion, count: 1 })).toBeUndefined()
+  })
+
   it('makes no change for ge at the first character', () => {
     expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge', count: 1 })).toBeUndefined()
+    expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'ge', count: 1 })).toBeUndefined()
   })
 
   it('reports where a yank starts', () => {
