@@ -98,6 +98,28 @@ describe('Vim text command calculations', () => {
     })
   })
 
+  // @requirement PRODUCT.md §20.2.16
+  it.each([
+    ['W', 'one\n\n  two three', 'Z three'],
+    ['W', 'one\n\n\ntwo three', 'Z three'],
+    ['W', 'one\n\n  ', 'Z'],
+    ['W', 'one\n\n  .two three', 'Z three'],
+    ['w', 'one\n\n  .two three', 'Ztwo three'],
+  ] as const)('changes through the counted %s end across whitespace in %j', (motion, text, expected) => {
+    const change = calculateTextChange(text, 0, { kind: 'change', motion, count: 2, insertedText: 'Z' })
+
+    expect(change).toMatchObject({ kind: 'edit', nextText: expected, nextCursor: 0 })
+  })
+
+  // @requirement PRODUCT.md §20.2.19
+  it('replays a counted word change across an empty line from its new offset', () => {
+    const text = 'keep one\n\n  two three'
+
+    const result = calculateTextChange(text, 5, { kind: 'change', motion: 'W', count: 2, insertedText: 'Z' }, true)
+
+    expect(result).toMatchObject({ kind: 'edit', nextText: 'keep Z three', nextCursor: 5 })
+  })
+
   it('replays an insertion using its recorded offset and deletion count', () => {
     expect(
       calculateTextChange(

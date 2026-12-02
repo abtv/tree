@@ -258,14 +258,11 @@ export function wordMotionTarget(
       target = Math.max(0, target)
     } else {
       target = Math.min(target, last - 1)
-      if (!wordStart) {
-        if (kindAt(target) !== 'space') target += 1
-        while (target < last && kindAt(target) === 'space') target += 1
-      }
-      if (wordStart && motion === 'W' && kindAt(target) === 'space') {
-        target += 1
-        if (target < last && kindAt(target) !== 'space') target = afterRun(target, last)
-      } else if (target < last) target = afterRun(target, last)
+      if (!wordStart && kindAt(target) !== 'space') target += 1
+      // The last step of cw/cW from nonblank text is a word-end step, even
+      // if a previous step landed on an empty line rather than a word.
+      while (target < last && kindAt(target) === 'space') target += 1
+      if (target < last) target = afterRun(target, last)
       target -= 1
     }
     if (target === before) break

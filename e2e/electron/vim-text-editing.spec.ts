@@ -35,6 +35,50 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 // shifted-key order of Normal commands, native text-editing keys, application shortcuts, pointer and blur
 // interruptions, the system clipboard and committed Replace baselines.
 test.describe('Vim editing: text editing', () => {
+  // @requirement PRODUCT.md §20.2.16
+  test(
+    'restores the Normal caret after a counted change across an empty line',
+    { tag: '@render' },
+    async ({ userDataDir }, testInfo) => {
+      const text = 'one\n\n  two three'
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'root', text, children: [] },
+            { id: 'neighbor', text: 'neighbor', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await setCursor(editor, 0)
+
+      await window.keyboard.press('c')
+      await window.keyboard.press('2')
+      await pressShifted(window, 'W')
+
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(editor).toHaveJSProperty('selectionEnd', 0)
+
+      await window.keyboard.type('Z')
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('Z three')
+      await expect(editor).toBeFocused()
+      await expect(editor).toHaveJSProperty('selectionStart', 0)
+      await expect(editor).toHaveJSProperty('selectionEnd', 1)
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(node(window, 2)).toHaveValue('neighbor')
+      await editor.screenshot({ path: testInfo.outputPath('counted-change-after-empty-line.png') })
+
+      await window.keyboard.press('u')
+
+      await expect(editor).toHaveValue(text)
+    },
+  )
+
   // @requirement PRODUCT.md §4.3
   test(
     'deletes, replaces, puts after and overwrites a joined emoji whole (rich)',
