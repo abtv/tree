@@ -3,7 +3,9 @@ import {
   closeApp,
   describeForEachEditingMode,
   expect,
+  fireIdleSave,
   firePaste,
+  idleSavePoll,
   launchTree,
   node,
   nodeTexts,
@@ -83,6 +85,43 @@ test.describe('external hyperlinks (mode-independent)', () => {
 // The shared Insert link appearance keeps Standard-mode baselines (docs/DEVELOPMENT.md §8).
 test.describe('external hyperlinks (standard editing)', () => {
   test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §16.1
+  test(
+    'saves a deletion beside an unchanged link at idle, not immediately',
+    { tag: '@boundary' },
+    async ({ userDataDir }, testInfo) => {
+      const url = 'https://example.com'
+      const text = `${url} remove this`
+      const link = { start: 0, end: url.length, url }
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text, links: [link], children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await window.clock.install()
+      await setCursor(editor, url.length)
+
+      await window.keyboard.press('Shift+End')
+      await window.keyboard.press('Backspace')
+
+      await expect(editor).toHaveText(url)
+      await expect(editor.getByRole('link')).toHaveAttribute('href', url)
+      await window.evaluate(() => globalThis.window.treeApi.load())
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(text)
+      await editor.screenshot({ path: testInfo.outputPath('unchanged-link-after-delete.png') })
+
+      await fireIdleSave(window)
+
+      await expect
+        .poll(() => readPersisted(userDataDir).document.roots[0], idleSavePoll)
+        .toMatchObject({
+          text: url,
+          links: [link],
+        })
+    },
+  )
 
   test(
     'edits linked characters with immediate styling and destination updates',

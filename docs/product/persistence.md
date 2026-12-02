@@ -18,6 +18,7 @@ A save is performed when:
 * no document change has occurred for ten seconds while changes are pending.
 
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
+Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
 Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and changing an Agenda timeline day fold (§23.5) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 

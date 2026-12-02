@@ -38,6 +38,44 @@ describe('link normalization and edit outcomes', () => {
   const url = 'https://a.test'
   const link = { start: 0, end: url.length, url }
 
+  // @requirement PRODUCT.md §16.1
+  it.each([
+    [`${url} remove this`, 0],
+    [`remove this ${url}`, 'remove this '.length],
+    [`hello ${url}`, 'hello '.length],
+  ] as const)('does not request an immediate save after deleting adjacent text from %s', (text, start) => {
+    const result = reconcileLinkTextEdit(text, [{ ...link, start, end: start + url.length }], url)
+
+    expect(result).toEqual({ links: [link], createsNewLink: false })
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('requests an immediate save when deletion creates a second link with the same URL', () => {
+    const start = url.length + 1
+
+    const result = reconcileLinkTextEdit(`${url} x${url}`, [link], `${url} ${url}`)
+
+    expect(result).toEqual({ links: [link, { start, end: start + url.length, url }], createsNewLink: true })
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('requests an immediate save when deletion creates a different URL at the same range', () => {
+    const nextUrl = `${url.slice(0, -2)}AB`
+
+    const result = reconcileLinkTextEdit(`${url}XAB`, [link], nextUrl)
+
+    expect(result).toEqual({ links: [{ ...link, url: nextUrl }], createsNewLink: true })
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('still requests an immediate save when a replacement contains a URL at the old range', () => {
+    const originalLink = { start: 4, end: 4 + url.length, url }
+
+    const result = reconcileLinkTextEdit(`one ${url} two`, [originalLink], `new ${url} end`)
+
+    expect(result).toEqual({ links: [originalLink], createsNewLink: true })
+  })
+
   it('does not create a link from an unchanged unlinked URL', () => {
     expect(reconcileLinkTextEdit(url, [], url)).toEqual({ links: [], createsNewLink: false })
   })

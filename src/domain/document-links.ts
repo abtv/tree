@@ -161,9 +161,19 @@ function reconcileLinkEditAt(
     const first = recognized[0]!.start
     const last = recognized.at(-1)!.end
     const untouched = retained.filter((link) => link.end <= first || link.start >= last)
+    // A deletion can rediscover one unchanged URL on either side of the removed
+    // text. Check the original ranges: a repeated prefix can make the inferred
+    // deletion appear to overlap the first characters of an unchanged URL.
+    const alreadyLinked =
+      start === newEnd &&
+      links.some(
+        (link) =>
+          link.url === recognized[0]!.url &&
+          ((link.start === first && link.end === last) || (link.start + delta === first && link.end + delta === last)),
+      )
     return {
       links: normalizeLinks([...untouched, ...recognized], nextText),
-      createsNewLink: true,
+      createsNewLink: !alreadyLinked,
     }
   }
   const shiftedDraft =
