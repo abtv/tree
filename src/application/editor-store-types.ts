@@ -37,8 +37,8 @@ export interface Clock {
 }
 
 export interface FocusIntent {
-  /** Reveal the caret line when arriving at a read-only projected row. */
-  readonly revealLine?: boolean
+  /** Reveal a caret line, or the change site of a successful undo or redo. */
+  readonly revealLine?: boolean | 'history'
   /** Going back: place the row at this distance from the top of the window (`docs/PRODUCT.md` §7.1). */
   readonly returnRowTop?: number
   nodeId: NodeId

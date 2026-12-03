@@ -434,15 +434,16 @@ function mockAppDragRects(): void {
         ? 0
         : 48 + Number(this.dataset.nodeIndex ?? 0) * 24
     const width = breadcrumb !== undefined ? 40 : 600
+    const height = this.classList.contains('scroll-viewport') ? 600 : 24
     return {
       x: left,
       y: top,
       left,
       top,
       right: left + width,
-      bottom: top + 24,
+      bottom: top + height,
       width,
-      height: 24,
+      height,
       toJSON: () => ({}),
     }
   })

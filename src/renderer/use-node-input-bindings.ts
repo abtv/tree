@@ -721,6 +721,16 @@ export function useNodeInputBindings({
         const state = store.getSnapshot()
         return state.status === 'ready' && state.focus?.token === focus.token
       }
+      const isCurrentLine = (): boolean => {
+        const state = store.getSnapshot()
+        return (
+          state.status === 'ready' &&
+          origin.status === 'ready' &&
+          state.document === origin.document &&
+          state.focus.token === focus.token &&
+          projection.isCurrentFocusWork(work)
+        )
+      }
       if (!viewportReveal.hasLine()) viewportReveal.cancel()
       const applyFocus = (firstPass = false): void => {
         if (!searchFocus.canProjectFocus()) return
@@ -731,19 +741,20 @@ export function useNodeInputBindings({
         if (!keepSearchFocus) input.focus({ preventScroll: true })
         if (!preserve) {
           const row = input.closest('.node-row, .agenda-row') ?? input
-          if (firstPass && focus.revealLine === true) {
+          if (firstPass && focus.revealLine === 'history') {
+            const attachment = hasAttachmentCharacter(input) && focus.cursor === nodeText(input).length
+            viewportReveal.beginLine(() => inputs.current.get(focus.nodeId), focus.cursor, isCurrentLine, {
+              rowIfFits: '.node-row, .agenda-row, .current-parent',
+              keepContext,
+              attachment,
+            })
+          } else if (firstPass && focus.revealLine === true) {
             const destination = () => inputs.current.get(focus.nodeId)
             if (origin.status === 'ready' && origin.agenda === undefined) {
-              const isFindCurrent = (): boolean => {
-                const state = store.getSnapshot()
-                return (
-                  state.status === 'ready' &&
-                  state.document === origin.document &&
-                  state.focus.token === focus.token &&
-                  projection.isCurrentFocusWork(work)
-                )
-              }
-              viewportReveal.beginLine(destination, focus.cursor, isFindCurrent, { wholeRowIfFits: true, keepContext })
+              viewportReveal.beginLine(destination, focus.cursor, isCurrentLine, {
+                rowIfFits: '.node-row',
+                keepContext,
+              })
             } else viewportReveal.beginLine(destination, focus.cursor, isCurrent)
           } else if (firstPass && focus.returnRowTop !== undefined)
             viewportReveal.beginAt(row, focus.returnRowTop, isCurrent)

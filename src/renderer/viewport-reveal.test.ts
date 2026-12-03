@@ -169,7 +169,7 @@ describe('viewport reveal lifecycle', () => {
       () => input,
       80,
       () => true,
-      { wholeRowIfFits: true, keepContext: false },
+      { rowIfFits: '.node-row', keepContext: false },
     )
 
     expect(revealRectInViewport).toHaveBeenLastCalledWith(new DOMRect(0, 700, 400, 60), false, row)
@@ -195,6 +195,31 @@ describe('viewport reveal lifecycle', () => {
 
     expect(revealRectInViewport).toHaveBeenCalledTimes(3)
     expect(observed.size).toBe(0)
+  })
+
+  it.each([
+    { height: 600, expected: new DOMRect(0, 700, 400, 220) },
+    { height: 260, expected: new DOMRect(14, 740, 180, 180) },
+  ])('reveals the terminal image in a tall row with $height pixels available', ({ height, expected }) => {
+    const { viewport, row, reveal } = fixture()
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, height)
+    row.className = 'node-row'
+    row.getBoundingClientRect = () => new DOMRect(0, 100, 400, 820)
+    const input = document.createElement('textarea')
+    const attachment = document.createElement('button')
+    attachment.className = 'attachment-button'
+    attachment.getBoundingClientRect = () => new DOMRect(14, 740, 180, 180)
+    row.append(input, attachment)
+
+    reveal.beginLine(
+      () => input,
+      80,
+      () => true,
+      { rowIfFits: '.node-row', keepContext: true, attachment: true },
+    )
+
+    expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 80)
+    expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(expected, true, input, 0)
   })
 
   it.each([25, 45])('uses the full Agenda row only when it is one line (%ipx)', (height) => {

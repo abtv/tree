@@ -22,7 +22,7 @@ import {
 // Vim resolves its pending Insert session before Cmd+Z and Cmd+Shift+Z, so the native text, creation and split
 // history keeps both modes. App.history-identity.test.tsx checks complete split documents and restored identities
 // through the real App and store.
-describeForEachEditingMode('undo and redo', () => {
+describeForEachEditingMode('undo and redo', ({ mode }) => {
   test('undoes and redoes a text edit, a node creation and a split', { tag: '@input' }, async ({ userDataDir }) => {
     const { window } = await launchTree(userDataDir)
     const rows = window.locator('[aria-label^="Node "]')
@@ -67,6 +67,68 @@ describeForEachEditingMode('undo and redo', () => {
     await expect(node(window, 1)).toHaveValue('Cur')
     await expect(node(window, 2)).toHaveValue('rent!')
   })
+
+  // @requirement PRODUCT.md §10
+  test(
+    'reveals the changed line after leaving its parent and after scrolling away',
+    { tag: ['@input', '@render'] },
+    async ({ userDataDir }, testInfo) => {
+      const lines = 70
+      const prefix = 'Before the change\n'.repeat(lines)
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'branch',
+              text: 'Edited branch',
+              children: [{ id: 'edited', text: `${prefix}Target`, children: [] }],
+            },
+            { id: 'elsewhere', text: 'Another node', children: [] },
+          ],
+        },
+        location: { currentParentId: 'branch', selectedNodeId: 'edited' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const edited = window.locator('[data-node-id="edited"] .node-input')
+      await setCursor(edited, prefix.length)
+      await typeInto(edited, 'New ')
+      await expect(edited).toHaveValue(`${prefix}New Target`)
+      if (mode === 'vim') await window.keyboard.press('Escape')
+
+      await window.keyboard.press('Meta+,')
+      await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
+      await expect(node(window, 2)).toBeFocused()
+      await expect(edited).toHaveCount(0)
+
+      const changedLineVisible = () =>
+        edited.evaluate((field, line) => {
+          const area = field.closest('.scroll-viewport')!.getBoundingClientRect()
+          const bounds = field.getBoundingClientRect()
+          const style = getComputedStyle(field)
+          const height = Number.parseFloat(style.lineHeight)
+          const top = bounds.top + Number.parseFloat(style.paddingTop) + line * height - field.scrollTop
+          return top >= area.top - 1 && top + height <= area.bottom + 1
+        }, lines)
+
+      await window.keyboard.press(mode === 'vim' ? 'u' : 'Meta+z')
+
+      await expect(edited).toBeFocused()
+      await expect(edited).toHaveValue(`${prefix}Target`)
+      await expect.poll(changedLineVisible).toBe(true)
+      await window.screenshot({ path: testInfo.outputPath('history-undo-revealed.png') })
+
+      await window.locator('.scroll-viewport').evaluate((viewport) => {
+        viewport.scrollTop = 0
+      })
+      await expect.poll(changedLineVisible).toBe(false)
+      await window.keyboard.press(mode === 'vim' ? 'Control+r' : 'Meta+Shift+z')
+
+      await expect(edited).toBeFocused()
+      await expect(edited).toHaveValue(`${prefix}New Target`)
+      await expect.poll(changedLineVisible).toBe(true)
+      await window.screenshot({ path: testInfo.outputPath('history-redo-revealed.png') })
+    },
+  )
 })
 
 // The tests below do not pass through an editing-mode divergence, so they run once.

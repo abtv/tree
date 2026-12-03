@@ -36,12 +36,21 @@ function lineRevealRect(element: HTMLElement, cursor: number): DOMRect {
   return caretLineRect(element, cursor)
 }
 
+function attachmentRevealRect(row: Element, line: DOMRect): DOMRect {
+  const image = row.querySelector('.attachment-button, .attachment-placeholder')?.getBoundingClientRect()
+  if (image === undefined || image.height === 0) return line
+  // At the terminal image, include its preceding text line when both fit.
+  const lineAndImage = new DOMRect(line.left, line.top, line.width, image.bottom - line.top)
+  return fitsWithContext(lineAndImage) ? lineAndImage : image
+}
+
 interface RevealIntent {
   element: () => Element | undefined
   keepContext: boolean
   isCurrent: () => boolean
   cursor?: number
-  wholeRowIfFits?: boolean
+  rowIfFits?: string
+  attachment?: boolean
   region?: () => DOMRect | undefined
   clickedInput?: HTMLElement
   /** A remembered distance of the row from the top of the window (`docs/PRODUCT.md` §7.1). */
@@ -101,7 +110,7 @@ export function createViewportReveal() {
     // A counted motion can end outside the mounted window. Retain its intent until React mounts it.
     if (element === undefined) return
     if (!element.isConnected) return cancel()
-    const treeRow = intent.wholeRowIfFits ? (element.closest('.node-row') ?? element) : undefined
+    const row = intent.rowIfFits === undefined ? undefined : (element.closest(intent.rowIfFits) ?? element)
     if (intent.region !== undefined) {
       const rect = intent.region()
       if (rect === undefined) return
@@ -117,13 +126,14 @@ export function createViewportReveal() {
         })
       } else revealInViewport(element, intent.keepContext)
     } else {
-      const wholeRow = treeRow?.getBoundingClientRect()
+      const wholeRow = row?.getBoundingClientRect()
       if (wholeRow !== undefined && fitsWithContext(wholeRow)) {
-        revealRectInViewport(wholeRow, intent.keepContext, treeRow)
+        revealRectInViewport(wholeRow, intent.keepContext, row)
       } else {
         const line = lineRevealRect(element as HTMLElement, intent.cursor)
-        if (treeRow !== undefined) revealRectInViewport(line, intent.keepContext, element, findPanelInset(element))
-        else revealRectInViewport(line, intent.keepContext, element)
+        const rect = row !== undefined && intent.attachment ? attachmentRevealRect(row, line) : line
+        if (row !== undefined) revealRectInViewport(rect, intent.keepContext, element, findPanelInset(element))
+        else revealRectInViewport(rect, intent.keepContext, element)
       }
     }
     rememberScroll()
@@ -132,7 +142,7 @@ export function createViewportReveal() {
     observer.disconnect()
     observedElement = element
     // Three targets regardless of document size: destination, content and the fixed viewport.
-    for (const target of new Set([treeRow ?? element, viewportContent(), viewportScroller()])) {
+    for (const target of new Set([row ?? element, viewportContent(), viewportScroller()])) {
       if (target !== undefined) observer.observe(target)
     }
   }
@@ -146,7 +156,7 @@ export function createViewportReveal() {
     element: () => HTMLElement | undefined,
     cursor: number,
     isCurrent: () => boolean,
-    options?: { wholeRowIfFits: boolean; keepContext: boolean },
+    options?: { rowIfFits: string; keepContext: boolean; attachment?: boolean },
   ): void => {
     cancel()
     intent = { element, cursor, keepContext: true, isCurrent, ...options }
@@ -216,7 +226,7 @@ export function createViewportReveal() {
       if (
         intent.region !== undefined ||
         ['PageUp', 'PageDown', 'Home', 'End'].includes(event.key) ||
-        (intent.wholeRowIfFits &&
+        (intent.rowIfFits !== undefined &&
           event.key.startsWith('Arrow') &&
           event.target instanceof Element &&
           event.target.closest('.node-input'))

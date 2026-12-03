@@ -2294,6 +2294,10 @@ export class EditorStore {
     this.queueAttachmentCleanup()
   }
 
+  private historyFocus(nodeId: NodeId, cursor: number): FocusIntent {
+    return { ...this.runtime.newFocus(nodeId, cursor), revealLine: 'history' }
+  }
+
   /**
    * Publish a restored history snapshot with the caret at the start of the change it made, which is
    * where Vim leaves it after undo and redo. `reconciled` is the reconciled prior location, used
@@ -2330,7 +2334,7 @@ export class EditorStore {
             agenda,
             location,
             focus: hasTarget
-              ? this.runtime.newFocus(target!.focus.nodeId, target!.focus.cursor)
+              ? this.historyFocus(target!.focus.nodeId, target!.focus.cursor)
               : location.selectedNodeId === state.focus.nodeId
                 ? state.focus
                 : this.runtime.newFocus(location.selectedNodeId, 0),
@@ -2356,7 +2360,10 @@ export class EditorStore {
             expansion,
             keywordView,
             location: { currentParentId: null, selectedNodeId: fallback },
-            focus: this.runtime.newFocus(fallback, site?.focus.cursor ?? 0),
+            focus:
+              site !== undefined && site.focus.nodeId === fallback
+                ? this.historyFocus(fallback, site.focus.cursor)
+                : this.runtime.newFocus(fallback, 0),
           },
           false,
         ),
@@ -2371,11 +2378,11 @@ export class EditorStore {
     // was recorded earlier and may select a descendant a collapse has since hidden.
     const location =
       target?.location ?? normalizeVisibleLocation(document, reconciled, (id) => isNodeExpanded(state.expansion, id))
-    const focus = target?.focus ?? { nodeId: location.selectedNodeId, cursor: 0 }
-    this.runtime.replaceReady(
-      { ...state, document, expansion, location, focus: this.runtime.newFocus(focus.nodeId, focus.cursor) },
-      true,
-    )
+    const focus =
+      target === undefined
+        ? this.runtime.newFocus(location.selectedNodeId, 0)
+        : this.historyFocus(target.focus.nodeId, target.focus.cursor)
+    this.runtime.replaceReady({ ...state, document, expansion, location, focus }, true)
   }
 
   private applyStructural(

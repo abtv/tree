@@ -8,9 +8,13 @@ import { renderApp } from './test/browser-harness'
 // attachment cases. Row labels count visible rows, so "Node 61" is the 61st row wherever the window starts.
 const wrappedRowText = 'The quick brown fox jumps over the lazy dog. '.repeat(6).trim()
 
-async function renderChildren(count: number, text: (index: number) => string = (index) => `Child ${index}`) {
+async function renderChildren(
+  count: number,
+  text: (index: number) => string = (index) => `Child ${index}`,
+  vimEnabled = false,
+) {
   const rendered = await renderApp({
-    vimEnabled: false,
+    vimEnabled,
     document: {
       roots: [
         {
@@ -127,15 +131,91 @@ it('undo and redo while scrolled restore the edited row', async () => {
 
   await expect.poll(() => row(41)?.value).toMatch(/y/)
 
+  await press('{ArrowDown}', 60)
+  await focusedOn(101)
+  expect(row(41)).toBeNull()
+
   await userEvent.keyboard('{Meta>}z{/Meta}')
 
   await expect.poll(() => row(41)?.value).toBe('Child 40')
   await focusedOn(41)
+  await expect.poll(() => inViewport(41)).toBe(true)
+
+  viewport().scrollTop = viewport().scrollHeight
+  await expect.poll(() => inViewport(41)).toBe(false)
 
   await userEvent.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
 
   await expect.poll(() => row(41)?.value).toMatch(/y/)
   await focusedOn(41)
+  await expect.poll(() => inViewport(41)).toBe(true)
+})
+
+// @requirement PRODUCT.md §10
+it.each([
+  { mode: 'standard', vimEnabled: false, undo: '{Meta>}z{/Meta}', redo: '{Meta>}{Shift>}z{/Shift}{/Meta}' },
+  { mode: 'Vim Normal', vimEnabled: true, undo: 'u', redo: '{Control>}r{/Control}' },
+])('reveals the changed line of a tall note in $mode', async ({ vimEnabled, undo, redo }) => {
+  const leadIn = 'Line before the edit\n'.repeat(90)
+  const original = `${leadIn}before`
+  const { mounted, focusedOn, viewport, store } = await renderChildren(1, () => original, vimEnabled)
+  const editor = await mounted(1)
+  // Fixed, short lines let the test locate the last line independently of the reveal code.
+  const changedLineVisible = () => {
+    const area = viewport().getBoundingClientRect()
+    const bounds = editor.getBoundingClientRect()
+    const style = getComputedStyle(editor)
+    const lineHeight = Number.parseFloat(style.lineHeight)
+    const top = bounds.top + Number.parseFloat(style.paddingTop) + 90 * lineHeight - editor.scrollTop
+    return top >= area.top - 1 && top + lineHeight <= area.bottom + 1
+  }
+  store.editText('c0', `${leadIn}after`)
+  await expect.poll(() => editor.value).toBe(`${leadIn}after`)
+  await focusedOn(1)
+  expect(changedLineVisible()).toBe(false)
+
+  await userEvent.keyboard(undo)
+
+  await expect.poll(() => editor.value).toBe(original)
+  expect(editor.selectionStart).toBe(leadIn.length)
+  await expect.poll(changedLineVisible).toBe(true)
+
+  viewport().scrollTop = 0
+  await expect.poll(changedLineVisible).toBe(false)
+  await userEvent.keyboard(redo)
+
+  await expect.poll(() => editor.value).toBe(`${leadIn}after`)
+  expect(editor.selectionStart).toBe(leadIn.length)
+  await expect.poll(changedLineVisible).toBe(true)
+
+  viewport().scrollTop = 0
+  await expect.poll(changedLineVisible).toBe(false)
+  await userEvent.keyboard(redo)
+
+  expect(editor.value).toBe(`${leadIn}after`)
+  expect(editor.selectionStart).toBe(leadIn.length)
+  expect(viewport().scrollTop).toBe(0)
+})
+
+it('leaves viewport corrections to editing after the user types following undo', async () => {
+  const leadIn = 'Before the edit\n'.repeat(24)
+  const tail = '\nAfter the edit'.repeat(65)
+  const original = `${leadIn}A${tail}`
+  const { mounted, focusedOn, viewport, store } = await renderChildren(1, () => original)
+  const editor = await mounted(1)
+  store.editText('c0', `${leadIn}B${tail}`)
+  await expect.poll(() => editor.value).toBe(`${leadIn}B${tail}`)
+  await focusedOn(1)
+  await userEvent.keyboard('{Meta>}z{/Meta}')
+  await expect.poll(() => editor.value).toBe(original)
+
+  await userEvent.keyboard('X')
+  await expect.poll(() => editor.value).toBe(`${leadIn}XA${tail}`)
+  expect(viewport().scrollTop).toBe(0)
+  await page.viewport(1000, 380)
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+
+  expect(viewport().scrollTop).toBe(0)
 })
 
 it('editing a row to wrapped text grows the row and the list height', async () => {

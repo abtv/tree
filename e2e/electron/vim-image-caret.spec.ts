@@ -1504,9 +1504,10 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   })
 
   test('moves the image caret to the change that undo and redo apply', async ({ userDataDir }) => {
+    const leadIn = 'Before the image\n'.repeat(70)
     seedDocument(userDataDir, {
       document: {
-        roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
+        roots: [{ id: 'root', text: `${leadIn}ab`, attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
       },
       location: { currentParentId: null, selectedNodeId: 'root' },
     })
@@ -1515,27 +1516,33 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     const editor = node(window, 1)
     await editor.focus()
 
-    await setCursor(editor, 1)
+    await setCursor(editor, leadIn.length + 1)
 
     await editor.press('x')
 
-    await expect(editor).toHaveValue('a')
+    await expect(editor).toHaveValue(`${leadIn}a`)
     await expect(editor).toHaveClass(/node-input-image-caret/)
 
     // Undo restores the deleted character and puts the caret on it, clearing the stale image caret.
     await editor.press('u')
 
-    await expect(editor).toHaveValue('ab')
+    await expect(editor).toHaveValue(`${leadIn}ab`)
     await expect(editor).not.toHaveClass(/node-input-image-caret/)
-    await expect(editor).toHaveJSProperty('selectionStart', 1)
-    await expect(editor).toHaveJSProperty('selectionEnd', 2)
+    await expect(editor).toHaveJSProperty('selectionStart', leadIn.length + 1)
+    await expect(editor).toHaveJSProperty('selectionEnd', leadIn.length + 2)
 
-    // Redoing the deletion leaves the same state the original `x` did: the change is at offset 1,
-    // which is the image once the final text character is gone.
+    const image = window.getByAltText('Attached image')
+    await window.locator('.scroll-viewport').evaluate((viewport) => {
+      viewport.scrollTop = 0
+    })
+    await expect(image).not.toBeInViewport()
+
+    // Redoing the final character deletion puts the caret on the image and reveals it.
     await editor.press('Control+r')
 
-    await expect(editor).toHaveValue('a')
+    await expect(editor).toHaveValue(`${leadIn}a`)
     await expect(editor).toHaveClass(/node-input-image-caret/)
+    await expect(image).toBeInViewport({ ratio: 1 })
   })
 
   test('retains the image return position when focus-changing commands do nothing', async ({ userDataDir }) => {
