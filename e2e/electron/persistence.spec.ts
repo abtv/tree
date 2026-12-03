@@ -106,48 +106,52 @@ function seedImageGeneration(userDataDir: string): void {
 test.describe('persistence', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
-  test('rejects unsafe persisted attachment ids and link destinations before writing', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
-    // A new profile writes its first document after the window is ready.
-    await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
-    const before = readFileSync(documentPath(userDataDir))
-    const invalidStates = [
-      {
-        version: 2,
-        document: {
-          roots: [{ id: 'root', text: '', attachment: { id: '../escape', mimeType: 'image/png' }, children: [] }],
+  test(
+    'rejects unsafe persisted attachment ids and link destinations before writing',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { window } = await launchTree(userDataDir)
+      // A new profile writes its first document after the window is ready.
+      await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
+      const before = readFileSync(documentPath(userDataDir))
+      const invalidStates = [
+        {
+          version: 2,
+          document: {
+            roots: [{ id: 'root', text: '', attachment: { id: '../escape', mimeType: 'image/png' }, children: [] }],
+          },
+          location: { currentParentId: null, selectedNodeId: 'root' },
         },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      },
-      {
-        version: 2,
-        document: {
-          roots: [
-            { id: 'root', text: 'unsafe', links: [{ start: 0, end: 6, url: 'javascript:alert(1)' }], children: [] },
-          ],
+        {
+          version: 2,
+          document: {
+            roots: [
+              { id: 'root', text: 'unsafe', links: [{ start: 0, end: 6, url: 'javascript:alert(1)' }], children: [] },
+            ],
+          },
+          location: { currentParentId: null, selectedNodeId: 'root' },
         },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-      },
-    ]
+      ]
 
-    for (const state of invalidStates) {
-      const result = await window.evaluate(async (payload) => {
-        try {
-          await (globalThis as typeof globalThis & { treeApi: { save(value: unknown): Promise<void> } }).treeApi.save(
-            payload,
-          )
-          return 'resolved'
-        } catch {
-          return 'rejected'
-        }
-      }, state)
+      for (const state of invalidStates) {
+        const result = await window.evaluate(async (payload) => {
+          try {
+            await (globalThis as typeof globalThis & { treeApi: { save(value: unknown): Promise<void> } }).treeApi.save(
+              payload,
+            )
+            return 'resolved'
+          } catch {
+            return 'rejected'
+          }
+        }, state)
 
-      expect(result).toBe('rejected')
-      expect(readFileSync(documentPath(userDataDir))).toEqual(before)
-    }
-  })
+        expect(result).toBe('rejected')
+        expect(readFileSync(documentPath(userDataDir))).toEqual(before)
+      }
+    },
+  )
 
-  test('does not surface a save error during rapid edits', async ({ userDataDir }) => {
+  test('does not surface a save error during rapid edits', { tag: '@linux' }, async ({ userDataDir }) => {
     const { window } = await launchTree(userDataDir)
 
     await window.clock.install()
@@ -210,32 +214,36 @@ test.describe('persistence', { tag: '@boundary' }, () => {
     })
   }
 
-  test('shows the selected row at the window edge when scrolling had moved it off-screen', async ({ userDataDir }) => {
-    seedDocument(userDataDir, rowsSeed(120))
-    const first = await launchTree(userDataDir)
-    const firstRow = (page: Page) => page.getByRole('textbox', { name: 'Node 1', exact: true })
+  test(
+    'shows the selected row at the window edge when scrolling had moved it off-screen',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, rowsSeed(120))
+      const first = await launchTree(userDataDir)
+      const firstRow = (page: Page) => page.getByRole('textbox', { name: 'Node 1', exact: true })
 
-    await expect(firstRow(first.window)).toBeFocused()
+      await expect(firstRow(first.window)).toBeFocused()
 
-    await wheelBy(first.window, 2_000)
+      await wheelBy(first.window, 2_000)
 
-    await expect(firstRow(first.window)).not.toBeInViewport()
+      await expect(firstRow(first.window)).not.toBeInViewport()
 
-    const contentTop = await first.window.evaluate(
-      () => document.querySelector('.scroll-viewport')?.getBoundingClientRect().top ?? 0,
-    )
+      const contentTop = await first.window.evaluate(
+        () => document.querySelector('.scroll-viewport')?.getBoundingClientRect().top ?? 0,
+      )
 
-    await closeApp(first.app)
+      await closeApp(first.app)
 
-    // The nearest edge is the top of the content area, directly below the toolbar.
-    expect(contentTop).toBeGreaterThan(0)
-    expect(readPersisted(userDataDir).view?.selectedRowTop).toBe(contentTop)
+      // The nearest edge is the top of the content area, directly below the toolbar.
+      expect(contentTop).toBeGreaterThan(0)
+      expect(readPersisted(userDataDir).view?.selectedRowTop).toBe(contentTop)
 
-    const second = await launchTree(userDataDir)
+      const second = await launchTree(userDataDir)
 
-    await expect(firstRow(second.window)).toBeFocused()
-    await expect(firstRow(second.window)).toBeInViewport()
-  })
+      await expect(firstRow(second.window)).toBeFocused()
+      await expect(firstRow(second.window)).toBeInViewport()
+    },
+  )
 
   test('restores the main window size and position after restart', async ({ userDataDir }) => {
     const first = await launchTree(userDataDir)
@@ -298,32 +306,40 @@ test.describe('persistence', { tag: '@boundary' }, () => {
 
   // A real deletion that leaves the image only in a generation is covered by `attachment-cleanup.spec.ts`;
   // this case keeps the cleanup that a restarted application runs with no undo history.
-  test('retains an attachment referenced only by a generation across restart', async ({ userDataDir }) => {
-    seedImageGeneration(userDataDir)
-    seedDocument(userDataDir, recoverySeed(false))
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'retains an attachment referenced only by a generation across restart',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedImageGeneration(userDataDir)
+      seedDocument(userDataDir, recoverySeed(false))
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect(node(window, 1)).toHaveValue('Recover me')
-    await expect(window.getByAltText('Attached image')).toHaveCount(0)
-    await expect.poll(() => attachmentFiles(userDataDir)).toEqual(['kept.png'])
+      await expect(node(window, 1)).toHaveValue('Recover me')
+      await expect(window.getByAltText('Attached image')).toHaveCount(0)
+      await expect.poll(() => attachmentFiles(userDataDir)).toEqual(['kept.png'])
 
-    await closeApp(app)
+      await closeApp(app)
 
-    expect(readPersisted(userDataDir).document.roots[0]?.attachment).toBeUndefined()
-    expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
-  })
+      expect(readPersisted(userDataDir).document.roots[0]?.attachment).toBeUndefined()
+      expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
+    },
+  )
 
-  test('recovers a generation document including its image after the primary is damaged', async ({ userDataDir }) => {
-    seedImageGeneration(userDataDir)
-    writeFileSync(documentPath(userDataDir), '{ damaged')
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'recovers a generation document including its image after the primary is damaged',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedImageGeneration(userDataDir)
+      writeFileSync(documentPath(userDataDir), '{ damaged')
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect(node(window, 1)).toHaveValue('Recover me')
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-    expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
+      await expect(node(window, 1)).toHaveValue('Recover me')
+      await expect(window.getByAltText('Attached image')).toBeVisible()
+      expect(attachmentFiles(userDataDir)).toEqual(['kept.png'])
 
-    await closeApp(app)
-  })
+      await closeApp(app)
+    },
+  )
 })
 
 // Restoring the document, current parent and selection reads the saved file in either editing mode. The
@@ -334,29 +350,33 @@ test.describe('persistence of the selection', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §16
   // @requirement PRODUCT.md §16.1
   // @requirement PRODUCT.md §18
-  test('restores the document, current parent, and selected node after restart', async ({ userDataDir }) => {
-    const first = await launchTree(userDataDir)
+  test(
+    'restores the document, current parent, and selected node after restart',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const first = await launchTree(userDataDir)
 
-    await typeInto(node(first.window, 1), 'Projects')
-    await first.window.keyboard.press('Meta+.')
-    await first.window.keyboard.press('Enter')
-    await typeInto(node(first.window, 1), 'Work')
+      await typeInto(node(first.window, 1), 'Projects')
+      await first.window.keyboard.press('Meta+.')
+      await first.window.keyboard.press('Enter')
+      await typeInto(node(first.window, 1), 'Work')
 
-    await closeApp(first.app)
-    const persisted = readPersisted(userDataDir)
+      await closeApp(first.app)
+      const persisted = readPersisted(userDataDir)
 
-    expect(persisted.document.roots[0]?.text).toBe('Projects')
+      expect(persisted.document.roots[0]?.text).toBe('Projects')
 
-    const parentId = persisted.document.roots[0]!.id
-    const childId = persisted.document.roots[0]!.children[0]!.id
+      const parentId = persisted.document.roots[0]!.id
+      const childId = persisted.document.roots[0]!.children[0]!.id
 
-    expect(persisted.document.roots[0]!.children[0]!.text).toBe('Work')
-    expect(persisted.location).toEqual({ currentParentId: parentId, selectedNodeId: childId })
+      expect(persisted.document.roots[0]!.children[0]!.text).toBe('Work')
+      expect(persisted.location).toEqual({ currentParentId: parentId, selectedNodeId: childId })
 
-    const second = await launchTree(userDataDir)
+      const second = await launchTree(userDataDir)
 
-    await expect(parent(second.window)).toHaveValue('Projects')
-    await expect(node(second.window, 1)).toHaveValue('Work')
-    await expect(node(second.window, 1)).toBeFocused()
-  })
+      await expect(parent(second.window)).toHaveValue('Projects')
+      await expect(node(second.window, 1)).toHaveValue('Work')
+      await expect(node(second.window, 1)).toBeFocused()
+    },
+  )
 })

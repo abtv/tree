@@ -25,24 +25,28 @@ const invalidPng = [
 // `ipc-security.test.ts` and `ipc-handlers.test.ts`. The real preload rejection, an IPC read failure and
 // undecodable stored bytes stay here; persistence specs keep pasted images across restarts and missing files.
 test.describe('attachment validation and image failures (mode-independent)', { tag: '@boundary' }, () => {
-  test('rejects invalid attachment bytes at the preload boundary without writing a file', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
+  test(
+    'rejects invalid attachment bytes at the preload boundary without writing a file',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { window } = await launchTree(userDataDir)
 
-    const message = await window.evaluate(async (bytes) => {
-      const api = (
-        globalThis as unknown as { treeApi: { writeAttachment(id: string, data: Uint8Array): Promise<void> } }
-      ).treeApi
-      try {
-        await api.writeAttachment('invalid-image', new Uint8Array(bytes))
-        return 'resolved'
-      } catch (error) {
-        return error instanceof Error ? error.message : String(error)
-      }
-    }, invalidPng)
+      const message = await window.evaluate(async (bytes) => {
+        const api = (
+          globalThis as unknown as { treeApi: { writeAttachment(id: string, data: Uint8Array): Promise<void> } }
+        ).treeApi
+        try {
+          await api.writeAttachment('invalid-image', new Uint8Array(bytes))
+          return 'resolved'
+        } catch (error) {
+          return error instanceof Error ? error.message : String(error)
+        }
+      }, invalidPng)
 
-    expect(message).toMatch(/PNG/)
-    expect(attachmentFiles(userDataDir)).not.toContain('invalid-image.png')
-  })
+      expect(message).toMatch(/PNG/)
+      expect(attachmentFiles(userDataDir)).not.toContain('invalid-image.png')
+    },
+  )
 
   test('reports a read failure without disabling the editor', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
@@ -65,25 +69,29 @@ test.describe('attachment validation and image failures (mode-independent)', { t
 
   // The stored file holds only a PNG signature, so the read succeeds and the browser decode fails. Opening
   // the preview and closing it with Escape is covered by `preview.spec.ts`.
-  test('reports corrupt stored bytes on load without disabling the editor', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'root', text: '', children: [], attachment: { id: 'corrupt', mimeType: 'image/png' } }],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const path = attachmentPath(userDataDir, 'corrupt')
+  test(
+    'reports corrupt stored bytes on load without disabling the editor',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [{ id: 'root', text: '', children: [], attachment: { id: 'corrupt', mimeType: 'image/png' } }],
+        },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const path = attachmentPath(userDataDir, 'corrupt')
 
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    const { window } = await launchTree(userDataDir)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      const { window } = await launchTree(userDataDir)
 
-    await expect(window.getByText('Image could not be loaded.')).toBeVisible()
+      await expect(window.getByText('Image could not be loaded.')).toBeVisible()
 
-    await typeInto(node(window, 1), 'still editable')
+      await typeInto(node(window, 1), 'still editable')
 
-    await expect(node(window, 1)).toHaveValue('still editable')
-  })
+      await expect(node(window, 1)).toHaveValue('still editable')
+    },
+  )
 })
 
 describeForEachEditingMode('image-only node presentation', ({ screenshotName }) => {

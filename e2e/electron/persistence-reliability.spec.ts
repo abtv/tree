@@ -94,50 +94,58 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
     })
   }
 
-  test('rejects a null primary and preserves recovery documents through quit', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: 'Preserve me', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const backup = readFileSync(documentPath(userDataDir), 'utf8')
-    const files = [
-      [documentPath(userDataDir), 'null'],
-      [`${documentPath(userDataDir)}.tmp`, backup],
-      [`${documentPath(userDataDir)}.bak`, backup],
-    ] as const
-    for (const [path, bytes] of files) writeFileSync(path, bytes)
+  test(
+    'rejects a null primary and preserves recovery documents through quit',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text: 'Preserve me', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const backup = readFileSync(documentPath(userDataDir), 'utf8')
+      const files = [
+        [documentPath(userDataDir), 'null'],
+        [`${documentPath(userDataDir)}.tmp`, backup],
+        [`${documentPath(userDataDir)}.bak`, backup],
+      ] as const
+      for (const [path, bytes] of files) writeFileSync(path, bytes)
 
-    const { app, window } = await launchTree(userDataDir, { expectReady: false })
+      const { app, window } = await launchTree(userDataDir, { expectReady: false })
 
-    await expect(window.getByRole('alert')).toContainText('The saved document has an unsupported format.')
-    await expect(window.getByRole('textbox')).toHaveCount(0)
+      await expect(window.getByRole('alert')).toContainText('The saved document has an unsupported format.')
+      await expect(window.getByRole('textbox')).toHaveCount(0)
 
-    await closeApp(app)
+      await closeApp(app)
 
-    for (const [path, bytes] of files) expect(readFileSync(path, 'utf8')).toBe(bytes)
-  })
+      for (const [path, bytes] of files) expect(readFileSync(path, 'utf8')).toBe(bytes)
+    },
+  )
 
-  test('keeps invalid recovery files unchanged when the document cannot open', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'root', text: '', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    })
-    const files = [
-      [documentPath(userDataDir), '{ damaged'],
-      [`${documentPath(userDataDir)}.tmp`, '{"version":999}'],
-      [`${documentPath(userDataDir)}.bak`, '{ damaged backup'],
-    ] as const
-    for (const [path, bytes] of files) writeFileSync(path, bytes)
+  test(
+    'keeps invalid recovery files unchanged when the document cannot open',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'root', text: '', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      })
+      const files = [
+        [documentPath(userDataDir), '{ damaged'],
+        [`${documentPath(userDataDir)}.tmp`, '{"version":999}'],
+        [`${documentPath(userDataDir)}.bak`, '{ damaged backup'],
+      ] as const
+      for (const [path, bytes] of files) writeFileSync(path, bytes)
 
-    const { window } = await launchTree(userDataDir, { expectReady: false })
+      const { window } = await launchTree(userDataDir, { expectReady: false })
 
-    await expect(window.getByRole('alert')).toContainText('Tree could not open this document')
-    for (const [path, bytes] of files) expect(readFileSync(path, 'utf8')).toBe(bytes)
-  })
+      await expect(window.getByRole('alert')).toContainText('Tree could not open this document')
+      for (const [path, bytes] of files) expect(readFileSync(path, 'utf8')).toBe(bytes)
+    },
+  )
 
   // Candidate ordering, validation and promotion rules use real files in `file-services.test.ts`; this
   // case keeps one real startup recovery, its missing-image display and a usable editor.
-  test('opens a recovery document whose image is missing', async ({ userDataDir }) => {
+  test('opens a recovery document whose image is missing', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [{ id: 'root', text: '', children: [], attachment: { id: 'missing', mimeType: 'image/png' } }],
@@ -462,68 +470,76 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
     expect(readPersisted(userDataDir).document.roots[0]?.attachment?.id).toEqual(expect.any(String))
   })
 
-  test('retries the volume save for words inserted after an earlier successful snapshot', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'retries the volume save for words inserted after an earlier successful snapshot',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect(() => expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('')).toPass({ timeout: 10_000 })
-
-    allowRendererError(/^Changes could not be saved: .*second save failed$/)
-
-    await app.evaluate(() => {
-      const control = globalThis as typeof globalThis & {
-        saveCalls?: number
-        firstSaveStarted?: boolean
-        releaseFirstSave?: () => void
-      }
-      control.saveCalls = 0
-      const gate = new Promise<void>((resolve) => {
-        control.releaseFirstSave = resolve
+      await expect(() => expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('')).toPass({
+        timeout: 10_000,
       })
-      globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {
-        control.saveCalls = (control.saveCalls ?? 0) + 1
-        if (control.saveCalls === 1) {
-          control.firstSaveStarted = true
-          await gate
-          return original(...args)
+
+      allowRendererError(/^Changes could not be saved: .*second save failed$/)
+
+      await app.evaluate(() => {
+        const control = globalThis as typeof globalThis & {
+          saveCalls?: number
+          firstSaveStarted?: boolean
+          releaseFirstSave?: () => void
         }
-        if (control.saveCalls === 2) throw new Error('second save failed')
-        return original(...args)
+        control.saveCalls = 0
+        const gate = new Promise<void>((resolve) => {
+          control.releaseFirstSave = resolve
+        })
+        globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {
+          control.saveCalls = (control.saveCalls ?? 0) + 1
+          if (control.saveCalls === 1) {
+            control.firstSaveStarted = true
+            await gate
+            return original(...args)
+          }
+          if (control.saveCalls === 2) throw new Error('second save failed')
+          return original(...args)
+        })
       })
-    })
 
-    const tenWords = 'one two three four five six seven eight nine ten'
+      const tenWords = 'one two three four five six seven eight nine ten'
 
-    await typeInto(node(window, 1), `${tenWords} `)
+      await typeInto(node(window, 1), `${tenWords} `)
 
-    await expect
-      .poll(() =>
-        app.evaluate(() => (globalThis as typeof globalThis & { firstSaveStarted?: boolean }).firstSaveStarted),
+      await expect
+        .poll(() =>
+          app.evaluate(() => (globalThis as typeof globalThis & { firstSaveStarted?: boolean }).firstSaveStarted),
+        )
+        .toBe(true)
+
+      await typeInto(node(window, 1), `${tenWords} `)
+      await app.evaluate(() =>
+        (globalThis as typeof globalThis & { releaseFirstSave?: () => void }).releaseFirstSave?.(),
       )
-      .toBe(true)
 
-    await typeInto(node(window, 1), `${tenWords} `)
-    await app.evaluate(() => (globalThis as typeof globalThis & { releaseFirstSave?: () => void }).releaseFirstSave?.())
+      await expect(window.getByText(/Changes could not be saved: .*second save failed/)).toBeVisible()
 
-    await expect(window.getByText(/Changes could not be saved: .*second save failed/)).toBeVisible()
+      await typeInto(node(window, 1), 'eleven ')
 
-    await typeInto(node(window, 1), 'eleven ')
+      await expect
+        .poll(() => app.evaluate(() => (globalThis as typeof globalThis & { saveCalls?: number }).saveCalls ?? 0))
+        .toBeGreaterThanOrEqual(3)
 
-    await expect
-      .poll(() => app.evaluate(() => (globalThis as typeof globalThis & { saveCalls?: number }).saveCalls ?? 0))
-      .toBeGreaterThanOrEqual(3)
+      const expectedText = await node(window, 1).inputValue()
+      const closed = new Promise<void>((resolve) => app.once('close', resolve))
 
-    const expectedText = await node(window, 1).inputValue()
-    const closed = new Promise<void>((resolve) => app.once('close', resolve))
+      await clickApplicationMenuQuit(app)
+      await closed
 
-    await clickApplicationMenuQuit(app)
-    await closed
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(expectedText)
 
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(expectedText)
+      const restarted = await launchTree(userDataDir)
 
-    const restarted = await launchTree(userDataDir)
-
-    await expect(node(restarted.window, 1)).toHaveValue(expectedText)
-  })
+      await expect(node(restarted.window, 1)).toHaveValue(expectedText)
+    },
+  )
 
   test('restores a completed image paste after abrupt process termination', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)

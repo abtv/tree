@@ -229,7 +229,7 @@ test.describe('windowed node list', () => {
   // The image arrives through the real attachment read.
   test(
     'loading an attachment image grows its row and shifts later rows',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedAttachmentImage(userDataDir, 'img-40')
       seedDocument(

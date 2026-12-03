@@ -38,7 +38,7 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §4.3
   // @requirement PRODUCT.md §20.2.9
-  test('crosses text, empty and image-only nodes with counted h and l', async ({ userDataDir }) => {
+  test('crosses text, empty and image-only nodes with counted h and l', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -105,56 +105,58 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §20.2.9
-  test('walks wrapped text before its image and returns from the next node through the final text line', async ({
-    userDataDir,
-  }) => {
-    const text = 'A synthetic wrapped note with an attached image. '.repeat(8)
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'wrapped', text, attachment: { id: 'wrapped-image', mimeType: 'image/png' }, children: [] },
-          { id: 'next', text: 'Next node', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'wrapped' },
-    })
-    seedAttachmentImage(userDataDir, 'wrapped-image')
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'walks wrapped text before its image and returns from the next node through the final text line',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const text = 'A synthetic wrapped note with an attached image. '.repeat(8)
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'wrapped', text, attachment: { id: 'wrapped-image', mimeType: 'image/png' }, children: [] },
+            { id: 'next', text: 'Next node', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'wrapped' },
+      })
+      seedAttachmentImage(userDataDir, 'wrapped-image')
+      const { app, window } = await launchTree(userDataDir)
 
-    await setMainWindowBounds(app, { width: 680, height: 800 })
-    const first = node(window, 1)
-    await first.focus()
+      await setMainWindowBounds(app, { width: 680, height: 800 })
+      const first = node(window, 1)
+      await first.focus()
 
-    await setCursor(first, 0)
-    await window.keyboard.press('j')
+      await setCursor(first, 0)
+      await window.keyboard.press('j')
 
-    await expect(first).not.toHaveClass(/node-input-image-caret/u)
-    await expect(first).toBeFocused()
+      await expect(first).not.toHaveClass(/node-input-image-caret/u)
+      await expect(first).toBeFocused()
 
-    await window.keyboard.press('$')
-    await window.keyboard.press('j')
+      await window.keyboard.press('$')
+      await window.keyboard.press('j')
 
-    await expect(first).toHaveClass(/node-input-image-caret/u)
+      await expect(first).toHaveClass(/node-input-image-caret/u)
 
-    await window.keyboard.press('k')
+      await window.keyboard.press('k')
 
-    await expect(first).toHaveJSProperty('selectionStart', text.length - 1)
+      await expect(first).toHaveJSProperty('selectionStart', text.length - 1)
 
-    await window.keyboard.press('j')
-    await window.keyboard.press('j')
+      await window.keyboard.press('j')
+      await window.keyboard.press('j')
 
-    await expect(node(window, 2)).toBeFocused()
-    await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
+      await expect(node(window, 2)).toBeFocused()
+      await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
 
-    await window.keyboard.press('k')
+      await window.keyboard.press('k')
 
-    await expect(first).toHaveClass(/node-input-image-caret/u)
+      await expect(first).toHaveClass(/node-input-image-caret/u)
 
-    await window.keyboard.press('k')
+      await window.keyboard.press('k')
 
-    await expect(first).not.toHaveClass(/node-input-image-caret/u)
-    expect(await first.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBeGreaterThan(0)
-  })
+      await expect(first).not.toHaveClass(/node-input-image-caret/u)
+      expect(await first.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBeGreaterThan(0)
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.23
   for (const boundary of ['first', 'last'] as const) {
@@ -215,96 +217,108 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     })
   }
 
-  test('preserves forward and reverse Visual Node ranges at their boundaries', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'first', text: 'First text', children: [] },
-          { id: 'middle', text: 'Middle text', children: [] },
-          { id: 'last', text: 'Last text', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'middle' },
-    })
-    const { window } = await launchTree(userDataDir)
-    for (const boundary of ['first', 'last'] as const) {
-      await node(window, 2).focus()
+  test(
+    'preserves forward and reverse Visual Node ranges at their boundaries',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'first', text: 'First text', children: [] },
+            { id: 'middle', text: 'Middle text', children: [] },
+            { id: 'last', text: 'Last text', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'middle' },
+      })
+      const { window } = await launchTree(userDataDir)
+      for (const boundary of ['first', 'last'] as const) {
+        await node(window, 2).focus()
+
+        await window.keyboard.press('V')
+        await window.keyboard.press(boundary === 'first' ? 'k' : 'j')
+        const editor = node(window, boundary === 'first' ? 1 : 3)
+
+        await setCursor(editor, 2)
+        const selected = window.locator('.node-row-visual-selected')
+        const ids = await selected.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.nodeId))
+        const motions =
+          boundary === 'first'
+            ? [
+                ['9', 'k'],
+                ['g', 'g'],
+              ]
+            : [['9', 'j'], ['G']]
+        for (const keys of motions) {
+          for (const key of keys) await window.keyboard.press(key)
+
+          await expect(editor).toBeFocused()
+          await expect(editor).toHaveJSProperty('selectionStart', 2)
+          expect(await selected.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.nodeId))).toEqual(
+            ids,
+          )
+        }
+
+        await expect(selected).toHaveCount(2)
+
+        await window.keyboard.press('Escape')
+      }
+    },
+  )
+
+  test(
+    'preserves the sole image through every clamped Visual Node motion',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [{ id: 'picture', text: '', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
+        },
+        location: { currentParentId: null, selectedNodeId: 'picture' },
+      })
+      seedAttachmentImage(userDataDir, 'image')
+      const { window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
 
       await window.keyboard.press('V')
-      await window.keyboard.press(boundary === 'first' ? 'k' : 'j')
-      const editor = node(window, boundary === 'first' ? 1 : 3)
-
-      await setCursor(editor, 2)
-      const selected = window.locator('.node-row-visual-selected')
-      const ids = await selected.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.nodeId))
-      const motions =
-        boundary === 'first'
-          ? [
-              ['9', 'k'],
-              ['g', 'g'],
-            ]
-          : [['9', 'j'], ['G']]
-      for (const keys of motions) {
+      for (const keys of [['j'], ['k'], ['9', 'j'], ['9', 'k'], ['g', 'g'], ['G']]) {
         for (const key of keys) await window.keyboard.press(key)
 
         await expect(editor).toBeFocused()
-        await expect(editor).toHaveJSProperty('selectionStart', 2)
-        expect(await selected.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.nodeId))).toEqual(
-          ids,
-        )
+        await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
+        await expect(editor).toHaveJSProperty('selectionStart', 0)
+        await expect(window.locator('.node-row-visual-selected')).toHaveCount(1)
       }
 
-      await expect(selected).toHaveCount(2)
-
       await window.keyboard.press('Escape')
-    }
-  })
+      await editor.press('k')
 
-  test('preserves the sole image through every clamped Visual Node motion', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'picture', text: '', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-      },
-      location: { currentParentId: null, selectedNodeId: 'picture' },
-    })
-    seedAttachmentImage(userDataDir, 'image')
-    const { window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
+      await expect(editor).toHaveClass(/node-input-image-caret/)
+    },
+  )
 
-    await window.keyboard.press('V')
-    for (const keys of [['j'], ['k'], ['9', 'j'], ['9', 'k'], ['g', 'g'], ['G']]) {
-      for (const key of keys) await window.keyboard.press(key)
+  test(
+    'uses the image only for textless boundary and viewport destinations',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [{ id: 'picture', text: '', children: [], attachment: { id: 'image', mimeType: 'image/png' } }],
+        },
+        location: { currentParentId: 'picture', selectedNodeId: 'picture' },
+      })
+      seedAttachmentImage(userDataDir, 'image')
+      const { window } = await launchTree(userDataDir)
+      const input = window.locator('.node-input')
+      for (const keys of [['g', 'g'], ['G'], ['H'], ['M'], ['L'], ['Control+d'], ['Control+u']]) {
+        for (const key of keys) await window.keyboard.press(key)
 
-      await expect(editor).toBeFocused()
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-      await expect(editor).toHaveJSProperty('selectionStart', 0)
-      await expect(window.locator('.node-row-visual-selected')).toHaveCount(1)
-    }
-
-    await window.keyboard.press('Escape')
-    await editor.press('k')
-
-    await expect(editor).toHaveClass(/node-input-image-caret/)
-  })
-
-  test('uses the image only for textless boundary and viewport destinations', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'picture', text: '', children: [], attachment: { id: 'image', mimeType: 'image/png' } }],
-      },
-      location: { currentParentId: 'picture', selectedNodeId: 'picture' },
-    })
-    seedAttachmentImage(userDataDir, 'image')
-    const { window } = await launchTree(userDataDir)
-    const input = window.locator('.node-input')
-    for (const keys of [['g', 'g'], ['G'], ['H'], ['M'], ['L'], ['Control+d'], ['Control+u']]) {
-      for (const key of keys) await window.keyboard.press(key)
-
-      await expect(input).toBeFocused()
-      await expect(input).toHaveClass(/node-input-image-caret/)
-      await expect(input).toHaveJSProperty('selectionStart', 0)
-    }
-  })
+        await expect(input).toBeFocused()
+        await expect(input).toHaveClass(/node-input-image-caret/)
+        await expect(input).toHaveJSProperty('selectionStart', 0)
+      }
+    },
+  )
 
   test('replays gp onto an image and a Visual shift without losing the image caret', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -410,120 +424,128 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
   })
 
-  test('keeps image-character steps within an expanded row before visible-row motion', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'branch',
-            text: 'Branch',
-            attachment: { id: 'branch-image', mimeType: 'image/png' },
-            children: [{ id: 'child', text: 'Child', children: [] }],
-          },
-          { id: 'next', text: 'Next', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'branch' },
-    })
-    seedAttachmentImage(userDataDir, 'branch-image')
-    const { window } = await launchTree(userDataDir)
-    const branch = node(window, 1)
+  test(
+    'keeps image-character steps within an expanded row before visible-row motion',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'branch',
+              text: 'Branch',
+              attachment: { id: 'branch-image', mimeType: 'image/png' },
+              children: [{ id: 'child', text: 'Child', children: [] }],
+            },
+            { id: 'next', text: 'Next', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'branch' },
+      })
+      seedAttachmentImage(userDataDir, 'branch-image')
+      const { window } = await launchTree(userDataDir)
+      const branch = node(window, 1)
 
-    await window.getByRole('button', { name: 'Expand node 1' }).click()
-    await branch.focus()
+      await window.getByRole('button', { name: 'Expand node 1' }).click()
+      await branch.focus()
 
-    await setCursor(branch, 1)
+      await setCursor(branch, 1)
 
-    await branch.press('j')
+      await branch.press('j')
 
-    await expect(branch).toHaveClass(/node-input-image-caret/)
+      await expect(branch).toHaveClass(/node-input-image-caret/)
 
-    await branch.press('j')
+      await branch.press('j')
 
-    await expect(node(window, 2)).toBeFocused()
+      await expect(node(window, 2)).toBeFocused()
 
-    await node(window, 2).press('k')
+      await node(window, 2).press('k')
 
-    await expect(branch).toBeFocused()
-    await expect(branch).toHaveClass(/node-input-image-caret/)
+      await expect(branch).toBeFocused()
+      await expect(branch).toHaveClass(/node-input-image-caret/)
 
-    await branch.press('k')
+      await branch.press('k')
 
-    await expect(branch).not.toHaveClass(/node-input-image-caret/)
-    await expect(branch).toHaveJSProperty('selectionStart', 0)
+      await expect(branch).not.toHaveClass(/node-input-image-caret/)
+      await expect(branch).toHaveJSProperty('selectionStart', 0)
 
-    await setCursor(branch, 1)
-    await branch.press('2')
-    await branch.press('j')
+      await setCursor(branch, 1)
+      await branch.press('2')
+      await branch.press('j')
 
-    await expect(node(window, 2)).toBeFocused()
-  })
+      await expect(node(window, 2)).toBeFocused()
+    },
+  )
 
-  test('navigates between text and its image before moving between nodes', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'with-image', text: 'Texted', attachment: { id: 'attachment', mimeType: 'image/png' }, children: [] },
-          { id: 'next', text: 'Next', children: [] },
-          {
-            id: 'image-only',
-            text: '',
-            attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
-            children: [],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'with-image' },
-    })
-    seedAttachmentImage(userDataDir, 'attachment')
-    seedAttachmentImage(userDataDir, 'image-only-attachment')
-    const { window } = await launchTree(userDataDir)
-    const withImage = node(window, 1)
-    await withImage.focus()
+  test(
+    'navigates between text and its image before moving between nodes',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'with-image', text: 'Texted', attachment: { id: 'attachment', mimeType: 'image/png' }, children: [] },
+            { id: 'next', text: 'Next', children: [] },
+            {
+              id: 'image-only',
+              text: '',
+              attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
+              children: [],
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'with-image' },
+      })
+      seedAttachmentImage(userDataDir, 'attachment')
+      seedAttachmentImage(userDataDir, 'image-only-attachment')
+      const { window } = await launchTree(userDataDir)
+      const withImage = node(window, 1)
+      await withImage.focus()
 
-    await setCursor(withImage, 1)
+      await setCursor(withImage, 1)
 
-    await withImage.press('j')
+      await withImage.press('j')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 6)
+      await expect(withImage).toHaveJSProperty('selectionStart', 6)
 
-    await withImage.press('h')
+      await withImage.press('h')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 1)
+      await expect(withImage).toHaveJSProperty('selectionStart', 1)
 
-    await withImage.press('j')
+      await withImage.press('j')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 6)
+      await expect(withImage).toHaveJSProperty('selectionStart', 6)
 
-    await withImage.press('k')
+      await withImage.press('k')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 1)
+      await expect(withImage).toHaveJSProperty('selectionStart', 1)
 
-    await setCursor(withImage, 3)
-    await withImage.press('l')
-    await withImage.press('l')
-    await withImage.press('l')
+      await setCursor(withImage, 3)
+      await withImage.press('l')
+      await withImage.press('l')
+      await withImage.press('l')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 6)
+      await expect(withImage).toHaveJSProperty('selectionStart', 6)
 
-    await withImage.press('h')
+      await withImage.press('h')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 5)
+      await expect(withImage).toHaveJSProperty('selectionStart', 5)
 
-    await withImage.press('j')
+      await withImage.press('j')
 
-    await expect(withImage).toHaveJSProperty('selectionStart', 6)
+      await expect(withImage).toHaveJSProperty('selectionStart', 6)
 
-    await withImage.press('j')
+      await withImage.press('j')
 
-    await expect(node(window, 2)).toBeFocused()
+      await expect(node(window, 2)).toBeFocused()
 
-    await node(window, 3).focus()
+      await node(window, 3).focus()
 
-    await node(window, 3).press('k')
+      await node(window, 3).press('k')
 
-    await expect(node(window, 2)).toBeFocused()
-  })
+      await expect(node(window, 2)).toBeFocused()
+    },
+  )
 
   test(
     'clears the image caret when a text motion leaves an attached image',
@@ -695,71 +717,75 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     })
   }
 
-  test('treats an image-only node as one character and crosses its row in both directions', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'previous', text: 'Previous', children: [] },
-          {
-            id: 'image-only',
-            text: '',
-            attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
-            children: [],
-          },
-          { id: 'next', text: 'Next', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'image-only' },
-    })
-    seedAttachmentImage(userDataDir, 'image-only-attachment')
-    const { window } = await launchTree(userDataDir)
-    const imageOnly = node(window, 2)
-    await imageOnly.focus()
+  test(
+    'treats an image-only node as one character and crosses its row in both directions',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'previous', text: 'Previous', children: [] },
+            {
+              id: 'image-only',
+              text: '',
+              attachment: { id: 'image-only-attachment', mimeType: 'image/png' },
+              children: [],
+            },
+            { id: 'next', text: 'Next', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'image-only' },
+      })
+      seedAttachmentImage(userDataDir, 'image-only-attachment')
+      const { window } = await launchTree(userDataDir)
+      const imageOnly = node(window, 2)
+      await imageOnly.focus()
 
-    await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+      await expect(imageOnly).toHaveClass(/node-input-image-caret/)
 
-    for (const key of ['0', '$']) {
-      await imageOnly.press(key)
+      for (const key of ['0', '$']) {
+        await imageOnly.press(key)
+
+        await expect(imageOnly).toBeFocused()
+        await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+        await expect(imageOnly).toHaveJSProperty('selectionStart', 0)
+      }
+
+      await imageOnly.press('h')
+
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveJSProperty('selectionStart', 7)
+
+      await window.keyboard.press('l')
 
       await expect(imageOnly).toBeFocused()
       await expect(imageOnly).toHaveClass(/node-input-image-caret/)
-      await expect(imageOnly).toHaveJSProperty('selectionStart', 0)
-    }
 
-    await imageOnly.press('h')
+      await imageOnly.press('l')
 
-    await expect(node(window, 1)).toBeFocused()
-    await expect(node(window, 1)).toHaveJSProperty('selectionStart', 7)
+      await expect(node(window, 3)).toBeFocused()
+      await expect(node(window, 3)).toHaveJSProperty('selectionStart', 0)
 
-    await window.keyboard.press('l')
+      await window.keyboard.press('h')
 
-    await expect(imageOnly).toBeFocused()
-    await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+      await expect(imageOnly).toBeFocused()
+      await expect(imageOnly).toHaveClass(/node-input-image-caret/)
 
-    await imageOnly.press('l')
+      await imageOnly.press('j')
 
-    await expect(node(window, 3)).toBeFocused()
-    await expect(node(window, 3)).toHaveJSProperty('selectionStart', 0)
+      await expect(node(window, 3)).toBeFocused()
+      await expect(node(window, 3)).toHaveJSProperty('selectionStart', 0)
 
-    await window.keyboard.press('h')
+      await imageOnly.focus()
 
-    await expect(imageOnly).toBeFocused()
-    await expect(imageOnly).toHaveClass(/node-input-image-caret/)
+      await imageOnly.press('k')
 
-    await imageOnly.press('j')
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).not.toHaveClass(/node-input-image-caret/)
+    },
+  )
 
-    await expect(node(window, 3)).toBeFocused()
-    await expect(node(window, 3)).toHaveJSProperty('selectionStart', 0)
-
-    await imageOnly.focus()
-
-    await imageOnly.press('k')
-
-    await expect(node(window, 1)).toBeFocused()
-    await expect(node(window, 1)).not.toHaveClass(/node-input-image-caret/)
-  })
-
-  test('keeps the image-only caret when k is clamped at the first root', async ({ userDataDir }) => {
+  test('keeps the image-only caret when k is clamped at the first root', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -833,7 +859,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   )
 
   // @requirement PRODUCT.md §20.2.9
-  test('counts the image row when moving from text to the next sibling', async ({ userDataDir }) => {
+  test('counts the image row when moving from text to the next sibling', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -898,7 +924,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect.poll(async () => (await next.inputValue()).length).toBe(3)
   })
 
-  test('moves G to text before the last node image', async ({ userDataDir }) => {
+  test('moves G to text before the last node image', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -921,7 +947,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(window.locator('.node-row[data-node-id="last"] .attachment-image-caret')).toHaveCount(0)
   })
 
-  test('moves from a root image to the next node text caret', async ({ userDataDir }) => {
+  test('moves from a root image to the next node text caret', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -956,54 +982,58 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §20.2.9
-  test('keeps the saved return column when k enters the image of a rich-text node', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'dated-image',
-            text: '2026-10-09 Image',
-            attachment: { id: 'dated-attachment', mimeType: 'image/png' },
-            children: [],
-          },
-          { id: 'dated-next', text: '2026-10-09 After', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'dated-image' },
-    })
-    seedAttachmentImage(userDataDir, 'dated-attachment')
-    const { window } = await launchTree(userDataDir)
-    const offset = (field: ReturnType<typeof node>): Promise<number> =>
-      field.evaluate((element) => {
-        const selection = document.getSelection()!
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        range.setEnd(selection.anchorNode!, selection.anchorOffset)
-        return range.toString().length
+  test(
+    'keeps the saved return column when k enters the image of a rich-text node',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'dated-image',
+              text: '2026-10-09 Image',
+              attachment: { id: 'dated-attachment', mimeType: 'image/png' },
+              children: [],
+            },
+            { id: 'dated-next', text: '2026-10-09 After', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'dated-image' },
       })
-    const image = node(window, 1)
-    const next = node(window, 2)
-    await image.focus()
+      seedAttachmentImage(userDataDir, 'dated-attachment')
+      const { window } = await launchTree(userDataDir)
+      const offset = (field: ReturnType<typeof node>): Promise<number> =>
+        field.evaluate((element) => {
+          const selection = document.getSelection()!
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          range.setEnd(selection.anchorNode!, selection.anchorOffset)
+          return range.toString().length
+        })
+      const image = node(window, 1)
+      const next = node(window, 2)
+      await image.focus()
 
-    await window.keyboard.type('05l')
-    await window.keyboard.press('j')
-    await window.keyboard.press('j')
+      await window.keyboard.type('05l')
+      await window.keyboard.press('j')
+      await window.keyboard.press('j')
 
-    await expect(next).toBeFocused()
-    expect(await offset(next)).toBe(0)
+      await expect(next).toBeFocused()
+      expect(await offset(next)).toBe(0)
 
-    await window.keyboard.type('3l')
-    await window.keyboard.press('k')
+      await window.keyboard.type('3l')
+      await window.keyboard.press('k')
 
-    await expect(image).toBeFocused()
-    await expect(image).toHaveClass(/node-input-image-caret/)
+      await expect(image).toBeFocused()
+      await expect(image).toHaveClass(/node-input-image-caret/)
 
-    await window.keyboard.press('k')
+      await window.keyboard.press('k')
 
-    await expect(image).toBeFocused()
-    await expect(image).not.toHaveClass(/node-input-image-caret/)
-    expect(await offset(image)).toBe(3)
-  })
+      await expect(image).toBeFocused()
+      await expect(image).not.toHaveClass(/node-input-image-caret/)
+      expect(await offset(image)).toBe(3)
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.9
   test('stops counted j on the image of an intervening sibling', async ({ userDataDir }) => {
@@ -1305,39 +1335,43 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(first).toHaveJSProperty('selectionStart', 0)
   })
 
-  test('does not restore a different image’s saved text position after G', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'first', text: 'ABCD', attachment: { id: 'first-image', mimeType: 'image/png' }, children: [] },
-          { id: 'last', text: 'Longer', attachment: { id: 'last-image', mimeType: 'image/png' }, children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'first' },
-    })
-    seedAttachmentImage(userDataDir, 'first-image')
-    seedAttachmentImage(userDataDir, 'last-image')
-    const { window } = await launchTree(userDataDir)
-    const first = node(window, 1)
-    const last = node(window, 2)
-    await first.focus()
+  test(
+    'does not restore a different image’s saved text position after G',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'first', text: 'ABCD', attachment: { id: 'first-image', mimeType: 'image/png' }, children: [] },
+            { id: 'last', text: 'Longer', attachment: { id: 'last-image', mimeType: 'image/png' }, children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'first' },
+      })
+      seedAttachmentImage(userDataDir, 'first-image')
+      seedAttachmentImage(userDataDir, 'last-image')
+      const { window } = await launchTree(userDataDir)
+      const first = node(window, 1)
+      const last = node(window, 2)
+      await first.focus()
 
-    await setCursor(first, 1)
-    await first.press('j')
-    await first.press('G')
+      await setCursor(first, 1)
+      await first.press('j')
+      await first.press('G')
 
-    await expect(last).not.toHaveClass(/node-input-image-caret/)
-    await expect(last).toHaveJSProperty('selectionStart', 0)
+      await expect(last).not.toHaveClass(/node-input-image-caret/)
+      await expect(last).toHaveJSProperty('selectionStart', 0)
 
-    await last.press('j')
+      await last.press('j')
 
-    await expect(last).toHaveClass(/node-input-image-caret/)
+      await expect(last).toHaveClass(/node-input-image-caret/)
 
-    await last.press('h')
+      await last.press('h')
 
-    await expect(last).toHaveJSProperty('selectionStart', 0)
-    await expect(last).toHaveJSProperty('selectionEnd', 1)
-  })
+      await expect(last).toHaveJSProperty('selectionStart', 0)
+      await expect(last).toHaveJSProperty('selectionEnd', 1)
+    },
+  )
 
   test(
     'moves k onto an attached current-parent image from its first child',

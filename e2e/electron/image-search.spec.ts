@@ -155,7 +155,7 @@ test.describe('image thumbnails in Search', () => {
   // @requirement PRODUCT.md §20.14.2
   test(
     'keeps neighboring results still when pending thumbnails finish or fail',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const result = (id: string, width: number, height: number) => ({
         id,
@@ -243,58 +243,65 @@ test.describe('image thumbnails in Search', () => {
   )
 
   // @requirement PRODUCT.md §20.14.2
-  test('reads only nearby image results on the first query', { tag: '@boundary' }, async ({ userDataDir }) => {
-    const images = Array.from({ length: 48 }, (_, index) => ({
-      id: `result-${index}`,
-      text: `Picture ${index}`,
-      attachment: { id: `image-${index}`, mimeType: 'image/png', width: 320, height: 240, searchText: 'release' },
-      children: [],
-    }))
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'branch', text: 'Pictures', children: images }] },
-      location: { currentParentId: null, selectedNodeId: 'branch' },
-    })
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    const png = solidPng(320, 240)
-    for (const result of images) writeFileSync(attachmentPath(userDataDir, result.attachment.id), png)
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 700, height: 600 })
-    await app.evaluate(() => {
-      const probe = { ids: [] as string[] }
-      Object.assign(globalThis, { searchThumbnailReads: probe })
-      globalThis.__treeIpc.wrap('tree:read-attachment', (original, event, id) => {
-        probe.ids.push(String(id))
-        return original(event, id)
+  test(
+    'reads only nearby image results on the first query',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }) => {
+      const images = Array.from({ length: 48 }, (_, index) => ({
+        id: `result-${index}`,
+        text: `Picture ${index}`,
+        attachment: { id: `image-${index}`, mimeType: 'image/png', width: 320, height: 240, searchText: 'release' },
+        children: [],
+      }))
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'branch', text: 'Pictures', children: images }] },
+        location: { currentParentId: null, selectedNodeId: 'branch' },
       })
-    })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      const png = solidPng(320, 240)
+      for (const result of images) writeFileSync(attachmentPath(userDataDir, result.attachment.id), png)
+      const { app, window } = await launchTree(userDataDir)
+      await setMainWindowBounds(app, { width: 700, height: 600 })
+      await app.evaluate(() => {
+        const probe = { ids: [] as string[] }
+        Object.assign(globalThis, { searchThumbnailReads: probe })
+        globalThis.__treeIpc.wrap('tree:read-attachment', (original, event, id) => {
+          probe.ids.push(String(id))
+          return original(event, id)
+        })
+      })
 
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    await popup.getByRole('searchbox').fill('release')
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 48')
-    const thumbnail = popup.locator('canvas.search-thumbnail').first()
-    await expect(thumbnail).toHaveJSProperty('width', 128)
-    const readIds = () =>
-      app.evaluate(
-        () => (globalThis as unknown as { searchThumbnailReads: { ids: string[] } }).searchThumbnailReads.ids,
+      await window.keyboard.press('Meta+;')
+      const popup = window.getByRole('dialog', { name: 'Search' })
+      await popup.getByRole('searchbox').fill('release')
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 48')
+      const thumbnail = popup.locator('canvas.search-thumbnail').first()
+      await expect(thumbnail).toHaveJSProperty('width', 128)
+      const readIds = () =>
+        app.evaluate(
+          () => (globalThis as unknown as { searchThumbnailReads: { ids: string[] } }).searchThumbnailReads.ids,
+        )
+      const ids = await readIds()
+
+      expect(ids).toContain('image-0')
+      expect(ids).not.toContain('image-12')
+      expect(ids.length).toBeLessThanOrEqual(12)
+
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('Meta+;')
+      await popup.getByRole('searchbox').fill('release')
+      await expect(thumbnail).toBeVisible()
+
+      expect((await readIds()).filter((id) => id === 'image-0')).toHaveLength(1)
+
+      await window.keyboard.press('Enter')
+
+      await expect(window.locator('[data-node-id="result-0"] img.attachment-image')).toHaveJSProperty(
+        'naturalWidth',
+        320,
       )
-    const ids = await readIds()
-
-    expect(ids).toContain('image-0')
-    expect(ids).not.toContain('image-12')
-    expect(ids.length).toBeLessThanOrEqual(12)
-
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('Meta+;')
-    await popup.getByRole('searchbox').fill('release')
-    await expect(thumbnail).toBeVisible()
-
-    expect((await readIds()).filter((id) => id === 'image-0')).toHaveLength(1)
-
-    await window.keyboard.press('Enter')
-
-    await expect(window.locator('[data-node-id="result-0"] img.attachment-image')).toHaveJSProperty('naturalWidth', 320)
-  })
+    },
+  )
 
   // @requirement PRODUCT.md §20.14.2
   test(
