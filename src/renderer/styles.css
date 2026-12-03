@@ -1070,13 +1070,19 @@ body:not(.node-drag-active) .location-link:hover {
   background: var(--color-text);
 }
 
-/* Extend active-line feedback through indentation without moving content or dimming other rows. */
+/* Keep the measured active line when the native window loses focus. */
 body:not(.node-drag-active)
   .tree-app:not(.vim-state-visual-node)
   :is(
     .node-list:focus-within .node-row:has(> .node-focus-marker),
     .agenda-list:focus-within .agenda-row[aria-selected='true'],
-    .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus)
+    .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus),
+    html:not(:focus-within)
+      :is(
+        .node-list .node-row[data-active-line]:has(> .node-focus-marker),
+        .agenda-list .agenda-row[aria-selected='true'][data-active-line],
+        .editor-shell > .current-parent[data-active-line]
+      )
   ) {
   isolation: isolate;
 

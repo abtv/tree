@@ -57,7 +57,7 @@ Node text wraps and the whole text is always shown; a node grows in height to fi
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, and the text editor has its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same character-cell limit.
 
-While the Tree or Agenda list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
+While the Tree or Agenda list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
 
 * For all text, including soft wrapping, the tint matches the current visual text line's height and position and follows the caret or active selection end.
 * A Normal block caret identifies its character's line.

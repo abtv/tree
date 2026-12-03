@@ -19,6 +19,7 @@ import {
 
 test.use({ editingMode: 'vim' })
 
+// @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §20.2.20
 test('continues a rich Visual selection after native window blur', { tag: '@input' }, async ({ userDataDir }) => {
   const text = 'alpha\nbeta https://example.com'
@@ -45,9 +46,16 @@ test('continues a rich Visual selection after native window blur', { tag: '@inpu
   await main.evaluate((browserWindow) => browserWindow.focus())
   await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
   const editor = node(window, 1)
+  const row = window.locator('.node-row[data-node-id="one"]')
+  const neighbor = window.locator('.node-row[data-node-id="neighbor"]')
+  const band = (target: typeof row) =>
+    target.evaluate((element) => {
+      const style = getComputedStyle(element, '::after')
+      return { content: style.content, top: style.top, height: style.height }
+    })
   await setCursor(editor, 9)
-  await window.keyboard.press('v')
-  await window.keyboard.press('h')
+  const activeBand = { content: '""', top: '20px', height: '20px' }
+  await expect.poll(() => band(row)).toEqual(activeBand)
 
   // Focusing another native window preserves Chromium's active editor on return. Calling
   // BrowserWindow.blur() directly instead resets native focus to the first focusable control.
@@ -57,11 +65,26 @@ test('continues a rich Visual selection after native window blur', { tag: '@inpu
     return window
   })
 
-  await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
+  const expectInactiveBand = async (mode: string): Promise<void> => {
+    await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
+    await expect.poll(() => band(row)).toEqual(activeBand)
+    expect((await band(neighbor)).content).toBe('none')
+    await window.screenshot({ path: test.info().outputPath(`inactive-${mode}-line.png`) })
+  }
+  const refocus = async (): Promise<void> => {
+    await main.evaluate((browserWindow) => browserWindow.focus())
+    await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
+    await expect(editor).toBeFocused()
+  }
+  await expectInactiveBand('normal')
+  await refocus()
+  await window.keyboard.press('v')
+  await window.keyboard.press('h')
+  await expect.poll(() => band(row)).toEqual(activeBand)
+  await other.evaluate((browserWindow) => browserWindow.focus())
+  await expectInactiveBand('visual')
+  await refocus()
 
-  await main.evaluate((browserWindow) => browserWindow.focus())
-  await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
-  await expect(editor).toBeFocused()
   // Close the test-owned window through the ordinary close path; the application never destroys a second window.
   await other.evaluate(
     (browserWindow) =>
