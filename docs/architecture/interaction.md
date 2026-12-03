@@ -91,13 +91,13 @@ May include:
 * undo/redo history;
 * the mounted window of the displayed sibling list, its measured row heights, and drag auto-scroll state;
 * the inline-expansion choices of the root view and of each starred node's view;
-* Tree origin, Agenda scope, captured Today, displayed week, occurrence selection, and effective day folds.
+* Tree origin, Agenda scope, captured Today, displayed week, selected date or note, and effective day folds.
 
 Only the state explicitly required by the product specification should be persisted. The state that PRODUCT.md §16.1 lists as persisted, including the selected row's viewport position as `selectedRowTop`, is also written beside the document (§13). That persistence does not make view-state changes undoable.
 
 The exact caret position, keyboard focus, return positions, undo history, and the windowed list's mounted range and height table are runtime-only.
 
-Agenda presentation is runtime-only; explicit timeline fold choices are stored separately as described in §13. The save scheduler excludes the presentation and uses its captured Tree origin location instead of a selected Agenda occurrence. It suppresses Agenda viewport measurements and preserves the stored Tree row position. Closing restores the Tree origin caret with a fresh focus token and activates the expansion view that governs that location (§8.10).
+Agenda presentation is runtime-only. The document stores Agenda notes, and the view state stores explicit weekly fold choices as described in §13. The save scheduler records the captured Tree origin location while Agenda is open. It suppresses Agenda viewport measurements and preserves the stored Tree row position. Closing restores the Tree origin caret with a fresh focus token and activates the expansion view that governs that location (§8.10).
 
 ### 9.1 Single-Owner Interaction State
 
@@ -109,7 +109,7 @@ The hook's `applyCaretState` publishes a complete resolved Normal caret and proj
 
 ### 9.3 Character Boundaries
 
-`text-characters.ts` resolves visible-character boundaries with the platform's Unicode grapheme segmenter. Document, link, store and DOM offsets are UTF-16. Normal horizontal movement, block-caret projection and Agenda stand-in carets share these boundaries; the caret authority normalizes published character positions without changing native Insert editing or tree navigation. Segmentation retains only the latest text and boundary array, so repeated motions on unchanged text reuse work and memory cannot accumulate with edit count. A new text costs O(node text); ordinary motion reads the cached boundaries. Boundary resolution causes no document writes, syncs or history entries of its own on the movement and caret-projection paths that share it. A serial long-node motion guard covers the shared path under PRODUCT.md §22.1.
+`text-characters.ts` resolves visible-character boundaries with the platform's Unicode grapheme segmenter. Document, link, store and DOM offsets are UTF-16. Normal horizontal movement and block-caret projection share these boundaries in Tree and Agenda. The caret authority normalizes published character positions without changing native Insert editing or tree navigation. Segmentation retains only the latest text and boundary array, so repeated motions on unchanged text reuse work and memory cannot accumulate with edit count. A new text costs O(node text); ordinary motion reads the cached boundaries. Boundary resolution causes no document writes, syncs or history entries of its own on the movement and caret-projection paths that share it. A serial long-node motion guard covers the shared path under PRODUCT.md §22.1.
 
 ### 9.4 Vim Repeat State
 

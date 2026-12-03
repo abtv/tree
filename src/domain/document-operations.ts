@@ -23,6 +23,7 @@ import { locateNode, requireNode, shareIndex } from './document-index'
 import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, splitLinks } from './document-links'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
+import { agendaRootOf } from './document-agenda'
 
 export function createInitialDocument(id: NodeId, keywords?: readonly string[]): Document {
   const document: Document = {
@@ -36,6 +37,11 @@ export function createInitialDocument(id: NodeId, keywords?: readonly string[]):
 /** Replaces an emptied root list with one empty node; the document's keywords stay (§20.16). */
 export function ensureRoot(document: Document, id: NodeId): Document {
   if (document.roots.length > 0) return document
+  if (document.agendaDays !== undefined) {
+    const next = { ...document, roots: [{ id, text: '', children: [] }] }
+    inheritAttachmentIds(document, next)
+    return next
+  }
   return createInitialDocument(id, document.keywords)
 }
 
@@ -79,8 +85,9 @@ function cloneNodeShallow(node: TreeNode, createId?: () => NodeId): BuildNode {
 }
 
 function copyToRoot(document: Document, located: LocatedNode, nextSiblings: TreeNode[]): Document {
+  const agendaRoot = agendaRootOf(document, located)
   if (located.parent === null) {
-    return { ...document, roots: nextSiblings }
+    return agendaRoot === undefined ? { ...document, roots: nextSiblings } : { ...document, agendaDays: nextSiblings }
   }
 
   let replacement: TreeNode = { ...located.parent, children: nextSiblings }
@@ -95,11 +102,11 @@ function copyToRoot(document: Document, located: LocatedNode, nextSiblings: Tree
     replacement = { ...ancestor, children }
   }
 
-  const rootIndex = document.roots.indexOf(located.ancestors[0]!)
+  const roots = (agendaRoot === undefined ? document.roots : document.agendaDays!).slice()
+  const rootIndex = roots.indexOf(located.ancestors[0]!)
   if (rootIndex < 0) throw new Error(`Node ${located.node.id} does not exist.`)
-  const roots = document.roots.slice()
   roots[rootIndex] = replacement
-  return { ...document, roots }
+  return agendaRoot === undefined ? { ...document, roots } : { ...document, agendaDays: roots }
 }
 
 function replaceNode(document: Document, located: LocatedNode, replacement: TreeNode): Document {
@@ -148,7 +155,7 @@ export function isValidLocation(document: Document, location: Location): boolean
   }
 
   if (location.currentParentId === null) {
-    return true
+    return agendaRootOf(document, selected) === undefined
   }
 
   const parent = locateNode(document, location.currentParentId)
@@ -467,6 +474,9 @@ export function moveSubtree(document: Document, nodeId: NodeId, parentId: NodeId
   if (source === undefined) return { kind: 'impossible' }
   const destination = parentId === null ? null : locateNode(document, parentId)
   if (destination === undefined) return { kind: 'impossible' }
+  const day = agendaRootOf(document, source)
+  if (day === source.node || day !== (destination === null ? undefined : agendaRootOf(document, destination)))
+    return { kind: 'impossible' }
   if (
     destination !== null &&
     (destination.node.id === nodeId || destination.ancestors.some((ancestor) => ancestor.id === nodeId))
@@ -494,7 +504,10 @@ export function moveSubtree(document: Document, nodeId: NodeId, parentId: NodeId
     return next
   }
 
-  const next: Document = { ...document, roots: rewrite(null, document.roots) as TreeNode[] }
+  const next: Document =
+    day === undefined
+      ? { ...document, roots: rewrite(null, document.roots) }
+      : { ...document, agendaDays: rewrite(null, document.agendaDays!) }
   inheritAttachmentIds(document, next)
   return { kind: 'moved', document: next }
 }
@@ -515,6 +528,8 @@ export function shiftSiblingRange(
   direction: 'in' | 'out',
 ): SiblingRangeShift {
   const located = requireNode(document, firstId)
+  const day = agendaRootOf(document, located)
+  if (day === located.node || (direction === 'out' && day === located.parent)) return { kind: 'impossible' }
   if (count < 1 || located.index + count > located.siblings.length) return { kind: 'impossible' }
   const range = located.siblings.slice(located.index, located.index + count)
   if (direction === 'in') {

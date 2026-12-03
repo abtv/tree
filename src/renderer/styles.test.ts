@@ -74,7 +74,12 @@ it('limits the text pointer to focused node editors in text-entry modes', () => 
 
     inspect(sheet.sheet!.cssRules)
 
-    expect(textCursorSelectors).toEqual(['.vim-state-insert .node-input:focus', '.vim-state-replace .node-input:focus'])
+    expect(textCursorSelectors).toEqual([
+      '.vim-state-insert .node-input:focus',
+      '.vim-state-replace .node-input:focus',
+      '.vim-state-insert .agenda-notebook-heading:focus',
+      '.vim-state-replace .agenda-notebook-heading:focus',
+    ])
   } finally {
     sheet.remove()
   }

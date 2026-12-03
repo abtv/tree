@@ -31,6 +31,7 @@ import { useNodeListDrag } from './use-node-list-drag'
 interface EditableNodeListProps {
   readOnly?: false
   lineNumbers?: boolean
+  lineNumberDigits?: number
   nodes: readonly TreeNode[]
   visibleRows?: readonly VisibleRow[]
   colorDepthOffset?: number
@@ -107,6 +108,7 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
 
 function EditableNodeList({
   lineNumbers = false,
+  lineNumberDigits: suppliedLineNumberDigits,
   nodes,
   visibleRows: suppliedVisibleRows,
   colorDepthOffset = 0,
@@ -142,7 +144,7 @@ function EditableNodeList({
   // expanded node's descendants (docs/PRODUCT.md §2.4), not `nodes` itself; a collapsed subtree still
   // costs exactly one row here regardless of its own size (`buildVisibleRows`).
   const visibleRows = suppliedVisibleRows ?? buildVisibleRows(nodes, isExpanded)
-  const lineNumberDigits = Math.max(2, String(visibleRows.length).length)
+  const lineNumberDigits = suppliedLineNumberDigits ?? Math.max(2, String(visibleRows.length).length)
   const [layoutState, setLayoutState] = useState<LayoutState>(() => ({
     key: `initial:${visibleRows.length}`,
     layout: shouldWindow(visibleRows.length) ? buildLayout(visibleRows, EMPTY_HEIGHTS) : EMPTY_LAYOUT,

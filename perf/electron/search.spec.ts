@@ -4,9 +4,11 @@ import { recordPerfResult } from '../results'
 import type { TreeNode } from '../../src/domain/document'
 
 test('bounds repeated Agenda search and scrolling while retaining the draft', async ({ userDataDir }) => {
-  // Start before the first occurrence on a stable weekday; Sundays reverse the seed's date order.
   const today = new Date(2026, 10, 11, 12)
-  seedDocument(userDataDir, agendaSeed(3000, false, today))
+  const seed = agendaSeed(6000, today)
+  const secondMatch = seed.document.agendaDays[0]!.children[5999]!
+  secondMatch.text = secondMatch.text.replace('Item 5999', 'Item 2999')
+  seedDocument(userDataDir, seed)
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await setCalendarDate(window, today)
 
@@ -57,7 +59,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
   })
 
   await expect(prompt).toBeFocused()
-  expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
+  expect(await window.locator('.agenda-notebook .node-row').count()).toBeLessThan(100)
 
   await window.evaluate(() => {
     const probe = { start: 0, elapsed: 0 }
@@ -70,7 +72,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
       { capture: true },
     )
     const observer = new MutationObserver(() => {
-      if (!document.querySelector('[aria-label="Agenda node dated-2999"] .search-match-current')) return
+      if (!document.querySelector('[data-node-id="dated-2999"] .search-match-current')) return
       observer.disconnect()
       requestAnimationFrame(() => requestAnimationFrame(() => (probe.elapsed = performance.now() - probe.start)))
     })
@@ -80,9 +82,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
 
   await window.keyboard.press('Enter')
 
-  await expect(
-    window.getByRole('textbox', { name: 'Agenda node dated-2999', exact: true }).locator('.search-match-current'),
-  ).toBeVisible()
+  await expect(window.locator('[data-node-id="dated-2999"] .search-match-current')).toBeVisible()
 
   const navigationMs = performance.now() - navigationStart
   await window.waitForFunction(
@@ -112,7 +112,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
 
   recordPerfResult({
     kind: 'search',
-    scenario: 'agenda-6000-occurrences',
+    scenario: 'agenda-6000-notes',
     metrics: {
       resultMs: round(resultMs),
       navigationMs: round(navigationMs),
@@ -137,7 +137,7 @@ test(
   'releases canceled scans across query refinement and presentation switches',
   { tag: '@memory' },
   async ({ userDataDir }) => {
-    seedDocument(userDataDir, agendaSeed(3000))
+    seedDocument(userDataDir, agendaSeed(6000, new Date(), 3000))
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', memoryProbe: true })
     const probe = new MemoryProbe(test.info())
     const burst = async () => {

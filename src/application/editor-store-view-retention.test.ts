@@ -3,6 +3,7 @@ import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { HISTORY_LIMIT } from './editor-history'
 import { locateNode, type PersistedEditorState, type TreeNode } from '../domain/document'
+import { agendaDayId } from '../domain/document-agenda'
 
 function node(id: string, children: TreeNode[] = [], starred = false): TreeNode {
   return { id, text: id, ...(starred ? { starred: true as const } : {}), children }
@@ -143,12 +144,12 @@ describe('views of deleted starred nodes', () => {
   it('leave Agenda Find the days it opened when the Tree view under Agenda is released', async () => {
     vi.useFakeTimers()
     const store = await open({
-      version: 5,
+      version: 8,
       document: {
-        roots: [
-          node('home'),
-          { id: 'a', text: 'needle one 1970-04-11', children: [] },
-          { id: 'b', text: 'needle two 1970-04-12', children: [] },
+        roots: [node('home')],
+        agendaDays: [
+          { id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'needle one', children: [] }] },
+          { id: agendaDayId(101), text: '1970-04-12', children: [{ id: 'b', text: 'needle two', children: [] }] },
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'home' },
@@ -158,12 +159,12 @@ describe('views of deleted starred nodes', () => {
     store.createSiblingOrFirstChild(4)
     store.toggleStarNode()
     store.enter()
+    store.undo()
+    store.undo()
     store.openAgenda()
-    store.undo()
-    store.undo()
-    store.applyAgenda({ kind: 'fold', key: 'day:100', operation: 'close' })
-    store.applyAgenda({ kind: 'fold', key: 'day:101', operation: 'close' })
-    store.applyAgenda({ kind: 'select', key: 'day:100', cursor: 0 })
+    store.toggleNotebookDay(100)
+    store.toggleNotebookDay(101)
+    store.selectNotebookDay(100)
     store.search.begin(store.searchOrigin(0))
     store.search.edit('needle')
     store.search.confirm()
@@ -171,15 +172,15 @@ describe('views of deleted starred nodes', () => {
     store.search.navigate(store.searchOrigin(0), 1, 1)
     await vi.runAllTimersAsync()
 
-    expect(snapshot(store).agenda?.selectedKey).toBe('node:101:b')
+    expect(snapshot(store).location.selectedNodeId).toBe('b')
 
     // Discards the redo branch, so the Tree view of the removed node is released.
-    store.editText('b', 'needle revised 1970-04-12')
+    store.editText('b', 'needle revised')
     store.hideSearch()
 
     expect(snapshot(store).expansion.viewOwnerId).toBeNull()
-    expect(snapshot(store).agenda?.collapsed.has('day:100')).toBe(true)
-    expect(snapshot(store).agenda?.collapsed.has('day:101')).toBe(false)
+    expect(snapshot(store).agendaNotebook?.collapsedDays.has(100)).toBe(true)
+    expect(snapshot(store).agendaNotebook?.collapsedDays.has(101)).toBe(false)
   })
 
   it('are dropped after a bulk deletion as soon as history no longer holds the deleted branch', async () => {

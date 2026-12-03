@@ -5,7 +5,6 @@ import { ARCHIVE_LIMITS, NotesArchiveError } from './archive-policy'
 import type { NotesArchiveProgress } from './export-notes'
 import {
   conflictingImageMessage,
-  countNodes,
   invalidDocumentMessage,
   invalidImageMessage,
   prepareNotesImport,
@@ -262,6 +261,41 @@ describe('stored notes summary', () => {
     expect(summarizeStoredNotes(undefined)).toBe('none')
     expect(summarizeStoredNotes(null)).toBe('invalid')
     expect(summarizeStoredNotes({ invalid: true })).toBe('invalid')
-    expect(countNodes({ roots: [{ id: 'a', text: '', children: [{ id: 'b', text: '', children: [] }] }] })).toBe(2)
+  })
+
+  it('counts imported and existing Agenda notes and images without counting the date heading', async () => {
+    const base = headWithImages([])
+    const head = serializeState(
+      {
+        ...base.document,
+        agendaDays: [
+          {
+            id: 'agenda-day:20734',
+            text: '2026-10-08',
+            children: [
+              {
+                id: 'parent',
+                text: 'Calendar',
+                children: [
+                  {
+                    id: 'note',
+                    text: 'Note',
+                    attachment: { id: 'calendar-image', mimeType: 'image/png' },
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      base.location,
+    )
+    const archive = buildZip([documentEntry(head), image('calendar-image', 1)])
+
+    const imported = await prepare(archive, memoryStore())
+
+    expect(imported).toMatchObject({ nodeCount: 4, imageCount: 1, missingImageCount: 0 })
+    expect(summarizeStoredNotes(head)).toEqual({ nodeCount: 4, imageCount: 1 })
   })
 })

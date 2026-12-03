@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 import { join } from 'node:path'
 import {
+  agendaDay,
   applicationMenuItemChecked,
   checkedApplicationSubmenuItems,
   clickApplicationMenuItem,
@@ -191,7 +192,7 @@ test('goes to the root from a nested Tree location, Agenda, keywords and Help', 
 
   await enterBranch()
   await keys(window, 'Space', 'p')
-  await expect(window.locator('.agenda-list')).toBeVisible()
+  await expect(window.locator('.agenda-notebook')).toBeVisible()
   await keys(window, 'Space', 'r')
   await expectRoot()
 
@@ -304,8 +305,10 @@ test(
 // @requirement PRODUCT.md §20.2.32
 test('toggles the focused Tree branch and Agenda day with Leader e', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
+    version: 8,
     document: {
       roots: [{ id: 'one', text: 'alpha beta', children: [{ id: 'two', text: 'Task #2026-10-08', children: [] }] }],
+      agendaDays: [agendaDay('2026-10-08', [{ id: 'agenda-note', text: 'Calendar task', children: [] }])],
     },
     location: { currentParentId: null, selectedNodeId: 'one' },
   })
@@ -313,7 +316,7 @@ test('toggles the focused Tree branch and Agenda day with Leader e', async ({ us
   await setAgendaToday(window)
   const editor = node(window, 1)
   const child = window.locator('.node-row[data-node-id="two"]')
-  const day = window.locator('.agenda-today')
+  const day = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
   await expect(editor).toBeFocused()
   await keys(window, '0', 'l', 'l')
 
@@ -332,12 +335,12 @@ test('toggles the focused Tree branch and Agenda day with Leader e', async ({ us
   await keys(window, 'Escape')
 
   await expect(day).toBeFocused()
-  await expect(day.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
   await keys(window, 'Space', 'e')
-  await expect(day.getByRole('button', { name: 'Expand Thu Oct 8' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Expand Thu Oct 8' })).toBeVisible()
   await keys(window, 'Space', 'e')
 
-  await expect(day.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
+  await expect(window.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
   await expect(day).toBeFocused()
 })
 
@@ -433,7 +436,7 @@ test(
     await keys(window, '0', 'y', 'i', 'w', 'l', 'l')
 
     await keys(window, 'Space', 'p')
-    const row = window.locator('.agenda-row[aria-selected="true"]')
+    const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
     await expect(row).toBeFocused()
 
     await keys(window, 'Space', 's')
@@ -544,7 +547,7 @@ test(
     await expect(editor).toBeFocused()
 
     await clickApplicationMenuItem(app, 'View', 'Agenda')
-    const row = window.locator('.agenda-row[aria-selected="true"]')
+    const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
     await expect(row).toBeFocused()
     await keys(window, 'Space', 's')
     await expect(search).toBeFocused()
@@ -621,14 +624,18 @@ test(
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'one', text: '2026-10-08 alpha', children: [] }] },
+      version: 8,
+      document: {
+        roots: [{ id: 'one', text: 'Tree origin', children: [] }],
+        agendaDays: [agendaDay('2026-10-08', [{ id: 'agenda-note', text: '2026-10-08 alpha', children: [] }])],
+      },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
     await clickApplicationMenuItem(app, 'View', 'Agenda')
     await keys(window, 'j')
-    const editor = window.getByRole('textbox', { name: 'Agenda node one', exact: true })
+    const editor = window.locator('[data-node-id="agenda-note"] .node-input')
     await expect(editor).toBeFocused()
     await keys(window, 'A')
     const ime = await window.context().newCDPSession(window)

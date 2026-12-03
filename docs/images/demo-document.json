@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 8,
   "document": {
     "roots": [
       {
@@ -179,10 +179,31 @@
           }
         ]
       }
+    ],
+    "agendaDays": [
+      {
+        "id": "agenda-day:20734",
+        "text": "2026-10-08",
+        "children": [
+          { "id": "calendar-room", "text": "Confirm a room for the meetup", "children": [] },
+          { "id": "calendar-draft", "text": "Send the draft agenda", "children": [] }
+        ]
+      },
+      {
+        "id": "agenda-day:20735",
+        "text": "2026-10-09",
+        "children": [{ "id": "calendar-feedback", "text": "Review feedback from the team", "children": [] }]
+      },
+      {
+        "id": "agenda-day:20737",
+        "text": "2026-10-11",
+        "children": [{ "id": "calendar-checklist", "text": "Write next week's checklist", "children": [] }]
+      }
     ]
   },
   "location": {
     "currentParentId": null,
     "selectedNodeId": "project"
-  }
+  },
+  "view": { "expandedIds": [] }
 }

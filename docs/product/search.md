@@ -29,12 +29,7 @@ and placement rules below apply only with Vim disabled; other search rules are s
 
 Tree scope includes the current-parent heading before all descendants, regardless of folds.
 
-Agenda searches direct-match occurrences in the displayed week and its Overdue group (§23.3), including collapsed days and a collapsed Overdue group. Changing weeks closes search and cancels pending navigation while retaining query recall. Day headings and separators are excluded. Focused-day search includes only that day. Each occurrence
-of a node on a different day counts separately. Synthetic day labels are
-excluded. Order is chronological by day, then depth-first through projected rows.
-From a day header, forward search starts before that day's contents and reverse
-search starts before the header.
-The caret offset within a synthetic label does not affect search order.
+Agenda Find searches its own notes in the displayed week, open day or entered subtree, including folded notes. Day headings are excluded. Order is chronological by day, then depth-first within it. From a day heading, forward search starts before that day's notes and backward search starts before the heading. Changing weeks or locations closes search and cancels pending navigation while retaining query recall.
 
 Counting stops at the 101st match and reports `100+` without an ordinal. Navigation
 and mounted-text highlighting are independent of that cap. Query entry updates
@@ -75,7 +70,7 @@ and Search All Nodes. Search opening borrows editing focus; cancellation preserv
 the original mode and selection, including its direction, even when match highlighting
 replaces the text editor or its contents. Pending Replace text is committed before searching,
 without leaving Replace on opening; cancellation or confirmation without a match permits
-replacement typing to continue at the retained caret. This applies to the Edit menu, command panel and shortcuts. A confirmed jump ends Visual/Replace in Normal, including when leaving the current Agenda occurrence removes it from the results.
+replacement typing to continue at the retained caret. This applies to the Edit menu, command panel and shortcuts. A confirmed jump ends Visual/Replace in Normal.
 
 Destinations place the text caret at a grapheme boundary. Exact totals show the current
 ordinal after navigation; wrapping updates the ordinal without a separate notice. Reveal only the destination's
@@ -84,7 +79,7 @@ editing or Vim Normal hides
 feedback and closes search-opened branches except the current path, preserving
 pre-existing expansion and explicit manual fold choices. Repeat commands restore feedback.
 
-Agenda reveals only the selected occurrence's day; its folds remain independent of other days and Tree expansion. A search destination becomes the active occurrence.
+Agenda reveals the selected note's day and ancestor path without changing the stored day-fold choice.
 
 A newer manual selection, text input, native composition, non-search command or command-panel opening cancels
 pending search jumps and queued repeats. A delayed result must not replace the
@@ -101,11 +96,7 @@ with the same delayed indicator described above. Document revisions invalidate o
 Changing Tree location or presentation closes active search. Disabling Vim closes
 entry and hides search feedback. Both retain the last confirmed query for recall.
 
-Entering or leaving a focused Agenda day also closes search. Query recall is shared
-between Tree and Agenda. Agenda edits update all mounted mirrors; leaving a temporarily
-pinned item removes it from the search corpus and refreshes the count.
-While search is visible, the Agenda status message of §23.7 remains visible in the
-bottom status bar, independently of the Find panel and without changing document geometry.
+Entering or leaving a focused Agenda day also closes search. Query recall is shared between Tree and Agenda.
 
 Only that query is remembered in application-session memory; no search state is
 persisted in documents, view state, preferences or backups.
@@ -120,7 +111,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * Changing Tree location or opening Agenda closes the branches that search opened, as Escape would just before the change: only the path to the selection being left stays open.
 * A star change that switches the expansion view (§2.4) closes them in the view it leaves, as Escape does, before the new view copies its expansion.
 * An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
-* In Agenda, changing weeks or entering or leaving a focused day closes the days and branches that search opened, as Escape does, including in the timeline that a focused day returns to. A date edit that carries the selected occurrence to another week changes weeks too. Returning from a focused day restores the timeline's own folds (§23.15), unchanged by a search inside that day.
+* In Agenda, changing weeks or entering or leaving a focused day closes search. Explicit day folds remain independent of temporary Find reveals.
 
 ### 20.14 Search
 
@@ -128,7 +119,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 
 * The input receives focus and starts empty on every opening. Empty input shows marked nodes, starred nodes and keywords (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3 and keywords using §20.16.3. Results update as the input changes.
-* Search covers the entire document, including folded nodes and nodes outside the current Tree or Agenda scope. Each matching node appears once with its text and parent path, in the order specified in §20.14.3.
+* Search covers the entire document, including folded Tree branches and notes from every Agenda day. Each matching note appears once with its text and parent path, in the order specified in §20.14.3. The path for an Agenda note begins with its calendar date.
 * All results are reachable by scrolling and keyboard selection. Pending work lasting more than 200ms displays `Searching…` once in the footer; no matches displays `No results`. Typing does not navigate or edit the document.
 * Pending searches retain rows, empty-state text and list height. Starting a refinement does not reset the displayed scroll position or result selection before the replacement arrives. Stale rows cannot be activated or navigated. The footer keeps its hint for 200ms, then shows `Searching…`. Results replace the list atomically, including short queries and queries with no matches. Clearing restores the initial list. Completion, clearing and closing cancel the indicator timer.
 * The popup is centered horizontally and vertically when opened, using its initial content height. Its top edge, width and input position then remain unchanged during query changes; only the bottom edge adapts to content, up to the available window height. Resizing the application window recenters the popup within the new available space. Lists scroll within the available space.
@@ -146,9 +137,10 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Pointer scrolling and large scrollbar jumps retain the last painted results until replacement rows and their position are ready together. The results list must not flash empty while its rendered window changes. Scrolling preserves the query, result selection and input focus. At most 40 rows are mounted in the results list, including group headings and the selected entry when scrolled out of view. The list limits its height in tall windows to leave room for those rows. Any spare rows mounted outside the visible area also count toward the limit.
 * A thin divider separates each list heading from its scrollable list. The node-result list softly fades at an edge only while more content exists beyond that edge, so partially visible rows do not appear to overlap the heading or footer. Keyboard reveal leaves the selected row clear of the fades when space permits; a list that fits shows no fade. A width change remeasures wrapped rows and reveals the selected result after the new geometry is applied.
 * Enter or clicking a result or group heading closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself. If the target has children, Tree enters it as the current parent and selects its editable parent heading with the caret at the start, unlike the usual child selection of entering (§6.1). For a leaf, Tree shows its parent, or the root list for a top-level leaf, and places the caret at the start of the leaf.
+* An Agenda result opens the target's day and actual location within that day, even if it is in another week. It selects the target with the same branch and leaf rules. Selecting a date path heading opens that day.
 * Enter or clicking a keyword result opens its keyword view (§20.16.4).
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
-* From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in Tree. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
+* From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in its own view. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
 * Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.
 * IME composition in the search field owns its keys. Tab during composition does not move focus out of Search. Escape during composition neither clears the search field nor closes Search. Using the field's clear button ends composition and restores ordinary Search keys.
 * Opening, closing and list changes have no animation.

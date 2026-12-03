@@ -6,6 +6,7 @@ import {
   type Document,
   type PersistedEditorState,
 } from '../../domain/document'
+import { countDocumentNodes } from '../node-count'
 import { ARCHIVE_LIMITS, NotesArchiveError, type ArchiveLimits } from './archive-policy'
 import type { NotesArchiveProgress } from './export-notes'
 import {
@@ -56,22 +57,12 @@ export const invalidImageMessage = (name: string, reason: string) => `“${name}
 export const conflictingImageMessage = (name: string) =>
   `“${name}” differs from an image that is already stored with the same ID.`
 
-export function countNodes(document: Document): number {
-  let count = 0
-  const stack = [...document.roots]
-  while (stack.length > 0) {
-    count += 1
-    for (const child of stack.pop()!.children) stack.push(child)
-  }
-  return count
-}
-
 /** Counts the notes stored in this browser, or reports that there are none or that they are invalid. */
 export function summarizeStoredNotes(head: unknown): NotesCounts | 'none' | 'invalid' {
   if (head === undefined) return 'none'
   try {
     const { document } = parsePersistedState(validatePersistedState(head))
-    return { nodeCount: countNodes(document), imageCount: collectAttachmentIds(document).size }
+    return { nodeCount: countDocumentNodes(document), imageCount: collectAttachmentIds(document).size }
   } catch {
     return 'invalid'
   }
@@ -188,5 +179,11 @@ export async function prepareNotesFromSource(
     if (stagedIds.length > 0) await ports.images.removeImages(stagedIds).catch(() => {})
     throw error
   }
-  return { head, nodeCount: countNodes(document), imageCount, missingImageCount: ids.length - imageCount, stagedIds }
+  return {
+    head,
+    nodeCount: countDocumentNodes(document),
+    imageCount,
+    missingImageCount: ids.length - imageCount,
+    stagedIds,
+  }
 }

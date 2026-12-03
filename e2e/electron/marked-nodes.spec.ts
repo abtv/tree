@@ -1,5 +1,7 @@
 // @editing-modes: independent
 import type { Page } from '@playwright/test'
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 import { test, expect, launchTree, seedDocument, closeApp, node, setAgendaToday, setMainWindowBounds } from './fixtures'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
@@ -23,6 +25,8 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
     // @requirement PRODUCT.md §23.2
     test(`keeps marks clear through focus, heading, Search and Agenda in ${appearance}`, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
+        version: 8,
+        view: { expandedIds: [] },
         document: {
           roots: [
             {
@@ -34,6 +38,13 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
             { id: 'budget', text: 'Review budget', marked: true, children: [] },
             { id: 'dated', text: '2026-10-08 Planning', children: [] },
             { id: 'plain', text: 'Regular node', children: [] },
+          ],
+          agendaDays: [
+            {
+              id: agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 })),
+              text: '2026-10-08',
+              children: [{ id: 'calendar', text: 'Calendar note', children: [] }],
+            },
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'report' },
@@ -113,14 +124,14 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await window.keyboard.press('Escape')
 
       await window.keyboard.press('Meta+p')
-      const agendaNodes = window.locator('.agenda-row[data-node-id]')
-      await expect(agendaNodes).toHaveCount(4)
-      expect(
-        await agendaNodes.evaluateAll((rows) => rows.map((element) => element.getAttribute('data-node-id'))),
-      ).toEqual(['report', 'figures', 'budget', 'dated'])
-      const agendaNode = window.locator('.agenda-row[data-node-id="figures"]')
-      await agendaNode.click()
-      await expect(agendaNode).toHaveAttribute('aria-selected', 'true')
+      await expect(window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(1)
+      const agendaNode = row('calendar')
+      await agendaNode.locator('.node-input').click()
+      await window.keyboard.press('Space')
+      await window.keyboard.press('t')
+      await window.keyboard.press('m')
+
+      await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
       await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
       await expect(window).toHaveScreenshot(`mark-agenda-${appearance}.png`)
     })
@@ -136,7 +147,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.5
   // @requirement PRODUCT.md §23.2
-  test('run their commands and keep their Search and Agenda entries across restarts', async ({ userDataDir }) => {
+  test('keep their Search entries without adding marked Tree notes to Agenda', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -186,14 +197,11 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await expect(popup.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
     await second.window.keyboard.press('Meta+p')
-    const occurrence = second.window.locator('.agenda-row[data-node-id="zulu"]')
-    await expect(occurrence).toHaveCount(1)
-    await expect(occurrence.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
-    await occurrence.click()
-    await expect(occurrence).toHaveAttribute('aria-selected', 'true')
-    await command(second.window, 'toggle-mark-node')
-    await expect(second.window.getByText('Add a date to keep this node in Agenda')).toBeVisible()
+    await expect(second.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
     await second.window.keyboard.press('Meta+p')
+    await node(second.window, 2).focus()
+    await command(second.window, 'toggle-mark-node')
+    await expect(enterControl(second.window, 'zulu')).not.toHaveAttribute('data-marked', 'true')
     await node(second.window, 1).focus()
     await command(second.window, 'toggle-star-node')
     await expect(enterControl(second.window, 'alpha')).not.toHaveAttribute('data-starred', 'true')
@@ -204,7 +212,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveCount(0)
     await third.window.keyboard.press('Escape')
     await third.window.keyboard.press('Meta+p')
-    await expect(third.window.locator('.agenda-row-day').first()).toBeVisible()
-    await expect(third.window.locator('.agenda-row[data-node-id="zulu"]')).toHaveCount(0)
+    await expect(third.window.locator('.agenda-notebook-heading').first()).toBeVisible()
+    await expect(third.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
   })
 })

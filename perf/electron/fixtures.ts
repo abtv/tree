@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { crc32 } from '../../src/application/notes-archive/crc32'
+import { dayNumberOf, formatCanonicalDate } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 import { MAX_ATTACHMENT_BYTES } from '../../src/shared/attachment-limits'
 import { cleanupStaleElectronProcesses } from '../../e2e/electron/electron-process'
 
@@ -15,7 +17,8 @@ export interface Launched {
 export interface Seed {
   document: unknown
   location: unknown
-  /** Persisted view state; a seed with one is written as the version 3 schema. */
+  version?: number
+  /** Persisted view state; defaults to empty for Agenda seeds. */
   view?: { expandedIds: string[]; selectedRowTop?: number }
 }
 
@@ -225,7 +228,11 @@ async function waitForProcessExit(
 export function seedDocument(userDataDir: string, seed: Seed): void {
   const directory = join(userDataDir, 'data')
   mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, 'document.json'), JSON.stringify({ version: seed.view === undefined ? 1 : 3, ...seed }))
+  const defaultView = seed.version === 8 ? { view: { expandedIds: [] } } : {}
+  writeFileSync(
+    join(directory, 'document.json'),
+    JSON.stringify({ version: seed.view === undefined ? 1 : 3, ...defaultView, ...seed }),
+  )
 }
 
 interface BuiltNode {
@@ -246,30 +253,34 @@ export function wideSeed(count: number): Seed {
   }
 }
 
-/** Dated siblings with wrapping text; two occurrences per real node. */
-export function agendaSeed(count: number, withMirrorPair = false, today = new Date()): Seed {
+export function agendaDay(today: Date, children: BuiltNode[]): BuiltNode {
+  const date = { year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() }
+  return { id: agendaDayId(dayNumberOf(date)), text: formatCanonicalDate(date), children }
+}
+
+/** Independent Tree and calendar siblings with representative rich, wrapping text. */
+export function agendaSeed(
+  count: number,
+  today = new Date(),
+  treeCount = Math.min(count, 100),
+): Seed & { document: { roots: BuiltNode[]; agendaDays: BuiltNode[] } } {
   const later = new Date(today)
   later.setDate(today.getDate() + (today.getDay() === 0 ? -1 : 1))
-  const yesterday = new Date(today)
-  yesterday.setDate(today.getDate() + (today.getDay() === 1 ? 1 : -1))
-  const canonical = (date: Date): string =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  // Keep both dates in the displayed week, including at Monday and Sunday boundaries.
-  const pair = withMirrorPair
-    ? [{ id: 'pair', text: `${canonical(yesterday)} ${canonical(today)} Pair `, children: [] }]
-    : []
+  const current = agendaDay(today, [])
+  const other = agendaDay(later, [])
+  const rows = (size: number, prefix: string): BuiltNode[] =>
+    Array.from({ length: size }, (_, index) => ({
+      id: `${prefix}-${index}`,
+      text: `${current.text} Item ${index} ${other.text} ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
+      children: [],
+    }))
   return {
+    version: 8,
     document: {
-      roots: [
-        ...pair,
-        ...Array.from({ length: count }, (_, index) => ({
-          id: `dated-${index}`,
-          text: `${canonical(today)} Item ${index} ${canonical(later)} ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
-          children: [],
-        })),
-      ],
+      roots: rows(treeCount, 'tree'),
+      agendaDays: [{ ...current, children: rows(count, 'dated') }],
     },
-    location: { currentParentId: null, selectedNodeId: withMirrorPair ? 'pair' : 'dated-0' },
+    location: { currentParentId: null, selectedNodeId: 'tree-0' },
   }
 }
 

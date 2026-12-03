@@ -38,8 +38,12 @@ const exclusions: Record<string, string> = {
     'Closing search on a text click needs an active search; editor-search-folds.property.test.ts generates it.',
   openAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
   closeAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
-  applyAgenda: 'Agenda selection and presentation commands have dedicated property coverage.',
-  getAgendaRows: 'Read-only Agenda projection with dedicated cache and composition tests.',
+  selectNotebookDay: 'The Agenda notebook store and renderer suites cover day selection and entering and leaving it.',
+  skipNotebookHeadings:
+    'Counted navigation batches empty dates; App.agenda-week tests the published focus and stopping at notes.',
+  getNotebookSections: 'Read-only calendar projection exercised by the Agenda notebook store and renderer suites.',
+  createNotebookChild: 'The Agenda notebook store and Electron suites cover creation from the calendar heading.',
+  toggleNotebookDay: 'The weekly and focused fold behavior is covered by the notebook store and both platforms.',
   getVisibleRows: 'Read-only projection used by the generator to choose displayed targets.',
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
@@ -82,7 +86,7 @@ const exclusions: Record<string, string> = {
   navigateToRoot:
     'Leader E2E covers the view transitions; editor-store-keywords tests cover the root caret and deleted origin.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
-  searchOrigin: 'Read-only origin projection is covered by editor-search-agenda tests; it does not change state.',
+  searchOrigin: 'Read-only origin projection is covered by editor-search tests; it does not change state.',
   keywordMatcher: 'Read-only recognizer of the document keyword list; keywords.test.ts covers recognition.',
   keywordRanges: 'Read-only occurrence lookup for Search titles; keyword store tests cover link and label cases.',
   pathKeywordRanges: 'Read-only occurrence lookup for Search paths; keyword store tests cover link and label cases.',

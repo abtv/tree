@@ -1,9 +1,4 @@
-import {
-  replaceClickAgendaKey,
-  replaceClickMoved,
-  takeReplaceClick,
-  type VimEditSessionState,
-} from './vim-edit-session'
+import { replaceClickMoved, takeReplaceClick, type VimEditSessionState } from './vim-edit-session'
 import {
   getCaret,
   getSelectionRange,
@@ -29,7 +24,6 @@ import type { TreeNode } from '../domain/document'
 import type { VimMode } from './vim-editing'
 import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
-import { isAgendaVerticalArrival } from './agenda-caret-state'
 
 /** Keep a readonly occurrence mounted until its link click has been dispatched. */
 /**
@@ -107,18 +101,11 @@ export function createPointerHandlers(
       const windowFocused = document.hasFocus()
       const verticalArrival =
         event?.relatedTarget instanceof Element &&
-        event.relatedTarget.matches('.node-input,.agenda-row') &&
+        event.relatedTarget.matches('.node-input, .agenda-notebook-heading') &&
         goal !== undefined &&
         snapshot.status === 'ready' &&
-        (snapshot.agenda === undefined
-          ? goal.nodeId !== node.id && snapshot.location.selectedNodeId === goal.nodeId
-          : isAgendaVerticalArrival(
-              event.currentTarget.closest<HTMLElement>('.agenda-row')?.dataset.agendaKey,
-              event.relatedTarget.closest<HTMLElement>('.agenda-row')?.dataset.agendaKey,
-              snapshot.agenda.selectedKey,
-              snapshot.focus.token,
-              goal,
-            )) &&
+        goal.nodeId !== node.id &&
+        snapshot.location.selectedNodeId === goal.nodeId &&
         snapshot.focus.token === goal.focusToken
       finishVimBlur(deps, node.id, input, {
         verticalArrival,
@@ -175,17 +162,11 @@ export function createPointerHandlers(
       }
       if (link === null || !event.currentTarget.contains(link)) return
       event.preventDefault()
-      if (shortcuts.isPrimary(event)) window.open(link.getAttribute('href') ?? '', '_blank', 'noopener,noreferrer')
+      if (shortcuts.isPrimary(event)) window.open(link.getAttribute('href')!, '_blank', 'noopener,noreferrer')
     },
     onCut: () => store.markNextTextEditStandalone(),
     onFocus: (event: FocusEvent<HTMLElement>) => {
       const snapshot = store.getSnapshot()
-      if (snapshot.status === 'ready' && snapshot.agenda !== undefined) {
-        const key = event.currentTarget.closest<HTMLElement>('.agenda-row')?.dataset.agendaKey
-        if (key !== undefined && key !== snapshot.agenda.selectedKey)
-          store.applyAgenda({ kind: 'select', key, cursor: getCaret(event.currentTarget) })
-        return
-      }
       // Placing a caret in a contenteditable focuses it before React re-renders this handler, so the
       // store's live selection, not the rendered prop, decides whether focus selects another node.
       if (snapshot.status !== 'ready') return
@@ -224,9 +205,6 @@ export function createPointerHandlers(
     },
     onMouseUp: (event: MouseEvent<HTMLElement>) => {
       if (getMode() === 'replace') {
-        // An Agenda row press can mount this editor before release. Its row-click adapter waits
-        // until selection and focus have settled before starting the destination session.
-        if (replaceClickAgendaKey(session) !== undefined) return
         // The release completes an ordinary text click: the replacement continues at the clicked
         // caret or double-clicked word as a new session. A dragged selection keeps its existing
         // interruption rule; a word selection stays visible until the first replacement key.

@@ -218,7 +218,7 @@ The state belongs to the node and travels with it:
 * Copying and pasting text through the system clipboard does not transfer the node's struck-through state.
 * Saving and reopening the application keeps every node's state, including the parent states that earlier versions derived from their children. A document saved before struck-through nodes existed opens with every node normal.
 
-Struck-through nodes are always shown: Tree, Agenda, local Find, and global Search, including marked and starred results, list them like any other node. The Agenda `Overdue` group still lists only nodes that are not struck through (§23.3).
+Struck-through nodes are always shown in their own view and in Find and Search, including marked and starred results.
 
 ---
 
@@ -236,16 +236,15 @@ The star is document content. A toggle is one undoable change, keeps selection a
 
 ### 2.7 Marked Nodes
 
-`toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including the editable Tree parent heading and real Agenda nodes; synthetic Agenda rows cannot be marked. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
+`toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings and Agenda notes. A calendar day heading cannot be marked. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
 
-A mark has no date. Agenda lists every marked node under Today, on every day, until the mark is removed (§23.2). Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14).
+A mark has no date and does not change a node's location in Tree or Agenda. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14).
 
 A marked node's circular marker is drawn in a calm teal in Tree and Agenda: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
 
 * A marked node with children also draws its outer ring in a soft tint of that teal instead of the neutral ring color; the tint is stronger while the pointer is over the marker.
 * For the current node, the dot uses a stronger teal (`#1c7166`, `#9fe0cf` and `#1a7068` respectively) instead of the text color, so the mark stays visible on the current row.
 * A marked parent heading shows a teal dot where a star would be.
-* A live Agenda mirror of a marked node (§23.7) draws its hollow ring in that teal instead of the gutter color.
 * Marked Search results show the teal dot to the left of their text.
 * The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
 

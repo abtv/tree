@@ -1,22 +1,30 @@
-import { expect, launchTree, seedDocument, setCalendarDate, test } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, setCalendarDate, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
 for (const count of [80, 10000]) {
   // @requirement PRODUCT.md §22.1
   // @requirement PRODUCT.md §23.6
   test(`Agenda batches rich-row measurement with ${count} entries`, async ({ userDataDir }) => {
+    const today = new Date(2026, 10, 11, 12)
     seedDocument(userDataDir, {
+      version: 8,
       document: {
-        roots: Array.from({ length: count }, (_, index) => ({
-          id: `measure-${index}`,
-          text: `2026-11-11 Item ${index} ${'Wrapped synthetic review text. '.repeat(index % 3 === 0 ? 1 : 12)}`,
-          children: [],
-        })),
+        roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
+        agendaDays: [
+          agendaDay(
+            today,
+            Array.from({ length: count }, (_, index) => ({
+              id: `measure-${index}`,
+              text: `2026-11-11 Item ${index} ${'Wrapped synthetic review text. '.repeat(index % 3 === 0 ? 1 : 12)}`,
+              children: [],
+            })),
+          ),
+        ],
       },
-      location: { currentParentId: null, selectedNodeId: 'measure-0' },
+      location: { currentParentId: null, selectedNodeId: 'tree' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setCalendarDate(window, new Date(2026, 10, 11, 12))
+    await setCalendarDate(window, today)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 750))
     const settle = () =>
       window.evaluate(
@@ -43,12 +51,13 @@ for (const count of [80, 10000]) {
     await settle()
     const openLayouts = (await layouts()) - beforeOpen
 
-    const selected = window.locator('.agenda-row[aria-selected="true"]')
+    const selected = window.locator('.agenda-notebook-heading[data-selected="true"]')
+    const rows = window.locator('.agenda-notebook .node-row')
     await expect(selected).toBeFocused()
 
     await window.keyboard.press('Meta+e')
     await settle()
-    expect(await window.locator('.agenda-row[data-node-id]').count()).toBe(0)
+    await expect(rows).toHaveCount(0)
 
     const beforeUnfold = await layouts()
     await window.keyboard.press('Meta+e')
@@ -78,7 +87,7 @@ for (const count of [80, 10000]) {
     expect(unfoldLayouts).toBeLessThan(12)
     expect(scrollLayouts).toBeLessThan(count === 80 ? 12 : 160)
     await expect(selected).toBeFocused()
-    expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
+    expect(await rows.count()).toBeLessThan(100)
     await session.detach()
   })
 }

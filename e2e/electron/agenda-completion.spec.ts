@@ -1,4 +1,7 @@
 // @editing-modes: both
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
+import type { TreeNode } from '../../src/domain/document'
 import {
   describeForEachEditingMode,
   expect,
@@ -14,6 +17,26 @@ import {
   firePaste,
   clickApplicationMenuItem,
 } from './fixtures'
+
+function seedForView(userDataDir: string, view: 'Tree' | 'Agenda', notes: readonly TreeNode[]): void {
+  if (view === 'Tree') {
+    seedDocument(userDataDir, {
+      document: { roots: notes },
+      location: { currentParentId: null, selectedNodeId: notes[0]!.id },
+    })
+    return
+  }
+  const id = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
+  seedDocument(userDataDir, {
+    version: 8,
+    view: { expandedIds: [] },
+    document: {
+      roots: [{ id: 'origin', text: 'Tree origin', children: [] }],
+      agendaDays: [{ id, text: '2026-10-08', children: notes }],
+    },
+    location: { currentParentId: null, selectedNodeId: 'origin' },
+  })
+}
 
 // natural-date.test.ts owns the expression tables. App.completion.test.tsx owns relative-unit descriptions, coincident
 // Monday and month choices, hyperlink exclusion and the refinement, replacement and Undo matrices through the real App
@@ -98,25 +121,20 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
       `preserves suffixes and ignores uncertain text and paste in ${view}`,
       { tag: '@boundary' },
       async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
-              { id: 'other', text: '2026-10-08 Other', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'n' },
-        })
+        seedForView(userDataDir, view, [
+          { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
+          { id: 'other', text: '2026-10-08 Other', children: [] },
+        ])
         const { window, app } = await launchTree(userDataDir)
 
         await setAgendaToday(window)
         if (view === 'Agenda') {
           await window.keyboard.press('Meta+p')
-          await window.locator('.agenda-row[data-node-id="n"]').click()
+          await window.locator('[data-node-id="n"] .node-input').click()
         }
         const input =
           view === 'Agenda'
-            ? window.getByRole('textbox', { name: 'Agenda node n', exact: true })
+            ? window.locator('[data-node-id="n"] .node-input')
             : window.getByRole('textbox', { name: 'Node 1', exact: true })
         if (mode === 'vim') {
           await window.keyboard.press('Escape')
@@ -179,7 +197,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
 
         const other =
           view === 'Agenda'
-            ? window.locator('.agenda-row[data-node-id="other"]')
+            ? window.locator('[data-node-id="other"] .node-input')
             : window.getByRole('textbox', { name: 'Node 2', exact: true })
 
         await other.click()
@@ -200,26 +218,21 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
     { tag: ['@boundary', '@render'] },
     async ({ userDataDir }) => {
       const view = acceptanceView
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'n', text: '2026-10-08 Plan ', children: [] },
-            { id: 'other', text: '2026-10-09 Other', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
+      seedForView(userDataDir, view, [
+        { id: 'n', text: '2026-10-08 Plan ', children: [] },
+        { id: 'other', text: '2026-10-09 Other', children: [] },
+      ])
       const { window, app } = await launchTree(userDataDir)
 
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
         await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
+        await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =
         view === 'Agenda'
-          ? window.getByRole('textbox', { name: 'Agenda node n', exact: true })
+          ? window.locator('[data-node-id="n"] .node-input')
           : window.getByRole('textbox', { name: 'Node 1', exact: true })
       if (mode === 'vim') {
         await window.keyboard.press('Escape')

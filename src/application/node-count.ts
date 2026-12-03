@@ -16,5 +16,8 @@ function subtreeCount(node: TreeNode): number {
  * path of an edit.
  */
 export function countDocumentNodes(document: Document): number {
-  return document.roots.reduce((total, root) => total + subtreeCount(root), 0)
+  return (
+    document.roots.reduce((total, root) => total + subtreeCount(root), 0) +
+    (document.agendaDays?.reduce((total, day) => total + subtreeCount(day) - 1, 0) ?? 0)
+  )
 }

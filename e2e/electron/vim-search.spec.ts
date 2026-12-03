@@ -278,13 +278,13 @@ test(
     await prompt.fill('discard on view change')
     await window.keyboard.press('Meta+p')
 
-    await expect(window.locator('.agenda-list')).toHaveCount(1)
+    await expect(window.locator('.agenda-notebook')).toHaveCount(1)
     await expect(prompt).toHaveCount(0)
     await expect(window.locator('.search-count')).toHaveCount(0)
 
     await window.keyboard.press('Meta+p')
 
-    await expect(window.locator('.agenda-list')).toHaveCount(0)
+    await expect(window.locator('.agenda-notebook')).toHaveCount(0)
     await expect(node(window, 1)).toBeFocused()
 
     await window.keyboard.press('/')

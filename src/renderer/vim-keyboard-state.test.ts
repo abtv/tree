@@ -5,8 +5,7 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import type { NodeVisualSelection } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
 import { createVimCommandState } from './vim-command-state'
-import { beginReplaceClick, createVimEditSessionState } from './vim-edit-session'
-import { setCaret } from './editor-dom'
+import { createVimEditSessionState } from './vim-edit-session'
 import { createVimKeyboardState } from './vim-keyboard-state'
 
 afterEach(() => document.body.replaceChildren())
@@ -208,59 +207,6 @@ describe('session and command ports', () => {
     expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, true, true, undefined)
   })
 
-  it.each([false, true])(
-    'starts Replace synchronously when typing precedes the Agenda release timer (rich: %s)',
-    async (rich) => {
-      const f = await fixture()
-      const row = document.createElement('div')
-      row.className = 'agenda-row'
-      row.dataset.agendaKey = 'destination'
-      const element = rich ? document.createElement('div') : input()
-      if (element instanceof HTMLTextAreaElement) element.value = 'hello'
-      else {
-        element.contentEditable = 'true'
-        element.tabIndex = 0
-        element.textContent = 'hello'
-      }
-
-      row.append(element)
-      document.body.append(row)
-      element.focus()
-
-      setCaret(element, 1)
-      beginReplaceClick(f.session, 'destination')
-
-      expect(f.vim.handleReplaceKey(element, 'X')).toBe(true)
-      expect(f.session.replace).toEqual({ nodeId: 'node', baseline: 'hello', position: 1, typed: 'X' })
-      expect(f.session.replaceGesture.kind).toBe('idle')
-      expect(f.vim.handleReplaceKey(element, 'Y')).toBe(true)
-      expect(f.session.replace?.typed).toBe('XY')
-    },
-  )
-
-  it('does not resume an Agenda click in an unfocused editor or a different row', async () => {
-    const f = await fixture()
-    const element = input()
-
-    beginReplaceClick(f.session, 'destination')
-
-    expect(f.vim.handleReplaceKey(element, 'X')).toBe(false)
-
-    element.focus()
-
-    expect(f.vim.handleReplaceKey(element, 'X')).toBe(false)
-
-    const row = document.createElement('div')
-    row.className = 'agenda-row'
-    row.dataset.agendaKey = 'other'
-
-    row.append(element)
-    document.body.append(row)
-    element.focus()
-
-    expect(f.vim.handleReplaceKey(element, 'X')).toBe(false)
-  })
-
   it('moves the real store boundary before synchronizing image focus', async () => {
     const f = await fixture()
 
@@ -384,33 +330,6 @@ describe('session and command ports', () => {
 })
 
 describe('whole-node Visual and structural owners', () => {
-  // @requirement PRODUCT.md §23.14
-  it('rejects whole-node Visual entry and swaps on every Agenda occurrence', async () => {
-    const f = await fixture({ anchorId: 'node', focusId: 'node' }, '2026-10-09 hello')
-
-    f.store.openAgenda()
-
-    expect(f.vim.nodeVisual.enter('node')).toBe(false)
-
-    f.vim.nodeVisual.swap()
-
-    expect(f.deps.syncImageCaretToFocus).not.toHaveBeenCalled()
-
-    const key = f.store.getAgendaRows().find((row) => row.kind === 'node' && row.nodeId === 'node')!.key
-
-    f.store.applyAgenda({ kind: 'select', key })
-
-    expect(f.vim.nodeVisual.enter('node')).toBe(false)
-    expect(f.commandState.lastVisual).toBeUndefined()
-
-    f.vim.nodeVisual.swap()
-
-    expect(f.deps.syncImageCaretToFocus).not.toHaveBeenCalled()
-
-    f.store.editText('node', 'no date')
-
-    expect(f.vim.nodeVisual.enter('node')).toBe(false)
-  })
   it('enters and remembers a node range, then exits', async () => {
     const f = await fixture()
 

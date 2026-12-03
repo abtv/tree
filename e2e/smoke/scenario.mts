@@ -33,6 +33,7 @@ export interface SmokeDriver {
       | '$'
       | 'R'
       | 'i'
+      | 'o'
       | 'z'
       | 'a'
       | 'k'
@@ -231,44 +232,39 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.press(commandInput, 'Enter')
   await restored.waitFor(`return !document.querySelector('.command-panel') &&
     !document.querySelector(${JSON.stringify(commandInput)})`)
-  // Today's dated child appears under its selectable, read-only parent path.
-  await restored.waitFor(`return !!document.querySelector('.agenda-list') &&
-    document.activeElement?.closest('.agenda-today')?.getAttribute('aria-selected') === 'true' &&
-    Array.from(document.querySelectorAll('.agenda-role-match')).some(row => row.querySelector('.node-input, .agenda-text')?.textContent === ${JSON.stringify('Vim ' + childText)}) &&
-    document.querySelector('.agenda-path')?.textContent === ${JSON.stringify(parentText)}`)
-
-  await restored.press(':focus', 'j')
-  await restored.waitFor(`return document.activeElement?.matches('.agenda-row-path[aria-selected="true"]') &&
-    document.activeElement?.textContent === ${JSON.stringify(parentText)} &&
-    !document.activeElement?.querySelector('[contenteditable="true"]')`)
-  await restored.press(':focus', 'k')
-  await restored.waitFor(
-    `return document.activeElement?.closest('.agenda-today')?.getAttribute('aria-selected') === 'true'`,
-  )
-
-  // Search from the day header, so a no-op confirmation cannot pass as a successful jump.
-  await search(restored, 'Smoke child')
-  await restored.waitFor(`return document.activeElement?.closest('.agenda-role-match')?.getAttribute('aria-selected') === 'true' &&
-    document.activeElement?.textContent === ${JSON.stringify('Vim ' + childText)}`)
-
-  const agendaText = 'Agenda Vim ' + childText
+  // The dated Tree note does not populate Agenda. Create a separate note from Today's heading.
+  await restored.waitFor(`return !!document.querySelector('.agenda-notebook') &&
+    document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]') &&
+    !document.querySelector('.agenda-notebook .node-input')`)
+  const agendaNote = 'Calendar smoke note'
+  const agendaText = 'Edited ' + agendaNote
+  const treeChild = 'Vim ' + childText
+  await restored.press(':focus', 'o')
+  await restored.waitFor(`return document.activeElement?.matches('.agenda-notebook .node-input') &&
+    document.querySelector('.vim-mode')?.textContent === 'INSERT'`)
+  await restored.type(focused, agendaNote)
+  await restored.press(focused, 'Escape')
+  await restored.press(focused, 'k')
+  await restored.waitFor(`return document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]')`)
+  await search(restored, agendaNote)
+  await restored.waitFor(selectedText(agendaNote))
   await restored.press(focused, '0')
   await restored.press(focused, 'i')
-  await restored.type(focused, 'Agenda ')
+  await restored.type(focused, 'Edited ')
   await restored.press(focused, 'Escape')
 
   await restored.waitFor(selectedText(agendaText))
   await restored.press(focused, 'u')
-  await restored.waitFor(selectedText('Vim ' + childText))
+  await restored.waitFor(selectedText(agendaNote))
   await restored.press(focused, 'Control+r')
   await restored.waitFor(`return ${textAt(focused)} === ${JSON.stringify(agendaText)} &&
     document.querySelector('.vim-mode')?.textContent === 'NORMAL'`)
 
   await restored.showView('tree')
-  await restored.waitFor(`return !document.querySelector('.agenda-list') &&
+  await restored.waitFor(`return !document.querySelector('.agenda-notebook') &&
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
     Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
-      ${editorText}(input) === ${JSON.stringify(agendaText)})`)
+      ${editorText}(input) === ${JSON.stringify(treeChild)})`)
   // The child also matches: "Smoke" is in its text,
   // while "parent" is supplied by its ancestor under the required-term search rules.
   const popup = '.global-search-popup'
@@ -276,14 +272,23 @@ export async function happyPath(driver: SmokeDriver) {
   const selectedResult = (text: string) =>
     `return document.querySelector('${popup} [aria-selected="true"] .recent-node-text')?.textContent === ${JSON.stringify(text)}`
   await restored.press(focused, 'Primary+;')
+  await restored.fill(query, agendaText)
+  await restored.waitFor(selectedResult(agendaText))
+  await restored.press(query, 'Enter')
+  await restored.waitFor(`return !!document.querySelector('.agenda-location-bar .location-current') &&
+    ${textAt(focused)} === ${JSON.stringify(agendaText)}`)
+  await restored.showView('tree')
+  await restored.waitFor(selectedText(parentText))
+
+  await restored.press(focused, 'Primary+;')
   await restored.fill(query, parentText)
   await restored.waitFor(`return JSON.stringify(Array.from(document.querySelectorAll('${popup} [role="option"] .recent-node-text'),
-    node => node.textContent)) === ${JSON.stringify(JSON.stringify([parentText, agendaText]))}`)
+    node => node.textContent)) === ${JSON.stringify(JSON.stringify([parentText, treeChild]))}`)
   await restored.waitFor(selectedResult(parentText))
   // ArrowUp wraps from the first result to the child; ArrowDown wraps back. Moving down from the
   // parent would first select the child's path heading.
   await restored.press(':focus', 'ArrowUp')
-  await restored.waitFor(selectedResult(agendaText))
+  await restored.waitFor(selectedResult(treeChild))
   await restored.press(':focus', 'ArrowDown')
   await restored.waitFor(selectedResult(parentText))
   await restored.press(':focus', 'Escape')
@@ -294,11 +299,11 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.fill(query, parentText)
   await restored.waitFor(selectedResult(parentText))
   await restored.press(':focus', 'ArrowUp')
-  await restored.waitFor(selectedResult(agendaText))
+  await restored.waitFor(selectedResult(treeChild))
   await restored.press(':focus', 'Enter')
   await restored.waitFor(`return !document.querySelector('${popup}') &&
     ${textAt('.current-parent .node-input')} === ${JSON.stringify(parentText)} &&
-    ${textAt(focused)} === ${JSON.stringify(agendaText)}`)
+    ${textAt(focused)} === ${JSON.stringify(treeChild)}`)
 
   // Start at the root so a no-op cannot pass as entry into the matching parent.
   await restored.click('button[aria-label="Top level"]')
@@ -316,7 +321,7 @@ export async function happyPath(driver: SmokeDriver) {
     !!document.querySelector('.current-parent .node-input:focus') &&
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
     Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
-      ${editorText}(input) === ${JSON.stringify(agendaText)})`)
+      ${editorText}(input) === ${JSON.stringify(treeChild)})`)
 
   // The empty query lists saved categories, not the matches from a text search.
   const runToggle = async (key: 'm' | 's' | 'k') => {
@@ -327,10 +332,9 @@ export async function happyPath(driver: SmokeDriver) {
   const keyword = 'Vim'
   await runToggle('m')
   await restored.press(focused, 'j')
-  await restored.waitFor(selectedText(agendaText))
+  await restored.waitFor(selectedText(treeChild))
   await runToggle('s')
   await restored.press(focused, '0')
-  await restored.press(focused, 'w')
   await runToggle('k')
   await restored.click('.current-parent .node-input')
   await restored.waitFor(selectedText(parentText))
@@ -338,7 +342,7 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.press(focused, 'Primary+;')
   const expectedEntries = [
     ['Marked', parentText],
-    ['Starred', agendaText],
+    ['Starred', treeChild],
     [null, keyword],
   ]
   await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&
@@ -351,7 +355,7 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.press(query, 'Enter')
   await restored.waitFor(`return !document.querySelector('${popup}') &&
     document.querySelector('.keyword-location-bar .location-current')?.textContent === ${JSON.stringify(keyword)} &&
-    ${textAt('.node-row .node-input:focus')} === ${JSON.stringify(agendaText)}`)
+    ${textAt('.node-row .node-input:focus')} === ${JSON.stringify(treeChild)}`)
   await restored.press(focused, 'Control+o')
   await restored.waitFor(`return !document.querySelector('.keyword-location-bar') &&
     ${textAt('.current-parent .node-input:focus')} === ${JSON.stringify(parentText)}`)

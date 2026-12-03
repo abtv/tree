@@ -1,5 +1,6 @@
 // @editing-modes: independent
 import { test, expect, capture, pressPaste, primaryKey } from './fixtures.mts'
+import { addAgendaFixtureNote } from './data-helpers.mts'
 
 // @requirement PRODUCT.md §1.4
 // Real browser events exercise the browser-only App policy, including all three rich-input sites.
@@ -35,10 +36,11 @@ test('preserves native editing across modes and input scopes', async ({ newConte
   })
   await page.reload()
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
+  const agendaId = await addAgendaFixtureNote(page, '2026-10-18 Calendar café 😀')
   const field = (scope: string) =>
     scope === 'parent'
       ? page.getByRole('textbox', { name: 'Current parent', exact: true })
-      : page.locator(`.${scope === 'agenda' ? 'agenda' : 'node'}-row[data-node-id="first"] .node-input`)
+      : page.locator(`.node-row[data-node-id="${scope === 'agenda' ? agendaId : 'first'}"] .node-input`)
   const mode = async (label: string, editable: boolean) => {
     await expect(page.getByLabel('Vim mode')).toHaveText(label)
     expect(await page.evaluate(() => (document.activeElement as HTMLElement).isContentEditable)).toBe(editable)

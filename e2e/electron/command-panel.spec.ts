@@ -420,7 +420,7 @@ test.describe('Normal command panel', () => {
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
       await window.keyboard.press('Meta+p')
-      const row = window.locator('.agenda-row').first()
+      const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
 
       await row.click()
       await run(window, 'toggle-vim-editing')
@@ -525,8 +525,8 @@ test.describe('Normal command panel', () => {
     expect(await selected()).toBe(before)
 
     await window.keyboard.press('Meta+p')
-    await window.locator('.agenda-row').first().click()
-    const row = window.locator('.agenda-row').first()
+    await window.locator('.agenda-notebook-heading[aria-current="date"]').first().click()
+    const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
 
     await expect(row).toBeFocused()
 
@@ -672,9 +672,9 @@ test.describe('Command panel application shortcut', () => {
       await shortcut('show-agenda')
       await window.keyboard.press('Enter')
 
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
 
-      const selected = await window.locator('.agenda-row[aria-selected="true"]').getAttribute('data-agenda-key')
+      const selected = await window.locator('.agenda-notebook-heading[data-selected="true"]').getAttribute('data-day')
 
       await shortcut('show-agenda')
 
@@ -682,21 +682,23 @@ test.describe('Command panel application shortcut', () => {
 
       await window.keyboard.press('Enter')
 
-      expect(await window.locator('.agenda-row[aria-selected="true"]').getAttribute('data-agenda-key')).toBe(selected)
+      expect(await window.locator('.agenda-notebook-heading[data-selected="true"]').getAttribute('data-day')).toBe(
+        selected,
+      )
 
       await shortcut('show-tree')
       await window.keyboard.press('Enter')
 
-      await expect(window.locator('.agenda-list')).toHaveCount(0)
+      await expect(window.locator('.agenda-notebook')).toHaveCount(0)
       await expect(editor).toBeFocused()
 
       await window.keyboard.press('Meta+p')
 
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
 
       await window.keyboard.press('Meta+p')
 
-      await expect(window.locator('.agenda-list')).toHaveCount(0)
+      await expect(window.locator('.agenda-notebook')).toHaveCount(0)
 
       await shortcut('toggle-vim-editing')
       await window.keyboard.press('Enter')
@@ -803,7 +805,7 @@ test.describe('Command panel application shortcut', () => {
       await window.keyboard.press('Enter')
 
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
 
       await window.keyboard.press('Meta+Shift+p')
       await window.getByRole('combobox').fill('show-tree')

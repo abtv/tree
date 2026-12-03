@@ -9,6 +9,7 @@ import { concat, readArchive } from '../../src/infrastructure/archive/zip-test-u
 import { onePixelPng } from '../../src/electron/main/png-test-utils'
 import { ipcChannels, type TreeApi } from '../../src/shared/ipc'
 import {
+  agendaDay,
   clickApplicationMenuQuit,
   closeApp,
   configureHiddenParallelTests,
@@ -96,10 +97,10 @@ const importedHead = serializeState(
 )
 
 /** Writes the archive exactly as the browser version exports it. */
-async function writeBrowserArchive(path: string): Promise<Uint8Array> {
+async function writeBrowserArchive(path: string, head = importedHead): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => importedHead, readImage: async () => onePixelPng },
+    { readHead: async () => head, readImage: async () => onePixelPng },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   const archive = concat(chunks)
@@ -246,6 +247,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §25.4
+  // @requirement PRODUCT.md §23.7
   test('imports a browser archive into another profile and opens it after the window reloads', async ({
     userDataDir,
   }) => {
@@ -256,7 +258,18 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     // Older than the primary, so loading keeps it as a retained generation.
     utimesSync(join(userDataDir, 'data', 'document.3.json'), 1_000, 1_000)
     const archivePath = join(userDataDir, 'Downloads', 'Tree Notes 2026-10-20.zip')
-    const archive = await writeBrowserArchive(archivePath)
+    const calendarNote = {
+      id: 'date-note',
+      text: 'Imported calendar note',
+      attachment: { id: 'agenda-new', mimeType: 'image/png' as const, width: 1, height: 1 },
+      children: [],
+    }
+    const { id, text } = agendaDay('2026-10-08', [])
+    const calendar = { id, text, children: [calendarNote] }
+    const archive = await writeBrowserArchive(
+      archivePath,
+      serializeState({ ...importedHead.document, agendaDays: [calendar] }, importedHead.location),
+    )
     const { app, window } = await launchTree(userDataDir)
 
     await expect(node(window, 1)).toHaveValue('Previous notes')
@@ -273,7 +286,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
       ok: true,
       fileName: 'Tree Notes 2026-10-20.zip',
       fileBytes: archive.byteLength,
-      incoming: { nodeCount: 1, imageCount: 1, missingImageCount: 0 },
+      incoming: { nodeCount: 2, imageCount: 2, missingImageCount: 0 },
       current: { nodeCount: 1, imageCount: 1 },
     })
     await expect(callNotes(window, 'commitNotesImport')).resolves.toEqual({ ok: true })
@@ -296,7 +309,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     expect(readFileSync(join(folder, 'document.json'))).toEqual(previous)
     expect(entries(join(folder, 'attachments'))).toEqual(['old.png'])
     expect(entries(join(userDataDir, 'data')).filter((name) => /^document\.\d+\.json$/.test(name))).toEqual([])
-    expect(entries(join(userDataDir, 'data', 'attachments'))).toEqual(['new.png'])
+    expect(entries(join(userDataDir, 'data', 'attachments'))).toEqual(['agenda-new.png', 'new.png'])
     expect(readFileSync(vimPreferencePath(userDataDir))).toEqual(preference)
     expect(entries(join(userDataDir, '.notes-import'))).toEqual([])
 
@@ -313,6 +326,20 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
 
     expect(shown).toHaveLength(1)
     expect(shown![0]!.endsWith(join('Replaced Notes', folderName!))).toBe(true)
+
+    await window.keyboard.press('Meta+;')
+    const query = window.getByRole('searchbox', { name: 'Search query' })
+    await query.fill(calendarNote.text)
+    const result = window.getByRole('option', { name: `${calendarNote.text} Attached image`, exact: true })
+    await expect(result).toHaveAccessibleDescription('2026-10-08')
+    await expect(result).toHaveAttribute('aria-selected', 'true')
+    await query.press('Enter')
+
+    const note = window.locator('[data-node-id="date-note"]')
+    await expect(note.locator('.node-input')).toBeFocused()
+    await expect(note.locator('.node-input')).toHaveValue(calendarNote.text)
+    await expect(note.getByAltText('Attached image')).toHaveAttribute('width', '1')
+    expect(readPersisted(userDataDir)).toMatchObject({ version: 8, document: { agendaDays: [calendar] } })
 
     await closeApp(app)
   })

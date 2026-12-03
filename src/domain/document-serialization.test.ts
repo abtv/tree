@@ -30,7 +30,7 @@ const validState = {
 
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
-  const current = serializeState(validState.document, validState.location).version
+  const current = serializeState({ ...validState.document, agendaDays: [] }, validState.location).version
   const newer = current + 1
 
   expect(hasNewerDocumentVersion({ version: newer })).toBe(true)
@@ -161,7 +161,7 @@ const cases: PersistedStateCase[] = [
   },
   {
     name: 'rejects an unsupported version',
-    state: { ...validState, version: 8, view: { expandedIds: [] } },
+    state: { ...validState, version: 9, view: { expandedIds: [] } },
     decision: 'reject',
     error: 'The saved document has an unsupported format.',
   },

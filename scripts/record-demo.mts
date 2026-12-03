@@ -24,11 +24,14 @@ async function demonstrate(page: import('@playwright/test').Page) {
   await page.locator('main.tree-app').evaluate((element) => element.ownerDocument.fonts.ready)
   await expect(page.getByLabel('Vim mode')).toHaveText('NORMAL')
   await expect(page.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
+  await page.clock.setFixedTime(new Date(2026, 9, 8, 12))
   await pause()
   await command('Meta+p')
   await expect(page.locator('.agenda-location-bar').getByRole('img', { name: 'Agenda' })).toBeVisible()
-  await expect(page.locator('.agenda-row').filter({ hasText: 'Review the project proposal' })).toBeVisible()
-  await expect(page.locator('.agenda-row').filter({ hasText: 'Ask the library about its meeting room' })).toBeVisible()
+  await expect(page.locator('[data-node-id="calendar-room"] .node-input')).toHaveValue('Confirm a room for the meetup')
+  await expect(page.locator('[data-node-id="calendar-feedback"] .node-input')).toHaveValue(
+    'Review feedback from the team',
+  )
   await pause(1400)
   await command('Meta+p')
   await expect(page.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()

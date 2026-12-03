@@ -66,17 +66,15 @@ export function createTextEditHandlers(
     },
     onContentInput: (event: FormEvent<HTMLElement>) => {
       const content = readEditableContent(event.currentTarget)
-      const agendaInput = event.currentTarget.closest('.agenda-row') !== null
       const native = event.nativeEvent as Partial<InputEvent> | undefined
       const composingNow = composition.owns(event.currentTarget) || native?.isComposing === true
       const text = content.text
-      const cursor = getCaret(event.currentTarget)
-      if (!agendaInput || !composingNow)
+      // Native composition owns its selection, and a no-op edit triggers no render to consume a pending caret.
+      if (!composingNow && text !== node.text)
         schedulePendingCaret({
           nodeId: node.id,
           input: event.currentTarget,
-          cursor,
-          ...(agendaInput ? { refocus: true } : {}),
+          cursor: getCaret(event.currentTarget),
         })
       const draft =
         pendingLinkDraft.current?.nodeId === node.id
@@ -98,15 +96,14 @@ export function createTextEditHandlers(
     },
     onCompositionEnd: (event) => {
       const input = event.currentTarget
-      const agendaInput = input.closest('.agenda-row') !== null
-      const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+      const plain = input instanceof HTMLTextAreaElement
+      const text = plain ? input.value : readEditableContent(input).text
       const cursor = getCaret(input)
-      if (agendaInput) {
+      if (!plain) {
         schedulePendingCaret({
           nodeId: node.id,
           input,
           cursor,
-          refocus: true,
         })
         // The committed text can equal the last pre-edit. Project this caret now even without a
         // store render, so a later unrelated render cannot replay it over a newer native selection.

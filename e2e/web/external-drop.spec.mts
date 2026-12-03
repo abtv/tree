@@ -1,6 +1,6 @@
 // @editing-modes: independent
 import { test, expect } from './fixtures.mts'
-import { ready } from './data-helpers.mts'
+import { addAgendaFixtureNote, ready } from './data-helpers.mts'
 import { expectExternalDropBlocked } from '../external-drop.ts'
 
 for (const vim of [false, true]) {
@@ -33,8 +33,9 @@ for (const vim of [false, true]) {
     await expect(editor).toHaveAttribute('contenteditable', 'true')
     await expectExternalDropBlocked(page, editor)
 
+    const agendaId = await addAgendaFixtureNote(page, '2026-10-25 Original calendar note')
     await page.keyboard.press('ControlOrMeta+p')
-    const agendaEditor = page.locator('.agenda-row[data-node-id="welcome"] .node-input').first()
+    const agendaEditor = page.locator(`.agenda-notebook [data-node-id="${agendaId}"] .node-input`)
 
     await expect(agendaEditor).toBeVisible()
     await expectExternalDropBlocked(page, agendaEditor)

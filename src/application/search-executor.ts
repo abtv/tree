@@ -170,7 +170,8 @@ function* navigateExact(
   const { origin } = operation
   const row = origin.nodeId === undefined ? undefined : yield* originRow(request, exact, origin)
   const total = exact.matches.length
-  const missingOrigin = row === -1 || (row === undefined && request.scope.kind !== 'agenda')
+  const missingOrigin =
+    row === -1 || (row === undefined && request.scope.kind !== 'agenda' && request.scope.kind !== 'notebook')
   if (missingOrigin || !total) return { kind: 'navigate', total, wrapped: false, missingOrigin }
 
   let before = 0
@@ -260,7 +261,7 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
   let before = 0
   let through = 0
   const boundary = operation.kind === 'navigate' ? operation.origin.beforeDay : undefined
-  let foundOrigin = boundary !== undefined && request.scope.kind === 'agenda'
+  let foundOrigin = boundary !== undefined && (request.scope.kind === 'agenda' || request.scope.kind === 'notebook')
   const nearby: LocatedMatch[] = []
   let collected = 0
   const neighborhood = operation.kind === 'navigate' ? operation.neighborhood : undefined

@@ -54,15 +54,15 @@ Performance assessment (PRODUCT.md §22.1): the correction costs a binary search
 
 #### 8.4.5 Row Grid and Number Column
 
-Tree and Agenda use two CSS grid columns: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width. CSS caps editable/read-only text at 120 cells without capping row feedback. The grid uses no DOM polling or font-measurement loop. Tree derives a digit count from its cached row count; Agenda memoizes an occurrence count when its projected rows change. The digit count is constant retained state and causes no document copies, disk writes or syncs.
+Tree and Agenda use the same two-column grid: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width. CSS caps editable text at 120 cells without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
 
 ---
 
 ### 8.5 Line Numbers
 
-`use-line-numbers.ts` owns the shared Tree/Agenda line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor; Electron uses the boolean preference store (§16.3) through validated IPC, and the browser uses its preferences object store. It does not enter document state or history. Tree uses visible-row indices; `line-numbers.ts` numbers projected Agenda node occurrences, independently of the mounted window. Only rendered rows receive number elements.
+`use-line-numbers.ts` owns the shared Tree/Agenda line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor. Electron uses the boolean preference store (§16.3) through validated IPC, while the browser uses its preferences object store. Numbering uses visible-row indices independently of the mounted window. Only rendered note rows receive number elements.
 
-Performance assessment (PRODUCT.md §22.1): each toggle writes one boolean preference, with no document write or sync. Tree numbering is constant work per mounted row; Agenda builds a bounded map only when its projection changes while numbers are enabled. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
+Each toggle writes one boolean preference, with no document write or sync. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
 
 ---
 

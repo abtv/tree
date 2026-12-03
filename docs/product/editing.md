@@ -68,7 +68,7 @@ At any other caret position, `←` and `→` retain their ordinary text-editing 
 
 ### 5.1 Enter
 
-In Tree standard editing and Vim Insert, `Enter` creates a node or splits its text according to the caret position. Agenda uses the single-node editing rules in §23.9. Vim Normal `Enter` keeps its image-preview and hyperlink behavior (see §20.2).
+In standard editing and Vim Insert, `Enter` on a note in Tree or Agenda creates a node or splits its text according to the caret position. An Agenda day heading has the creation rule in §23.11. Vim Normal `Enter` on a note keeps its image-preview and hyperlink behavior (see §20.2).
 
 When a completion popup is open in standard editing or Vim Insert, plain `Enter` accepts its selected suggestion instead (§20.9, §20.12). Dismiss it with `Escape` before pressing `Enter` to keep the literal expression and create or split a node.
 
@@ -314,7 +314,7 @@ In Tree standard editing and Vim Insert, plain `Backspace` with a collapsed text
 
 Otherwise, if the current node and its immediately preceding sibling both have nonempty text, no children and no attachment, the command joins them. It appends the current text unchanged, without inserting a space, to the preceding sibling. The preceding sibling keeps its ID; hyperlink ranges move with their text. Selection moves to that sibling with the text caret at the join, while location and editing mode remain unchanged. Nodes with different parents never join, even if their rows are adjacent on screen.
 
-If neither rule applies, nothing changes. The editable current-parent heading cannot be removed or joined this way. Each removal or join is one undoable change. A successful change interrupts Vim Insert recording while keeping the previous repeatable change; a no-op keeps the Insert recording. Backspace on an empty current node follows §8.2, and Backspace with selected text or a caret after position zero is ordinary text editing. Agenda does not join nodes (§23.10).
+If neither rule applies, nothing changes. The editable current-parent heading cannot be removed or joined this way. Each removal or join is one undoable change. A successful change interrupts Vim Insert recording while keeping the previous repeatable change; a no-op keeps the Insert recording. Backspace on an empty current node follows §8.2, and Backspace with selected text or a caret after position zero is ordinary text editing. Agenda joins only notes in the same day (§23.10).
 
 ---
 

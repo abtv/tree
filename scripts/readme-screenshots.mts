@@ -94,14 +94,17 @@ async function capture() {
     await expect(page.getByRole('listbox', { name: 'Application commands' })).toBeVisible()
     await screenshot('tree-commands.png')
     await page.keyboard.press('Escape')
-    // Fix only Date so the demo's dated nodes fall around a stable Today (Thursday 2026-10-08).
+    // Fix only Date so the synthetic calendar notes fall around a stable Today (Thursday 2026-10-08).
     await page.clock.setFixedTime(new Date(2026, 9, 8, 12))
     await page.emulateMedia({ colorScheme: 'light' })
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680))
     // The pointer still rests on the Vim toggle from the earlier click and would show its tooltip.
     await page.mouse.move(0, 0)
     await page.keyboard.press('Meta+p')
-    await expect(page.locator('.agenda-row').first()).toBeVisible()
+    await expect(page.getByLabel('Agenda week', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-node-id="calendar-room"] .node-input')).toHaveValue(
+      'Confirm a room for the meetup',
+    )
     await page.locator('main.tree-app').evaluate((element) => element.ownerDocument.fonts.ready)
     await screenshot('agenda-light.png')
     const persisted = JSON.parse(readFileSync(join(dataDirectory, 'data/document.json'), 'utf8'))

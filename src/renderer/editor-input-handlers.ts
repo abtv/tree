@@ -1,5 +1,4 @@
 import type { KeyboardEvent } from 'react'
-import { focusedAgendaDay } from '../application/agenda-state'
 import type { EditorStore } from '../application/editor-store'
 import type { TreeNode } from '../domain/document'
 import type { EditorContextMenuCommand } from '../shared/ipc'
@@ -9,7 +8,6 @@ import {
   getCaret,
   getSelectionRange,
   nodeText,
-  nodeTextLength,
   readEditableContent,
   selectAll,
   setEditableText,
@@ -20,9 +18,6 @@ import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
 import { aliasVimKeyEvent, isNeutralKeydown } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
-import { agendaAllows } from './agenda-key-policy'
-import { agendaWeekDirection } from './agenda-week-shortcut'
-import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
 import { APPLE_SHORTCUTS, isMappedPrimaryKey, type ShortcutProfile } from './shortcut-profile'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
@@ -132,118 +127,6 @@ export function createEditorKeyDownHandler({
       store.search.interruptNavigation()
     // Meta is only ever the primary modifier (Cmd); where it is not, the combination has no command.
     if (event.metaKey && !primary) return
-    const snapshot = store.getSnapshot()
-    const agenda = snapshot.status === 'ready' ? snapshot.agenda : undefined
-    if (agenda !== undefined) {
-      const weekDirection = primary ? agendaWeekDirection(event) : undefined
-      if (weekDirection !== undefined) {
-        event.preventDefault()
-        prepareVimCommand(vim, 'navigation', event.currentTarget)
-        store.applyAgenda({ kind: 'shift-week', direction: weekDirection })
-        return
-      }
-      const row = store.getAgendaRows().find((candidate) => candidate.key === agenda.selectedKey)
-      const element = row?.kind === 'node' ? row.role : row?.kind
-      if (element === undefined) return
-      const block = (action: import('./agenda-key-policy').AgendaAction): boolean => {
-        if (agendaAllows(element, action)) return false
-        event.preventDefault()
-        return true
-      }
-      if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        block('structure')
-        return
-      }
-      if (primary && event.key === 'Backspace') {
-        block('structure')
-        return
-      }
-      if (event.key === 'Enter' && !primary && !event.metaKey && !(vim?.mode === 'normal' && element === 'match')) {
-        event.preventDefault()
-        if ((vim === undefined || vim.mode === 'insert') && element === 'match') {
-          const selection = getSelectionRange(event.currentTarget)
-          prepareVimCommand(vim, 'text-edit', event.currentTarget)
-          if (store.replaceTextRange(node.id, selection.start, selection.end, '\n')) {
-            const next = store.getSnapshot()
-            if (next.status === 'ready' && next.agenda !== undefined)
-              store.applyAgenda({ kind: 'select', key: next.agenda.selectedKey, cursor: selection.start + 1 })
-          }
-        }
-        return
-      }
-      if (primary && event.key === 'Enter') {
-        if (vim?.mode === 'visual-node') {
-          event.preventDefault()
-          return
-        }
-        if (block('strikethrough')) return
-      }
-      // In Vim Normal and Visual, Backspace is the `h` motion and reaches the Vim handler below.
-      if (
-        event.key === 'Backspace' &&
-        vim?.mode !== 'normal' &&
-        vim?.mode !== 'visual' &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        node.text === '' &&
-        nodeTextLength(event.currentTarget) === 0
-      ) {
-        event.preventDefault()
-        return
-      }
-      if (primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
-        event.preventDefault()
-        prepareVimCommand(vim, 'navigation', event.currentTarget)
-        store.closeAgenda()
-        return
-      }
-      if (primary && event.key === '.') {
-        event.preventDefault()
-        prepareVimCommand(vim, 'navigation', event.currentTarget)
-        store.enter()
-        vim?.syncImageCaretToFocus()
-        return
-      }
-      if (primary && event.key === ',') {
-        event.preventDefault()
-        if (focusedAgendaDay(agenda) !== undefined) {
-          prepareVimCommand(vim, 'navigation', event.currentTarget)
-          store.applyAgenda({ kind: 'return-timeline', key: agenda.selectedKey })
-        }
-        return
-      }
-      if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
-        event.preventDefault()
-        prepareVimCommand(vim, 'command')
-        store.applyAgenda({ kind: 'toggle-fold', key: agenda.selectedKey })
-        return
-      }
-      if (
-        event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        vim?.mode === 'normal' &&
-        event.key.toLowerCase() === 'o'
-      ) {
-        event.preventDefault()
-        if (discardUnfinishedCommand(vim.commandState)) return
-        prepareVimCommand(vim, 'navigation', event.currentTarget)
-        store.applyAgenda({ kind: 'return-timeline', key: agenda.selectedKey })
-        return
-      }
-      if (
-        !event.metaKey &&
-        !event.altKey &&
-        (((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !primary) ||
-          (vim?.mode === 'normal' && event.ctrlKey && (event.key === 'd' || event.key === 'u')))
-      ) {
-        // Normal navigation must see the pending command before it can decide whether to move.
-        if (vim?.mode !== 'normal') prepareVimCommand(vim, 'navigation', event.currentTarget)
-        createAgendaKeyDownHandler({ store, vim, shortcuts })(event)
-        return
-      }
-    }
     if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault()
       const direction = event.shiftKey ? 'out' : 'in'
@@ -485,14 +368,10 @@ export function createEditorKeyDownHandler({
       event.preventDefault()
       if (event.shiftKey || event.altKey) return
       const range = vim?.mode === 'visual-node' ? vim.nodeVisual.selection() : undefined
-      const cursor = getCaret(event.currentTarget)
       prepareVimCommand(vim, 'selection-command', event.currentTarget)
       const anchorId = range?.anchorId ?? node.id
       const focusId = range?.focusId ?? node.id
-      const changed =
-        agenda === undefined
-          ? store.toggleStrikethrough(anchorId, focusId)
-          : store.toggleStrikethrough(anchorId, focusId, cursor)
+      const changed = store.toggleStrikethrough(anchorId, focusId)
       if (changed && vim?.mode === 'insert') vim.finishInsert(event.currentTarget)
     } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'y') {
       event.preventDefault()

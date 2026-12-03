@@ -20,7 +20,7 @@ A save is performed when:
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
-Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and changing an Agenda timeline day fold (§23.5) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
+Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and changing an Agenda week day fold (§23.5) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
@@ -60,12 +60,12 @@ Tree also preserves a newer-format interrupted save whose modification time is e
 
 The following state must be persisted:
 
-* the ordered root nodes and their trees;
+* the ordered Tree root nodes and the separate note subtrees stored by Agenda date;
 * stable node IDs;
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
-* each explicit Agenda timeline day fold choice (§23.5);
+* each explicit Agenda week day fold choice (§23.5);
 * the scroll position, as where the selected node's row sits in the window.
 
 On launch, the application scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.

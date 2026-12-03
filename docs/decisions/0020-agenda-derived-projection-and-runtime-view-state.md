@@ -1,9 +1,9 @@
 # Agenda Derived Projection and Runtime View State
 
-Status: Accepted
+Status: Superseded by ADR 0035
 Date: 2026-10-09
 
-[ADR 0030](0030-persisted-agenda-fold-choices.md) amends the persistence decision below for explicit timeline fold choices. The remaining Agenda state stays runtime-only.
+[ADR 0035](0035-persist-agenda-day-subtrees.md) replaces date-derived membership. [ADR 0030](0030-persisted-agenda-fold-choices.md) previously amended the persistence decision below for explicit timeline fold choices.
 
 ## Context
 

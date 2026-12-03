@@ -1,5 +1,4 @@
 import {
-  replaceClickAgendaKey,
   replaceClickMoved,
   continueReplaceClickAfterBlur,
   settleReplaceClick,
@@ -159,7 +158,7 @@ describe('VimEditSessionState', () => {
     expect(settleReplaceClick(state)).toBeUndefined()
     expect(continueReplaceClickAfterBlur(state, true)).toBe(false)
 
-    beginReplaceClick(state, 'node:1:a')
+    beginReplaceClick(state)
     expect(continueReplaceClickAfterBlur(state, false)).toBe(false)
     const old = settleReplaceClick(state)!
 
@@ -167,11 +166,10 @@ describe('VimEditSessionState', () => {
     expect(settleReplaceClick(state)).toBeUndefined()
     expect(continueReplaceClickAfterBlur(state, true)).toBe(true)
 
-    beginReplaceClick(state, 'node:2:a')
+    beginReplaceClick(state)
 
     expect(replaceClickMoved(state)).toBe(false)
     expect(takeReplaceClick(state, old)).toBe(false)
-    expect(replaceClickAgendaKey(state)).toBe('node:2:a')
 
     const current = settleReplaceClick(state)!
 
@@ -179,25 +177,19 @@ describe('VimEditSessionState', () => {
     expect(takeReplaceClick(state, current)).toBe(false)
     expect(state.replaceGesture.kind).toBe('idle')
   })
-  it('consumes an Agenda row click once and clears its destination and blur state', () => {
+  it('consumes a click once and clears its blur state', () => {
     const state = createVimEditSessionState()
 
-    beginReplaceClick(state, 'day:1')
+    beginReplaceClick(state)
 
     expect(replaceClickMoved(state)).toBe(false)
 
     continueReplaceClickAfterBlur(state, true)
 
-    expect(replaceClickAgendaKey(state)).toBe('day:1')
     expect(replaceClickMoved(state)).toBe(true)
     expect(takeReplaceClick(state)).toBe(true)
-    expect(replaceClickAgendaKey(state)).toBeUndefined()
     expect(replaceClickMoved(state)).toBe(false)
     expect(takeReplaceClick(state)).toBe(false)
-
-    beginReplaceClick(state)
-
-    expect(replaceClickAgendaKey(state)).toBeUndefined()
   })
 
   it('starts with an empty register and no pending session', () => {

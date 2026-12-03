@@ -26,7 +26,15 @@ export interface ChangeSite {
  */
 export function locateChangeSite(before: Document, after: Document): ChangeSite | undefined {
   if (before === after) return undefined
-  return crossParentMoveSite(before, after) ?? forestChangeSite(before.roots, after.roots, null)
+  const tree = crossParentMoveSite(before, after) ?? forestChangeSite(before.roots, after.roots, null)
+  if (tree !== undefined) return tree
+  if (before.agendaDays === after.agendaDays) return undefined
+  const daysBefore = new Map(before.agendaDays?.map((day) => [day.id, day]))
+  for (const day of after.agendaDays ?? []) {
+    const site = forestChangeSite(daysBefore.get(day.id)?.children ?? [], day.children, day.id)
+    if (site !== undefined) return site
+  }
+  return undefined
 }
 
 /** Match nodes leaving and entering changed sibling lists, without walking shared subtrees. */
@@ -51,6 +59,13 @@ function crossParentMoveSite(before: Document, after: Document): ChangeSite | un
     }
   }
   compare(before.roots, after.roots, null)
+  if (before.agendaDays !== after.agendaDays) {
+    const beforeById = new Map(before.agendaDays?.map((day) => [day.id, day]))
+    for (const day of after.agendaDays ?? []) {
+      const previous = beforeById.get(day.id)
+      if (previous !== undefined) compare(previous.children, day.children, day.id)
+    }
+  }
   return added.find((site) => removed.has(site.nodeId) && removed.get(site.nodeId) !== site.parentId)
 }
 

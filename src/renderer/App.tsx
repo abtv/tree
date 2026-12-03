@@ -1,4 +1,3 @@
-import { activeAgendaOccurrence, focusedAgendaDay } from '../application/agenda-state'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import type { CommandServices } from '../application/command-registry'
@@ -17,17 +16,15 @@ import { AgendaLocationBar } from './AgendaLocationBar'
 import { KeywordLocationBar } from './KeywordLocationBar'
 import { KeywordHeading } from './KeywordHeading'
 import { handleKeywordHeadingKey, toggleKeywordAtCaret } from './keyword-heading-keys'
-import { AgendaView } from './AgendaView'
-import { AgendaSearchText } from './AgendaSearchText'
+import { AgendaNotebookView } from './AgendaNotebookView'
+import { navigateNormalRows } from './vim-vertical-navigation'
+import { agendaParentId } from '../domain/document-agenda'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
-import { agendaDecorations, localToday, treeDecorations } from './date-decorations'
-import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
-import { agendaStatusMessage } from './agenda-labels'
-import type { CaretMark } from './agenda-row-caret'
-import { cancelVimLeader, type VimLeaderCommand } from './vim-command-state'
+import { localToday, treeDecorations } from './date-decorations'
+import { beginStructuralChildOpen, cancelVimLeader, type VimLeaderCommand } from './vim-command-state'
 import { useVimLeaderRouting } from './vim-leader-keys'
 import { VimHelpView, type VimHelpSearchCommand } from './VimHelpView'
 import { prepareVimCommand } from './vim-session-finish'
@@ -111,7 +108,6 @@ export function App({
   const shortcuts = shortcutProfile(shortcutPlatform)
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const agendaToday = state.status === 'ready' ? state.agenda?.today : undefined
   const treeToday = localToday()
   const search = useSyncExternalStore(store.search.subscribe, store.search.session.getSnapshot)
   const searchResult = useSyncExternalStore(store.search.subscribe, store.search.getResult)
@@ -174,13 +170,68 @@ export function App({
       stopVim?.()
     }
   }, [preferences, startupPreferences, store])
-  const agenda = state.status === 'ready' ? state.agenda : undefined
-  const statusMessage = agendaStatusMessage(agenda)
+  const agendaNotebook = state.status === 'ready' ? state.agendaNotebook : undefined
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const lastWeekScroll = useRef<{ weekStart: number; top: number } | undefined>(undefined)
+  const priorNotebook = useRef<typeof agendaNotebook>(undefined)
+  const captureWeekScroll = (viewport: HTMLDivElement | null): void => {
+    if (viewport === null || agendaNotebook?.mode !== 'week') return
+    const { weekStart } = agendaNotebook
+    const top = viewport.scrollTop
+    if (lastWeekScroll.current?.weekStart !== weekStart || lastWeekScroll.current.top !== top)
+      lastWeekScroll.current = { weekStart, top }
+  }
+  const openedNotebookOrigin = agendaNotebook?.origin
+  useLayoutEffect(() => {
+    if (openedNotebookOrigin === undefined) return
+    const viewport = viewportRef.current
+    const heading = viewport?.querySelector<HTMLElement>(
+      '[aria-label="Agenda week"] .agenda-notebook-heading[aria-current="date"][data-selected="true"]',
+    )
+    const section = heading?.closest<HTMLElement>('.agenda-notebook-day')
+    if (viewport === null || section === null || section === undefined) return
+    const align = () => {
+      const bounds = section.getBoundingClientRect()
+      if (viewport.clientHeight === 0 || !section.isConnected) return
+      const top = bounds.top - viewport.getBoundingClientRect().top + viewport.scrollTop
+      const inset = bounds.height > viewport.clientHeight ? 10 : (viewport.clientHeight - bounds.height) / 2
+      viewport.scrollTop = Math.max(0, Math.min(top - inset, viewport.scrollHeight - viewport.clientHeight))
+    }
+    align()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(align)
+    observer?.observe(section)
+    observer?.observe(viewport)
+    const interactions = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const
+    const stop = () => {
+      observer?.disconnect()
+      for (const interaction of interactions) document.removeEventListener(interaction, stop, true)
+    }
+    for (const interaction of interactions)
+      document.addEventListener(interaction, stop, { capture: true, passive: true })
+    return stop
+  }, [openedNotebookOrigin])
+  useLayoutEffect(() => {
+    const previous = priorNotebook.current
+    priorNotebook.current = agendaNotebook
+    if (agendaNotebook === undefined) {
+      lastWeekScroll.current = undefined
+      return
+    }
+    const viewport = viewportRef.current
+    if (viewport === null || agendaNotebook.mode !== 'week') return
+    const saved = lastWeekScroll.current
+    if (
+      previous?.mode === 'day' &&
+      previous.returnToWeek?.weekStart === agendaNotebook.weekStart &&
+      saved?.weekStart === agendaNotebook.weekStart
+    )
+      viewport.scrollTop = saved.top
+    if (saved?.weekStart !== agendaNotebook.weekStart)
+      lastWeekScroll.current = { weekStart: agendaNotebook.weekStart, top: viewport.scrollTop }
+  }, [agendaNotebook])
   // The keyword heading is not an editor: while it holds the selection, no node editor takes focus.
   const focus =
-    state.status === 'ready' &&
-    state.keywordView?.headingSelected !== true &&
-    (agenda === undefined || activeAgendaOccurrence(agenda)?.nodeId === state.location.selectedNodeId)
+    state.status === 'ready' && state.keywordView?.headingSelected !== true && agendaNotebook?.headingSelected !== true
       ? state.focus
       : undefined
   const selectedNodeId = state.status === 'ready' ? state.location.selectedNodeId : undefined
@@ -260,7 +311,7 @@ export function App({
     restoreNotesBeforeViewChange()
     beforeViewChange()
     store.search.interruptNavigation()
-    if (current.agenda !== undefined) store.closeAgenda()
+    if (current.agendaNotebook !== undefined) store.closeAgenda()
     else {
       const active = document.activeElement
       store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
@@ -307,28 +358,16 @@ export function App({
     },
     beforeViewChange,
   })
-  const searchCaret = useRef<(() => number | undefined) | undefined>(undefined)
-  const toggleAgendaFold = useRef<(() => void) | null>(null)
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
-  const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
+  useActiveLineHighlight(activeLineRoot)
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
-  const readAgendaCaret = useCallback(() => {
-    const synthetic = searchCaret.current?.()
-    if (synthetic !== undefined) return synthetic
-    const current = store.getSnapshot()
-    // An inactive editor has not consumed this arrival; Find uses the published target.
-    return current.status === 'ready' && current.agenda?.activity.kind === 'inactive'
-      ? current.focus.cursor
-      : readSearchCaret()
-  }, [store, readSearchCaret])
   const localSearch = useLocalSearch({
     vimEnabled,
     completionOpen: completionPopup !== undefined,
     store,
     shortcuts,
     blocked: commandPanel.open || previewAttachmentId !== undefined || vimHelpOpen,
-    readAgendaCaret,
     readEditorCaret: readSearchCaret,
     restoreEditor: restoreSearchFocus,
     beforeOpen: () => {
@@ -392,7 +431,7 @@ export function App({
     return remove
   }, [preferences, setVimEditing, store])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
-  useScrollRestoration(store, state.status === 'ready' && agenda === undefined)
+  useScrollRestoration(store, state.status === 'ready' && agendaNotebook === undefined)
   useLayoutEffect(() => {
     if (state.status !== 'loading') dataOperations?.presentStartupImportNotice()
   }, [dataOperations, state.status])
@@ -525,67 +564,6 @@ export function App({
       treeToday,
     ],
   )
-  const renderAgendaAttachment = useCallback(
-    (node: TreeNode, editable: boolean): React.JSX.Element | null =>
-      node.attachment === undefined ? null : (
-        <AttachmentImage
-          attachmentId={node.attachment.id}
-          width={node.attachment.width}
-          height={node.attachment.height}
-          recognitionComplete={node.attachment.searchText !== undefined}
-          imageCaretActive={editable && isImageCaretActive(node)}
-          images={attachmentImages}
-          onOpen={setPreviewAttachmentId}
-          onNaturalSize={recordImageSize}
-        />
-      ),
-    [attachmentImages, isImageCaretActive, recordImageSize],
-  )
-
-  const renderAgendaInput = useCallback(
-    (node: TreeNode, day: number): React.JSX.Element => (
-      <>
-        <NodeInput
-          node={node}
-          label={`Agenda node ${node.id}`}
-          imageOnly={node.text.length === 0 && node.attachment !== undefined}
-          imageCaretActive={isImageCaretActive(node)}
-          decorations={agendaDecorations(node, day, agendaToday, keywordMatcher)}
-          searchQuery={searchQuery}
-          currentMatch={
-            searchResult?.destination?.nodeId === node.id && searchResult.destination.day === day
-              ? searchResult.destination
-              : undefined
-          }
-          richEditingEnabled={richEditingEnabled}
-          {...nodeInputBindings(node)}
-        />
-      </>
-    ),
-    [agendaToday, isImageCaretActive, keywordMatcher, nodeInputBindings, richEditingEnabled, searchQuery, searchResult],
-  )
-  const renderAgendaText = useCallback(
-    (node: TreeNode, day: number, marks: readonly CaretMark[], context: boolean): React.JSX.Element => (
-      <AgendaSearchText
-        node={node}
-        day={day}
-        today={agendaToday}
-        marks={marks}
-        context={context}
-        keywords={keywordMatcher}
-        query={searchQuery}
-        currentMatch={
-          searchResult?.destination?.nodeId === node.id && searchResult.destination.day === day
-            ? searchResult.destination
-            : undefined
-        }
-        onClick={nodeInputBindings(node).onClick}
-        isPrimary={shortcuts.isPrimary}
-      />
-    ),
-    [agendaToday, keywordMatcher, nodeInputBindings, searchQuery, searchResult, shortcuts],
-  )
-
   const commandList = commandPanel.open ? (
     <CommandPanel
       matches={commandPanel.matches}
@@ -674,6 +652,11 @@ export function App({
       : store.getKeywordViewNodes()
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = state.location.currentParentId === null && keywordView === undefined
+  const notebookAtDayRoot =
+    agendaNotebook !== undefined &&
+    (agendaNotebook.mode === 'week' ||
+      agendaNotebook.headingSelected ||
+      state.location.currentParentId === agendaParentId(state.document, agendaNotebook.day))
 
   const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void =>
     handleKeywordHeadingKey(event, {
@@ -708,7 +691,7 @@ export function App({
         updateBlocked ||
         current.status !== 'ready' ||
         (!fromHelp &&
-          current.agenda === undefined &&
+          current.agendaNotebook === undefined &&
           current.keywordView === undefined &&
           current.location.currentParentId === null)
       )
@@ -736,8 +719,8 @@ export function App({
       prepareVimCommand(vimTextCommandState, 'command')
       const current = store.getSnapshot()
       if (current.status === 'ready' && current.keywordView?.headingSelected !== true) {
-        if (current.agenda === undefined) store.applyFold('toggle', current.location.selectedNodeId)
-        else toggleAgendaFold.current?.()
+        if (current.agendaNotebook?.headingSelected) store.toggleNotebookDay(current.agendaNotebook.day)
+        else store.applyFold('toggle', current.location.selectedNodeId)
       }
     } else if (command === 'cycle-appearance') cycleAppearance()
   }
@@ -783,15 +766,14 @@ export function App({
         const target = event.target
         if (
           !(target instanceof Element) ||
-          target.closest('.node-input, .agenda-list, .command-input-line, .search-controls, dialog, [role="dialog"]')
+          target.closest(
+            '.node-input, .agenda-notebook, .command-input-line, .search-controls, dialog, [role="dialog"]',
+          )
         )
           return
-        if (agenda !== undefined) {
-          createAgendaKeyDownHandler({ store, vim: vimEnabled ? vimTextCommandState : undefined, shortcuts })(event)
-        } else if (shortcuts.isPrimary(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+        if (shortcuts.isPrimary(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
           event.preventDefault()
-          prepareVimCommand(vimTextCommandState, 'view-change')
-          store.openAgenda()
+          switchAgendaView()
         }
       }}
     >
@@ -809,8 +791,15 @@ export function App({
           onLeaderCommand={(command) => dispatchLeaderCommand(command, true)}
           onClose={closeVimHelp}
         />
-      ) : agenda !== undefined ? (
-        <AgendaLocationBar agenda={agenda} />
+      ) : agendaNotebook !== undefined ? (
+        <AgendaLocationBar
+          agenda={{
+            today: agendaNotebook.today,
+            presentation:
+              agendaNotebook.mode === 'week' ? { kind: 'timeline' } : { kind: 'focused-day', day: agendaNotebook.day },
+          }}
+          path={agendaNotebook.mode === 'day' && !notebookAtDayRoot ? path.slice(1) : []}
+        />
       ) : keywordView !== undefined ? (
         <KeywordLocationBar label={keywordView.label} />
       ) : (
@@ -845,39 +834,104 @@ export function App({
           beforeViewChange()
         }}
       />
-      <div className={SCROLL_VIEWPORT_CLASS} inert={vimHelpOpen}>
+      <div
+        className={SCROLL_VIEWPORT_CLASS}
+        ref={viewportRef}
+        inert={vimHelpOpen}
+        onScroll={(event) => captureWeekScroll(event.currentTarget)}
+        onDoubleClickCapture={(event) => captureWeekScroll(event.currentTarget)}
+        onKeyDownCapture={(event) => {
+          if (event.key === '.' || event.key === 'd') captureWeekScroll(event.currentTarget)
+        }}
+      >
         <section
+          onKeyDownCapture={(event) => {
+            if (
+              agendaNotebook === undefined ||
+              vimHelpOpen ||
+              isEditorComposing(event.target) ||
+              !shortcuts.isPrimary(event)
+            )
+              return
+            if (!event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
+              event.preventDefault()
+              event.stopPropagation()
+              switchAgendaView()
+            }
+          }}
           onClick={(event) => {
             if (
               event.button === 0 &&
               search.visible &&
               event.target instanceof Element &&
-              event.target.closest('.node-input, .agenda-text')
+              event.target.closest('.node-input')
             )
               store.hideSearchAtPointer()
           }}
           className={
-            agenda !== undefined
-              ? `editor-shell agenda-shell${focusedAgendaDay(agenda) === undefined ? '' : ' agenda-shell-focused'}`
+            agendaNotebook !== undefined
+              ? 'editor-shell agenda-shell'
               : topLevel
                 ? 'editor-shell editor-shell-top-level'
                 : 'editor-shell'
           }
         >
-          {agenda !== undefined ? (
-            <AgendaView
-              lineNumbers={lineNumbers}
-              searchCaretRef={searchCaret}
-              toggleFoldRef={toggleAgendaFold}
-              refreshActiveLine={refreshActiveLine}
+          {notebookAtDayRoot ? (
+            <AgendaNotebookView
+              notebook={agendaNotebook}
+              sections={store.getNotebookSections()}
               store={store}
-              agenda={agenda}
-              document={state.document}
-              vim={vimEnabled ? vimTextCommandState : undefined}
               shortcuts={shortcuts}
-              renderInput={renderAgendaInput}
-              renderAttachment={renderAgendaAttachment}
-              renderText={renderAgendaText}
+              focusToken={state.focus.token}
+              focusCursor={state.focus.cursor}
+              vim={vimEnabled ? vimTextCommandState : undefined}
+              startVimInsert={(parentId) => {
+                beginStructuralChildOpen(vimTextCommandState.commandState, parentId)
+                vimTextCommandState.setMode('insert')
+              }}
+              endVimEditing={
+                vimEnabled && vimMode !== 'normal'
+                  ? () => {
+                      prepareVimCommand(vimTextCommandState, 'navigation')
+                      vimTextCommandState.setMode('normal')
+                    }
+                  : undefined
+              }
+              onHideDayNotes={beforeViewChange}
+              navigateHeading={(input, direction, count) =>
+                navigateNormalRows({
+                  store,
+                  input,
+                  cursor: Math.min(input.selectionStart ?? 0, input.value.length - 1),
+                  direction,
+                  count,
+                  vim: vimTextCommandState,
+                })
+              }
+              restoreVisual={() => vimTextCommandState.restoreVisual?.()}
+              openFind={localSearch.open}
+              navigateFind={localSearch.navigate}
+              renderDay={({ nodes, rows }, lineNumberDigits) => (
+                <NodeList
+                  lineNumbers={lineNumbers}
+                  lineNumberDigits={lineNumberDigits}
+                  colorDepthOffset={1}
+                  dragFreeze={dragFreeze}
+                  focusedNodeId={focus?.nodeId}
+                  isExpanded={isExpanded}
+                  locked={persistenceLocked}
+                  nodes={nodes}
+                  visibleRows={rows}
+                  onActivate={activateNode}
+                  visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
+                  onEnter={enterNode}
+                  onDrop={moveNode}
+                  onToggleExpansion={onToggleExpansion}
+                  renderInput={renderInput}
+                  currentMatch={searchResult?.destination}
+                  structuralVersion={state.structuralVersion}
+                />
+              )}
             />
           ) : (
             <>
@@ -1083,10 +1137,6 @@ export function App({
           {commandPanel.open ? (
             <span className="command-count">
               {commandPanel.matches.length} of {commandPanel.total}
-            </span>
-          ) : statusMessage !== undefined && !vimHelpOpen ? (
-            <span className={`status-bar-message${search.visible ? ' search-status-message' : ''}`} role="status">
-              {statusMessage}
             </span>
           ) : (
             <UpdateStatus hidden={commandPanel.message !== undefined} />

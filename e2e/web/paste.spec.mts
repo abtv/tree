@@ -1,5 +1,6 @@
 // @editing-modes: independent
 import { test, expect, capture, pressPaste, primaryKey } from './fixtures.mts'
+import { addAgendaFixtureNote } from './data-helpers.mts'
 
 for (const vimEnabled of [false, true]) {
   // @requirement PRODUCT.md §13
@@ -88,12 +89,13 @@ test('uses native text paste in every Vim mode and editor location', async ({ ne
       throw new Error('Separate clipboard read forbidden')
     }
   })
+  const agendaId = await addAgendaFixtureNote(page, '2026-10-18 Calendar child')
   for (const scope of ['tree', 'parent', 'agenda']) {
     if (scope === 'agenda') await page.keyboard.press(`${primaryKey}+p`)
     const input =
       scope === 'parent'
         ? page.getByRole('textbox', { name: 'Current parent', exact: true })
-        : page.locator(`.${scope === 'agenda' ? 'agenda' : 'node'}-row[data-node-id="child"] .node-input`)
+        : page.locator(`.node-row[data-node-id="${scope === 'agenda' ? agendaId : 'child'}"] .node-input`)
     for (const mode of ['normal', 'insert', 'replace', 'visual']) {
       await input.click()
       await page.keyboard.press('Escape')

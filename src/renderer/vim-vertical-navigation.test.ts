@@ -4,6 +4,8 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { displayedNodes, type Document, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, expansionFromIds } from '../application/expansion-state'
 import { buildVisibleRows } from '../application/visible-rows'
+import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { navigateVertically, type VimVerticalNavigationStore } from './vim-vertical-navigation'
 
@@ -93,6 +95,37 @@ function scriptedStore(
 const IMAGE = { id: 'image', mimeType: 'image/png' as const }
 
 describe('Vim vertical navigation', () => {
+  // @requirement PRODUCT.md §20.2.9
+  it('moves from a date heading to the previous note image and then its last line', async () => {
+    const date = { year: 2026, month: 10, day: 8 }
+    const today = dayNumberOf(date)
+    const note = { ...node('note', 'Line one\nLine two'), attachment: IMAGE }
+    const f = await createRealStoreHarness({
+      services: { today: () => today },
+      document: { roots: [node('tree', 'Tree')], agendaDays: [node(agendaDayId(today), '2026-10-08', [note])] },
+    })
+    f.store.openAgenda()
+    f.store.selectNotebookDay(today + 1)
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'up',
+      count: 2,
+      textLineCursor: (_node, _cursor, entering) => (entering ? 9 : undefined),
+      applyCaretState,
+    })
+
+    expect(applyCaretState).toHaveBeenNthCalledWith(
+      1,
+      'note',
+      { cursor: note.text.length, imageActive: true, imageTextReturnCursor: 9 },
+      true,
+    )
+    expect(applyCaretState).toHaveBeenNthCalledWith(2, 'note', { cursor: 9, imageActive: false })
+  })
+
   // @requirement PRODUCT.md §4.3
   it.each([1, 2])('keeps the desired column when moving up through an image-only row with count %i', (count) => {
     const first = node('a', 'abcdef')

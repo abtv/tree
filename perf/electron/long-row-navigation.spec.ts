@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
+import { agendaDay, expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
 import { recordPerfResult } from '../results'
 
 async function caretOffset(input: Locator): Promise<number> {
@@ -15,21 +15,25 @@ async function caretOffset(input: Locator): Promise<number> {
 // @requirement PRODUCT.md §22.2
 test('vertical Vim motion stays responsive throughout a long row in Tree and Agenda', async ({ userDataDir }, info) => {
   const text = `2026-11-15 ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
+  const today = new Date(2026, 10, 15, 12)
   const seed = wideSeed(100)
-  const children = (seed.document as { roots: { children: { text: string }[] }[] }).roots[0]!.children
+  const notes = seed.document as {
+    roots: { id: string; text: string; children: { id: string; text: string; children: [] }[] }[]
+  }
+  const children = notes.roots[0]!.children
   children[0]!.text = text
   children[1]!.text = '2026-11-15 Short neighbor'
-  seedDocument(userDataDir, seed)
+  const agenda = children.map((node) => ({ ...node, id: `calendar-${node.id}` }))
+  seedDocument(userDataDir, { ...seed, version: 8, document: { ...notes, agendaDays: [agendaDay(today, agenda)] } })
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  await setCalendarDate(window, new Date(2026, 10, 15, 12))
+  await setCalendarDate(window, today)
 
   for (const view of ['tree', 'agenda']) {
     if (view === 'agenda') {
       await window.keyboard.press('Meta+p')
-      // Move from Today through the parent path to the first entry without a pointer press.
-      await window.keyboard.type('2j')
+      await window.keyboard.press('j')
     }
-    const input = window.getByRole('textbox', { name: view === 'tree' ? 'Node 1' : 'Agenda node c0', exact: true })
+    const input = window.locator(`[data-node-id="${view === 'tree' ? 'c0' : 'calendar-c0'}"] .node-input`)
     if (view === 'tree') await input.focus()
     await expect(input).toBeFocused()
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')

@@ -366,7 +366,7 @@ describe('command panel owner', () => {
 
     await act(async () => getMenuViewCommands().showAgenda())
 
-    expect(store.getSnapshot()).toHaveProperty('agenda.today')
+    expect(store.getSnapshot()).toHaveProperty('agendaNotebook.today')
   })
 
   // @requirement PRODUCT.md §20.2.28

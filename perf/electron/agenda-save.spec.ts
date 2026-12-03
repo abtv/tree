@@ -1,4 +1,4 @@
-import { expect, launchTree, seedDocument, test, round } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, test, round } from './fixtures'
 import { recordPerfResult } from '../results'
 
 // @requirement PRODUCT.md §22.1
@@ -7,14 +7,21 @@ test('pending Tree save does not stall held Agenda navigation on 100000 nodes', 
   const date = new Date()
   const canonical = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   seedDocument(userDataDir, {
+    version: 8,
     document: {
-      roots: Array.from({ length: 100000 }, (_, index) => ({
-        id: `save-${index}`,
-        text: `${canonical} Node ${index} ${'Wrapped navigation text. '.repeat(8)}`,
-        children: [],
-      })),
+      roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
+      agendaDays: [
+        agendaDay(
+          date,
+          Array.from({ length: 99999 }, (_, index) => ({
+            id: `save-${index}`,
+            text: `${canonical} Node ${index} ${'Wrapped navigation text. '.repeat(8)}`,
+            children: [],
+          })),
+        ),
+      ],
     },
-    location: { currentParentId: null, selectedNodeId: 'save-0' },
+    location: { currentParentId: null, selectedNodeId: 'tree' },
   })
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await app.evaluate(() => {
@@ -27,10 +34,13 @@ test('pending Tree save does not stall held Agenda navigation on 100000 nodes', 
     })
   })
 
-  await window.keyboard.type('10j10k')
+  await window.keyboard.press('A')
+  await window.keyboard.type(' edited')
+  await window.keyboard.press('Escape')
+  await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Tree origin edited')
   await window.keyboard.press('Meta+p')
-  await window.locator('.agenda-row[data-node-id="save-0"]').first().click()
-  await expect(window.getByRole('textbox', { name: 'Agenda node save-0', exact: true })).toBeFocused()
+  await window.keyboard.press('j')
+  await expect(window.locator('[data-node-id="save-0"] .node-input')).toBeFocused()
   await window.evaluate(
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   )

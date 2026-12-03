@@ -107,25 +107,19 @@ import {
 } from './expansion-state'
 import { departedViewOwners, releaseViews } from './expansion-view-retention'
 import { buildVisibleRows, type VisibleRow } from './visible-rows'
-import { AgendaRowsCache, type AgendaRow } from './agenda-rows'
 import { AgendaFoldMemory } from './agenda-fold-memory'
+import {
+  advanceNotebookHeadings,
+  agendaNotebookSection,
+  agendaNotebookSections,
+  type AgendaNotebook,
+  type AgendaNotebookSection,
+} from './agenda-notebook'
+import { agendaDayOfNode, agendaParentId, dayFromAgendaId, withAgendaDay } from '../domain/document-agenda'
 import { ReturnPositions } from './return-positions'
-import {
-  focusedAgendaDay,
-  applyAgendaCommand,
-  findAgendaRow,
-  openAgendaState,
-  type AgendaCommand,
-} from './agenda-state'
-import { dayNumberOf } from '../domain/calendar-date'
+import { adjacentAgendaDay, agendaWeekStart } from './agenda-state'
+import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
 import { moveCharacterOffset } from '../domain/text-characters'
-import {
-  agendaHistorySelection,
-  agendaOriginLocation,
-  reconcileAgenda,
-  reconcileAgendaSelection,
-  selectedAgendaDay,
-} from './agenda-reconcile'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
 import { allKeywordResults, withKeywordResults, type SearchResult } from './keyword-search'
@@ -178,7 +172,6 @@ interface PendingClipboardEdit {
 
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
-  private readonly agendaRowsCache = new AgendaRowsCache()
   private readonly agendaFoldMemory = new AgendaFoldMemory()
   private readonly returnPositions = new ReturnPositions()
   private visibleRowsCache:
@@ -190,10 +183,7 @@ export class EditorStore {
         rows: readonly VisibleRow[]
       }
     | undefined
-  private readonly searchOwner = new EditorSearch(
-    (destination) => this.revealSearchDestination(destination),
-    this.agendaRowsCache,
-  )
+  private readonly searchOwner = new EditorSearch((destination) => this.revealSearchDestination(destination))
   public readonly search: Pick<
     EditorSearch,
     | 'subscribe'
@@ -207,14 +197,10 @@ export class EditorStore {
     | 'navigate'
   > & { readonly session: Pick<EditorSearch['session'], 'getSnapshot'> } = this.searchOwner
   private readonly runtime = new EditorRuntimeState(
-    undefined,
-    this.agendaRowsCache,
     (state) => {
-      if (state.agenda === undefined) this.agendaRowsCache.releaseIfStale(state.document)
-
       this.imageToTextQueue.reconcile(state.document)
       this.searchOwner.update(state)
-      const treeLocation = state.agenda?.origin.location ?? state.location
+      const treeLocation = state.agendaNotebook?.origin.location ?? state.location
       this.returnPositions.retainPath(
         state.document,
         treeLocation.currentParentId,
@@ -223,6 +209,25 @@ export class EditorStore {
       )
     },
     (next, previous) => {
+      const notebook = next.agendaNotebook
+      if (
+        notebook !== undefined &&
+        previous.status === 'ready' &&
+        previous.focus.token !== next.focus.token &&
+        (previous.agendaNotebook === notebook || !notebook.headingSelected)
+      ) {
+        const day = agendaDayOfNode(next.document, next.location.selectedNodeId)
+        if (day !== undefined) {
+          const headingSelected = next.location.selectedNodeId === agendaParentId(next.document, day)
+          const collapsedDays =
+            notebook.mode === 'week' && !headingSelected && notebook.collapsedDays.has(day)
+              ? new Set([...notebook.collapsedDays].filter((date) => date !== day))
+              : notebook.collapsedDays
+          next.agendaNotebook = { ...notebook, day, headingSelected, collapsedDays }
+          if (notebook.mode === 'day' && !headingSelected && notebook.focusedCollapsed)
+            next.agendaNotebook = { ...next.agendaNotebook, focusedCollapsed: false }
+        }
+      }
       this.searchOwner.closeFoldsLeavingScope(next, previous)
       this.retainListedRows(next, previous)
     },
@@ -289,7 +294,9 @@ export class EditorStore {
           const location =
             keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin)
               ? keywordOrigin
-              : (state.agenda?.origin.location ?? state.location)
+              : state.agendaNotebook !== undefined
+                ? this.notebookOrigin(state, state.agendaNotebook)
+                : state.location
           return { document: state.document, location, view }
         },
         referencedAttachmentIds: () => this.referencedAttachmentIds(),
@@ -319,12 +326,8 @@ export class EditorStore {
     const state = this.getSnapshot()
     if (state.status !== 'ready' || this.isPersistenceLocked()) return undefined
     // The keyword heading is not a node, like an Agenda row without one.
-    if (state.keywordView?.headingSelected === true) return undefined
-    const selected =
-      state.agenda === undefined ? undefined : this.getAgendaRows().find((row) => row.key === state.agenda?.selectedKey)
-    if (state.agenda !== undefined && selected?.kind !== 'node') return undefined
-    const id = selected?.kind === 'node' ? selected.nodeId : state.location.selectedNodeId
-    return locateNode(state.document, id)?.node
+    if (state.keywordView?.headingSelected === true || state.agendaNotebook?.headingSelected === true) return undefined
+    return locateNode(state.document, state.location.selectedNodeId)?.node
   }
 
   public toggleStarNode(): boolean {
@@ -429,7 +432,7 @@ export class EditorStore {
     if (label === undefined) return false
     // A keyword view lists Tree nodes, so opening one from Agenda first returns to Tree.
     this.captureTreeRowTop(previous)
-    const fromAgenda = previous.agenda !== undefined
+    const fromAgenda = previous.agendaNotebook !== undefined
     this.closeAgenda()
     const state = this.runtime.ready()
     const members = nodesWithKeyword(state.document, key)
@@ -573,97 +576,195 @@ export class EditorStore {
 
   public openAgenda(cursor?: number): void {
     const state = this.runtime.ready()
-    if (state.agenda !== undefined) return
+    if (state.agendaNotebook !== undefined) return
     // Agenda opened in a keyword view returns to where the view was opened, as leaving the view does
     // (§20.16.4). The view's rows are not the origin's, so their position is not measured.
     const keywordOrigin = state.keywordView?.origin
     const origin =
       keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
     this.captureTreeRowTop(state)
+    const today = this.agendaToday()
+    this.endTextSession()
+    const notebook: AgendaNotebook = {
+      today,
+      weekStart: agendaWeekStart(today),
+      day: today,
+      mode: 'week',
+      headingSelected: true,
+      collapsedDays: new Set(this.agendaFoldMemory.persisted?.days),
+      origin: { location: origin?.location ?? state.location, cursor: origin?.cursor ?? cursor ?? state.focus.cursor },
+    }
+    this.showNotebookDay(state, notebook)
+  }
+
+  public closeAgenda(): void {
+    const state = this.runtime.ready()
+    if (state.agendaNotebook !== undefined) {
+      const { agendaNotebook, ...tree } = state
+      const location = this.notebookOrigin(state, agendaNotebook)
+      this.endTextSession()
+      this.runtime.replaceReady({
+        ...tree,
+        location,
+        focus: this.runtime.newFocus(
+          location.selectedNodeId,
+          location.selectedNodeId === agendaNotebook.origin.location.selectedNodeId ? agendaNotebook.origin.cursor : 0,
+        ),
+      })
+      return
+    }
+  }
+
+  private notebookOrigin(state: Pick<ReadySnapshot, 'document'>, notebook: AgendaNotebook): Location {
+    return isValidLocation(state.document, notebook.origin.location) &&
+      agendaDayOfNode(state.document, notebook.origin.location.selectedNodeId) === undefined
+      ? notebook.origin.location
+      : { currentParentId: null, selectedNodeId: state.document.roots[0]!.id }
+  }
+
+  private agendaToday(): DayNumber {
     const date = new Date()
-    const today =
+    return (
       this.services.today?.() ??
       dayNumberOf({
         year: date.getFullYear(),
         month: date.getMonth() + 1,
         day: date.getDate(),
       })
-    this.endTextSession()
-    const agenda = openAgendaState(
-      origin?.location ?? state.location,
-      origin?.cursor ?? cursor ?? state.focus.cursor,
-      today,
-      this.agendaFoldMemory.collapsed,
     )
-    this.runtime.replaceReady({ ...state, agenda })
   }
 
-  public closeAgenda(): void {
-    const state = this.runtime.ready()
-    if (state.agenda === undefined) return
-    this.endTextSession()
-    const { agenda, ...tree } = state
-    // Publication checks the selection against the view that governs this location, which can differ
-    // from the view Agenda opened over when Undo changed a star.
-    const location = agendaOriginLocation(state.document, agenda)
-    this.runtime.replaceReady({
-      ...tree,
-      location,
-      focus: this.runtime.newFocus(
-        location.selectedNodeId,
-        location.selectedNodeId === agenda.origin.location.selectedNodeId ? agenda.origin.cursor : 0,
-      ),
-    })
-  }
-
-  public getAgendaRows(): readonly AgendaRow[] {
-    const state = this.runtime.ready()
-    return state.agenda === undefined ? [] : this.agendaRowsCache.get(state.document, state.agenda)
-  }
-
-  public applyAgenda(command: AgendaCommand): void {
-    const state = this.runtime.ready()
-    if (state.agenda === undefined) return
-    const rows = this.getAgendaRows()
-    if (command.kind === 'toggle-fold' || command.kind === 'fold') {
-      this.searchOwner.manualAgendaFold(command)
-    }
-    const changed = applyAgendaCommand(state.agenda, command, rows)
-    if (this.agendaFoldMemory.remember(command, rows, changed)) this.markPersistedChange()
-    const changedPresentation = command.kind === 'return-timeline' || command.kind === 'shift-week'
-    const nextRows = changedPresentation ? this.agendaRowsCache.get(state.document, changed) : rows
-    const agenda = changedPresentation ? reconcileAgendaSelection(changed, nextRows) : changed
-    const selected = findAgendaRow(
-      nextRows,
-      agenda.selectedKey,
-      command.kind === 'select' ? command.rowIndex : undefined,
-    )
-    if (command.kind === 'select') {
-      if (selected?.key !== command.key) return
-      this.search.cancelDraft()
-    }
-    const realSelection =
-      selected?.kind === 'node' && (agenda.selectedKey !== state.agenda.selectedKey || command.kind === 'select')
-    if (agenda === state.agenda && !realSelection) return
-    if (
-      agenda.selectedKey !== state.agenda.selectedKey ||
-      realSelection ||
-      focusedAgendaDay(agenda) !== focusedAgendaDay(state.agenda)
-    )
-      this.endTextSession()
-    this.runtime.replaceReady({
+  private showNotebookDay(state: ReadySnapshot, notebook: AgendaNotebook, changedStructure = false, cursor = 0): void {
+    const found = locateNode(state.document, agendaParentId(state.document, notebook.day))
+    const root = found?.siblings === state.document.agendaDays ? found?.node : undefined
+    const location =
+      root === undefined ? this.notebookOrigin(state, notebook) : { currentParentId: root.id, selectedNodeId: root.id }
+    const next = {
       ...state,
-      agenda,
-      ...(realSelection
-        ? {
-            location: { ...state.location, selectedNodeId: selected.nodeId },
-            focus: {
-              ...this.runtime.newFocus(selected.nodeId, command.kind === 'select' ? (command.cursor ?? 0) : 0),
-              ...(command.kind === 'select' && command.revealLine ? { revealLine: true } : {}),
-            },
-          }
-        : {}),
-    })
+      agendaNotebook: notebook,
+      location,
+      focus: this.runtime.newFocus(location.selectedNodeId, cursor),
+    }
+    delete next.keywordView
+    this.runtime.replaceReady(next, changedStructure)
+  }
+
+  public selectNotebookDay(day: DayNumber, mode?: AgendaNotebook['mode'], cursor = 0): void {
+    const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (notebook === undefined) return
+    this.endTextSession()
+    this.showNotebookDay(
+      state,
+      {
+        ...notebook,
+        day,
+        mode: mode ?? notebook.mode,
+        headingSelected: true,
+        focusedCollapsed: mode === undefined && day === notebook.day && notebook.focusedCollapsed === true,
+        ...(mode === 'day' && notebook.mode === 'week'
+          ? { returnToWeek: this.captureNotebookWeek(state, notebook) }
+          : {}),
+      },
+      false,
+      cursor,
+    )
+  }
+
+  private captureNotebookWeek(
+    state: ReadySnapshot,
+    notebook: AgendaNotebook,
+  ): NonNullable<AgendaNotebook['returnToWeek']> {
+    return {
+      weekStart: notebook.weekStart,
+      day: notebook.day,
+      cursor: state.focus.cursor,
+      ...(notebook.headingSelected ? {} : { noteId: state.location.selectedNodeId }),
+    }
+  }
+
+  private returnFromNotebookDay(state: ReadySnapshot, focused: AgendaNotebook): void {
+    const { returnToWeek, ...notebook } = focused
+    delete notebook.focusedCollapsed
+    const day = returnToWeek?.day ?? focused.day
+    const weekStart = returnToWeek?.weekStart ?? focused.weekStart
+    const noteId = returnToWeek?.noteId
+    this.endTextSession()
+    if (noteId !== undefined && agendaDayOfNode(state.document, noteId) === day && !notebook.collapsedDays.has(day)) {
+      const parentId = agendaParentId(state.document, day)
+      const location = normalizeVisibleLocation(
+        state.document,
+        { currentParentId: parentId, selectedNodeId: noteId },
+        (id) => isNodeExpanded(state.expansion, id),
+      )
+      this.runtime.replaceReady({
+        ...state,
+        agendaNotebook: {
+          ...notebook,
+          weekStart,
+          day,
+          mode: 'week',
+          headingSelected: location.selectedNodeId === parentId,
+        },
+        location,
+        focus: this.runtime.newFocus(
+          location.selectedNodeId,
+          location.selectedNodeId === noteId ? returnToWeek!.cursor : 0,
+        ),
+      })
+    } else this.showNotebookDay(state, { ...notebook, weekStart, day, mode: 'week', headingSelected: true })
+  }
+
+  public getNotebookSections(): readonly AgendaNotebookSection[] {
+    const { document, expansion, agendaNotebook } = this.runtime.ready()
+    return agendaNotebook === undefined ? [] : agendaNotebookSections(document, agendaNotebook, expansion.expandedIds)
+  }
+
+  public createNotebookChild(): boolean {
+    const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (notebook === undefined || !notebook.headingSelected || this.isPersistenceLocked()) return false
+    const document = withAgendaDay(state.document, notebook.day)
+    const parent = agendaParentId(document, notebook.day)
+    const transition = createFirstChildTransition(
+      document,
+      { currentParentId: parent, selectedNodeId: parent },
+      this.createId,
+    )
+    if (transition.kind === 'rejected') return false
+    this.endTextSession()
+    return this.applyStructural(
+      transition.document,
+      transition.location,
+      this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
+    )
+  }
+
+  public toggleNotebookDay(day: DayNumber): void {
+    const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (notebook === undefined) return
+    const root = locateNode(state.document, agendaParentId(state.document, day))
+    if (root === undefined || root.siblings !== state.document.agendaDays || root.node.children.length === 0) return
+    let next: AgendaNotebook
+    let collapse: boolean
+    if (notebook.mode === 'day') {
+      if (day !== notebook.day || state.location.currentParentId !== root.node.id) return
+      collapse = !notebook.focusedCollapsed
+      next = { ...notebook, focusedCollapsed: collapse }
+    } else {
+      this.searchOwner.manualNotebookDay(day)
+      collapse = !notebook.collapsedDays.has(day)
+      const collapsedDays = new Set(notebook.collapsedDays)
+      if (collapse) collapsedDays.add(day)
+      else collapsedDays.delete(day)
+      next = { ...notebook, collapsedDays }
+      if (this.agendaFoldMemory.rememberNotebookDay(day, collapse)) this.markPersistedChange()
+    }
+    if (collapse && day === notebook.day && !notebook.headingSelected) {
+      this.endTextSession()
+      this.showNotebookDay(state, { ...next, headingSelected: true })
+    } else this.runtime.replaceReady({ ...state, agendaNotebook: next })
   }
 
   public getVisibleRows(): readonly VisibleRow[] {
@@ -777,7 +878,9 @@ export class EditorStore {
 
   /** Only a row displayed in Tree can supply a position for that Tree location. */
   private treeRowTop(state: ReadySnapshot): number | undefined {
-    return state.agenda === undefined && state.keywordView === undefined ? this.readSelectedRowTop?.() : undefined
+    return state.agendaNotebook === undefined && state.keywordView === undefined
+      ? this.readSelectedRowTop?.()
+      : undefined
   }
 
   private captureTreeRowTop(state: ReadySnapshot): void {
@@ -801,7 +904,8 @@ export class EditorStore {
    * idle save already armed, because scroll events arrive continuously.
    */
   public noteViewportChange(): void {
-    if (this.runtime.snapshot.status !== 'ready') return
+    const state = this.runtime.snapshot
+    if (state.status !== 'ready' || state.agendaNotebook !== undefined) return
     this.saveScheduler.markPersistedChangeWithoutDelay()
   }
 
@@ -1163,12 +1267,15 @@ export class EditorStore {
     if (this.runtime.snapshot.status !== 'ready') return
     const state = this.runtime.ready()
     const view = this.searchOwner.hideView(state)
-    if (view?.kind === 'agenda') this.runtime.replaceReady({ ...state, agenda: view.agenda })
-    else if (view?.kind === 'tree') {
-      this.runtime.replaceReady({ ...state, expansion: view.expansion })
+    if (view !== undefined) {
+      this.runtime.replaceReady({
+        ...state,
+        expansion: view.expansion,
+        ...(view.agendaNotebook === undefined ? {} : { agendaNotebook: view.agendaNotebook }),
+      })
       // Saved folds already match (persistentExpansion), but closing rows moves the selected row,
       // whose measured position each save records.
-      this.markPersistedChange()
+      if (state.agendaNotebook === undefined) this.markPersistedChange()
     }
   }
 
@@ -1178,29 +1285,38 @@ export class EditorStore {
     const view = this.searchOwner.revealView(state, destination)
     if (view === undefined) return false
     const focus = { ...view.focus, ...this.runtime.newFocus(view.focus.nodeId, view.focus.cursor) }
-    if (view.kind === 'agenda') this.endTextSession()
     this.runtime.replaceReady({
       ...state,
-      ...(view.kind === 'tree' ? { expansion: view.expansion } : { agenda: view.agenda }),
+      expansion: view.expansion,
       location: view.location,
       focus,
     })
-    if (view.kind === 'tree') this.markPersistedChange()
+    if (state.agendaNotebook === undefined) this.markPersistedChange()
     return this.runtime.ready().focus.token === focus.token
   }
 
   public selectNode(nodeId: NodeId, cursor: number): void {
     const state = this.runtime.ready()
-    if (!isValidLocation(state.document, { ...state.location, selectedNodeId: nodeId })) {
+    const notebook = state.agendaNotebook
+    const day = notebook === undefined ? undefined : agendaDayOfNode(state.document, nodeId)
+    if (notebook !== undefined && day === undefined) return
+    const location = {
+      currentParentId:
+        day !== undefined && (day !== notebook?.day || notebook?.headingSelected === true)
+          ? agendaParentId(state.document, day)
+          : state.location.currentParentId,
+      selectedNodeId: nodeId,
+    }
+    if (!isValidLocation(state.document, location)) {
       return
     }
     this.endTextSession()
     this.runtime.replaceReady({
       ...state,
-      location: { ...state.location, selectedNodeId: nodeId },
+      location,
       focus: this.runtime.newFocus(nodeId, cursor),
     })
-    this.markPersistedChange()
+    if (notebook === undefined) this.markPersistedChange()
   }
 
   public editText(nodeId: NodeId, text: string): void {
@@ -1401,8 +1517,87 @@ export class EditorStore {
     this.textSession.setHeld(held)
   }
 
-  public moveSelection(direction: 'up' | 'down', cursor: number, rowIndex?: number): void {
+  private moveNotebookDayVertically(
+    notebook: AgendaNotebook,
+    step: -1 | 1,
+    cursor: number,
+    calendarCursor: number,
+  ): void {
+    const day = adjacentAgendaDay(notebook.day, step)
+    if (day === undefined) return
+    const weekStart = agendaWeekStart(day)
+    const crossingWeek = weekStart !== notebook.weekStart
+    if (crossingWeek) this.hideSearch()
     const state = this.runtime.ready()
+    const next = { ...(state.agendaNotebook ?? notebook), weekStart, day, headingSelected: true }
+    const section = step < 0 ? agendaNotebookSection(state.document, next, state.expansion.expandedIds, day) : undefined
+    const last = section?.rows.at(-1)
+
+    this.endTextSession()
+    if (section === undefined || last === undefined) {
+      this.showNotebookDay(state, next, false, calendarCursor)
+      return
+    }
+    const location = { currentParentId: section.parentId, selectedNodeId: last.node.id }
+    this.runtime.replaceReady({
+      ...state,
+      agendaNotebook: { ...next, headingSelected: false },
+      location,
+      focus: this.runtime.newFocus(last.node.id, Math.min(cursor, last.node.text.length)),
+    })
+  }
+
+  public skipNotebookHeadings(direction: 'up' | 'down', count: number, cursor: number): number {
+    if (count < 8) return 0
+    const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (notebook?.mode !== 'week' || !notebook.headingSelected) return 0
+    const day = advanceNotebookHeadings(state.document, notebook, direction === 'up' ? -1 : 1, count)
+    const skipped = Math.abs(day - notebook.day)
+    if (skipped < 2) return 0
+
+    const weekStart = agendaWeekStart(day)
+    if (weekStart !== notebook.weekStart) this.hideSearch()
+    const current = this.runtime.ready()
+    this.endTextSession()
+    this.showNotebookDay(current, { ...(current.agendaNotebook ?? notebook), day, weekStart }, false, cursor)
+    return skipped
+  }
+
+  public moveSelection(direction: 'up' | 'down', cursor: number, rowIndex?: number, calendarCursor = cursor): void {
+    const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (notebook?.mode === 'week') {
+      if (notebook.headingSelected) {
+        if (direction === 'up') {
+          this.moveNotebookDayVertically(notebook, -1, cursor, calendarCursor)
+          return
+        }
+        const first = agendaNotebookSection(state.document, notebook, state.expansion.expandedIds, notebook.day).rows[0]
+        if (first === undefined) this.moveNotebookDayVertically(notebook, 1, cursor, calendarCursor)
+        else this.selectNode(first.node.id, Math.min(cursor, first.node.text.length))
+        return
+      }
+      if (direction === 'down' && this.getVisibleRows().at(-1)?.node.id === state.location.selectedNodeId) {
+        this.moveNotebookDayVertically(notebook, 1, cursor, calendarCursor)
+        return
+      }
+    } else if (notebook?.headingSelected) {
+      if (direction === 'down') {
+        const first = this.getNotebookSections()[0]?.rows[0]?.node
+        if (first !== undefined) this.selectNode(first.id, Math.min(cursor, first.text.length))
+      }
+      return
+    }
+    if (
+      notebook !== undefined &&
+      direction === 'up' &&
+      state.location.currentParentId === agendaParentId(state.document, notebook.day) &&
+      this.getVisibleRows()[0]?.node.id === state.location.selectedNodeId
+    ) {
+      this.selectNotebookDay(notebook.day, undefined, calendarCursor)
+      return
+    }
     const view = state.keywordView
     if (view !== undefined) {
       // The keyword heading stands above the first row, as the current-parent heading does in Tree.
@@ -1453,11 +1648,11 @@ export class EditorStore {
 
   public enter(): void {
     const state = this.runtime.ready()
-    const selected =
-      state.agenda === undefined ? undefined : this.getAgendaRows().find((row) => row.key === state.agenda?.selectedKey)
-    if (state.agenda !== undefined && selected?.kind !== 'node') return
-    const location =
-      selected?.kind === 'node' ? { currentParentId: null, selectedNodeId: selected.nodeId } : state.location
+    if (state.agendaNotebook?.headingSelected) {
+      this.selectNotebookDay(state.agendaNotebook.day, 'day')
+      return
+    }
+    const location = state.location
     const transition = enterTransition(state.document, location)
     if (transition === undefined) return
     const rowTop = this.treeRowTop(state)
@@ -1467,7 +1662,12 @@ export class EditorStore {
     else this.returnPositions.forget(location.selectedNodeId)
     this.endTextSession()
     const tree = { ...state }
-    delete tree.agenda
+    if (tree.agendaNotebook?.mode === 'week')
+      tree.agendaNotebook = {
+        ...tree.agendaNotebook,
+        mode: 'day',
+        returnToWeek: this.captureNotebookWeek(state, tree.agendaNotebook),
+      }
     this.runtime.replaceReady(
       {
         ...tree,
@@ -1476,7 +1676,7 @@ export class EditorStore {
       },
       true,
     )
-    this.markPersistedChange()
+    if (state.agendaNotebook === undefined) this.markPersistedChange()
   }
 
   /**
@@ -1487,15 +1687,36 @@ export class EditorStore {
     const state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
+    const agendaDay = agendaDayOfNode(state.document, nodeId)
+    const dayHeading = agendaDay !== undefined && nodeId === agendaParentId(state.document, agendaDay)
     const location = found.node.children.length
       ? { currentParentId: nodeId, selectedNodeId: nodeId }
       : { currentParentId: found.parent?.id ?? null, selectedNodeId: nodeId }
     this.endTextSession()
     this.hideSearch()
     const tree = { ...this.runtime.ready() }
-    delete tree.agenda
     // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
     delete tree.keywordView
+    if (agendaDay !== undefined) {
+      const origin = state.agendaNotebook?.origin ??
+        state.keywordView?.origin ?? {
+          location: state.location,
+          cursor: state.focus.cursor,
+        }
+      tree.agendaNotebook = {
+        today: this.agendaToday(),
+        weekStart: agendaWeekStart(agendaDay),
+        day: agendaDay,
+        mode: 'day',
+        headingSelected: dayHeading,
+        collapsedDays: state.agendaNotebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
+        origin,
+      }
+      if (dayHeading) {
+        this.showNotebookDay(tree, tree.agendaNotebook, true)
+        return
+      }
+    } else delete tree.agendaNotebook
     this.runtime.replaceReady(
       {
         ...tree,
@@ -1504,7 +1725,7 @@ export class EditorStore {
       },
       true,
     )
-    this.markPersistedChange()
+    if (agendaDay === undefined) this.markPersistedChange()
   }
 
   public leave(): void {
@@ -1513,6 +1734,14 @@ export class EditorStore {
       return
     }
     const state = this.runtime.ready()
+    const notebook = state.agendaNotebook
+    if (
+      notebook !== undefined &&
+      (notebook.headingSelected || state.location.currentParentId === agendaParentId(state.document, notebook.day))
+    ) {
+      if (notebook.mode === 'day') this.returnFromNotebookDay(state, notebook)
+      return
+    }
     const transition = leaveTransition(state.document, state.location)
     if (transition === undefined) return
     this.endTextSession()
@@ -1524,7 +1753,7 @@ export class EditorStore {
       },
       true,
     )
-    this.markPersistedChange()
+    if (notebook === undefined) this.markPersistedChange()
   }
 
   /** Going back returns the entered node's row to where it stood (`docs/PRODUCT.md` §7.1). */
@@ -1554,19 +1783,19 @@ export class EditorStore {
   /** Shows the Tree root from any presentation, using the same destination as its breadcrumb. */
   public navigateToRoot(): void {
     const state = this.runtime.ready()
-    if (state.agenda === undefined && state.keywordView === undefined) {
+    if (state.agendaNotebook !== undefined) {
+      this.closeAgenda()
+      this.navigateToRoot()
+      return
+    }
+    if (state.keywordView === undefined) {
       this.navigateToAncestor(null)
       return
     }
 
-    const origin = state.agenda?.origin ?? state.keywordView?.origin
+    const origin = state.keywordView?.origin
     const validOrigin = origin !== undefined && isValidLocation(state.document, origin.location)
-    const location =
-      state.agenda !== undefined
-        ? agendaOriginLocation(state.document, state.agenda)
-        : validOrigin
-          ? origin.location
-          : state.location
+    const location = validOrigin ? origin.location : state.location
     const transition = ancestorNavigationTransition(state.document, location, null)
     const focus =
       transition === undefined
@@ -1577,7 +1806,6 @@ export class EditorStore {
         : this.returnFocus(transition)
     this.endTextSession()
     const tree = { ...state }
-    delete tree.agenda
     delete tree.keywordView
     this.runtime.replaceReady({ ...tree, location: transition?.location ?? location, focus }, true)
     if (transition !== undefined || state.keywordView !== undefined) this.markPersistedChange()
@@ -1585,6 +1813,7 @@ export class EditorStore {
 
   public createSiblingOrFirstChild(cursor: number): boolean {
     const state = this.runtime.ready()
+    if (state.agendaNotebook?.headingSelected) return this.createNotebookChild()
     if (this.isPersistenceLocked()) return false
     const transition = createSiblingOrFirstChildTransition(
       state.document,
@@ -1609,6 +1838,7 @@ export class EditorStore {
 
   public createSibling(position: 'before' | 'after'): boolean {
     const state = this.runtime.ready()
+    if (state.agendaNotebook?.headingSelected) return this.createNotebookChild()
     if (this.isPersistenceLocked()) return false
     const transition = this.openTransition({ ...state, expansion: this.displayedExpansion(state) }, position)
     this.endTextSession()
@@ -1655,6 +1885,7 @@ export class EditorStore {
 
   public createChild(): boolean {
     const state = this.runtime.ready()
+    if (state.agendaNotebook?.headingSelected) return this.createNotebookChild()
     if (this.isPersistenceLocked()) return false
     const transition = createFirstChildTransition(state.document, state.location, this.createId)
     if (transition.kind === 'rejected') {
@@ -1710,7 +1941,7 @@ export class EditorStore {
 
   public deleteSelected(): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
+    if (this.isPersistenceLocked() || state.agendaNotebook?.headingSelected === true) return false
     const transition = deleteSelectedTransition(state.document, state.location, this.createId)
     if (transition === undefined) return false
     this.endTextSession()
@@ -1732,7 +1963,7 @@ export class EditorStore {
    */
   public deleteSiblingRange(count: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return undefined
+    if (this.isPersistenceLocked() || state.agendaNotebook?.headingSelected === true) return undefined
     // Following siblings may not be listed in a keyword view, so a count deletes only the selected row.
     const result = deleteSiblingRangeTransition(
       state.document,
@@ -1988,46 +2219,25 @@ export class EditorStore {
   /**
    * `Cmd+Enter` (`docs/PRODUCT.md` §2.5): toggles the strikethrough of the sibling range between
    * `anchorId` and `focusId` — one node when they are equal, including the current-parent heading —
-   * as one undoable command. Selection stays in place unless completion removes the Overdue row;
-   * then its nearest remaining neighbor receives the supplied caret offset. The ordinary pending-change
+   * as one undoable command. Selection stays in place.
+   * The ordinary pending-change
    * policy saves the change. Returns whether it changed the document.
    */
-  public toggleStrikethrough(anchorId: NodeId, focusId: NodeId, cursor?: number): boolean {
+  public toggleStrikethrough(anchorId: NodeId, focusId: NodeId): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
+    if (this.isPersistenceLocked() || state.agendaNotebook?.headingSelected === true) return false
     const document = toggleStrikethrough(state.document, anchorId, focusId)
     if (document === undefined) return false
-    const rows = state.agenda === undefined ? [] : this.getAgendaRows()
-    const selected = rows.find((row) => row.key === state.agenda?.selectedKey)
-    const group = selected?.kind === 'node' ? selected.groupKey : undefined
-    const index =
-      group === undefined
-        ? -1
-        : rows
-            .filter((row) => row.kind === 'node' && row.groupKey === group)
-            .findIndex((row) => row.key === selected?.key)
     this.endTextSession()
     this.applyStructural(document, state.location, state.focus)
-    if (index >= 0) {
-      const remaining = this.getAgendaRows()
-      if (!remaining.some((row) => row.key === selected?.key)) {
-        const siblings = remaining.filter((row) => row.kind === 'node' && row.groupKey === group)
-        const next = siblings[Math.min(index, siblings.length - 1)]
-        if (next !== undefined)
-          this.applyAgenda({
-            kind: 'select',
-            key: next.key,
-            cursor: cursor ?? state.agenda?.selectionCursor ?? state.focus.cursor,
-          })
-      }
-    }
     return true
   }
 
   public backspaceAtStart(cursor: number): boolean {
     const state = this.runtime.ready()
     // Its previous sibling may not be listed in a keyword view, so joining there would act out of sight.
-    if (this.isPersistenceLocked() || state.agenda !== undefined || state.keywordView !== undefined) return false
+    if (this.isPersistenceLocked() || state.keywordView !== undefined || state.agendaNotebook?.headingSelected === true)
+      return false
     const transition =
       deletePreviousEmptyTransition(state.document, state.location, cursor, (id) =>
         state.expansion.expandedIds.has(id),
@@ -2044,7 +2254,7 @@ export class EditorStore {
 
   public deleteEmptySelected(): void {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked() || state.agenda !== undefined) return
+    if (this.isPersistenceLocked() || state.agendaNotebook?.headingSelected === true) return
     const transition = deleteEmptySelectedTransition(state.document, state.location, (id) =>
       state.expansion.expandedIds.has(id),
     )
@@ -2175,14 +2385,7 @@ export class EditorStore {
     const state = this.runtime.snapshot
     if (state.status !== 'ready' || state.location.selectedNodeId !== nodeId) return
     // A selected keyword heading keeps a hidden node in location, as an Agenda row without a node does.
-    if (state.keywordView?.headingSelected === true) return
-    const agenda = state.agenda
-    if (agenda !== undefined) {
-      // Synthetic Agenda rows retain the last real node in location; only the selected row
-      // determines whether an asynchronous edit still targets the user's selection.
-      const selected = this.agendaRowsCache.get(state.document, agenda).find((row) => row.key === agenda.selectedKey)
-      if (selected?.kind !== 'node' || selected.nodeId !== nodeId) return
-    }
+    if (state.keywordView?.headingSelected === true || state.agendaNotebook?.headingSelected === true) return
     return state
   }
 
@@ -2211,7 +2414,6 @@ export class EditorStore {
     const current = this.pasteTarget(paste)
     if (current === undefined) return
     if (clipboard.kind === 'image') {
-      if (current.agenda !== undefined && requireNode(current.document, nodeId).node.attachment !== undefined) return
       // The stored size lets the image reserve its space before its bytes load (`docs/PRODUCT.md` §17.1).
       const attachment: AttachmentReference = {
         id: this.createId(),
@@ -2223,8 +2425,6 @@ export class EditorStore {
         await this.services.writeAttachment(attachment.id, clipboard.png)
         const latest = this.pasteTarget(paste)
         if (latest === undefined) return
-        // Another paste can attach an image while this write is pending.
-        if (latest.agenda !== undefined && requireNode(latest.document, nodeId).node.attachment !== undefined) return
         const transition = imagePasteTransition(latest.document, latest.location, nodeId, attachment, this.createId)
         this.endTextSession()
         const applied = this.applyStructural(
@@ -2251,7 +2451,7 @@ export class EditorStore {
       cursor,
       clipboard,
       (count) => Array.from({ length: count }, () => this.createId()),
-      current.agenda !== undefined,
+      false,
     )
     const node = requireNode(current.document, nodeId).node
     const position = Math.max(0, Math.min(cursor, node.text.length))
@@ -2305,45 +2505,6 @@ export class EditorStore {
    */
   private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
     const { expansion, keywordView } = this.retained(state, state.expansion, document)
-    if (state.agenda !== undefined) {
-      const restored = reconcileAgenda(document, state.agenda, true, this.agendaRowsCache, state.document)
-      if (restored !== undefined) {
-        const target = changeSiteFocus(state.document, document, state.location, () => true)
-        const agenda =
-          target === undefined
-            ? restored
-            : agendaHistorySelection(
-                document,
-                restored,
-                target.focus.nodeId,
-                selectedAgendaDay(state.agenda.selectedKey) ?? state.agenda.today,
-                this.agendaRowsCache,
-              )
-        const selected = this.agendaRowsCache.get(document, agenda).find((row) => row.key === agenda.selectedKey)
-        const hasTarget = selected?.kind === 'node' && selected.nodeId === target?.focus.nodeId
-        const selectedNodeId = selected?.kind === 'node' ? selected.nodeId : state.location.selectedNodeId
-        const location =
-          locateNode(document, selectedNodeId) === undefined
-            ? { currentParentId: agenda.scopeParentId, selectedNodeId: agenda.scopeParentId ?? document.roots[0]!.id }
-            : { currentParentId: agenda.scopeParentId, selectedNodeId }
-        this.runtime.replaceReady(
-          {
-            ...state,
-            document,
-            expansion,
-            agenda,
-            location,
-            focus: hasTarget
-              ? this.historyFocus(target!.focus.nodeId, target!.focus.cursor)
-              : location.selectedNodeId === state.focus.nodeId
-                ? state.focus
-                : this.runtime.newFocus(location.selectedNodeId, 0),
-          },
-          true,
-        )
-        return
-      }
-    }
     if (keywordView !== undefined) {
       // Undo and Redo stay in the keyword view: the change site is selected when it is listed.
       const site = changeSiteFocus(state.document, document, state.location, () => true)
@@ -2382,7 +2543,62 @@ export class EditorStore {
       target === undefined
         ? this.runtime.newFocus(location.selectedNodeId, 0)
         : this.historyFocus(target.focus.nodeId, target.focus.cursor)
-    this.runtime.replaceReady({ ...state, document, expansion, location, focus }, true)
+    const next = { ...state, document, expansion, location, focus }
+    const notebook = state.agendaNotebook
+    // Undoing the first creation on a date removes even its day root. There is no node to focus,
+    // but the corresponding calendar heading is still visible as an empty day.
+    if (target === undefined && state.document.agendaDays !== document.agendaDays) {
+      const kept = new Set(document.agendaDays?.map((day) => day.id))
+      const removed = state.document.agendaDays?.find((day) => day.children.length > 0 && !kept.has(day.id))
+      const removedDay = removed === undefined ? undefined : dayFromAgendaId(removed.id)
+      if (removedDay !== undefined) {
+        this.showNotebookDay(
+          next,
+          {
+            ...notebook,
+            today: notebook?.today ?? this.agendaToday(),
+            mode: notebook?.mode ?? 'day',
+            day: removedDay,
+            weekStart: agendaWeekStart(removedDay),
+            headingSelected: true,
+            focusedCollapsed: false,
+            origin: notebook?.origin ?? { location: state.location, cursor: state.focus.cursor },
+            collapsedDays: notebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
+          },
+          true,
+        )
+        return
+      }
+    }
+    const day = agendaDayOfNode(document, location.selectedNodeId)
+    if (day !== undefined) {
+      const parentId = agendaParentId(document, day)
+      const mode = notebook?.mode ?? 'day'
+      const origin = notebook?.origin ?? { location: state.location, cursor: state.focus.cursor }
+      next.agendaNotebook = {
+        ...notebook,
+        today: notebook?.today ?? this.agendaToday(),
+        day,
+        weekStart: agendaWeekStart(day),
+        mode,
+        origin,
+        headingSelected: location.selectedNodeId === parentId,
+        focusedCollapsed: false,
+        collapsedDays: notebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
+      }
+      if (mode === 'week') {
+        next.location = { currentParentId: parentId, selectedNodeId: location.selectedNodeId }
+        const ancestors = locateNode(document, location.selectedNodeId)?.ancestors ?? []
+        next.expansion = ancestors.slice(1).reduce((folds, node) => expandNode(folds, node.id), expansion)
+      }
+    } else if (notebook !== undefined) {
+      if (target === undefined) {
+        this.showNotebookDay(next, { ...notebook, headingSelected: true }, true)
+        return
+      }
+      delete next.agendaNotebook
+    }
+    this.runtime.replaceReady(next, true)
   }
 
   private applyStructural(

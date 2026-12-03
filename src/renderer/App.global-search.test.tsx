@@ -142,7 +142,7 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
   await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
   await f.press(document.activeElement as HTMLElement, 'p', { metaKey: true })
 
-  expect(ready(f).agenda).toBeDefined()
+  expect(ready(f).agendaNotebook).toBeDefined()
 
   const { input, query, results } = await openSearch(f)
 
@@ -157,7 +157,7 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
   await f.press(input, 'Enter')
 
   expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
-  expect(ready(f).agenda).toBeUndefined()
+  expect(ready(f).agendaNotebook).toBeUndefined()
   expect(ready(f).location).toEqual({ currentParentId: null, selectedNodeId: 'b' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="b"] .node-input'))
 })

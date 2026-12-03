@@ -1,5 +1,7 @@
 // @editing-modes: both
 import type { Locator } from '@playwright/test'
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 import {
   describeForEachEditingMode,
   expect,
@@ -11,6 +13,9 @@ import {
   setAgendaToday,
   test,
 } from './fixtures'
+
+const date = '2026-10-08'
+const calendarRoot = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
 
 /**
  * True while `input` shows the Vim Normal block caret: a one-character selection covering the
@@ -40,71 +45,73 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
   if (mode === 'standard') {
     // @requirement PRODUCT.md §20.11
     // @requirement PRODUCT.md §23.2
-    test('uses regular weight and temporal colors in Tree and Agenda', { tag: '@render' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'dates', text: 'Dates 2026-10-07 2026-10-08 2026-10-09', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'dates' },
-      })
-      const { window, app } = await launchTree(userDataDir)
-      await setMainWindowContentSize(app, screenshotContentSize)
-      await setAgendaToday(window)
-      // Force the mounted Tree editor to render using the fixed local calendar.
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-      await input.click()
-      await window.keyboard.press('Meta+Enter')
-      await window.keyboard.press('Meta+Enter')
-      for (const view of ['tree', 'agenda'] as const) {
-        if (view === 'agenda') {
-          await window.keyboard.press('Meta+p')
-          const todayHeading = window.locator('.agenda-row-day[aria-current="date"] .agenda-label')
-          await expect(todayHeading).toHaveCSS('font-weight', '400')
-        }
-        for (const appearance of ['light', 'dark'] as const) {
-          await window.emulateMedia({ colorScheme: appearance })
-          for (const [kind, text] of [
-            ['past', '2026-10-07'],
-            ['today', '2026-10-08'],
-            ['future', '2026-10-09'],
-          ] as const) {
-            const dates = window.locator(`.date-${kind}`)
-
-            await expect.poll(() => dates.count()).toBeGreaterThan(0)
-            for (const date of await dates.all()) {
-              await expect(date).toHaveText(text)
-              await expect(date).toHaveCSS('font-weight', '400')
-              await expect(date).toHaveCSS(
-                'color',
-                await date.evaluate(
-                  (el, { kind, quiet }) => {
-                    const probe = document.createElement('span')
-                    probe.style.color = quiet
-                      ? `color-mix(in srgb, var(--color-date-${kind}) 50%, var(--color-secondary))`
-                      : `var(--color-date-${kind})`
-                    el.append(probe)
-                    const color = getComputedStyle(probe).color
-                    probe.remove()
-                    return color
-                  },
-                  { kind, quiet: view === 'agenda' },
-                ),
-              )
-            }
+    test(
+      'uses regular weight and the surrounding text color in Tree and Agenda',
+      { tag: '@render' },
+      async ({ userDataDir }) => {
+        const text = 'Dates 2026-10-07 2026-10-08 2026-10-09'
+        seedDocument(userDataDir, {
+          version: 8,
+          view: { expandedIds: [] },
+          document: {
+            roots: [{ id: 'dates', text, children: [] }],
+            agendaDays: [{ id: calendarRoot, text: date, children: [{ id: 'calendar-dates', text, children: [] }] }],
+          },
+          location: { currentParentId: null, selectedNodeId: 'dates' },
+        })
+        const { window, app } = await launchTree(userDataDir)
+        await setMainWindowContentSize(app, screenshotContentSize)
+        await setAgendaToday(window)
+        // Force the mounted Tree editor to render using the fixed local calendar.
+        const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+        await input.click()
+        await window.keyboard.press('Meta+Enter')
+        await window.keyboard.press('Meta+Enter')
+        for (const view of ['tree', 'agenda'] as const) {
+          if (view === 'agenda') {
+            await window.keyboard.press('Meta+p')
+            const todayHeading = window.locator('.agenda-notebook-heading[aria-current="date"]')
+            await expect(todayHeading).toHaveCSS('font-weight', '400')
           }
+          for (const appearance of ['light', 'dark'] as const) {
+            await window.emulateMedia({ colorScheme: appearance })
+            for (const [kind, text] of [
+              ['past', '2026-10-07'],
+              ['today', '2026-10-08'],
+              ['future', '2026-10-09'],
+            ] as const) {
+              const dates = window.locator(`.date-${kind}`)
 
-          await window.mouse.move(600, 20)
+              await expect.poll(() => dates.count()).toBeGreaterThan(0)
+              for (const date of await dates.all()) {
+                await expect(date).toHaveText(text)
+                await expect(date).toHaveCSS('font-weight', '400')
+                await expect(date).toHaveCSS(
+                  'color',
+                  await date.evaluate((el) => getComputedStyle(el.closest('.node-input')!).color),
+                )
+              }
+            }
 
-          await expect(window).toHaveScreenshot(screenshotName(`temporal-dates-${view}-${appearance}.png`))
+            await window.mouse.move(600, 20)
+
+            await expect(window).toHaveScreenshot(screenshotName(`temporal-dates-${view}-${appearance}.png`))
+          }
         }
-      }
-    })
+      },
+    )
 
     // @requirement PRODUCT.md §2.5
     // @requirement PRODUCT.md §20.11
     // @requirement PRODUCT.md §23.2
     test('struck dates inherit text color in Tree and Agenda', async ({ userDataDir }) => {
+      const text = 'Finished 2026-10-08 and 2026-10-09'
       seedDocument(userDataDir, {
+        version: 8,
+        view: { expandedIds: [] },
         document: {
-          roots: [{ id: 'a', text: 'Finished 2026-10-08 and 2026-10-09', children: [] }],
+          roots: [{ id: 'a', text, children: [] }],
+          agendaDays: [{ id: calendarRoot, text: date, children: [{ id: 'calendar-a', text, children: [] }] }],
         },
         location: { currentParentId: null, selectedNodeId: 'a' },
       })
@@ -117,7 +124,11 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
       await input.click()
       await window.keyboard.press('Meta+Enter')
       for (const view of ['tree', 'agenda'] as const) {
-        if (view === 'agenda') await window.keyboard.press('Meta+p')
+        if (view === 'agenda') {
+          await window.keyboard.press('Meta+p')
+          await window.locator('[data-node-id="calendar-a"] .node-input').click()
+          await window.keyboard.press('Meta+Enter')
+        }
         for (const appearance of ['light', 'dark'] as const) {
           await window.emulateMedia({ colorScheme: appearance })
           const dates = window.locator(
@@ -141,7 +152,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
       await window.keyboard.press('Meta+Enter')
 
       await expect(input).not.toHaveClass(/node-input-struck/)
-      await expect(input.locator('.agenda-date-active').first()).not.toHaveCSS(
+      await expect(input.locator('.agenda-date-active').first()).toHaveCSS(
         'color',
         await input.evaluate((el) => getComputedStyle(el).color),
       )

@@ -126,10 +126,10 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
   await page.waitForFunction(() => !document.getElementById('tree-menu')!.matches(':popover-open'))
 
   await choose('Agenda')
-  await page.waitForFunction(() => !!(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agenda)
+  await expect(page.getByLabel('Agenda week')).toBeVisible()
 
   await choose('Tree')
-  await page.waitForFunction(() => !(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agenda)
+  await expect(page.getByLabel('Agenda week')).toHaveCount(0)
 
   await choose('Dark')
   await page.waitForFunction(
@@ -168,12 +168,12 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
 
   await capture(page, 'vim-menu-agenda-focused.png')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => !!(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agenda)
+  await expect(page.getByLabel('Agenda week')).toBeVisible()
 
   await open()
   await page.keyboard.press('Escape')
 
-  await expect(page.locator('.agenda-row[tabindex="0"]')).toBeFocused()
+  await expect(page.locator('.agenda-notebook-heading[aria-current="date"]')).toBeFocused()
 
   await choose('Tree')
   await choose('Vim Editing')

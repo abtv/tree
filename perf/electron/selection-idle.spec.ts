@@ -8,12 +8,9 @@ for (const view of ['Tree', 'Agenda'] as const) {
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     if (view === 'Agenda') {
       await window.keyboard.press('Meta+p')
-      await window.locator('.agenda-row[data-node-id="dated-0"]').first().click()
+      await window.keyboard.press('j')
     }
-    const input = window.getByRole('textbox', {
-      name: view === 'Agenda' ? 'Agenda node dated-0' : 'Node 1',
-      exact: true,
-    })
+    const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'dated-0' : 'tree-0'}"] .node-input`)
     await input.focus()
 
     await expect(input).toBeFocused()

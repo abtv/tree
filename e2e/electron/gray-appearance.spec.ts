@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  agendaDay,
   checkedApplicationSubmenuItems,
   clickApplicationSubmenuItem,
   closeApp,
@@ -203,15 +204,18 @@ test(
 // Committed baselines.
 // @requirement PRODUCT.md §20.11
 test(
-  'keeps Gray date colors and weight after # and in plain text in Tree and Agenda',
+  'uses the surrounding Gray text color and weight for dates in Tree and Agenda',
   { tag: '@render' },
   async ({ userDataDir }) => {
+    const text = '#2020-01-01 2020-01-01 #design'
     seedDocument(userDataDir, {
+      version: 8,
       document: {
         roots: [
-          { id: 'one', text: '#2020-01-01 2020-01-01 #design', children: [] },
+          { id: 'one', text, children: [] },
           { id: 'two', text: 'A quiet gray workspace', children: [] },
         ],
+        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text, children: [] }])],
       },
       location: { currentParentId: null, selectedNodeId: 'two' },
     })
@@ -224,8 +228,17 @@ test(
         await window.keyboard.press('Meta+p')
       }
 
-      // Both dates, including the one after `#`, carry the past-date decoration.
-      await expect(window.locator('.date-past')).toHaveText(['2020-01-01', '2020-01-01'])
+      const dates = window.locator('.date-past')
+      await expect(dates).toHaveText(['2020-01-01', '2020-01-01'])
+      for (const date of await dates.all()) {
+        expect(
+          await date.evaluate((element) => {
+            const text = getComputedStyle(element.closest('.node-input')!)
+            const style = getComputedStyle(element)
+            return [style.color, style.fontWeight].join(' ') === [text.color, text.fontWeight].join(' ')
+          }),
+        ).toBe(true)
+      }
       await expect(window).toHaveScreenshot(`gray-dates-${view}.png`)
     }
 

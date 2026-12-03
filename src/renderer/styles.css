@@ -520,7 +520,8 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-list,
-.agenda-list {
+.agenda-list,
+.agenda-notebook-heading-frame {
   --row-gutter: 16px;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -545,7 +546,10 @@ body:not(.node-drag-active) .location-link:hover {
 .line-number {
   position: absolute;
   top: 0;
-  left: calc(0px - var(--row-gutter) - var(--row-depth, 0) * var(--row-indent) - var(--line-number-digits) * 1ch);
+  left: calc(
+    0px - var(--row-gutter) - var(--row-base-indent, 0px) - var(--row-depth, 0) * var(--row-indent) -
+      var(--line-number-digits) * 1ch
+  );
   width: calc(var(--line-number-digits) * 1ch);
   color: var(--color-secondary);
   font-size: 11px;
@@ -572,11 +576,14 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-row,
-.agenda-row {
+.agenda-row,
+.agenda-notebook-heading-row {
   position: relative;
   display: flow-root;
   min-height: var(--node-row-min-height);
-  margin-left: calc(var(--row-gutter, 28px) + var(--row-depth, 0) * var(--row-indent));
+  margin-left: calc(
+    var(--row-gutter, 28px) + var(--row-base-indent, 0px) + var(--row-depth, 0) * var(--row-indent, 0px)
+  );
   padding-left: 18px;
 }
 
@@ -693,6 +700,65 @@ body:not(.node-drag-active) .location-link:hover {
   gap: 12px;
   height: var(--node-row-min-height);
 }
+.agenda-notebook-day + .agenda-notebook-day {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-location-border);
+}
+.agenda-notebook-heading-frame {
+  --line-number-digits: var(--agenda-line-number-digits);
+}
+.agenda-notebook-heading-row {
+  --active-line-left: calc(-4px - var(--row-gutter) - var(--line-number-digits) * 1ch);
+  --active-line-height: 20px;
+}
+.agenda-notebook-day > .node-list {
+  --row-base-indent: var(--row-indent);
+}
+.agenda-notebook-date-label {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  min-height: var(--node-row-min-height);
+  width: fit-content;
+}
+.agenda-notebook-heading {
+  min-width: 0;
+  height: var(--active-line-height);
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: var(--active-line-height);
+  caret-color: transparent;
+  cursor: default;
+}
+.agenda-notebook-heading[data-selected='true']:focus-visible {
+  outline: none;
+}
+.agenda-notebook-heading::selection {
+  color: var(--highlight-foreground);
+  background: var(--highlight-background);
+}
+/* The read-only field owns the range. Draw its collapsed caret even when Chromium does not. */
+.agenda-notebook-date-label[data-caret='collapsed']:has(> .agenda-notebook-heading:focus)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(6px + var(--date-caret-column) * 1ch);
+  width: 1px;
+  height: var(--active-line-height);
+  background: var(--color-caret);
+  pointer-events: none;
+}
+.vim-state-normal .agenda-notebook-date-label[data-caret='collapsed']:has(> .agenda-notebook-heading:focus)::after {
+  content: attr(data-caret-character);
+  left: calc(6px + var(--date-block-column) * 1ch);
+  width: 1ch;
+  line-height: var(--active-line-height);
+  color: var(--color-background);
+}
 .agenda-label {
   line-height: 20px;
   margin-left: 6px;
@@ -796,26 +862,8 @@ body:not(.node-drag-active) .location-link:hover {
   /* Keep date spans in separate shaping runs while typing in long monospaced rows. */
   font-kerning: none;
 }
-.date-past {
-  color: var(--color-date-past);
-}
-.date-today {
-  color: var(--color-date-today);
-}
-.date-future {
-  color: var(--color-date-future);
-}
 .agenda-row-node :is(.agenda-date-active, .agenda-date-secondary) {
   font-size: 14px;
-}
-.agenda-row-node .date-past {
-  color: color-mix(in srgb, var(--color-date-past) 50%, var(--color-secondary));
-}
-.agenda-row-node .date-today {
-  color: color-mix(in srgb, var(--color-date-today) 50%, var(--color-secondary));
-}
-.agenda-row-node .date-future {
-  color: color-mix(in srgb, var(--color-date-future) 50%, var(--color-secondary));
 }
 .node-input-struck .agenda-date-active,
 .node-input-struck .agenda-date-secondary,
@@ -1076,11 +1124,13 @@ body:not(.node-drag-active)
   :is(
     .node-list:focus-within .node-row:has(> .node-focus-marker),
     .agenda-list:focus-within .agenda-row[aria-selected='true'],
+    .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']:focus),
     .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus),
     html:not(:focus-within)
       :is(
         .node-list .node-row[data-active-line]:has(> .node-focus-marker),
         .agenda-list .agenda-row[aria-selected='true'][data-active-line],
+        .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']),
         .editor-shell > .current-parent[data-active-line]
       )
   ) {
@@ -1095,8 +1145,8 @@ body:not(.node-drag-active)
       var(
         --active-line-left,
         calc(
-          0px - var(--row-leading-space, 20px) - var(--line-number-digits) * 1ch - var(--row-depth, 0) *
-            var(--row-indent)
+          0px - var(--row-leading-space, 20px) - var(--line-number-digits) * 1ch - var(--row-base-indent, 0px) -
+            var(--row-depth, 0) * var(--row-indent)
         )
       );
     z-index: -1;
@@ -1108,7 +1158,7 @@ body:not(.node-drag-active)
   /* Chromium leaves a pale ::selection background unpainted where any background lies behind it, so
      a band beneath selected text hid the selection on the active line. Above the text, the
      translucent band only tints the selection; other states keep the band beneath. */
-  &:has(.node-input-text-selected)::after {
+  &:has(.node-input-text-selected, .agenda-notebook-date-label[data-caret='selection'])::after {
     z-index: 1;
   }
 }
@@ -1607,7 +1657,9 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 }
 
 .vim-state-insert .node-input:focus,
-.vim-state-replace .node-input:focus {
+.vim-state-replace .node-input:focus,
+.vim-state-insert .agenda-notebook-heading:focus,
+.vim-state-replace .agenda-notebook-heading:focus {
   cursor: text;
 }
 

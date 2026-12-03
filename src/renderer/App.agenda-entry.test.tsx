@@ -3,6 +3,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
@@ -23,34 +24,40 @@ describe.each(['standard', 'normal', 'insert', 'replace'] as const)('Agenda entr
         vimEnabled: mode !== 'standard',
         location: { currentParentId: 'origin', selectedNodeId: 'origin' },
         document: {
-          roots: [
-            { id: 'origin', text: 'Original branch', children: [] },
+          roots: [{ id: 'origin', text: 'Original branch', children: [] }],
+          agendaDays: [
             {
-              id: 'target',
-              text: original,
-              children:
-                destination === 'childless'
-                  ? []
-                  : [
-                      {
-                        id: 'child',
-                        text: destination === 'image-only child' ? '' : 'First child',
-                        children: [],
-                        ...(destination === 'image-only child'
-                          ? { attachment: { id: 'image', mimeType: 'image/png' as const } }
-                          : {}),
-                      },
-                    ],
+              id: agendaDayId(today),
+              text: '2026-10-08',
+              children: [
+                {
+                  id: 'target',
+                  text: original,
+                  children:
+                    destination === 'childless'
+                      ? []
+                      : [
+                          {
+                            id: 'child',
+                            text: destination === 'image-only child' ? '' : 'First child',
+                            children: [],
+                            ...(destination === 'image-only child'
+                              ? { attachment: { id: 'image', mimeType: 'image/png' as const } }
+                              : {}),
+                          },
+                        ],
+                },
+              ],
             },
           ],
         },
       })
       act(() => {
         f.store.openAgenda()
-        f.store.applyAgenda({ kind: 'select', key: `node:${today}:target` })
+        f.store.selectNode('target', 0)
       })
       await settleApp()
-      const input = screen.getByRole('textbox', { name: 'Agenda node target' })
+      const input = screen.getByRole('textbox', { name: 'Node 1' })
       await f.focus(input, mode === 'normal' ? 6 : 0)
       let expectedText = original
       if (mode === 'replace') {
@@ -72,7 +79,7 @@ describe.each(['standard', 'normal', 'insert', 'replace'] as const)('Agenda entr
       const focused = screen.getByRole('textbox', {
         name: destination === 'childless' ? 'Current parent' : 'Node 1',
       })
-      expect(f.snapshot().agenda).toBeUndefined()
+      expect(f.snapshot().agendaNotebook?.mode).toBe('day')
       expect(f.snapshot().location).toEqual({ currentParentId: 'target', selectedNodeId: targetId })
       expect(f.node('target').text).toBe(expectedText)
       expect(focused).toHaveFocus()
@@ -96,33 +103,30 @@ describe.each(['standard', 'normal', 'insert', 'replace'] as const)('Agenda entr
 })
 
 // @requirement PRODUCT.md §23.4
-it.each([false, true])('opens an inactive selected row through its own handler (Vim %s)', async (vimEnabled) => {
+it.each([false, true])('opens an unselected Agenda note from its own enter control (Vim %s)', async (vimEnabled) => {
   const f = await createAppHarness({
     vimEnabled,
     location: { currentParentId: 'origin', selectedNodeId: 'origin' },
     document: {
-      roots: [
-        { id: 'origin', text: 'Original branch', children: [] },
-        { id: 'target', text: '2026-10-08 Target 2026-10-09', children: [] },
+      roots: [{ id: 'origin', text: 'Original branch', children: [] }],
+      agendaDays: [
+        {
+          id: agendaDayId(today),
+          text: '2026-10-08',
+          children: [{ id: 'target', text: 'Agenda target', children: [] }],
+        },
       ],
     },
   })
-  act(() => {
-    f.store.openAgenda()
-    f.store.applyAgenda({ kind: 'select', key: `node:${today + 1}:target` })
-    f.store.applyAgenda({ kind: 'focus-day', key: `day:${today}`, scrollTop: 0 })
-    f.store.applyAgenda({ kind: 'return-timeline', key: `day:${today}` })
-  })
+  act(() => f.store.openAgenda())
   await settleApp()
-  const row = f.container.querySelector<HTMLElement>(`[data-agenda-key="node:${today + 1}:target"]`)!
+  const control = f.container.querySelector<HTMLElement>('[data-node-id="target"] .node-enter-control')!
 
-  expect(row).toHaveFocus()
-  expect(row.querySelector('.node-input')).toBeNull()
-
-  fireEvent.keyDown(row, { key: '.', metaKey: true })
+  expect(f.container.querySelector('.agenda-notebook-heading[aria-current="date"]')).toHaveFocus()
+  fireEvent.click(control)
   await settleApp()
 
-  expect(f.snapshot().agenda).toBeUndefined()
+  expect(f.snapshot().agendaNotebook).toMatchObject({ day: today, mode: 'day' })
   expect(f.snapshot().location).toEqual({ currentParentId: 'target', selectedNodeId: 'target' })
   expect(screen.getByRole('textbox', { name: 'Current parent' })).toHaveFocus()
 })

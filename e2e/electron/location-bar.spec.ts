@@ -35,12 +35,12 @@ test(
 
     const day = dayNumberOf({ year: 2026, month: 10, day: 9 })
 
-    await window.locator(`[data-agenda-key="day:${day}"]`).click()
+    await window.locator(`[data-day="${day}"]`).click()
     await window.keyboard.press('Meta+.')
 
-    await expect(bar).toHaveText('›Fri Oct 9')
+    await expect(bar.locator('.location-separator')).toHaveText('›')
     await expect(bar.locator('.location-current')).toHaveText(
-      await window.locator('.agenda-focused-heading').innerText(),
+      await window.locator('.agenda-notebook-heading').inputValue(),
     )
     await expect(calendar).toBeVisible()
     await expect(bar).toHaveScreenshot('agenda-location-focused.png')

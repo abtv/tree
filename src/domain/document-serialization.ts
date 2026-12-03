@@ -19,11 +19,36 @@ import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { buildNodeIndex, locateNode } from './document-index'
-import { dayNumberOf, weekdayOf } from './calendar-date'
+import { calendarDateOf, dayNumberOf, formatCanonicalDate, weekdayOf } from './calendar-date'
+import { agendaDayOfNode, dayFromAgendaId } from './document-agenda'
 
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
 const validatedDocuments = new WeakSet<Document>()
-const currentVersion = 7
+const agendaSchemaVersion = 8
+const currentVersion = agendaSchemaVersion
+
+function assertAgendaDays(value: unknown, version = currentVersion): void {
+  if (value === undefined) return
+  if (version < agendaSchemaVersion) throw new Error('The saved Agenda needs document format version 8.')
+  if (!Array.isArray(value)) throw new Error('Agenda days must be an array.')
+  const days = new Set<number>()
+  for (const root of value) {
+    const day = isRecord(root) && typeof root.id === 'string' ? dayFromAgendaId(root.id) : undefined
+    if (
+      day === undefined ||
+      days.has(day) ||
+      !isRecord(root) ||
+      root.text !== formatCanonicalDate(calendarDateOf(day)) ||
+      root.links !== undefined ||
+      root.attachment !== undefined ||
+      root.marked !== undefined ||
+      root.starred !== undefined ||
+      root.struckThrough !== undefined
+    )
+      throw new Error('The saved Agenda day is invalid.')
+    days.add(day)
+  }
+}
 
 export function hasNewerDocumentVersion(value: unknown): boolean {
   return (
@@ -72,7 +97,7 @@ export function serializeState(
     assertDocumentIds(document)
     validatedDocuments.add(document)
   }
-  if (!isValidLocation(document, location)) {
+  if (!isValidLocation(document, location) || agendaDayOfNode(document, location.selectedNodeId) !== undefined) {
     throw new Error('The selected node is not valid for the persisted location.')
   }
   const nodeIndex = buildNodeIndex(document)
@@ -82,7 +107,7 @@ export function serializeState(
   const starredExpandedIds = starredViews(document, starredViewEntries(view.starredExpandedIds), exists)
   const agendaFolds = normalizeAgendaFolds(view.agendaFolds)
   return {
-    version: currentVersion,
+    version: document.agendaDays === undefined ? 7 : currentVersion,
     document,
     location: { ...location },
     view: {
@@ -196,11 +221,15 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
   // Parent membership is a fast rejection. Even if this flag/check is bypassed,
   // the selected node's validated parent chain cannot reach a missing/unrelated ID.
   let currentParentFound = false
-  walkNodes(roots, new Set(), false, (id, parentId) => {
+  const nodeIds = new Set<NodeId>()
+  walkNodes(roots, nodeIds, false, (id, parentId) => {
     parentOf.set(id, parentId)
     if (id === selectedNodeId) selectedFound = true
     if (id === currentParentId) currentParentFound = true
   })
+  const days = value.document.agendaDays
+  assertAgendaDays(days, value.version)
+  if (days !== undefined) walkNodes(days, nodeIds, false)
   if (roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -255,8 +284,12 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
 
   const nodeIds = new Set<NodeId>()
   const keywords = parseKeywords(value.document.keywords)
+  const roots = parseNodes(value.document.roots, nodeIds)
+  const days = value.document.agendaDays
+  assertAgendaDays(days, value.version)
   const document: Document = {
-    roots: parseNodes(value.document.roots, nodeIds),
+    roots,
+    ...(days === undefined ? {} : { agendaDays: parseNodes(days, nodeIds) }),
     ...(keywords.length === 0 ? {} : { keywords }),
   }
   if (document.roots.length === 0) {
@@ -268,11 +301,16 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
     throw new Error('The saved document location is invalid.')
   }
   const location = { currentParentId, selectedNodeId }
-  if (!isValidLocation(document, location)) {
+  if (!isValidLocation(document, location) || agendaDayOfNode(document, selectedNodeId) !== undefined) {
     throw new Error('The saved document location does not match its tree.')
   }
   validatedDocuments.add(document)
-  return { version: currentVersion, document, location, view: parseView(value, nodeIds, document) }
+  return {
+    version: document.agendaDays === undefined ? 7 : currentVersion,
+    document,
+    location,
+    view: parseView(value, nodeIds, document),
+  }
 }
 
 function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>, document: Document): PersistedView {
@@ -301,6 +339,8 @@ function assertDocumentIds(document: Document): Set<NodeId> {
   }
   const nodeIds = new Set<NodeId>()
   walkNodes(document.roots, nodeIds, false)
+  assertAgendaDays(document.agendaDays)
+  if (document.agendaDays !== undefined) walkNodes(document.agendaDays, nodeIds, false)
   return nodeIds
 }
 

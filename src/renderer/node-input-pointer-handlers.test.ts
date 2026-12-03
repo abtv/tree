@@ -68,35 +68,34 @@ it('defers readonly focus for a keyword occurrence only while the primary modifi
   expect(preventDefault).toHaveBeenCalledOnce()
 })
 
-it('selects the focused Agenda occurrence without issuing Tree selection, and keeps same-occurrence focus stable', async () => {
-  const f = await fixture({ node: { text: '2026-10-09 hello' } })
+// @requirement PRODUCT.md §20.16.2
+it('uses the clicked keyword occurrence even when the caret lies outside it', async () => {
+  const f = await fixture({ node: { text: 'Call Alex today' } })
+  f.store.toggleKeywordPhrase('Alex')
+  const input = richInput('Call Alex today', 0)
+  input.innerHTML = 'Call <span class="keyword-text">Alex</span> today'
+  input.tabIndex = 0
+  input.focus()
+  setCaret(input, 0)
 
-  f.store.openAgenda()
-  const row = f.store.getAgendaRows().find((candidate) => candidate.kind === 'node')!
-  const container = document.createElement('div')
-  container.className = 'agenda-row'
-  container.dataset.agendaKey = row.key
-  const input = richInput(f.node().text, 12)
+  const occurrence = input.querySelector('.keyword-text')!
+  const click = mouse(input, { target: occurrence, metaKey: true, altKey: false })
+  f.handlers().onClick(click)
 
-  container.append(input)
-  document.body.append(container)
+  expect(click.preventDefault).toHaveBeenCalledOnce()
+  expect(f.snapshot().keywordView).toMatchObject({ label: 'Alex', origin: { cursor: 0 } })
+})
 
-  setCaret(input, 12)
-  f.handlers().onFocus({ currentTarget: input } as never)
+it('ignores a stale input focus after its notes are no longer ready', async () => {
+  const f = await fixture()
+  const handlers = f.handlers()
+  const input = richInput('hello')
+  const selectNode = vi.spyOn(f.store, 'selectNode')
+  vi.spyOn(f.store, 'getSnapshot').mockReturnValue({ status: 'loading' })
 
-  expect(f.snapshot().agenda?.selectedKey).toBe(row.key)
-  expect(f.snapshot().focus.cursor).toBe(12)
+  handlers.onFocus({ currentTarget: input } as never)
 
-  const focus = f.snapshot().focus
-
-  f.handlers().onFocus({ currentTarget: input } as never)
-
-  expect(f.snapshot().focus).toBe(focus)
-
-  container.removeAttribute('data-agenda-key')
-  f.handlers().onFocus({ currentTarget: input } as never)
-
-  expect(f.snapshot().focus).toBe(focus)
+  expect(selectNode).not.toHaveBeenCalled()
 })
 
 function textarea(text: string, cursor = text.length) {

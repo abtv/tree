@@ -1,9 +1,7 @@
 import {
-  replaceClickAgendaKey,
   replaceClickMoved,
   resolveReplaceCommit,
   settleReplaceClick,
-  beginReplaceClick,
   createVimEditSessionState,
   takeReplaceClick,
 } from './vim-edit-session'
@@ -19,8 +17,6 @@ import {
   getCaret,
   getPointerSelectionEndpoints,
   getSelectionEndpoints,
-  getSelectionRange,
-  readEditableContent,
   hasAttachmentCharacter,
   isCollapsedSelection,
   setCaret,
@@ -32,7 +28,6 @@ import {
   updateDateLikeUnderline,
   updateSelectedLinks,
 } from './editor-dom'
-import { keepsEditorFocusOnPress } from './blank-press-focus'
 import { createEditorKeyDownHandler } from './editor-input-handlers'
 import type { VimTextCommandState } from './vim-session-finish'
 import { freezeCaret, releaseCaret, type CaretFreeze, type NodeDragCaretFreeze } from './drag-caret-freeze'
@@ -740,22 +735,20 @@ export function useNodeInputBindings({
         const keepSearchFocus = searchFocus.keepsSearchFocus()
         if (!keepSearchFocus) input.focus({ preventScroll: true })
         if (!preserve) {
-          const row = input.closest('.node-row, .agenda-row') ?? input
+          const row = input.closest('.node-row') ?? input
           if (firstPass && focus.revealLine === 'history') {
             const attachment = hasAttachmentCharacter(input) && focus.cursor === nodeText(input).length
             viewportReveal.beginLine(() => inputs.current.get(focus.nodeId), focus.cursor, isCurrentLine, {
-              rowIfFits: '.node-row, .agenda-row, .current-parent',
+              rowIfFits: '.node-row, .current-parent',
               keepContext,
               attachment,
             })
           } else if (firstPass && focus.revealLine === true) {
             const destination = () => inputs.current.get(focus.nodeId)
-            if (origin.status === 'ready' && origin.agenda === undefined) {
-              viewportReveal.beginLine(destination, focus.cursor, isCurrentLine, {
-                rowIfFits: '.node-row',
-                keepContext,
-              })
-            } else viewportReveal.beginLine(destination, focus.cursor, isCurrent)
+            viewportReveal.beginLine(destination, focus.cursor, isCurrentLine, {
+              rowIfFits: '.node-row',
+              keepContext,
+            })
           } else if (firstPass && focus.returnRowTop !== undefined)
             viewportReveal.beginAt(row, focus.returnRowTop, isCurrent)
           else if (viewportReveal.hasLine()) viewportReveal.correct()
@@ -906,7 +899,6 @@ export function useNodeInputBindings({
     // block mid-press would replace the selection being extended, so the block is drawn again only
     // when the press ends.
     let pointerPhase: 'held' | 'released' = 'released'
-    let textPress: { key: string; down: PointerEvent } | undefined
     const gestureSession = vimSession.current
     let settlementTimer: ReturnType<typeof globalThis.setTimeout> | undefined
     // The pointer that holds the press. Another pointer's press or release, such as a finger lifted
@@ -965,41 +957,6 @@ export function useNodeInputBindings({
       // A cell press replaces a character Visual selection at once, so a press that then ends without
       // a release or a move, such as a cancelled pointer, never leaves Visual mode without a range.
       if (heldTextPress.current?.pressCell !== undefined && pressMode === 'visual') changeVimMode('normal')
-      const target = event.target instanceof Element ? event.target : undefined
-      const row = target?.closest<HTMLElement>('.agenda-row')
-      const key = row?.dataset.agendaKey
-      textPress =
-        caretProjection.current.mode === 'replace' && key && target?.closest('.node-input')
-          ? { key, down: event }
-          : undefined
-      // A read-only row has no input blur handler. Leaving its row surface must still end
-      // Replace, just as blur to an outside control does when an editor owns focus. A blank press
-      // keeps the row's focus, and with it Replace, as it keeps an editor's.
-      if (
-        caretProjection.current.mode === 'replace' &&
-        document.activeElement?.matches('.agenda-row') &&
-        !row &&
-        !target?.closest('[data-editor-focus-borrow]') &&
-        !keepsEditorFocusOnPress(event, document.activeElement)
-      ) {
-        takeReplaceClick(vimSession.current)
-        changeVimMode('normal')
-      }
-      if (
-        caretProjection.current.mode === 'replace' &&
-        !shortcuts.isContextMenuClick(event) &&
-        row !== undefined &&
-        row !== null &&
-        !target?.closest('.node-input, button, a[href]')
-      ) {
-        // Row surfaces can replace an editor during selection, before it receives blur. Resolve
-        // its buffer here and keep the click intent through focus changes to read-only rows.
-        // Defer native focus until the row's click selects it; focusing on press could unmount
-        // the pressed row and send its release to the list instead of the destination row.
-        event.preventDefault()
-        finishVimReplace(undefined, false, true)
-        beginReplaceClick(vimSession.current, row.dataset.agendaKey)
-      }
       const input = document.activeElement
       const mode = caretProjection.current.mode
       if (!(input instanceof HTMLElement) || event.shiftKey || (mode !== 'normal' && mode !== 'visual')) return
@@ -1214,50 +1171,6 @@ export function useNodeInputBindings({
       // Another pointer's release leaves the held press, and its Replace click, in place; losing the
       // window ends any press.
       if (event.type !== 'blur' && pointerPhase === 'held' && pointerIdOf(event) !== heldPointer?.id) return
-      if (
-        event.type === 'blur' &&
-        caretProjection.current.mode === 'replace' &&
-        document.activeElement?.matches('.agenda-row')
-      ) {
-        takeReplaceClick(vimSession.current)
-        changeVimMode('normal')
-      }
-      const target = event.target instanceof Element ? event.target : undefined
-      const agendaPressedKey = replaceClickAgendaKey(vimSession.current)
-      // A disappearing pinned row can move the pressed editor out from under a stationary
-      // pointer. Its release still belongs to that editor if it retained focus and selection.
-      const press = textPress
-      textPress = undefined
-      const focused = document.activeElement
-      const focusedRow = focused?.closest<HTMLElement>('.agenda-row')
-      if (
-        event.type === 'pointerup' &&
-        press !== undefined &&
-        event instanceof PointerEvent &&
-        event.pointerId === press.down.pointerId &&
-        event.clientX === press.down.clientX &&
-        event.clientY === press.down.clientY &&
-        focused instanceof HTMLElement &&
-        focused.matches('.node-input') &&
-        focusedRow?.dataset.agendaKey === press.key &&
-        focusedRow.dataset.nodeId &&
-        !focused.contains(target ?? null) &&
-        caretProjection.current.mode === 'replace'
-      ) {
-        const selection = getSelectionRange(focused)
-        if (selection.start === selection.end && takeReplaceClick(vimSession.current)) {
-          const baseline = focused instanceof HTMLTextAreaElement ? focused.value : readEditableContent(focused).text
-          sessionFinish.startVimReplace(store, vimSession.current, {
-            nodeId: focusedRow.dataset.nodeId,
-            baseline,
-            position: selection.start,
-          })
-        }
-      }
-      const agendaClick =
-        event.type === 'pointerup' &&
-        agendaPressedKey !== undefined &&
-        target?.closest<HTMLElement>('.agenda-row')?.dataset.agendaKey === agendaPressedKey
       // The input's mouseup follows this event in the same task; a release it never receives
       // (outside any input, a cancelled pointer, a lost window) must not leave the click pending.
       const identity = settleReplaceClick(vimSession.current)
@@ -1267,16 +1180,7 @@ export function useNodeInputBindings({
           settlementTimer = undefined
           const moved = replaceClickMoved(vimSession.current)
           if (!takeReplaceClick(vimSession.current, identity) || caretProjection.current.mode !== 'replace') return
-          if (!agendaClick) {
-            if (moved) changeVimMode('normal')
-            return
-          }
-          const input = document.activeElement
-          const entry = [...inputs.current.entries()].find(([, candidate]) => candidate === input)
-          if (entry === undefined) return // A read-only row retains the mode without an edit session.
-          const [nodeId, editor] = entry
-          const baseline = editor instanceof HTMLTextAreaElement ? editor.value : readEditableContent(editor).text
-          sessionFinish.startVimReplace(store, vimSession.current, { nodeId, baseline, position: getCaret(editor) })
+          if (moved) changeVimMode('normal')
         })
       }
       // A node drag blurs the pressed editor, and a cancelled or interrupted press changes no mode.
@@ -1525,14 +1429,11 @@ export function useNodeInputBindings({
     restoreSearchFocus: () => {
       const state = store.getSnapshot()
       if (state.status !== 'ready') return
-      if (state.agenda !== undefined) {
-        const row = document.querySelector<HTMLElement>(
-          `.agenda-row[data-agenda-key="${CSS.escape(state.agenda.selectedKey)}"]`,
-        )
-        if (row !== null && row.querySelector('.node-input') === null) {
-          row.focus({ preventScroll: true })
-          return
-        }
+      if (state.agendaNotebook?.headingSelected) {
+        document
+          .querySelector<HTMLElement>('.agenda-notebook-heading[data-selected="true"]')
+          ?.focus({ preventScroll: true })
+        return
       }
       // The keyword heading keeps the row it left as the selected node; focusing that row would select it.
       if (state.keywordView?.headingSelected === true) {

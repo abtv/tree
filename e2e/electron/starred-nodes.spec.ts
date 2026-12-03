@@ -1,5 +1,5 @@
 // @editing-modes: vim
-import { test, expect, launchTree, seedDocument, setAgendaToday, setMainWindowBounds } from './fixtures'
+import { agendaDay, test, expect, launchTree, seedDocument, setAgendaToday, setMainWindowBounds } from './fixtures'
 
 // The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
 test.describe('Star presentation', { tag: '@render' }, () => {
@@ -10,6 +10,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
     // @requirement PRODUCT.md §20.14.2
     test(`keeps stars clear through focus, heading, Search and Agenda in ${appearance}`, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
+        version: 8,
         document: {
           roots: [
             {
@@ -21,6 +22,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
             { id: 'leaf', text: '2026-10-08 Planning', starred: true, children: [] },
             { id: 'plain', text: 'Regular node', children: [] },
           ],
+          agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text: 'Calendar note\nSecond line', children: [] }])],
         },
         location: { currentParentId: null, selectedNodeId: 'standup' },
       })
@@ -79,9 +81,11 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       await window.keyboard.press('Escape')
 
       await window.keyboard.press('Meta+p')
-      const agendaNode = window.locator('.agenda-row[data-node-id="child"]')
-      await agendaNode.click()
-      await expect(agendaNode).toHaveAttribute('aria-selected', 'true')
+      const agendaNode = window.locator('.node-row[data-node-id="calendar"]')
+      await agendaNode.locator('.node-input').click()
+      await expect(agendaNode.locator('.node-input')).toBeFocused()
+      for (const key of ['Space', 't', 's']) await window.keyboard.press(key)
+      await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-starred', 'true')
       await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(window).toHaveScreenshot(`star-agenda-${appearance}.png`)
     })

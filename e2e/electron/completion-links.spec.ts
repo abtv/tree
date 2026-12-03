@@ -1,6 +1,7 @@
 // @editing-modes: both
 import type { Page } from '@playwright/test'
 import {
+  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -99,13 +100,14 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
   // @requirement PRODUCT.md §2.5
   // @requirement PRODUCT.md §23.9
   test(
-    'retains completion and link styling across headings, search and Agenda occurrences',
+    'retains completion and link styling across headings, Search and Agenda notes',
     { tag: '@boundary' },
     async ({ userDataDir }) => {
       const url = 'https://example.com'
       const text = `${url} @me #work &review 2026-10-09 2026-10-11`
       const links = [{ start: 0, end: url.length, url }]
       seedDocument(userDataDir, {
+        version: 8,
         document: {
           roots: [
             {
@@ -117,6 +119,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
             },
             { id: 'open', text: `${url} 2026-10-09`, links, children: [] },
           ],
+          agendaDays: [agendaDay('2026-10-09', [{ id: 'calendar', text, links, struckThrough: true, children: [] }])],
         },
         location: { currentParentId: 'parent', selectedNodeId: 'done' },
       })
@@ -192,36 +195,29 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
       }
       await window.keyboard.press('Escape')
       await window.keyboard.press('Meta+p')
-      const occurrences = window.locator('.agenda-role-match[data-node-id="done"]')
-      await expect(occurrences).toHaveCount(2)
-      await expect(window.locator('.agenda-role-context a')).toHaveCount(0)
+      const calendarNote = window.locator('[data-node-id="calendar"] .node-input')
+      await expect(window.getByLabel('Agenda week').locator('.node-input')).toHaveCount(1)
 
       for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
         await setAppearance(window, appearance)
-        for (const row of await occurrences.all()) {
-          await expect(row.locator('.agenda-text, .node-input')).toHaveCSS('text-decoration-line', 'line-through')
-          await expect(row.locator('a')).toHaveCSS(
-            'color',
-            await row.locator('.agenda-text, .node-input').evaluate((el) => getComputedStyle(el).color),
-          )
-          await expect(row.locator('a')).toHaveCSS('text-decoration-line', 'none')
-        }
-        await occurrences.first().locator('a').click()
-        const editor = window.getByRole('textbox', { name: 'Agenda node done', exact: true })
-        await expect(editor).toBeFocused()
-        await expect(editor).toHaveCSS('text-decoration-line', 'line-through')
+        await expect(calendarNote).toHaveCSS('text-decoration-line', 'line-through')
+        await expect(calendarNote.locator('a')).toHaveCSS(
+          'color',
+          await calendarNote.evaluate((el) => getComputedStyle(el).color),
+        )
+        await expect(calendarNote.locator('a')).toHaveCSS('text-decoration-line', 'none')
+        await calendarNote.locator('a').click()
+        await expect(calendarNote).toBeFocused()
       }
-      await occurrences
-        .last()
-        .locator('a')
-        .click({ modifiers: ['Meta'] })
+      await calendarNote.locator('a').click({ modifiers: ['Meta'] })
       await expect
         .poll(() => app.evaluate(() => (globalThis as { completionOpenedUrls?: string[] }).completionOpenedUrls))
         .toEqual(['https://example.com/'])
       await window.keyboard.press('Meta+Enter')
-      for (const row of await occurrences.all()) {
-        await expect(row.locator('.agenda-text, .node-input')).toHaveCSS('text-decoration-line', 'none')
-      }
+      await expect(calendarNote).toHaveCSS('text-decoration-line', 'none')
+      await expect(calendarNote.locator('a')).toHaveCSS('text-decoration-line', 'underline')
+      await window.keyboard.press('Meta+p')
+      await expect(input).toHaveCSS('text-decoration-line', 'line-through')
     },
   )
 })

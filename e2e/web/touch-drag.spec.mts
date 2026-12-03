@@ -109,7 +109,7 @@ test('drags from empty row space while preserving touch editing and controls', a
 
 // @requirement PRODUCT.md §11
 // @requirement PRODUCT.md §23.12
-test('keeps a windowed Agenda occurrence unchanged after a touch hold on an iPad', async ({ newContext, baseURL }) => {
+test('does not drag a windowed Agenda note across calendar days on an iPad', async ({ newContext, baseURL }) => {
   const context = await newContext({
     hasTouch: true,
     viewport: { width: 820, height: 760 },
@@ -117,38 +117,49 @@ test('keeps a windowed Agenda occurrence unchanged after a touch hold on an iPad
   })
   const page = await context.newPage()
 
-  // Sunday is overdue; Monday and the large Friday group share the displayed week.
   await page.clock.install({ time: new Date('2026-10-19T12:00:00') })
   await page.goto(baseURL!)
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
-  const [sourceId, targetId] = await page.evaluate(() => {
-    window.prototypeStore.pasteSubtree('welcome', 'after', {
-      id: 'touch-fixture',
-      text: 'Touch fixture',
-      children: [
-        { id: 'touch-source', text: 'First #2026-10-18', children: [] },
-        { id: 'touch-target', text: 'Second #2026-10-19', children: [] },
-        ...Array.from({ length: 520 }, (_, index) => ({
-          id: `touch-later-${index}`,
-          text: `Later #2026-10-23 item ${index}`,
-          children: [],
-        })),
-      ],
+  await page.evaluate(async () => {
+    const dateRoot = (text: string) => `agenda-day:${Date.parse(text + 'T00:00:00Z') / 86_400_000}`
+    await window.treeApi.save({
+      version: 8,
+      document: {
+        roots: [{ id: 'tree', text: 'Original Tree note', children: [] }],
+        agendaDays: [
+          {
+            id: dateRoot('2026-10-19'),
+            text: '2026-10-19',
+            children: [{ id: 'touch-source', text: 'First', children: [] }],
+          },
+          {
+            id: dateRoot('2026-10-20'),
+            text: '2026-10-20',
+            children: [{ id: 'touch-target', text: 'Second', children: [] }],
+          },
+          {
+            id: dateRoot('2026-10-23'),
+            text: '2026-10-23',
+            children: Array.from({ length: 520 }, (_, index) => ({
+              id: `touch-later-${index}`,
+              text: `Later item ${index}`,
+              children: [],
+            })),
+          },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'tree' },
+      view: { expandedIds: [] },
     })
-    window.prototypeStore.openAgenda()
-    return (window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).document.roots
-      .find((node) => node.text === 'Touch fixture')!
-      .children.slice(0, 2)
-      .map((node) => node.id)
   })
+  await page.reload()
+  await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
+  await page.evaluate(() => window.prototypeStore.openAgenda())
 
-  await expect(page.locator('.agenda-list-windowed')).toBeVisible()
-
-  const source = page.locator(`.agenda-row[data-node-id="${sourceId}"]`)
-
+  await expect(page.locator('.agenda-notebook .node-list-windowed')).toBeVisible()
+  const source = page.locator('.agenda-notebook .node-row[data-node-id="touch-source"]')
+  const destination = page.locator('.agenda-notebook .node-row[data-node-id="touch-target"]')
   await expect(source).toBeVisible()
-
-  const destination = page.locator(`.agenda-row[data-node-id="${targetId}"]`)
   const sourceBox = (await source.boundingBox())!
   const targetBox = (await destination.boundingBox())!
   const session = await context.newCDPSession(page)
@@ -156,28 +167,19 @@ test('keeps a windowed Agenda occurrence unchanged after a touch hold on an iPad
 
   await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
   await page.clock.runFor(300)
-
-  await expect(page.locator('body')).not.toHaveClass(/node-drag-active/)
-  await expect(source).not.toHaveClass(/agenda-row-dragging/)
-
   await session.send('Input.dispatchTouchEvent', {
     type: 'touchMove',
     touchPoints: [{ ...point, y: targetBox.y + targetBox.height / 2 }],
   })
-
-  await expect(page.locator('.agenda-row-drop-on')).toHaveCount(0)
-
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).document.roots.find(
-            (node) => node.text === 'Touch fixture',
-          )!.children[0]!.text,
-      ),
-    )
-    .toBe('First #2026-10-18')
+  const memberships = await page.evaluate(() => {
+    const { document } = window.prototypeStore.getSnapshot() as ReadyEditorSnapshot
+    return document.agendaDays?.slice(0, 2).map((day) => [day.text, day.children.map(({ id }) => id)])
+  })
+  expect(memberships).toEqual([
+    ['2026-10-19', ['touch-source']],
+    ['2026-10-20', ['touch-target']],
+  ])
   await expect(page.locator('body')).not.toHaveClass(/node-drag-active/)
 })

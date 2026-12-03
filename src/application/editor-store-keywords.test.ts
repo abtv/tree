@@ -212,7 +212,7 @@ describe('the keyword view', () => {
       const state = ready(store)
       expect(state.location).toEqual(original.location)
       expect(state.focus).toMatchObject({ nodeId: 'one', cursor: 3 })
-      expect(state.agenda).toBeUndefined()
+      expect(state.agendaNotebook).toBeUndefined()
       expect(state.keywordView).toBeUndefined()
       expect(state.document).toBe(original.document)
       store.navigateToRoot()
@@ -853,7 +853,7 @@ describe('the keyword view', () => {
     store.openAgenda()
     expect(store.openKeyword('alex')).toBe(true)
 
-    expect(ready(store).agenda).toBeUndefined()
+    expect(ready(store).agendaNotebook).toBeUndefined()
     expect(ready(store).keywordView?.label).toBe('Alex')
   })
 })

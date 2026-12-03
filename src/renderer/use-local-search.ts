@@ -8,7 +8,6 @@ export function useLocalSearch({
   store,
   shortcuts,
   blocked,
-  readAgendaCaret,
   readEditorCaret,
   restoreEditor,
   beforeOpen,
@@ -19,7 +18,6 @@ export function useLocalSearch({
   store: EditorStore
   shortcuts: ShortcutProfile
   blocked: boolean
-  readAgendaCaret(): number
   readEditorCaret(): number
   restoreEditor(): void
   beforeOpen(): void
@@ -30,15 +28,9 @@ export function useLocalSearch({
 }) {
   const origin = useCallback(() => {
     const active = document.activeElement
-    const state = store.getSnapshot()
-    const offset =
-      active instanceof HTMLElement && active.matches('.node-input')
-        ? getCaret(active)
-        : state.status === 'ready' && state.agenda !== undefined
-          ? readAgendaCaret()
-          : readEditorCaret()
+    const offset = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : readEditorCaret()
     return store.searchOrigin(offset)
-  }, [store, readAgendaCaret, readEditorCaret])
+  }, [store, readEditorCaret])
 
   const open = useCallback(
     (selectQuery = true) => {

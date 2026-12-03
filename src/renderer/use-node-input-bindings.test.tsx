@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorStore } from '../application/editor-store'
 import { MAX_DOCUMENT_DEPTH_ERROR, type TreeNode } from '../domain/document'
 import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness, type RealStoreOptions } from './test/real-store-harness'
 import { useNodeInputBindings } from './use-node-input-bindings'
 import { OTHER_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import type { VimMode } from './vim-editing'
 import { getCaret, setCaret } from './editor-dom'
-import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
 import * as revealModule from './viewport-reveal'
 
 // jsdom lays out no text, so the character hit test is replaced: each character is one pixel wide,
@@ -37,6 +37,7 @@ const image = (text = 'ab'): TreeNode => ({ ...node('node', text), attachment: {
 
 // @requirement PRODUCT.md §20.2.26
 it('reveals the matching Agenda text line while Search retains focus', async () => {
+  const day = dayNumberOf({ year: 2026, month: 10, day: 9 })
   const createReveal = revealModule.createViewportReveal
   const beginLine = vi.fn()
   vi.spyOn(revealModule, 'createViewportReveal').mockImplementation(() => {
@@ -49,10 +50,13 @@ it('reveals the matching Agenda text line while Search retains focus', async () 
     return reveal
   })
   const f = await fixture({
-    document: { roots: [node('node', '2026-10-09 Head needle')] },
+    document: {
+      roots: [node('origin', 'Tree origin')],
+      agendaDays: [node(agendaDayId(day), '2026-10-09', [node('node', '2026-10-09 Head needle')])],
+    },
     services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }) },
   })
-  f.input()
+  f.input('node')
   act(() => f.store.openAgenda())
   const line = document.createElement('div')
   line.className = 'search-input-line'
@@ -70,7 +74,10 @@ it('reveals the matching Agenda text line while Search retains focus', async () 
 
   expect(f.snapshot().focus).toMatchObject({ nodeId: 'node', cursor: 16, revealLine: true })
   expect(document.activeElement).toBe(prompt)
-  expect(beginLine).toHaveBeenCalledWith(expect.any(Function), 16, expect.any(Function))
+  expect(beginLine).toHaveBeenCalledWith(expect.any(Function), 16, expect.any(Function), {
+    keepContext: true,
+    rowIfFits: '.node-row',
+  })
 })
 
 async function fixture(
@@ -296,43 +303,33 @@ describe('useNodeInputBindings', () => {
   })
 
   it('restores search focus to the selected Agenda header or editor instead of a stale Tree input', async () => {
-    // jsdom omits CSS.escape; these fixture keys contain only selector-safe characters.
-    vi.stubGlobal('CSS', { escape: (value: string) => value })
     const day = dayNumberOf({ year: 2026, month: 10, day: 14 })
     const f = await fixture({
-      document: { roots: [node('parent', 'apple context', [node('child', 'apple 2026-10-14')])] },
+      document: {
+        roots: [node('parent', 'apple context')],
+        agendaDays: [node(agendaDayId(day), '2026-10-14', [node('child', 'apple note')])],
+      },
       services: { today: () => day },
     })
     const stale = f.input('parent')
     const editor = f.input('child')
 
     act(() => f.store.openAgenda())
-    const mounted = new Map<string, HTMLElement>()
-    for (const row of f.store.getAgendaRows()) {
-      const element = document.createElement('div')
-      element.className = 'agenda-row'
-      element.dataset.agendaKey = row.key
-      element.tabIndex = 0
-      document.body.append(element)
-      mounted.set(row.key, element)
-    }
-    const childKey = `node:${day}:child`
-
+    const heading = document.createElement('button')
+    heading.className = 'agenda-notebook-heading'
+    heading.dataset.selected = 'true'
     editor.classList.add('node-input')
-    mounted.get(childKey)!.append(editor)
     const prompt = document.createElement('input')
-    document.body.append(prompt)
-    for (const key of [`day:${day}`, childKey]) {
-      act(() => f.store.applyAgenda({ kind: 'select', key, cursor: 2 }))
-      prompt.focus()
+    document.body.append(heading, prompt)
+    prompt.focus()
 
-      act(() => f.result.current.restoreSearchFocus())
+    act(() => f.result.current.restoreSearchFocus())
 
-      expect(document.activeElement).toBe(key === childKey ? editor : mounted.get(key))
-      expect(document.activeElement).not.toBe(stale)
-    }
+    expect(document.activeElement).toBe(heading)
+    expect(document.activeElement).not.toBe(stale)
 
-    mounted.get(childKey)!.removeAttribute('data-agenda-key')
+    act(() => f.store.selectNode('child', 2))
+    heading.dataset.selected = 'false'
     prompt.focus()
 
     act(() => f.result.current.restoreSearchFocus())
@@ -523,7 +520,7 @@ describe('useNodeInputBindings', () => {
       f.press('p', { ctrlKey: true })
 
       expect(f.result.current.completionPopup?.popup.selected).toBe(count - 1)
-      expect(f.snapshot().agenda).toBeUndefined()
+      expect(f.snapshot().agendaNotebook).toBeUndefined()
       expect(f.node().text).toBe('next wee')
     },
   )
@@ -578,146 +575,12 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('')
   })
 
-  it.each(['an outside control', 'window'])(
-    'ends Replace when a read-only Agenda row loses focus to %s',
-    async (path) => {
-      const f = await fixture({ mode: 'replace' })
-      const row = document.createElement('div')
-      row.className = 'agenda-row'
-      row.tabIndex = 0
-      const control = document.createElement('button')
-      document.body.append(row, control)
-      row.focus()
-
-      act(() => {
-        if (path === 'window') globalThis.dispatchEvent(new Event('blur'))
-        else control.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-      })
-
-      expect(f.result.current.vimMode).toBe('normal')
-    },
-  )
-
-  it('keeps Replace on a read-only Agenda row through a blank press', async () => {
-    const f = await fixture({ mode: 'replace' })
-    const row = document.createElement('div')
-    row.className = 'agenda-row'
-    row.tabIndex = 0
-    const blank = document.createElement('div')
-    document.body.append(row, blank)
-    row.focus()
-
-    act(() => {
-      blank.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-    })
-
-    expect(f.result.current.vimMode).toBe('replace')
-  })
-
-  it.each([false, true])(
-    'continues Replace from an Agenda row surface after focus settles (pending: %s)',
-    async (pending) => {
-      const f = await fixture({
-        document: { roots: [node('node', '2026-10-09 First'), node('peer', '2026-10-09 Other')] },
-        services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }) },
-      })
-
-      act(() => f.store.openAgenda())
-      const key = f.store.getAgendaRows().find((row) => row.kind === 'node' && row.nodeId === 'node')!.key
-
-      act(() => f.store.applyAgenda({ kind: 'select', key }))
-      const source = f.input('node')
-      source.focus()
-
-      setCaret(source, 11)
-      f.press('R')
-      if (pending) f.press('X')
-      const day = document.createElement('div')
-      day.className = 'agenda-row'
-      day.dataset.agendaKey = 'day'
-      day.tabIndex = 0
-      document.body.append(day)
-
-      act(() => day.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })))
-      act(() => {
-        day.focus()
-        f.bindings('node').onBlur()
-        day.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
-        vi.advanceTimersByTime(1)
-      })
-
-      expect(f.result.current.vimMode).toBe('replace')
-      expect(f.node('node').text).toBe(`2026-10-09 ${pending ? 'X' : 'F'}irst`)
-
-      const destination = f.input('peer')
-      const row = destination.parentElement!
-
-      row.classList.add('agenda-row')
-      row.dataset.agendaKey = 'peer'
-
-      destination.classList.add('node-input')
-      act(() => row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })))
-      act(() => {
-        destination.focus()
-        setCaret(destination, 11)
-        destination.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
-        // The new editor can receive mouseup from a press on its former read-only row surface.
-        f.bindings('peer').onMouseUp({ currentTarget: destination, button: 0 } as never)
-        vi.advanceTimersByTime(1)
-      })
-      f.press('Y', {}, 'peer')
-
-      expect(destination.value).toBe('2026-10-09 Yther')
-
-      f.press('Escape', {}, 'peer')
-
-      expect(f.node('peer').text).toBe('2026-10-09 Yther')
-    },
-  )
-
-  it.each(['stationary', 'drag', 'selection', 'one character', 'focus moved'] as const)(
-    'settles a retargeted text release with its pressed editor (%s)',
-    async (release) => {
-      const f = await fixture({ document: { roots: [node('node', 'first'), node('peer', 'second')] } })
-      const source = f.input('node')
-      const destination = f.input('peer')
-      destination.classList.add('node-input')
-      destination.parentElement!.classList.add('agenda-row')
-      destination.parentElement!.dataset.agendaKey = 'occurrence:peer'
-      source.focus()
-      f.press('R')
-
-      act(() => {
-        destination.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 12 }))
-        f.bindings('peer').onMouseDown({ currentTarget: destination, button: 0, detail: 1 } as never)
-        destination.focus()
-        f.bindings('node').onBlur()
-        if (release === 'selection') destination.setSelectionRange(0, 3)
-        else if (release === 'one character') destination.setSelectionRange(0, 1)
-        else setCaret(destination, 1)
-        if (release === 'focus moved') source.focus()
-        document.body.dispatchEvent(
-          new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: release === 'drag' ? 50 : 12 }),
-        )
-        vi.advanceTimersByTime(1)
-      })
-
-      expect(f.result.current.vimMode).toBe(release === 'stationary' ? 'replace' : 'normal')
-      if (release === 'stationary') {
-        f.press('Q', {}, 'peer')
-        expect(destination.value).toBe('sQcond')
-      }
-    },
-  )
-
   // @requirement PRODUCT.md §20.2.6
   it('keeps a Replace text click pending through another pointer and settles it with its own release', async () => {
     const f = await fixture({ document: { roots: [node('node', 'first'), node('peer', 'second')] } })
     const source = f.input('node')
     const destination = f.input('peer')
     destination.classList.add('node-input')
-    destination.parentElement!.classList.add('agenda-row')
-    destination.parentElement!.dataset.agendaKey = 'occurrence:peer'
     source.focus()
     f.press('R')
 
@@ -735,7 +598,8 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('replace')
 
     act(() => {
-      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 12 }))
+      destination.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 12 }))
+      f.bindings('peer').onMouseUp({ currentTarget: destination, button: 0 } as never)
       vi.advanceTimersByTime(1)
     })
     f.press('Q', {}, 'peer')
@@ -743,67 +607,6 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('replace')
     expect(destination.value).toBe('sQcond')
   })
-
-  it('keeps a newer Agenda press cancellable after the previous release timer runs', async () => {
-    const f = await fixture({ mode: 'replace' })
-    const source = f.input()
-    const rows = ['first', 'second'].map((key) => {
-      const row = document.createElement('div')
-      row.className = 'agenda-row'
-      row.dataset.agendaKey = key
-      row.tabIndex = 0
-      document.body.append(row)
-      return row
-    })
-
-    act(() => {
-      source.focus()
-      rows[0]!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-      rows[0]!.focus()
-      f.bindings('node').onBlur()
-      rows[0]!.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
-      source.focus()
-      rows[1]!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
-      rows[1]!.focus()
-      f.bindings('node').onBlur()
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(f.result.current.vimMode).toBe('replace')
-
-    act(() => {
-      globalThis.dispatchEvent(new MouseEvent('pointercancel'))
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(f.result.current.vimMode).toBe('normal')
-  })
-
-  it.each(['pointercancel', 'blur', 'outside', 'drag'])(
-    'ends Replace when an Agenda row press becomes %s',
-    async (release) => {
-      const f = await fixture({ mode: 'replace' })
-      const source = f.input()
-      source.focus()
-      const row = document.createElement('div')
-      row.className = 'agenda-row'
-      row.dataset.agendaKey = 'day'
-      document.body.append(row)
-
-      act(() => row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })))
-      if (release === 'drag') act(() => f.result.current.dragFreeze.begin('node', 7))
-
-      act(() => f.bindings().onBlur())
-      act(() => {
-        if (release === 'outside') document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
-        else if (release === 'drag') row.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
-        else globalThis.dispatchEvent(new Event(release))
-        vi.advanceTimersByTime(1)
-      })
-
-      expect(f.result.current.vimMode).toBe('normal')
-    },
-  )
 
   it.each([false, true])(
     'replaces a double-clicked word once and continues overwrite (pending: %s)',
@@ -849,34 +652,26 @@ describe('useNodeInputBindings', () => {
   )
 
   // @requirement PRODUCT.md §23.4
-  it('shares the editor image return position with Agenda row navigation', async () => {
+  it('returns from an Agenda note image to the same text caret', async () => {
     const text = '2026-10-11 Image'
+    const day = dayNumberOf({ year: 2026, month: 10, day: 11 })
     const f = await fixture({
-      document: { roots: [image(text)] },
+      document: {
+        roots: [node('origin', 'Tree origin')],
+        agendaDays: [node(agendaDayId(day), '2026-10-11', [image(text)])],
+      },
       services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }) },
     })
-    const input = f.input()
-
+    const input = f.input('node')
     input.classList.add('node-input')
-    input.focus()
 
     act(() => {
       f.store.openAgenda()
-      const row = f.store.getAgendaRows().find((row) => row.kind === 'node')!
-      f.store.applyAgenda({ kind: 'select', key: row.key, cursor: 3 })
+      f.store.selectNode('node', 3)
+      input.focus()
     })
-    const press = (key: string): void => {
-      act(() =>
-        createAgendaKeyDownHandler({ store: f.store, vim: f.result.current.vimTextCommandState })({
-          key,
-          currentTarget: input,
-          preventDefault: vi.fn(),
-        } as never),
-      )
-      f.sync()
-    }
-
-    press('j')
+    f.sync()
+    f.press('j')
 
     expect(f.result.current.imageCaretNodeId).toBe('node')
     expect(f.result.current.vimTextCommandState.getCaretState!('node', text.length, true).imageTextReturnCursor).toBe(3)
@@ -885,7 +680,7 @@ describe('useNodeInputBindings', () => {
       imageActive: false,
     })
 
-    press('k')
+    f.press('k')
 
     expect(f.result.current.imageCaretNodeId).toBeUndefined()
     expect(getCaret(input)).toBe(3)

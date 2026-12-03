@@ -711,7 +711,7 @@ describe('browser editing service contracts', () => {
   })
 
   it.each(['2026-01-02', '2026-10-31'])(
-    'creates the welcome document with the local Agenda date %s only when no head exists',
+    'creates the welcome document with an empty Agenda on %s only when no head exists',
     async (date) => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date(`${date}T12:00:00`))
@@ -730,7 +730,8 @@ describe('browser editing service contracts', () => {
       ])
       expect(initial.document.roots[0].text).toBe('Welcome to Tree — edit this line')
       expect(initial.document.roots[1].text).toBe('A project')
-      expect(initial.document.roots[2].text).toBe(`Try Agenda #${date}`)
+      expect(initial.document.roots[2].text).toBe('Open Agenda to make a daily note')
+      expect(initial.document.agendaDays).toBeUndefined()
       expect(initial.location).toEqual({ currentParentId: null, selectedNodeId: 'welcome' })
       expect(initial.view).toEqual({ expandedIds: ['project'] })
       f.transactions[0]!.oncomplete!()

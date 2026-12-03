@@ -95,7 +95,10 @@ export function* searchNodes(document: Document, query: string): Generator<undef
   const starredResults: NodeResult[] = []
   const results: NodeResult[] = []
   const ancestors: TreeNode[] = []
-  const stack: SearchFrame[] = [{ nodes: document.roots, index: 0, inherited: [] }]
+  const days = document.agendaDays ?? []
+  const dayIds = new Set(days.map((day) => day.id))
+  const roots = days.length === 0 ? document.roots : [...document.roots, ...days]
+  const stack: SearchFrame[] = [{ nodes: roots, index: 0, inherited: [] }]
   let parent: { frame: SearchFrame; presentation: ParentPresentation } | undefined
   function* removeImageMatches(indices: readonly number[]): Generator<undefined> {
     for (const index of indices) {
@@ -142,7 +145,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       own.push(index)
       if (counts[index]!++ === 0) covered++
     }
-    if (own.length > 0 && covered === terms.length) {
+    if (own.length > 0 && covered === terms.length && !dayIds.has(node.id)) {
       let image = ownImage
       if (image === undefined) {
         for (const [index, evidence] of imageMatches) {

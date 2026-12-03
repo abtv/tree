@@ -1,5 +1,7 @@
 // @editing-modes: both
 import { test, expect, primaryKey } from './fixtures.mts'
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 
 function describeForEachEditingMode(title: string, body: (vimEnabled: boolean) => void) {
   for (const vimEnabled of [false, true]) {
@@ -41,55 +43,63 @@ describeForEachEditingMode('Browser search', (vimEnabled) => {
   })
 })
 
-test('searches Agenda entries and mirrors while excluding passive paths through editing mode transitions', async ({
+test('searches the week across independent days through native editing mode transitions', async ({
   newContext,
   baseURL,
 }) => {
   const context = await newContext()
   const page = await context.newPage()
 
-  // Keep one occurrence overdue and the other in the displayed week.
+  // The two dates are in the displayed week. Tree has the same term but is outside local Find.
   await page.clock.setFixedTime(new Date('2026-10-20T12:00:00'))
   await page.goto(baseURL!)
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
-  await page.evaluate(async () => {
-    await window.treeApi.save({
-      version: 1,
-      document: {
-        roots: [
-          {
-            id: 'context',
-            text: 'apple context',
-            children: [{ id: 'child', text: 'apple 2026-10-14 2026-10-20', children: [] }],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'context' },
-    })
-    await window.treeApi.setVimEnabled(true)
-  })
+  const first = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 20 }))
+  const second = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 23 }))
+  await page.evaluate(
+    async ({ first, second }) => {
+      await window.treeApi.save({
+        version: 8,
+        document: {
+          roots: [{ id: 'tree-context', text: 'apple in Tree', children: [] }],
+          agendaDays: [
+            { id: first, text: '2026-10-20', children: [{ id: 'first-note', text: 'apple 2026-10-20', children: [] }] },
+            {
+              id: second,
+              text: '2026-10-23',
+              children: [{ id: 'second-note', text: 'apple 2026-10-23', children: [] }],
+            },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'tree-context' },
+        view: { expandedIds: [] },
+      })
+      await window.treeApi.setVimEnabled(true)
+    },
+    { first, second },
+  )
   await page.reload()
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
   await page.keyboard.press(`${primaryKey}+p`)
-  await page.locator('.agenda-row-day').first().click()
+  await page.locator('.agenda-notebook-heading').first().click()
   await page.keyboard.press('/')
   const prompt = page.getByRole('textbox', { name: 'Search', exact: true })
 
   await prompt.fill('apple')
 
   await expect(page.locator('.search-count')).toHaveText('2')
-  await expect(page.locator('.agenda-path')).toHaveCount(2)
-  await expect(page.locator('.agenda-path .search-match')).toHaveCount(0)
+  await expect(page.locator('.agenda-notebook-heading .search-match')).toHaveCount(0)
 
   await page.keyboard.press('Enter')
-  const editor = page.getByRole('textbox', { name: 'Agenda node child', exact: true })
+  const firstEditor = page.locator('[data-node-id="first-note"] .node-input')
+  const editor = page.locator('[data-node-id="second-note"] .node-input')
 
   await expect(page.locator('.search-count')).toHaveText('1 / 2')
   await expect(prompt).toHaveCount(0)
-  await expect(editor).toBeFocused()
-  await expect(editor).toHaveAttribute('contenteditable', 'false')
+  await expect(firstEditor).toBeFocused()
+  await expect(firstEditor).toHaveAttribute('contenteditable', 'false')
 
   await page.keyboard.press('n')
 
@@ -102,8 +112,8 @@ test('searches Agenda entries and mirrors while excluding passive paths through 
 
   await page.keyboard.type('X')
 
-  await expect(editor).toHaveText('Xapple 2026-10-14 2026-10-20')
-  await expect(page.locator('.agenda-mirror .agenda-text')).toHaveText('Xapple 2026-10-14 2026-10-20')
+  await expect(editor).toHaveText('Xapple 2026-10-23')
+  await expect(firstEditor).toHaveText('apple 2026-10-20')
 
   await page.keyboard.press('Escape')
   await page.keyboard.press('/')

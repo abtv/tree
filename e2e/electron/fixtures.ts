@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SAVE_IDLE_MILLISECONDS } from '../../src/application/save-policy'
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 import { WINDOW_BOUNDS_SAVE_DELAY_MILLISECONDS } from '../../src/infrastructure/main/window-state'
 import {
   acquireSystemClipboardLock,
@@ -18,14 +20,21 @@ export interface PersistedNode {
   attachment?: { id: string; mimeType: string; searchText?: string }
   links?: { start: number; end: number; url: string }[]
   struckThrough?: true
+  marked?: true
+  starred?: true
   children: PersistedNode[]
 }
 
 export interface PersistedState {
   version: number
-  document: { roots: PersistedNode[] }
+  document: { roots: PersistedNode[]; agendaDays?: PersistedNode[] }
   location: { currentParentId: string | null; selectedNodeId: string }
-  view?: { expandedIds: string[]; starredExpandedIds?: Record<string, string[]>; selectedRowTop?: number }
+  view?: {
+    expandedIds: string[]
+    starredExpandedIds?: Record<string, string[]>
+    selectedRowTop?: number
+    agendaFolds?: { days: number[]; overdueWeeks: number[] }
+  }
 }
 
 export interface PersistedWindowBounds {
@@ -1086,10 +1095,19 @@ export function tryReadWindowBounds(userDataDir: string): PersistedWindowBounds 
   }
 }
 
-export function seedDocument(userDataDir: string, seed: { document: unknown; location: unknown }): void {
+export function agendaDay(text: string, children: PersistedNode[]): PersistedNode {
+  const [year, month, day] = text.split('-').map(Number)
+  return { id: agendaDayId(dayNumberOf({ year: year!, month: month!, day: day! })), text, children }
+}
+
+export function seedDocument(
+  userDataDir: string,
+  seed: { document: unknown; location: unknown; version?: number; view?: unknown },
+): void {
   const directory = join(userDataDir, 'data')
   mkdirSync(directory, { recursive: true })
-  writeFileSync(documentPath(userDataDir), JSON.stringify({ version: 1, ...seed }))
+  const defaultView = seed.version === 8 ? { view: { expandedIds: [] } } : {}
+  writeFileSync(documentPath(userDataDir), JSON.stringify({ version: 1, ...defaultView, ...seed }))
 }
 
 export function readPersisted(userDataDir: string): PersistedState {

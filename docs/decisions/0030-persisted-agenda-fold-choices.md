@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-11-21
 
+[ADR 0035](0035-persist-agenda-day-subtrees.md) replaces the derived projection and keeps the remembered weekly day choices. The historical Overdue field is no longer used by Agenda.
+
 ## Context
 
 [ADR 0020](0020-agenda-derived-projection-and-runtime-view-state.md) kept all Agenda state out of the persisted schema: selection, folds and reveals scheduled no saves, and persisting Agenda presentation was rejected. Since commit `3df7a55` (2026-11-16), `docs/PRODUCT.md` §23.5 requires explicit timeline fold choices to be remembered across reopening and application restart, independently of Tree expansion, document content and Undo history, under the pending-save policy of §16.1. The implementation followed without a record that amends ADR 0020; this ADR is that record.

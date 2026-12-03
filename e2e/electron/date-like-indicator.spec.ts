@@ -1,4 +1,6 @@
 // @editing-modes: independent
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 import {
   expect,
   launchTree,
@@ -35,30 +37,42 @@ test.describe('Date-like text indicator (standard editing)', { tag: '@render' },
   for (const view of ['Tree', 'Agenda'] as const) {
     // @requirement PRODUCT.md §20.10
     test(`flags impossible dates only away from the caret in ${view}`, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'n', text: '2026-10-08 Report', children: [] },
-            { id: 'other', text: '2026-10-09 Other', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
+      const notes = [
+        { id: 'n', text: '2026-10-08 Report', children: [] },
+        { id: 'other', text: '2026-10-09 Other', children: [] },
+      ]
+      if (view === 'Agenda') {
+        const dayId = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
+        seedDocument(userDataDir, {
+          version: 8,
+          view: { expandedIds: [] },
+          document: {
+            roots: [{ id: 'origin', text: 'Tree origin', children: [] }],
+            agendaDays: [{ id: dayId, text: '2026-10-08', children: notes }],
+          },
+          location: { currentParentId: null, selectedNodeId: 'origin' },
+        })
+      } else {
+        seedDocument(userDataDir, {
+          document: { roots: notes },
+          location: { currentParentId: null, selectedNodeId: 'n' },
+        })
+      }
       const { window, app } = await launchTree(userDataDir)
 
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
         await window.keyboard.press('Meta+p')
-        await window.locator('.agenda-row[data-node-id="n"]').click()
+        await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =
         view === 'Agenda'
-          ? window.getByRole('textbox', { name: 'Agenda node n', exact: true })
+          ? window.locator('[data-node-id="n"] .node-input')
           : window.getByRole('textbox', { name: 'Node 1', exact: true })
       const other =
         view === 'Agenda'
-          ? window.locator('.agenda-row[data-node-id="other"]')
+          ? window.locator('[data-node-id="other"] .node-input')
           : window.getByRole('textbox', { name: 'Node 2', exact: true })
       const text = async (): Promise<string> =>
         input.evaluate((element) =>
@@ -106,7 +120,7 @@ test.describe('Date-like text indicator (standard editing)', { tag: '@render' },
       await expect.poll(async () => (await underlines(input))[0]?.line).toBe('underline')
 
       // The impossible date is ordinary text: the node stays under its one real date.
-      if (view === 'Agenda') await expect(window.locator('.agenda-row[data-node-id="n"]')).toHaveCount(1)
+      if (view === 'Agenda') await expect(window.locator('.node-row[data-node-id="n"]')).toHaveCount(1)
 
       for (const appearance of ['light', 'dark'] as const) {
         await window.emulateMedia({ colorScheme: appearance })

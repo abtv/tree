@@ -384,7 +384,10 @@ export function toggleKeyword(document: Document, phrase: string): Document {
   const keywords = documentKeywords(document)
   const remaining = keywords.filter((keyword) => foldKeywordText(keyword) !== key)
   const next = remaining.length === keywords.length ? [...keywords, normalized] : remaining
-  return next.length === 0 ? { roots: document.roots } : { roots: document.roots, keywords: next }
+  if (next.length > 0) return { ...document, keywords: next }
+  const rest = { ...document }
+  delete rest.keywords
+  return rest
 }
 
 function escapeRegExp(text: string): string {

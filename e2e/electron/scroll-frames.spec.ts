@@ -2,7 +2,7 @@
 import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, launchTree, seedDocument, setAgendaToday, setMainWindowContentSize, test } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, setAgendaToday, setMainWindowContentSize, test } from './fixtures'
 
 // Pixel checks deliberately use dense synthetic text in light appearance. Every 48px band in
 // the central viewport must contain ink; the toolbar, fades, scrollbar and end padding are excluded.
@@ -300,12 +300,23 @@ test(
   },
   async ({ userDataDir }, info) => {
     seedDocument(userDataDir, {
+      version: 8,
       document: {
         roots: Array.from({ length: 1000 }, (_, index) => ({
           id: `switch-${index}`,
           text: `2026-10-08 Switch row ${index} ${'Readable wrapped content. '.repeat(1 + (index % 8))}`,
           children: [],
         })),
+        agendaDays: [
+          agendaDay(
+            '2026-10-08',
+            Array.from({ length: 1000 }, (_, index) => ({
+              id: `calendar-${index}`,
+              text: `Calendar note ${index} ${'Readable wrapped content. '.repeat(1 + (index % 8))}`,
+              children: [],
+            })),
+          ),
+        ],
       },
       location: { currentParentId: null, selectedNodeId: 'switch-769' },
     })
@@ -313,7 +324,7 @@ test(
     await setAgendaToday(window)
     await setMainWindowContentSize(app, { width: 720, height: 560 })
     const origin = window.locator('.node-row[data-node-id="switch-769"] .node-input')
-    const todayRow = window.locator('.agenda-row[data-agenda-key^="day:"][aria-selected="true"]')
+    const todayRow = window.locator('.agenda-notebook-heading[aria-current="date"][data-selected="true"]')
     await expect(origin).toBeFocused()
     await expect(origin).toBeInViewport()
 
@@ -344,16 +355,19 @@ for (const view of ['Tree', 'Agenda'] as const) {
       tag: '@render',
     },
     async ({ userDataDir }, info) => {
+      const rows = Array.from({ length: 1000 }, (_, index) => ({
+        id: `n${index}`,
+        text: `2026-10-08 Synthetic row ${index} ${'Readable wrapped content. '.repeat(3 + (index % 4))}`,
+        ...(index === 999 ? { attachment: { id: 'late', mimeType: 'image/png' } } : {}),
+        children: [],
+      }))
       seedDocument(userDataDir, {
+        version: 8,
         document: {
-          roots: Array.from({ length: 1000 }, (_, index) => ({
-            id: `n${index}`,
-            text: `2026-10-08 Synthetic row ${index} ${'Readable wrapped content. '.repeat(3 + (index % 4))}`,
-            ...(index === 999 ? { attachment: { id: 'late', mimeType: 'image/png' } } : {}),
-            children: [],
-          })),
+          roots: view === 'Tree' ? rows : [{ id: 'origin', text: 'Tree origin', children: [] }],
+          agendaDays: view === 'Agenda' ? [agendaDay('2026-10-08', rows)] : [],
         },
-        location: { currentParentId: null, selectedNodeId: 'n0' },
+        location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'n0' : 'origin' },
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', appearance: 'light' })
       await window.emulateMedia({ colorScheme: 'light' })
@@ -414,11 +428,8 @@ for (const view of ['Tree', 'Agenda'] as const) {
       await expect(editor).toContainText('Synthetic row 0')
 
       await window.keyboard.press('G')
-      if (view === 'Agenda') await window.getByRole('textbox', { name: 'Agenda node n999', exact: true }).focus()
       await expect(editor).toContainText('Synthetic row 999')
-      const row = window.locator(
-        view === 'Tree' ? '.node-row[data-node-id="n999"]' : '.agenda-row[data-node-id="n999"]',
-      )
+      const row = window.locator('.node-row[data-node-id="n999"]')
       const beforeImage = await row.evaluate((element) => element.getBoundingClientRect().height)
       await capture(app, window, info, 'image', async () => {
         await app.evaluate(() => (globalThis as unknown as { releaseScrollImage: () => void }).releaseScrollImage())

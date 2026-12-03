@@ -88,7 +88,8 @@ export function useCommandPanel(options: {
   const marked = starTarget?.marked === true
   const canStar = starTarget !== undefined
   const imageToTextAvailable = store.imageToTextAvailable === true
-  const view: 'agenda' | 'tree' = snapshot.status === 'ready' && snapshot.agenda !== undefined ? 'agenda' : 'tree'
+  const view: 'agenda' | 'tree' =
+    snapshot.status === 'ready' && snapshot.agendaNotebook !== undefined ? 'agenda' : 'tree'
   const commands = useMemo(
     () =>
       [

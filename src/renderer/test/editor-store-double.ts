@@ -5,7 +5,6 @@ import { displayedNodes } from '../../domain/document'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../../application/expansion-state'
 import { buildVisibleRows } from '../../application/visible-rows'
 import { EditorSearch } from '../../application/editor-search'
-import { AgendaRowsCache } from '../../application/agenda-rows'
 import { EmojiHistory } from '../../application/emoji-history'
 import { KeywordMatcher } from '../../domain/keywords'
 
@@ -30,7 +29,7 @@ export type EditorStoreSnapshotInput =
       focus?: FocusIntent
       structuralVersion?: number
       expansion?: import('../../application/expansion-state').ExpansionState
-      agenda?: import('../../application/agenda-state').AgendaState
+      agendaNotebook?: import('../../application/agenda-notebook').AgendaNotebook
       saveError?: string
       operationError?: string
       persistenceLocked?: boolean
@@ -94,14 +93,16 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
       return () => undefined
     }),
     openSearchResult: vi.fn(),
-    search: new EditorSearch(() => false, new AgendaRowsCache()),
+    search: new EditorSearch(() => false),
     hideSearch: vi.fn(),
     hideSearchAtPointer: vi.fn(),
     disposeSearch: vi.fn(),
     openAgenda: vi.fn(),
     closeAgenda: vi.fn(),
-    applyAgenda: vi.fn(),
-    getAgendaRows: vi.fn(() => []),
+    selectNotebookDay: vi.fn(),
+    getNotebookSections: vi.fn(() => []),
+    createNotebookChild: vi.fn(() => false),
+    toggleNotebookDay: vi.fn(),
     getSnapshot,
     isPersistenceLocked: vi.fn(() => {
       const state = getSnapshot()
@@ -146,6 +147,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     markNextTextEditStandalone: vi.fn(),
     setTextSessionHeld: vi.fn(),
     moveSelection: vi.fn(),
+    skipNotebookHeadings: vi.fn(() => 0),
     moveSelectionBoundary: vi.fn(),
     moveHorizontal: vi.fn(() => false),
     enter: vi.fn(),

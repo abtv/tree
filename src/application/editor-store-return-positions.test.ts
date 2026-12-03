@@ -3,6 +3,7 @@ import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import type { Location, PersistedView, TreeNode } from '../domain/document'
 import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 
 const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
 
@@ -10,11 +11,12 @@ function node(id: string, children: TreeNode[] = [], text = id): TreeNode {
   return { id, text, children }
 }
 
-// a > b > c > d; a > x > y; other > z. Only `other` carries a date, so Agenda lists it.
+// a > b > c > d; a > x > y; other > z. The Tree date does not create an Agenda note.
 const roots: TreeNode[] = [
   node('a', [node('b', [node('c', [node('d')])]), node('x', [node('y')])]),
   node('other', [node('z')], '2026-10-08 Other'),
 ]
+const agendaDays = [node(agendaDayId(today), [node('agenda-parent', [node('agenda-child')])], '2026-10-08')]
 
 async function open(
   location: Location = { currentParentId: null, selectedNodeId: 'a' },
@@ -22,7 +24,7 @@ async function open(
 ): Promise<{ store: EditorStore; measure: (top: number) => void }> {
   const services: EditorServices = {
     today: () => today,
-    load: async () => ({ version: 5, document: { roots }, location, view }),
+    load: async () => ({ version: 8, document: { roots, agendaDays }, location, view }),
     save: async () => undefined,
     readClipboard: async () => ({ kind: 'text', text: '' }),
     writeAttachment: async () => undefined,
@@ -246,14 +248,14 @@ describe('return positions when leaving a node', () => {
 
   it('records no position when entering from Agenda', async () => {
     const { store, measure } = await open()
-    measure(200)
     store.openAgenda()
-    store.applyAgenda({ kind: 'select', key: `node:${today}:other` })
+    store.selectNode('agenda-parent', 1)
+    measure(200)
 
     store.enter()
     store.leave()
 
-    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(snapshot(store).location).toEqual({ currentParentId: agendaDayId(today), selectedNodeId: 'agenda-parent' })
     expect(returnRowTop(store)).toBeUndefined()
   })
 
@@ -272,16 +274,18 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBeUndefined()
   })
 
-  it('replaces an older position of the same node when Agenda enters it again', async () => {
+  it('keeps the Tree origin return position while entering a separate note in Agenda', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'other', 200)
     store.openAgenda()
-    store.applyAgenda({ kind: 'select', key: `node:${today}:other` })
+    store.selectNode('agenda-parent', 0)
+    measure(120)
 
     store.enter()
+    store.closeAgenda()
     store.leave()
 
     expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
-    expect(returnRowTop(store)).toBeUndefined()
+    expect(returnRowTop(store)).toBe(200)
   })
 })

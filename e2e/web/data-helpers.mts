@@ -10,6 +10,21 @@ import { concat, listCentralEntries, readArchive } from '../../src/infrastructur
 
 export const ready = (page: Page) => page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
+/** Creates a distinct note without changing the Tree location used by the interaction under test. */
+export function addAgendaFixtureNote(page: Page, text: string): Promise<string> {
+  return page.evaluate((value) => {
+    const store = window.prototypeStore
+    store.openAgenda()
+    if (!store.createNotebookChild()) throw new Error('Could not create the Agenda fixture note')
+    const state = store.getSnapshot()
+    if (state.status !== 'ready') throw new Error('The Agenda fixture did not open')
+    const id = state.location.selectedNodeId
+    store.editText(id, value)
+    store.closeAgenda()
+    return id
+  }, text)
+}
+
 export const saved = (page: Page) =>
   page.waitForFunction(
     () => document.getElementById('prototype-save-status')!.textContent === 'Saved locally in this browser',

@@ -1,5 +1,5 @@
 // @editing-modes: vim
-import { expect, launchTree, node, seedDocument, setAgendaToday, setCursor, test } from './fixtures'
+import { agendaDay, expect, launchTree, node, seedDocument, setAgendaToday, setCursor, test } from './fixtures'
 
 // macOS text fields bind Ctrl+A and Ctrl+X natively, so the counters must keep that default out in the plain and
 // the rich editor. Both variants share one launch; src/domain/vim-number.test.ts and editor-input-handlers.test.ts
@@ -15,10 +15,16 @@ test(
     const url = 'https://example.com'
     const text = `2026-10-09 ${url} Count 9`
     seedDocument(userDataDir, {
+      version: 8,
       document: {
         roots: [
-          { id: 'counter', text, children: [], links: [{ start: 11, end: 11 + url.length, url }] },
+          { id: 'tree', text: 'Tree origin', children: [] },
           { id: 'plain', text: 'Count 009', children: [] },
+        ],
+        agendaDays: [
+          agendaDay('2026-10-09', [
+            { id: 'counter', text, children: [], links: [{ start: 11, end: 11 + url.length, url }] },
+          ]),
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'plain' },
@@ -53,7 +59,7 @@ test(
     await expect(plain).toHaveValue('Count 020')
 
     await window.keyboard.press('Meta+p')
-    const rich = window.locator('.agenda-row[data-agenda-key$=":counter"] .node-input').first()
+    const rich = window.locator('[data-node-id="counter"] .node-input')
     await rich.click()
     await setCursor(rich, text.length - 1)
 
@@ -66,7 +72,8 @@ test(
     await window.keyboard.press('Control+x')
     await expect(rich).toHaveText(text)
     await window.keyboard.press('k')
-    const day = window.locator('.agenda-row[aria-selected="true"]')
+    const day = window.getByRole('textbox', { name: 'Fri Oct 9', exact: true })
+    await expect(day).toBeFocused()
     const before = await day.textContent()
     await window.keyboard.press('Control+a')
     await expect(day).toHaveText(before!)

@@ -46,7 +46,7 @@ test('edits, restructures and reloads the browser document', async ({ newContext
   await capture(page, 'tree-light.png')
   await page.locator('#tree-menu-button').click()
   await page.locator('#prototype-agenda').click()
-  await page.waitForFunction(() => !!(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agenda)
+  await expect(page.getByLabel('Agenda week')).toBeVisible()
 
   await capture(page, 'agenda-light.png')
   await page.locator('#tree-menu-button').click()

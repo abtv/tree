@@ -231,7 +231,7 @@ describe('expansion views of starred nodes', () => {
     expect(rows(store)).toEqual(['project', 'task', 'notes'])
   })
 
-  it('shows the inherited view when Agenda closes after an undo removed the star', async () => {
+  it('reveals the Tree heading and its inherited view when Undo in Agenda removes a star', async () => {
     const store = await open(
       persistence({
         version: 5,
@@ -246,16 +246,16 @@ describe('expansion views of starred nodes', () => {
 
     store.openAgenda()
     store.undo()
-    store.closeAgenda()
 
+    expect(snapshot(store).agendaNotebook).toBeUndefined()
     expect(snapshot(store).document.roots[0]).not.toHaveProperty('starred')
     expect(snapshot(store).expansion.viewOwnerId).toBeNull()
-    expect(snapshot(store).location).toEqual({ currentParentId: 'work', selectedNodeId: 'project' })
-    expect(snapshot(store).focus).toMatchObject({ nodeId: 'project', cursor: 0 })
+    expect(snapshot(store).location).toEqual({ currentParentId: 'work', selectedNodeId: 'work' })
+    expect(snapshot(store).focus).toMatchObject({ nodeId: 'work', cursor: 0 })
     expect(rows(store)).toEqual(['project', 'notes'])
   })
 
-  it('selects the visible ancestor when Undo in Agenda moves the original row behind a closed fold', async () => {
+  it('reveals the moved Tree row when Undo in Agenda moves it behind a closed fold', async () => {
     const store = await open(
       persistence({
         version: 5,
@@ -269,11 +269,14 @@ describe('expansion views of starred nodes', () => {
 
     store.openAgenda()
     store.undo()
-    store.closeAgenda()
 
+    expect(snapshot(store).agendaNotebook).toBeUndefined()
     expect(snapshot(store).expansion.viewOwnerId).toBe('work')
-    expect(snapshot(store).location).toEqual({ currentParentId: 'work', selectedNodeId: 'project' })
-    expect(snapshot(store).focus).toMatchObject({ nodeId: 'project', cursor: 0 })
+    expect(snapshot(store).location).toEqual({ currentParentId: 'project', selectedNodeId: 'task' })
+    expect(snapshot(store).focus).toMatchObject({ nodeId: 'task', cursor: 0 })
+
+    store.leave()
+
     expect(rows(store)).toEqual(['project', 'notes'])
   })
 
@@ -286,14 +289,10 @@ describe('expansion views of starred nodes', () => {
         view: { expandedIds: ['work', 'project'] },
       }),
     )
-    store.toggleStarNode()
-    store.selectNode('task', 0)
-    expect(store.shiftNodeVisual('out', 'task', 'task')).toBe(true)
-    store.toggleExpansion('project')
     store.selectNode('task', 3)
 
     store.openAgenda()
-    store.undo()
+    expect(store.createNotebookChild()).toBe(true)
     store.undo()
     store.closeAgenda()
 

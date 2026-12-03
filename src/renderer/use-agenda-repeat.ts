@@ -55,7 +55,7 @@ export function useAgendaRepeat(options: { shortcuts: ShortcutProfile; blocked: 
         event.shiftKey ||
         blocked() ||
         !(target instanceof Element) ||
-        target.closest('.node-input, .agenda-list') === null ||
+        target.closest('.node-input, .agenda-list, .agenda-notebook-heading') === null ||
         target.closest('[role="dialog"]') !== null
       ) {
         stop()

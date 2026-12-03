@@ -58,7 +58,7 @@ test(
 
     await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 
-    await expect(window.locator('.agenda-list')).toHaveCount(0)
+    await expect(window.locator('.agenda-notebook')).toHaveCount(0)
 
     await clickApplicationMenuItem(app, 'View', 'Tree')
 

@@ -1,4 +1,4 @@
-import { expect, launchTree, seedDocument, test } from './fixtures'
+import { agendaSeed, expect, launchTree, seedDocument, test } from './fixtures'
 import { recordPerfResult } from '../results'
 import { writeFileSync } from 'node:fs'
 
@@ -15,18 +15,7 @@ for (const vimEnabled of [true, false]) {
   test(`native Agenda autorepeat leaves rendering opportunities (${vimEnabled ? 'vim' : 'standard'})`, async ({
     userDataDir,
   }) => {
-    const now = new Date()
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 15 }, (_, index) => ({
-          id: `repeat-${index}`,
-          text: `${date} Item ${index + 1}`,
-          children: [],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'repeat-0' },
-    })
+    seedDocument(userDataDir, agendaSeed(15))
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimEnabled })
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
@@ -54,8 +43,8 @@ for (const vimEnabled of [true, false]) {
         true,
       )
       new MutationObserver(() => {
-        const agenda = document.querySelector('.agenda-list')
-        const selected = agenda?.querySelector('[aria-selected="true"]')
+        const agenda = document.querySelector('.agenda-notebook')
+        const selected = agenda?.querySelector('[data-selected="true"]')
         const active = document.activeElement
         probe.commits.push({
           frame: probe.frames,
@@ -125,7 +114,8 @@ for (const vimEnabled of [true, false]) {
     )
     expect(settled.afterRelease).toBe(0)
     expect(settled.commits).toHaveLength(probe.commits.length)
-    if (probe.commits.at(-1)?.view === 'agenda') await expect(window.locator('.agenda-today')).toBeFocused()
+    if (probe.commits.at(-1)?.view === 'agenda')
+      await expect(window.locator('.agenda-notebook-heading[aria-current="date"]')).toBeFocused()
     else await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
   })
 }

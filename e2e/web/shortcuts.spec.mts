@@ -69,7 +69,7 @@ for (const [profile, modifier, otherModifier, label] of [
     const state = () =>
       page.evaluate(() => {
         const s = window.prototypeStore.getSnapshot() as ReadyEditorSnapshot
-        return { location: s.location, agenda: !!s.agenda, parent: s.document.roots[0]! }
+        return { location: s.location, agenda: !!s.agendaNotebook, parent: s.document.roots[0]! }
       })
     await rowInput(page, 'parent').focus()
 
@@ -368,7 +368,9 @@ for (const [profile, modifier, otherModifier, label] of [
     await page.keyboard.press('Control+p')
 
     await expect(popup.locator('[aria-selected="true"]')).toHaveText(initialSuggestion)
-    expect(await page.evaluate(() => !!(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agenda)).toBe(false)
+    expect(
+      await page.evaluate(() => !!(window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).agendaNotebook),
+    ).toBe(false)
 
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')

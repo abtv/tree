@@ -14,15 +14,20 @@ import { createVimEditSessionState } from './vim-edit-session'
 import type { NodeVisualSelection } from './node-input-types'
 import { rememberNodeRange } from './vim-visual-memory'
 import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 
 const node = (id: string, children: TreeNode[] = []): TreeNode => ({ id, text: id, children })
+const today = dayNumberOf({ year: 2026, month: 10, day: 14 })
 
-async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'), { ...node('c'), text: 'charlie' }]) {
+async function setup(
+  roots: TreeNode[] = [node('a', [node('child')]), node('b'), { ...node('c'), text: 'charlie' }],
+  agendaDays?: TreeNode[],
+) {
   const real = await createRealStoreHarness({
-    document: { roots },
-    services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 14 }) },
+    document: { roots, ...(agendaDays === undefined ? {} : { agendaDays }) },
+    services: { today: () => today },
     clock: { setTimeout: () => 0, clearTimeout: () => undefined },
   })
   return {
@@ -38,48 +43,53 @@ async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'),
 }
 
 describe('whole-node Visual restoration and movement', () => {
-  it('keeps the selected Agenda occurrence when restoring text shown on two days', async () => {
-    const deps = await setup([{ ...node('a'), text: '2026-10-14 and 2026-10-15' }])
-    deps.store.openAgenda()
-    const occurrences = deps.store.getAgendaRows().filter((row) => row.kind === 'node' && row.nodeId === 'a')
-    expect(occurrences).toHaveLength(2)
-    const second = occurrences[1]!
-    deps.store.applyAgenda({ kind: 'select', key: second.key })
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'a', anchor: 6, focus: 1, hadText: true }
+  it.each(['keyword', 'week', 'day heading', 'day note', 'nested note'])(
+    'restores only displayed character ranges in the %s view',
+    async (view) => {
+      const child = { ...node('child'), text: 'Alex note' }
+      const notes = view === 'nested note' ? [node('branch', [child])] : [child]
+      const deps =
+        view === 'keyword'
+          ? await setup([node('hidden'), node('parent', [child])])
+          : await setup([node('hidden')], [{ ...node(agendaDayId(today), notes), text: '2026-10-14' }])
+      if (view === 'keyword') {
+        deps.store.toggleKeywordPhrase('Alex')
+        expect(deps.store.openKeyword('alex')).toBe(true)
+      } else {
+        deps.store.openAgenda()
+        if (view !== 'week') deps.store.enter()
+        if (view === 'day note') deps.store.selectNode('child', 0)
+        if (view === 'nested note') deps.store.openSearchResult('child')
+      }
+      const before = deps.snapshot()
+      deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
+
+      restoreVisual(deps)
+
+      expect(deps.snapshot()).toBe(before)
+      expect(deps.changeVimMode).not.toHaveBeenCalled()
+
+      deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
+      restoreVisual(deps)
+
+      expect(deps.snapshot().focus.nodeId).toBe('child')
+      expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
+      if (view !== 'keyword') {
+        expect(deps.snapshot().agendaNotebook).toMatchObject({ day: today, headingSelected: false })
+      }
+    },
+  )
+
+  it('does not restore a whole-node range in a keyword view that lists only matches', async () => {
+    const deps = await setup([node('a'), { ...node('b'), text: 'Alex note' }])
+    rememberNodeRange(deps.commandState, deps.snapshot().document, 'a', 'b')
+    deps.store.toggleKeywordPhrase('Alex')
+    deps.store.openKeyword('alex')
 
     restoreVisual(deps)
 
-    expect(deps.snapshot().agenda?.selectedKey).toBe(second.key)
-    expect(deps.snapshot().focus.cursor).toBe(1)
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-  })
-  it.each(['keyword', 'agenda'])('restores only displayed character ranges in the %s view', async (view) => {
-    const deps = await setup([node('hidden'), node('parent', [{ ...node('child'), text: '2026-10-14 Alex' }])])
-    if (view === 'keyword') {
-      deps.store.toggleKeywordPhrase('Alex')
-      expect(deps.store.openKeyword('alex')).toBe(true)
-    } else {
-      deps.store.openAgenda()
-    }
-    const before = deps.snapshot()
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
-
-    restoreVisual(deps)
-
-    expect(deps.snapshot()).toBe(before)
+    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
     expect(deps.changeVimMode).not.toHaveBeenCalled()
-
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
-    restoreVisual(deps)
-
-    expect(deps.snapshot().focus.nodeId).toBe('child')
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-    if (view === 'agenda') {
-      expect(deps.store.getAgendaRows().find((row) => row.key === deps.snapshot().agenda?.selectedKey)).toMatchObject({
-        kind: 'node',
-        nodeId: 'child',
-      })
-    }
   })
   // @requirement PRODUCT.md §4.3
   it('restores a whole compound emoji as the remembered Visual character', async () => {
@@ -94,28 +104,6 @@ describe('whole-node Visual restoration and movement', () => {
       end: 6,
       endpoints: { anchor: 1, focus: 1, hadText: true },
     })
-  })
-  // @requirement PRODUCT.md §23.14
-  it('rejects whole-node Visual motions and commands in Agenda', async () => {
-    const deps = await setup([
-      node('a'),
-      { ...node('b'), text: '2026-10-14 B' },
-      { ...node('c'), text: '2026-10-14 C' },
-    ])
-    deps.store.openAgenda()
-    const before = deps.snapshot()
-
-    for (const direction of ['up', 'down', 'first', 'last'] as const) moveNodeVisual(deps, direction)
-    for (const command of ['d', 'c', 'y', 'p', 'P'] as const) commandNodeVisual(deps, command)
-    shiftNodeVisual(deps, 'in', 1)
-    joinNodeVisual(deps)
-    rememberNodeRange(deps.commandState, before.document, 'b', 'c')
-    restoreVisual(deps)
-
-    expect(deps.snapshot()).toBe(before)
-    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-    expect(deps.syncImageCaretToFocus).not.toHaveBeenCalled()
   })
   it('ignores restoration without saved Visual memory', async () => {
     const deps = await setup()

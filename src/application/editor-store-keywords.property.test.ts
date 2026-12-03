@@ -84,7 +84,7 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
   const selected = state.location.selectedNodeId
   // The renderer sends row commands only from a row: not from a heading, and in Agenda through its own keys.
   const onRow =
-    state.agenda === undefined &&
+    state.agendaNotebook === undefined &&
     selected !== state.location.currentParentId &&
     state.keywordView?.headingSelected !== true
 
@@ -213,7 +213,8 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
       break
     case 'selectRow': {
       const rows = store.getVisibleRows()
-      if (rows.length > 0 && state.agenda === undefined) store.selectNode(rows[step.a % rows.length]!.node.id, 0)
+      if (rows.length > 0 && state.agendaNotebook === undefined)
+        store.selectNode(rows[step.a % rows.length]!.node.id, 0)
       break
     }
   }
@@ -250,7 +251,7 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
           if (before.status !== 'ready') throw new Error('The store left the ready state.')
           // The rows a view displays, with their subtrees, which a deletion of a row takes along.
           const shown = new Set<string>()
-          if (before.keywordView !== undefined && before.agenda === undefined)
+          if (before.keywordView !== undefined && before.agendaNotebook === undefined)
             for (const row of store.getVisibleRows()) for (const id of allIds({ roots: [row.node] })) shown.add(id)
 
           await apply(store, step, clipboard)
@@ -264,7 +265,7 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
           expect(locateNode(after.document, after.focus.nodeId)).toBeDefined()
           expect(after.operationError).toBeUndefined()
           // Agenda leaves the keyword view; outside Agenda the selection is the heading or a displayed row.
-          if (after.agenda !== undefined) expect(after.keywordView).toBeUndefined()
+          if (after.agendaNotebook !== undefined) expect(after.keywordView).toBeUndefined()
           else expect(isDisplayed(store)).toBe(true)
           if (after.keywordView !== undefined) {
             const rows = store.getVisibleRows().map((row) => row.node.id)
@@ -312,7 +313,7 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
 
           if (after.keywordView !== undefined) exercised.view++
           if (after.keywordView?.headingSelected === true) exercised.heading++
-          if (before.keywordView !== undefined && after.agenda !== undefined) exercised.agendaFromView++
+          if (before.keywordView !== undefined && after.agendaNotebook !== undefined) exercised.agendaFromView++
           if (before.keywordView !== undefined && (step.kind === 'undo' || step.kind === 'redo'))
             exercised.historyInView++
         }

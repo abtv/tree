@@ -23,7 +23,7 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0017](0017-persisted-view-state.md) | Persisted View State in the Document File | Accepted | 2026-09-29 |
 | [0018](0018-struck-through-nodes-in-schema-version-4.md) | Struck-Through Nodes in Schema Version 4 | Accepted | 2026-10-05 |
 | [0019](0019-canonical-e2e-rendering-scale.md) | Canonical E2E Rendering Scale | Accepted | 2026-10-05 |
-| [0020](0020-agenda-derived-projection-and-runtime-view-state.md) | Agenda Derived Projection and Runtime View State | Accepted | 2026-10-09 |
+| [0020](0020-agenda-derived-projection-and-runtime-view-state.md) | Agenda Derived Projection and Runtime View State | Superseded by ADR 0035 | 2026-10-09 |
 | [0021](0021-worker-owned-e2e-application-reuse.md) | Worker-Owned E2E Application Reuse | Accepted | 2026-10-11 |
 | [0022](0022-notes-archive-format-and-worker.md) | Notes Archive Format, fflate and Archive Worker | Accepted | 2026-10-20 |
 | [0023](0023-browser-folder-backup.md) | Browser Folder Backup | Accepted | 2026-10-20 |
@@ -38,5 +38,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
 | [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
+| [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Accepted | 2026-12-03 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

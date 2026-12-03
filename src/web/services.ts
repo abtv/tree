@@ -164,8 +164,6 @@ export async function installBrowserPrototype(): Promise<{
         status('Saved locally in this browser')
         return parsed
       }
-      const now = new Date()
-      const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
       const initial = serializeState(
         {
           roots: [
@@ -178,7 +176,7 @@ export async function installBrowserPrototype(): Promise<{
                 { id: 'second', text: 'Second step', children: [] },
               ],
             },
-            { id: 'today', text: `Try Agenda #${date}`, children: [] },
+            { id: 'today', text: 'Open Agenda to make a daily note', children: [] },
           ],
         },
         { currentParentId: null, selectedNodeId: 'welcome' },

@@ -1,9 +1,12 @@
 import { expect, launchTree, round, seedDocument, setCalendarDate, test, type Seed } from './fixtures'
 import { recordPerfResult } from '../results'
 import { writeFileSync } from 'node:fs'
+import { dayNumberOf } from '../../src/domain/calendar-date'
+import { agendaDayId } from '../../src/domain/document-agenda'
 
-// Monday keeps both dated occurrences in the displayed week on every test day.
+// A fixed Monday gives the same starting position in each generated document.
 const today = new Date(2026, 10, 16, 12)
+const dayId = agendaDayId(dayNumberOf({ year: 2026, month: 11, day: 16 }))
 
 interface Node {
   id: string
@@ -11,7 +14,7 @@ interface Node {
   children: Node[]
 }
 
-/** Exactly 100,000 nodes; sparse dates retain undated ancestors in the projection. */
+/** Exactly 100,000 notes. Sparse documents put only every twentieth root branch in Agenda. */
 function scaleSeed(shape: 'wide' | 'deep' | 'mixed', dense: boolean): Seed {
   const later = new Date(today)
   later.setDate(today.getDate() + 6)
@@ -33,7 +36,7 @@ function scaleSeed(shape: 'wide' | 'deep' | 'mixed', dense: boolean): Seed {
     roots.push(root)
     if (shape === 'wide') continue
     let parent = root
-    for (let level = 2; level <= 20 && count < 100_000; level += 1) {
+    for (let level = 2; level <= 19 && count < 100_000; level += 1) {
       const child = node()
       parent.children.push(child)
       parent = child
@@ -43,7 +46,14 @@ function scaleSeed(shape: 'wide' | 'deep' | 'mixed', dense: boolean): Seed {
       for (let sibling = 0; sibling < 80 && count < 100_000; sibling += 1) root.children.push(node())
     }
   }
-  return { document: { roots }, location: { currentParentId: null, selectedNodeId: roots[0]!.id } }
+  const tree = dense ? [roots.pop()!] : roots.filter((_, index) => index % 20 !== 0)
+  const notes = dense ? roots : roots.filter((_, index) => index % 20 === 0)
+  return {
+    version: 8,
+    view: { expandedIds: [] },
+    document: { roots: tree, agendaDays: [{ id: dayId, text: canonical(today), children: notes }] },
+    location: { currentParentId: null, selectedNodeId: tree[0]!.id },
+  }
 }
 
 for (const shape of ['wide', 'deep', 'mixed'] as const) {
@@ -87,7 +97,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
       })
       await window.keyboard.press('Meta+p')
 
-      await expect(window.getByRole('grid', { name: 'Agenda timeline' })).toBeVisible()
+      await expect(window.getByLabel('Agenda week')).toBeVisible()
 
       if (profiler !== undefined) {
         const { profile } = await profiler.send('Profiler.stop')
@@ -123,18 +133,19 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
 
       expect(navigationSaves).toBe(0)
 
-      // Passive labels keep the first dated node directly reachable at any scope depth.
-      const targetId = dense ? 'scale-0' : 'scale-19'
-
-      await window.locator(`.agenda-row[data-node-id="${targetId}"]`).first().click()
-      const input = window.getByRole('textbox', { name: `Agenda node ${targetId}`, exact: true })
+      const input = window.locator('[data-node-id="scale-0"] .node-input')
+      const readText = () =>
+        input.evaluate((element) =>
+          element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
+        )
+      await input.click()
 
       await expect(input).toBeFocused()
 
       await window.keyboard.press('A')
       for (let index = 0; index < 30; index += 1) await window.keyboard.press('a')
 
-      await expect(input).toContainText('a'.repeat(30))
+      await expect.poll(readText).toContain('a'.repeat(30))
 
       for (let index = 0; index < 15; index += 1) {
         await window.keyboard.type(' 2099-01-05')
@@ -144,16 +155,16 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
       await expect(input).toBeFocused()
 
       await window.keyboard.press('Escape')
-      const beforeDate = await input.textContent()
+      const beforeDate = await readText()
       await window.keyboard.press('A')
       await window.keyboard.type(' 2099-01-05')
-      await expect(input).toContainText('2099-01-05')
+      await expect.poll(readText).toContain('2099-01-05')
       await window.keyboard.press('Escape')
       await window.keyboard.press('u')
       await window.waitForFunction(
         () => (window as unknown as { scaleSamples: Record<string, number[]> }).scaleSamples.u?.length === 1,
       )
-      await expect(input).toHaveText(beforeDate!)
+      await expect.poll(readText).toBe(beforeDate)
       const samples = await window.evaluate(
         () => (window as unknown as { scaleSamples: Record<string, number[]> }).scaleSamples,
       )
@@ -201,8 +212,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
       recordPerfResult({ kind: 'state', scenario, samples: 86, metrics })
       writeFileSync(testInfo.outputPath('interaction-samples.json'), JSON.stringify({ scenario, samples }))
 
-      // Opening materializes both dated occurrences plus parent paths (up to 390,000 rows in deep dense
-      // trees), so it keeps its own ceiling; the Product Owner accepted this extreme case.
+      // Dense openings share the ordinary windowed renderer at the previous scale ceiling.
       expect.soft(metrics.openPaintMs).toBeLessThan(dense || shape === 'deep' ? 150 : 100)
       expect.soft(metrics.scrollPaintMs).toBeLessThan(100)
       expect.soft(metrics.motionP95Ms).toBeLessThan(50)
@@ -215,7 +225,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
       expect.soft(metrics.dateEditP95Ms).toBeLessThan(editP95LimitMs)
       expect.soft(metrics.dateAddMs).toBeLessThan(500)
       expect.soft(metrics.undoMs).toBeLessThan(100)
-      expect(await window.locator('.agenda-row').count()).toBeLessThan(100)
+      expect(await window.getByLabel('Agenda week').locator('.node-row').count()).toBeLessThan(100)
     })
   }
 }

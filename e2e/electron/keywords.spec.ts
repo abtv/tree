@@ -1,6 +1,7 @@
 // @editing-modes: both
 import type { Locator } from '@playwright/test'
 import {
+  agendaDay,
   test,
   expect,
   launchTree,
@@ -9,6 +10,7 @@ import {
   describeForEachEditingMode,
   readPersisted,
   setMainWindowBounds,
+  setAgendaToday,
   setCursor,
   pressShifted,
 } from './fixtures'
@@ -331,6 +333,7 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
   test('shows gaps between distinct keyword underlines in Tree, Agenda and Search', async ({ userDataDir }) => {
     const wrapped = `${'read the note '.repeat(7)}City Hall Alex`
     seedDocument(userDataDir, {
+      version: 8,
       document: {
         roots: [
           { id: 'dated', text: 'Team Alex 2000-01-01', marked: true, children: [] },
@@ -344,6 +347,9 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
             struckThrough: true,
             children: [{ id: 'review', text: 'Review Team Alex', children: [] }],
           },
+        ],
+        agendaDays: [
+          agendaDay('2026-10-08', [{ id: 'calendar-keywords', text: 'Team Alex 2000-01-01', children: [] }]),
         ],
         keywords: ['Team', 'Alex', 'City Hall'],
       },
@@ -368,9 +374,9 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
     await expect.poll(() => caretOffset(row('wrapped'))).toBe(wrapped.indexOf('Alex'))
     await expect(window).toHaveScreenshot('keyword-adjacent-tree.png')
 
+    await setAgendaToday(window)
     await window.keyboard.press('Meta+p')
-    const agendaRow = window.locator('.agenda-row[data-node-id="dated"]').first()
-    const agendaKeywords = agendaRow.locator(`.agenda-text ${underlined}`)
+    const agendaKeywords = row('calendar-keywords').locator(underlined)
     await expect(agendaKeywords).toHaveText(['Team', 'Alex'])
     await expect(agendaKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
 

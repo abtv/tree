@@ -220,7 +220,7 @@ describe('document operations', () => {
 
     expect(validatePersistedState(state)).toBe(state)
     expect(validatePersistedState({ ...state, version: 1 })).toEqual({ ...state, version: 1 })
-    expect(() => validatePersistedState({ ...state, version: 8 })).toThrow('unsupported format')
+    expect(() => validatePersistedState({ ...state, version: 9 })).toThrow('unsupported format')
     expect(() => validatePersistedState({ ...state, document: { roots: [] } })).toThrow('at least one root node')
     expect(() =>
       validatePersistedState({ ...state, location: { currentParentId: 'missing', selectedNodeId: 'root' } }),

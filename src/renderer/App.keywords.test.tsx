@@ -382,7 +382,7 @@ it('marks nothing with Leader t k on an Agenda row without an editor', async () 
   await f.press(input, 'p', { metaKey: true })
   const row = document.activeElement as HTMLElement
 
-  expect(row.matches('.agenda-row[tabindex]')).toBe(true)
+  expect(row.matches('.agenda-notebook-heading')).toBe(true)
 
   for (const key of [' ', 't', 'k']) await f.press(row, key)
 
@@ -533,8 +533,13 @@ it('draws keywords bold in Search titles and paths and in Agenda rows', async ()
 
   await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Escape')
   await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  act(() => {
+    f.store.createNotebookChild()
+    f.store.editText(f.snapshot().location.selectedNodeId, 'ask carol in Agenda')
+  })
+  await settleApp()
 
-  expect([...document.querySelectorAll('.agenda-list .keyword-text')].map((span) => span.textContent)).toContain(
+  expect([...document.querySelectorAll('.agenda-notebook .keyword-text')].map((span) => span.textContent)).toContain(
     'carol',
   )
 })

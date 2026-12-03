@@ -56,17 +56,10 @@ async function fixture(text = 'hello', links?: LinkRange[]) {
   }
 }
 
-describe('textarea text edits', () => {
-  it('retains native Agenda composition until completion and then restores the caret', async () => {
+describe('rich composition caret', () => {
+  it('consumes the committed caret without queuing another one for an unchanged input event', async () => {
     const f = await fixture('2026-10-14 ')
-    const row = document.createElement('div')
-    row.className = 'agenda-row'
     const input = richInput('2026-10-14 composed', 18)
-
-    row.append(input)
-    document.body.append(row)
-
-    setCaret(input, 18)
     f.deps.composition.start(input, '2026-10-14 ')
 
     f.handlers().onContentInput({ currentTarget: input, nativeEvent: { isComposing: true } } as never)
@@ -76,13 +69,16 @@ describe('textarea text edits', () => {
 
     f.handlers().onCompositionEnd({ currentTarget: input } as never)
 
-    expect(f.deps.schedulePendingCaret).toHaveBeenCalledWith({ nodeId: 'node', input, cursor: 18, refocus: true })
+    expect(f.deps.schedulePendingCaret).toHaveBeenCalledWith({ nodeId: 'node', input, cursor: 18 })
     expect(f.deps.requestProjectionCommit).toHaveBeenCalledOnce()
 
     f.handlers().onContentInput({ currentTarget: input, nativeEvent: { isComposing: false } } as never)
 
-    expect(f.deps.schedulePendingCaret).toHaveBeenCalledTimes(2)
+    expect(f.deps.schedulePendingCaret).toHaveBeenCalledOnce()
   })
+})
+
+describe('textarea text edits', () => {
   it('keeps incomplete URLs as plain text without scheduling a caret', async () => {
     const f = await fixture('http:')
 
@@ -131,6 +127,7 @@ describe.each(['onContentInput', 'onContentChange'] as const)('%s link reconcili
 
     expect(f.node()).toMatchObject({ text: original, links })
     expect(f.deps.pendingLinkDraft.current).toBeUndefined()
+    expect(f.deps.schedulePendingCaret).not.toHaveBeenCalled()
 
     input.textContent = 'see https//example.test'
 

@@ -2,51 +2,49 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { EditorSearch } from './editor-search'
-import { AgendaRowsCache } from './agenda-rows'
-import { dayKey, focusAgendaState, openAgendaState, overdueKey } from './agenda-state'
+import { agendaDayId } from '../domain/document-agenda'
 
 afterEach(() => vi.useRealTimers())
 
 // @requirement PRODUCT.md §20.2.26
 // @requirement PRODUCT.md §23.3
-it('starts search before the earliest overdue item and retains node and dated-heading origins', async () => {
+it('starts Find before the selected day heading or at the note caret', async () => {
   const { state } = await setup()
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
+  const heading = { currentParentId: agendaDayId(100), selectedNodeId: agendaDayId(100) }
+  const origin = { location: state().location, cursor: 0 }
+  const agendaNotebook = {
+    today: 100,
+    weekStart: 95,
+    day: 100,
+    mode: 'week' as const,
+    headingSelected: true,
+    collapsedDays: new Set<number>(),
+    origin,
+  }
   const base = {
     ...state(),
-    document: {
-      roots: [
-        { id: 'a', text: 'apple 1970-04-01', children: [] },
-        { id: 'c', text: 'apple 1970-04-11', children: [] },
-      ],
-    },
+    agendaNotebook,
+    location: heading,
   }
-  const agenda = openAgendaState(base.location, 0, 100)
 
-  expect(search.origin({ ...base, agenda: { ...agenda, selectedKey: overdueKey(agenda.weekStart) } }, 4)).toEqual({
-    beforeDay: 90,
-    offset: 0,
-  })
-  expect(search.origin({ ...base, agenda: { ...agenda, selectedKey: dayKey(100) } }, 4)).toEqual({
-    beforeDay: 100,
-    offset: 0,
-  })
-  expect(search.origin({ ...base, agenda: { ...agenda, selectedKey: 'node:90:a' } }, 4)).toEqual({
-    nodeId: 'a',
-    day: 90,
-    offset: 4,
-  })
-  expect(search.origin({ ...base, agenda: { ...agenda, selectedKey: 'node:100:c' } }, 4)).toEqual({
-    nodeId: 'c',
-    day: 100,
-    offset: 4,
-  })
+  expect(search.origin(base, 4)).toEqual({ beforeDay: 100, offset: 0 })
+  expect(
+    search.origin(
+      {
+        ...base,
+        agendaNotebook: { ...agendaNotebook, headingSelected: false },
+        location: { ...heading, selectedNodeId: 'note' },
+      },
+      4,
+    ),
+  ).toEqual({ nodeId: 'note', day: 100, offset: 4 })
 })
 
 it.each(['confirm', 'navigate'])('keeps a newer jump started by a subscriber during %s', async (action) => {
   const { state } = await setup()
   const apply = vi.fn(() => true)
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   const origin = { nodeId: 'a', offset: 0 }
   search.update(state())
   search.begin(origin)
@@ -74,7 +72,7 @@ it.each(['confirm', 'navigate'])('keeps a newer jump started by a subscriber dur
 it('does not resume the old queue when a subscriber replaces it after an applied jump', async () => {
   const { state } = await setup()
   const apply = vi.fn(() => true)
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   const origin = { nodeId: 'a', offset: 0 }
   search.update(state())
   search.begin(origin)
@@ -99,7 +97,7 @@ it('does not resume the old queue when a subscriber replaces it after an applied
 it('publishes a zero-result search without applying an absent destination', async () => {
   const { state } = await setup()
   const apply = vi.fn()
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   search.update(state())
   search.begin({ nodeId: 'a', offset: 0 })
   search.edit('missing')
@@ -116,7 +114,7 @@ it('publishes a zero-result search without applying an absent destination', asyn
 it('notifies a jump listener only for applied destinations until it unsubscribes', async () => {
   const { state } = await setup()
   const apply = vi.fn(() => true).mockReturnValueOnce(false)
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   const onJump = vi.fn()
   const stop = search.onJump(onJump)
   const origin = { nodeId: 'a', offset: 0 }
@@ -144,36 +142,9 @@ it('notifies a jump listener only for applied destinations until it unsubscribes
   expect(onJump).toHaveBeenCalledOnce()
 })
 
-// @requirement PRODUCT.md §20.2.26
-it.each(['toggle', 'close', 'open', 'close-recursive', 'open-recursive'] as const)(
-  'transfers only the manually chosen Agenda day for %s',
-  (operation) => {
-    const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
-    search.recordOpenedFold('day:100')
-    search.recordOpenedFold('day:101')
-
-    search.manualAgendaFold(
-      operation === 'toggle' ? { kind: 'toggle-fold', key: 'day:100' } : { kind: 'fold', key: 'day:100', operation },
-    )
-
-    expect(search.takeFoldsToClose(new Set())).toEqual(['day:101'])
-    expect(search.takeFoldsToClose(new Set())).toEqual([])
-  },
-)
-
-it.each(['close-all', 'open-all'] as const)('transfers every Agenda day on a manual %s', (operation) => {
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
-  search.recordOpenedFold('day:100')
-  search.recordOpenedFold('day:101')
-
-  search.manualAgendaFold({ kind: 'fold', key: 'node:100:a', operation })
-
-  expect(search.takeFoldsToClose(new Set())).toEqual([])
-})
-
 it('transfers a nonrecursive Tree fold without transferring its children and releases all on a global fold', async () => {
   const { state } = await setup(1, true)
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   search.update(state())
   for (const id of ['a', 'b', 'c']) search.recordOpenedFold(id)
 
@@ -194,7 +165,7 @@ it('transfers a nonrecursive Tree fold without transferring its children and rel
 
 it('tolerates previously opened folds removed by a document edit during a manual recursive fold', async () => {
   const { state } = await setup()
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   const base = state()
   search.update(base)
   search.recordOpenedFold('b')
@@ -212,18 +183,31 @@ it('tolerates previously opened folds removed by a document edit during a manual
 
 it('hides confirmed feedback and recounts when moving between two focused Agenda days', async () => {
   const { state } = await setup()
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   const base = {
     ...state(),
     document: {
-      roots: [
-        { id: 'a', text: 'apple 1970-04-11', children: [] },
-        { id: 'b', text: 'apple apple 1970-04-12', children: [] },
+      roots: [{ id: 'origin', text: 'Tree', children: [] }],
+      agendaDays: [
+        { id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'apple', children: [] }] },
+        { id: agendaDayId(101), text: '1970-04-12', children: [{ id: 'b', text: 'apple apple', children: [] }] },
       ],
     },
   }
-  const agenda = openAgendaState(base.location, 0, 100)
-  search.update({ ...base, agenda: focusAgendaState(agenda, 100, 0) })
+  const focusDay = (day: number): ReadySnapshot => ({
+    ...base,
+    location: { currentParentId: agendaDayId(day), selectedNodeId: agendaDayId(day) },
+    agendaNotebook: {
+      day,
+      today: 100,
+      weekStart: 95,
+      mode: 'day',
+      collapsedDays: new Set(),
+      headingSelected: true,
+      origin: { location: base.location, cursor: 0 },
+    },
+  })
+  search.update(focusDay(100))
   search.begin({ beforeDay: 100, offset: 0 })
   search.edit('apple')
   search.confirm()
@@ -231,7 +215,7 @@ it('hides confirmed feedback and recounts when moving between two focused Agenda
 
   expect(search.session.getSnapshot().count?.total).toBe(1)
 
-  search.update({ ...base, agenda: focusAgendaState(agenda, 101, 0) })
+  search.update(focusDay(101))
 
   expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
 
@@ -359,37 +343,32 @@ it('publishes draft counts and navigation results and stops notifying unsubscrib
   expect(listener).not.toHaveBeenCalled()
 })
 
-it.each(['tree', 'agenda'] as const)(
-  'replaces one non-root %s scope with another and releases previous folds',
-  async (kind) => {
-    const { state } = await setup(3)
-    const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
-    const scoped = (currentParentId: string, selectedNodeId: string): ReadySnapshot => {
-      const location = { currentParentId, selectedNodeId }
-      const agenda =
-        kind === 'agenda' ? { ...openAgendaState(location, 0, 100), scopeParentId: currentParentId } : undefined
-      return { ...state(), location, ...(agenda === undefined ? {} : { agenda }) }
-    }
-    search.update(scoped('a', 'b'))
-    search.begin({ nodeId: 'b', offset: 0 })
-    search.edit('apple')
-    search.confirm()
-    await vi.runAllTimersAsync()
+it('replaces one non-root Tree scope with another and releases previous folds', async () => {
+  const { state } = await setup(3)
+  const search = new EditorSearch(vi.fn())
+  const scoped = (currentParentId: string, selectedNodeId: string): ReadySnapshot => {
+    const location = { currentParentId, selectedNodeId }
+    return { ...state(), location }
+  }
+  search.update(scoped('a', 'b'))
+  search.begin({ nodeId: 'b', offset: 0 })
+  search.edit('apple')
+  search.confirm()
+  await vi.runAllTimersAsync()
 
-    expect(search.session.getSnapshot().count?.total).toBe(kind === 'tree' ? 5 : 0)
+  expect(search.session.getSnapshot().count?.total).toBe(5)
 
-    search.recordOpenedFold('old-fold')
-    search.update(scoped('c', 'd'))
+  search.recordOpenedFold('old-fold')
+  search.update(scoped('c', 'd'))
 
-    expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
-    expect(search.takeFoldsToClose(new Set())).toEqual([])
+  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
+  expect(search.takeFoldsToClose(new Set())).toEqual([])
 
-    search.begin({ nodeId: 'd', offset: 0 })
-    await vi.runAllTimersAsync()
+  search.begin({ nodeId: 'd', offset: 0 })
+  await vi.runAllTimersAsync()
 
-    expect(search.session.getSnapshot().count?.total).toBe(kind === 'tree' ? 2 : 0)
-  },
-)
+  expect(search.session.getSnapshot().count?.total).toBe(2)
+})
 
 it('advances from the actual match when its caret snaps to the start of a combining grapheme', async () => {
   const { store, state } = await setup()
@@ -485,7 +464,7 @@ it.each(['begin', 'hide'] as const)('clears the old navigation result on %s', as
 it('preserves pending navigation on an unchanged publication and fold ownership on an in-scope edit', async () => {
   const { state } = await setup()
   const apply = vi.fn()
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   const base = state()
   search.update(base)
   search.begin({ nodeId: 'a', offset: 0 })
@@ -557,7 +536,7 @@ it('preserves every destination in a mixed queue of rapid jumps', async () => {
 it('releases scheduled corpus work when manual input interrupts navigation', async () => {
   const { state } = await setup(2000)
   const apply = vi.fn()
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   search.update(state())
   search.begin({ nodeId: 'a', offset: 0 })
   search.edit('apple')
@@ -647,7 +626,7 @@ it('resolves a reveal without publishing or mutating the supplied view', async (
   const { state } = await setup()
   const before = state()
   const apply = vi.fn()
-  const search = new EditorSearch(apply, new AgendaRowsCache())
+  const search = new EditorSearch(apply)
   const destination = { nodeId: 'b', start: 0, end: 5, caret: 0 }
 
   const view = search.revealView(before, destination)
@@ -847,7 +826,7 @@ it('keeps a fold the user took over from search when a location change closes se
 
 it('derives the saved expansion from Tree search folds only', async () => {
   const { state } = await setup()
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   const tree: ReadySnapshot = {
     ...state(),
     expansion: { ...state().expansion, expandedIds: new Set(['a', 'c']) },
@@ -862,10 +841,6 @@ it('derives the saved expansion from Tree search folds only', async () => {
 
   expect(search.persistentExpansion(tree).expandedIds).toEqual(new Set(['c']))
   expect(tree.expansion.expandedIds).toEqual(new Set(['a', 'c']))
-  // Under Agenda the recorded keys are Agenda folds; Tree expansion is saved as it is.
-  expect(search.persistentExpansion({ ...tree, agenda: {} as NonNullable<ReadySnapshot['agenda']> })).toBe(
-    tree.expansion,
-  )
 
   search.recordOpenedFold('d')
   search.manualFold('a')
@@ -880,7 +855,7 @@ it('derives the saved expansion from Tree search folds only', async () => {
 // @requirement PRODUCT.md §20.2.31
 it('leaves the folds of a view that replaced the searched view before publication alone', async () => {
   const { state } = await setup()
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   const previous: ReadySnapshot = { ...state(), expansion: { ...state().expansion, expandedIds: new Set(['a']) } }
   search.update(previous)
   search.recordOpenedFold('a')
@@ -898,7 +873,7 @@ it('leaves the folds of a view that replaced the searched view before publicatio
 // @requirement PRODUCT.md §20.2.31
 it('releases search folds when a restored expansion view takes over the same location', async () => {
   const { state } = await setup(1, true)
-  const search = new EditorSearch(vi.fn(), new AgendaRowsCache())
+  const search = new EditorSearch(vi.fn())
   const before: ReadySnapshot = {
     ...state(),
     location: { currentParentId: 'a', selectedNodeId: 'a' },

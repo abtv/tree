@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Locator } from '@playwright/test'
 import {
+  agendaDay,
   attachmentPath,
   describeForEachEditingMode,
   expect,
@@ -85,10 +86,14 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
       const plainPrefix = 'A'
       const richPrefix = '2026-10-08 A'
       seedDocument(userDataDir, {
+        version: 8,
         document: {
           roots: [
             { id: 'plain', text: `${plainPrefix}${emojis.join('B')}Z`, children: [] },
             { id: 'rich', text: `${richPrefix}${emojis.join('B')}Z`, children: [] },
+          ],
+          agendaDays: [
+            agendaDay('2026-10-08', [{ id: 'agenda-rich', text: `${richPrefix}${emojis.join('B')}Z`, children: [] }]),
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'plain' },
@@ -144,9 +149,10 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
       await cross(rich, richPrefix)
 
       await window.keyboard.press('Meta+p')
-      await window.locator('.agenda-row[data-node-id="rich"]').click()
+      const agenda = window.locator('[data-node-id="agenda-rich"] .node-input')
+      await agenda.click()
 
-      await cross(window.getByRole('textbox', { name: 'Agenda node rich', exact: true }), richPrefix)
+      await cross(agenda, richPrefix)
     })
   }
 })

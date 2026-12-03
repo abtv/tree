@@ -1,7 +1,7 @@
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { locateNode, requireNode } from '../domain/document'
+import { agendaParentId } from '../domain/document-agenda'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
-import type { AgendaRow } from '../application/agenda-rows'
 import type { NodeVisualSelection, PendingVisualSelection } from './node-input-types'
 import {
   beginStructuralVisual,
@@ -35,27 +35,24 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   const state = store.getSnapshot()
   const memory = commandState.lastVisual
   if (state.status !== 'ready' || memory === undefined) return
-  if (memory.kind === 'nodes' && (state.agenda !== undefined || state.keywordView !== undefined)) return
+  if (memory.kind === 'nodes' && state.keywordView !== undefined) return
+  const notebook = state.agendaNotebook
+  const notebookAtDayRoot =
+    notebook !== undefined &&
+    (notebook.mode === 'week' ||
+      notebook.headingSelected ||
+      state.location.currentParentId === agendaParentId(state.document, notebook.day))
 
-  let occurrence: AgendaRow | undefined
-  if (state.agenda !== undefined && memory.kind === 'text') {
-    // Memory belongs to the node. Prefer its selected occurrence when it appears on several days.
-    for (const row of store.getAgendaRows()) {
-      if (row.kind !== 'node' || row.nodeId !== memory.nodeId) continue
-      occurrence ??= row
-      if (row.key === state.agenda.selectedKey) {
-        occurrence = row
-        break
-      }
-    }
-    if (occurrence === undefined) return
-  }
-  const heading = state.keywordView === undefined && state.agenda === undefined ? state.location.currentParentId : null
+  const heading = state.keywordView === undefined && !notebookAtDayRoot ? state.location.currentParentId : null
   const restore = resolveVisualMemory(
     memory,
     state.document,
     heading,
-    (id) => occurrence !== undefined || id === heading || store.getVisibleRows().some((row) => row.node.id === id),
+    (id) =>
+      id === heading ||
+      (notebookAtDayRoot
+        ? store.getNotebookSections().some((section) => section.rows.some((row) => row.node.id === id))
+        : store.getVisibleRows().some((row) => row.node.id === id)),
   )
   if (restore === undefined) return
   if (restore.kind === 'nodes') {
@@ -69,8 +66,7 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   const anchor = characterStart(text, restore.anchor)
   const focus = characterStart(text, restore.focus)
   const start = Math.min(anchor, focus)
-  if (occurrence !== undefined) store.applyAgenda({ kind: 'select', key: occurrence.key, cursor: start })
-  else store.selectNode(restore.nodeId, start)
+  store.selectNode(restore.nodeId, start)
   // The range belongs to Visual mode from its first moment, so the blur of the node being left and
   // the projection's ownership check both see the restored range rather than none.
   setVisualRange(commandState, restore.nodeId, anchor, focus, restore.hadText)
@@ -95,14 +91,12 @@ export function moveNodeVisual(deps: MoveNodeVisualDeps, direction: 'up' | 'down
   const { store, commandState, nodeVisualSelection, setNodeVisualSelection, syncImageCaretToFocus } = deps
   const state = store.getSnapshot()
   if (state.status !== 'ready' || nodeVisualSelection === undefined) return
-  if (state.agenda !== undefined) return
   // Whole-node Visual extension stays within the focused node's actual sibling array, whatever
   // depth it is displayed at through inline expansion.
   const located = locateNode(state.document, nodeVisualSelection.focusId)
   if (located === undefined) return
   const nodes = located.siblings
   const index = located.index
-  if (nodes.length === 0) return
   const targetIndex =
     direction === 'first'
       ? 0
@@ -140,7 +134,6 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
   if (nodeVisualSelection === undefined) return
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
-  if (state.agenda !== undefined) return
   // The anchor and focus of a whole-node Visual range always share a real parent (see
   // `moveNodeVisual`), so the anchor's actual siblings resolve the span.
   const anchorLocated = locateNode(state.document, nodeVisualSelection.anchorId)
@@ -249,7 +242,6 @@ export function shiftNodeVisual(
   const { anchorId, focusId } = nodeVisualSelection
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
-  if (state.agenda !== undefined) return
   const anchor = locateNode(state.document, anchorId)
   const focus = anchor?.siblings.findIndex((node) => node.id === focusId) ?? -1
   if (anchor === undefined || focus < 0) return
@@ -276,7 +268,6 @@ export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
   const { anchorId, focusId } = nodeVisualSelection
   const state = store.getSnapshot()
   if (state.status !== 'ready') return
-  if (state.agenda !== undefined) return
   const anchor = locateNode(state.document, anchorId)
   const focus = anchor?.siblings.findIndex((node) => node.id === focusId) ?? -1
   if (anchor === undefined || focus < 0) return

@@ -3,7 +3,7 @@ import type { ClipboardContent, ClipboardPayload, ClipboardWritePayload } from '
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { ExpansionState } from './expansion-state'
 import type { DayNumber } from '../domain/calendar-date'
-import type { AgendaState } from './agenda-state'
+import type { AgendaNotebook } from './agenda-notebook'
 import type { KeywordViewState } from './keyword-view'
 
 export type ClipboardValue = ClipboardPayload
@@ -56,7 +56,7 @@ export type EditorSnapshot =
       focus: FocusIntent
       structuralVersion: number
       expansion: ExpansionState
-      agenda?: AgendaState
+      agendaNotebook?: AgendaNotebook
       keywordView?: KeywordViewState
       saveError?: string
       operationError?: string

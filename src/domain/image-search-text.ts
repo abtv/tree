@@ -6,8 +6,8 @@ export function imageSearchTextEnrichment(id: AttachmentId, searchText: string):
   const nodes = new WeakMap<TreeNode, TreeNode>()
   const documents = new WeakMap<Document, Document>()
   let paths: readonly (readonly number[])[] = []
-  const matches = (document: Document, path: readonly number[]): boolean => {
-    let siblings = document.roots
+  const matches = (roots: readonly TreeNode[], path: readonly number[]): boolean => {
+    let siblings = roots
     let node: TreeNode | undefined
     for (const index of path) {
       node = siblings[index]
@@ -67,15 +67,30 @@ export function imageSearchTextEnrichment(id: AttachmentId, searchText: string):
     if (count === undefined) return document
     const cached = documents.get(document)
     if (cached !== undefined) return cached
+    const days = document.agendaDays
+    const roots = days === undefined || days.length === 0 ? document.roots : [...document.roots, ...days]
     // Content edits usually keep image positions. Validate every position and multiplicity
     // before reusing them; structural changes fall back to finding all occurrences again.
-    if (paths.length !== count || !paths.every((path) => matches(document, path))) {
+    if (paths.length !== count || !paths.every((path) => matches(roots, path))) {
       const found: number[][] = []
-      collect(document.roots, [], found)
+      collect(roots, [], found)
       paths = found
     }
-    const roots = replace(document.roots, paths, 0)
-    const next = roots === document.roots ? document : { ...document, roots }
+    const updated = replace(roots, paths, 0)
+    let next = document
+    if (updated !== roots) {
+      if (roots === document.roots) next = { ...document, roots: updated }
+      else {
+        const split = document.roots.length
+        next = {
+          ...document,
+          roots: document.roots.some((node, index) => updated[index] !== node)
+            ? updated.slice(0, split)
+            : document.roots,
+          agendaDays: days!.some((node, index) => updated[split + index] !== node) ? updated.slice(split) : days!,
+        }
+      }
+    }
     inheritAttachmentIds(document, next)
     documents.set(document, next)
     return next

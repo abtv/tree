@@ -1,6 +1,6 @@
 // @editing-modes: independent
 import { test, expect, capture, primaryKey } from './fixtures.mts'
-import { ready, installBackupPicker, writeFolder } from './data-helpers.mts'
+import { addAgendaFixtureNote, ready, installBackupPicker, writeFolder } from './data-helpers.mts'
 import { onePixelPng } from '../../src/electron/main/png-test-utils.ts'
 
 // @requirement PRODUCT.md §9.4
@@ -226,50 +226,45 @@ test('backup confirmation owns focus and returns it with the saved caret on canc
 })
 
 // @requirement PRODUCT.md §1.4
-test('view actions own the destination and cancellation restores a readonly Agenda row', async ({ newContext }) => {
+test('view actions own the destination and menu cancellation restores the Agenda heading', async ({ newContext }) => {
   const page = await (await newContext()).newPage()
 
   await page.goto('/')
   await ready(page)
   const editor = page.locator('[data-node-id="welcome"] .node-input')
 
-  await page.evaluate(() => {
-    const now = new Date()
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    window.prototypeStore.editText('welcome', `${date} Menu return`)
-  })
+  const agendaId = await addAgendaFixtureNote(page, '2026-10-25 Menu return')
   await editor.focus()
 
   await page.locator('#tree-menu-button').click()
   await page.getByRole('button', { name: 'Agenda', exact: true }).click()
-  const row = page.locator('.agenda-today')
+  const row = page.locator('.agenda-notebook-heading[aria-current="date"]')
 
   await expect(row).toBeFocused()
 
   await page.evaluate(() => window.treeApi.setVimEnabled(true))
-  await editor.click()
+  await page.locator(`[data-node-id="${agendaId}"] .node-input`).click()
   await page.keyboard.press('R')
 
   await expect(page.getByLabel('Vim mode')).toHaveText('REPLACE')
 
-  await row.locator('.agenda-label').click()
+  await row.click()
 
   await expect(row).toBeFocused()
+  const mode = await page.getByLabel('Vim mode').innerText()
 
   await page.locator('#tree-menu-button').click()
-
-  await expect(page.getByLabel('Vim mode')).toHaveText('REPLACE')
 
   await page.keyboard.press('Escape')
 
   await expect(row).toBeFocused()
-  await expect(page.getByLabel('Vim mode')).toHaveText('REPLACE')
+  await expect(page.getByLabel('Vim mode')).toHaveText(mode)
 
   await page.locator('#tree-menu-button').click()
   await page.getByRole('button', { name: 'Tree', exact: true }).click()
 
   await expect(editor).toBeFocused()
-  await expect(page.locator('.agenda-list')).toHaveCount(0)
+  await expect(page.locator('.agenda-notebook')).toHaveCount(0)
 })
 
 // @requirement PRODUCT.md §1.4
@@ -437,11 +432,13 @@ test('Tree and Agenda menu actions finish buffered Replace before switching view
     await window.treeApi.setVimEnabled(true)
   })
   const editor = page.locator('[data-node-id="welcome"] .node-input')
+  const agendaId = await addAgendaFixtureNote(page, 'alpha #2026-10-24')
+  const agendaEditor = page.locator(`[data-node-id="${agendaId}"] .node-input`)
   for (const [letter, view, text] of [
     ['X', 'Agenda', 'Xlpha #2026-10-24'],
     ['Y', 'Tree', 'Ylpha #2026-10-24'],
   ] as const) {
-    await editor.click()
+    await (view === 'Agenda' ? editor : agendaEditor).click()
     await page.keyboard.press('Escape')
     await page.keyboard.press('0')
     await page.keyboard.press('R')
@@ -451,7 +448,10 @@ test('Tree and Agenda menu actions finish buffered Replace before switching view
 
     await expect(page.getByLabel('Vim mode')).toHaveText('NORMAL')
     expect(
-      await page.evaluate(() => (window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).document.roots[0]!.text),
+      await page.evaluate((switchTo) => {
+        const { document } = window.prototypeStore.getSnapshot() as ReadyEditorSnapshot
+        return switchTo === 'Agenda' ? document.roots[0]!.text : document.agendaDays![0]!.children[0]!.text
+      }, view),
     ).toBe(text)
   }
 

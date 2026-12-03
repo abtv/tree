@@ -1,4 +1,4 @@
-import { expect, launchTree, seedDocument, test, round } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, test, round } from './fixtures'
 import { recordPerfResult } from '../results'
 
 interface SwitchProbe {
@@ -21,14 +21,18 @@ for (const scenario of [
     userDataDir,
   }, testInfo) => {
     const date = new Date()
-    const canonical = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const calendar = agendaDay(date, [])
+    const rows = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `${prefix}-${index}`,
+        text: `${calendar.text} Node ${index} ${index % 4 === 0 ? 'Short line.' : 'Navigation text with wrapped lines. '.repeat(8)}`,
+        children: [],
+      }))
     seedDocument(userDataDir, {
+      version: 8,
       document: {
-        roots: Array.from({ length: 100000 }, (_, index) => ({
-          id: `switch-${index}`,
-          text: `${canonical} Node ${index} ${index % 4 === 0 ? 'Short line.' : 'Navigation text with wrapped lines. '.repeat(8)}`,
-          children: [],
-        })),
+        roots: rows('switch', 50000),
+        agendaDays: [{ ...calendar, children: rows('calendar', 50000) }],
       },
       location: { currentParentId: null, selectedNodeId: 'switch-0' },
     })
@@ -70,15 +74,15 @@ for (const scenario of [
       globalThis.addEventListener('keydown', (event) => {
         if (event.metaKey || !['j', 'k'].includes(event.key)) return
         const element = document.activeElement as HTMLElement | null
-        const row = element?.closest<HTMLElement>('[data-node-id],[data-agenda-key]')
+        const row = element?.closest<HTMLElement>('[data-node-id],[data-day]')
         const cursor =
           element instanceof HTMLTextAreaElement ? element.selectionStart : document.getSelection()?.focusOffset
-        probe.positions.push(`${row?.dataset.nodeId ?? row?.dataset.agendaKey}:${cursor}`)
+        probe.positions.push(`${row?.dataset.nodeId ?? row?.dataset.day}:${cursor}`)
       })
       new MutationObserver((records) => {
         for (const record of records)
           for (const node of record.addedNodes) {
-            if (node instanceof HTMLElement && node.matches('.agenda-list,.node-list')) probe.mounts++
+            if (node instanceof HTMLElement && node.matches('.agenda-notebook,.node-list')) probe.mounts++
           }
       }).observe(document.querySelector('main.tree-app')!, { childList: true, subtree: true })
     })
@@ -105,7 +109,7 @@ for (const scenario of [
       () => (globalThis as unknown as { switchProbe: SwitchProbe }).switchProbe.releaseDelay!,
     )
     expect(releaseDelay).toBeLessThan(50)
-    const correctDestination = (await window.locator('.agenda-list').count()) > 0 !== scenario.agenda
+    const correctDestination = (await window.locator('.agenda-notebook').count()) > 0 !== scenario.agenda
     const navigation = await app.evaluate(
       async ({ BrowserWindow }, { scenario, correctDestination }) => {
         const target = BrowserWindow.getAllWindows().find((win) =>
@@ -165,7 +169,7 @@ for (const scenario of [
     expect(new Set(probe.positions).size).toBeGreaterThan(10)
     expect(metrics.maxInputAgeMs).toBeLessThan(50)
     expect(metrics.maxPaintCallbackMs).toBeLessThan(100)
-    await expect(window.locator('.agenda-list')).toHaveCount(scenario.agenda ? 1 : 0)
+    await expect(window.locator('.agenda-notebook')).toHaveCount(scenario.agenda ? 1 : 0)
     await window.screenshot({ path: testInfo.outputPath('after-repeated-switching.png') })
   })
 }

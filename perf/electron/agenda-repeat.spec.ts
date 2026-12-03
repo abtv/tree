@@ -32,8 +32,8 @@ for (const vimEnabled of [true, false]) {
             requestAnimationFrame(() =>
               requestAnimationFrame(() => {
                 sample.feedback = performance.now() - event.timeStamp
-                const row = document.activeElement?.closest<HTMLElement>('.node-row,.agenda-row')
-                sample.row = row?.dataset.agendaKey ?? row?.dataset.nodeId
+                const row = document.activeElement?.closest<HTMLElement>('.node-row,.agenda-notebook-heading')
+                sample.row = row?.dataset.day ?? row?.dataset.nodeId
               }),
             )
           },
@@ -73,7 +73,7 @@ for (const vimEnabled of [true, false]) {
       // Checking the release delay retains the backlog guard before choosing a destination.
       // Autorepeat merging makes native-input parity independent of the final view.
       expect(releaseDelay).toBeLessThan(250)
-      const correctDestination = (await window.locator('.agenda-list').count()) > 0 !== (destination === 'agenda')
+      const correctDestination = (await window.locator('.agenda-notebook').count()) > 0 !== (destination === 'agenda')
       const motions = await app.evaluate(
         async ({ BrowserWindow }, { correctDestination, vimEnabled }) => {
           const contents = BrowserWindow.getAllWindows()[0]!.webContents
@@ -128,8 +128,10 @@ for (const vimEnabled of [true, false]) {
       expect(maxDelay).toBeLessThan(250)
       expect(maxFeedback).toBeLessThan(300)
       expect(new Set(samples.map((sample) => sample.row).filter(Boolean)).size).toBeGreaterThan(1)
-      await expect(window.locator('.agenda-list')).toHaveCount(destination === 'agenda' ? 1 : 0)
-      expect(await window.evaluate(() => document.activeElement?.matches('.node-input,.agenda-row'))).toBe(true)
+      await expect(window.locator('.agenda-notebook')).toHaveCount(destination === 'agenda' ? 1 : 0)
+      expect(await window.evaluate(() => document.activeElement?.matches('.node-input,.agenda-notebook-heading'))).toBe(
+        true,
+      )
       await window.screenshot({ path: info.outputPath('recovery.png') })
     })
   }

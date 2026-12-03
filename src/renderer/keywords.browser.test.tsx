@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import { dayNumberOf, formatCanonicalDate } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { editorAt, renderApp } from './test/browser-harness'
 
-// Keyword-view pointer cases that need a trusted press: the press focuses the editor before its click, and a Cmd+press
-// on read-only Agenda text must not activate the row before the click arrives. They moved here from
-// e2e/electron/keywords.spec.ts; App.keywords.test.tsx owns the same rules through focus() and synthetic clicks.
+// Use trusted presses to exercise focus before click and the primary modifier on a rendered keyword.
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
 const keywordTexts = (element: Element | null | undefined): (string | null)[] =>
@@ -45,12 +45,22 @@ it('gives the selection back to the row the heading left when that row is clicke
 // @requirement PRODUCT.md §20.16.2
 // @requirement PRODUCT.md §20.16.4
 it.each([false, true])(
-  'opens the clicked keyword from a read-only Agenda row with a hand pointer (Vim %s)',
+  'opens the clicked keyword from an Agenda note with a hand pointer (Vim %s)',
   async (vimEnabled) => {
+    const date = { year: 2026, month: 10, day: 8 }
+    const today = dayNumberOf(date)
     const { container } = await renderApp({
       vimEnabled,
+      services: { today: () => today },
       document: {
-        roots: [{ id: 'entry', text: 'Team asks Alex 2000-01-01', marked: true, children: [] }],
+        roots: [{ id: 'entry', text: 'Call Alex', children: [] }],
+        agendaDays: [
+          {
+            id: agendaDayId(today),
+            text: formatCanonicalDate(date),
+            children: [{ id: 'calendar-entry', text: 'Team asks Alex', children: [] }],
+          },
+        ],
         keywords: ['Alex', 'Team'],
       },
       location: { currentParentId: null, selectedNodeId: 'entry' },
@@ -58,13 +68,13 @@ it.each([false, true])(
     const editor = await editorAt(container, 1)
     editor.focus()
     await userEvent.keyboard('{Meta>}p{/Meta}')
-    const row = () => container.querySelector<HTMLElement>('.agenda-row[data-node-id="entry"]')
+    const row = () => container.querySelector<HTMLElement>('.node-row[data-node-id="calendar-entry"]')
     await vi.waitFor(() => {
-      if (row() === null) throw new Error('The marked node is not listed under Today yet')
+      if (row() === null) throw new Error('The Calendar note is not visible yet')
     })
-    const occurrences = () => [...row()!.querySelectorAll<HTMLElement>('.agenda-text .keyword-text')]
+    const occurrences = () => [...row()!.querySelectorAll<HTMLElement>('.node-input .keyword-text')]
 
-    expect(row()!.querySelector('.node-input')).toBeNull()
+    expect(row()!.querySelector('.node-input')).not.toBeNull()
     expect(occurrences().map((span) => span.textContent)).toEqual(['Team', 'Alex'])
 
     await userEvent.keyboard('{Meta>}')

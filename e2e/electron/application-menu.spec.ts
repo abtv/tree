@@ -44,12 +44,12 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
 
       await clickApplicationMenuItem(app, 'View', 'Agenda')
 
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
       await expect(window.getByRole('listbox', { name: 'Application commands' })).toHaveCount(0)
 
       await clickApplicationMenuItem(app, 'View', 'Agenda')
 
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
 
       await clickApplicationMenuItem(app, 'View', 'Tree')
 
@@ -91,7 +91,7 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
 
       await clickApplicationMenuItem(app, 'View', 'Agenda')
 
-      await expect(window.locator('.agenda-list')).toBeVisible()
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
 
       await clickApplicationMenuItem(app, 'View', 'Tree')
 

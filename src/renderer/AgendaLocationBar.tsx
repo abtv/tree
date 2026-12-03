@@ -1,7 +1,13 @@
-import type { AgendaState } from '../application/agenda-state'
+import type { DayNumber } from '../domain/calendar-date'
 import { agendaDateLabel } from './agenda-labels'
 
-export function AgendaLocationBar({ agenda }: { agenda: AgendaState }): React.JSX.Element {
+export function AgendaLocationBar({
+  agenda,
+  path = [],
+}: {
+  agenda: { today: DayNumber; presentation: { kind: 'timeline' } | { kind: 'focused-day'; day: DayNumber } }
+  path?: readonly { id: string; text: string }[]
+}): React.JSX.Element {
   return (
     <header className="location-bar agenda-location-bar" aria-label="Current location">
       <span className="location-icon" role="img" aria-label="Agenda" title="Agenda">
@@ -16,6 +22,16 @@ export function AgendaLocationBar({ agenda }: { agenda: AgendaState }): React.JS
           <span className="location-current">{agendaDateLabel(agenda.presentation.day, agenda.today, true)}</span>
         </>
       )}
+      {path.map((node) => (
+        <span className="location-segment" key={node.id}>
+          <span className="location-separator" aria-hidden="true">
+            ›
+          </span>
+          <span className="location-current" title={node.text}>
+            {node.text}
+          </span>
+        </span>
+      ))}
     </header>
   )
 }

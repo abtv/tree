@@ -1,4 +1,3 @@
-import { activeAgendaOccurrence } from '../application/agenda-state'
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import { canRepeatStructuralChange } from './vim-structural-repeat'
 import type { KeyboardEvent } from 'react'
@@ -16,7 +15,6 @@ import {
   setSelectionRange,
   visualTextGeometry,
   visualLineCursor,
-  unmountedNodeGeometry,
 } from './editor-dom'
 import {
   applyTextEdits,
@@ -50,11 +48,9 @@ import {
   takeVimCharacter,
 } from './vim-command-state'
 import { editCaretTransition } from './vim-caret-transition'
-import { navigateVertically } from './vim-vertical-navigation'
+import { navigateNormalRows } from './vim-vertical-navigation'
 import { horizontalNavigation } from './vim-horizontal-navigation'
 import { normalLineCursor } from './vim-editing'
-import { agendaAllows } from './agenda-key-policy'
-import { createAgendaKeyDownHandler } from './agenda-row-keyboard'
 import { isNeutralKeydown } from './vim-key-aliases'
 import type { ShortcutProfile } from './shortcut-profile'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
@@ -284,43 +280,6 @@ export function handleVimKey(
   }
 
   const snapshot = store.getSnapshot()
-  if (snapshot.status === 'ready' && snapshot.agenda !== undefined) {
-    // Awaited characters above are text, even when they look like commands.
-    const plainPut = !visual && ['p', 'P'].includes(event.key) && !pending.operator && !pending.prefix
-    // Consume dd before Tree's node-deletion dispatch.
-    if (!visual && pending.operator === 'd' && event.key === 'd' && pending.prefix === undefined) {
-      clearPending(commandState)
-      return handled()
-    }
-    // Only a text register can put inside an existing Agenda node.
-    const textPut = plainPut && vim.register.current.kind === 'text'
-    if (!visual && pending.operator === undefined && pending.prefix === 'g' && event.key === 'd') {
-      createAgendaKeyDownHandler({ store, vim, shortcuts })(event)
-      return true
-    }
-    const structural =
-      event.key === '>' ||
-      event.key === '<' ||
-      (!visual && pending.prefix !== 'z' && ['o', 'O'].includes(event.key)) ||
-      (pending.prefix === 'g' && ['J', 'p', 'P', 'd'].includes(event.key)) ||
-      (['d', 'y', 'c'].includes(pending.operator ?? '') && ['j', 'k'].includes(event.key)) ||
-      (!visual && ['p', 'P'].includes(event.key) && !textPut) ||
-      (!visual && event.key === '.' && commandState.lastChange?.kind.startsWith('structural-'))
-    if (structural && !agendaAllows('match', 'structure')) {
-      clearPending(commandState)
-      return handled()
-    }
-    if (
-      !visual &&
-      pending.operator === undefined &&
-      ((['h', 'l', 'j', 'k', 'J', 'K', 'G', 'H', 'M', 'L'].includes(event.key) && pending.prefix === undefined) ||
-        (event.key === 'g' && pending.prefix === 'g') ||
-        pending.prefix === 'z')
-    ) {
-      createAgendaKeyDownHandler({ store, vim, shortcuts })(event)
-      return true
-    }
-  }
 
   /** `p`/`P`, or `gp`/`gP` when `past`: put the register and leave the caret after the inserted content. */
   const putRegister = (key: 'p' | 'P', past: boolean): void => {
@@ -555,21 +514,21 @@ export function handleVimKey(
   clearPending(commandState)
 
   if (!visual && event.key === '/' && store.getSnapshot().status === 'ready') {
-    const occurrence = snapshot.status === 'ready' ? activeAgendaOccurrence(snapshot.agenda) : undefined
+    const day = snapshot.status === 'ready' ? snapshot.agendaNotebook?.day : undefined
     store.search.begin({
       nodeId: node.id,
       offset: cursor,
-      ...(occurrence === undefined ? {} : { day: occurrence.day }),
+      ...(day === undefined ? {} : { day }),
     })
     return handled()
   }
   if (!visual && (event.key === 'n' || event.key === 'N')) {
-    const occurrence = snapshot.status === 'ready' ? activeAgendaOccurrence(snapshot.agenda) : undefined
+    const day = snapshot.status === 'ready' ? snapshot.agendaNotebook?.day : undefined
     store.search.navigate(
       {
         nodeId: node.id,
         offset: cursor,
-        ...(occurrence === undefined ? {} : { day: occurrence.day }),
+        ...(day === undefined ? {} : { day }),
       },
       event.key === 'n' ? 1 : -1,
       count,
@@ -688,86 +647,15 @@ export function handleVimKey(
     vim.revealVerticalCaret({ nodeId: node.id, cursor: target })
   } else if (!visual && (['j', 'k', 'J', 'K'].includes(event.key) || normalArrow)) {
     const direction = event.key.toLowerCase() === 'j' || event.key === 'ArrowDown' ? 'down' : 'up'
-    let measuredId: string | undefined
-    let measuredRow: ReturnType<typeof visualTextGeometry> | undefined
-    const geometry = (target: TreeNode): ReturnType<typeof visualTextGeometry> | undefined => {
-      if (measuredId === target.id) return measuredRow
-      measuredRow?.dispose()
-      measuredRow = undefined
-      measuredId = target.id
-      const element =
-        target.id === node.id
-          ? input
-          : target.id === (snapshot.status === 'ready' ? snapshot.location.currentParentId : null)
-            ? input.ownerDocument.querySelector<HTMLElement>('.current-parent-input')
-            : input.ownerDocument.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target.id)}"] .node-input`)
-      if (element !== null && element.getBoundingClientRect().width === 0) return undefined
-      measuredRow =
-        element === null
-          ? unmountedNodeGeometry(target, store.getVisibleRows().find((row) => row.node.id === target.id)?.depth ?? 0)
-          : visualTextGeometry(element)
-      return measuredRow
-    }
-    const goal = commandState.verticalGoal
-    const viewportWidth = input.ownerDocument.documentElement.clientWidth
-    const initialCaret = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
-    let previousCaret = initialCaret
-    try {
-      const startingGeometry = geometry(node)
-      const canMeasureLines = startingGeometry !== undefined
-      let preferredLeft =
-        goal !== undefined &&
-        goal.nodeId === node.id &&
-        goal.cursor === cursor &&
-        goal.viewportWidth === viewportWidth &&
-        goal.text === node.text &&
-        goal.focusToken === (snapshot.status === 'ready' ? snapshot.focus.token : undefined)
-          ? goal.left
-          : (startingGeometry?.position(cursor).left ?? 0)
-      navigateVertically({
-        store,
-        node,
-        caret: initialCaret,
-        direction,
-        count: count * (event.key === 'J' || event.key === 'K' ? 10 : 1),
-        applyCaretState: (nodeId, caret, fromFocus) => {
-          const state = store.getSnapshot()
-          if (
-            canMeasureLines &&
-            state.status === 'ready' &&
-            fromFocus &&
-            previousCaret.imageActive &&
-            !caret.imageActive
-          )
-            preferredLeft =
-              geometry(requireNode(state.document, nodeId).node)?.position(caret.cursor).left ?? preferredLeft
-          previousCaret = caret
-          if (fromFocus === undefined) vim.applyCaretState(nodeId, caret)
-          else vim.applyCaretState(nodeId, caret, fromFocus)
-          if (state.status === 'ready' && canMeasureLines) {
-            commandState.verticalGoal = {
-              nodeId,
-              cursor: caret.cursor,
-              left: preferredLeft,
-              viewportWidth,
-              focusToken: state.focus.token,
-              text: requireNode(state.document, nodeId).node.text,
-            }
-          }
-        },
-        textLineCursor: (target, cursor, entering, resetColumn) => {
-          if (!canMeasureLines) return undefined
-          if (resetColumn) preferredLeft = 0
-          const measured = geometry(target)
-          return measured === undefined
-            ? undefined
-            : visualLineCursor(target.text, measured.position, cursor, direction, preferredLeft, entering)
-        },
-      })
-    } finally {
-      measuredRow?.dispose()
-    }
-    vim.revealVerticalCaret()
+    navigateNormalRows({
+      store,
+      input,
+      node,
+      cursor,
+      direction,
+      count: count * (event.key === 'J' || event.key === 'K' ? 10 : 1),
+      vim,
+    })
   } else if (visual && event.key === 'v') {
     leaveVisual(vim, node, input, motionCursor, node.text.length)
   } else if (visual && event.key === 'o') {

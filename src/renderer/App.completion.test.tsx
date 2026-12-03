@@ -3,28 +3,36 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { LinkRange } from '../domain/document'
+import { dayNumberOf } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
 import { setSelectionRange } from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 type View = 'Tree' | 'Agenda'
 
 async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Plan ', suffix = '', links?: LinkRange[]) {
+  const notes = [
+    { id: 'n', text: prefix + suffix, ...(links === undefined ? {} : { links }), children: [] },
+    { id: 'other', text: '2026-10-09 Other', children: [] },
+  ]
+  const dayId = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
   const f = await createAppHarness({
     vimEnabled,
-    document: {
-      roots: [
-        { id: 'n', text: prefix + suffix, ...(links === undefined ? {} : { links }), children: [] },
-        { id: 'other', text: '2026-10-09 Other', children: [] },
-      ],
-    },
+    document:
+      view === 'Tree'
+        ? { roots: notes }
+        : {
+            roots: [{ id: 'tree-origin', text: '', children: [] }],
+            agendaDays: [{ id: dayId, text: '2026-10-08', children: notes }],
+          },
   })
   if (view === 'Agenda') {
     act(() => f.store.openAgenda())
     await settleApp()
-    fireEvent.click(f.container.querySelector('.agenda-row[data-node-id="n"]')!)
+    fireEvent.click(f.container.querySelector('.node-row[data-node-id="n"]')!)
     await settleApp()
   }
-  const editor = () => screen.getByRole('textbox', { name: view === 'Tree' ? 'Node 1' : 'Agenda node n' })
+  const editor = () => screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(editor())
   if (vimEnabled) await f.press(editor(), 'i')
   await f.focus(editor(), prefix.length)
@@ -42,7 +50,8 @@ async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Pla
     const field = editor()
     expect(field instanceof HTMLTextAreaElement ? field.value : field.textContent).toBe(text)
     expect(field).toHaveFocus()
-    expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['n', 'other'])
+    const siblings = view === 'Tree' ? f.snapshot().document.roots : f.node(dayId).children
+    expect(siblings.map((node) => node.id)).toEqual(['n', 'other'])
   }
   const acceptAndUndo = async (expression: string, date: string, key = 'Enter', acceptedSuffix = suffix) => {
     await press(key)

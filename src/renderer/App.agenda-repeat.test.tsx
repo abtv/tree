@@ -16,16 +16,16 @@ describe.each([false, true])('held Agenda shortcut (Vim %s)', (vimEnabled) => {
 
     fireEvent.keyDown(input, { key: 'p', metaKey: true })
 
-    expect(f.snapshot().agenda).toBeDefined()
+    expect(f.snapshot().agendaNotebook).toBeDefined()
     for (let i = 0; i < 19; i++) {
       fireEvent.keyDown(document.activeElement!, { key: 'p', metaKey: true, repeat: true })
     }
 
-    expect(f.snapshot().agenda).toBeDefined()
+    expect(f.snapshot().agendaNotebook).toBeDefined()
 
     await act(async () => vi.advanceTimersByTimeAsync(48))
 
-    expect(f.snapshot().agenda).toBeUndefined()
+    expect(f.snapshot().agendaNotebook).toBeUndefined()
     expect(f.snapshot().document).toBe(documentBefore)
     expect(screen.getByRole('textbox', { name: 'Node 1' })).toHaveFocus()
 
@@ -33,11 +33,11 @@ describe.each([false, true])('held Agenda shortcut (Vim %s)', (vimEnabled) => {
       fireEvent.keyDown(document.activeElement!, { key: 'p', metaKey: true, repeat: true })
     }
 
-    expect(f.snapshot().agenda).toBeUndefined()
+    expect(f.snapshot().agendaNotebook).toBeUndefined()
 
     await act(async () => vi.advanceTimersByTimeAsync(48))
 
-    expect(f.snapshot().agenda).toBeDefined()
+    expect(f.snapshot().agendaNotebook).toBeDefined()
     expect(f.snapshot().document).toBe(documentBefore)
   })
 
@@ -48,10 +48,10 @@ describe.each([false, true])('held Agenda shortcut (Vim %s)', (vimEnabled) => {
     })
 
     fireEvent.keyDown(document.activeElement!, { key: 'p', metaKey: true })
-    expect(f.snapshot().agenda).toBeDefined()
+    expect(f.snapshot().agendaNotebook).toBeDefined()
 
     fireEvent.keyDown(document.activeElement!, { key: 'p', metaKey: true })
-    expect(f.snapshot().agenda).toBeUndefined()
+    expect(f.snapshot().agendaNotebook).toBeUndefined()
   })
 
   it.each(['release', 'modifier release', 'blur', 'composition', 'pointer', 'wheel', 'unmount'] as const)(
@@ -73,7 +73,7 @@ describe.each([false, true])('held Agenda shortcut (Vim %s)', (vimEnabled) => {
       else fireEvent.compositionStart(document.activeElement!)
       await act(async () => vi.advanceTimersByTimeAsync(100))
 
-      expect(f.snapshot().agenda).toBeDefined()
+      expect(f.snapshot().agendaNotebook).toBeDefined()
     },
   )
 })

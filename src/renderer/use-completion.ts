@@ -28,7 +28,7 @@ export function useCompletion(
 } {
   const owner = useRef(new CompletionController())
   const input = useRef<HTMLElement | undefined>(undefined)
-  const context = useRef<{ parentId: string | null; agendaKey: string | undefined } | undefined>(undefined)
+  const context = useRef<{ parentId: string | null } | undefined>(undefined)
   const [presentation, setPresentation] = useState<CompletionPopupPresentation>()
   const project = useCallback((): void => {
     const popup = owner.current.popup
@@ -88,7 +88,6 @@ export function useCompletion(
         state.status !== 'ready' ||
         state.focus.nodeId !== popup.nodeId ||
         state.location.currentParentId !== context.current?.parentId ||
-        state.agenda?.selectedKey !== context.current?.agendaKey ||
         requireNode(state.document, popup.nodeId).node.text !== popup.text
       )
         close()
@@ -155,7 +154,7 @@ export function useCompletion(
       const state = store.getSnapshot()
       const now = new Date()
       const today =
-        (state.status === 'ready' ? state.agenda?.today : undefined) ??
+        (state.status === 'ready' ? state.agendaNotebook?.today : undefined) ??
         dayNumberOf({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() })
       const { text } = content
       const caret = getCaret(element)
@@ -168,10 +167,7 @@ export function useCompletion(
         store.emojiHistory.suggestions,
         suggestKeywords(store.keywordMatcher().keywords, text, caret, content.links),
       )
-      context.current =
-        state.status === 'ready'
-          ? { parentId: state.location.currentParentId, agendaKey: state.agenda?.selectedKey }
-          : undefined
+      context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined
       project()
     },
     [mode, locked, close, project, store, composition],

@@ -29,7 +29,9 @@ export function setAttachmentSummary(document: Document, counts: ReadonlyMap<Att
 function attachmentCountsFor(document: Document): ReadonlyMap<AttachmentId, number> {
   const cached = attachmentCountCache.get(document)
   if (cached !== undefined) return cached
-  const counts = countAttachmentIdsByTraversal(document.roots)
+  const counts = countAttachmentIdsByTraversal(
+    document.agendaDays === undefined ? document.roots : [...document.roots, ...document.agendaDays],
+  )
   attachmentCountCache.set(document, counts)
   return counts
 }

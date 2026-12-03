@@ -1,5 +1,6 @@
 // @editing-modes: both
 import {
+  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -24,15 +25,18 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     userDataDir,
   }) => {
     const view = remeasuredView
+    const rows = Array.from({ length: 400 }, (_, index) => ({
+      id: `row-${index}`,
+      text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
+      children: [],
+    }))
     seedDocument(userDataDir, {
+      version: 8,
       document: {
-        roots: Array.from({ length: 400 }, (_, index) => ({
-          id: `row-${index}`,
-          text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
-          children: [],
-        })),
+        roots: view === 'Tree' ? rows : [{ id: 'origin', text: 'Tree origin', children: [] }],
+        agendaDays: view === 'Agenda' ? [agendaDay('2026-10-08', rows)] : [],
       },
-      location: { currentParentId: null, selectedNodeId: 'row-0' },
+      location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'row-0' : 'origin' },
     })
     const { app, window } = await launchTree(userDataDir)
     await setMainWindowContentSize(app, { width: 700, height: 600 })
@@ -57,7 +61,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     const anchorHandle = await window.waitForFunction(() => {
       const viewport = document.querySelector('.scroll-viewport')!
       const bounds = viewport.getBoundingClientRect()
-      const row = [...document.querySelectorAll<HTMLElement>('.node-row, .agenda-row')].find((row) => {
+      const row = [...document.querySelectorAll<HTMLElement>('.node-row')].find((row) => {
         const rect = row.getBoundingClientRect()
         return row.dataset.nodeId !== undefined && rect.top >= bounds.top && rect.bottom < bounds.bottom
       })
@@ -83,22 +87,25 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
       )
       .toBeLessThan(1)
     await expect(editor).toBeFocused()
-    expect(await window.locator('.node-row, .agenda-row').count()).toBeLessThan(100)
+    expect(await window.locator('.node-row').count()).toBeLessThan(100)
   })
 
   // @requirement PRODUCT.md §20.1
   // @requirement PRODUCT.md §23.6
   test(`${wheeledView} keeps wrapped rows moving with first-visit wheel input`, async ({ userDataDir }, info) => {
     const view = wheeledView
+    const rows = Array.from({ length: 400 }, (_, index) => ({
+      id: `row-${index}`,
+      text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${'Readable wrapped content. '.repeat(1 + (index % 9))}`,
+      children: [],
+    }))
     seedDocument(userDataDir, {
+      version: 8,
       document: {
-        roots: Array.from({ length: 400 }, (_, index) => ({
-          id: `row-${index}`,
-          text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${'Readable wrapped content. '.repeat(1 + (index % 9))}`,
-          children: [],
-        })),
+        roots: view === 'Tree' ? rows : [{ id: 'origin', text: 'Tree origin', children: [] }],
+        agendaDays: view === 'Agenda' ? [agendaDay('2026-10-08', rows)] : [],
       },
-      location: { currentParentId: null, selectedNodeId: 'row-0' },
+      location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'row-0' : 'origin' },
     })
     const { app, window } = await launchTree(userDataDir)
     await setMainWindowContentSize(app, { width: 700, height: 600 })
@@ -139,7 +146,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
       for (let step = 0; step < 24; step++) {
         const before = await window.evaluate(() => {
           const bounds = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
-          return [...document.querySelectorAll<HTMLElement>('.node-row, .agenda-row')].flatMap((row) => {
+          return [...document.querySelectorAll<HTMLElement>('.node-row')].flatMap((row) => {
             const rect = row.getBoundingClientRect()
             return row.dataset.nodeId !== undefined && rect.bottom > bounds.top && rect.top < bounds.bottom
               ? [{ id: row.dataset.nodeId, top: rect.top }]
@@ -160,7 +167,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
         )
 
         const moved = await window.evaluate((before) => {
-          const rows = [...document.querySelectorAll<HTMLElement>('.node-row, .agenda-row')]
+          const rows = [...document.querySelectorAll<HTMLElement>('.node-row')]
           return before.flatMap(({ id, top }) => {
             const row = rows.find((row) => row.dataset.nodeId === id)
             return row === undefined ? [] : [row.getBoundingClientRect().top - top]
@@ -179,6 +186,6 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     expect(Math.max(...movements), 'Measurements must not add a visible jump to the wheel movement').toBeLessThan(25)
     await expect(editor).toBeFocused()
     expect(await selection()).toEqual(initialSelection)
-    expect(await window.locator('.node-row, .agenda-row').count()).toBeLessThan(100)
+    expect(await window.locator('.node-row').count()).toBeLessThan(100)
   })
 })

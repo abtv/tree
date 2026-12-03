@@ -213,7 +213,6 @@ function ReadyVimHelpView({
     shortcuts,
     blocked: false,
     readEditorCaret: readCaret,
-    readAgendaCaret: readCaret,
     restoreEditor: restoreRow,
     beforeOpen: resetAssembly,
     beforeJump: () => setMode('normal'),

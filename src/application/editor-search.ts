@@ -1,28 +1,44 @@
 import { locateNode, type Location } from '../domain/document'
+import { agendaDayOfNode, agendaParentId } from '../domain/document-agenda'
 import type { SearchScope } from '../domain/search-scope'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
-import { agendaAncestorKeys, AgendaRowsCache } from './agenda-rows'
 import { keywordViewRows, type KeywordViewState } from './keyword-view'
-import { focusedAgendaDay, applyAgendaCommand, type AgendaCommand, type AgendaState } from './agenda-state'
+import { agendaWeekDays } from './agenda-state'
 import { expandNode, governingViewOwner, isNodeExpanded, type ExpansionState } from './expansion-state'
 import type { EditorSnapshot, FocusIntent } from './editor-store-types'
+import type { AgendaNotebook } from './agenda-notebook'
+import type { DayNumber } from '../domain/calendar-date'
 
 type Navigation = Extract<SearchResult, { kind: 'navigate' }>
 type NavigationQueue = { direction: -1 | 1; count: number; repeats: number }[]
 
-type SearchView = { kind: 'tree'; expansion: ExpansionState } | { kind: 'agenda'; agenda: AgendaState }
+type SearchView = { kind: 'tree'; expansion: ExpansionState; agendaNotebook?: AgendaNotebook }
 
 export type SearchReveal = SearchView & { location: Location; focus: Omit<FocusIntent, 'token'> }
 
+function notebookSearchParent(state: ReadySnapshot): string | undefined {
+  const notebook = state.agendaNotebook
+  const parent = state.location.currentParentId
+  return notebook?.mode === 'day' &&
+    !notebook.headingSelected &&
+    parent !== null &&
+    parent !== agendaParentId(state.document, notebook.day)
+    ? parent
+    : undefined
+}
+
 /** Search closes whenever this key changes. */
 function scopeKeyOf(state: ReadySnapshot): string {
-  const agenda = state.agenda
+  const notebook = state.agendaNotebook
+  if (notebook !== undefined) {
+    return notebook.mode === 'week'
+      ? `notebook-week:${notebook.weekStart}`
+      : `notebook-day:${notebook.day}:${notebookSearchParent(state) ?? ''}`
+  }
   if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
-  return agenda === undefined
-    ? `tree:${state.location.currentParentId ?? ''}`
-    : `agenda:${agenda.scopeParentId ?? ''}:${agenda.weekStart}:${focusedAgendaDay(agenda) ?? 'timeline'}`
+  return `tree:${state.location.currentParentId ?? ''}`
 }
 
 /**
@@ -45,10 +61,35 @@ function lazyRowScope(state: ReadySnapshot, view: KeywordViewState): SearchScope
   }
 }
 
+function lazyNotebookScope(state: ReadySnapshot): SearchScope {
+  const notebook = state.agendaNotebook!
+  const parent = notebookSearchParent(state)
+  let sections: Extract<SearchScope, { kind: 'notebook' }>['days'] | undefined
+  return {
+    kind: 'notebook',
+    get days() {
+      sections ??= (notebook.mode === 'week' ? agendaWeekDays(notebook.weekStart) : [notebook.day]).map((day) => {
+        const located = locateNode(state.document, parent ?? agendaParentId(state.document, day))
+        const nodes =
+          located === undefined
+            ? []
+            : parent !== undefined
+              ? [located.node]
+              : located.siblings === state.document.agendaDays
+                ? located.node.children
+                : []
+        return { day, nodes }
+      })
+      return sections
+    },
+  }
+}
+
 /** Owns search navigation and its temporary folds; the store publishes view changes and schedules saves. */
 export class EditorSearch {
   public readonly session = new SearchSession()
   private readonly opened = new Set<string>()
+  private readonly notebookDaysOpened = new Set<DayNumber>()
   private state: ReadySnapshot | undefined
   private revision = 0
   private scope: SearchScope = { kind: 'tree', parentId: null }
@@ -60,10 +101,7 @@ export class EditorSearch {
   private readonly listeners = new Set<() => void>()
   private readonly jumpListeners = new Set<() => void>()
 
-  public constructor(
-    private readonly apply: (destination: SearchDestination) => boolean,
-    private readonly agendaRows: AgendaRowsCache,
-  ) {
+  public constructor(private readonly apply: (destination: SearchDestination) => boolean) {
     this.session.subscribe(() => this.listeners.forEach((listener) => listener()))
   }
 
@@ -81,33 +119,17 @@ export class EditorSearch {
   public update(state: ReadySnapshot): void {
     const previous = this.state
     this.state = state
-    const agenda = state.agenda
     const key = scopeKeyOf(state)
-    const projection = agenda === undefined ? undefined : this.agendaRows.getProjection(state.document, agenda)
+    // A keyword view's rows change with its own folds and listed members, not only with the document.
     const changedProjection =
-      (this.scope.kind === 'agenda' && this.scope.projection !== projection) ||
-      // A keyword view's rows change with its own folds and listed members, not only with the document.
-      // Moving the selection between the heading and a row replaces the view object but not its rows.
-      (state.keywordView !== undefined &&
-        (previous?.keywordView?.members !== state.keywordView.members ||
-          previous.keywordView.expansion !== state.keywordView.expansion))
+      state.keywordView !== undefined &&
+      (previous?.keywordView?.members !== state.keywordView.members ||
+        previous.keywordView.expansion !== state.keywordView.expansion)
     const changedScope = key !== this.scopeKey
     const changedDocument = previous?.document !== state.document
-    // In Tree, opened folds belong to the view Find changed. A star change that switches the view closes
-    // them before publication; ids left after any other view change, such as a dropped view, are not this
-    // view's choices, so ownership ends. Under Agenda, opened folds are Agenda days and branches, which a
-    // change of the hidden Tree view leaves alone.
-    if (
-      previous !== undefined &&
-      agenda === undefined &&
-      previous.expansion.viewOwnerId !== state.expansion.viewOwnerId
-    )
-      this.opened.clear()
-    if (
-      !this.applying &&
-      (previous?.focus !== state.focus || previous?.agenda?.selectedKey !== agenda?.selectedKey) &&
-      this.session.getSnapshot().draft === undefined
-    )
+    // A fold belongs to the expansion view it opened in.
+    if (previous !== undefined && previous.expansion.viewOwnerId !== state.expansion.viewOwnerId) this.opened.clear()
+    if (!this.applying && previous?.focus !== state.focus && this.session.getSnapshot().draft === undefined)
       this.interruptNavigation()
     if (!changedScope && !changedDocument && !changedProjection) return
     this.cancelNavigation()
@@ -117,15 +139,11 @@ export class EditorSearch {
       this.opened.clear()
     }
     this.scope =
-      state.keywordView !== undefined
-        ? lazyRowScope(state, state.keywordView)
-        : agenda === undefined
-          ? { kind: 'tree', parentId: state.location.currentParentId }
-          : {
-              kind: 'agenda',
-              projection: projection!,
-              ...(agenda.presentation.kind === 'timeline' ? {} : { focusedDay: agenda.presentation.day }),
-            }
+      state.agendaNotebook !== undefined
+        ? lazyNotebookScope(state)
+        : state.keywordView !== undefined
+          ? lazyRowScope(state, state.keywordView)
+          : { kind: 'tree', parentId: state.location.currentParentId }
     this.session.replaceContext({ document: state.document, revision: this.revision, scopeKey: key, scope: this.scope })
   }
 
@@ -160,15 +178,11 @@ export class EditorSearch {
   }
 
   public origin(state: ReadySnapshot, offset: number): SearchPosition {
-    if (state.agenda !== undefined) {
-      const row = this.agendaRows.get(state.document, state.agenda).find((row) => row.key === state.agenda!.selectedKey)
-      if (row !== undefined) {
-        if (row.kind === 'day' && row.overdue) {
-          const first = this.agendaRows.getProjection(state.document, state.agenda)[0]
-          return { beforeDay: first?.day ?? row.day, offset: 0 }
-        }
-        return row.kind === 'node' ? { nodeId: row.nodeId, day: row.day, offset } : { beforeDay: row.day, offset: 0 }
-      }
+    const notebook = state.agendaNotebook
+    if (notebook !== undefined) {
+      return notebook.headingSelected
+        ? { beforeDay: notebook.day, offset: 0 }
+        : { nodeId: state.location.selectedNodeId, day: notebook.day, offset }
     }
     // The keyword heading stands above the first row, so Find from it starts before every displayed match:
     // an offset before the first row's text puts even a match at its start after the origin.
@@ -182,39 +196,26 @@ export class EditorSearch {
 
   /** Release search-owned folds except ancestors needed to keep the current selection visible. */
   public hideView(state: ReadySnapshot): SearchView | undefined {
-    if (state.agenda !== undefined) {
-      const agenda = this.closeAgendaFolds(state, state.agenda)
-      this.hide()
-      return { kind: 'agenda', agenda }
-    }
     const expansion = this.closeTreeFolds(state)
+    const agendaNotebook = this.closeNotebookDays(state.agendaNotebook)
     this.hide()
-    return expansion === state.expansion ? undefined : { kind: 'tree', expansion }
+    return expansion === state.expansion && agendaNotebook === state.agendaNotebook
+      ? undefined
+      : { kind: 'tree', expansion, ...(agendaNotebook === undefined ? {} : { agendaNotebook }) }
   }
 
-  /**
-   * Ends ownership of Agenda folds, closing those that do not show the selected occurrence. When the folds
-   * were opened in the timeline that a newly focused day remembers, that timeline closes them too, keeping
-   * its own selection.
-   */
-  private closeAgendaFolds(state: ReadySnapshot, agenda: AgendaState, inTimelineReturn = false): AgendaState {
-    const opened = [...this.opened]
-    const collapsed = new Set(agenda.collapsed)
-    for (const key of this.takeFoldsToClose(this.selectedAgendaPath(state, agenda))) collapsed.add(key)
-    if (!inTimelineReturn || agenda.presentation.kind !== 'focused-day') return { ...agenda, collapsed }
-    const timeline = agenda.presentation.timelineReturn
-    const returned: AgendaState = { ...agenda, ...timeline, presentation: { kind: 'timeline' } }
-    const keep = this.selectedAgendaPath(state, returned)
-    const timelineCollapsed = new Set(timeline.collapsed)
-    for (const key of opened) if (!keep.has(key)) timelineCollapsed.add(key)
-    const timelineReturn = { ...timeline, collapsed: timelineCollapsed }
-    return { ...agenda, collapsed, presentation: { ...agenda.presentation, timelineReturn } }
+  private closeNotebookDays(notebook: AgendaNotebook | undefined, keep = notebook): AgendaNotebook | undefined {
+    if (this.notebookDaysOpened.size === 0) return notebook
+    const reopened = [...this.notebookDaysOpened]
+    this.notebookDaysOpened.clear()
+    if (notebook === undefined) return notebook
+    const collapsedDays = new Set(notebook.collapsedDays)
+    for (const day of reopened) if (keep?.day !== day || keep.headingSelected) collapsedDays.add(day)
+    return collapsedDays.size === notebook.collapsedDays.size ? notebook : { ...notebook, collapsedDays }
   }
 
-  private selectedAgendaPath(state: ReadySnapshot, agenda: AgendaState): Set<string> {
-    const selected = this.agendaRows.get(state.document, agenda).find((row) => row.key === agenda.selectedKey)
-    const projection = this.agendaRows.getProjection(state.document, agenda)
-    return new Set(selected?.kind === 'node' ? agendaAncestorKeys(projection, selected, agenda) : [])
+  public manualNotebookDay(day: DayNumber): void {
+    this.notebookDaysOpened.delete(day)
   }
 
   /** Ends ownership of Tree folds, closing those that do not show the selected node. */
@@ -235,32 +236,17 @@ export class EditorSearch {
 
   /** Resolve a destination and retain ownership only of folds opened to reveal it. */
   public revealView(state: ReadySnapshot, destination: SearchDestination): SearchReveal | undefined {
-    if (state.agenda !== undefined && destination.day !== undefined) {
-      const agenda = state.agenda
-      const occurrence = { nodeId: destination.nodeId, day: destination.day }
-      const projection = this.agendaRows.getProjection(state.document, agenda)
-      const path = agendaAncestorKeys(projection, occurrence, agenda)
-      if (path === undefined) return undefined
-      const collapsed = new Set(agenda.collapsed)
-      for (const key of path) {
-        if (collapsed.delete(key)) this.recordOpenedFold(key)
-      }
-      const revealed = { ...agenda, collapsed }
-      const rows = this.agendaRows.get(state.document, revealed)
-      const next = applyAgendaCommand(
-        revealed,
-        { kind: 'select', key: `node:${destination.day}:${destination.nodeId}`, cursor: destination.caret },
-        rows,
-      )
-      return {
-        kind: 'agenda',
-        agenda: { ...next, activity: { kind: 'dated', occurrence } },
-        location: { ...state.location, selectedNodeId: destination.nodeId },
-        focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
-      }
-    }
     const found = locateNode(state.document, destination.nodeId)
-    if (found === undefined || state.agenda !== undefined) return undefined
+    if (found === undefined) return undefined
+    const notebook = state.agendaNotebook
+    let parentId = state.location.currentParentId
+    if (notebook !== undefined) {
+      if (destination.day === undefined || agendaDayOfNode(state.document, destination.nodeId) !== destination.day)
+        return undefined
+      parentId = notebookSearchParent(state) ?? agendaParentId(state.document, destination.day)
+      if (notebook.mode === 'week' && notebook.collapsedDays.has(destination.day))
+        this.notebookDaysOpened.add(destination.day)
+    }
     // A keyword view searches only its displayed rows, so a match needs no fold and Tree's stay as they are.
     if (state.keywordView !== undefined)
       return {
@@ -270,9 +256,9 @@ export class EditorSearch {
         focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
       }
     let expansion = state.expansion
-    let inScope = state.location.currentParentId === null
+    let inScope = parentId === null
     for (const ancestor of found.ancestors) {
-      if (ancestor.id === state.location.currentParentId) {
+      if (ancestor.id === parentId) {
         inScope = true
         continue
       }
@@ -284,7 +270,7 @@ export class EditorSearch {
     return {
       kind: 'tree',
       expansion,
-      location: { ...state.location, selectedNodeId: destination.nodeId },
+      location: { currentParentId: parentId, selectedNodeId: destination.nodeId },
       focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
     }
   }
@@ -341,23 +327,22 @@ export class EditorSearch {
    * them. Closing Agenda discards its folds, and the Tree view kept none of search's.
    */
   public closeFoldsLeavingScope(next: ReadySnapshot, previous: EditorSnapshot): void {
-    if (this.opened.size === 0 || previous.status !== 'ready') return
-    if (previous.agenda !== undefined) {
-      if (next.agenda === undefined || scopeKeyOf(next) === scopeKeyOf(previous)) return
-      const focused = previous.agenda.presentation.kind === 'focused-day'
-      // Folds search opened in a focused day end with its folds, and update ends their ownership with the
-      // scope; the restored timeline keeps its own folds (§23.15).
-      if (focused && next.agenda.presentation.kind === 'timeline') return
-      // Only focusing a day carries timeline folds into the timeline it returns to.
-      next.agenda = this.closeAgendaFolds(next, next.agenda, !focused)
-      return
+    if (
+      previous.status === 'ready' &&
+      previous.agendaNotebook !== undefined &&
+      scopeKeyOf(next) !== scopeKeyOf(previous)
+    ) {
+      const notebook = this.closeNotebookDays(next.agendaNotebook, previous.agendaNotebook)
+      if (notebook !== undefined) next.agendaNotebook = notebook
     }
+    if (this.opened.size === 0 || previous.status !== 'ready') return
     if (next.expansion.viewOwnerId !== previous.expansion.viewOwnerId) return
     // A keyword view opened at the root level keeps the root location, yet Tree's rows are left.
     const leaves =
-      next.agenda !== undefined ||
-      next.location.currentParentId !== previous.location.currentParentId ||
-      (next.keywordView !== undefined && previous.keywordView === undefined)
+      next.agendaNotebook !== undefined || previous.agendaNotebook !== undefined
+        ? scopeKeyOf(next) !== scopeKeyOf(previous)
+        : next.location.currentParentId !== previous.location.currentParentId ||
+          (next.keywordView !== undefined && previous.keywordView === undefined)
     // Only a document change, such as a star, can change the view that governs an unchanged location.
     const switchesView =
       !leaves &&
@@ -370,14 +355,7 @@ export class EditorSearch {
 
   /** Tree expansion as a save stores it: search-owned folds stay runtime state, as if Find had closed. */
   public persistentExpansion(state: ReadySnapshot): ExpansionState {
-    // Under Agenda, opened folds are Agenda keys; the hidden Tree expansion holds none of search's.
-    return state.agenda === undefined ? this.treeFoldsEscapeLeaves(state) : state.expansion
-  }
-
-  public manualAgendaFold(command: Extract<AgendaCommand, { kind: 'fold' | 'toggle-fold' }>): void {
-    const all = command.kind === 'fold' && command.operation.endsWith('all')
-    if (all) this.opened.clear()
-    else this.opened.delete(command.key)
+    return this.treeFoldsEscapeLeaves(state)
   }
 
   /** Explicit manual choices transfer fold ownership away from search. */

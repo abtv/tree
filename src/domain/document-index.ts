@@ -3,6 +3,8 @@ import type { Document, LocatedNode, NodeId, NodeIndex, TreeNode } from './docum
 interface IndexInfo {
   parent: NodeIndex
   siblingIndex: ReadonlyMap<NodeId, number>
+  agendaRoots: ReadonlySet<NodeId>
+  agendaRootByDate: ReadonlyMap<NodeId, NodeId>
 }
 
 const indexCache = new WeakMap<Document, IndexInfo>()
@@ -11,6 +13,15 @@ function buildIndexInfo(document: Document): IndexInfo {
   const parent = new Map<NodeId, NodeId | null>()
   const siblingIndex = new Map<NodeId, number>()
   const stack: TreeNode[] = []
+  const agendaRoots = new Set<NodeId>()
+  const agendaRootByDate = new Map<NodeId, NodeId>()
+  for (const [index, root] of (document.agendaDays ?? []).entries()) {
+    agendaRoots.add(root.id)
+    agendaRootByDate.set(root.id.split('~', 1)[0]!, root.id)
+    parent.set(root.id, null)
+    siblingIndex.set(root.id, index)
+    stack.push(root)
+  }
   for (let index = document.roots.length - 1; index >= 0; index -= 1) {
     const root = document.roots[index]!
     parent.set(root.id, null)
@@ -26,7 +37,11 @@ function buildIndexInfo(document: Document): IndexInfo {
       stack.push(child)
     }
   }
-  return { parent, siblingIndex }
+  return { parent, siblingIndex, agendaRoots, agendaRootByDate }
+}
+
+export function indexedAgendaRootId(document: Document, canonicalId: NodeId): NodeId | undefined {
+  return document.agendaDays === undefined ? undefined : indexInfoFor(document).agendaRootByDate.get(canonicalId)
 }
 
 function indexInfoFor(document: Document): IndexInfo {
@@ -68,7 +83,8 @@ export function locateNode(document: Document, id: NodeId): LocatedNode | undefi
   // An inclusive upper bound is equivalent: the final valid iteration returns before it.
   for (let position = 0; position < pathIds.length; position += 1) {
     const pathId = pathIds[position]!
-    const siblings: readonly TreeNode[] = parent === null ? document.roots : parent.children
+    const siblings: readonly TreeNode[] =
+      parent?.children ?? (index.agendaRoots.has(pathId) ? document.agendaDays! : document.roots)
     const siblingIndex = index.siblingIndex.get(pathId)
     // These guards defend against an inconsistent derived index. With immutable input and
     // the index built/shared only for identical tree membership, each path ID has its slot.

@@ -1,15 +1,9 @@
-import {
-  replaceClickAgendaKey,
-  applyReplaceKey,
-  beginInsertSession,
-  takeReplaceClick,
-  type VimEditSessionState,
-} from './vim-edit-session'
+import { applyReplaceKey, beginInsertSession, type VimEditSessionState } from './vim-edit-session'
 import { countedInsertCopies, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
-import { getCaret, readEditableContent, setCaret, setEditableText } from './editor-dom'
+import { setCaret, setEditableText } from './editor-dom'
 import type { NodeVisualSelection, PendingCaret } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
 import {
@@ -100,18 +94,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     },
     countedInsertCopies: (input) => countedInsertCopies(session, input),
     handleReplaceKey: (input, key) => {
-      // A key can arrive before the row-click release timer. Start from the now-focused editor
-      // synchronously so the first typed character is never lost while waiting for that timer.
-      if (
-        session.replace === undefined &&
-        replaceClickAgendaKey(session) !== undefined &&
-        input.ownerDocument.activeElement === input &&
-        input.closest<HTMLElement>('.agenda-row')?.dataset.agendaKey === replaceClickAgendaKey(session)
-      ) {
-        takeReplaceClick(session)
-        const baseline = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-        startVimReplace(store, session, { nodeId: node.id, baseline, position: getCaret(input) })
-      }
       if (session.replace?.nodeId !== node.id) return false
       const result = applyReplaceKey(session.replace, key)
       if (result === undefined) return false
@@ -195,15 +177,12 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       enter: (nodeId) => {
         const state = store.getSnapshot()
         if (state.status !== 'ready' || state.location.currentParentId === nodeId) return false
-        if (state.agenda !== undefined) return false
         setNodeVisualSelection({ anchorId: nodeId, focusId: nodeId })
         rememberNodeRange(commandState, state.document, nodeId, nodeId)
         return true
       },
       move: moveNodeVisual,
       swap: () => {
-        const state = store.getSnapshot()
-        if (state.status !== 'ready' || state.agenda !== undefined) return
         if (nodeVisualSelection !== undefined) {
           setNodeVisualSelection({
             anchorId: nodeVisualSelection.focusId,

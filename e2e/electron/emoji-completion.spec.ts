@@ -1,5 +1,6 @@
 // @editing-modes: both
 import {
+  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -200,17 +201,22 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
   test(`accepts, selects, ignores and undoes emoji in ${acceptanceView}`, async ({ userDataDir }) => {
     const view = acceptanceView
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
+      version: 8,
+      document: {
+        roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }],
+        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text: '2026-10-08 Plan ', children: [] }])],
+      },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
     const { window } = await launchTree(userDataDir)
 
     await setAgendaToday(window)
+    const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'calendar' : 'n'}"] .node-input`)
     if (view === 'Agenda') {
       await window.keyboard.press('Meta+p')
-      await window.locator('.agenda-row[data-node-id="n"]').click()
+      await input.click()
+      await expect(input).toBeFocused()
     }
-    const input = window.getByRole('textbox', { name: view === 'Agenda' ? 'Agenda node n' : 'Node 1', exact: true })
     if (mode === 'vim') {
       await window.keyboard.press('Escape')
       await window.keyboard.press('i')
@@ -354,7 +360,11 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §20.12
   test('shares accepted MRU between Tree and Agenda and preserves it across restart', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
+      version: 8,
+      document: {
+        roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }],
+        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text: '2026-10-08 Plan ', children: [] }])],
+      },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
     const first = await launchTree(userDataDir)
@@ -376,8 +386,9 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
     await expect(popup.getByRole('option').first()).toContainText(':rabbit:')
     await first.window.keyboard.press('Escape')
     await first.window.keyboard.press('Meta+p')
-    await first.window.locator('.agenda-row[data-node-id="n"]').click()
-    const agendaInput = first.window.getByRole('textbox', { name: 'Agenda node n', exact: true })
+    const agendaInput = first.window.locator('[data-node-id="calendar"] .node-input')
+    await agendaInput.click()
+    await expect(agendaInput).toBeFocused()
     const length = await agendaInput.evaluate((element) => element.textContent!.length)
     await setCursor(agendaInput, length)
     await first.window.keyboard.type(' :')

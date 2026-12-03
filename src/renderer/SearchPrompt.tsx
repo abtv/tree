@@ -102,7 +102,7 @@ export function SearchPrompt({
             // The switch reaches another view, as the other `Cmd+P` paths do (PRODUCT §20.2.6).
             beforeViewChange?.()
             const state = store.getSnapshot()
-            if (state.status === 'ready' && state.agenda !== undefined) store.closeAgenda()
+            if (state.status === 'ready' && state.agendaNotebook !== undefined) store.closeAgenda()
             else store.openAgenda(active instanceof HTMLElement ? getCaret(active) : undefined)
           } else if (event.key === 'Escape') {
             event.preventDefault()

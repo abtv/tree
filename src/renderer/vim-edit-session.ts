@@ -120,24 +120,18 @@ export type VimReplaceGesture =
       readonly kind: 'pressed' | 'settling'
       readonly identity: object
       readonly moved: boolean
-      readonly agendaKey?: string
     }
 
 export function createVimEditSessionState(): VimEditSessionState {
   return { register: { kind: 'empty' }, replaceGesture: { kind: 'idle' } }
 }
 
-export function beginReplaceClick(state: VimEditSessionState, agendaKey?: string): void {
+export function beginReplaceClick(state: VimEditSessionState): void {
   state.replaceGesture = {
     kind: 'pressed',
     identity: {},
     moved: false,
-    ...(agendaKey === undefined ? {} : { agendaKey }),
   }
-}
-
-export function replaceClickAgendaKey(state: VimEditSessionState): string | undefined {
-  return state.replaceGesture.kind === 'idle' ? undefined : state.replaceGesture.agendaKey
 }
 
 export function replaceClickMoved(state: VimEditSessionState): boolean {
