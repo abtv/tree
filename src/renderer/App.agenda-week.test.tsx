@@ -52,6 +52,68 @@ it('reads the argument of a Vim find or replace on a date as a character, not a 
   expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
 })
 
+// @requirement PRODUCT.md §20.2.16
+// @requirement PRODUCT.md §20.2.32
+it.each([
+  { pending: 'g', next: 'd', result: 'keeps the week' },
+  { pending: '3', next: 'j', result: 'moves one step' },
+  { pending: 'z', next: 'a', result: 'keeps the day open' },
+])('discards a pending date command at Space, so a later $next $result', async ({ pending, next }) => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
+      agendaDays: [
+        { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] },
+      ],
+    },
+  })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  const date = screen.getByRole('textbox', { name: 'Thu Oct 8' })
+
+  // As in Tree, Space does not start Leader while a command is pending, and `t m` is a find.
+  for (const key of [pending, ' ', 't', 'm', next]) await f.press(date, key)
+
+  const notebook = f.snapshot().agendaNotebook!
+  expect(notebook.mode).toBe('week')
+  expect(notebook.collapsedDays.has(today)).toBe(false)
+  expect(f.snapshot().location.selectedNodeId).toBe(next === 'j' ? 'note' : agendaDayId(today))
+})
+
+// @requirement PRODUCT.md §20.2.6
+it.each([
+  { command: 'Undo', key: 'z', mode: 'week' },
+  { command: 'Open Day', key: '.', mode: 'day' },
+])('ends character Visual on a date for $command', async ({ key, mode }) => {
+  const f = await createAppHarness({ vimEnabled: true })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
+  await f.press(date, 'v')
+  await f.press(date, 'l')
+
+  await f.press(date, key, { metaKey: true })
+
+  expect(f.snapshot().agendaNotebook?.mode).toBe(mode)
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+  expect(date.selectionStart).toBe(date.selectionEnd)
+})
+
+// @requirement PRODUCT.md §20.2.6
+it('ends character Visual on a date for Return to Week', async () => {
+  const f = await createAppHarness({ vimEnabled: true })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.press(screen.getByRole('textbox', { name: 'Thu Oct 8' }), '.', { metaKey: true })
+  const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
+  await f.press(date, 'v')
+  await f.press(date, 'l')
+
+  await f.press(date, ',', { metaKey: true })
+
+  expect(f.snapshot().agendaNotebook?.mode).toBe('week')
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
 // @requirement PRODUCT.md §20.2.26
 it('returns the backward Vim date selection after canceling Find', async () => {
   const f = await createAppHarness({ vimEnabled: true })
