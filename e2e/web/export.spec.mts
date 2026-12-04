@@ -16,10 +16,13 @@ import {
 
 const activity = (page: Page) => page.locator('#data-activity')
 const activityText = (page: Page) => page.locator('#data-activity-text')
-const today = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
+// The page names the archive from its own clock. Reading that clock around the export accepts either day
+// when a run passes midnight.
+const pageDay = (page: Page) =>
+  page.evaluate(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  })
 
 // @requirement PRODUCT.md §20.2.28
 // @requirement PRODUCT.md §24.3
@@ -134,15 +137,17 @@ test('exports the saved notes and referenced images from a worker', async ({ new
   // An edit that has not been saved yet must be in the archive.
   await page.locator('[data-node-id="welcome"] .node-input').pressSequentially('Typed just before exporting ')
   const downloading = page.waitForEvent('download')
+  const dayBefore = await pageDay(page)
 
   await page.keyboard.press(`${primaryKey}+Shift+p`)
   await page.getByRole('combobox', { name: 'Command' }).fill('export-notes')
   await page.keyboard.press('Enter')
   const download = await downloading
+  const fileName = download.suggestedFilename()
 
-  expect(download.suggestedFilename()).toBe(`Tree Notes ${today()}.zip`)
+  expect([dayBefore, await pageDay(page)].map((day) => `Tree Notes ${day}.zip`)).toContain(fileName)
   await expect(activityText(page)).toHaveText(
-    `Exported “Tree Notes ${today()}.zip”. 1 image could not be found and was not included.`,
+    `Exported “${fileName}”. 1 image could not be found and was not included.`,
   )
 
   const panelBox = (await activity(page).boundingBox())!

@@ -112,7 +112,8 @@ test(
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
     await window.clock.install()
-    await window.clock.pauseAt(new Date())
+    // The installed page clock keeps running, so it can pass a time read here before the pause arrives.
+    await window.clock.pauseAt(new Date(Date.now() + 1000))
     await controlPostedTasksWithClock(window)
 
     await window.keyboard.press('/')

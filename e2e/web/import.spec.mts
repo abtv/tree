@@ -21,10 +21,6 @@ import {
 const confirmation = (page: Page) => page.getByRole('dialog', { name: 'Replace Current Notes?' })
 const activity = (page: Page) => page.locator('#data-activity')
 const activityText = (page: Page) => page.locator('#data-activity-text')
-const today = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
 
 const archiveHead = serializeState(
   {
@@ -57,9 +53,12 @@ test('imports an exported archive into another browser profile after confirmatio
   const downloading = source.waitForEvent('download')
 
   await chooseMenuItem(source, 'Export Notes…')
-  const archivePath = test.info().outputPath(`Tree Notes ${today()}.zip`)
+  // The page names archives from its own clock, which export.spec.mts checks; reuse the names it gave.
+  const download = await downloading
+  const archiveName = download.suggestedFilename()
+  const archivePath = test.info().outputPath(archiveName)
 
-  await (await downloading).saveAs(archivePath)
+  await download.saveAs(archivePath)
   const sourceHead = await readStored(source, 'document', 'head')
 
   expect(sourceHead.document.roots[0]!.text).toContain('Typed before exporting')
@@ -87,7 +86,7 @@ test('imports an exported archive into another browser profile after confirmatio
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
   await expect(dialog.locator('p')).toHaveText([
-    new RegExp(`^“Tree Notes ${today()}\\.zip” \\(\\d+(\\.\\d)? KB\\) contains 9 nodes and 2 images\\.$`),
+    new RegExp(`^“${archiveName.replaceAll('.', '\\.')}” \\(\\d+(\\.\\d)? KB\\) contains 9 nodes and 2 images\\.$`),
     'Your current notes have 5 nodes and 0 images. Importing replaces them, and this cannot be undone.',
     '1 image that the notes use is not in the archive. Its node will show “Image could not be loaded.”',
     '',
@@ -112,11 +111,12 @@ test('imports an exported archive into another browser profile after confirmatio
   const firstExport = target.waitForEvent('download')
 
   await dialog.getByRole('button', { name: 'Export Current Notes First', exact: true }).click()
-  const current = await readDownloadedArchive(await firstExport)
+  const firstDownload = await firstExport
+  const current = await readDownloadedArchive(firstDownload)
 
   expect(current.names).toEqual(['document.json'])
   expect(JSON.parse(new TextDecoder().decode(current.entries.get('document.json')))).toEqual(targetHead)
-  await expect(dialog.locator('#import-confirm-status')).toHaveText(`Exported “Tree Notes ${today()}.zip”.`)
+  await expect(dialog.locator('#import-confirm-status')).toHaveText(`Exported “${firstDownload.suggestedFilename()}”.`)
 
   const reloaded = target.waitForEvent('load')
 

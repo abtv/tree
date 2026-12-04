@@ -4,6 +4,8 @@ const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, 
 // Exceed the production word threshold after indenting, so persistence needs no idle wait or fake clock.
 const savedChildText = `${date} 🐱 Smoke child one two three four five six seven eight nine ten.`
 export const childText = `${savedChildText.slice(0, -1)}!`
+// The application completes `today` from the page clock, which can pass midnight after this module loads.
+const pageToday = `(() => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-') })()`
 
 export interface SmokeDriver {
   click: (selector: string) => Promise<void>
@@ -155,18 +157,18 @@ export async function happyPath(driver: SmokeDriver) {
   const emojiPopup = '[role="listbox"][aria-label="Emoji suggestions"]'
   await driver.type(focused, 'today')
   await driver.waitFor(`return ${textAt(focused)} === 'today' &&
-    document.querySelector('${datePopup} [aria-selected="true"]')?.textContent.includes(${JSON.stringify(date)})`)
+    document.querySelector('${datePopup} [aria-selected="true"]')?.textContent.includes(${pageToday})`)
   await driver.press(focused, 'Enter')
   await driver.waitFor(`return !document.querySelector('${datePopup}') &&
-    ${textAt(focused)} === ${JSON.stringify(date)} &&
+    ${textAt(focused)} === ${pageToday} &&
     document.querySelectorAll('.node-row').length === ${initialRows + 1} &&
     document.activeElement?.closest('.node-row')?.getAttribute('data-depth') === '1'`)
   await driver.type(focused, ' :cat')
-  await driver.waitFor(`return ${textAt(focused)} === ${JSON.stringify(date + ' :cat')} &&
+  await driver.waitFor(`return ${textAt(focused)} === ${pageToday} + ' :cat' &&
     document.querySelector('${emojiPopup} [aria-selected="true"]')?.textContent.includes(':cat:')`)
   await driver.press(focused, 'Tab')
   await driver.waitFor(`return !document.querySelector('${emojiPopup}') &&
-    ${textAt(focused)} === ${JSON.stringify(date + ' 🐱')} &&
+    ${textAt(focused)} === ${pageToday} + ' 🐱' &&
     document.querySelectorAll('.node-row').length === ${initialRows + 1} &&
     document.activeElement?.closest('.node-row')?.getAttribute('data-depth') === '1'`)
   await driver.fill(focused, savedChildText)

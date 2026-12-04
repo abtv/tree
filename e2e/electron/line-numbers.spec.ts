@@ -141,8 +141,8 @@ test.describe('windowed line numbers', () => {
     'keeps full-list indices while mounting a bounded Tree and Agenda window',
     { tag: '@render' },
     async ({ userDataDir }) => {
-      const today = new Date()
-      const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+      // The day `setAgendaToday` pins, so a run across midnight still opens Agenda on the seeded day.
+      const date = '2026-10-08'
       seedDocument(userDataDir, {
         version: 8,
         document: {
@@ -157,6 +157,7 @@ test.describe('windowed line numbers', () => {
         location: { currentParentId: null, selectedNodeId: 'n8500' },
       })
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await setAgendaToday(window)
       await node(window, 8501).focus()
       const treeGeometry = await outlineGeometry(window.locator('.node-row'))
 
