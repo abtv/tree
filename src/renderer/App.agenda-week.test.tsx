@@ -52,6 +52,27 @@ it('reads the argument of a Vim find or replace on a date as a character, not a 
   expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
 })
 
+// @requirement PRODUCT.md §23.9
+// @requirement PRODUCT.md §23.13
+it('extends a character Visual date selection with a find and refuses replace', async () => {
+  const f = await createAppHarness({ vimEnabled: true })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
+  const selected = (): string => date.value.slice(date.selectionStart!, date.selectionEnd!)
+  await f.press(date, 'v')
+
+  await f.press(date, 'r')
+  await f.press(date, 'l')
+
+  expect(selected()).toBe('Th')
+
+  await f.press(date, 'f')
+  await f.press(date, 'c')
+
+  expect(selected()).toBe('Thu Oc')
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('VISUAL')
+})
+
 // @requirement PRODUCT.md §20.2.16
 // @requirement PRODUCT.md §20.2.32
 it.each([
@@ -80,6 +101,51 @@ it.each([
   expect(notebook.collapsedDays.has(today)).toBe(false)
   expect(f.snapshot().location.selectedNodeId).toBe(next === 'j' ? 'note' : agendaDayId(today))
 })
+
+// @requirement PRODUCT.md §20.2.16
+// @requirement PRODUCT.md §23.13
+it.each([
+  { pending: '3', interruption: 'Copy' },
+  { pending: 'f', interruption: 'Copy' },
+  { pending: 'd', interruption: 'Copy' },
+  { pending: '3', interruption: 'focus on another date' },
+  { pending: 'f', interruption: 'focus on another date' },
+  { pending: 'd', interruption: 'focus on another date' },
+])(
+  'ends a pending date command $pending at $interruption, so a later j moves one row',
+  async ({ pending, interruption }) => {
+    const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+    const notes = (prefix: string) =>
+      ['1', '2', '3', '4'].map((index) => ({ id: `${prefix}${index}`, text: `Note ${prefix}${index}`, children: [] }))
+    const f = await createAppHarness({
+      vimEnabled: true,
+      document: {
+        roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
+        agendaDays: [
+          { id: agendaDayId(today), text: '2026-10-08', children: notes('a') },
+          { id: agendaDayId(today + 1), text: '2026-10-09', children: notes('b') },
+        ],
+      },
+    })
+    await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+    const thursday = screen.getByRole('textbox', { name: 'Thu Oct 8' })
+    const friday = screen.getByRole('textbox', { name: 'Fri Oct 9' })
+    await f.press(thursday, pending)
+
+    let date = thursday
+    if (interruption === 'Copy') await f.press(thursday, 'c', { metaKey: true })
+    else {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+      await f.focus(friday)
+      hasFocus.mockRestore()
+      date = friday
+    }
+    await f.press(date, 'j')
+
+    expect(f.snapshot().location.selectedNodeId).toBe(date === thursday ? 'a1' : 'b1')
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+  },
+)
 
 // @requirement PRODUCT.md §20.2.19
 // @requirement PRODUCT.md §23.13
