@@ -5,7 +5,8 @@ import { agendaDateLabel } from './agenda-labels'
 import type { ShortcutProfile } from './shortcut-profile'
 import { isNeutralKeydown } from './vim-key-aliases'
 import type { VimTextCommandState } from './vim-session-finish'
-import { parseCount, textMotion } from './vim-text-commands'
+import { beginVimCharacter, clearPending, takeVimCharacter } from './vim-command-state'
+import { parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
 
 interface DateVisualSelection {
   input: HTMLInputElement
@@ -56,6 +57,17 @@ function clearDateVerticalGoal(vim: VimTextCommandState | undefined): void {
   if (vim?.commandState.verticalGoal?.agendaKey !== undefined) vim.commandState.verticalGoal = undefined
 }
 
+/**
+ * The heading's unfinished Vim command. `character` waits for the argument of `f`, `F`, `t`, `T` or `r` in the
+ * shared Vim state, as in Tree, so Leader leaves that key alone; `blocked-character` waits for the argument of a
+ * find after a blocked operator.
+ */
+type HeadingPending = 'g' | 'z' | 'yank' | 'blocked-operator' | 'character' | 'blocked-character'
+
+function awaitsCharacter(pending: HeadingPending | undefined): boolean {
+  return pending === 'character' || pending === 'blocked-character'
+}
+
 function copyDateText(store: EditorStore, text: string, register?: VimTextCommandState['register']): void {
   if (text.length === 0) return
   if (register !== undefined) register.current = { kind: 'text', value: text }
@@ -96,7 +108,7 @@ export function AgendaNotebookView({
   renderDay: (section: AgendaNotebookSection, lineNumberDigits: number) => ReactNode
 }): React.JSX.Element {
   const heading = useRef<HTMLInputElement>(null)
-  const pending = useRef<'g' | 'z' | 'yank' | 'blocked-operator' | undefined>(undefined)
+  const pending = useRef<HeadingPending | undefined>(undefined)
   const pendingCount = useRef('')
   const dateVisual = useRef<DateVisualSelection | undefined>(undefined)
   const dateArrivalColumn = useRef<number | undefined>(undefined)
@@ -201,6 +213,7 @@ export function AgendaNotebookView({
                       }}
                       onSelect={(event) => paintDateCaret(event.currentTarget)}
                       onBlur={(event) => {
+                        if (vim !== undefined && awaitsCharacter(pending.current)) clearPending(vim.commandState)
                         pending.current = undefined
                         pendingCount.current = ''
                         const target = event.relatedTarget
@@ -240,8 +253,51 @@ export function AgendaNotebookView({
                         const countDigit = /^[1-9]$/u.test(key) || (key === '0' && count !== '')
                         if (!upArrow && !downArrow && !(vimNormal && plain && (countDigit || /^[jJkKg]$/u.test(key))))
                           resetDateColumn()
+                        const placeCaret = (target: number | undefined): void => {
+                          if (target === undefined) return
+                          const next = Math.min(target, input.value.length - 1)
+                          if (visual === undefined) {
+                            input.setSelectionRange(next, next)
+                            paintDateCaret(input)
+                          } else {
+                            visual.focus = next
+                            selectDateCharacters(visual)
+                          }
+                        }
+                        const motionTarget = (motion: string, motionCount: number): number | undefined =>
+                          textMotion(input.value, visual?.focus ?? start, motion, motionCount)?.target
+                        const characterCommand = awaitsCharacter(prefix)
+                        // A modified key cancels the awaited character and runs as its own command.
+                        if (characterCommand && !plain && vim !== undefined) clearPending(vim.commandState)
                         if (primary && key.toLowerCase() === 'c') {
                           copyDateText(store, input.value.slice(start, end))
+                        } else if (plain && characterCommand) {
+                          // The awaited key is data, never a command. A find moves within the date; the date
+                          // cannot be replaced, a find after an operator changes nothing on the read-only
+                          // date, and a key that is not a character cancels the command.
+                          const taken = vim === undefined ? undefined : takeVimCharacter(vim.commandState, key)
+                          if (prefix === 'character' && taken?.kind === 'find')
+                            placeCaret(motionTarget(taken.motion, taken.count))
+                        } else if (
+                          vim !== undefined &&
+                          plain &&
+                          (prefix === undefined || prefix === 'blocked-operator' || prefix === 'yank') &&
+                          ((vimNormal && visual === undefined && prefix === undefined && key === 'r') ||
+                            ((vimNormal || visual !== undefined) && /^[fFtT]$/u.test(key)))
+                        ) {
+                          vim.commandState.pending = { count, motionCount: '' }
+                          const mode = visual === undefined ? 'normal' : 'visual'
+                          beginVimCharacter(vim.commandState, key, prefix === undefined ? mode : 'operator')
+                          pending.current = prefix === undefined ? 'character' : 'blocked-character'
+                        } else if (
+                          vim !== undefined &&
+                          plain &&
+                          (vimNormal || visual !== undefined) &&
+                          prefix === undefined &&
+                          (key === ';' || key === ',')
+                        ) {
+                          const motion = repeatedFindMotion(vim.commandState.lastFind, key === ',')
+                          if (motion !== undefined) placeCaret(motionTarget(motion, parseCount(count)))
                         } else if (visual !== undefined && plain && (key === 'Escape' || key === 'v')) {
                           leaveDateVisual(input, visual.focus)
                         } else if (visual !== undefined && plain && key === 'y') {
@@ -283,17 +339,7 @@ export function AgendaNotebookView({
                           (vimNormal || visual !== undefined) &&
                           (key === 'b' || key === 'w' || key === 'e')
                         ) {
-                          const target = textMotion(input.value, visual?.focus ?? start, key, parseCount(count))?.target
-                          if (target !== undefined) {
-                            const next = Math.min(target, input.value.length - 1)
-                            if (visual === undefined) {
-                              input.setSelectionRange(next, next)
-                              paintDateCaret(input)
-                            } else {
-                              visual.focus = next
-                              selectDateCharacters(visual)
-                            }
-                          }
+                          placeCaret(motionTarget(key, parseCount(count)))
                         } else if (
                           key === 'ArrowLeft' ||
                           key === 'ArrowRight' ||
@@ -369,6 +415,7 @@ export function AgendaNotebookView({
                         } else if (
                           plain &&
                           vimNormal &&
+                          prefix === undefined &&
                           (event.key === 'd' || event.key === 'c' || event.key === 'y')
                         ) {
                           pending.current = 'blocked-operator'

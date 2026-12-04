@@ -21,6 +21,37 @@ it('moves left from the displayed Vim block at the end of a date', async () => {
   expect(date.value.slice(date.selectionStart!, date.selectionEnd!)).toBe(' ')
 })
 
+// @requirement PRODUCT.md §23.9
+// @requirement PRODUCT.md §23.13
+it('reads the argument of a Vim find or replace on a date as a character, not a command', async () => {
+  const f = await createAppHarness({ vimEnabled: true })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
+  const document = f.snapshot().document
+  const notebook = f.snapshot().agendaNotebook
+  const caretAfter = async (...keys: string[]): Promise<number | null> => {
+    for (const key of keys) await f.press(date, key)
+    return date.selectionStart
+  }
+
+  expect(await caretAfter('f', 'c')).toBe(5)
+  expect(await caretAfter('r', 'o')).toBe(5)
+  expect(await caretAfter('F', 'h')).toBe(1)
+  expect(await caretAfter('t', 'j')).toBe(1)
+  expect(await caretAfter('t', '8')).toBe(7)
+  expect(await caretAfter('2', 'F', 'c')).toBe(7)
+  expect(await caretAfter('T', 'o')).toBe(7)
+  expect(await caretAfter('F', ' ')).toBe(3)
+  expect(await caretAfter(',')).toBe(7)
+  expect(await caretAfter('d', 'f', 'o')).toBe(7)
+  expect(await caretAfter('y', 't', 'j')).toBe(7)
+
+  expect(date).toHaveFocus()
+  expect(f.snapshot().document).toBe(document)
+  expect(f.snapshot().agendaNotebook).toEqual(notebook)
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
 // @requirement PRODUCT.md §20.2.26
 it('returns the backward Vim date selection after canceling Find', async () => {
   const f = await createAppHarness({ vimEnabled: true })
