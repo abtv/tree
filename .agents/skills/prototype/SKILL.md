@@ -10,9 +10,10 @@ Invoking this skill with a requested change is an explicit prototype request und
 ## Try stage
 
 1. Read only the code and requirements needed to make the change. Ask first only when the change needs a material product, data, persistence, compatibility, or architecture decision, or when competing reasonable readings would produce different results. Otherwise choose the simplest reading and state it.
-2. Make the smallest reversible change that lets the owner try the requested behavior. Do not write or update tests, run validation, update requirements, or commit. A quick build or type check is allowed only when it is needed to confirm that the app starts.
-3. Report in a few lines: "ready to try", what changed, how to trigger it, and what you did not check. Do not present the prototype as validated or complete.
-4. Iterate from the owner's feedback under the same conditions. If the owner rejects the direction and asks to undo it, revert only the prototype's own changes and preserve unrelated work.
+2. Make the smallest reversible change that lets the owner try the requested behavior. Do not write or update suite tests, run validation tiers, update requirements, or commit.
+3. Before every report, try the change yourself in the built application. Drive the changed behavior and the paths it touches with a disposable Playwright script under `.scratch/<task>/` that uses the Electron suite's fixtures and global setup. For a pixel-affecting change, inspect screenshots in every appearance; set the color scheme as the suite's appearance specs do. Fix what this finds. Do not hand the owner a check you can run yourself.
+4. Report in a few lines: "ready to try", what changed, how to trigger it, what you checked in the application, and what you could not check, such as native window controls hidden in test windows. Do not present the prototype as validated or complete.
+5. Iterate from the owner's feedback under the same conditions, including step 3. If the owner rejects the direction and asks to undo it, revert only the prototype's own changes and preserve unrelated work.
 
 Approval words such as "I like it" or "looks good" do not end this stage. Only an explicit acceptance such as "accepted" ("принято") or a request to finish or commit starts the finish stage.
 
