@@ -1,24 +1,64 @@
 import type { DayNumber } from '../domain/calendar-date'
-import { agendaParentId, dayFromAgendaId } from '../domain/document-agenda'
+import { agendaDayOfNode, agendaParentId, dayFromAgendaId } from '../domain/document-agenda'
 import { locateNode, type Document, type Location, type TreeNode } from '../domain/document'
-import { agendaWeekDays, offsetAgendaDay } from './agenda-state'
+import { agendaWeekDays, agendaWeekStart, offsetAgendaDay } from './agenda-state'
 import { buildVisibleRows, type VisibleRow } from './visible-rows'
 
+/**
+ * The Agenda presentation. The week shown is always the week of `day` (`agendaWeekStart`), so it is not
+ * stored separately and cannot disagree with the selected day.
+ */
 export interface AgendaNotebook {
   readonly today: DayNumber
-  readonly weekStart: DayNumber
   readonly day: DayNumber
   readonly mode: 'week' | 'day'
   readonly headingSelected: boolean
   readonly collapsedDays: ReadonlySet<DayNumber>
   readonly focusedCollapsed?: boolean
-  readonly returnToWeek?: {
-    readonly weekStart: DayNumber
-    readonly day: DayNumber
-    readonly noteId?: string
-    readonly cursor: number
-  }
+  readonly returnToWeek?: AgendaWeekReturn
   readonly origin: { readonly location: Location; readonly cursor: number }
+}
+
+/** The week selection that returning from an open day restores (`docs/PRODUCT.md` §23.15). */
+export interface AgendaWeekReturn {
+  readonly day: DayNumber
+  readonly noteId?: string
+  readonly cursor: number
+}
+
+export function notebookWeekReturn(notebook: AgendaNotebook, location: Location, cursor: number): AgendaWeekReturn {
+  return { day: notebook.day, cursor, ...(notebook.headingSelected ? {} : { noteId: location.selectedNodeId }) }
+}
+
+/**
+ * The notebook that shows a newly published Agenda selection. The selected node decides the day and whether
+ * its heading is selected, and a note selected in the week opens its folded day. A week shows only the notes
+ * directly under each date, so a selection inside a note, such as the first child that a repeated `o`
+ * creates, opens the day and enters that note, as `Cmd+.` does, and returning restores the week selection
+ * of `previous` (`docs/PRODUCT.md` §23.4, §23.13, §23.15).
+ */
+export function settleAgendaNotebook(
+  document: Document,
+  location: Location,
+  notebook: AgendaNotebook,
+  previous: { readonly notebook: AgendaNotebook | undefined; readonly location: Location; readonly cursor: number },
+): AgendaNotebook {
+  const day = agendaDayOfNode(document, location.selectedNodeId)
+  if (day === undefined) return notebook
+  const parentId = agendaParentId(document, day)
+  const headingSelected = location.selectedNodeId === parentId
+  const entersNote = notebook.mode === 'week' && !headingSelected && location.currentParentId !== parentId
+  const mode = entersNote ? 'day' : notebook.mode
+  const collapsedDays =
+    mode === 'week' && !headingSelected && notebook.collapsedDays.has(day)
+      ? new Set([...notebook.collapsedDays].filter((date) => date !== day))
+      : notebook.collapsedDays
+  const settled = { ...notebook, day, mode, headingSelected, collapsedDays }
+  if (entersNote && previous.notebook?.mode === 'week')
+    return { ...settled, returnToWeek: notebookWeekReturn(previous.notebook, previous.location, previous.cursor) }
+  return mode === 'day' && !headingSelected && notebook.focusedCollapsed
+    ? { ...settled, focusedCollapsed: false }
+    : settled
 }
 
 export interface AgendaNotebookSection {
@@ -96,8 +136,12 @@ export function agendaNotebookSections(
   notebook: AgendaNotebook,
   expanded: ReadonlySet<string>,
 ): readonly AgendaNotebookSection[] {
-  const days = notebook.mode === 'week' ? agendaWeekDays(notebook.weekStart) : [notebook.day]
-  return days.map((day) => agendaNotebookSection(document, notebook, expanded, day))
+  return agendaNotebookDays(notebook).map((day) => agendaNotebookSection(document, notebook, expanded, day))
+}
+
+/** The dates the presentation shows: the selected day's week, or the open day alone. */
+export function agendaNotebookDays(notebook: AgendaNotebook): readonly DayNumber[] {
+  return notebook.mode === 'week' ? agendaWeekDays(agendaWeekStart(notebook.day)) : [notebook.day]
 }
 
 export function agendaNotebookSection(

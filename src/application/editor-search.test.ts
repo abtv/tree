@@ -15,7 +15,6 @@ it('starts Find before the selected day heading or at the note caret', async () 
   const origin = { location: state().location, cursor: 0 }
   const agendaNotebook = {
     today: 100,
-    weekStart: 95,
     day: 100,
     mode: 'week' as const,
     headingSelected: true,
@@ -200,7 +199,6 @@ it('hides confirmed feedback and recounts when moving between two focused Agenda
     agendaNotebook: {
       day,
       today: 100,
-      weekStart: 95,
       mode: 'day',
       collapsedDays: new Set(),
       headingSelected: true,

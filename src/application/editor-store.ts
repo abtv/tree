@@ -112,6 +112,8 @@ import {
   advanceNotebookHeadings,
   agendaNotebookSection,
   agendaNotebookSections,
+  notebookWeekReturn,
+  settleAgendaNotebook,
   type AgendaNotebook,
   type AgendaNotebookSection,
 } from './agenda-notebook'
@@ -215,19 +217,12 @@ export class EditorStore {
         previous.status === 'ready' &&
         previous.focus.token !== next.focus.token &&
         (previous.agendaNotebook === notebook || !notebook.headingSelected)
-      ) {
-        const day = agendaDayOfNode(next.document, next.location.selectedNodeId)
-        if (day !== undefined) {
-          const headingSelected = next.location.selectedNodeId === agendaParentId(next.document, day)
-          const collapsedDays =
-            notebook.mode === 'week' && !headingSelected && notebook.collapsedDays.has(day)
-              ? new Set([...notebook.collapsedDays].filter((date) => date !== day))
-              : notebook.collapsedDays
-          next.agendaNotebook = { ...notebook, day, headingSelected, collapsedDays }
-          if (notebook.mode === 'day' && !headingSelected && notebook.focusedCollapsed)
-            next.agendaNotebook = { ...next.agendaNotebook, focusedCollapsed: false }
-        }
-      }
+      )
+        next.agendaNotebook = settleAgendaNotebook(next.document, next.location, notebook, {
+          notebook: previous.agendaNotebook,
+          location: previous.location,
+          cursor: previous.focus.cursor,
+        })
       this.searchOwner.closeFoldsLeavingScope(next, previous)
       this.retainListedRows(next, previous)
     },
@@ -587,7 +582,6 @@ export class EditorStore {
     this.endTextSession()
     const notebook: AgendaNotebook = {
       today,
-      weekStart: agendaWeekStart(today),
       day: today,
       mode: 'week',
       headingSelected: true,
@@ -663,7 +657,7 @@ export class EditorStore {
         headingSelected: true,
         focusedCollapsed: mode === undefined && day === notebook.day && notebook.focusedCollapsed === true,
         ...(mode === 'day' && notebook.mode === 'week'
-          ? { returnToWeek: this.captureNotebookWeek(state, notebook) }
+          ? { returnToWeek: notebookWeekReturn(notebook, state.location, state.focus.cursor) }
           : {}),
       },
       false,
@@ -671,23 +665,10 @@ export class EditorStore {
     )
   }
 
-  private captureNotebookWeek(
-    state: ReadySnapshot,
-    notebook: AgendaNotebook,
-  ): NonNullable<AgendaNotebook['returnToWeek']> {
-    return {
-      weekStart: notebook.weekStart,
-      day: notebook.day,
-      cursor: state.focus.cursor,
-      ...(notebook.headingSelected ? {} : { noteId: state.location.selectedNodeId }),
-    }
-  }
-
   private returnFromNotebookDay(state: ReadySnapshot, focused: AgendaNotebook): void {
     const { returnToWeek, ...notebook } = focused
     delete notebook.focusedCollapsed
     const day = returnToWeek?.day ?? focused.day
-    const weekStart = returnToWeek?.weekStart ?? focused.weekStart
     const noteId = returnToWeek?.noteId
     this.endTextSession()
     if (noteId !== undefined && agendaDayOfNode(state.document, noteId) === day && !notebook.collapsedDays.has(day)) {
@@ -701,7 +682,6 @@ export class EditorStore {
         ...state,
         agendaNotebook: {
           ...notebook,
-          weekStart,
           day,
           mode: 'week',
           headingSelected: location.selectedNodeId === parentId,
@@ -712,7 +692,7 @@ export class EditorStore {
           location.selectedNodeId === noteId ? returnToWeek!.cursor : 0,
         ),
       })
-    } else this.showNotebookDay(state, { ...notebook, weekStart, day, mode: 'week', headingSelected: true })
+    } else this.showNotebookDay(state, { ...notebook, day, mode: 'week', headingSelected: true })
   }
 
   public getNotebookSections(): readonly AgendaNotebookSection[] {
@@ -1525,11 +1505,9 @@ export class EditorStore {
   ): void {
     const day = adjacentAgendaDay(notebook.day, step)
     if (day === undefined) return
-    const weekStart = agendaWeekStart(day)
-    const crossingWeek = weekStart !== notebook.weekStart
-    if (crossingWeek) this.hideSearch()
+    if (agendaWeekStart(day) !== agendaWeekStart(notebook.day)) this.hideSearch()
     const state = this.runtime.ready()
-    const next = { ...(state.agendaNotebook ?? notebook), weekStart, day, headingSelected: true }
+    const next = { ...(state.agendaNotebook ?? notebook), day, headingSelected: true }
     const section = step < 0 ? agendaNotebookSection(state.document, next, state.expansion.expandedIds, day) : undefined
     const last = section?.rows.at(-1)
 
@@ -1556,11 +1534,10 @@ export class EditorStore {
     const skipped = Math.abs(day - notebook.day)
     if (skipped < 2) return 0
 
-    const weekStart = agendaWeekStart(day)
-    if (weekStart !== notebook.weekStart) this.hideSearch()
+    if (agendaWeekStart(day) !== agendaWeekStart(notebook.day)) this.hideSearch()
     const current = this.runtime.ready()
     this.endTextSession()
-    this.showNotebookDay(current, { ...(current.agendaNotebook ?? notebook), day, weekStart }, false, cursor)
+    this.showNotebookDay(current, { ...(current.agendaNotebook ?? notebook), day }, false, cursor)
     return skipped
   }
 
@@ -1666,7 +1643,7 @@ export class EditorStore {
       tree.agendaNotebook = {
         ...tree.agendaNotebook,
         mode: 'day',
-        returnToWeek: this.captureNotebookWeek(state, tree.agendaNotebook),
+        returnToWeek: notebookWeekReturn(tree.agendaNotebook, state.location, state.focus.cursor),
       }
     this.runtime.replaceReady(
       {
@@ -1705,7 +1682,6 @@ export class EditorStore {
         }
       tree.agendaNotebook = {
         today: this.agendaToday(),
-        weekStart: agendaWeekStart(agendaDay),
         day: agendaDay,
         mode: 'day',
         headingSelected: dayHeading,
@@ -2562,7 +2538,6 @@ export class EditorStore {
             today: notebook?.today ?? this.agendaToday(),
             mode: notebook?.mode ?? 'day',
             day: removedDay,
-            weekStart: agendaWeekStart(removedDay),
             headingSelected: true,
             focusedCollapsed: false,
             origin: notebook?.origin ?? { location: state.location, cursor: state.focus.cursor },
@@ -2582,7 +2557,6 @@ export class EditorStore {
         ...notebook,
         today: notebook?.today ?? this.agendaToday(),
         day,
-        weekStart: agendaWeekStart(day),
         mode,
         origin,
         headingSelected: location.selectedNodeId === parentId,

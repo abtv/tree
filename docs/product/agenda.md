@@ -68,7 +68,7 @@ Reordering and changes of parent use the Tree commands, restricted to the curren
 
 ### 23.13 Vim Node Commands
 
-Ordinary Agenda notes take the same Vim node commands as Tree, subject to §23.10. A day heading does not enter a structured node register or become a delete target. On its text, `v` starts a character selection and `y` copies that selection. `yy` copies the entire displayed date without its notes. These yanks write plain text to the Vim register and the system clipboard. The application Copy shortcut does not change the Vim register. The date's horizontal motions and character selection stay within its text.
+Ordinary Agenda notes take the same Vim node commands as Tree, subject to §23.10. In the week, a command that selects a new child inside a note, such as `.` repeating `o` from a day heading, opens that day and enters the note, as `Cmd+.` does. A day heading does not enter a structured node register or become a delete target. On its text, `v` starts a character selection and `y` copies that selection. `yy` copies the entire displayed date without its notes. These yanks write plain text to the Vim register and the system clipboard. The application Copy shortcut does not change the Vim register. The date's horizontal motions and character selection stay within its text.
 
 ### 23.14 Vim Whole-Node Selection
 

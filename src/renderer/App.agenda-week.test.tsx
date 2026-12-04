@@ -81,6 +81,39 @@ it.each([
   expect(f.snapshot().location.selectedNodeId).toBe(next === 'j' ? 'note' : agendaDayId(today))
 })
 
+// @requirement PRODUCT.md §20.2.19
+// @requirement PRODUCT.md §23.13
+it('opens the day and enters a week note when Vim dot repeats a date heading o on it', async () => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
+      agendaDays: [
+        { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] },
+      ],
+    },
+  })
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.press(screen.getByRole('textbox', { name: 'Thu Oct 8' }), 'o')
+  await f.input(document.activeElement as HTMLElement, 'x')
+  await f.press(document.activeElement as HTMLElement, 'Escape')
+  await f.press(document.activeElement as HTMLElement, 'j')
+  expect(f.snapshot().location.selectedNodeId).toBe('note')
+
+  await f.press(document.activeElement as HTMLElement, '.')
+
+  const { location, agendaNotebook } = f.snapshot()
+  expect(agendaNotebook?.mode).toBe('day')
+  expect(location.currentParentId).toBe('note')
+  expect(f.node(location.selectedNodeId).text).toBe('x')
+  expect(f.container.querySelector(`[data-node-id="${location.selectedNodeId}"] .node-input`)).toHaveFocus()
+  await f.press(document.activeElement as HTMLElement, ',', { metaKey: true })
+  await f.press(document.activeElement as HTMLElement, ',', { metaKey: true })
+  expect(f.snapshot().agendaNotebook?.mode).toBe('week')
+  expect(f.snapshot().location.selectedNodeId).toBe('note')
+})
+
 // @requirement PRODUCT.md §20.2.6
 it.each([
   { command: 'Undo', key: 'z', mode: 'week' },

@@ -5,10 +5,10 @@ import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
 import { keywordViewRows, type KeywordViewState } from './keyword-view'
-import { agendaWeekDays } from './agenda-state'
+import { agendaWeekStart } from './agenda-state'
 import { expandNode, governingViewOwner, isNodeExpanded, type ExpansionState } from './expansion-state'
 import type { EditorSnapshot, FocusIntent } from './editor-store-types'
-import type { AgendaNotebook } from './agenda-notebook'
+import { agendaNotebookDays, type AgendaNotebook } from './agenda-notebook'
 import type { DayNumber } from '../domain/calendar-date'
 
 type Navigation = Extract<SearchResult, { kind: 'navigate' }>
@@ -34,7 +34,7 @@ function scopeKeyOf(state: ReadySnapshot): string {
   const notebook = state.agendaNotebook
   if (notebook !== undefined) {
     return notebook.mode === 'week'
-      ? `notebook-week:${notebook.weekStart}`
+      ? `notebook-week:${agendaWeekStart(notebook.day)}`
       : `notebook-day:${notebook.day}:${notebookSearchParent(state) ?? ''}`
   }
   if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
@@ -68,7 +68,7 @@ function lazyNotebookScope(state: ReadySnapshot): SearchScope {
   return {
     kind: 'notebook',
     get days() {
-      sections ??= (notebook.mode === 'week' ? agendaWeekDays(notebook.weekStart) : [notebook.day]).map((day) => {
+      sections ??= agendaNotebookDays(notebook).map((day) => {
         const located = locateNode(state.document, parent ?? agendaParentId(state.document, day))
         const nodes =
           located === undefined

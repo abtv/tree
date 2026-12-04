@@ -19,6 +19,7 @@ import { handleKeywordHeadingKey, toggleKeywordAtCaret } from './keyword-heading
 import { AgendaNotebookView } from './AgendaNotebookView'
 import { navigateNormalRows } from './vim-vertical-navigation'
 import { agendaParentId } from '../domain/document-agenda'
+import { agendaWeekStart } from '../application/agenda-state'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
@@ -176,7 +177,7 @@ export function App({
   const priorNotebook = useRef<typeof agendaNotebook>(undefined)
   const captureWeekScroll = (viewport: HTMLDivElement | null): void => {
     if (viewport === null || agendaNotebook?.mode !== 'week') return
-    const { weekStart } = agendaNotebook
+    const weekStart = agendaWeekStart(agendaNotebook.day)
     const top = viewport.scrollTop
     if (lastWeekScroll.current?.weekStart !== weekStart || lastWeekScroll.current.top !== top)
       lastWeekScroll.current = { weekStart, top }
@@ -220,14 +221,15 @@ export function App({
     const viewport = viewportRef.current
     if (viewport === null || agendaNotebook.mode !== 'week') return
     const saved = lastWeekScroll.current
+    const weekStart = agendaWeekStart(agendaNotebook.day)
     if (
       previous?.mode === 'day' &&
-      previous.returnToWeek?.weekStart === agendaNotebook.weekStart &&
-      saved?.weekStart === agendaNotebook.weekStart
+      previous.returnToWeek !== undefined &&
+      agendaWeekStart(previous.returnToWeek.day) === weekStart &&
+      saved?.weekStart === weekStart
     )
       viewport.scrollTop = saved.top
-    if (saved?.weekStart !== agendaNotebook.weekStart)
-      lastWeekScroll.current = { weekStart: agendaNotebook.weekStart, top: viewport.scrollTop }
+    if (saved?.weekStart !== weekStart) lastWeekScroll.current = { weekStart, top: viewport.scrollTop }
   }, [agendaNotebook])
   // The keyword heading is not an editor: while it holds the selection, no node editor takes focus.
   const focus =

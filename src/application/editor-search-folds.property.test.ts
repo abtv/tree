@@ -11,6 +11,7 @@ import {
   type PersistedView,
   type TreeNode,
 } from '../domain/document'
+import { agendaWeekStart } from './agenda-state'
 import { EditorStore } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { savedExpansionViews, type ExpansionState } from './expansion-state'
@@ -431,7 +432,7 @@ async function checkAgendaSearchFolds(entries: readonly DatedEntry[], steps: rea
     const after = notebook()
 
     if (step.kind === 'find' || step.kind === 'repeat') {
-      expect(after.weekStart).toBe(before.weekStart)
+      expect(agendaWeekStart(after.day)).toBe(agendaWeekStart(before.day))
       expect(after.mode).toBe(before.mode)
       if (after.mode === 'day') expect(after.day).toBe(before.day)
       if (after.mode === 'week' && !after.headingSelected && closed.delete(after.day)) owned.add(after.day)

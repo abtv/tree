@@ -51,13 +51,13 @@ it.each([
 
   store.selectNotebookDay(last.day)
   store.moveSelection(movement, 3)
-  expect(notebook().weekStart).toBe(agendaWeekStart(boundary))
+  expect(agendaWeekStart(notebook().day)).toBe(agendaWeekStart(boundary))
   store.selectNotebookDay(boundary)
   const atBoundary = notebook()
   store.moveSelection(movement, 3)
 
   expect(notebook()).toBe(atBoundary)
-  expect(atBoundary).toMatchObject({ day: boundary, weekStart: agendaWeekStart(boundary), headingSelected: true })
+  expect(atBoundary).toMatchObject({ day: boundary, headingSelected: true })
   const days = store.getNotebookSections().map(({ day }) => day)
   expect(days).toContain(boundary)
   expect(days.every((day) => (direction === -1 ? day >= boundary : day <= boundary))).toBe(true)
@@ -73,7 +73,6 @@ it('walks over week edges across months and years without losing the column or T
       fc.constantFrom(-1 as const, 1 as const),
       async (today, direction) => {
         const { store, notebook, ready } = await open(today)
-        const start = notebook()
         const days = store.getNotebookSections().map(({ day }) => day)
 
         expect(days).toHaveLength(7)
@@ -87,14 +86,59 @@ it('walks over week edges across months and years without losing the column or T
         expect(notebook()).toMatchObject({
           today,
           day: edge + direction,
-          weekStart: start.weekStart + direction * 7,
           headingSelected: true,
           origin: { location: origin, cursor: 4 },
         })
         expect(ready().focus.cursor).toBe(6)
+        expect(store.getNotebookSections()[0]?.day).toBe(days[0]! + direction * 7)
       },
     ),
   )
+})
+
+// @requirement PRODUCT.md §23.4
+// @requirement PRODUCT.md §23.13
+it('opens the day and enters a week note when a command selects its new first child', async () => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const agendaDays = [
+    { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] },
+  ]
+  const { store, ready, notebook } = await open(today, agendaDays)
+  store.selectNode('note', 2)
+
+  // Vim `.` repeating `o` from a day heading creates the first child of the selected note.
+  store.createChildWithText('Child')
+
+  expect(ready().location).toEqual({ currentParentId: 'note', selectedNodeId: 'unused' })
+  expect(notebook()).toMatchObject({
+    mode: 'day',
+    day: today,
+    headingSelected: false,
+    returnToWeek: { day: today, noteId: 'note', cursor: 2 },
+  })
+  store.leave()
+  store.leave()
+  expect(notebook()).toMatchObject({ mode: 'week', day: today, headingSelected: false })
+  expect(ready().location).toEqual({ currentParentId: agendaDayId(today), selectedNodeId: 'note' })
+})
+
+// @requirement PRODUCT.md §23.3
+// @requirement PRODUCT.md §23.4
+it('derives the shown week from the selected day when the store selects a note of another week', async () => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const agendaDays = [
+    { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] },
+    { id: agendaDayId(today - 7), text: '2026-10-01', children: [{ id: 'earlier', text: 'Earlier', children: [] }] },
+  ]
+  const { store, notebook } = await open(today, agendaDays)
+  store.openSearchResult(agendaDayId(today - 7))
+
+  // The renderer offers only displayed rows; this store-level selection guards the derived week directly.
+  store.selectNode('note', 0)
+  store.leave()
+
+  expect(notebook()).toMatchObject({ mode: 'week', day: today })
+  expect(store.getNotebookSections().map(({ day }) => day)).toContain(today)
 })
 
 // @requirement PRODUCT.md §23.4
@@ -114,13 +158,13 @@ it.each([false, true])('enters the previous Sunday without opening its fold (fol
 
   store.moveSelection('up', 4)
 
-  expect(notebook()).toMatchObject({ weekStart: agendaWeekStart(sunday), day: sunday, headingSelected: folded })
+  expect(notebook()).toMatchObject({ day: sunday, headingSelected: folded })
   expect(notebook().collapsedDays.has(sunday)).toBe(folded)
   expect(ready().focus.cursor).toBe(4)
   if (!folded) expect(ready().location.selectedNodeId).toBe('last')
 
   store.moveSelection('down', 4)
 
-  expect(notebook()).toMatchObject({ weekStart: sunday + 1, day: sunday + 1, headingSelected: true })
+  expect(notebook()).toMatchObject({ day: sunday + 1, headingSelected: true })
   expect(ready().focus.cursor).toBe(4)
 })
