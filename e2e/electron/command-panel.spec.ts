@@ -25,6 +25,7 @@ import {
   fireIdleSave,
   describeForEachEditingMode,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const names = (page: Page) => page.locator('.command-name').allTextContents()
 async function open(page: Page, query = ''): Promise<void> {
@@ -571,7 +572,7 @@ test.describe('Normal command panel', () => {
         expect(panel!.width).toBe(status!.width)
         expect(await editor.boundingBox()).toEqual(before)
 
-        await expect(window).toHaveScreenshot(`command-panel-${appearance}.png`)
+        await expect(window).toHaveScreenshot(macOSSnapshot(`command-panel-${appearance}.png`))
       },
     )
   }
@@ -629,7 +630,7 @@ test.describe('Command panel application shortcut', () => {
         await expect(line).toHaveText('')
         expect((await input.boundingBox())!.x).toBe((await line.boundingBox())!.x)
 
-        await expect(window).toHaveScreenshot(`command-panel-standard-${appearance}.png`)
+        await expect(window).toHaveScreenshot(macOSSnapshot(`command-panel-standard-${appearance}.png`))
 
         await input.pressSequentially('appearance')
 

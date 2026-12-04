@@ -15,6 +15,7 @@ import {
   writeClipboardImage,
   writeClipboardImageSized,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const invalidPng = [
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -211,7 +212,11 @@ test.describe('image-only text caret (Vim editing only)', { tag: '@render' }, ()
     await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
     await expect(editor).toHaveCSS('height', '20px')
     await expect(editor).toHaveCSS('caret-color', 'rgb(59, 56, 51)')
+    await expect(editor).toBeFocused()
+    // Keep the native Insert caret visible throughout screenshot stabilization.
+    await editor.evaluate((element) => element.style.setProperty('caret-animation', 'manual'))
     await expect(row).toHaveScreenshot('image-only-insert-empty.png', { caret: 'initial' })
+    await editor.evaluate((element) => element.style.removeProperty('caret-animation'))
 
     await typeInto(editor, 'typed after row click')
 
@@ -241,7 +246,7 @@ test.describe('image-only text caret (Vim editing only)', { tag: '@render' }, ()
     await expect(imageButton).toHaveClass(/attachment-image-caret/)
     await expect(editor).toHaveClass(/node-input-image-caret/)
     await expect(imageButton).not.toHaveAttribute('data-recognition-incomplete', 'true', { timeout: 30_000 })
-    await expect(row).toHaveScreenshot('text-and-image-image-caret.png', { caret: 'initial' })
+    await expect(row).toHaveScreenshot(macOSSnapshot('text-and-image-image-caret.png'), { caret: 'initial' })
 
     await window.keyboard.press('Enter')
 

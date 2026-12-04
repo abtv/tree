@@ -597,6 +597,12 @@ npm run test:e2e -- e2e/electron/screenshot-stability.spec.ts --repeat-each=12 -
 
 Also repeat an existing `toHaveScreenshot` test, such as `e2e/electron/typed-input.spec.ts --grep 'operator-like punctuation'`, under both worker counts. Do not regenerate baselines merely because a comparison failed: first verify the canonical scale and inspect actual, expected, and diff images. Regenerate only baselines that disagree with confirmed stable rendering, and inspect every changed baseline under the visual workflow below. The scale decision is recorded in [ADR 0019](decisions/0019-canonical-e2e-rendering-scale.md). These checks cover canonical screenshot rendering. The Product Owner verifies native Retina presentation through the regular application (`npm run dev`) on a Retina display.
 
+The macOS 15 CI runner and newer macOS hosts can rasterize the same glyphs differently at the
+canonical scale. When that difference is confirmed, keep the ordinary baseline and give the affected
+assertion a `macOSSnapshot()` name with a companion `-macos15-darwin.png` baseline. The helper selects
+the companion by host version before comparing any pixels. Use the same comparison settings on
+both hosts, and inspect both variants when a UI change affects the captured state.
+
 ### Validation Evidence and Reuse
 
 Run `npm run validation:snapshot` to identify the repository inputs to a validation result. It reports `HEAD` and a deterministic digest of the tracked binary diff plus the paths, normalized executable modes, and contents of non-ignored untracked regular files; paths use locale-independent UTF-8 byte ordering, and untracked symlinks contribute their link target without reading the target. Regular-file modes are normalized to Git-style `100644` or `100755`, so other permission-bit changes do not affect the digest. The command accepts tracked diffs up to 100 MiB and fails rather than emitting partial evidence above that guard. The temporary root `WORKING_PLAN.md` is excluded to avoid making its recorded digest self-referential; supply the plan separately to review roles. Staging alone does not change the digest when file contents are unchanged. Ignored generated outputs are excluded; when a later check consumes generated artifacts such as `out/`, record the command and snapshot that produced them.

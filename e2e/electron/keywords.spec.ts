@@ -14,6 +14,7 @@ import {
   setCursor,
   pressShifted,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const roots = [
   { id: 'meet', text: 'Meet Alex   and Top  Bob today', children: [] },
@@ -76,7 +77,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
       .locator('.keyword-text')
       .evaluateAll((spans) => spans.map((span) => getComputedStyle(span).fontWeight))
     expect(weights).toEqual(['700', '700'])
-    await expect(window).toHaveScreenshot('keywords-tree.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-tree.png'))
 
     await setCursor(meet, 6)
     await window.keyboard.press('Enter')
@@ -109,7 +110,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     const text = await window.locator('.node-row[data-node-id="vim"] .node-input').boundingBox()
     expect(Math.abs(path!.x - text!.x)).toBeLessThanOrEqual(1)
     expect(path!.y + path!.height).toBeLessThanOrEqual(text!.y + 1)
-    await expect(window).toHaveScreenshot('keywords-view.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-view.png'))
 
     // `o` on a row creates a sibling in its real parent, shown in the same path group.
     await window.locator('.node-row[data-node-id="vim"] .node-input').click()
@@ -128,7 +129,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     await expect(window.getByRole('heading', { name: 'Alex' })).toBeFocused()
     await expect(window.locator('.node-focus-marker')).toHaveCount(0)
     expect(await window.evaluate(() => globalThis.getSelection()?.rangeCount ?? 0)).toBe(0)
-    await expect(window).toHaveScreenshot('keywords-heading-normal.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-heading-normal.png'))
     await window.keyboard.press('o')
     await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
     await window.keyboard.type('called')
@@ -417,7 +418,7 @@ test.describe('Keywords in standard editing', { tag: '@render' }, () => {
     await expect(heading).toBeVisible()
     await heading.click()
     await expect(heading).toBeFocused()
-    await expect(window).toHaveScreenshot('keywords-heading-standard.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-heading-standard.png'))
     await window.keyboard.press('Enter')
     await window.keyboard.type('joined')
     await expect(window.locator('.node-list .node-row').last().locator('.node-input')).toHaveText('Alex joined')

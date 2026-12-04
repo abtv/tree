@@ -26,14 +26,7 @@ async function capture(
     acknowledgements.push(session.send('Page.screencastFrameAck', { sessionId: frame.sessionId }))
   })
   try {
-    await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
-    await expect.poll(() => frames.length).toBeGreaterThan(0)
-    const before = frames.length
-
-    await action()
-
-    await expect.poll(() => frames.length).toBeGreaterThan(before)
-    const readFailures = () =>
+    const readFailures = (images: string[]) =>
       app.evaluate(
         ({ nativeImage }, { images, region }) => {
           return images.flatMap((data, index) => {
@@ -55,22 +48,47 @@ async function capture(
             return missing
           })
         },
-        { images: frames, region },
+        { images, region },
       )
+
+    await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
+    let firstPainted = -1
+    // A DOM check can observe Agenda while the compositor still presents the previous Tree view.
+    // Start the gesture only after the screencast has shown content in every measured band.
+    await expect
+      .poll(
+        async () => {
+          const initialFrames = frames.slice()
+          if (initialFrames.length === 0) return -1
+
+          const missing = new Set((await readFailures(initialFrames)).map(({ index }) => index))
+          firstPainted = initialFrames.findIndex((_, index) => !missing.has(index))
+          return firstPainted
+        },
+        { message: `${stage}: the starting view must be painted before the action` },
+      )
+      .toBeGreaterThanOrEqual(0)
+    const before = frames.length
+    const sampledFrames = () => frames.slice(firstPainted)
+
+    await action()
+
+    await expect.poll(() => frames.length).toBeGreaterThan(before)
     // A frame delivered during the action can still precede its paint. Negative controls
     // must observe the obstruction in compositor output before ending the capture.
-    if (waitForBlank) await expect.poll(async () => (await readFailures()).length).toBeGreaterThan(0)
+    if (waitForBlank) await expect.poll(async () => (await readFailures(sampledFrames())).length).toBeGreaterThan(0)
     await session.send('Page.stopScreencast')
     await Promise.all(acknowledgements)
     expect(overflow, 'Capture must remain bounded without silently discarding frames').toBe(false)
 
-    const failures = await readFailures()
+    const sampled = sampledFrames()
+    const failures = await readFailures(sampled)
     const reportPath = info.outputPath(`${stage}-frames.json`)
-    writeFileSync(reportPath, JSON.stringify({ captured: frames.length, failures }))
+    writeFileSync(reportPath, JSON.stringify({ captured: sampled.length, beforeFirstPaint: firstPainted, failures }))
     await info.attach(`${stage}-frames`, { path: reportPath, contentType: 'application/json' })
-    for (const index of new Set([0, frames.length - 1, ...failures.map((failure) => failure.index)])) {
+    for (const index of new Set([0, sampled.length - 1, ...failures.map((failure) => failure.index)])) {
       const path = info.outputPath(`${stage}-${index}.png`)
-      writeFileSync(path, Buffer.from(frames[index]!, 'base64'))
+      writeFileSync(path, Buffer.from(sampled[index]!, 'base64'))
       await info.attach(`${stage}-${index}`, { path, contentType: 'image/png' })
     }
     expect(failures, `${stage}: every captured central band must contain painted content`).toEqual([])

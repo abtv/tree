@@ -1,6 +1,7 @@
 // @editing-modes: independent
 import type { Page } from '@playwright/test'
 import { expect, firePaste, launchTree, node, seedDocument, test, writeClipboardImageSized } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 function seed(): { document: unknown; location: unknown } {
   return {
@@ -188,7 +189,7 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
               captureBeyondViewport: true,
             })
             expect(Buffer.from(screenshot.data, 'base64')).toMatchSnapshot(
-              `painted-gutter-${scale}x-${appearance}-${selected}-vim.png`,
+              macOSSnapshot(`painted-gutter-${scale}x-${appearance}-${selected}-vim.png`, 'snapshot'),
               { threshold: 0.02, maxDiffPixels: 0 },
             )
           }
@@ -241,7 +242,7 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
     expect(Math.abs(leaf.enterControlCenter - leaf.textCenter)).toBeLessThanOrEqual(1)
     expect(leaf.focusMarkerCenter).not.toBeNull()
     expect(Math.abs((leaf.focusMarkerCenter as number) - leaf.enterControlCenter)).toBeLessThanOrEqual(1)
-    await expect(window.locator('.node-list')).toHaveScreenshot('node-focus-marker-alignment-vim.png')
+    await expect(window.locator('.node-list')).toHaveScreenshot(macOSSnapshot('node-focus-marker-alignment-vim.png'))
 
     await window.locator('.node-row').nth(1).click()
     const unfocused = await gutterAlignment(window, 0)
