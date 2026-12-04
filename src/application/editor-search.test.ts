@@ -223,6 +223,83 @@ it('hides confirmed feedback and recounts when moving between two focused Agenda
   expect(search.session.getSnapshot().count?.total).toBe(2)
 })
 
+// @requirement PRODUCT.md §20.2.26
+it('searches the displayed Agenda scope without taking a Tree branch for an empty day', async () => {
+  const { state } = await setup()
+  const search = new EditorSearch(vi.fn())
+  const today = 100
+  const treeId = agendaDayId(today)
+  const treeLocation = { currentParentId: null, selectedNodeId: treeId }
+  const week: ReadySnapshot = {
+    ...state(),
+    document: {
+      roots: [
+        {
+          id: treeId,
+          text: 'Legacy Tree branch',
+          children: [{ id: 'tree-only', text: 'needle', children: [] }],
+        },
+      ],
+      agendaDays: [
+        {
+          id: agendaDayId(today + 1),
+          text: '1970-04-12',
+          children: [
+            {
+              id: 'branch',
+              text: 'needle branch',
+              children: [{ id: 'nested', text: 'needle nested', children: [] }],
+            },
+            { id: 'sibling', text: 'needle sibling', children: [] },
+          ],
+        },
+      ],
+    },
+    location: treeLocation,
+    focus: { ...state().focus, nodeId: treeId, cursor: 0 },
+    agendaNotebook: {
+      day: today,
+      today,
+      mode: 'week',
+      headingSelected: true,
+      collapsedDays: new Set(),
+      origin: { location: treeLocation, cursor: 0 },
+    },
+  }
+  search.update(week)
+  search.begin(search.origin(week, 0))
+  search.edit('needle')
+  search.confirm()
+  await vi.runAllTimersAsync()
+
+  expect(search.session.getSnapshot().count?.total).toBe(3)
+
+  const entered: ReadySnapshot = {
+    ...week,
+    location: { currentParentId: 'branch', selectedNodeId: 'branch' },
+    focus: { ...week.focus, nodeId: 'branch', token: week.focus.token + 1 },
+    agendaNotebook: { ...week.agendaNotebook!, mode: 'day', day: today + 1, headingSelected: false },
+  }
+  search.update(entered)
+  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'needle' })
+  search.begin(search.origin(entered, 0))
+  await vi.runAllTimersAsync()
+
+  expect(search.session.getSnapshot().count?.total).toBe(2)
+
+  const sibling: ReadySnapshot = {
+    ...entered,
+    location: { currentParentId: 'sibling', selectedNodeId: 'sibling' },
+    focus: { ...entered.focus, nodeId: 'sibling', token: entered.focus.token + 1 },
+  }
+  search.update(sibling)
+  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'needle' })
+  search.begin(search.origin(sibling, 0))
+  await vi.runAllTimersAsync()
+
+  expect(search.session.getSnapshot().count?.total).toBe(1)
+})
+
 async function setup(childCount = 1, nested = false) {
   vi.useFakeTimers()
   const services: EditorServices = {

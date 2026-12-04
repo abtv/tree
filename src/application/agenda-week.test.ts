@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
-import { dayNumberOf, weekdayOf } from '../domain/calendar-date'
+import { calendarDateOf, dayNumberOf, formatCanonicalDate, weekdayOf } from '../domain/calendar-date'
 import { agendaDayId } from '../domain/document-agenda'
 import type { TreeNode } from '../domain/document'
 import { agendaWeekStart } from './agenda-state'
@@ -52,12 +52,14 @@ it.each([
   store.selectNotebookDay(last.day)
   store.moveSelection(movement, 3)
   expect(agendaWeekStart(notebook().day)).toBe(agendaWeekStart(boundary))
-  store.selectNotebookDay(boundary)
+  store.selectNotebookDay(boundary - direction)
+  store.moveSelection(movement, 3)
   const atBoundary = notebook()
+  expect(atBoundary).toMatchObject({ day: boundary, headingSelected: true })
+
   store.moveSelection(movement, 3)
 
   expect(notebook()).toBe(atBoundary)
-  expect(atBoundary).toMatchObject({ day: boundary, headingSelected: true })
   const days = store.getNotebookSections().map(({ day }) => day)
   expect(days).toContain(boundary)
   expect(days.every((day) => (direction === -1 ? day >= boundary : day <= boundary))).toBe(true)
@@ -167,4 +169,113 @@ it.each([false, true])('enters the previous Sunday without opening its fold (fol
 
   expect(notebook()).toMatchObject({ day: sunday + 1, headingSelected: true })
   expect(ready().focus.cursor).toBe(4)
+})
+
+// @requirement PRODUCT.md §23.4
+it.each([
+  { direction: 'down', start: 0, folded: false, landing: 0, next: 0, note: 0 },
+  { direction: 'down', start: 0, folded: true, landing: 5, next: 5, note: 5 },
+  { direction: 'down', start: 1, folded: false, landing: 5, next: 5, note: 5 },
+  { direction: 'down', start: 6, folded: false, landing: 14, next: 15, note: undefined },
+  { direction: 'up', start: 0, folded: false, landing: -4, next: -5, note: -5 },
+  { direction: 'up', start: -6, folded: false, landing: -14, next: -15, note: undefined },
+  { direction: 'up', start: -17, folded: false, landing: -25, next: -26, note: undefined },
+] as const)(
+  'stops a long $direction move from day $start at day $landing (current fold: $folded)',
+  async ({ direction, start, folded, landing, next, note }) => {
+    const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+    // Days are stored in creation order, and deleting the last note can leave an empty day root.
+    const roots = [16, -5, 3, 0, -16, 5, -2].map((offset) => ({
+      id: agendaDayId(today + offset),
+      text: formatCanonicalDate(calendarDateOf(today + offset)),
+      children: offset === 3 || offset === -2 ? [] : [{ id: `note-${offset}`, text: 'Calendar note', children: [] }],
+    }))
+    const { store, ready, notebook } = await open(today, roots, folded ? [today] : [])
+    store.selectNotebookDay(today + start)
+
+    const skipped = store.skipNotebookHeadings(direction, 8, 4)
+
+    expect(skipped).toBe(Math.abs(landing - start))
+    expect(notebook()).toMatchObject({ day: today + landing, headingSelected: true })
+    if (skipped > 0) expect(ready().focus.cursor).toBe(4)
+
+    store.moveSelection(direction, 4)
+
+    expect(notebook()).toMatchObject({ day: today + next, headingSelected: note === undefined })
+    if (note !== undefined) expect(ready().focus).toMatchObject({ nodeId: `note-${note}`, cursor: 4 })
+  },
+)
+
+// @requirement PRODUCT.md §23.5
+// @requirement PRODUCT.md §23.11
+it.each(['week', 'day'] as const)('reveals a new note in a folded date in the %s view', async (mode) => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const roots = [today, today + 1].map((day) => ({
+    id: agendaDayId(day),
+    text: formatCanonicalDate(calendarDateOf(day)),
+    children: [{ id: `existing-${day}`, text: 'Existing note', children: [] }],
+  }))
+  const { store, ready, notebook } = await open(today, roots, [today, today + 1])
+  if (mode === 'day') {
+    store.enter()
+    store.toggleNotebookDay(today)
+    store.selectNotebookDay(today)
+  }
+  const sectionToday = () => store.getNotebookSections().find(({ day }) => day === today)
+  expect(sectionToday()).toMatchObject({ populated: true, collapsed: true, rows: [] })
+
+  expect(store.createNotebookChild()).toBe(true)
+
+  expect(ready().location).toEqual({ currentParentId: agendaDayId(today), selectedNodeId: 'unused' })
+  expect(notebook()).toMatchObject({ mode, headingSelected: false })
+  expect(sectionToday()).toMatchObject({
+    populated: true,
+    collapsed: false,
+    rows: [{ node: { id: 'unused' } }, { node: { id: `existing-${today}` } }],
+  })
+  expect(notebook().collapsedDays.has(today + 1)).toBe(true)
+
+  store.closeAgenda()
+  store.openAgenda()
+
+  expect(sectionToday()).toMatchObject({ populated: true, collapsed: true, rows: [] })
+  await store.flushPersistence()
+})
+
+// @requirement PRODUCT.md §23.4
+it('keeps vertical motion inside an open day and uses the date caret on returning to its heading', async () => {
+  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+  const parentId = agendaDayId(today)
+  const { store, ready, notebook } = await open(today, [
+    {
+      id: parentId,
+      text: '2026-10-08',
+      children: [
+        { id: 'first', text: 'First', children: [] },
+        { id: 'second', text: 'Second', children: [] },
+      ],
+    },
+  ])
+  store.selectNotebookDay(today, 'day', 3)
+
+  store.moveSelection('up', 2)
+
+  expect(notebook()).toMatchObject({ day: today, mode: 'day', headingSelected: true })
+  expect(ready().focus).toMatchObject({ nodeId: parentId, cursor: 3 })
+
+  store.moveSelection('down', 20)
+  expect(ready().focus).toMatchObject({ nodeId: 'first', cursor: 5 })
+  store.moveSelection('down', 2)
+  expect(ready().focus).toMatchObject({ nodeId: 'second', cursor: 2 })
+
+  store.moveSelection('down', 2)
+  expect(notebook()).toMatchObject({ day: today, mode: 'day', headingSelected: false })
+  expect(ready().focus).toMatchObject({ nodeId: 'second', cursor: 6 })
+
+  store.moveSelection('up', 2, undefined, 8)
+  expect(ready().focus).toMatchObject({ nodeId: 'first', cursor: 2 })
+  store.moveSelection('up', 2, undefined, 8)
+
+  expect(notebook()).toMatchObject({ day: today, mode: 'day', headingSelected: true })
+  expect(ready().focus).toMatchObject({ nodeId: parentId, cursor: 8 })
 })

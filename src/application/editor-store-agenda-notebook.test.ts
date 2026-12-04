@@ -50,8 +50,15 @@ function ready(store: EditorStore) {
 it('starts empty on old notes and saves independently edited days and Tree in the same file', async () => {
   const { store, save } = await initialize()
   const original = ready(store).document.roots
+  let measuredRowTop = 120
+  store.registerSelectedRowTopReader(() => measuredRowTop)
 
   store.openAgenda()
+  measuredRowTop = 720
+  store.noteViewportChange()
+  await store.flushPersistence()
+
+  expect(save).not.toHaveBeenCalled()
   expect(store.getNotebookSections().map(({ nodes }) => nodes)).toEqual(Array.from({ length: 7 }, () => []))
   expect(store.toggleMarkNode()).toBe(false)
   expect(store.createNotebookChild()).toBe(true)
@@ -64,6 +71,7 @@ it('starts empty on old notes and saves independently edited days and Tree in th
   const saved = save.mock.lastCall![0]
   expect(saved.version).toBe(8)
   expect(saved.location).toEqual(treeLocation)
+  expect(saved.view?.selectedRowTop).toBe(120)
   expect(parsePersistedState(saved).document).toEqual(saved.document)
 
   const restarted = (await initialize(saved)).store
@@ -191,6 +199,84 @@ it('keeps the week return position after undo and redo inside a note', async () 
   expect(ready(store).focus).toMatchObject({ nodeId: 'parent', cursor: 4 })
 })
 
+// @requirement PRODUCT.md §23.15
+it('returns to the date heading when the note selected in the week was deleted', async () => {
+  const day = agendaDayId(today)
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        {
+          id: day,
+          text: '2026-10-08',
+          children: [
+            { id: 'original', text: 'Original note', children: [] },
+            { id: 'remaining', text: 'Remaining note', children: [] },
+          ],
+        },
+      ],
+    },
+  })
+  store.openAgenda()
+  store.selectNode('original', 3)
+  store.enter()
+  store.leave()
+  expect(store.deleteSelected()).toBe(true)
+  expect(ready(store).location.selectedNodeId).toBe('remaining')
+
+  store.leave()
+
+  expect(ready(store).agendaNotebook).toMatchObject({ day: today, mode: 'week', headingSelected: true })
+  expect(ready(store).location).toEqual({ currentParentId: day, selectedNodeId: day })
+  expect(ready(store).focus).toMatchObject({ nodeId: day, cursor: 0 })
+  await store.flushPersistence()
+})
+
+// @requirement PRODUCT.md §23.5
+// @requirement PRODUCT.md §23.15
+it.each([
+  { fold: false, selected: 'nested', cursor: 4 },
+  { fold: true, selected: 'branch', cursor: 0 },
+])('returns to a visible week note after visiting its day (folded: $fold)', async ({ fold, selected, cursor }) => {
+  const day = agendaDayId(today)
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        {
+          id: day,
+          text: '2026-10-08',
+          children: [
+            {
+              id: 'branch',
+              text: 'Branch',
+              children: [{ id: 'nested', text: 'Nested note', children: [] }],
+            },
+          ],
+        },
+      ],
+    },
+    view: { expandedIds: ['branch'] },
+  })
+  store.openAgenda()
+  store.selectNode('nested', 4)
+  store.enter()
+  store.leave()
+  store.leave()
+  if (fold) store.toggleExpansion('branch')
+
+  store.leave()
+
+  expect(ready(store).agendaNotebook).toMatchObject({ day: today, mode: 'week', headingSelected: false })
+  expect(ready(store).location).toEqual({ currentParentId: day, selectedNodeId: selected })
+  expect(ready(store).focus).toMatchObject({ nodeId: selected, cursor })
+  await store.flushPersistence()
+})
+
 // @requirement PRODUCT.md §23.8
 it.each(['Tree', 'another week'])('reveals the date when its first note is undone from %s', async (from) => {
   const { store } = await initialize()
@@ -237,6 +323,39 @@ it('creates calendar content without changing a legacy Tree node whose ID names 
   expect(restarted.getNotebookSections().find(({ day }) => day === today)?.nodes[0]?.text).toBe(
     'Separate calendar note',
   )
+})
+
+// @requirement PRODUCT.md §23.2
+// @requirement PRODUCT.md §23.3
+it('leaves an empty date empty when its default heading ID names a Tree branch', async () => {
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      roots: [
+        ...oldState.document.roots,
+        {
+          id: agendaDayId(today),
+          text: 'Legacy Tree branch',
+          children: [{ id: 'tree-child', text: 'Only in Tree', children: [] }],
+        },
+      ],
+      agendaDays: [
+        {
+          id: agendaDayId(today + 1),
+          text: formatCanonicalDate(calendarDateOf(today + 1)),
+          children: [{ id: 'calendar-note', text: 'Only in Agenda', children: [] }],
+        },
+      ],
+    },
+  })
+
+  store.openAgenda()
+
+  expect(store.getNotebookSections().find(({ day }) => day === today)).toMatchObject({ populated: false, rows: [] })
+  expect(store.getNotebookSections().find(({ day }) => day === today + 1)?.rows).toMatchObject([
+    { node: { id: 'calendar-note' } },
+  ])
 })
 
 // @requirement PRODUCT.md §23.9
