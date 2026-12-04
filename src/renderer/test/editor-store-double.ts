@@ -46,6 +46,8 @@ export type EditorStoreDoubleOptions = Omit<Partial<EditorStorePublic>, 'getSnap
 
 const defaultSnapshot: EditorStoreSnapshotInput = { status: 'loading' }
 
+const singleWorkspaceTab = { tabs: [{ id: 0 }], active: 0 }
+
 /**
  * The single test double for `EditorStore`.
  *
@@ -68,6 +70,12 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
 
   const double: EditorStorePublic = {
     imageToTextAvailable: false,
+    getWorkspaceTabs: vi.fn(() => singleWorkspaceTab),
+    subscribeWorkspaceTabs: vi.fn(() => () => undefined),
+    openWorkspaceTab: vi.fn(),
+    closeWorkspaceTab: vi.fn(() => false),
+    switchWorkspaceTab: vi.fn(),
+    moveWorkspaceTab: vi.fn(),
     reindexAllImages: vi.fn(),
     recordAttachmentDimensions: vi.fn(),
     emojiHistory: new EmojiHistory(undefined, () => undefined),

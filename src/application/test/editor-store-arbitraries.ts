@@ -67,6 +67,7 @@ export const command = fc.record({
     'keyword',
     'openKeyword',
     'keywordHeading',
+    'workspaceTab',
   ),
   a: fc.nat({ max: 1_000 }),
   b: fc.nat({ max: 1_000 }),
@@ -103,6 +104,7 @@ export type CommandAction = {
     | 'keyword'
     | 'openKeyword'
     | 'keywordHeading'
+    | 'workspaceTab'
   a: number
   b: number
   text: string
@@ -351,6 +353,16 @@ export async function applyCommand(
       else if (choice === 1) store.createFromKeywordHeading()
       else if (choice === 2) store.selectFirstKeywordRow(action.b % 10)
       else store.toggleKeywordPhrase(view.label)
+      break
+    }
+    case 'workspaceTab': {
+      // Workspace tabs share the document, history and folds; each keeps its own place (PRODUCT §27.3).
+      const count = store.getWorkspaceTabs().tabs.length
+      const choice = action.a % 4
+      if (choice === 0) store.openWorkspaceTab(state.focus.cursor)
+      else if (choice === 1) store.closeWorkspaceTab(action.b % count)
+      else if (choice === 2) store.switchWorkspaceTab(action.b % count, state.focus.cursor)
+      else store.moveWorkspaceTab(action.b % count, (action.b + 1) % count)
       break
     }
   }

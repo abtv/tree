@@ -5,7 +5,7 @@
 The browser version under `src/web/` can be built as
 static files for HTTPS hosting. Once hosted, using it requires no local server.
 Static hosting does not change the shared editor, compact ellipsis menu, appearance choices,
-Agenda and Vim behavior. The browser version has no synchronization or accounts;
+Agenda and Vim behavior. The browser version has no workspace tabs (§27): `Cmd+T`, `Cmd+W` and the other tab shortcuts keep the browser's meaning, and Vim `gt` and `gT` choose no tab. It has no synchronization or accounts;
 installation, offline access, app updates, storage protection, exporting, importing, backing up and restoring notes are defined in §24.
 
 While an image preview is open, the browser's ellipsis menu button is hidden.

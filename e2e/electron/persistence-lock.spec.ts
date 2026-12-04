@@ -128,7 +128,8 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
       await app.evaluate(({ Menu }) =>
         Menu.getApplicationMenu()!
           .items.find((item) => item.label === 'File')!
-          .submenu!.items.map((item) => item.enabled),
+          .submenu!.items.filter((item) => item.label === 'Export Notes…' || item.label === 'Import Notes…')
+          .map((item) => item.enabled),
       ),
     ).toEqual([false, false])
 

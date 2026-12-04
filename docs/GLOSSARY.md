@@ -166,7 +166,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 
-**Today** (product) — The local calendar day that Agenda captured when it opened. `PRODUCT.md §23.1`. *In code:* `AgendaNotebook.today`.
+**Today** (product) — The local calendar day that Agenda captured when it opened, or when a workspace tab in Agenda became active again. `PRODUCT.md §23.1`, `PRODUCT.md §27.3`. *In code:* `AgendaNotebook.today`.
 
 **Tree** (product) — The application. Tree is also the view that displays a location; write "Tree view" where a sentence can mean the application. `PRODUCT.md §1`, `PRODUCT.md §2`.
 
@@ -187,3 +187,5 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Whole-node Visual mode** (product) — The Vim Visual mode that selects a range of sibling nodes with their subtrees. `PRODUCT.md §20.2.23`, `ARCHITECTURE.md §21.1.7`. *Avoid:* node Visual, linewise Visual. *UI:* `VISUAL NODE`.
 
 **Windowing** (architecture) — The rendering of only the rows near the viewport of a long list. `PRODUCT.md §20.1`, `ARCHITECTURE.md §8.4.1`, ADR 0007. *Avoid:* virtualization. *In code:* `list-window.ts`.
+
+**Workspace tab** (product) — One of the desktop window's tabs: a separate place (view, location, selected node and caret) in the one shared document. Tabs share the document, undo history and node folds, and are not saved. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window. *UI:* New Tab, Close Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.

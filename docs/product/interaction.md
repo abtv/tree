@@ -76,7 +76,7 @@ The application must not show unintended flashes of a contrasting background dur
 
 On desktop, the document first appears with the bundled editor font, so late font loading does not hide text or move visible rows. If the font cannot load, the editor opens with the available fallback.
 
-The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
+The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance while one workspace tab is open. With two or more tabs, the tabs replace the title and the strip takes the shade of §27.4. The system title bar is not shown, so with one tab the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 

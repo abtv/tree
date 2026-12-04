@@ -1,0 +1,391 @@
+// @editing-modes: independent
+import type { ElectronApplication, Page } from '@playwright/test'
+import type { TreeApi } from '../../src/shared/ipc'
+import {
+  clickApplicationMenuItem,
+  closeApp,
+  expect,
+  launchTree,
+  node,
+  parent,
+  readPersisted,
+  seedDocument,
+  test,
+} from './fixtures'
+
+// Workspace tabs are application commands with the same dispatch in both editing modes; only Vim `gt`/`gT` depends
+// on the mode. The list rules, places and fallbacks are covered in `src/application/workspace-tabs.test.ts` and
+// `src/application/editor-store-workspace-tabs.test.ts`; these cases cover the native keys, menu, pointer, focus,
+// persistence and rendering.
+
+const seed = {
+  document: {
+    roots: [
+      {
+        id: 'a',
+        text: 'Alpha',
+        children: [
+          { id: 'a1', text: 'Alpha one', children: [] },
+          { id: 'a2', text: 'Alpha two', children: [] },
+        ],
+      },
+      { id: 'b', text: 'Beta', children: [{ id: 'b1', text: 'Beta one', children: [] }] },
+    ],
+  },
+  location: { currentParentId: null, selectedNodeId: 'a' },
+}
+
+const tabs = (window: Page) => window.locator('.workspace-tab')
+
+const titles = (window: Page): Promise<string[]> =>
+  tabs(window).evaluateAll((elements) => elements.map((element) => element.getAttribute('title') ?? ''))
+
+const activeIndex = (window: Page): Promise<number> =>
+  tabs(window).evaluateAll((elements) =>
+    elements.findIndex((element) => element.classList.contains('workspace-tab-active')),
+  )
+
+function tabMenuEnabled(app: ElectronApplication): Promise<Array<boolean | undefined>> {
+  return app.evaluate(({ Menu }) => {
+    const menus = Menu.getApplicationMenu()?.items ?? []
+    const item = (menu: string, label: string) =>
+      menus.find((entry) => entry.label === menu)?.submenu?.items.find((entry) => entry.label === label)?.enabled
+    return [
+      item('File', 'New Tab'),
+      item('File', 'Close Tab'),
+      item('Window', 'Show Previous Tab'),
+      item('Window', 'Show Next Tab'),
+    ]
+  })
+}
+
+async function caret(window: Page): Promise<number> {
+  return window.evaluate(() => (document.activeElement as HTMLTextAreaElement).selectionStart)
+}
+
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.2
+// @requirement PRODUCT.md §27.3
+test(
+  'opens, chooses and closes tabs with the keyboard, keeps each place and shares edits',
+  { tag: '@input' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, seed)
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    await node(window, 1).click()
+    await window.keyboard.press('Meta+.')
+    await node(window, 2).click()
+    await window.keyboard.press('End')
+    await window.keyboard.press('ArrowLeft')
+
+    await window.keyboard.press('Meta+t')
+
+    await expect(tabs(window)).toHaveCount(2)
+    expect(await titles(window)).toEqual(['Alpha', 'Alpha'])
+    expect(await activeIndex(window)).toBe(1)
+    await expect(node(window, 2)).toBeFocused()
+    await expect(window.locator('.workspace-tab-active .workspace-tab-shortcut')).toHaveText('⌘2')
+
+    await window.keyboard.press('Meta+,')
+    await window.keyboard.press('Meta+,')
+    await node(window, 2).click()
+    await window.keyboard.press('Meta+.')
+
+    await expect(parent(window)).toHaveValue('Beta')
+    expect(await titles(window)).toEqual(['Alpha', 'Beta'])
+
+    await window.keyboard.press('Meta+Shift+BracketLeft')
+
+    await expect(parent(window)).toHaveValue('Alpha')
+    await expect(node(window, 2)).toBeFocused()
+    expect(await caret(window)).toBe('Alpha two'.length - 1)
+
+    // An edit in one tab shows in the other tab's title and rows.
+    await window.keyboard.type('!')
+    await parent(window).click()
+    await window.keyboard.press('End')
+    await window.keyboard.type(' renamed')
+
+    expect(await titles(window)).toEqual(['Alpha renamed', 'Beta'])
+
+    await window.keyboard.press('Control+Tab')
+    await window.keyboard.press('Meta+,')
+
+    await expect(node(window, 1)).toHaveValue('Alpha renamed')
+
+    await window.keyboard.press('Control+Shift+Tab')
+
+    await expect(node(window, 2)).toHaveValue('Alpha tw!o')
+
+    // Cmd+9 chooses the last tab; Cmd+Shift+] wraps from it to the first; a digit past the last tab does nothing.
+    await window.keyboard.press('Meta+t')
+    await window.keyboard.press('Meta+1')
+    await window.keyboard.press('Meta+9')
+
+    expect(await activeIndex(window)).toBe(2)
+
+    await window.keyboard.press('Meta+Shift+BracketRight')
+
+    expect(await activeIndex(window)).toBe(0)
+
+    await window.keyboard.press('Meta+4')
+
+    expect(await activeIndex(window)).toBe(0)
+
+    // Closing the active tab shows its right neighbor; the last tab never closes the window.
+    await window.keyboard.press('Meta+w')
+
+    await expect(tabs(window)).toHaveCount(2)
+    await expect(parent(window)).toHaveValue('Alpha renamed')
+
+    await window.keyboard.press('Meta+w')
+
+    await expect(window.locator('.workspace-tabs')).toHaveCount(0)
+    await expect(window.locator('.title-bar')).toHaveText('Tree')
+
+    await window.keyboard.press('Meta+w')
+
+    await expect(node(window, 1)).toHaveValue('Alpha renamed')
+    await expect(window.locator('.node-input:focus')).toHaveCount(1)
+    expect(app.process().exitCode).toBeNull()
+
+    // On the last tab `Cmd+W` changes nothing at all, so an open Find stays open.
+    await window.keyboard.press('Meta+f')
+    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await window.keyboard.press('Meta+w')
+
+    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    expect(app.process().exitCode).toBeNull()
+  },
+)
+
+// @requirement PRODUCT.md §9.3
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.2
+test(
+  'runs the File and Window tab commands, enables them by the tab count and saves the active tab location',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, seed)
+    const first = await launchTree(userDataDir, { vimPreference: false })
+    await node(first.window, 1).click()
+
+    await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, false, false, false])
+
+    await clickApplicationMenuItem(first.app, 'File', 'New Tab')
+
+    await expect(tabs(first.window)).toHaveCount(2)
+    await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true, true])
+
+    await first.window.keyboard.press('Meta+.')
+    await clickApplicationMenuItem(first.app, 'Window', 'Show Previous Tab')
+
+    await expect.poll(() => activeIndex(first.window)).toBe(0)
+    await expect(node(first.window, 1)).toHaveValue('Alpha')
+
+    await clickApplicationMenuItem(first.app, 'Window', 'Show Next Tab')
+
+    await expect.poll(() => activeIndex(first.window)).toBe(1)
+    await expect(parent(first.window)).toHaveValue('Alpha')
+
+    await clickApplicationMenuItem(first.app, 'File', 'New Tab')
+
+    await expect(tabs(first.window)).toHaveCount(3)
+    await expect.poll(() => activeIndex(first.window)).toBe(2)
+
+    await clickApplicationMenuItem(first.app, 'File', 'Close Tab')
+
+    await expect(tabs(first.window)).toHaveCount(2)
+    await expect.poll(() => activeIndex(first.window)).toBe(1)
+
+    // Under a dialog the commands still arrive and change nothing (§27). The observer listens after the
+    // application, so a delivered command has already been handled.
+    const delivered: string[] = []
+    await first.window.exposeFunction('observeTabCommand', (command: string) => delivered.push(command))
+    await first.window.evaluate(() => {
+      const rendererWindow = globalThis as unknown as {
+        treeApi: TreeApi
+        observeTabCommand(command: string): Promise<void>
+      }
+      rendererWindow.treeApi.onTabMenuCommand!((command) => {
+        void rendererWindow.observeTabCommand(command)
+      })
+    })
+    await first.window.keyboard.press('Meta+;')
+    await expect(first.window.getByRole('dialog', { name: 'Search' })).toBeVisible()
+    await clickApplicationMenuItem(first.app, 'File', 'New Tab')
+    await clickApplicationMenuItem(first.app, 'Window', 'Show Previous Tab')
+
+    await expect.poll(() => delivered).toEqual(['new-tab', 'previous-tab'])
+    await expect(tabs(first.window)).toHaveCount(2)
+    expect(await activeIndex(first.window)).toBe(1)
+
+    await first.window.keyboard.press('Escape')
+
+    await expect(first.window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
+
+    await closeApp(first.app)
+
+    expect(readPersisted(userDataDir).location).toEqual({ currentParentId: 'a', selectedNodeId: 'a1' })
+
+    const second = await launchTree(userDataDir, { vimPreference: false })
+
+    await expect(parent(second.window)).toHaveValue('Alpha')
+    await expect(second.window.locator('.workspace-tabs')).toHaveCount(0)
+    await expect.poll(() => tabMenuEnabled(second.app)).toEqual([true, false, false, false])
+  },
+)
+
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.4
+test('selects, closes, opens and reorders tabs with the pointer', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, seed)
+  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  await node(window, 1).click()
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+.')
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+,')
+  await node(window, 2).click()
+  await window.keyboard.press('Meta+.')
+
+  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
+
+  await tabs(window).nth(1).click()
+
+  expect(await activeIndex(window)).toBe(1)
+  await expect(parent(window)).toHaveValue('Alpha')
+  await expect(window.locator('.node-input:focus')).toHaveCount(1)
+
+  // Dragging the first tab in small steps to the end moves it there and makes it active.
+  const strip = (await window.locator('.workspace-tabs').boundingBox())!
+  const firstTab = (await tabs(window).nth(0).boundingBox())!
+  const y = firstTab.y + firstTab.height / 2
+  await window.mouse.move(firstTab.x + firstTab.width / 2, y)
+  await window.mouse.down()
+  for (let x = firstTab.x + firstTab.width / 2; x < strip.x + strip.width - 40; x += 15) await window.mouse.move(x, y)
+  await window.mouse.up()
+
+  expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Top level'])
+  expect(await activeIndex(window)).toBe(2)
+  await expect(window.locator('.workspace-tab-active .workspace-tab-shortcut')).toHaveText('⌘3')
+  await expect(window.locator('.workspace-tab-active .workspace-tab-root svg')).toHaveCount(1)
+
+  // A fast pointer passes two tabs in one move.
+  const lastTab = (await tabs(window).nth(2).boundingBox())!
+  await window.mouse.move(lastTab.x + lastTab.width / 2, y)
+  await window.mouse.down()
+  await window.mouse.move(lastTab.x + lastTab.width / 2 - 10, y)
+  await window.mouse.move(lastTab.x + lastTab.width / 2 - 2 * lastTab.width, y)
+  await window.mouse.up()
+
+  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
+
+  // The close button of an inactive tab closes only that tab; a middle click closes another one.
+  await tabs(window).nth(2).hover()
+  await tabs(window).nth(2).locator('.workspace-tab-close').click()
+
+  expect(await titles(window)).toEqual(['Top level', 'Alpha'])
+  expect(await activeIndex(window)).toBe(0)
+
+  await window.locator('.workspace-tab-new').click()
+
+  expect(await titles(window)).toEqual(['Top level', 'Top level', 'Alpha'])
+  expect(await activeIndex(window)).toBe(1)
+
+  await tabs(window).nth(2).click({ button: 'middle' })
+
+  expect(await titles(window)).toEqual(['Top level', 'Top level'])
+  await expect(window.locator('.node-input:focus')).toHaveCount(1)
+})
+
+// @requirement PRODUCT.md §27.3
+test('closes Find when the tab changes and keeps focus in the editor', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, seed)
+  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  await node(window, 1).click()
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+f')
+  await window.keyboard.type('Beta')
+  await window.keyboard.press('Enter')
+
+  await expect(window.locator('.local-search-panel')).toHaveCount(1)
+
+  await window.keyboard.press('Meta+Shift+BracketLeft')
+
+  await expect(window.locator('.local-search-panel')).toHaveCount(0)
+  await expect(window.locator('.node-input:focus')).toHaveCount(1)
+
+  await window.keyboard.press('Meta+f')
+  await window.keyboard.type('Alp')
+  await window.keyboard.press('Meta+t')
+
+  await expect(tabs(window)).toHaveCount(3)
+  await expect(window.locator('.local-search-panel')).toHaveCount(0)
+  await expect(window.locator('.node-input:focus')).toHaveCount(1)
+})
+
+// @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §27.2
+test('chooses tabs with Vim gt and gT', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, seed)
+  const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+t')
+
+  expect(await activeIndex(window)).toBe(3)
+
+  await window.keyboard.type('gt')
+
+  expect(await activeIndex(window)).toBe(0)
+
+  await window.keyboard.type('gT')
+
+  expect(await activeIndex(window)).toBe(3)
+
+  await window.keyboard.type('2gt')
+
+  expect(await activeIndex(window)).toBe(1)
+
+  await window.keyboard.type('3gT')
+
+  expect(await activeIndex(window)).toBe(2)
+
+  await window.keyboard.type('9gt')
+
+  expect(await activeIndex(window)).toBe(2)
+  await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+
+  // The consumed `t` leaves no pending command: the next key is an ordinary Normal command.
+  const before = await node(window, 1).inputValue()
+  await window.keyboard.type('x')
+
+  await expect.poll(async () => (await node(window, 1).inputValue()).length).toBe(before.length - 1)
+})
+
+// @requirement PRODUCT.md §20.5
+// @requirement PRODUCT.md §27.4
+test('draws the tab strip in the light and dark appearance', { tag: '@render' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, seed)
+  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  await node(window, 1).click()
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+.')
+  await window.keyboard.press('Meta+t')
+  await window.keyboard.press('Meta+p')
+  await window.keyboard.press('Meta+Shift+BracketLeft')
+  await window.mouse.move(300, 300)
+  const locationBar = (await window.locator('.location-bar').boundingBox())!
+  const width = await window.evaluate(() => document.documentElement.clientWidth)
+  const clip = { x: 0, y: 0, width, height: Math.ceil(locationBar.y + locationBar.height) }
+
+  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Agenda'])
+  await expect(window).toHaveScreenshot('workspace-tabs-light.png', { clip })
+
+  await window.emulateMedia({ colorScheme: 'dark' })
+
+  await expect(window).toHaveScreenshot('workspace-tabs-dark.png', { clip })
+
+  await window.emulateMedia({ colorScheme: 'light' })
+})

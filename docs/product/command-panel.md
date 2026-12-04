@@ -31,7 +31,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 Input is case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Text after an internal space matches nothing. Ordering is: exact name or alias match, matching history entries most recent first, then remaining matches alphabetically. Empty input lists every command in that order.
 
-Both opening keys use the same command list. Only platform-supported commands appear or count. `toggle-always-on-top` is desktop-only and never appears in the browser, including when its name is typed or stored in history. The browser retains `quit` with its save-and-close behavior (§1.4). When the browser's device editing policy disables Vim (§1.4), the panel also omits `toggle-vim-editing`. Unavailable history entries cannot restore hidden commands; filtering does not erase saved history.
+Both opening keys use the same command list. Only platform-supported commands appear or count. `toggle-always-on-top` and the workspace tab commands are desktop-only and never appear in the browser, including when their names are typed or stored in history. The browser retains `quit` with its save-and-close behavior (§1.4). When the browser's device editing policy disables Vim (§1.4), the panel also omits `toggle-vim-editing`. Unavailable history entries cannot restore hidden commands; filtering does not erase saved history.
 
 Every action in the desktop menu bar or browser Tree menu must also be available in this panel. Headings, separators and status text are not actions. Platform support, availability, confirmations, cancellation and results must match the menu. State-dependent commands follow the current menu action, including backup start, stop and resume (§24–25).
 
@@ -66,6 +66,10 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `show-agenda` | — | Show Agenda | Agenda open | — | Open Agenda using the origin/caret navigation of §23; do nothing if already in Agenda |
 | `show-tree` | — | Show Tree | Tree open | — | Return to Tree using the Agenda origin of §23; do nothing if already in Tree |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
+| `new-tab` | — | New Tab | — | `⌘T` | Same as File > New Tab (§27.1) |
+| `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab |
+| `show-previous-tab` | — | Show Previous Tab | — | `⌘Shift+[` | Same as Window > Show Previous Tab (§27.2); disabled with one tab |
+| `show-next-tab` | — | Show Next Tab | — | `⌘Shift+]` | Same as Window > Show Next Tab (§27.2); disabled with one tab |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3) |
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
@@ -92,7 +96,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 View changes resolve editing sessions and selection as `Cmd+P` does; an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

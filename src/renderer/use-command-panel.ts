@@ -8,6 +8,7 @@ import {
   rememberCommand,
   type ApplicationCommand,
   type CommandAppearance,
+  type WorkspaceTabCommand,
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
 import type { VimMode } from './vim-editing'
@@ -44,6 +45,11 @@ export function useCommandPanel(options: {
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
+  /**
+   * The desktop workspace tab commands (`docs/PRODUCT.md` §27); the browser passes none. `ready` mirrors
+   * whether the menu offers them, and `run` performs one after the panel has closed.
+   */
+  workspaceTabs?: { readonly ready: boolean; run(command: WorkspaceTabCommand): void } | undefined
 }) {
   const {
     store,
@@ -65,6 +71,12 @@ export function useCommandPanel(options: {
   const showAbout = options.showAbout
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
+  const workspaceTabs = options.workspaceTabs
+  const workspaceTabsReady = workspaceTabs?.ready === true
+  const workspaceTabCount = useSyncExternalStore(
+    store.subscribeWorkspaceTabs,
+    () => store.getWorkspaceTabs().tabs.length,
+  )
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
@@ -97,14 +109,28 @@ export function useCommandPanel(options: {
           vim: vimAvailable,
           alwaysOnTop: alwaysOnTopAvailable,
           imageToText: imageToTextAvailable,
+          workspaceTabs: workspaceTabs !== undefined,
         }).map((command) =>
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
-            : command,
+            : command.name === 'new-tab'
+              ? { ...command, enabled: workspaceTabsReady }
+              : command.requires === 'workspaceTabs'
+                ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
+                : command,
         ),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
-    [vimAvailable, alwaysOnTopAvailable, imageToTextAvailable, menuEntries, canStar],
+    [
+      vimAvailable,
+      alwaysOnTopAvailable,
+      imageToTextAvailable,
+      menuEntries,
+      canStar,
+      workspaceTabs,
+      workspaceTabsReady,
+      workspaceTabCount,
+    ],
   )
   const matches = useMemo(() => matchCommands(input, history, commands), [input, history, commands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
@@ -241,6 +267,10 @@ export function useCommandPanel(options: {
             findNext: async () => searchCommand?.('next'),
             findPrevious: async () => searchCommand?.('previous'),
             searchAllNodes: async () => searchCommand?.('all'),
+            workspaceTab: async (tabCommand) => {
+              // Closing the panel has already restored the editor, whose caret the tab being left keeps.
+              workspaceTabs?.run(tabCommand)
+            },
             quit: () => window.treeApi.quit(),
             setVimEnabled: applyVimEnabled,
             setLineNumbers: applyLineNumbers,
@@ -286,6 +316,7 @@ export function useCommandPanel(options: {
       showTree,
       menuCommands,
       menuEntries,
+      workspaceTabs,
     ],
   )
 

@@ -56,6 +56,11 @@ import { useActiveLineHighlight } from './use-active-line-highlight'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import { useAgendaRepeat } from './use-agenda-repeat'
 import { StatusBar } from './StatusBar'
+import { WorkspaceTabBar } from './WorkspaceTabBar'
+import { useWorkspaceTabs } from './use-workspace-tabs'
+import { workspaceTabCommandAction, type WorkspaceTabAction } from './workspace-tab-keys'
+import type { WorkspaceTabCommand } from '../application/command-registry'
+import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 
 export type EditorFindCommand = import('../shared/ipc').FindMenuCommand | 'restore-editor'
 
@@ -76,6 +81,12 @@ interface AppProps {
   vimAvailable?: boolean
   /** Whether the host can float its window above other applications. */
   alwaysOnTopAvailable?: boolean
+  /** Workspace tabs are a desktop feature (`docs/PRODUCT.md` §27); the browser owns its tab shortcuts. */
+  workspaceTabsAvailable?: boolean
+  /** Connects the native tab menu commands; returns the disconnect function. */
+  registerTabCommands?: (run: (command: TabMenuCommand) => void) => () => void
+  /** Reports which native tab menu commands apply. */
+  onTabMenuStateChange?: (state: TabMenuState) => void
   /** Enable native rich editing only in text-entry modes in the browser adapter. */
   deferRichEditing?: boolean
   capturePasteClipboard?: (data: DataTransfer) => EditorServices['readClipboard']
@@ -97,6 +108,9 @@ export function App({
   initialLineNumbers = false,
   vimAvailable = true,
   alwaysOnTopAvailable = true,
+  workspaceTabsAvailable = true,
+  registerTabCommands,
+  onTabMenuStateChange,
   deferRichEditing = false,
   capturePasteClipboard,
   shortcutPlatform = 'apple',
@@ -321,6 +335,17 @@ export function App({
   }
   useAgendaRepeat({ shortcuts, blocked: updateBlocked || vimHelpOpen, switchView: switchAgendaView })
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
+  // Tab commands need no open dialog, Vim help, update block or command panel (`docs/PRODUCT.md` §27). The panel
+  // runs its tab commands after it closes, so it checks the rest.
+  const workspaceTabsReady = state.status === 'ready' && !updateBlocked && !vimHelpOpen
+  const workspaceTabCommand = useRef<(command: WorkspaceTabCommand) => void>(() => undefined)
+  const panelWorkspaceTabs = useMemo(
+    () =>
+      workspaceTabsAvailable
+        ? { ready: workspaceTabsReady, run: (command: WorkspaceTabCommand) => workspaceTabCommand.current(command) }
+        : undefined,
+    [workspaceTabsAvailable, workspaceTabsReady],
+  )
   const {
     bindInput: bindCommandInput,
     cycleAppearance,
@@ -333,6 +358,7 @@ export function App({
       window.setTimeout(() => searchAction.current(command), 0)
     },
     menuCommands: menuCommands ?? dataOperations?.menuCommands,
+    workspaceTabs: panelWorkspaceTabs,
     vimAvailable,
     alwaysOnTopAvailable,
     shortcuts,
@@ -359,6 +385,50 @@ export function App({
       if (drafting || findFocused) restoreSearchFocus()
     },
     beforeViewChange,
+  })
+  const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
+  // Dialogs are not React state here, so each tab command also checks for an open one.
+  const workspaceTabsChangeable = (fromPanel = false): boolean =>
+    (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) &&
+    document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') === null
+  // A tab change prepares the editor as a view change does, and closes Find, which belongs to the place
+  // it searched (`docs/PRODUCT.md` §27.3). The caret of the tab being left is read from the live editor.
+  const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
+    const current = store.getSnapshot()
+    if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
+    restoreNotesBeforeViewChange()
+    beforeViewChange()
+    store.search.interruptNavigation()
+    const focusedFind = document.activeElement
+    const findFocused =
+      focusedFind instanceof Element && focusedFind.closest('.local-search-panel, .search-input-line') !== null
+    const drafting = store.search.session.getSnapshot().draft !== undefined
+    if (drafting) store.search.cancelDraft()
+    if (drafting || findFocused) restoreSearchFocus()
+    if (store.search.session.getSnapshot().visible) store.hideSearch()
+    const focused = document.activeElement
+    const cursor =
+      focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : current.focus.cursor
+    if (action === 'open') store.openWorkspaceTab(cursor)
+    else if (action === 'close') store.closeWorkspaceTab()
+    else store.switchWorkspaceTab(action.select, cursor)
+  }
+  const workspaceTabs = useWorkspaceTabs({
+    store,
+    shortcuts,
+    available: workspaceTabsAvailable,
+    canChange: canChangeWorkspaceTab,
+    vimCommandState: vimTextCommandState.commandState,
+    vim: { enabled: vimEnabled, mode: vimMode, helpOpen: vimHelpOpen },
+    run: runWorkspaceTabAction,
+    registerMenuCommands: registerTabCommands,
+    onMenuStateChange: onTabMenuStateChange,
+  })
+  useLayoutEffect(() => {
+    workspaceTabCommand.current = (command) => {
+      const action = workspaceTabCommandAction(command, store.getWorkspaceTabs())
+      if (action !== undefined) runWorkspaceTabAction(action, true)
+    }
   })
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
@@ -779,9 +849,35 @@ export function App({
         }
       }}
     >
-      <div className="title-bar" aria-hidden="true">
-        Tree
-      </div>
+      {workspaceTabs.tabs.length > 1 && !vimHelpOpen ? (
+        <div className="title-bar title-bar-tabs">
+          <WorkspaceTabBar
+            document={state.document}
+            tabs={workspaceTabs}
+            active={{
+              currentParentId: state.location.currentParentId,
+              agenda: agendaNotebook !== undefined,
+              keywordLabel: keywordView?.label,
+            }}
+            shortcuts={shortcuts}
+            onSelect={(index) => {
+              if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
+            }}
+            onOpen={() => runWorkspaceTabAction('open')}
+            onMove={(from, to) => store.moveWorkspaceTab(from, to)}
+            getTabs={store.getWorkspaceTabs}
+            canChange={workspaceTabsChangeable}
+            onClose={(index) => {
+              if (index === store.getWorkspaceTabs().active) runWorkspaceTabAction('close')
+              else store.closeWorkspaceTab(index)
+            }}
+          />
+        </div>
+      ) : (
+        <div className="title-bar" aria-hidden="true">
+          Tree
+        </div>
+      )}
       {vimHelpOpen ? (
         <VimHelpView
           showFloatOnTop={alwaysOnTopAvailable}

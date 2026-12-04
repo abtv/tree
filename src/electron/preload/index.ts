@@ -4,6 +4,7 @@ import {
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
+  isTabMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
   type TreeApi,
@@ -81,6 +82,14 @@ export const treeApi: TreeApi = {
     ipcRenderer.on(ipcEvents.findMenuCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.findMenuCommand, handler)
   },
+  onTabMenuCommand: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
+      if (isTabMenuCommand(command)) listener(command)
+    }
+    ipcRenderer.on(ipcEvents.tabMenuCommand, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.tabMenuCommand, handler)
+  },
+  setTabMenuState: (state) => ipcRenderer.invoke(ipcChannels.setTabMenuState, state),
   onViewMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: ViewMenuCommand): void => {
       if (command === 'tree' || command === 'agenda') listener(command)

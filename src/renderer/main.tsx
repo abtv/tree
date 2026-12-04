@@ -16,6 +16,7 @@ import { BooleanPreference } from './editing-preferences'
 import { installUpdateCommands } from './update-commands'
 import type { CommandServices } from '../application/command-registry'
 import { appearanceColorScheme, type AppearancePreference } from '../shared/appearance'
+import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import './styles.css'
 import { blockExternalDrops } from './external-drop'
 import { installAboutDialog } from './about-dialog'
@@ -124,6 +125,10 @@ const registerViewCommands = (commands: Pick<CommandServices, 'showTree' | 'show
     const run = command === 'tree' ? commands.showTree : commands.showAgenda
     void run().catch((error: unknown) => store.reportError(error))
   })
+const registerTabCommands = (run: (command: TabMenuCommand) => void) => window.treeApi.onTabMenuCommand!(run)
+const reportTabMenuState = (state: TabMenuState): void => {
+  void window.treeApi.setTabMenuState!(state).catch((error: unknown) => store.reportError(error))
+}
 
 // An unreadable preference falls back to the first-run default, standard (non-Vim) editing.
 void Promise.all([
@@ -146,6 +151,8 @@ void Promise.all([
           dataOperations={dataOperations}
           menuCommands={menuCommands}
           registerViewCommands={registerViewCommands}
+          registerTabCommands={registerTabCommands}
+          onTabMenuStateChange={reportTabMenuState}
         />
       </ErrorBoundary>
     </StrictMode>,

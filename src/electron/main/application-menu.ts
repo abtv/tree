@@ -1,6 +1,13 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
-import type { FindMenuCommand, NotesMenuCommand, NotesMenuState, ViewMenuCommand } from '../../shared/ipc'
+import type {
+  FindMenuCommand,
+  NotesMenuCommand,
+  NotesMenuState,
+  TabMenuCommand,
+  TabMenuState,
+  ViewMenuCommand,
+} from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -17,6 +24,7 @@ export interface ApplicationMenuState {
   alwaysOnTop: boolean
   appearance: AppearancePreference
   notes: NotesMenuState
+  tabs: TabMenuState
 }
 
 export interface ApplicationMenuActions {
@@ -31,6 +39,7 @@ export interface ApplicationMenuActions {
   notesCommand: (command: NotesMenuCommand) => void
   viewCommand: (command: ViewMenuCommand) => void
   findCommand: (command: FindMenuCommand) => void
+  tabCommand: (command: TabMenuCommand) => void
 }
 
 const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreference }> = [
@@ -49,6 +58,10 @@ export function applicationMenuTemplate(
   actions: ApplicationMenuActions,
   icons: MenuIcons,
 ): MenuItemConstructorOptions[] {
+  // The renderer handles the tab shortcuts itself, as it does Find's, so the keys keep working while the
+  // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
+  const canOpenTab = state.tabs !== 'unavailable' && !state.modalOpen
+  const canChangeTab = state.tabs === 'multiple' && !state.modalOpen
   return [
     {
       label: 'Tree',
@@ -92,6 +105,21 @@ export function applicationMenuTemplate(
     {
       label: 'File',
       submenu: [
+        {
+          label: 'New Tab',
+          enabled: canOpenTab,
+          accelerator: 'CommandOrControl+T',
+          registerAccelerator: false,
+          click: () => actions.tabCommand('new-tab'),
+        },
+        {
+          label: 'Close Tab',
+          enabled: canChangeTab,
+          accelerator: 'CommandOrControl+W',
+          registerAccelerator: false,
+          click: () => actions.tabCommand('close-tab'),
+        },
+        { type: 'separator' },
         {
           label: 'Export Notes…',
           icon: icons.export,
@@ -167,6 +195,21 @@ export function applicationMenuTemplate(
     {
       label: 'Window',
       submenu: [
+        {
+          label: 'Show Previous Tab',
+          enabled: canChangeTab,
+          accelerator: 'CommandOrControl+Shift+[',
+          registerAccelerator: false,
+          click: () => actions.tabCommand('previous-tab'),
+        },
+        {
+          label: 'Show Next Tab',
+          enabled: canChangeTab,
+          accelerator: 'CommandOrControl+Shift+]',
+          registerAccelerator: false,
+          click: () => actions.tabCommand('next-tab'),
+        },
+        { type: 'separator' },
         {
           label: 'Float on Top',
           enabled: !state.modalOpen,

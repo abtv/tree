@@ -89,13 +89,17 @@ test(
           .submenu!.items.filter((item) => item.type !== 'separator' && item.label !== 'Appearance')
           .map((item) => {
             const icon = typeof item.icon === 'string' ? nativeImage.createFromPath(item.icon) : item.icon
-            return { label: item.label, empty: icon?.isEmpty(), size: icon?.getSize() }
+            // Electron reports an item without an image as null.
+            return { label: item.label, hasIcon: Boolean(icon), empty: icon?.isEmpty(), size: icon?.getSize() }
           }),
       )
     })
+    const symbols = items.filter((item) => item.hasIcon)
 
-    expect(items.map((item) => item.label)).toEqual(['Export Notes…', 'Import Notes…', 'Tree', 'Agenda'])
-    for (const item of items) {
+    // The tab items keep the standard text presentation.
+    expect(items.filter((item) => !item.hasIcon).map((item) => item.label)).toEqual(['New Tab', 'Close Tab'])
+    expect(symbols.map((item) => item.label)).toEqual(['Export Notes…', 'Import Notes…', 'Tree', 'Agenda'])
+    for (const item of symbols) {
       expect(item.empty, item.label).toBe(false)
       expect(item.size!.width, item.label).toBeGreaterThan(0)
       expect(item.size!.height, item.label).toBeGreaterThan(0)

@@ -41,7 +41,8 @@ async function availability(app: ElectronApplication): Promise<boolean[]> {
   return app.evaluate(({ Menu }) =>
     Menu.getApplicationMenu()!
       .items.find((item) => item.label === 'File')!
-      .submenu!.items.map((item) => item.enabled),
+      .submenu!.items.filter((item) => item.label === 'Export Notes…' || item.label === 'Import Notes…')
+      .map((item) => item.enabled),
   )
 }
 

@@ -52,6 +52,7 @@ export const ipcChannels = {
   takeNotesImportNotice: 'tree:notes-take-import-notice',
   showReplacedNotesFolder: 'tree:notes-show-replaced-folder',
   setNotesMenuState: 'tree:notes-set-menu-state',
+  setTabMenuState: 'tree:set-tab-menu-state',
 } as const
 
 /** Main-to-renderer notifications: menu commands, preference changes and notes archive progress. */
@@ -67,6 +68,7 @@ export const ipcEvents = {
   notesMenuCommand: 'tree:notes-menu-command',
   viewMenuCommand: 'tree:view-menu-command',
   findMenuCommand: 'tree:find-menu-command',
+  tabMenuCommand: 'tree:tab-menu-command',
 } as const
 
 export type UpdateCommand = 'check-for-updates' | 'download-update' | 'update-app'
@@ -139,6 +141,22 @@ export interface NotesMenuState {
 export type NotesMenuCommand = 'export' | 'import'
 export type ViewMenuCommand = 'tree' | 'agenda'
 export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
+/** The workspace tab commands of the File and Window menus (`docs/PRODUCT.md` §27). */
+export type TabMenuCommand = 'new-tab' | 'close-tab' | 'previous-tab' | 'next-tab'
+
+/**
+ * Which tab menu commands apply: none while the editor cannot change tabs, New Tab with one tab, and
+ * every command with two or more tabs.
+ */
+export type TabMenuState = 'unavailable' | 'single' | 'multiple'
+
+export function isTabMenuCommand(value: unknown): value is TabMenuCommand {
+  return value === 'new-tab' || value === 'close-tab' || value === 'previous-tab' || value === 'next-tab'
+}
+
+export function isTabMenuState(value: unknown): value is TabMenuState {
+  return value === 'unavailable' || value === 'single' || value === 'multiple'
+}
 
 export type ClipboardPayload =
   { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }
@@ -213,6 +231,8 @@ export interface TreeApi {
   onVimEnabledChanged?: (listener: (vimEnabled: boolean) => void) => () => void
   onViewMenuCommand?: (listener: (command: ViewMenuCommand) => void) => () => void
   onFindMenuCommand?: (listener: (command: FindMenuCommand) => void) => () => void
+  onTabMenuCommand?: (listener: (command: TabMenuCommand) => void) => () => void
+  setTabMenuState?: (state: TabMenuState) => Promise<void>
   /** Notes export and import (PRODUCT §25); one operation runs at a time. */
   chooseNotesExportDestination?: () => Promise<NotesFileChoice>
   startNotesExport?: () => Promise<NotesExportResult>

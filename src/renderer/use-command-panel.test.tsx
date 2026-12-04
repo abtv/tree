@@ -22,6 +22,7 @@ async function setup(
   shortcuts: ShortcutProfile = APPLE_SHORTCUTS,
   menuCommands?: MenuCommandSource,
   getCommandHistory = async (): Promise<string[]> => [],
+  workspaceTabs?: Parameters<typeof useCommandPanel>[0]['workspaceTabs'],
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
@@ -78,6 +79,7 @@ async function setup(
       beforeViewChange: () => undefined,
       shortcuts,
       menuCommands,
+      workspaceTabs,
     })
     menuViewCommands = panel.menuViewCommands
     runFileCommand = panel.runFileCommand
@@ -398,6 +400,33 @@ describe('command panel owner', () => {
 
     expect(screen.getByLabelText('Commands').textContent).toContain('resume-backing-up')
     expect(screen.getByLabelText('Commands').textContent).not.toContain('export-notes')
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §27
+  it('lists the tab commands, keeps the per-tab ones disabled with one tab and runs them after closing', async () => {
+    const run = vi.fn(() => {
+      expect(document.activeElement).toBe(editor)
+    })
+    const { editor, store } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+      ready: true,
+      run,
+    })
+
+    fireEvent.keyDown(editor, { key: ':' })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
+
+    expect(screen.getByLabelText('Commands').textContent).toBe('close-tab,new-tab,show-next-tab,show-previous-tab')
+
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    expect(run).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Command')).toBe(document.activeElement)
+
+    act(() => store.openWorkspaceTab(0))
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('close-tab'))
   })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {

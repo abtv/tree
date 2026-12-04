@@ -93,6 +93,7 @@ import {
 import { countInsertedWords, countPastedWords, DEFAULT_SAVE_TIMING, type SaveTiming } from './save-policy'
 import {
   applyNodeFold,
+  activateExpansionView,
   collapseActiveView,
   collapseForest,
   COLLAPSED_EXPANSION_STATE,
@@ -117,6 +118,15 @@ import {
   type AgendaNotebook,
   type AgendaNotebookSection,
 } from './agenda-notebook'
+import {
+  closeWorkspaceTab,
+  moveWorkspaceTab,
+  openWorkspaceTab,
+  SINGLE_WORKSPACE_TAB,
+  switchWorkspaceTab,
+  type WorkspaceTabPlace,
+  type WorkspaceTabs,
+} from './workspace-tabs'
 import { agendaDayOfNode, agendaParentId, dayFromAgendaId, withAgendaDay } from '../domain/document-agenda'
 import { ReturnPositions } from './return-positions'
 import { adjacentAgendaDay, agendaWeekStart } from './agenda-state'
@@ -175,7 +185,11 @@ interface PendingClipboardEdit {
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
   private readonly agendaFoldMemory = new AgendaFoldMemory()
-  private readonly returnPositions = new ReturnPositions()
+  // Each workspace tab keeps its own return positions; the active tab's are here (`docs/PRODUCT.md` §27.3).
+  private returnPositions = new ReturnPositions()
+  private workspaceTabs: WorkspaceTabs = SINGLE_WORKSPACE_TAB
+  private nextWorkspaceTabId = 1
+  private readonly workspaceTabListeners = new Set<() => void>()
   private visibleRowsCache:
     | {
         document: Document
@@ -607,6 +621,124 @@ export class EditorStore {
       })
       return
     }
+  }
+
+  public getWorkspaceTabs = (): WorkspaceTabs => this.workspaceTabs
+
+  public subscribeWorkspaceTabs = (listener: () => void): (() => void) => {
+    this.workspaceTabListeners.add(listener)
+    return () => this.workspaceTabListeners.delete(listener)
+  }
+
+  /**
+   * Opens a workspace tab at the current place, after the active tab, and activates it
+   * (`docs/PRODUCT.md` §27.1). `cursor` is the live caret of the tab being left.
+   */
+  public openWorkspaceTab(cursor: number): void {
+    this.finishPendingEdits()
+    this.endTextSession()
+    const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
+    this.returnPositions = this.returnPositions.copy()
+    this.publishWorkspaceTabs(openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving))
+  }
+
+  /** Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab stays. */
+  public closeWorkspaceTab(index = this.workspaceTabs.active): boolean {
+    if (this.workspaceTabs.tabs.length < 2) return false
+    if (index === this.workspaceTabs.active) {
+      this.finishPendingEdits()
+      this.endTextSession()
+    }
+    const closed = closeWorkspaceTab(this.workspaceTabs, index)
+    if (closed === undefined) return false
+    if (closed.show !== undefined) this.installWorkspacePlace(this.runtime.ready(), closed.show)
+    this.publishWorkspaceTabs(closed.tabs)
+    return true
+  }
+
+  /** Activates another workspace tab (`docs/PRODUCT.md` §27.2). `cursor` is the live caret of the tab being left. */
+  public switchWorkspaceTab(index: number, cursor: number): void {
+    if (index === this.workspaceTabs.active || index < 0 || index >= this.workspaceTabs.tabs.length) return
+    this.finishPendingEdits()
+    this.endTextSession()
+    const state = this.runtime.ready()
+    const switched = switchWorkspaceTab(this.workspaceTabs, index, this.captureWorkspacePlace(state, cursor))
+    if (switched === undefined) return
+    this.installWorkspacePlace(state, switched.show)
+    this.publishWorkspaceTabs(switched.tabs)
+  }
+
+  /** Moves a workspace tab to another position; the same tab stays active. */
+  public moveWorkspaceTab(from: number, to: number): void {
+    const moved = moveWorkspaceTab(this.workspaceTabs, from, to)
+    if (moved !== this.workspaceTabs) this.publishWorkspaceTabs(moved)
+  }
+
+  private publishWorkspaceTabs(next: WorkspaceTabs): void {
+    this.workspaceTabs = next
+    this.workspaceTabListeners.forEach((listener) => listener())
+  }
+
+  private captureWorkspacePlace(state: ReadySnapshot, cursor: number): WorkspaceTabPlace {
+    const keywordOrigin = state.keywordView?.origin
+    const fromKeywordView = keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location)
+    const rowTop = this.treeRowTop(state)
+    return {
+      location: fromKeywordView ? keywordOrigin.location : state.location,
+      cursor: fromKeywordView ? keywordOrigin.cursor : cursor,
+      ...(state.agendaNotebook === undefined ? {} : { agendaNotebook: state.agendaNotebook }),
+      ...(rowTop === undefined || !Number.isFinite(rowTop) ? {} : { rowTop }),
+      returnPositions: this.returnPositions,
+    }
+  }
+
+  /**
+   * Shows a stored tab place over the current document (`docs/PRODUCT.md` §27.3). Another tab may have
+   * changed the document or the shared folds meanwhile: a place that is no longer valid keeps its current
+   * parent with the heading selected while that parent exists, and otherwise shows the top level; a
+   * selection that a fold now hides moves to its nearest displayed ancestor (§2.4).
+   */
+  private installWorkspacePlace(state: ReadySnapshot, place: WorkspaceTabPlace): void {
+    this.returnPositions = place.returnPositions
+    const base = { ...state }
+    delete base.keywordView
+    delete base.agendaNotebook
+    const valid = isValidLocation(state.document, place.location)
+    // Agenda shows the actual today, even when the tab was left before midnight.
+    const notebook =
+      place.agendaNotebook === undefined ? undefined : { ...place.agendaNotebook, today: this.agendaToday() }
+    // The note the tab showed is gone, as when Undo in another tab removed it: show its date's heading,
+    // as Undo does in Agenda itself.
+    if (notebook !== undefined && !valid) {
+      this.showNotebookDay(base, { ...notebook, headingSelected: true, focusedCollapsed: false }, true)
+      this.markPersistedChange()
+      return
+    }
+
+    const parentId = place.location.currentParentId
+    const parentKept =
+      parentId !== null && isValidLocation(state.document, { currentParentId: parentId, selectedNodeId: parentId })
+    const fallback = valid
+      ? place.location
+      : parentKept
+        ? { currentParentId: parentId, selectedNodeId: parentId }
+        : { currentParentId: null, selectedNodeId: state.document.roots[0]!.id }
+    const expansion = activateExpansionView(state.expansion, state.document, fallback.currentParentId)
+    const location = normalizeVisibleLocation(state.document, fallback, (id) => isNodeExpanded(expansion, id))
+    const kept = valid && location === fallback
+    const textLength = locateNode(state.document, location.selectedNodeId)?.node.text.length ?? 0
+    const focus = this.runtime.newFocus(location.selectedNodeId, kept ? Math.min(place.cursor, textLength) : 0)
+    this.runtime.replaceReady(
+      {
+        ...base,
+        ...(notebook === undefined ? {} : { agendaNotebook: notebook }),
+        location,
+        focus: kept && place.rowTop !== undefined ? { ...focus, returnRowTop: place.rowTop } : focus,
+      },
+      true,
+    )
+    // The saved location is the active tab's: its Tree place, or in Agenda its Tree origin.
+    this.markPersistedChange()
   }
 
   private notebookOrigin(state: Pick<ReadySnapshot, 'document'>, notebook: AgendaNotebook): Location {

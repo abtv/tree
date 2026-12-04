@@ -46,10 +46,10 @@ The command panel (§20.2.28) also runs Quit, Float on Top, Vim Editing, and the
 The menu bar has five menus, laid out as macOS applications do (§1.3):
 
 * **Tree** holds **About Tree** and the update commands (§1.3, §26), then **Quit Tree** (`Cmd+Q`, §9.1).
-* **File** holds **Export Notes…** and **Import Notes…** (§25).
+* **File** holds **New Tab** (`Cmd+T`) and **Close Tab** (`Cmd+W`) (§27.1), then a separator, **Export Notes…** and **Import Notes…** (§25).
 * **Edit** holds the Find and global Search commands (§20.2.26) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
 * **View** holds **Tree** and **Agenda**, then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
-* **Window** holds a **Float on Top** check item, checked while the window floats above other windows.
+* **Window** holds **Show Previous Tab** (`Cmd+Shift+[`) and **Show Next Tab** (`Cmd+Shift+]`) (§27.2), then a separator and a **Float on Top** check item, checked while the window floats above other windows.
 
 The Appearance and Vim Editing items have no status-bar toggles. Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Float on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.
 

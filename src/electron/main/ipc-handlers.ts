@@ -16,7 +16,9 @@ import {
 import {
   ipcChannels,
   isAppUpdateVersion,
+  isTabMenuState,
   type NotesMenuState,
+  type TabMenuState,
   type UpdateCommand,
   type UpdateCommandsState,
 } from '../../shared/ipc'
@@ -69,6 +71,7 @@ export interface IpcHandlerDependencies {
   setLineNumbers: (value: boolean) => void
   notesArchive: NotesArchiveController
   setNotesMenuState: (state: NotesMenuState) => void
+  setTabMenuState: (state: TabMenuState) => void
 }
 
 export function registerIpcHandlers({
@@ -100,6 +103,7 @@ export function registerIpcHandlers({
   setLineNumbers,
   notesArchive,
   setNotesMenuState,
+  setTabMenuState,
 }: IpcHandlerDependencies): void {
   const requireTrustedRenderer = (event: IpcInvokeEvent): void => {
     if (!isTrustedRendererUrl(event.senderFrame?.url, rendererUrl)) throw new Error('Untrusted renderer IPC call.')
@@ -342,6 +346,13 @@ export function registerIpcHandlers({
       canImport: value.canImport,
       canInstallUpdate: value.canInstallUpdate,
     })
+  })
+
+  ipcMain.handle(ipcChannels.setTabMenuState, (event, value, ...extra) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(extra)
+    if (!isTabMenuState(value)) throw new Error('Invalid tab menu state.')
+    setTabMenuState(value)
   })
 
   // Notes export and import (PRODUCT §25): the renderer sends commands only, never a path.

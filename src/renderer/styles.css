@@ -310,6 +310,166 @@ textarea {
   -webkit-app-region: drag;
 }
 
+/* Workspace tabs share the title strip, modeled on native macOS titlebar tabs (`docs/PRODUCT.md` §27.4). The strip
+   takes a recessed shade; the active tab has the document background and joins the location bar.
+   The left inset keeps the window controls clear. */
+.title-bar-tabs {
+  --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 13%, var(--color-background));
+  --workspace-tab-divider: color-mix(in srgb, var(--color-secondary) 28%, var(--color-background));
+  justify-content: stretch;
+  align-items: stretch;
+  padding: 0 0 0 78px;
+  background: var(--workspace-tab-recess);
+  box-shadow: inset 0 -1px var(--workspace-tab-divider);
+}
+
+/* Mixing in the light secondary color would raise the strip on a dark surface, so dark recesses toward black. */
+@media (prefers-color-scheme: dark) {
+  .title-bar-tabs {
+    --workspace-tab-recess: color-mix(in srgb, black 22%, var(--color-background));
+    --workspace-tab-divider: color-mix(in srgb, black 42%, var(--color-background));
+  }
+}
+
+.workspace-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.workspace-tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px 0 6px;
+  border-left: 1px solid var(--workspace-tab-divider);
+  color: var(--color-secondary);
+  font-weight: 500;
+  -webkit-app-region: no-drag;
+}
+
+.workspace-tab:hover {
+  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess));
+}
+
+/* The dragged tab rides above its neighbors with both side rules, so it reads as lifted. */
+.workspace-tab-dragging {
+  z-index: 1;
+  border-right: 1px solid var(--workspace-tab-divider);
+  margin-right: -1px;
+}
+
+.workspace-tab-active,
+.workspace-tab-active:hover {
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+/* The active tab covers the strip's bottom line, so it opens into the content below. */
+.workspace-tab-active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--color-background);
+  content: '';
+}
+
+.workspace-tab-shortcut {
+  flex: 0 0 auto;
+  min-width: 18px;
+  color: var(--color-secondary);
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.7;
+  text-align: right;
+}
+
+.workspace-tab-new {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--workspace-tab-divider);
+  background: transparent;
+  color: var(--color-secondary);
+  -webkit-app-region: no-drag;
+}
+
+.workspace-tab-new:hover {
+  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess));
+}
+
+.workspace-tab-new svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.workspace-tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-tab-root {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.workspace-tab-root svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.workspace-tab-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  visibility: hidden;
+}
+
+.workspace-tab-close svg {
+  width: 9px;
+  height: 9px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+/* As in native tabs, the close button appears only under the pointer. */
+.workspace-tab:hover .workspace-tab-close {
+  visibility: visible;
+}
+
+.workspace-tab-close:hover {
+  background: color-mix(in srgb, var(--color-secondary) 22%, transparent);
+}
+
 .location-bar {
   flex: 0 0 auto;
   background: var(--color-background);

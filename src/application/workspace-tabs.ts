@@ -1,0 +1,132 @@
+import { locateNode, type Document, type Location, type NodeId } from '../domain/document'
+import type { AgendaNotebook } from './agenda-notebook'
+import type { ReturnPositions } from './return-positions'
+
+/** Where an inactive workspace tab stands (`docs/PRODUCT.md` §27.3); the active tab shows the editor snapshot. */
+export interface WorkspaceTabPlace {
+  readonly location: Location
+  readonly cursor: number
+  readonly agendaNotebook?: AgendaNotebook
+  /** The selected row's distance from the top of the window when the tab was left. */
+  readonly rowTop?: number
+  readonly returnPositions: ReturnPositions
+}
+
+/** The active tab has no stored place; every inactive tab has one. */
+export interface WorkspaceTab {
+  readonly id: number
+  readonly place?: WorkspaceTabPlace
+}
+
+export interface WorkspaceTabs {
+  readonly tabs: readonly WorkspaceTab[]
+  readonly active: number
+}
+
+export const SINGLE_WORKSPACE_TAB: WorkspaceTabs = { tabs: [{ id: 0 }], active: 0 }
+
+/** Opens a tab right after the active one and activates it; the left tab keeps `leaving`. */
+export function openWorkspaceTab(state: WorkspaceTabs, id: number, leaving: WorkspaceTabPlace): WorkspaceTabs {
+  const tabs = [...state.tabs]
+  tabs[state.active] = { id: tabs[state.active]!.id, place: leaving }
+  tabs.splice(state.active + 1, 0, { id })
+  return { tabs, active: state.active + 1 }
+}
+
+/**
+ * Activates the tab at `index`. Returns the next list and the place to show, or undefined when the
+ * tab is already active or does not exist.
+ */
+export function switchWorkspaceTab(
+  state: WorkspaceTabs,
+  index: number,
+  leaving: WorkspaceTabPlace,
+): { readonly tabs: WorkspaceTabs; readonly show: WorkspaceTabPlace } | undefined {
+  if (index === state.active || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
+  const target = state.tabs[index]!
+  const tabs = [...state.tabs]
+  tabs[state.active] = { id: tabs[state.active]!.id, place: leaving }
+  tabs[index] = { id: target.id }
+  return { tabs: { tabs, active: index }, show: target.place! }
+}
+
+/**
+ * Closes the tab at `index`. Closing the active tab activates its right neighbor, or its left one at
+ * the end, and returns that tab's place to show. The last tab never closes.
+ */
+export function closeWorkspaceTab(
+  state: WorkspaceTabs,
+  index: number,
+): { readonly tabs: WorkspaceTabs; readonly show?: WorkspaceTabPlace } | undefined {
+  if (state.tabs.length < 2 || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
+  const tabs = state.tabs.filter((_, position) => position !== index)
+  if (index !== state.active) return { tabs: { tabs, active: index < state.active ? state.active - 1 : state.active } }
+
+  const active = Math.min(index, tabs.length - 1)
+  const show = tabs[active]!.place!
+  tabs[active] = { id: tabs[active]!.id }
+  return { tabs: { tabs, active }, show }
+}
+
+/** Moves a tab to another position; the same tab stays active. */
+export function moveWorkspaceTab(state: WorkspaceTabs, from: number, to: number): WorkspaceTabs {
+  const count = state.tabs.length
+  if (from === to || ![from, to].every((index) => Number.isInteger(index) && index >= 0 && index < count)) return state
+  const activeId = state.tabs[state.active]!.id
+  const tabs = [...state.tabs]
+  const [moved] = tabs.splice(from, 1)
+  tabs.splice(to, 0, moved!)
+  return { tabs, active: tabs.findIndex(({ id }) => id === activeId) }
+}
+
+/** The next or previous tab, wrapping at both ends. */
+export function steppedWorkspaceTab(state: WorkspaceTabs, direction: 'next' | 'previous'): number {
+  const count = state.tabs.length
+  return (state.active + (direction === 'next' ? 1 : count - 1)) % count
+}
+
+/** `Cmd+1`…`Cmd+8` select a tab by position and `Cmd+9` the last tab; a missing tab gives undefined. */
+export function workspaceTabForDigit(state: WorkspaceTabs, digit: number): number | undefined {
+  if (!Number.isInteger(digit) || digit < 1 || digit > 9) return undefined
+  const index = digit === 9 ? state.tabs.length - 1 : digit - 1
+  return index < state.tabs.length ? index : undefined
+}
+
+/**
+ * The tab a Vim `gt` or `gT` selects: without a count the next or previous tab, wrapping; `{N}gt` tab N;
+ * `{N}gT` N tabs back, wrapping. A count past the last tab gives undefined.
+ */
+export function workspaceTabForVim(state: WorkspaceTabs, key: 't' | 'T', count?: number): number | undefined {
+  if (count === undefined) return steppedWorkspaceTab(state, key === 't' ? 'next' : 'previous')
+  const tabs = state.tabs.length
+  if (key === 'T') return (((state.active - count) % tabs) + tabs) % tabs
+  return count >= 1 && count <= tabs ? count - 1 : undefined
+}
+
+/** The digit of the shortcut hint a tab shows: 1…8 by position and 9 for the last tab; other tabs show none. */
+export function workspaceTabShortcutDigit(index: number, count: number): number | undefined {
+  if (index < 8) return index + 1
+  return index === count - 1 ? 9 : undefined
+}
+
+export type WorkspaceTabTitle =
+  { readonly kind: 'root' } | { readonly kind: 'agenda' } | { readonly kind: 'text'; readonly text: string }
+
+/** What a tab shows as its title (`docs/PRODUCT.md` §27.4). */
+export function workspaceTabTitle(
+  document: Document,
+  place: {
+    readonly currentParentId: NodeId | null
+    readonly agenda: boolean
+    readonly keywordLabel?: string | undefined
+  },
+): WorkspaceTabTitle {
+  if (place.agenda) return { kind: 'agenda' }
+  if (place.keywordLabel !== undefined) return { kind: 'text', text: place.keywordLabel }
+  if (place.currentParentId === null) return { kind: 'root' }
+  const found = locateNode(document, place.currentParentId)
+  // A tab whose parent was deleted shows the top level when it is activated, so it is titled that way.
+  if (found === undefined) return { kind: 'root' }
+  const text = found.node.text.trim()
+  return { kind: 'text', text: text === '' ? 'Untitled' : text }
+}

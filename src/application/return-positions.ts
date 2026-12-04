@@ -24,6 +24,13 @@ export class ReturnPositions {
     this.entries.set(nodeId, { level, top })
   }
 
+  /** An independent copy, for a workspace tab opened at this place (`docs/PRODUCT.md` §27.1). */
+  public copy(): ReturnPositions {
+    const copy = new ReturnPositions()
+    this.entries.forEach((entry, nodeId) => copy.entries.set(nodeId, entry))
+    return copy
+  }
+
   public forget(nodeId: NodeId): void {
     this.entries.delete(nodeId)
   }

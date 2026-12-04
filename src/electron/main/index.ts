@@ -33,7 +33,7 @@ import {
   type BooleanPreferenceStore,
   type WindowBounds,
 } from '../../infrastructure/main/window-state'
-import { ipcEvents, type NotesMenuState } from '../../shared/ipc'
+import { ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
 import { appearanceThemeSource, type AppearancePreference } from '../../shared/appearance'
 import { applicationMenuTemplate } from './application-menu'
 import { createMenuIcons, type MenuIcons } from './menu-icons'
@@ -72,6 +72,7 @@ let selectedAppearance: AppearancePreference = 'system'
 let requestQuitFromMenu: () => void = () => undefined
 let notesArchive: NotesArchiveController | null = null
 let notesMenuState: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
+let tabMenuState: TabMenuState = 'unavailable'
 const packagedRendererDirectory = join(__dirname, '../renderer')
 let renderer: ReturnType<typeof resolveRendererUrl> | null = null
 let rendererModalOpen = false
@@ -144,6 +145,7 @@ function rebuildApplicationMenu(): void {
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
           notes: notesMenuState,
+          tabs: tabMenuState,
           modalOpen: rendererModalOpen || (appUpdates?.isApplying() ?? false) || (appUpdates?.isNotifying() ?? false),
           updatesSupported: appUpdates !== undefined,
           updateChecking: appUpdates?.isChecking() ?? false,
@@ -186,6 +188,12 @@ function rebuildApplicationMenu(): void {
             if (rendererModalOpen) return
             if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
               mainWindow.webContents.send(ipcEvents.viewMenuCommand, command)
+            }
+          },
+          tabCommand: (command) => {
+            if (rendererModalOpen) return
+            if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
+              mainWindow.webContents.send(ipcEvents.tabMenuCommand, command)
             }
           },
           notesCommand: (command) => {
@@ -257,6 +265,7 @@ function createMainWindow(quitWithoutSave: () => void): void {
     appUpdateBlocked = false
     appUpdates?.cancelBeforeNativeQuit()
     notesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
+    tabMenuState = 'unavailable'
     rebuildApplicationMenu()
     void notesArchive
       ?.cancel()
@@ -534,6 +543,11 @@ bootstrapApplication({
         )
           return
         notesMenuState = value
+        rebuildApplicationMenu()
+      },
+      setTabMenuState: (value) => {
+        if (tabMenuState === value) return
+        tabMenuState = value
         rebuildApplicationMenu()
       },
     })

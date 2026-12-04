@@ -1,6 +1,7 @@
 import type { MenuItem, MenuItemConstructorOptions, NativeImage } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppearancePreference } from '../../shared/appearance'
+import type { TabMenuState } from '../../shared/ipc'
 import {
   applicationMenuTemplate as createTemplate,
   type ApplicationMenuActions,
@@ -29,6 +30,7 @@ function createActions() {
     notesCommand: vi.fn(),
     viewCommand: vi.fn(),
     findCommand: vi.fn(),
+    tabCommand: vi.fn(),
   }
 }
 
@@ -38,6 +40,7 @@ function state(
     alwaysOnTop: boolean
     appearance: AppearancePreference
     modalOpen: boolean
+    tabs: TabMenuState
   }> = {},
 ) {
   return {
@@ -46,6 +49,7 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
+    tabs: 'multiple' as TabMenuState,
     ...overrides,
   }
 }
@@ -54,6 +58,20 @@ function submenuItems(template: MenuItemConstructorOptions[], label: string): Me
   const menu = template.find((entry) => entry.label === label)
   return Array.isArray(menu?.submenu) ? menu.submenu : []
 }
+
+function menuItem(template: MenuItemConstructorOptions[], menu: string, label: string): MenuItemConstructorOptions {
+  const item = submenuItems(template, menu).find((entry) => entry.label === label)
+  if (item === undefined) throw new Error(`Missing ${menu} > ${label}`)
+  return item
+}
+
+const NOTES_ITEMS = new Set(['Export Notes…', 'Import Notes…'])
+const TAB_ITEMS = [
+  ['File', 'New Tab', 'CommandOrControl+T', 'new-tab'],
+  ['File', 'Close Tab', 'CommandOrControl+W', 'close-tab'],
+  ['Window', 'Show Previous Tab', 'CommandOrControl+Shift+[', 'previous-tab'],
+  ['Window', 'Show Next Tab', 'CommandOrControl+Shift+]', 'next-tab'],
+] as const
 
 function appearanceItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   const appearance = submenuItems(template, 'View').find((item) => item.label === 'Appearance')
@@ -94,10 +112,39 @@ describe('application menu template', () => {
       createActions(),
     )
 
-    expect(submenuItems(template, 'File').map((item) => item.enabled)).toEqual([
-      canExport && !modalOpen,
-      canImport && !modalOpen,
-    ])
+    expect(
+      submenuItems(template, 'File')
+        .filter((item) => NOTES_ITEMS.has(item.label ?? ''))
+        .map((item) => item.enabled),
+    ).toEqual([canExport && !modalOpen, canImport && !modalOpen])
+  })
+
+  // @requirement PRODUCT.md §27.1
+  // @requirement PRODUCT.md §27.2
+  it.each([
+    ['unavailable', false, [false, false, false, false]],
+    ['single', false, [true, false, false, false]],
+    ['multiple', false, [true, true, true, true]],
+    ['multiple', true, [false, false, false, false]],
+  ] as const)('enables the tab commands for %s tabs (modal %s)', (tabs, modalOpen, enabled) => {
+    const template = applicationMenuTemplate(state({ tabs, modalOpen }), createActions())
+
+    expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual(enabled)
+  })
+
+  // @requirement PRODUCT.md §27.1
+  // @requirement PRODUCT.md §27.2
+  it('shows the tab shortcuts without registering them and routes each tab command', () => {
+    const actions = createActions()
+    const template = applicationMenuTemplate(state(), actions)
+
+    for (const [menu, label, accelerator] of TAB_ITEMS) {
+      const item = menuItem(template, menu, label)
+      expect([item.accelerator, item.registerAccelerator]).toEqual([accelerator, false])
+      clickWithChecked(item, false)
+    }
+
+    expect(actions.tabCommand.mock.calls).toEqual(TAB_ITEMS.map(([, , , command]) => [command]))
   })
 
   it('supports menu consumers without update actions', () => {
@@ -110,6 +157,7 @@ describe('application menu template', () => {
       notesCommand: vi.fn(),
       viewCommand: vi.fn(),
       findCommand: vi.fn(),
+      tabCommand: vi.fn(),
     }
     const items = submenuItems(applicationMenuTemplate(state(), actions), 'Tree')
     const download = submenuItems(
@@ -212,7 +260,7 @@ describe('application menu template', () => {
         .slice(0, 2)
         .every((item) => item.enabled === true),
     ).toBe(true)
-    expect(submenuItems(template, 'Window')[0]?.enabled).toBe(true)
+    expect(menuItem(template, 'Window', 'Float on Top').enabled).toBe(true)
     expect(submenuItems(template, 'Edit').find((item) => item.label === 'Vim Editing')?.enabled).toBe(true)
   })
 
@@ -258,7 +306,7 @@ describe('application menu template', () => {
       { ...state(), notes: { canExport: true, canImport: false, canInstallUpdate: false } },
       actions,
     )
-    const items = submenuItems(template, 'File')
+    const items = submenuItems(template, 'File').filter((item) => NOTES_ITEMS.has(item.label ?? ''))
 
     expect(items.map((item) => [item.label, item.enabled, item.accelerator])).toEqual([
       ['Export Notes…', true, undefined],
@@ -275,6 +323,13 @@ describe('application menu template', () => {
     const template = applicationMenuTemplate(state(), createActions())
 
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'View', 'Window'])
+    expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([
+      'New Tab',
+      'Close Tab',
+      'separator',
+      'Export Notes…',
+      'Import Notes…',
+    ])
     expect(submenuItems(template, 'Tree').map((item) => item.label)).toEqual([
       'About Tree',
       'Check for Updates…',
@@ -298,7 +353,12 @@ describe('application menu template', () => {
       'Appearance',
     ])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
-    expect(submenuItems(template, 'Window').map((item) => item.label)).toEqual(['Float on Top'])
+    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
+      'Show Previous Tab',
+      'Show Next Tab',
+      'separator',
+      'Float on Top',
+    ])
   })
 
   // @requirement PRODUCT.md §9.3
@@ -322,7 +382,11 @@ describe('application menu template', () => {
       ['Tree', icons.tree, undefined],
       ['Agenda', icons.agenda, undefined],
     ])
-    expect(submenuItems(template, 'File').map((item) => item.icon)).toEqual([icons.export, icons.import])
+    expect(
+      submenuItems(template, 'File')
+        .filter((item) => NOTES_ITEMS.has(item.label ?? ''))
+        .map((item) => item.icon),
+    ).toEqual([icons.export, icons.import])
 
     clickWithChecked(views[0]!, false)
     clickWithChecked(views[1]!, false)
@@ -340,7 +404,7 @@ describe('application menu template', () => {
     const template = applicationMenuTemplate(state({ vimEnabled, alwaysOnTop }), createActions())
 
     const vim = submenuItems(template, 'Edit').find((item) => item.label === 'Vim Editing')
-    const pin = submenuItems(template, 'Window')[0]
+    const pin = menuItem(template, 'Window', 'Float on Top')
 
     expect([vim?.type, vim?.checked]).toEqual(['checkbox', vimEnabled])
     expect([pin?.type, pin?.checked]).toEqual(['checkbox', alwaysOnTop])
@@ -384,7 +448,7 @@ describe('application menu template', () => {
       submenuItems(template, 'Edit').find((item) => item.label === 'Vim Editing')!,
       true,
     )
-    clickWithChecked(submenuItems(template, 'Window')[0]!, false)
+    clickWithChecked(menuItem(template, 'Window', 'Float on Top'), false)
 
     expect(actions.setVimEnabled).toHaveBeenCalledExactlyOnceWith(true)
     expect(actions.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(false)

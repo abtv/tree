@@ -534,3 +534,24 @@ it('delivers only supported view commands and removes the exact menu listener', 
 
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.viewMenuCommand, handler)
 })
+
+// @requirement PRODUCT.md §27.1
+it('delivers only supported tab menu commands, removes the exact listener and forwards the menu state', async () => {
+  const { treeApi } = await import('./index')
+  const listener = vi.fn()
+  mocks.on.mockClear()
+  mocks.removeListener.mockClear()
+  mocks.invoke.mockClear()
+  const remove = treeApi.onTabMenuCommand?.(listener)
+  const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
+
+  for (const value of ['new-tab', 'close-tab', 'previous-tab', 'next-tab', 'tree', '', null, {}, ['new-tab']])
+    handler({}, value)
+  remove?.()
+  await treeApi.setTabMenuState?.('multiple')
+
+  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:tab-menu-command')
+  expect(listener.mock.calls).toEqual([['new-tab'], ['close-tab'], ['previous-tab'], ['next-tab']])
+  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, handler)
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-tab-menu-state', 'multiple')
+})

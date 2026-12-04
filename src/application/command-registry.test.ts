@@ -117,9 +117,30 @@ describe('command registry', () => {
       ['find-next', { key: 'G', shift: false }],
       ['find-previous', { key: 'G', shift: true }],
       ['search-all-nodes', { key: ';', shift: false }],
+      ['new-tab', { key: 'T' }],
+      ['close-tab', { key: 'W' }],
+      ['show-previous-tab', { key: '[', shift: true }],
+      ['show-next-tab', { key: ']', shift: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
     ])
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §27
+  it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
+    const tabNames = ['close-tab', 'new-tab', 'show-next-tab', 'show-previous-tab']
+    const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
+    const browser = availableCommands({ alwaysOnTop: false, vim: true })
+    const workspaceTab = vi.fn(async () => undefined)
+
+    for (const name of tabNames) {
+      await desktop.find((command) => command.name === name)!.run({ workspaceTab } as never, {} as never)
+    }
+
+    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames)
+    expect(matchCommands('tab', tabNames, browser)).toEqual([])
+    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['new-tab'], ['next-tab'], ['previous-tab']])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -149,7 +170,7 @@ describe('command registry', () => {
     ['dark', ['set-appearance-dark']],
     ['vim', ['toggle-vim-editing']],
     ['editing', ['toggle-vim-editing']],
-    ['show', ['show-agenda', 'show-tree']],
+    ['show', ['show-agenda', 'show-next-tab', 'show-previous-tab', 'show-tree']],
     ['agenda', ['show-agenda']],
     ['tree', ['about-tree', 'show-tree']],
     ['about', ['about-tree']],
@@ -184,9 +205,11 @@ describe('command registry', () => {
       'set-appearance-light',
       'set-appearance-dark',
       'about-tree',
+      'close-tab',
       'find',
       'find-next',
       'find-previous',
+      'new-tab',
       'quit',
       'reindex-all-images',
       'search-all-nodes',
@@ -194,6 +217,8 @@ describe('command registry', () => {
       'set-appearance-gray',
       'set-appearance-white',
       'show-agenda',
+      'show-next-tab',
+      'show-previous-tab',
       'show-tree',
       'toggle-always-on-top',
       'toggle-keyword',

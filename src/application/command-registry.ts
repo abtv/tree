@@ -22,7 +22,12 @@ export interface CommandCapabilities {
   imageToText?: boolean
   alwaysOnTop: boolean
   vim: boolean
+  /** Desktop workspace tabs (`docs/PRODUCT.md` §27). */
+  workspaceTabs?: boolean
 }
+
+/** The workspace tab actions of the File and Window menus. */
+export type WorkspaceTabCommand = 'new-tab' | 'close-tab' | 'previous-tab' | 'next-tab'
 
 export interface CommandServices {
   toggleStarNode?(): Promise<void>
@@ -34,6 +39,7 @@ export interface CommandServices {
   findNext?(): Promise<void>
   findPrevious?(): Promise<void>
   searchAllNodes?(): Promise<void>
+  workspaceTab?(command: WorkspaceTabCommand): Promise<void>
   quit(): Promise<void>
   toggleAlwaysOnTop(): Promise<void>
   setAppearance(value: CommandAppearance): Promise<void>
@@ -133,6 +139,25 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: () => false,
     run: async (services) => {
       await services[service]?.()
+    },
+  })),
+  // Tab commands use the names of their menu items, as the data commands do.
+  ...(
+    [
+      ['new-tab', 'New Tab', { key: 'T' }, 'new-tab'],
+      ['close-tab', 'Close Tab', { key: 'W' }, 'close-tab'],
+      ['show-previous-tab', 'Show Previous Tab', { key: '[', shift: true }, 'previous-tab'],
+      ['show-next-tab', 'Show Next Tab', { key: ']', shift: true }, 'next-tab'],
+    ] as const
+  ).map(([name, description, shortcut, command]): ApplicationCommand => ({
+    name,
+    description,
+    aliases: [],
+    shortcut,
+    requires: 'workspaceTabs',
+    active: () => false,
+    run: async (services) => {
+      await services.workspaceTab?.(command)
     },
   })),
   {

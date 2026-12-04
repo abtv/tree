@@ -71,6 +71,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     shutdown: vi.fn(() => null),
   }
   const setNotesMenuState = vi.fn()
+  const setTabMenuState = vi.fn()
   const setAppUpdateBlocked = vi.fn()
   const getUpdateCommands = vi.fn<NonNullable<IpcHandlerDependencies['getUpdateCommands']>>(() => ({
     'check-for-updates': true,
@@ -106,6 +107,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setLineNumbers,
     notesArchive,
     setNotesMenuState,
+    setTabMenuState,
   }
   configure?.(dependencies)
   registerIpcHandlers(dependencies)
@@ -118,6 +120,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     getEmojiHistory,
     setEmojiHistory,
     setNotesMenuState,
+    setTabMenuState,
     notesArchive,
     getAppearance,
     setAppearance,
@@ -1180,4 +1183,23 @@ it('validates notes menu availability and forwards it only for a trusted caller'
   })
 
   expect(() => invoke(event, { canExport: false, canImport: false, canInstallUpdate: false })).toThrow('Menu failed')
+})
+
+// @requirement PRODUCT.md §27.1
+it('validates the tab menu state and forwards it only for a trusted caller', () => {
+  const { handlers, setTabMenuState } = createHarness()
+  const invoke = handlers.get(ipcChannels.setTabMenuState)!
+  const event = { senderFrame: { url: rendererUrl } }
+
+  for (const value of ['unavailable', 'single', 'multiple']) expect(invoke(event, value)).toBeUndefined()
+
+  expect(setTabMenuState.mock.calls).toEqual([['unavailable'], ['single'], ['multiple']])
+  for (const value of [undefined, null, true, 2, 'many', '', { tabs: 'single' }, ['single']]) {
+    expect(() => invoke(event, value)).toThrow('Invalid tab menu state.')
+  }
+  expect(() => invoke(event, 'single', 'extra')).toThrow('This request takes no arguments.')
+  expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, 'single')).toThrow(
+    'Untrusted renderer IPC call.',
+  )
+  expect(setTabMenuState).toHaveBeenCalledTimes(3)
 })

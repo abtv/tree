@@ -133,6 +133,7 @@ describe('browser entry wiring', () => {
       initialVimEnabled: false,
       vimAvailable: true,
       alwaysOnTopAvailable: false,
+      workspaceTabsAvailable: false,
       shortcutPlatform: apple ? 'apple' : 'other',
       deferRichEditing: true,
     })
