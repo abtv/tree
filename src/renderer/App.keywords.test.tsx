@@ -103,6 +103,7 @@ it('lists keywords in global Search, opens one as a parent, and returns with Ctr
 
   await f.press(within(list).getByRole('searchbox'), 'Enter')
 
+  expect(f.store.getWorkspaceTabs().tabs).toHaveLength(1)
   expect(screen.getByRole('banner', { name: 'Current location' })).toHaveTextContent('Keyword›Carol')
   expect(screen.getByRole('heading', { name: 'Carol' })).toBeInTheDocument()
   expect(ready(f).location.selectedNodeId).toBe('meet')

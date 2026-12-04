@@ -910,6 +910,7 @@ export function App({
       )}
       <GlobalSearchPopup
         openRef={openGlobalSearch}
+        openNodesInNewTab={workspaceTabsAvailable}
         store={store}
         attachmentImages={attachmentImages}
         shortcuts={shortcuts}

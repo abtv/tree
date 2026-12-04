@@ -637,7 +637,11 @@ export class EditorStore {
   public openWorkspaceTab(cursor: number): void {
     this.finishPendingEdits()
     this.endTextSession()
-    const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
+    this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
+  }
+
+  private openWorkspaceTabFrom(state: ReadySnapshot, cursor: number): void {
+    const leaving = this.captureWorkspacePlace(state, cursor)
     this.returnPositions = this.returnPositions.copy()
     this.publishWorkspaceTabs(openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving))
   }
@@ -1790,9 +1794,11 @@ export class EditorStore {
 
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
-   * selected as the editable parent heading; a leaf is selected within its parent.
+   * selected as the editable parent heading; a leaf is selected within its parent. The desktop captures
+   * the originating place before navigating, so its tab stays where the user left it.
    */
-  public openSearchResult(nodeId: NodeId): void {
+  public openSearchResult(nodeId: NodeId, newTab?: { cursor: number | undefined }): void {
+    if (newTab !== undefined) this.finishPendingEdits()
     const state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
@@ -1803,7 +1809,9 @@ export class EditorStore {
       : { currentParentId: found.parent?.id ?? null, selectedNodeId: nodeId }
     this.endTextSession()
     this.hideSearch()
-    const tree = { ...this.runtime.ready() }
+    const current = this.runtime.ready()
+    if (newTab !== undefined) this.openWorkspaceTabFrom(current, newTab.cursor ?? current.focus.cursor)
+    const tree = { ...current }
     // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
     delete tree.keywordView
     if (agendaDay !== undefined) {

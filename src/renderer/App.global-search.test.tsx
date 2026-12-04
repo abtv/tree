@@ -123,6 +123,7 @@ it('combines literal terms through ancestors and highlights them in the grouped 
   await f.press(input, 'Enter')
 
   expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
+  expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
   expect(ready(f).location).toEqual({ currentParentId: 'fourth', selectedNodeId: 'leaf' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="leaf"] .node-input'))
 })
@@ -142,7 +143,8 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
   await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
   await f.press(document.activeElement as HTMLElement, 'p', { metaKey: true })
 
-  expect(ready(f).agendaNotebook).toBeDefined()
+  const week = ready(f).agendaNotebook
+  expect(week).toBeDefined()
 
   const { input, query, results } = await openSearch(f)
 
@@ -160,4 +162,8 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
   expect(ready(f).agendaNotebook).toBeUndefined()
   expect(ready(f).location).toEqual({ currentParentId: null, selectedNodeId: 'b' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="b"] .node-input'))
+
+  await f.press(document.activeElement as HTMLElement, '1', { metaKey: true, code: 'Digit1' })
+
+  expect(ready(f).agendaNotebook).toMatchObject({ day: week!.day, mode: 'week' })
 })

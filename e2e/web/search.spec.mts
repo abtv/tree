@@ -39,7 +39,16 @@ describeForEachEditingMode('Browser search', (vimEnabled) => {
 
     await page.locator('#tree-menu-button').click()
     await page.locator('#global-search').click()
-    await expect(page.getByRole('searchbox')).toBeFocused()
+    const search = page.getByRole('searchbox')
+    await expect(search).toBeFocused()
+
+    await search.fill('apple')
+    await expect(page.getByRole('option', { name: 'apple apple apple' })).toBeVisible()
+    await search.press('Enter')
+
+    await expect(search).toHaveCount(0)
+    await expect(page.locator('.node-input')).toBeFocused()
+    await expect(page.locator('.workspace-tabs')).toHaveCount(0)
   })
 })
 

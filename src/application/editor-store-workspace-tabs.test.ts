@@ -98,6 +98,28 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text')
   })
 
+  // @requirement PRODUCT.md §20.14
+  it('keeps the original row position and caret when a Search result opens the same node in a new tab', async () => {
+    const { store, measure } = await open()
+    enter(store, measure, 'a', 200)
+    store.selectNode('x', 3)
+    measure(140)
+
+    store.openSearchResult('missing', { cursor: 3 })
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+
+    store.openSearchResult('x', { cursor: 3 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0 })
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3, returnRowTop: 140 })
+  })
+
   it('copies Back row positions into a new tab and keeps them for each tab', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 300)

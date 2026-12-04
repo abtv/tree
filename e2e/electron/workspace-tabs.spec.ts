@@ -299,6 +299,56 @@ test('selects, closes, opens and reorders tabs with the pointer', { tag: '@input
   await expect(window.locator('.node-input:focus')).toHaveCount(1)
 })
 
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.3
+test(
+  'opens Search results in new tabs and returns to the original caret',
+  { tag: ['@input', '@render'] },
+  async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, seed)
+    const { window } = await launchTree(userDataDir, { vimPreference: false })
+    await node(window, 1).click()
+    await window.keyboard.press('Meta+.')
+    const origin = node(window, 2)
+    await origin.click()
+    await window.keyboard.press('End')
+    await window.keyboard.press('ArrowLeft')
+    const originalCaret = 'Alpha two'.length - 1
+    expect(await caret(window)).toBe(originalCaret)
+
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox').fill('Beta one')
+    const results = window.getByRole('listbox', { name: 'Search results' })
+    await expect(results.getByRole('option', { name: 'Beta one', exact: true })).toBeVisible()
+    await window.keyboard.press('Enter')
+
+    await expect(tabs(window)).toHaveCount(2)
+    expect(await titles(window)).toEqual(['Alpha', 'Beta'])
+    expect(await activeIndex(window)).toBe(1)
+    await expect(node(window, 1)).toBeFocused()
+    await expect(node(window, 1)).toHaveValue('Beta one')
+    expect(await caret(window)).toBe(0)
+    await window.screenshot({ path: testInfo.outputPath('search-result-tab.png') })
+
+    await window.keyboard.press('Meta+1')
+
+    await expect(origin).toBeFocused()
+    expect(await caret(window)).toBe(originalCaret)
+    await window.screenshot({ path: testInfo.outputPath('search-origin-tab.png') })
+
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox').fill('Beta one')
+    await results.getByRole('option', { name: 'Beta', exact: true }).click()
+
+    await expect(tabs(window)).toHaveCount(3)
+    expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Beta'])
+    expect(await activeIndex(window)).toBe(1)
+    await expect(parent(window)).toBeFocused()
+    expect(await caret(window)).toBe(0)
+  },
+)
+
 // @requirement PRODUCT.md §27.3
 test('closes Find when the tab changes and keeps focus in the editor', { tag: '@input' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, seed)

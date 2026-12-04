@@ -197,6 +197,7 @@ export function GlobalSearchPopup({
   isEditorComposing,
   beforeOpen,
   beforeVisit,
+  openNodesInNewTab = false,
   openRef,
   attachmentImages,
 }: {
@@ -206,6 +207,7 @@ export function GlobalSearchPopup({
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   beforeVisit(): void
+  openNodesInNewTab?: boolean
   openRef?: { current: (() => void) | undefined }
   attachmentImages?: AttachmentImageCache
 }): React.JSX.Element | null {
@@ -286,14 +288,16 @@ export function GlobalSearchPopup({
     if (target === undefined) return
     restore.current()
     beforeVisit()
+    // From Help the notes editor takes focus back only in `beforeVisit`.
+    const active = document.activeElement
+    const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
     if (target.kind === 'keyword') {
-      // From Help the notes editor takes focus back only in `beforeVisit`.
-      const active = document.activeElement
-      const caret =
-        openingCaret.current ??
-        (active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
-      store.openKeyword(target.id, caret)
-    } else store.openSearchResult(target.id)
+      store.openKeyword(target.id, openingCaret.current ?? caret)
+    } else if (openNodesInNewTab) {
+      store.openSearchResult(target.id, { cursor: caret ?? openingCaret.current })
+    } else {
+      store.openSearchResult(target.id)
+    }
   }
 
   useEffect(

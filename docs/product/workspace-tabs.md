@@ -9,6 +9,7 @@ The tab commands are available while the notes are open. They do nothing while a
 ### 27.1 Opening and Closing Tabs
 
 * `Cmd+T` and **File > New Tab** open a tab right after the active tab and make it active. The new tab starts at the place of the tab it was opened from (§27.3), with the same view, current parent, selected node and caret.
+* Opening a node or group heading from global Search opens a new active tab at the result instead (§20.14).
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application.
 * A tab's close button and a middle click close that tab. Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
