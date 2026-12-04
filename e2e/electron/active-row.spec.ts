@@ -497,6 +497,10 @@ test.describe('Active visual line in Vim', () => {
         location: { currentParentId: null, selectedNodeId: 'wrapped' },
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      // The solid image has no text. Keep recognition timing out of the caret snapshots.
+      await app.evaluate(() => {
+        globalThis.__treeIpc.wrap('tree:image-to-text', () => [])
+      })
       const treeRow = window.locator('.node-row[data-node-id="wrapped"]')
       const editor = treeRow.locator('.node-input')
       await expect(editor).toHaveAttribute('contenteditable', 'true')
@@ -526,7 +530,9 @@ test.describe('Active visual line in Vim', () => {
       await agendaEditor.click()
       await expect(agendaEditor).toBeFocused()
       await window.keyboard.press('Meta+v')
-      await expect(item.locator('.attachment-button')).toBeVisible()
+      const imageButton = item.locator('.attachment-button')
+      await expect(imageButton).toBeVisible()
+      await expect(imageButton).not.toHaveAttribute('data-recognition-incomplete', 'true')
 
       for (const appearance of ['light', 'dark'] as const) {
         await window.emulateMedia({ colorScheme: appearance })
