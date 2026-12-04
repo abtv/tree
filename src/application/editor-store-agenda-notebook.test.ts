@@ -288,6 +288,48 @@ it('returns focus to the day after deleting its final note and restores that not
   ])
 })
 
+// @requirement PRODUCT.md §23.8
+it('reveals a note that redo removes from Tree at its empty day heading', async () => {
+  const { store, save } = await initialize()
+  store.openAgenda()
+  store.createNotebookChild()
+  store.deleteSelected()
+  store.closeAgenda()
+  store.undo()
+  store.closeAgenda()
+
+  store.redo()
+
+  const day = agendaDayId(today)
+  expect(ready(store).location).toEqual({ currentParentId: day, selectedNodeId: day })
+  expect(ready(store).agendaNotebook).toMatchObject({ day: today, headingSelected: true })
+  await store.flushPersistence()
+  expect(save.mock.lastCall![0].location).toEqual(treeLocation)
+})
+
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §23.8
+it('keeps a Tree selection when undo in a keyword view restores an Agenda change', async () => {
+  const { store, save } = await initialize({
+    ...oldState,
+    document: { ...oldState.document, keywords: ['zebra'] },
+  })
+  store.openAgenda()
+  store.createNotebookChild()
+  store.editText('note-1', 'Agenda note')
+  store.closeAgenda()
+  store.createSibling('after')
+  store.openKeyword('zebra')
+
+  store.undo()
+  store.undo()
+
+  expect(ready(store).keywordView?.headingSelected).toBe(true)
+  expect(ready(store).location).toEqual(treeLocation)
+  await store.flushPersistence()
+  expect(save.mock.lastCall![0].location).toEqual(treeLocation)
+})
+
 // @requirement PRODUCT.md §23.7
 it('marks and stars a real Agenda note without changing its day', async () => {
   const { store } = await initialize()

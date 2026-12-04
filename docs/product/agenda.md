@@ -46,7 +46,7 @@ The same note identities appear in the week and in the opened day. Changes made 
 
 ### 23.8 History
 
-Tree and Agenda share one Undo and Redo history (§10). The change site is revealed in the appropriate view. When undo or redo reverses a change of indentation or parent, the moved note is selected.
+Tree and Agenda share one Undo and Redo history (§10). The change site is revealed in the appropriate view; an open keyword view stays open (§20.16.4). When undo or redo reverses a change of indentation or parent, the moved note is selected.
 
 ### 23.9 Text Editing
 

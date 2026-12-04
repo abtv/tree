@@ -2506,11 +2506,14 @@ export class EditorStore {
   private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
     const { expansion, keywordView } = this.retained(state, state.expansion, document)
     if (keywordView !== undefined) {
-      // Undo and Redo stay in the keyword view: the change site is selected when it is listed.
+      // Undo and Redo stay in the keyword view: the change site is selected when it is listed. A view lists
+      // only Tree nodes, so a change in Agenda keeps the previous selection like any unlisted change.
       const site = changeSiteFocus(state.document, document, state.location, () => true)
       const restored = site === undefined ? reconciled.selectedNodeId : site.focus.nodeId
-      const selectedNodeId = locateNode(document, restored) === undefined ? state.location.selectedNodeId : restored
-      const fallback = locateNode(document, selectedNodeId) === undefined ? document.roots[0]!.id : selectedNodeId
+      const inTree = (id: NodeId): boolean =>
+        locateNode(document, id) !== undefined && agendaDayOfNode(document, id) === undefined
+      const selectedNodeId = inTree(restored) ? restored : state.location.selectedNodeId
+      const fallback = inTree(selectedNodeId) ? selectedNodeId : document.roots[0]!.id
       // Restored nodes that were listed are still members; history lists nothing new.
       this.runtime.replaceReady(
         this.settleKeywordView(

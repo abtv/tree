@@ -1,5 +1,6 @@
 import type { Document, LinkRange, Location, NodeId, TreeNode } from '../domain/document'
 import { locateNode } from '../domain/document'
+import { agendaRootOf } from '../domain/document-agenda'
 
 /** Where the caret belongs after undo or redo, and the location that displays it. */
 export interface UndoFocusTarget {
@@ -102,6 +103,8 @@ function isVisibleInLocation(
   const located = locateNode(document, nodeId)
   // Internal defense: the change site is always a node of `after`, so it is always located.
   if (located === undefined) return false
+  // Tree's root level never shows a node of the Agenda forest.
+  if (location.currentParentId === null && agendaRootOf(document, located) !== undefined) return false
   // At the root level (`currentParentId === null`) `indexOfId` returns -1, so the start is 0 either way.
   const start = location.currentParentId === null ? 0 : indexOfId(located.ancestors, location.currentParentId) + 1
   if (start === 0 && location.currentParentId !== null) return false
