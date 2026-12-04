@@ -87,7 +87,9 @@ function cloneNodeShallow(node: TreeNode, createId?: () => NodeId): BuildNode {
 function copyToRoot(document: Document, located: LocatedNode, nextSiblings: TreeNode[]): Document {
   const agendaRoot = agendaRootOf(document, located)
   if (located.parent === null) {
-    return agendaRoot === undefined ? { ...document, roots: nextSiblings } : { ...document, agendaDays: nextSiblings }
+    if (agendaRoot === undefined) return { ...document, roots: nextSiblings }
+    assertDayHeadingsKept(document.agendaDays!, nextSiblings)
+    return { ...document, agendaDays: nextSiblings }
   }
 
   let replacement: TreeNode = { ...located.parent, children: nextSiblings }
@@ -107,6 +109,27 @@ function copyToRoot(document: Document, located: LocatedNode, nextSiblings: Tree
   if (rootIndex < 0) throw new Error(`Node ${located.node.id} does not exist.`)
   roots[rootIndex] = replacement
   return agendaRoot === undefined ? { ...document, roots } : { ...document, agendaDays: roots }
+}
+
+/**
+ * Day roots are immutable (`docs/PRODUCT.md` §23.10): an operation may change only their children. A
+ * command that reaches a day root itself is a defect, so it fails before it can produce an unsavable
+ * document.
+ */
+function assertDayHeadingsKept(days: readonly TreeNode[], next: readonly TreeNode[]): void {
+  // A valid day root holds only its ID, its date text and its children (document-serialization.ts).
+  const kept =
+    days.length === next.length &&
+    days.every((day, index) => {
+      const replacement = next[index]!
+      return (
+        day === replacement ||
+        (replacement.id === day.id &&
+          replacement.text === day.text &&
+          Object.keys(replacement).every((key) => key === 'id' || key === 'text' || key === 'children'))
+      )
+    })
+  if (!kept) throw new Error('A calendar day heading cannot be changed.')
 }
 
 function replaceNode(document: Document, located: LocatedNode, replacement: TreeNode): Document {

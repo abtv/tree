@@ -573,3 +573,45 @@ describe('strikethrough across node operations', () => {
     ).toMatchObject({ struckThrough: true })
   })
 })
+
+// @requirement PRODUCT.md §23.10
+describe('calendar day headings', () => {
+  const day = (id: string, text: string): TreeNode => ({
+    id,
+    text,
+    children: [{ id: `${id}-note`, text: 'Note', children: [] }],
+  })
+  const document: Document = {
+    roots: [{ id: 'tree', text: 'Tree', children: [] }],
+    agendaDays: [day('agenda-day:20734', '2026-10-08'), day('agenda-day:20735', '2026-10-09')],
+  }
+  const first = 'agenda-day:20734'
+
+  it.each<[string, (document: Document) => unknown]>([
+    ['delete', (document) => deleteNode(document, first)],
+    ['edit', (document) => editNodeText(document, first, 'Renamed')],
+    ['remove text', (document) => removeTextRange(document, first, 0, 4)],
+    ['paste', (document) => pasteText(document, first, 0, 'x')],
+    ['insert after', (document) => insertSiblingAfter(document, first, 'new')],
+    ['insert before', (document) => insertSiblingBefore(document, first, 'new')],
+    ['split', (document) => splitNode(document, first, 4, 'new')],
+    ['reorder', (document) => moveSibling(document, first, 1)],
+    ['join', (document) => joinSiblingRange(document, first, 2)],
+    ['replace', (document) => replaceSiblingRange(document, first, 1, [])],
+    ['mark', (document) => toggleMarkNode(document, first)],
+    ['star', (document) => toggleStarNode(document, first)],
+    ['strike through', (document) => toggleStrikethrough(document, first, first)],
+    ['attach', (document) => attachImage(document, first, attachment)],
+  ])('rejects an operation that would %s a day heading', (_name, operation) => {
+    expect(() => operation(document)).toThrow('calendar day heading')
+  })
+
+  it('still changes the notes under a day heading', () => {
+    const created = createFirstChild(document, first, 'first')
+    const edited = editNodeText(document, `${first}-note`, 'Edited')
+
+    expect(created.agendaDays![0]!.children.map(({ id }) => id)).toEqual(['first', `${first}-note`])
+    expect(edited.agendaDays![0]).toMatchObject({ id: first, text: '2026-10-08', children: [{ text: 'Edited' }] })
+    expect(edited.agendaDays![1]).toBe(document.agendaDays![1])
+  })
+})
