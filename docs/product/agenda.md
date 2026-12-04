@@ -4,7 +4,7 @@
 
 ### 23.1 Opening and Closing
 
-`Cmd+P` opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. `Cmd+P` again returns to the original Tree location and selection. Pending editing finishes under the shared editing rules. The View menu and command panel use the same view commands.
+`Cmd+P` opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. `Cmd+P` again returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. The View menu and command panel use the same view commands.
 
 Opening centers the complete Today section when it fits. A taller section starts at its heading. The viewport uses natural scroll limits without padding added for centering. The initial alignment follows layout changes until the user interacts.
 

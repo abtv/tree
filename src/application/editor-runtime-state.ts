@@ -78,11 +78,14 @@ export class EditorRuntimeState {
   private showTreeLocation(next: ReadySnapshot, previous: EditorSnapshot): void {
     // Undefined while the editor was loading.
     const previousTree = previous.status === 'ready' ? previous : undefined
-    // A keyword view selection can sit under a Tree fold, so leaving the view must settle it in Tree.
-    const leftKeywordView = previousTree?.keywordView !== undefined && next.keywordView === undefined
+    // A keyword view selection can sit under a Tree fold, and a fold can close while Agenda is open, as in
+    // another workspace tab, so a return from either must settle the selection in Tree.
+    const returnedToTree =
+      (previousTree?.keywordView !== undefined && next.keywordView === undefined) ||
+      (previousTree?.agendaNotebook !== undefined && next.agendaNotebook === undefined)
     if (
       previousTree !== undefined &&
-      !leftKeywordView &&
+      !returnedToTree &&
       previousTree.document === next.document &&
       previousTree.location.currentParentId === next.location.currentParentId &&
       previousTree.expansion.viewOwnerId === next.expansion.viewOwnerId
@@ -94,7 +97,7 @@ export class EditorRuntimeState {
     next.expansion = expansion
 
     // A keyword view lists nodes whose ancestors may be folded; its selection is always displayed.
-    if ((previousTree === undefined || switched || leftKeywordView) && next.keywordView === undefined) {
+    if ((previousTree === undefined || switched || returnedToTree) && next.keywordView === undefined) {
       const location = normalizeVisibleLocation(next.document, next.location, (id) => isNodeExpanded(expansion, id))
       if (location !== next.location) {
         next.location = location

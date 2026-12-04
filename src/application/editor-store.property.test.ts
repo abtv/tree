@@ -16,6 +16,7 @@ import {
   type ClipboardRef,
   type CommandAction,
 } from './test/editor-store-arbitraries'
+import type { WorkspaceTabs } from './workspace-tabs'
 import {
   assertDocument,
   attachmentSummary,
@@ -38,8 +39,20 @@ function displayedIn(state: ReadyState, document: ReadyState['document'], nodeId
   return node.ancestors.slice(parentIndex + 1).every((ancestor) => state.expansion.expandedIds.has(ancestor.id))
 }
 
+/** Whether the active tab is now another tab that existed before: a switch, or closing the active tab. */
+function showsAnotherTab(before: WorkspaceTabs, after: WorkspaceTabs): boolean {
+  const shown = after.tabs[after.active]!.id
+  return shown !== before.tabs[before.active]!.id && before.tabs.some(({ id }) => id === shown)
+}
+
 /** Check effects against the incoming view, independently of the location chosen by the command. */
-function assertTransition(store: EditorStore, before: ReadyState, action: CommandAction, knownIds: Set<string>): void {
+function assertTransition(
+  store: EditorStore,
+  before: ReadyState,
+  tabsBefore: WorkspaceTabs,
+  action: CommandAction,
+  knownIds: Set<string>,
+): void {
   assertInvariants(store)
 
   const after = store.getSnapshot()
@@ -66,6 +79,11 @@ function assertTransition(store: EditorStore, before: ReadyState, action: Comman
     case 'navigate':
     case 'openKeyword':
       return
+    case 'workspaceTab':
+      // A switch, or closing the active tab, shows another tab's place (§27.2). Opening a tab, moving one
+      // and closing another tab keep the place.
+      if (showsAnotherTab(tabsBefore, store.getWorkspaceTabs())) return
+      break
     case 'shift':
     case 'moveToParent': {
       // `<` or a move to another parent may take the nodes out of the displayed location; the location
@@ -235,11 +253,12 @@ describe('EditorStore invariants under command sequences', () => {
         for (const action of commands) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') break
+          const tabsBefore = store.getWorkspaceTabs()
 
           const ran = await applyCommand(store, action, clipboard)
           if (!ran) break
 
-          assertTransition(store, before, action, knownIds)
+          assertTransition(store, before, tabsBefore, action, knownIds)
         }
       }),
       { numRuns: propertyRuns(500) },
@@ -266,13 +285,14 @@ describe('EditorStore invariants under command sequences', () => {
         for (const action of commands) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') break
+          const tabsBefore = store.getWorkspaceTabs()
 
           const ran = await applyCommand(store, action, clipboard, () => {
             exercisedDeepSelection = true
           })
           if (!ran) break
 
-          assertTransition(store, before, action, knownIds)
+          assertTransition(store, before, tabsBefore, action, knownIds)
         }
 
         // A keyword view is runtime only: the saved location is the one it was opened from.
@@ -363,10 +383,11 @@ describe('EditorStore invariants under command sequences', () => {
           const before = store.getSnapshot()
           if (before.status !== 'ready') throw new Error('Editor did not initialize')
           const action = { kind, a: 1, b: 0, text: '' }
+          const tabsBefore = store.getWorkspaceTabs()
 
           await applyCommand(store, action, clipboard)
 
-          assertTransition(store, before, action, knownIds)
+          assertTransition(store, before, tabsBefore, action, knownIds)
         }
 
         await run('foldAll')

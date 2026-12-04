@@ -155,6 +155,23 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus.returnRowTop).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §2.4
+  it('closes Agenda to the nearest displayed ancestor when a fold made in another tab hides its Tree origin', async () => {
+    const { store } = await open()
+    store.toggleExpansion('a')
+    store.selectNode('x', 2)
+    store.openAgenda()
+    store.openWorkspaceTab(0)
+    store.closeAgenda()
+    store.toggleExpansion('a')
+    store.switchWorkspaceTab(0, 0)
+
+    store.closeAgenda()
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'a', cursor: 0 })
+  })
+
   it('shows the top level when another tab deleted the parent', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 0)
