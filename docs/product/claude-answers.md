@@ -46,7 +46,7 @@ Claude may write its answer, search the web, and use connected MCP tools that on
 * Every other tool is denied: opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools, and every other MCP tool.
 * The user's own Claude Code settings, such as permissions, hooks and plugins, do not apply to these requests.
 * Each run of Claude Code waits up to 10 seconds for connected services to start, so a slow service can delay a request. Tree reads the list of connected tools once per application session, in a run before the first request, which can therefore wait up to 20 seconds. A service that starts later becomes usable from the next request, and until then its tools are denied.
-* When a service that started later offers a tool that does not only read, Tree stops the request before Claude can use any tool and sends it again with that tool denied, which can add up to 10 seconds. If yet another such tool appears then, the request fails with "New MCP tools appeared while Claude was starting. Ask again." and the conversation keeps its session.
+* Tree checks each MCP tool call when Claude makes it: a tool outside the request's list of reading tools is refused, even one from a service that started during the request or one that a Claude Code permission setting allows. Claude reads "Tree allows only read-only MCP tools." and the call counts as denied (§28.5).
 
 **Tree > Claude Tool Access** shows a message that lists the tools Claude may use and the tools it may not use.
 

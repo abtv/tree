@@ -218,6 +218,19 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     expect(discovery.prompt).toBe('/theme')
     expect(discovery.args).not.toContain('--disable-slash-commands')
     expect(first.args).toContain('--disable-slash-commands')
+    // A hook refuses each call of an MCP tool outside the allow list when Claude makes it.
+    expect(discovery.args).not.toContain('--settings')
+    expect(JSON.parse(argument(first, '--settings')!)).toMatchObject({
+      disableAllHooks: false,
+      hooks: {
+        PreToolUse: [
+          {
+            matcher:
+              '^(?!(?:mcp__claude_ai_Mail__search|mcp__claude_ai_Mail__read_message|mcp__tracker__listIssues)$)mcp__',
+          },
+        ],
+      },
+    })
     for (const call of [discovery, first]) {
       expect(argument(call, '--setting-sources')).toBe('project,local')
       expect(argument(call, '--tools')).toBe('WebSearch,ToolSearch')

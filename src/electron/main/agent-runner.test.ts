@@ -2,7 +2,14 @@ import { EventEmitter } from 'node:events'
 import { execFile, spawn, type SpawnOptions } from 'node:child_process'
 import { accessSync, constants, mkdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentActivity, agentUsage, createAgentRunner, isReadOnlyMcpTool, mcpToolRules } from './agent-runner'
+import {
+  agentActivity,
+  agentUsage,
+  createAgentRunner,
+  isReadOnlyMcpTool,
+  mcpToolRules,
+  refusedMcpToolMatcher,
+} from './agent-runner'
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }))
 vi.mock('node:fs', async (importOriginal) => ({
@@ -223,6 +230,33 @@ describe('mcpToolRules', () => {
   )
 })
 
+describe('refusedMcpToolMatcher', () => {
+  const allowed = ['mcp__docs__search_pages', 'mcp__files__list-files', 'mcp__odd__get.item']
+  // Claude Code tests a hook matcher with JavaScript's `RegExp.prototype.test`.
+  const refuses = (matcher: string, tool: string) => new RegExp(matcher).test(tool)
+
+  // @requirement PRODUCT.md §28.4
+  it.each(allowed)('lets the allowed tool %s through', (tool) => {
+    expect(refuses(refusedMcpToolMatcher(allowed), tool)).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    ['a tool that changes something', 'mcp__docs__create_page'],
+    ['a tool of a server that connected during the run', 'mcp__late__search_items'],
+    ['a longer name that starts with an allowed one', 'mcp__docs__search_pages_and_delete'],
+    ['a name that a regular-expression dot would match', 'mcp__odd__getXitem'],
+  ])('refuses %s', (_name, tool) => {
+    expect(refuses(refusedMcpToolMatcher(allowed), tool)).toBe(true)
+  })
+
+  it('refuses every MCP tool when none is allowed, and no built-in tool', () => {
+    expect(refuses(refusedMcpToolMatcher([]), 'mcp__docs__search_pages')).toBe(true)
+    expect(refuses(refusedMcpToolMatcher(allowed), 'WebSearch')).toBe(false)
+    expect(refuses(refusedMcpToolMatcher([]), 'ToolSearch')).toBe(false)
+  })
+})
+
 describe('agentActivity', () => {
   // @requirement PRODUCT.md §28.5
   it.each<[string, StreamEvent, string | undefined]>([
@@ -381,7 +415,21 @@ describe('createAgentRunner', () => {
       'WebSearch,ToolSearch,mcp__docs__search_pages',
       '--disallowedTools',
       [...DENIED_BUILT_IN_TOOLS, 'mcp__docs__create_page'].join(','),
+      '--settings',
+      expect.any(String),
     ])
+    // Every MCP call outside the allow list is refused when Claude makes it, whatever rule allows it.
+    expect(JSON.parse(argument(request, '--settings')!)).toEqual({
+      disableAllHooks: false,
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: '^(?!(?:mcp__docs__search_pages)$)mcp__',
+            hooks: [{ type: 'command', command: "echo 'Tree allows only read-only MCP tools.' >&2; exit 2" }],
+          },
+        ],
+      },
+    })
     expect(request.stdin.end).toHaveBeenCalledExactlyOnceWith('What is a tree?')
     expect(children.map((running) => running.options)).toEqual([options, options])
     expect(vi.mocked(execFile).mock.calls[0]?.[2]).toHaveProperty('env', FIXED_ENVIRONMENT)
@@ -527,12 +575,16 @@ describe('createAgentRunner', () => {
 
     const first = runner.ask('First question', 'parent-1')
     await discover(['mcp__claude_ai_Docs__read'])
-    // A server that connected after discovery appears in the request's own init event.
-    await respond(
-      1,
-      { type: 'system', subtype: 'init', tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'] },
-      result(),
-    )
+    // A server that connected after discovery appears in the request's own init event. Its tools have
+    // no allow rule in that run, and the hook refuses them if Claude calls them.
+    const firstRun = await respond(1, {
+      type: 'system',
+      subtype: 'init',
+      tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message'],
+    })
+    // The run goes on after its init event.
+    expect(firstRun.kill).not.toHaveBeenCalled()
+    firstRun.emitEvents(result())
     await first
     const second = runner.ask('Second question', 'parent-2')
     await respond(2, result())
@@ -549,66 +601,28 @@ describe('createAgentRunner', () => {
     expect(argument(children[2]!, '--allowedTools')).toBe(
       'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
     )
+    expect(argument(children[2]!, '--disallowedTools')).toBe(
+      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
+    )
+    expect(JSON.parse(argument(children[2]!, '--settings')!).hooks.PreToolUse[0].matcher).toBe(
+      refusedMcpToolMatcher(['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search']),
+    )
     await expect(runner.toolPolicy()).resolves.toMatchObject({
       allowed: ['WebSearch', 'ToolSearch', 'mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'],
     })
   })
 
-  // @requirement PRODUCT.md §28.4
-  it('stops a run whose init lists a new tool that changes something and runs the request again with it denied', async () => {
-    const runner = createRunner()
-    const tools = ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message']
-
+  // @requirement PRODUCT.md §28.5
+  it('reports nothing from a process after its result, even before it has exited', async () => {
     const progress = vi.fn()
-    const pending = runner.ask('Question', 'parent-1', undefined, progress)
-    await discover(['mcp__claude_ai_Docs__read'])
-    // Without a rule for the new tool, a server-wide allow rule from a settings level could reach it.
-    const stopped = await respond(1, { type: 'system', subtype: 'init', tools })
-    // A stopped run that has not exited yet reports nothing more.
-    stopped.emitEvents({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
-    const again = await respond(2, { type: 'system', subtype: 'init', tools }, result())
+    const pending = createRunner().ask('Question', 'parent-1', undefined, progress)
+    await discover()
+
+    const running = await respond(1, result())
+    running.emitEvents({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
-    // A graceful exit could still let the model call the tool, so the run is killed at once.
-    expect(stopped.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
-    expect(progress.mock.calls).toEqual([['starting'], ['waiting for the model'], ['waiting for the model']])
-    expect(children).toHaveLength(3)
-    expect(again.stdin.end).toHaveBeenCalledExactlyOnceWith('Question')
-    expect(argument(again, '--allowedTools')).toBe(
-      'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
-    )
-    expect(argument(again, '--disallowedTools')).toBe(
-      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
-    )
-  })
-
-  // @requirement PRODUCT.md §28.4
-  it('fails a request whose second run lists yet another new tool that changes something, and keeps its session', async () => {
-    const runner = createRunner()
-    const first = runner.ask('First question', 'parent-1')
-    await discover()
-    await respond(1, result({ session_id: 'session-1' }))
-    await first
-
-    const pending = runner.ask('Second question', 'parent-1')
-    const rejected = expect(pending).rejects.toThrow('New MCP tools appeared while Claude was starting. Ask again.')
-    await respond(2, { type: 'system', subtype: 'init', tools: ['mcp__mail__send_message'] })
-    await respond(3, {
-      type: 'system',
-      subtype: 'init',
-      tools: ['mcp__mail__send_message', 'mcp__tracker__create_issue'],
-    })
-
-    await rejected
-    expect(children[3]!.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
-    const next = runner.ask('Third question', 'parent-1')
-    await respond(4, result({ session_id: 'session-1' }))
-    await next
-    expect(children).toHaveLength(5)
-    expect(argument(children[4]!, '--resume')).toBe('session-1')
-    expect(argument(children[4]!, '--disallowedTools')).toBe(
-      [...DENIED_BUILT_IN_TOOLS, 'mcp__mail__send_message', 'mcp__tracker__create_issue'].join(','),
-    )
+    expect(progress.mock.calls).toEqual([['starting'], ['waiting for the model']])
   })
 
   // @requirement PRODUCT.md §28.4

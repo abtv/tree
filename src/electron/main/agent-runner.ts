@@ -58,8 +58,39 @@ const BASE_ARGUMENTS = ['--setting-sources', 'project,local', '--tools', BUILT_I
 const DISCOVERY_PROMPT = '/theme'
 /** All agent requests of the application together; checked in the main process. */
 const MAX_REQUESTS = 4
-/** Runs of one request: the second starts when the first stopped for a new MCP tool (`askInConversation`). */
-const REQUEST_RUNS = 2
+/** What Claude reads when Tree refuses an MCP tool call. */
+const MCP_REFUSAL = 'Tree allows only read-only MCP tools.'
+
+/**
+ * A hook matcher, a JavaScript regular expression tested against the tool name, for every MCP tool
+ * except the exact names given.
+ */
+export function refusedMcpToolMatcher(allowed: readonly string[]): string {
+  if (allowed.length === 0) return '^mcp__'
+  const names = allowed.map((tool) => tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return `^(?!(?:${names.join('|')})$)mcp__`
+}
+
+/**
+ * The `--settings` of a request. Its PreToolUse hook refuses each call of an MCP tool outside the
+ * run's allow list when Claude makes it, so a tool that a server lists after the run started, or one
+ * that a server-wide allow rule from a settings level permits, is refused too. Exit code 2 blocks a
+ * call even when a permission rule allows it; the owner confirmed this with the real CLI. Only a
+ * managed setting can turn the hook off.
+ */
+function requestSettings(allowedMcpTools: readonly string[]): string {
+  return JSON.stringify({
+    disableAllHooks: false,
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: refusedMcpToolMatcher(allowedMcpTools),
+          hooks: [{ type: 'command', command: `echo '${MCP_REFUSAL}' >&2; exit 2` }],
+        },
+      ],
+    },
+  })
+}
 
 /**
  * The first word of a tool that only reads. `fetch` is left out because a fetch tool can open any URL,
@@ -198,15 +229,6 @@ interface StreamEvent {
   duration_ms?: unknown
   permission_denials?: unknown
   message?: unknown
-}
-
-/** What one run of a request received. */
-interface RunEvents {
-  result?: StreamEvent
-  /** The latest model call's context tokens. */
-  context?: number
-  /** The init event's MCP rules, when it listed a tool that changes something and had no rule in the run. */
-  unruled?: McpToolRules
 }
 
 /** Tokens the model read in one API call: its context at that point. */
@@ -416,9 +438,8 @@ function parseEvent(line: string): StreamEvent | undefined {
 
 /**
  * Runs `claude -p` with stream-json output and calls `onEvent` for each event until the run settles.
- * Returning `true` from `onEvent` stops the process early with SIGTERM; `'kill'` stops it with
- * SIGKILL at once, for a run that must not go on to a model turn. Rejects when the process fails
- * without a result event.
+ * Returning `true` from `onEvent` stops the process early. Rejects when the process fails without a
+ * result event.
  */
 function runClaude(
   { binary, env }: Environment,
@@ -427,7 +448,7 @@ function runClaude(
   prompt: string,
   timeout: number,
   children: Set<ChildProcess>,
-  onEvent: (event: StreamEvent) => boolean | 'kill',
+  onEvent: (event: StreamEvent) => boolean,
   signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -447,11 +468,10 @@ function runClaude(
     let stopped = false
     let settled = false
 
-    const stop = (kill = false): void => {
+    const stop = (): void => {
       if (stopped) return
       stopped = true
-      child.kill(kill ? 'SIGKILL' : 'SIGTERM')
-      if (kill) return
+      child.kill('SIGTERM')
       // A process that ignores SIGTERM must still end, so its request settles and frees its slot.
       setTimeout(() => {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
@@ -487,9 +507,8 @@ function runClaude(
         const line = buffered.slice(0, newline).trim()
         buffered = buffered.slice(newline + 1)
         const event = line === '' ? undefined : parseEvent(line)
-        const outcome = event === undefined ? false : onEvent(event)
-        if (outcome !== false) {
-          stop(outcome === 'kill')
+        if (event !== undefined && onEvent(event)) {
+          stop()
           finish()
           return
         }
@@ -509,7 +528,7 @@ function runClaude(
       children.delete(child)
       const last =
         settled || signal?.aborted === true || buffered.trim() === '' ? undefined : parseEvent(buffered.trim())
-      if (last !== undefined && onEvent(last) !== false) finish()
+      if (last !== undefined && onEvent(last)) finish()
       else if (stopped && signal?.aborted) finish(new Error('The request was canceled.'))
       else if (stopped) finish(new Error('Claude did not answer in time.'))
       else finish(new Error(stderr.trim().split('\n').at(-1) || 'Claude stopped without an answer.'))
@@ -592,77 +611,55 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
   ): Promise<AgentAnswer> => {
     onProgress?.('starting')
     const current = await resolveEnvironment()
+    const rules = await discoverMcpRules(current)
+    if (signal?.aborted === true) throw new Error('The request was canceled.')
+    onProgress?.('waiting for the model')
     const session = sessions.get(conversation)
-
-    /** One run of the request with the given rules. */
-    const run = async (rules: McpToolRules): Promise<RunEvents> => {
-      const received: RunEvents = {}
-      const ruled = new Set(rules.denied)
-      try {
-        await runClaude(
-          current,
-          workingDirectory,
-          [
-            ...(session === undefined ? [] : ['--resume', session]),
-            ...BASE_ARGUMENTS,
-            // Node text is a question: a leading `/` must not run a Claude Code command or skill.
-            '--disable-slash-commands',
-            '--permission-mode',
-            'default',
-            '--allowedTools',
-            [...BUILT_IN_TOOLS, ...rules.allowed].join(','),
-            '--disallowedTools',
-            [...DISALLOWED_TOOLS, ...rules.denied].join(','),
-          ],
-          prompt,
-          REQUEST_TIMEOUT_MS,
-          children,
-          (event) => {
-            if (event.type === 'system' && event.subtype === 'init') {
-              // A server that connected after discovery becomes usable from the next request.
-              const listed = mcpToolRules(event.tools)
-              learnedRules = mergeMcpRules(learnedRules, listed)
-              // A server-wide allow rule from a settings level could reach a tool that changes
-              // something and has no deny rule in this run. The init event comes before the model
-              // can call a tool, so the run is killed here, without waiting for a graceful exit.
-              if (listed.denied.some((tool) => !ruled.has(tool))) {
-                received.unruled = listed
-                return 'kill'
-              }
-            }
-            const context = event.type === 'assistant' ? contextTokens(event) : undefined
-            if (context !== undefined) received.context = context
-            const activity = agentActivity(event)
-            if (activity !== undefined) onProgress?.(activity)
-            if (event.type !== 'result') return false
-            received.result = event
-            return true
-          },
-          signal,
-        )
-      } catch (error) {
-        // A session that cannot be resumed must not block the conversation: the next prompt starts anew.
-        // A canceled request keeps its session, so the dialog continues.
-        if (!isAborted(signal)) {
-          sessions.delete(conversation)
-          sessionTokens.delete(conversation)
-        }
-        throw error
+    const received: { result?: StreamEvent; context?: number } = {}
+    try {
+      await runClaude(
+        current,
+        workingDirectory,
+        [
+          ...(session === undefined ? [] : ['--resume', session]),
+          ...BASE_ARGUMENTS,
+          // Node text is a question: a leading `/` must not run a Claude Code command or skill.
+          '--disable-slash-commands',
+          '--permission-mode',
+          'default',
+          '--allowedTools',
+          [...BUILT_IN_TOOLS, ...rules.allowed].join(','),
+          '--disallowedTools',
+          [...DISALLOWED_TOOLS, ...rules.denied].join(','),
+          '--settings',
+          requestSettings(rules.allowed),
+        ],
+        prompt,
+        REQUEST_TIMEOUT_MS,
+        children,
+        (event) => {
+          // A server that connected after discovery becomes usable from the next request.
+          if (event.type === 'system' && event.subtype === 'init')
+            learnedRules = mergeMcpRules(learnedRules, mcpToolRules(event.tools))
+          const context = event.type === 'assistant' ? contextTokens(event) : undefined
+          if (context !== undefined) received.context = context
+          const activity = agentActivity(event)
+          if (activity !== undefined) onProgress?.(activity)
+          if (event.type !== 'result') return false
+          received.result = event
+          return true
+        },
+        signal,
+      )
+    } catch (error) {
+      // A session that cannot be resumed must not block the conversation: the next prompt starts anew.
+      // A canceled request keeps its session, so the dialog continues.
+      if (!isAborted(signal)) {
+        sessions.delete(conversation)
+        sessionTokens.delete(conversation)
       }
-      return received
+      throw error
     }
-
-    let rules = await discoverMcpRules(current)
-    let received: RunEvents = {}
-    // A run stopped for a new tool that changes something starts again once, with that tool denied.
-    for (let attempt = 1; attempt <= REQUEST_RUNS; attempt += 1) {
-      if (signal?.aborted === true) throw new Error('The request was canceled.')
-      onProgress?.('waiting for the model')
-      received = await run(rules)
-      if (received.unruled === undefined) break
-      rules = mergeMcpRules(rules, received.unruled)
-    }
-    if (received.unruled !== undefined) throw new Error('New MCP tools appeared while Claude was starting. Ask again.')
     const result = received.result
     if (result === undefined) throw new Error('Claude stopped without an answer.')
     if (typeof result.session_id === 'string') {

@@ -40,10 +40,14 @@ without a model turn, so discovery spends no tokens; the owner confirmed a total
 MCP servers connect in the background by default, and init lists only connected servers' tools, so
 every run sets `MCP_CONNECTION_NONBLOCKING=0` and `MCP_CONNECT_TIMEOUT_MS=10000` to wait up to 10 seconds
 for them; with these, the real CLI listed a connected claude.ai connector's tools. The MCP tools that a
-request's own init event lists are added for later requests. When that event lists a tool that
-changes something and has no deny rule in the run, the run is killed before the model can call a
-tool, and the request runs once more with the tool denied. Requests pass `--disable-slash-commands`, so
-node text is never run as a command or skill. MCP tools are classified by name, because the
+request's own init event lists are added for later requests. A server can also connect or change its
+tools while a run continues, so the rules of the run's start are not enough: each request passes
+`--settings` with a PreToolUse hook that exits with code 2 for every MCP tool outside the run's exact
+allow list. Claude Code documents that exit code 2 blocks the call even if a hook returns allow, and
+the owner confirmed with the real CLI that the hook loads with `--setting-sources project,local` and
+blocks a call that `--allowedTools` allows. Requests pass `--disable-slash-commands`, so node text is
+never run as a command or skill; the owner's real-CLI run listed user skills and commands even with
+`--setting-sources project,local`. MCP tools are classified by name, because the
 stream does not carry the servers' read-only hints: a tool is allowed only if its name starts with a
 read verb and contains no word of a change, a web address or a database statement. Every other MCP
 tool and the built-in command, file, MCP-resource and WebFetch tools are passed by exact name to
@@ -65,12 +69,11 @@ Web search results and MCP data can carry prompt injection. With no write, fetch
 tools, an injected instruction can affect the answer text and the arguments of read-only tools,
 which reach only the services the user connected and Anthropic's web search; labeled links show their
 site. While an MCP server is slow to connect, each run can wait up to 10 seconds longer before it
-starts, and the first request of a session, which follows discovery, up to 20 seconds; a restart for
-a late tool adds up to 10 seconds. A run killed for a late tool may already have started its model
-call, so that rare restart can cost some tokens. The check reads only the init event's tool list: a
-tool that a connected server adds while a run continues has no deny rule in that run. Tree's own
-working directory holds no settings, so only a managed setting could hold a server-wide allow rule
-that reaches such a tool. The process runs with the user's OS authority and is not a new sandbox boundary. Rejected
+starts, and the first request of a session, which follows discovery, up to 20 seconds. The hook is
+the last check of an MCP call. Only a managed setting (`disableAllHooks` or `allowManagedHooksOnly`
+at the managed level) can turn it off, and a hook that cannot run does not block; the call then
+still needs an allow rule, which Tree's own working directory never holds, so only a managed
+setting could supply one. The process runs with the user's OS authority and is not a new sandbox boundary. Rejected
 alternatives: the Claude API with a key (the owner requires the subscription), the Agent SDK
 inside Tree (a new dependency with the same tool surface), and `--permission-prompt-tool` (its
 input format is not documented).
