@@ -57,3 +57,4 @@ A number whose content leaves the architecture is listed here with the document 
 | Number | Now owned by |
 | --- | --- |
 | 8.8.4 | Removed. The tag, people and event catalogs left with their product feature (`PRODUCT.md` Retired Numbers, §20.13). |
+| 13.2 | Removed. Finished-task visibility left the product (2026-11-22); `PRODUCT.md §2.5` owns the display of struck-through nodes. |

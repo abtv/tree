@@ -162,8 +162,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Subtree** (domain) — A node together with all its descendants. `PRODUCT.md §2.4`. *Avoid:* branch. *In code:* `moveSubtree`.
 
-**Temporary pin** (product) — The state that keeps an occurrence on its day after its last date was removed, until the selection leaves it. `PRODUCT.md §23.7`. *In code:* `pinned-until-leave`.
-
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 
 **Today** (product) — The local calendar day that Agenda captured when it opened, or when a workspace tab in Agenda became active again. `PRODUCT.md §23.1`, `PRODUCT.md §27.3`. *In code:* `AgendaNotebook.today`.

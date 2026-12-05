@@ -45,4 +45,5 @@ A number whose content leaves the specification is listed here with the document
 | 20.13 | Removed. `#` tags, `@` people and `&` events left the product (2026-11-29), with their highlighting, completion, typed lowercasing and search terms; keywords (§20.16) remain. Existing marker text stays ordinary text. |
 | 20.14.4 | Removed with §20.13: global Search has no marker suggestions, and `#`, `@` and `&` terms match literal text (§20.14.3). |
 | 20.14.6 | Removed. The separate marked and starred lists are part of Global Search (§20.14). |
+| 20.2.18 | Removed. The Vim-surround commands `ys`, `yss`, `ds`, `cs` and character Visual `S` left the product (2026-12-01); §20.2.27 states how those keys now behave. |
 | 1.4.1 | [macOS releases](releasing.md): release identity, tag reservation, and retries. [Development Reference, GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions): validation gates before publication. [Security Policy](SECURITY.md#browser-publication): signed manifest and publisher trust. [Automatic browser publication](../deployment/github-pages/README.md): asset retention, limits, and the cancellation rule. |

@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-05
 
+[ADR 0037](0037-fixed-allow-list-for-claude-answers.md) amends this decision: it replaces the tool policy below, including web search and the name rule for MCP tools, with a fixed list of connector tools, removes conversations resumed with `--resume`, and changes how answer links are written.
+
 ## Context
 
 The owner asked for `Cmd+P` to send a node to Claude and insert the answer below it, using the
