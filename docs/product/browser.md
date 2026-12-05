@@ -90,7 +90,7 @@ Outside Apple platforms, every Cmd shortcut in this document runs on Ctrl with t
 * In Vim Normal, `Ctrl+D`, `Ctrl+U`, `Ctrl+O` and `Ctrl+R` stay Vim commands, because the application has no such Cmd shortcut. In the other non-Insert Vim modes they stay blocked. `Ctrl+V` pastes.
 * In Vim Normal, `Ctrl+A` and `Ctrl+X` change numbers (§20.2.10), taking precedence over Select All and Cut. Outside Normal they have their application or native behavior.
 * In the non-Insert Vim modes every unmapped Ctrl combination is blocked. In standard editing and Vim Insert it keeps its native behavior.
-* `Ctrl+N` and `Ctrl+P` move the selection while a completion popup or the command panel is open (§20.2.28, §20.9.3). Otherwise `Ctrl+P` opens or closes Agenda.
+* `Ctrl+N` and `Ctrl+P` move the selection while a completion popup or the command panel is open (§20.2.28, §20.9.3). Otherwise `Ctrl+P` follows `Cmd+P` (§28.1).
 * A bare Control keydown neither dismisses suggestions nor discards a pending Vim command.
 
 | Shortcut | Consequence |
@@ -98,7 +98,7 @@ Outside Apple platforms, every Cmd shortcut in this document runs on Ctrl with t
 | `Ctrl+0` | Does nothing while a node has focus, like `Cmd+0`; the browser zoom reset is unavailable there. |
 | `Ctrl+Y` | Previews an image; it does not redo. Redo is `Ctrl+Shift+Z`. |
 | `Ctrl+Backspace` | Deletes the node; it does not delete a word. Undo restores it. |
-| `Ctrl+P` | Opens Agenda; it replaces Print. |
+| `Ctrl+P` | Follows `Cmd+P` (§28.1); it never opens Print. |
 | `Ctrl+N` | Cycles suggestions when delivered. Chrome assigns it to a new window, so it may not reach the page. Arrow keys remain available. |
 
 ## 24. Browser Data Safety

@@ -90,7 +90,7 @@ The editing commands use the same selection, clipboard, hyperlink, image-paste, 
 
 ## 14. Multiline Text Paste
 
-In Tree, each pasted line becomes a separate node. Agenda inserts multiline text into the existing node instead (§23.9).
+Each pasted line becomes a separate node, in Agenda notes as in Tree (§23.9).
 
 Paste accepts LF, CRLF, and CR line endings. Normalizing these line endings preserves the text covered by every clipboard hyperlink.
 

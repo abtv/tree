@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-11-20
 
+[ADR 0035](0035-persist-agenda-day-subtrees.md) replaces the Agenda projection that this decision extends: Agenda no longer lists marked nodes under Today, and a mark does not change a node's location (`PRODUCT.md §2.7`). The schema field below remains in use.
+
 ## Context
 
 The owner requested a per-node mark that lists the node in Agenda under Today, and approved storing it in the document, a new schema version, and copying marks with nodes. Existing readers reconstruct only known node fields, so accepting marks under schema 5 would let an older build silently remove them.

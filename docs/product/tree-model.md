@@ -53,7 +53,7 @@ Node text is always edited inline. A node must not have a persistent input borde
 
 Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
 
-Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 character cells of the editor's monospace font, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree (§5.1), and inserts a line break in Agenda (§23.9). Long unbroken strings are broken so that text never overflows horizontally.
+Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 character cells of the editor's monospace font, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree and in Agenda notes (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, and the text editor has its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same character-cell limit.
 
@@ -224,7 +224,7 @@ Struck-through nodes are always shown in their own view and in Find and Search, 
 
 ### 2.6 Starred Nodes
 
-`toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including the editable Tree parent heading and real Agenda nodes; synthetic Agenda rows cannot be starred. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
+`toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings and Agenda notes. A calendar day heading cannot be starred. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
 A starred node also has its own expansion view for the locations below it (§2.4).
 
@@ -252,12 +252,12 @@ The mark is document content and follows the star's rules (§2.6): a toggle is o
 
 ### 2.8 Horizontal Line Nodes
 
-A Tree row whose whole text is exactly `---` and that has no attached image is drawn as a horizontal line. The line has the color and thickness of the Agenda day separator (§23) and sits at the height of that separator within the first text line. It starts at the text column of the row, right of the circular marker, so the marker and its ring stay untouched, and it reaches the right edge of the row.
+A node row whose whole text is exactly `---` and that has no attached image is drawn as a horizontal line. The line is 1px thick, has the color of the location bar's lower border, and sits at the vertical middle of the first text line. It starts at the text column of the row, right of the circular marker, so the marker and its ring stay untouched, and it reaches the right edge of the row.
 
 * While the node is not the current node, only the line is shown; the `---` text is hidden.
 * While the node is the current node, its `---` text is shown and the line continues 3px to the right of that text.
 
-Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading and Agenda rows show `---` as ordinary text.
+Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading shows `---` as ordinary text. Agenda notes draw the line as Tree rows do.
 
 ## 3. Initial State
 

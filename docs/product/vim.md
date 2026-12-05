@@ -345,7 +345,7 @@ On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the curr
 
 #### 20.2.33 Lines Inside a Node and Special Keys
 
-* A node's text can hold line breaks (§23.9, §13). As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
+* A node's text can hold line breaks. As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
 * `x`, `X`, `s`, `r`, `~` and Replace typing never delete or replace a line break; Replace inserts before it. `{count}$`, `{count}D`, `{count}C` and `{count}Y` reach the end of the following lines, clamped at the last one, and with a count above one they fail on the last line. `{count}cc`, `{count}S` and `{count}guu` cover that many lines, clamped at the last one.
 * A text that ends with a line break has no Normal position on its empty final line: the caret stays on the last character of the line before it, as on any line break.
 * `w`, `W`, `b`, `B` and `ge` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.
