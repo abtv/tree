@@ -379,7 +379,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
 
       const geometry = await input.evaluate((element) => {
         const popup = document.querySelector('.date-popup')!.getBoundingClientRect()
-        const row = (element.closest('.node-row, .agenda-row') ?? element).getBoundingClientRect()
+        const row = (element.closest('.node-row') ?? element).getBoundingClientRect()
         const style = getComputedStyle(element)
         const canvas = document.createElement('canvas')
         const context = canvas.getContext('2d')!

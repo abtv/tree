@@ -14,7 +14,6 @@ interface LeaderSurface {
 
 const isNoteTarget = (target: Element): boolean =>
   target.closest('.node-input') !== null ||
-  target.matches('.agenda-row[tabindex]') ||
   target.matches('.agenda-notebook-heading') ||
   target.matches('.keyword-heading-text')
 

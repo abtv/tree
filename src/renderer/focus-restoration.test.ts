@@ -107,17 +107,17 @@ it('ignores a disconnected origin and leaves the new focus destination alone', (
   expect(document.activeElement).toBe(destination)
 })
 
-it('restores a readonly Agenda row without projecting an editor selection', () => {
-  const row = document.createElement('div')
-  row.className = 'agenda-row'
-  row.tabIndex = 0
-  document.body.append(row)
-  const restore = captureFocusRestoration(row)
+it('restores a read-only keyword heading without projecting an editor selection', () => {
+  const heading = document.createElement('div')
+  heading.className = 'keyword-heading-text'
+  heading.tabIndex = 0
+  document.body.append(heading)
+  const restore = captureFocusRestoration(heading)
   const selection = vi.spyOn(window.getSelection()!, 'setBaseAndExtent')
 
   restore()
 
-  expect(document.activeElement).toBe(row)
+  expect(document.activeElement).toBe(heading)
   expect(selection).not.toHaveBeenCalled()
   expect(() => captureFocusRestoration(null)()).not.toThrow()
 })

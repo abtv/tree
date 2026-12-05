@@ -24,18 +24,6 @@ function findPanelInset(element: Element): number {
   return panel === undefined || panel.height === 0 ? 0 : Math.max(0, panel.bottom - viewportBounds().top)
 }
 
-function lineRevealRect(element: HTMLElement, cursor: number): DOMRect {
-  const agendaRow = element.closest<HTMLElement>('.agenda-row')
-  if (agendaRow !== null) {
-    const bounds = agendaRow.getBoundingClientRect()
-    const minimum = Number.parseFloat(getComputedStyle(agendaRow).minHeight)
-    // Single-line entries share the same scroll boundary as Agenda's headings and separators.
-    // Wrapped text and attachments still reveal only the current text line.
-    if (bounds.height > 0 && bounds.height <= minimum + 1) return bounds
-  }
-  return caretLineRect(element, cursor)
-}
-
 function attachmentRevealRect(row: Element, line: DOMRect): DOMRect {
   const image = row.querySelector('.attachment-button, .attachment-placeholder')?.getBoundingClientRect()
   if (image === undefined || image.height === 0) return line
@@ -130,7 +118,7 @@ export function createViewportReveal() {
       if (wholeRow !== undefined && fitsWithContext(wholeRow)) {
         revealRectInViewport(wholeRow, intent.keepContext, row)
       } else {
-        const line = lineRevealRect(element as HTMLElement, intent.cursor)
+        const line = caretLineRect(element as HTMLElement, intent.cursor)
         const rect = row !== undefined && intent.attachment ? attachmentRevealRect(row, line) : line
         if (row !== undefined) revealRectInViewport(rect, intent.keepContext, element, findPanelInset(element))
         else revealRectInViewport(rect, intent.keepContext, element)

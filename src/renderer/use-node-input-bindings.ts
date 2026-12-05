@@ -856,8 +856,7 @@ export function useNodeInputBindings({
 
   useEffect(() => {
     const releaseSearchFocus = (event: FocusEvent): void => {
-      if (event.target instanceof Element && event.target.matches('.node-input, .agenda-row'))
-        searchFocus.editorFocused()
+      if (event.target instanceof Element && event.target.matches('.node-input')) searchFocus.editorFocused()
     }
     document.addEventListener('focusin', releaseSearchFocus)
     return () => document.removeEventListener('focusin', releaseSearchFocus)

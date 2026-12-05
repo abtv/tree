@@ -253,7 +253,7 @@ it('restores on native dismissal that temporarily focuses the body', async () =>
   expect(getSelectionEndpoints(f.editor)).toEqual({ anchor: 4, focus: 4 })
 })
 
-it.each(['agenda-row', 'vim-help-node'])(
+it.each(['agenda-notebook-heading', 'vim-help-node'])(
   'restores a %s after native dismissal without creating an editor selection',
   async (className) => {
     const f = fixture()

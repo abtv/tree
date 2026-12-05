@@ -207,7 +207,7 @@ async function expectCompactNumbering(rows: Locator, leadingLevel = 0): Promise<
     (elements, leadingLevel) =>
       elements.map((row) => {
         const number = row.querySelector('.line-number')!.getBoundingClientRect()
-        const editor = row.querySelector('.node-input, .agenda-text')!
+        const editor = row.querySelector('.node-input')!
         const text = editor.getBoundingClientRect()
         const textLeft = text.left + Number.parseFloat(getComputedStyle(editor).paddingLeft)
         const bullet = row.querySelector('.node-enter-control')!.getBoundingClientRect()
@@ -249,10 +249,10 @@ async function expectCompactNumbering(rows: Locator, leadingLevel = 0): Promise<
 async function outlineGeometry(rows: Locator) {
   return rows.evaluateAll((elements) =>
     elements.map((row) => {
-      const editor = row.querySelector('.node-input, .agenda-text') ?? row
+      const editor = row.querySelector('.node-input') ?? row
       const text = editor.getBoundingClientRect()
       return {
-        id: row.getAttribute('data-node-id') ?? row.getAttribute('data-agenda-key'),
+        id: row.getAttribute('data-node-id'),
         left: text.left,
         right: text.right,
         height: text.height,

@@ -235,7 +235,7 @@ export function expressionPosition(
   offset: number,
 ): { left: number; top: number; rowTop: number } {
   const rect = element.getBoundingClientRect()
-  const row = element.closest('.node-row, .agenda-row') ?? element
+  const row = element.closest('.node-row') ?? element
   const { top: rowTop, bottom: top } = row.getBoundingClientRect()
   if (element instanceof HTMLTextAreaElement) {
     const mirror = document.createElement('div')
@@ -722,7 +722,7 @@ export function setNormalCaret(element: HTMLElement, position: number): void {
 
 /** Whether the element's row owns a terminal image character after its text. */
 export function hasAttachmentCharacter(element: HTMLElement): boolean {
-  return element.closest<HTMLElement>('.node-row, .agenda-row, .current-parent')?.dataset.hasAttachment === 'true'
+  return element.closest<HTMLElement>('.node-row, .current-parent')?.dataset.hasAttachment === 'true'
 }
 
 export function setSelectionRange(element: HTMLElement, anchor: number, focus: number): void {

@@ -680,7 +680,6 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-list,
-.agenda-list,
 .agenda-notebook-heading-frame {
   --row-gutter: 16px;
   display: grid;
@@ -736,7 +735,6 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-row,
-.agenda-row,
 .agenda-notebook-heading-row {
   position: relative;
   display: flow-root;
@@ -766,39 +764,7 @@ body:not(.node-drag-active) .location-link:hover {
   padding-top: 10px;
 }
 
-.agenda-focused-heading {
-  --active-row-inset: -24px;
-  --row-leading-space: calc(28px - var(--line-number-digits) * 1ch);
-  /* The heading's 24px font compensates the number column measured in its 11px font. */
-  margin: 0 0 6px calc(24px - var(--line-number-digits) * 1ch * 11 / 24);
-  padding: 0 6px 2px;
-  font-size: 24px;
-  font-weight: 400;
-  line-height: 30px;
-  letter-spacing: -0.45px;
-}
-.agenda-row {
-  outline: none;
-}
-.agenda-list {
-  position: relative;
-  --row-indent: 20px;
-  --agenda-text-inset: calc(var(--row-gutter, 28px) + 24px);
-}
-.agenda-entry {
-  position: relative;
-  display: flow-root;
-}
-.agenda-day-separator {
-  position: absolute;
-  top: 10px;
-  right: -28px;
-  left: calc(-4px - var(--line-number-digits) * 1ch);
-  font-size: 11px;
-  border-top: 1px solid var(--color-location-border);
-  pointer-events: none;
-}
-/* A node whose whole text is `---` draws a line like the Agenda day separator (docs/PRODUCT.md §2.8).
+/* A node whose whole text is `---` draws a horizontal line (docs/PRODUCT.md §2.8).
    While the node is current, the line continues right of the visible `---` text. */
 .node-rule {
   --rule-line: linear-gradient(var(--color-location-border), var(--color-location-border)) 0 10px / 100% 1px no-repeat;
@@ -831,34 +797,12 @@ body:not(.node-drag-active) .location-link:hover {
 .node-row-rule:not(.node-row-rule-active) :is(.node-input, .node-text) {
   color: transparent;
 }
-/* Retain the painted window while native scrolling waits for its range update. The inner offset
-   and rows change together; the compositor never scrolls the old window into an empty spacer. */
-.agenda-list-windowed {
-  overflow: clip;
-  margin-left: -4px;
-  padding-left: 4px;
-  /* Include the empty trailing touch surface in the clip without widening the text rows. */
-  margin-right: -28px;
-  padding-right: 28px;
-}
 
 /* A pinned row is absolutely positioned, so `right: 0` would reach the padding edge of the windowed
    list; keep its right edge where the in-flow rows end, so a horizontal rule (which extends
    -28px past the row) stops at the same x in both cases. */
-.node-list-windowed .node-row-pinned,
-.agenda-list-windowed .agenda-row-pinned {
+.node-list-windowed .node-row-pinned {
   right: 28px;
-}
-.agenda-window-anchor {
-  position: sticky;
-  top: 0;
-  height: 0;
-}
-.agenda-row-day {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  height: var(--node-row-min-height);
 }
 .agenda-notebook-day + .agenda-notebook-day {
   margin-top: 12px;
@@ -919,42 +863,6 @@ body:not(.node-drag-active) .location-link:hover {
   line-height: var(--active-line-height);
   color: var(--color-background);
 }
-.agenda-label {
-  line-height: 20px;
-  margin-left: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-secondary);
-  white-space: nowrap;
-}
-.agenda-label-empty {
-  font-weight: 400;
-}
-.agenda-row-day .agenda-label {
-  color: var(--color-text);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 20px;
-  letter-spacing: -0.02em;
-  text-transform: none;
-}
-.agenda-row-day .agenda-label-overdue {
-  font-weight: 650;
-}
-.agenda-row-day .agenda-label-empty {
-  color: var(--color-secondary);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: normal;
-}
-.agenda-row-day .node-disclosure-triangle {
-  top: 1.5px;
-}
-.agenda-row-day .node-focus-marker {
-  top: 5px;
-}
 .agenda-today-badge {
   align-self: flex-start;
   margin-top: 1px;
@@ -965,30 +873,6 @@ body:not(.node-drag-active) .location-link:hover {
   font-size: 11px;
   font-weight: 400;
   line-height: 16px;
-}
-.agenda-today .agenda-label-empty {
-  color: var(--color-secondary);
-  font-size: 13px;
-}
-.agenda-empty-message {
-  margin: 0 0 0 var(--agenda-text-inset);
-  color: var(--color-secondary);
-  font-size: 13px;
-  line-height: 20px;
-}
-.agenda-text {
-  display: block;
-  max-width: calc(120ch + 12px);
-  padding: 0 6px;
-  font-size: 15px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 20px;
-}
-.agenda-path {
-  color: var(--color-secondary);
-  font-size: 12px;
-  line-height: 20px;
 }
 /* A selected row without an editor has no native caret. Draw a block in Vim Normal
    and a thin line in Insert, Replace and standard editing (docs/PRODUCT.md §23.4). */
@@ -1012,8 +896,7 @@ body:not(.node-drag-active) .location-link:hover {
   background: var(--highlight-background);
 }
 .node-input.node-input-struck,
-.node-text-struck,
-.agenda-text-struck {
+.node-text-struck {
   text-decoration: line-through;
   color: var(--color-struck-text);
 }
@@ -1022,13 +905,8 @@ body:not(.node-drag-active) .location-link:hover {
   /* Keep date spans in separate shaping runs while typing in long monospaced rows. */
   font-kerning: none;
 }
-.agenda-row-node :is(.agenda-date-active, .agenda-date-secondary) {
-  font-size: 14px;
-}
 .node-input-struck .agenda-date-active,
-.node-input-struck .agenda-date-secondary,
-.agenda-text-struck .agenda-date-active,
-.agenda-text-struck .agenda-date-secondary {
+.node-input-struck .agenda-date-secondary {
   color: inherit;
 }
 /* Text that resembles a date without being one gets a 1px wavy muted-red underline. The underline is
@@ -1038,18 +916,11 @@ body:not(.node-drag-active) .location-link:hover {
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
-/* A live mirror shows its bullet as a hollow ring in the gutter color (docs/PRODUCT.md §23.7). */
-.agenda-mirror .node-enter-control::before {
-  box-sizing: border-box;
-  border: 1.5px solid var(--color-gutter-mark);
-  background: transparent;
-}
 .node-row-image-only {
   min-height: 1px;
 }
 
-.node-row-pinned,
-.agenda-row-pinned {
+.node-row-pinned {
   position: absolute;
   right: 0;
   left: 0;
@@ -1154,11 +1025,6 @@ body:not(.node-drag-active) .location-link:hover {
 .node-enter-control[data-marked='true']::before,
 .current-parent[data-marked='true']::before {
   background: var(--color-node-mark);
-}
-
-.agenda-mirror .node-enter-control[data-marked='true']::before {
-  border-color: var(--color-node-mark);
-  background: transparent;
 }
 
 /* The parent heading has no bullet of its own, so a marked heading shows a dot at the star's center. */
@@ -1283,13 +1149,11 @@ body:not(.node-drag-active)
   .tree-app:not(.vim-state-visual-node)
   :is(
     .node-list:focus-within .node-row:has(> .node-focus-marker),
-    .agenda-list:focus-within .agenda-row[aria-selected='true'],
     .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']:focus),
     .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus),
     html:not(:focus-within)
       :is(
         .node-list .node-row[data-active-line]:has(> .node-focus-marker),
-        .agenda-list .agenda-row[aria-selected='true'][data-active-line],
         .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']),
         .editor-shell > .current-parent[data-active-line]
       )
@@ -1327,10 +1191,6 @@ body.node-drag-active,
 body.node-drag-active .node-row,
 body.node-drag-active .node-row .node-input,
 body.node-drag-active .node-row .node-input a,
-body.node-drag-active .agenda-row,
-body.node-drag-active .agenda-row .node-input,
-body.node-drag-active .agenda-row .node-input a,
-body.node-drag-active .agenda-text a,
 body.node-drag-active .node-enter-control,
 body.node-drag-active .location-root,
 body.node-drag-active .location-link,
@@ -1744,15 +1604,13 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: var(--color-mode-replace-background);
 }
 
-.node-input a,
-.agenda-text a {
+.node-input a {
   color: var(--color-link);
   text-decoration: underline;
   cursor: default;
 }
 
-.left-command-down .node-input a,
-.left-command-down .agenda-text a {
+.left-command-down .node-input a {
   cursor: pointer;
 }
 
@@ -1769,12 +1627,11 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   text-decoration-line: underline line-through;
 }
 
-.left-command-down .node-input .keyword-text,
-.left-command-down .agenda-text .keyword-text {
+.left-command-down .node-input .keyword-text {
   cursor: pointer;
 }
 
-/* A keyword view's ancestor path heading aligns with node text, like an Agenda path (docs/PRODUCT.md §20.16.4). */
+/* A keyword view's ancestor path heading aligns with node text (docs/PRODUCT.md §20.16.4). */
 .keyword-path-label {
   margin-left: calc(var(--row-gutter, 28px) + 18px);
   color: var(--color-secondary);
@@ -1796,8 +1653,7 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   color: var(--color-text);
 }
 
-.node-input-struck a,
-.agenda-text-struck a {
+.node-input-struck a {
   color: inherit;
   text-decoration: none;
 }
@@ -2224,28 +2080,28 @@ body.node-drag-invalid * {
     --color-level-7: #7cb8bb;
   }
 
-  :where(.node-row[data-color-depth='0'], .current-parent[data-color-depth='0'], .agenda-role-match[data-depth='0']) {
+  :where(.node-row[data-color-depth='0'], .current-parent[data-color-depth='0']) {
     color: var(--color-level-0);
   }
-  :where(.node-row[data-color-depth='1'], .current-parent[data-color-depth='1'], .agenda-role-match[data-depth='1']) {
+  :where(.node-row[data-color-depth='1'], .current-parent[data-color-depth='1']) {
     color: var(--color-level-1);
   }
-  :where(.node-row[data-color-depth='2'], .current-parent[data-color-depth='2'], .agenda-role-match[data-depth='2']) {
+  :where(.node-row[data-color-depth='2'], .current-parent[data-color-depth='2']) {
     color: var(--color-level-2);
   }
-  :where(.node-row[data-color-depth='3'], .current-parent[data-color-depth='3'], .agenda-role-match[data-depth='3']) {
+  :where(.node-row[data-color-depth='3'], .current-parent[data-color-depth='3']) {
     color: var(--color-level-3);
   }
-  :where(.node-row[data-color-depth='4'], .current-parent[data-color-depth='4'], .agenda-role-match[data-depth='4']) {
+  :where(.node-row[data-color-depth='4'], .current-parent[data-color-depth='4']) {
     color: var(--color-level-4);
   }
-  :where(.node-row[data-color-depth='5'], .current-parent[data-color-depth='5'], .agenda-role-match[data-depth='5']) {
+  :where(.node-row[data-color-depth='5'], .current-parent[data-color-depth='5']) {
     color: var(--color-level-5);
   }
-  :where(.node-row[data-color-depth='6'], .current-parent[data-color-depth='6'], .agenda-role-match[data-depth='6']) {
+  :where(.node-row[data-color-depth='6'], .current-parent[data-color-depth='6']) {
     color: var(--color-level-6);
   }
-  :where(.node-row[data-color-depth='7'], .current-parent[data-color-depth='7'], .agenda-role-match[data-depth='7']) {
+  :where(.node-row[data-color-depth='7'], .current-parent[data-color-depth='7']) {
     color: var(--color-level-7);
   }
 

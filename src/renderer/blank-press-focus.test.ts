@@ -6,7 +6,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLElement; agendaRow: HTMLElement } {
+function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLElement; dayHeading: HTMLInputElement } {
   const shell = document.createElement('section')
   shell.className = 'editor-shell'
   const row = document.createElement('div')
@@ -14,24 +14,24 @@ function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLEle
   const editor = document.createElement('textarea')
   editor.className = 'node-input'
   row.append(editor)
-  const agendaRow = document.createElement('div')
-  agendaRow.className = 'agenda-row'
-  agendaRow.tabIndex = 0
-  shell.append(row, agendaRow)
+  const dayHeading = document.createElement('input')
+  dayHeading.className = 'agenda-notebook-heading'
+  dayHeading.readOnly = true
+  shell.append(row, dayHeading)
   document.body.append(shell)
-  return { editor, row, shell, agendaRow }
+  return { editor, row, shell, dayHeading }
 }
 
 function press(target: Element, { button = 0, clientX = 10, clientY = 10 } = {}) {
   return { target, button, clientX, clientY }
 }
 
-it('keeps a focused node editor or Agenda row through a press on a blank area', () => {
-  const { editor, row, shell, agendaRow } = page()
+it('keeps a focused node editor or Agenda day heading through a press on a blank area', () => {
+  const { editor, row, shell, dayHeading } = page()
 
   expect(keepsEditorFocusOnPress(press(shell), editor)).toBe(true)
   expect(keepsEditorFocusOnPress(press(row), editor)).toBe(true)
-  expect(keepsEditorFocusOnPress(press(shell), agendaRow)).toBe(true)
+  expect(keepsEditorFocusOnPress(press(shell), dayHeading)).toBe(true)
 })
 
 it('keeps focus through a press on decorative SVG', () => {
@@ -71,7 +71,6 @@ it.each([
   ['a link', '<a href="https://example.com"><span>x</span></a>'],
   ['a text field', '<input>'],
   ['a label', '<label><span>x</span></label>'],
-  ['an Agenda row', '<div class="agenda-row"><span>x</span></div>'],
   ['a dialog', '<div role="dialog"><span>x</span></div>'],
   ['a status message', '<span role="status"><span>x</span></span>'],
   ['an error message', '<span role="alert"><span>x</span></span>'],

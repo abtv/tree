@@ -133,16 +133,14 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
         for (const appearance of ['light', 'dark'] as const) {
           await window.emulateMedia({ colorScheme: appearance })
           const dates = window.locator(
-            '.node-input-struck .agenda-date-active, .node-input-struck .agenda-date-secondary, .agenda-text-struck .agenda-date-active, .agenda-text-struck .agenda-date-secondary',
+            '.node-input-struck .agenda-date-active, .node-input-struck .agenda-date-secondary',
           )
 
           await expect.poll(() => dates.count()).toBeGreaterThan(0)
           for (const date of await dates.all()) {
             await expect(date).toHaveCSS(
               'color',
-              await date.evaluate(
-                (el) => getComputedStyle(el.closest('.node-input-struck, .agenda-text-struck')!).color,
-              ),
+              await date.evaluate((el) => getComputedStyle(el.closest('.node-input-struck')!).color),
             )
           }
         }

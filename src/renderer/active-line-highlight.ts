@@ -36,8 +36,7 @@ export function createActiveLineHighlight() {
 
   const update = (root: HTMLElement | null = readRoot()): void => {
     const active = root?.ownerDocument.activeElement
-    const row =
-      active instanceof HTMLElement ? active.closest<HTMLElement>('.node-row,.agenda-row,.current-parent') : null
+    const row = active instanceof HTMLElement ? active.closest<HTMLElement>('.node-row,.current-parent') : null
     if (row !== previous) clear()
     if (root === null || row === null || !root.contains(row)) {
       observe(undefined)
@@ -65,10 +64,7 @@ export function createActiveLineHighlight() {
       return
     }
 
-    const input =
-      active instanceof HTMLElement && active.matches('.node-input')
-        ? active
-        : (row.querySelector<HTMLElement>('.agenda-text,.agenda-label') ?? row)
+    const input = active instanceof HTMLElement && active.matches('.node-input') ? active : row
     observe(input)
     const bounds = input.getBoundingClientRect()
     const style = getComputedStyle(input)

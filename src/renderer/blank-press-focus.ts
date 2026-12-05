@@ -1,9 +1,9 @@
 import { captureFocusRestoration } from './editor-dom'
 
-const EDITOR = '.node-input, .agenda-row, .agenda-notebook-heading'
+const EDITOR = '.node-input, .agenda-notebook-heading'
 
-// Presses on these keep their own focus and pointer behavior: editors, controls, Agenda rows, which
-// take focus natively, and dialogs. Status and error messages stay selectable as ordinary page text.
+// Presses on these keep their own focus and pointer behavior: editors, controls and dialogs. Status
+// and error messages stay selectable as ordinary page text.
 // Node rows themselves are blank around their editor and controls: their drag and image-only
 // activation use pointer and click events, which a prevented press default leaves intact.
 const OWNS_PRESS = [
@@ -20,7 +20,6 @@ const OWNS_PRESS = [
   '[role="button"]',
   'dialog',
   '[role="dialog"]',
-  '.agenda-row',
   '[role="status"]',
   '[role="alert"]',
   '.status-bar-message',

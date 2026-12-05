@@ -114,13 +114,13 @@ async function search(driver: SmokeDriver, query: string) {
   await driver.waitFor(`return document.querySelector('.search-count')?.textContent === '1'`)
   await driver.press(searchInput, 'Enter')
   await driver.waitFor(`return !document.querySelector(${JSON.stringify(searchInput)}) &&
-    document.activeElement?.matches('.node-input, .agenda-row') &&
+    document.activeElement?.matches('.node-input') &&
     document.querySelector('.search-count')?.textContent === '1 / 1' &&
     document.querySelector('.search-match-current')?.textContent === ${JSON.stringify(query)}`)
   await driver.press(':focus', 'Escape')
   await driver.waitFor(`return !document.querySelector('.search-count') &&
     !document.querySelector('.search-match-current') &&
-    document.activeElement?.matches('.node-input, .agenda-row')`)
+    document.activeElement?.matches('.node-input')`)
 }
 
 export async function happyPath(driver: SmokeDriver) {

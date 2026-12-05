@@ -1321,7 +1321,7 @@ export async function startRowDrag(
 }
 
 async function rowDragIsActive(window: Page): Promise<boolean> {
-  return (await window.locator('.node-row-dragging, .agenda-row-dragging').count()) > 0
+  return (await window.locator('.node-row-dragging').count()) > 0
 }
 
 /**

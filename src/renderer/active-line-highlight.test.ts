@@ -48,14 +48,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** A node row with its editor, or with `synthetic`, a keyword heading whose caret and selection are drawn marks. */
 function fixture(synthetic = false) {
   const root = document.createElement('main')
   root.className = 'tree-app vim-state-normal'
   const row = document.createElement('div')
-  row.className = synthetic ? 'agenda-row' : 'node-row'
-  row.tabIndex = 0
+  row.className = synthetic ? 'current-parent' : 'node-row'
+  // A heading without a native editor measures its whole row.
+  row.style.lineHeight = '20px'
   const input = document.createElement('div')
-  input.className = synthetic ? 'agenda-text' : 'node-input'
+  input.className = synthetic ? 'keyword-heading-text' : 'node-input'
   input.tabIndex = 0
   input.textContent = 'First line second line third line'
   input.style.lineHeight = '20px'
@@ -69,7 +71,7 @@ function fixture(synthetic = false) {
   range.setEnd(input.firstChild!, 7)
   document.getSelection()!.removeAllRanges()
   document.getSelection()!.addRange(range)
-  ;(synthetic ? row : input).focus()
+  input.focus()
   const owner = createActiveLineHighlight()
   dispose = owner.mount(() => root)
   return { root, row, input, owner }
@@ -168,22 +170,6 @@ it('keeps a text-height band when multiline text becomes single-line and clears 
   owner.update()
 
   expect(row.style.getPropertyValue('--active-line-height')).toBe('')
-})
-
-it('projects the same text-height band for a synthetic line and a textless separator', () => {
-  const { row, input, owner } = fixture(true)
-  vi.mocked(input.getBoundingClientRect).mockReturnValue(rect(100, 20))
-  rangeRects = []
-
-  owner.update()
-
-  expect(row.style.getPropertyValue('--active-line-height')).toBe('20px')
-
-  row.classList.add('agenda-row-separator')
-  owner.update()
-
-  expect(row).toHaveAttribute('data-active-line')
-  expect(row.style.getPropertyValue('--active-line-height')).toBe('20px')
 })
 
 it('follows a delayed image, its outer frame and resize without retaining the image band on text', () => {
