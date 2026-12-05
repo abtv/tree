@@ -1,0 +1,19 @@
+# Only the Product Owner runs the check of Claude answers. It starts the real Claude Code with the
+# owner's account, subscription and connected services (docs/DEVELOPMENT.md §12).
+# A prefix rule matches argv tokens, so other spellings (another runner, a different working
+# directory) are not covered; the rule is a guardrail, not a sandbox.
+prefix_rule(
+    pattern = ["npm", "run", "verify:claude-answers"],
+    decision = "forbidden",
+    justification = "The check starts the real Claude Code with the owner's account; only the Product Owner runs it.",
+    match = ["npm run verify:claude-answers", "npm run verify:claude-answers -- --help"],
+    not_match = ["npm run check", "npm run test"],
+)
+
+prefix_rule(
+    pattern = ["node", "scripts/verify-claude-answers.mts"],
+    decision = "forbidden",
+    justification = "The check starts the real Claude Code with the owner's account; only the Product Owner runs it.",
+    match = ["node scripts/verify-claude-answers.mts"],
+    not_match = ["node scripts/check-docs.mts", "node scripts/fix-history.mts"],
+)

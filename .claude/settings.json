@@ -135,6 +135,8 @@
       "Bash(gh workflow run release-new-app-version*)",
       "Bash(gh workflow run 'Release new app version'*)",
       "Bash(gh workflow run \"Release new app version\"*)",
+      "Bash(npm run verify:claude-answers)",
+      "Bash(npm run verify:claude-answers *)",
       "Bash(python*)",
       "Bash(node)",
       "Bash(node *)",

@@ -11,6 +11,8 @@ it('loads script libraries with native Node type stripping and no transpilation 
     './scripts/retire-file.mts',
     './scripts/retire-scratch.mts',
     './scripts/e2e-diagnose.mts',
+    // It imports Tree's runner from the application source, a `.ts` file.
+    './scripts/verify-claude-answers.mts',
     './scripts/web/static-server.mts',
     './scripts/web/container-entry.mts',
     './scripts/web/linux-smoke.mts',

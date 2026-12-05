@@ -741,6 +741,21 @@ No test starts a real agent CLI, such as Claude Code or Codex: it would use the 
 * The Electron test entry sets `TREE_CLAUDE_PATH` to the fake command that a test names in `TREE_E2E_FAKE_CLAUDE`, or else to a path that does not exist. The value of the test process's own `TREE_CLAUDE_PATH` is ignored, and the unpackaged application tries no other path.
 * The release check `scripts/packaged-smoke.mts` starts the packaged application, which accepts no test path, with a new profile; Claude Answers is off there and the run sends no request.
 
+The tests show what Tree passes to Claude Code, not what Claude Code does with it. `npm run verify:claude-answers` (`scripts/verify-claude-answers.mts`) checks that with the real Claude Code. It is not a test: no suite, Git hook or CI job runs it. Only the Product Owner runs it, for example after an update of Claude Code, because it uses the owner's account, subscription and connected services. Both coding tools deny it to agents (`docs/DEVELOPMENT_REFERENCE.md` §3).
+
+The command starts Claude Code through Tree's own runner (`createAgentRunner`), in a new temporary working directory, and asks Haiku one question that names no document. It prints one line for each check and exits nonzero unless every check passes:
+
+| Check | Passes when |
+| --- | --- |
+| Tool list | The discovery run offers no built-in tool except ToolSearch (`docs/PRODUCT.md` §28.4) |
+| Connector tools | A connected service offers every tool of the fixed list |
+| Question | Claude answers, so the run of the question passed the same check of its tools |
+| `CLAUDE.md` | The answer does not hold the word that a `CLAUDE.md` file in the working directory tells Claude to add |
+| @file | The answer does not hold the word of a file that the question names with `@` |
+| Stored text | Neither `~/.claude.json` nor a file under `~/.claude` that changed during the check holds a word of the check, such as a transcript, the prompt history or a memory file. The command reads these files 6 seconds after the answer, when the Claude Code process has ended |
+
+The words are new random words for each run. The output never holds them: the command replaces them in every text that it prints. The `CLAUDE.md` and @file results depend on what a model writes, so a pass is evidence, not proof. The command does not check that a connector refuses a write, or what Claude Code sends over the network.
+
 Requirement traceability uses a standalone comment directly above a test or suite:
 
 ```typescript
