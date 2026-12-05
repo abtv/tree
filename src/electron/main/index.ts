@@ -471,10 +471,13 @@ bootstrapApplication({
       void agentRunner
         .toolPolicy()
         .then(
-          ({ allowed, denied }) =>
+          // A native message cannot scroll, so it lists only the fixed allow list, never the denied tools.
+          ({ allowed, notOffered }) =>
             `Claude may use:\n${allowed.map((tool) => `• ${tool}`).join('\n')}\n\n` +
-            `Claude may not use:\n${denied.map((tool) => `• ${tool}`).join('\n')}\n\n` +
-            'An MCP tool is allowed only when its name shows that it only reads; any other tool is denied.',
+            (notOffered.length === 0
+              ? ''
+              : `Not offered by a connected service now:\n${notOffered.map((tool) => `• ${tool}`).join('\n')}\n\n`) +
+            'Every other tool is denied, including web search, commands and local files.',
           (error: unknown) => (error instanceof Error ? error.message : String(error)),
         )
         .then((detail) => {

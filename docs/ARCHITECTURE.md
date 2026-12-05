@@ -46,7 +46,7 @@ Each section number is listed once, with the file that holds its heading.
 | 13, 13.5, 13.5.1, 13.5.2, 13.5.3, 13.5.4, 13.5.5, 13.5.6, 13.9, 13.9.1, 13.9.2, 13.9.3, 13.10, 13.10.1, 13.10.2, 13.11 | [persistence.md](architecture/persistence.md) |
 | 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4, 13.8.5 | [save-scheduling.md](architecture/save-scheduling.md) |
 | 13.7, 14, 14.1, 14.2, 15, 15.1, 15.2 | [attachments-and-clipboard.md](architecture/attachments-and-clipboard.md) |
-| 16, 16.1, 16.2, 16.3, 17, 17.1, 17.2 | [electron.md](architecture/electron.md) |
+| 16, 16.1, 16.2, 16.3, 17, 17.1, 17.2, 17.2.1, 17.2.2 | [electron.md](architecture/electron.md) |
 | 13.12, 13.12.1, 13.12.2, 13.12.3, 13.13, 13.13.1, 13.13.2, 13.13.3, 13.13.4, 13.13.5 | [desktop-data.md](architecture/desktop-data.md) |
 | 13.14, 13.15, 13.15.1, 13.15.2, 13.15.3, 13.15.4, 13.15.5, 13.15.6, 13.16, 13.16.1, 13.16.2, 13.17, 13.17.1, 13.17.2, 13.17.3, 13.17.4 | [browser.md](architecture/browser.md) |
 

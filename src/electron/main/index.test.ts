@@ -24,7 +24,10 @@ const mocks = vi.hoisted(() => ({
   agent: {
     ask: vi.fn(async () => ({ text: 'Answer' })),
     cancelAll: vi.fn(),
-    toolPolicy: vi.fn(async () => ({ allowed: ['WebSearch'], denied: ['Bash'] })),
+    toolPolicy: vi.fn(async () => ({
+      allowed: ['ToolSearch', 'mcp__claude_ai_Example__read_item'],
+      notOffered: ['mcp__claude_ai_Example__search_items'],
+    })),
   },
   createFiles: vi.fn(),
   booleanStore: { load: vi.fn(() => false), save: vi.fn() },
@@ -1791,17 +1794,34 @@ describe('desktop entry wiring', () => {
 
     actions().showAgentTools!()
     await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledOnce())
-    mocks.agent.toolPolicy.mockRejectedValueOnce(new Error('Claude Code was not found.'))
+    mocks.agent.toolPolicy.mockResolvedValueOnce({ allowed: ['ToolSearch'], notOffered: [] })
     actions().showAgentTools!()
     await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(2))
+    mocks.agent.toolPolicy.mockRejectedValueOnce(new Error('Claude Code was not found.'))
+    actions().showAgentTools!()
+    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(3))
 
+    const denied = 'Every other tool is denied, including web search, commands and local files.'
     expect(showMessageBox.mock.calls).toEqual([
       [
         window,
         {
           type: 'info',
           message: 'Claude Tool Access',
-          detail: expect.stringMatching(/^Claude may use:\n• WebSearch\n\nClaude may not use:\n• Bash\n\n/),
+          detail:
+            'Claude may use:\n• ToolSearch\n• mcp__claude_ai_Example__read_item\n\n' +
+            'Not offered by a connected service now:\n• mcp__claude_ai_Example__search_items\n\n' +
+            denied,
+          buttons: ['OK'],
+        },
+      ],
+      // The message names no denied tool, so it stays short enough to read without scrolling.
+      [
+        window,
+        {
+          type: 'info',
+          message: 'Claude Tool Access',
+          detail: `Claude may use:\n• ToolSearch\n\n${denied}`,
           buttons: ['OK'],
         },
       ],

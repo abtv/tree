@@ -287,6 +287,14 @@ Local storage still permits disclosure through user-invoked features:
   permissions; Electron accesses it through validated IPC.
 * **Search with Google (desktop).** `src/electron/main/editor-context-menu.ts` sends
   selected text as a Google search query through the system browser.
+* **Claude answers (desktop, off by default).** `Cmd+P` sends the selected node's text to
+  Anthropic through the installed Claude Code CLI and the user's subscription login
+  (`src/electron/main/agent-runner.ts`). Claude may read Jira, Confluence and Google Docs
+  through a fixed list of claude.ai connector tools and no other tool, and the answer,
+  which can hold text of those sources, is saved in the notes. The process runs with the
+  user's operating-system authority and is not a sandbox boundary.
+  `docs/PRODUCT.md` §28.4 owns the tool list and
+  [ADR 0037](decisions/0037-fixed-allow-list-for-claude-answers.md) the remaining risks.
 * **macOS Look Up (desktop).** The native context menu passes selected text to the
   macOS lookup service, which may consult network sources depending on OS settings.
 

@@ -15,19 +15,35 @@ const MAX_OUTPUT_BYTES = 16 * 1024 * 1024
 const KILL_DELAY_MS = 5000
 
 /**
- * Security policy (`docs/PRODUCT.md` §28.4): Claude may answer, search the web and use MCP tools that only read.
- * Web search runs on Anthropic's servers, so it cannot send data to a site an attacker controls;
- * WebFetch could, by putting data into the URL it opens, so it is denied. Tools outside the
- * allowlist are denied in `-p` mode, as nobody can approve them; the deny list names the built-in
- * tools that need no approval (local reads) or that a project setting could allow. Deny rules
- * outrank allow rules from every settings level.
+ * Security policy (`docs/PRODUCT.md` §28.4): Claude may answer and use the connector tools of
+ * `ALLOWED_MCP_TOOLS`, and nothing else. Web search is denied because a search query can carry the
+ * text of a private document to the search service; WebFetch because a URL can carry it to any site.
+ * Tools outside the allowlist are denied in `-p` mode, as nobody can approve them; the deny list
+ * names the built-in tools that need no approval (local reads) or that a project setting could
+ * allow. Deny rules outrank allow rules from every settings level.
  *
  * `--tools` limits the built-in tools to this list, so a built-in tool that needs no approval, or one
- * a later Claude Code release adds, is unavailable unless named here. Both are also allowed, so
- * neither waits for an approval that `-p` mode cannot give. ToolSearch only loads the definitions
- * of deferred MCP tools, which their own rules still govern.
+ * a later Claude Code release adds, is unavailable unless named here. ToolSearch is also allowed, so
+ * it does not wait for an approval that `-p` mode cannot give. It only loads the definitions of
+ * deferred MCP tools, which their own rules still govern.
  */
-const BUILT_IN_TOOLS = ['WebSearch', 'ToolSearch']
+const BUILT_IN_TOOLS = ['ToolSearch']
+/**
+ * The MCP tools Claude may use, by exact name: reads of Jira, Confluence and Google Docs through the
+ * claude.ai connectors. The list is fixed in code, so a tool that a service adds or renames, or any
+ * tool of another service, stays denied until this list names it. A name is not proof of what a tool
+ * does: the Product Owner approves each entry, and the permissions that the user gave the connector
+ * in its service decide what a tool can change.
+ */
+export const ALLOWED_MCP_TOOLS: readonly string[] = [
+  'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
+  'mcp__claude_ai_Atlassian__getJiraIssue',
+  'mcp__claude_ai_Atlassian__listJiraIssueComments',
+  'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
+  'mcp__claude_ai_Atlassian__getConfluenceContent',
+  'mcp__claude_ai_Atlassian__searchConfluence',
+  'mcp__claude_ai_Google_Docs__read_doc',
+]
 const DISALLOWED_TOOLS = [
   'Bash',
   'BashOutput',
@@ -42,15 +58,24 @@ const DISALLOWED_TOOLS = [
   'Glob',
   'Grep',
   'LS',
+  'WebSearch',
   'WebFetch',
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
 ]
 /**
- * Arguments of every run. User settings (terminal permissions, hooks, plugins) do not apply, and
- * only the listed built-in tools exist.
+ * Arguments of every run. User settings (terminal permissions, hooks, plugins) do not apply, only
+ * the listed built-in tools exist, and `--no-session-persistence` tells Claude Code to store no
+ * session transcript: a transcript would keep the text of every document a tool returned in plain
+ * text under `~/.claude/projects/`.
  */
-const BASE_ARGUMENTS = ['--setting-sources', 'project,local', '--tools', BUILT_IN_TOOLS.join(',')]
+const BASE_ARGUMENTS = [
+  '--setting-sources',
+  'project,local',
+  '--tools',
+  BUILT_IN_TOOLS.join(','),
+  '--no-session-persistence',
+]
 /**
  * The discovery prompt: a built-in command that `-p` mode cannot run. Claude Code documents that such
  * a command returns without a model turn, so reading the tool list costs no tokens.
@@ -59,7 +84,7 @@ const DISCOVERY_PROMPT = '/theme'
 /** All agent requests of the application together; checked in the main process. */
 const MAX_REQUESTS = 4
 /** What Claude reads when Tree refuses an MCP tool call. */
-const MCP_REFUSAL = 'Tree allows only read-only MCP tools.'
+const MCP_REFUSAL = 'Tree allows only the tools of its fixed list.'
 
 /**
  * A hook matcher, a JavaScript regular expression tested against the tool name, for every MCP tool
@@ -73,127 +98,22 @@ export function refusedMcpToolMatcher(allowed: readonly string[]): string {
 
 /**
  * The `--settings` of a request. Its PreToolUse hook refuses each call of an MCP tool outside the
- * run's allow list when Claude makes it, so a tool that a server lists after the run started, or one
- * that a server-wide allow rule from a settings level permits, is refused too. Exit code 2 blocks a
- * call even when a permission rule allows it; the owner confirmed this with the real CLI. Only a
- * managed setting can turn the hook off.
+ * fixed list when Claude makes it, so a tool that a server lists after the run started, or one that
+ * a server-wide allow rule from a settings level permits, is refused too. Exit code 2 blocks a call
+ * even when a permission rule allows it; the owner confirmed this with the real CLI. Only a managed
+ * setting can turn the hook off.
  */
-function requestSettings(allowedMcpTools: readonly string[]): string {
-  return JSON.stringify({
-    disableAllHooks: false,
-    hooks: {
-      PreToolUse: [
-        {
-          matcher: refusedMcpToolMatcher(allowedMcpTools),
-          hooks: [{ type: 'command', command: `echo '${MCP_REFUSAL}' >&2; exit 2` }],
-        },
-      ],
-    },
-  })
-}
-
-/**
- * The first word of a tool that only reads. `fetch` is left out because a fetch tool can open any URL,
- * and `query` because a query tool can run SQL that changes data.
- */
-const READ_VERBS = new Set(['get', 'list', 'search', 'read', 'find', 'view', 'describe', 'lookup', 'retrieve', 'count'])
-/**
- * Words that mark a tool as one that changes, sends or opens something, wherever they appear. A tool
- * that opens a URL or web page is denied like WebFetch: the URL can carry data to any site.
- */
-const WRITE_WORDS = new Set([
-  'url',
-  'urls',
-  'uri',
-  'http',
-  'https',
-  'web',
-  'webpage',
-  'browse',
-  'browser',
-  'scrape',
-  'crawl',
-  'visit',
-  'sql',
-  'exec',
-  'eval',
-  'send',
-  'create',
-  'update',
-  'delete',
-  'remove',
-  'post',
-  'write',
-  'edit',
-  'modify',
-  'set',
-  'add',
-  'move',
-  'archive',
-  'share',
-  'invite',
-  'reply',
-  'draft',
-  'upload',
-  'download',
-  'publish',
-  'mark',
-  'label',
-  'schedule',
-  'cancel',
-  'approve',
-  'execute',
-  'run',
-  'call',
-  'open',
-  'navigate',
-  'fetch',
-  'import',
-  'export',
-  'copy',
-  'rename',
-  'trash',
-  'restore',
-  'react',
-  'pin',
-  'unpin',
-  'join',
-  'leave',
-  'assign',
-  'close',
-  'merge',
-  'submit',
-  'save',
-  'insert',
-  'replace',
-  'append',
-  'batch',
-  'forward',
-  'subscribe',
-  'unsubscribe',
-  'notify',
-  'comment',
-])
-
-/** `search_messages`, `getPage` and `list-files` split into lowercase words. */
-function nameWords(name: string): string[] {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .split(/[^A-Za-z0-9]+/)
-    .filter((word) => word !== '')
-    .map((word) => word.toLowerCase())
-}
-
-/**
- * Whether an MCP tool only reads, judged by its name: it starts with a read verb and has no word of
- * a change. Servers do not pass their read-only hints to the stream, so an unclear name is denied.
- */
-export function isReadOnlyMcpTool(tool: string): boolean {
-  const name = /^mcp__.+?__(.+)$/.exec(tool)?.[1]
-  if (name === undefined) return false
-  const words = nameWords(name)
-  return words.length > 0 && READ_VERBS.has(words[0]!) && !words.some((word) => WRITE_WORDS.has(word))
-}
+const REQUEST_SETTINGS = JSON.stringify({
+  disableAllHooks: false,
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: refusedMcpToolMatcher(ALLOWED_MCP_TOOLS),
+        hooks: [{ type: 'command', command: `echo '${MCP_REFUSAL}' >&2; exit 2` }],
+      },
+    ],
+  },
+})
 
 export interface McpToolRules {
   readonly allowed: string[]
@@ -219,7 +139,6 @@ interface Environment {
 interface StreamEvent {
   type?: unknown
   subtype?: unknown
-  session_id?: unknown
   tools?: unknown
   result?: unknown
   is_error?: unknown
@@ -236,11 +155,6 @@ function contextTokens(event: StreamEvent): number | undefined {
   const usage = record(record(event.message)?.usage)
   if (usage === undefined) return undefined
   return count(usage.input_tokens) + count(usage.cache_read_input_tokens) + count(usage.cache_creation_input_tokens)
-}
-
-/** Reads the signal now; a function call keeps TypeScript from narrowing across awaits. */
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true
 }
 
 function shortened(text: string, length = 60): string {
@@ -362,6 +276,12 @@ function findClaude(homeDirectory: string, override: string | undefined): string
  * The agent's whole environment. Nothing is inherited from Tree's process or the user's shell, so
  * no API key, token, gateway, provider switch or other user variable reaches the agent, and Claude
  * Code falls back to the subscription login stored in the Keychain.
+ *
+ * The switches keep a run to the question and its allowed tools, as Claude Code documents them.
+ * `CLAUDE_CODE_DISABLE_ATTACHMENTS` keeps `@path` in node text as text instead of attaching a local
+ * file; Claude Code ignores it in project and local settings, so it must be a variable. The next two
+ * keep CLAUDE.md and memory files out of the request. `CLAUDE_CODE_SKIP_PROMPT_HISTORY` stores no
+ * prompt history or transcript, and the last one sends no telemetry, error report or update request.
  */
 function agentEnvironment(homeDirectory: string): NodeJS.ProcessEnv {
   const { username } = userInfo()
@@ -373,6 +293,11 @@ function agentEnvironment(homeDirectory: string): NodeJS.ProcessEnv {
     LANG: 'en_US.UTF-8',
     PATH: searchPath(homeDirectory).join(delimiter),
     CLAUDE_CODE_EFFORT_LEVEL: CLAUDE_EFFORT,
+    CLAUDE_CODE_DISABLE_ATTACHMENTS: '1',
+    CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1',
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    CLAUDE_CODE_SKIP_PROMPT_HISTORY: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   }
 }
 
@@ -404,8 +329,8 @@ function authMethod(binary: string, env: NodeJS.ProcessEnv, cwd: string): Promis
 }
 
 /**
- * Splits the session's MCP tools into exact-name allow and deny rules. Each tool that changes
- * something is denied by name, so a server-wide allow rule from any settings level cannot reach it.
+ * Splits the session's MCP tools into those of the fixed list and every other one. Each other tool
+ * is denied by exact name, so a server-wide allow rule from any settings level cannot reach it.
  */
 export function mcpToolRules(tools: unknown): McpToolRules {
   const allowed: string[] = []
@@ -413,7 +338,7 @@ export function mcpToolRules(tools: unknown): McpToolRules {
   if (!Array.isArray(tools)) return { allowed, denied }
   for (const tool of tools) {
     if (typeof tool !== 'string' || !tool.startsWith('mcp__')) continue
-    if (isReadOnlyMcpTool(tool)) allowed.push(tool)
+    if (ALLOWED_MCP_TOOLS.includes(tool)) allowed.push(tool)
     else denied.push(tool)
   }
   return { allowed, denied }
@@ -568,9 +493,9 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
   /**
    * Reads the session's tool names from the init event, the stream's first event, of a run whose
    * prompt asks no model (`DISCOVERY_PROMPT`); the run stops there. Once per application session;
-   * the tools that later requests' init events list are added (`learnedRules`).
+   * a failed run rejects, and the next call runs again.
    */
-  const discoverMcpRules = async (current: Environment): Promise<McpToolRules> => {
+  const discover = (current: Environment): Promise<McpToolRules> => {
     mcpRules ??= (async () => {
       let rules: McpToolRules = { allowed: [], denied: [] }
       await runClaude(
@@ -588,24 +513,30 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
       )
       return rules
     })()
-    // Without the rules, the request still runs: MCP tools need an allow rule, so none is usable
-    // until a later retry.
     mcpRules.catch(() => (mcpRules = undefined))
-    const discovered = await mcpRules.catch(() => ({ allowed: [], denied: [] }))
+    return mcpRules
+  }
+
+  /**
+   * The rules of a request: the discovered tools and the tools that the init events of earlier
+   * requests listed (`learnedRules`). Without the discovered rules, the request still runs: MCP
+   * tools need an allow rule, so none is usable until a later retry.
+   */
+  const discoverMcpRules = async (current: Environment): Promise<McpToolRules> => {
+    const discovered = await discover(current).catch(() => ({ allowed: [], denied: [] }))
     return mergeMcpRules(discovered, learnedRules)
   }
   let active = 0
 
-  /** Claude session ids by conversation key; kept in memory for this application session. */
-  const sessions = new Map<string, string>()
-  /** Tokens of every answer in each conversation's current session. */
-  const sessionTokens = new Map<string, number>()
-  /** The latest request of each conversation; a conversation answers one prompt at a time. */
+  /** The latest request of each list; a list answers one prompt at a time. */
   const queues = new Map<string, Promise<unknown>>()
 
-  const askInConversation = async (
+  /**
+   * Answers one question in a Claude session of its own. No session is resumed, so the text that a
+   * tool returned for one question is not sent again with a later one, and nothing has to be stored.
+   */
+  const askOnce = async (
     prompt: string,
-    conversation: string,
     signal?: AbortSignal,
     onProgress?: (activity: string) => void,
   ): Promise<AgentAnswer> => {
@@ -614,69 +545,43 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
     const rules = await discoverMcpRules(current)
     if (signal?.aborted === true) throw new Error('The request was canceled.')
     onProgress?.('waiting for the model')
-    const session = sessions.get(conversation)
     const received: { result?: StreamEvent; context?: number } = {}
-    try {
-      await runClaude(
-        current,
-        workingDirectory,
-        [
-          ...(session === undefined ? [] : ['--resume', session]),
-          ...BASE_ARGUMENTS,
-          // Node text is a question: a leading `/` must not run a Claude Code command or skill.
-          '--disable-slash-commands',
-          '--permission-mode',
-          'default',
-          '--allowedTools',
-          [...BUILT_IN_TOOLS, ...rules.allowed].join(','),
-          '--disallowedTools',
-          [...DISALLOWED_TOOLS, ...rules.denied].join(','),
-          '--settings',
-          requestSettings(rules.allowed),
-        ],
-        prompt,
-        REQUEST_TIMEOUT_MS,
-        children,
-        (event) => {
-          // A server that connected after discovery becomes usable from the next request.
-          if (event.type === 'system' && event.subtype === 'init')
-            learnedRules = mergeMcpRules(learnedRules, mcpToolRules(event.tools))
-          const context = event.type === 'assistant' ? contextTokens(event) : undefined
-          if (context !== undefined) received.context = context
-          const activity = agentActivity(event)
-          if (activity !== undefined) onProgress?.(activity)
-          if (event.type !== 'result') return false
-          received.result = event
-          return true
-        },
-        signal,
-      )
-    } catch (error) {
-      // A session that cannot be resumed must not block the conversation: the next prompt starts anew.
-      // A canceled request keeps its session, so the dialog continues.
-      if (!isAborted(signal)) {
-        sessions.delete(conversation)
-        sessionTokens.delete(conversation)
-      }
-      throw error
-    }
+    await runClaude(
+      current,
+      workingDirectory,
+      [
+        ...BASE_ARGUMENTS,
+        // Node text is a question: a leading `/` must not run a Claude Code command or skill.
+        '--disable-slash-commands',
+        '--permission-mode',
+        'default',
+        '--allowedTools',
+        [...BUILT_IN_TOOLS, ...rules.allowed].join(','),
+        '--disallowedTools',
+        [...DISALLOWED_TOOLS, ...rules.denied].join(','),
+        '--settings',
+        REQUEST_SETTINGS,
+      ],
+      prompt,
+      REQUEST_TIMEOUT_MS,
+      children,
+      (event) => {
+        // A server that connected after discovery becomes usable from the next request.
+        if (event.type === 'system' && event.subtype === 'init')
+          learnedRules = mergeMcpRules(learnedRules, mcpToolRules(event.tools))
+        const context = event.type === 'assistant' ? contextTokens(event) : undefined
+        if (context !== undefined) received.context = context
+        const activity = agentActivity(event)
+        if (activity !== undefined) onProgress?.(activity)
+        if (event.type !== 'result') return false
+        received.result = event
+        return true
+      },
+      signal,
+    )
     const result = received.result
     if (result === undefined) throw new Error('Claude stopped without an answer.')
-    if (typeof result.session_id === 'string') {
-      // A new session id means a new session, so its total starts again.
-      if (result.session_id !== session) sessionTokens.delete(conversation)
-      sessions.set(conversation, result.session_id)
-    }
-    const answerUsage = agentUsage(result)
-    const total =
-      (sessionTokens.get(conversation) ?? 0) +
-      (answerUsage === undefined ? 0 : answerUsage.inputTokens + answerUsage.outputTokens)
-    sessionTokens.set(conversation, total)
     if (result.is_error === true || typeof result.result !== 'string') {
-      if (session !== undefined && typeof result.session_id !== 'string') {
-        sessions.delete(conversation)
-        sessionTokens.delete(conversation)
-      }
       const errors = Array.isArray(result.errors) ? result.errors.filter((item) => typeof item === 'string') : []
       throw new Error(
         typeof result.result === 'string' && result.result !== ''
@@ -684,6 +589,7 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
           : errors.join(' ') || String(result.subtype ?? 'Claude failed.'),
       )
     }
+    const answerUsage = agentUsage(result)
     if (answerUsage === undefined) return { text: result.result }
     const size = contextWindow(result, answerUsage.model)
     const contextLeftPercent =
@@ -692,7 +598,6 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
         : Math.max(0, Math.round(100 - (received.context * 100) / size))
     const usage: AgentUsage = {
       ...answerUsage,
-      sessionTokens: total,
       effort: CLAUDE_EFFORT,
       ...(contextLeftPercent === undefined ? {} : { contextLeftPercent }),
     }
@@ -715,9 +620,7 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
         return Promise.reject(new Error(`At most ${MAX_REQUESTS} agent requests can run at once.`))
       active += 1
       const previous = queues.get(conversation) ?? Promise.resolve()
-      const request = previous
-        .catch(() => undefined)
-        .then(() => askInConversation(prompt, conversation, signal, onProgress))
+      const request = previous.catch(() => undefined).then(() => askOnce(prompt, signal, onProgress))
       queues.set(conversation, request)
       void request
         .catch(() => undefined)
@@ -727,10 +630,18 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
         })
       return request
     },
-    /** The tools Claude may use from Tree, and the MCP tools it may not; for the owner to check. */
-    async toolPolicy(): Promise<{ allowed: string[]; denied: string[] }> {
-      const rules = await discoverMcpRules(await resolveEnvironment())
-      return { allowed: [...BUILT_IN_TOOLS, ...rules.allowed], denied: [...DISALLOWED_TOOLS, ...rules.denied] }
+    /**
+     * The tools Claude may use from Tree now, and the tools of the fixed list that no connected
+     * service offers now, such as one that its service renamed; for the owner to check. Rejects when
+     * Tree could not read the connected tools: a list would then name tools as not offered that a
+     * service may offer.
+     */
+    async toolPolicy(): Promise<{ allowed: string[]; notOffered: string[] }> {
+      const rules = mergeMcpRules(await discover(await resolveEnvironment()), learnedRules)
+      return {
+        allowed: [...BUILT_IN_TOOLS, ...rules.allowed],
+        notOffered: ALLOWED_MCP_TOOLS.filter((tool) => !rules.allowed.includes(tool)),
+      }
     },
   }
 }

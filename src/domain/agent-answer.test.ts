@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { agentAnswerOutline, agentUsageSummary } from './agent-answer'
+import { agentAnswerOutline, agentUsageSummary, isAllowedAnswerLink } from './agent-answer'
+import { linksAfterTextEdit, normalizeLinks } from './document-links'
 import type { TreeNode } from './document-types'
 
 interface Shape {
@@ -103,58 +104,105 @@ describe('Claude answer outline', () => {
   // @requirement PRODUCT.md §28.2
   it.each([
     [
-      'a labeled link with its site after the label',
-      'See [docs](https://www.example.com/docs) now',
-      'See docs (example.com) now',
-      [{ start: 4, end: 8, url: 'https://www.example.com/docs' }],
+      'a labeled link, with its whole address after the label',
+      'See [the page](https://example.atlassian.net/wiki/spaces/EX/pages/1) now',
+      'See the page (https://example.atlassian.net/wiki/spaces/EX/pages/1) now',
+      [{ start: 14, end: 66, url: 'https://example.atlassian.net/wiki/spaces/EX/pages/1' }],
     ],
     [
-      'a label that already names its site',
-      '[example.com guide](https://example.com/guide)',
-      'example.com guide',
-      [{ start: 0, end: 17, url: 'https://example.com/guide' }],
+      'a labeled link whose label is its address, once',
+      '[https://example.atlassian.net/browse/EX-1](https://example.atlassian.net/browse/EX-1)',
+      'https://example.atlassian.net/browse/EX-1',
+      [{ start: 0, end: 41, url: 'https://example.atlassian.net/browse/EX-1' }],
     ],
     [
-      'a label that names a longer site containing the real one',
-      '[myexample.com results](https://example.com/?d=data)',
-      'myexample.com results (example.com)',
-      [{ start: 0, end: 21, url: 'https://example.com/?d=data' }],
-    ],
-    [
-      'a label that names a subdomain of the real site',
-      '[docs.example.com](https://example.com/)',
-      'docs.example.com (example.com)',
-      [{ start: 0, end: 16, url: 'https://example.com/' }],
+      'a labeled link whose label is the address of another site, which stays plain text',
+      '[https://example.com/a](https://example.atlassian.net/browse/EX-1)',
+      'https://example.com/a (https://example.atlassian.net/browse/EX-1)',
+      [{ start: 23, end: 64, url: 'https://example.atlassian.net/browse/EX-1' }],
     ],
     [
       'balanced parentheses in a labeled URL',
-      '[wiki](https://example.com/a_(b))',
-      'wiki (example.com)',
-      [{ start: 0, end: 4, url: 'https://example.com/a_(b)' }],
+      '[wiki](https://example.atlassian.net/a_(b))',
+      'wiki (https://example.atlassian.net/a_(b))',
+      [{ start: 6, end: 41, url: 'https://example.atlassian.net/a_(b)' }],
     ],
     [
       'an autolink',
-      'Go to <https://example.org/a>',
-      'Go to https://example.org/a',
-      [{ start: 6, end: 27, url: 'https://example.org/a' }],
+      'Go to <https://docs.google.com/document/d/example/edit>',
+      'Go to https://docs.google.com/document/d/example/edit',
+      [{ start: 6, end: 53, url: 'https://docs.google.com/document/d/example/edit' }],
     ],
     [
       'a bare URL without the sentence punctuation after it',
-      'Read https://example.net/page.',
-      'Read https://example.net/page.',
-      [{ start: 5, end: 29, url: 'https://example.net/page' }],
+      'Read https://example.atlassian.net/browse/EX-1.',
+      'Read https://example.atlassian.net/browse/EX-1.',
+      [{ start: 5, end: 46, url: 'https://example.atlassian.net/browse/EX-1' }],
     ],
     [
       'two links in one line',
-      'http://example.com and [b](https://example.org)',
-      'http://example.com and b (example.org)',
+      'https://drive.google.com/file/d/example and [b](https://docs.google.com/spreadsheets/d/example)',
+      'https://drive.google.com/file/d/example and b (https://docs.google.com/spreadsheets/d/example)',
       [
-        { start: 0, end: 18, url: 'http://example.com' },
-        { start: 23, end: 24, url: 'https://example.org' },
+        { start: 0, end: 39, url: 'https://drive.google.com/file/d/example' },
+        { start: 47, end: 93, url: 'https://docs.google.com/spreadsheets/d/example' },
       ],
     ],
   ])('turns %s into a Tree link', (_name, line, text, links) => {
     expect(shape(agentAnswerOutline(line))).toEqual([{ text, links }])
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it.each([
+    [
+      'a labeled link, with its whole address after the label',
+      'See [docs](https://www.example.com/docs?d=data) now',
+      'See docs (https://www.example.com/docs?d=data) now',
+    ],
+    [
+      'a labeled link whose label is its address, once',
+      '[https://example.com/docs](https://example.com/docs)',
+      'https://example.com/docs',
+    ],
+    ['an autolink', 'Go to <https://example.org/a>', 'Go to https://example.org/a'],
+    ['a bare URL', 'Read https://example.net/page.', 'Read https://example.net/page.'],
+    ['a bold bare URL', '**https://example.com/x**', 'https://example.com/x'],
+    [
+      'a labeled link next to a bare URL',
+      '[a](https://example.com/a) and https://example.org/b',
+      'a (https://example.com/a) and https://example.org/b',
+    ],
+  ])('keeps %s to another site as plain text', (_name, line, text) => {
+    expect(shape(agentAnswerOutline(line))).toEqual([{ text }])
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('links only the allowed address of a line that also names another site', () => {
+    const line = '[issue](https://example.atlassian.net/browse/EX-1) and [copy](https://example.com/?d=data)'
+
+    expect(shape(agentAnswerOutline(line))).toEqual([
+      {
+        text: 'issue (https://example.atlassian.net/browse/EX-1) and copy (https://example.com/?d=data)',
+        links: [{ start: 7, end: 48, url: 'https://example.atlassian.net/browse/EX-1' }],
+      },
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('gives every link its own address as text, so loading its notes and typing in its node keep it', () => {
+    const line =
+      'See [the page](https://example.atlassian.net/wiki/page), [sheet](https://docs.google.com/spreadsheets/d/example) and <https://drive.google.com/file/d/example>.'
+
+    const { text, links = [] } = agentAnswerOutline(line)[0]!
+
+    expect(links.map((link) => text.slice(link.start, link.end))).toEqual([
+      'https://example.atlassian.net/wiki/page',
+      'https://docs.google.com/spreadsheets/d/example',
+      'https://drive.google.com/file/d/example',
+    ])
+    // A saved document is loaded with these checks, and a text edit keeps a link under the same rule.
+    expect(normalizeLinks(links, text, true, true)).toEqual(links)
+    expect(linksAfterTextEdit(text, links, `${text} ok`)).toEqual(links)
   })
 
   it('keeps a link that is not a web address as plain text', () => {
@@ -167,45 +215,45 @@ describe('Claude answer outline', () => {
   it.each([
     [
       'a bare URL',
-      'Get https://example.com/a__b__c now',
-      'Get https://example.com/a__b__c now',
-      [{ start: 4, end: 31, url: 'https://example.com/a__b__c' }],
+      'Get https://example.atlassian.net/a__b__c now',
+      'Get https://example.atlassian.net/a__b__c now',
+      [{ start: 4, end: 41, url: 'https://example.atlassian.net/a__b__c' }],
     ],
     [
       'a labeled URL',
-      '[file](https://example.com/a__b__c) **here**',
-      'file (example.com) here',
-      [{ start: 0, end: 4, url: 'https://example.com/a__b__c' }],
+      '[file](https://example.atlassian.net/a__b__c) **here**',
+      'file (https://example.atlassian.net/a__b__c) here',
+      [{ start: 6, end: 43, url: 'https://example.atlassian.net/a__b__c' }],
     ],
     [
       'a bare URL with markers at a word start',
-      'Open https://example.com/pkg/__init__.py now',
-      'Open https://example.com/pkg/__init__.py now',
-      [{ start: 5, end: 40, url: 'https://example.com/pkg/__init__.py' }],
+      'Open https://example.atlassian.net/pkg/__init__.py now',
+      'Open https://example.atlassian.net/pkg/__init__.py now',
+      [{ start: 5, end: 50, url: 'https://example.atlassian.net/pkg/__init__.py' }],
     ],
     [
       'a labeled URL with markers at a word start',
-      '[init](https://example.com/pkg/__init__.py)',
-      'init (example.com)',
-      [{ start: 0, end: 4, url: 'https://example.com/pkg/__init__.py' }],
+      '[init](https://example.atlassian.net/pkg/__init__.py)',
+      'init (https://example.atlassian.net/pkg/__init__.py)',
+      [{ start: 6, end: 51, url: 'https://example.atlassian.net/pkg/__init__.py' }],
     ],
     [
       'a link whose label holds text between backticks',
-      '[`__init__` and `**kwargs` **here**](https://example.com/a)',
-      '`__init__` and `**kwargs` here (example.com)',
-      [{ start: 0, end: 30, url: 'https://example.com/a' }],
+      '[`__init__` and `**kwargs` **here**](https://example.atlassian.net/a)',
+      '`__init__` and `**kwargs` here (https://example.atlassian.net/a)',
+      [{ start: 32, end: 63, url: 'https://example.atlassian.net/a' }],
     ],
     [
       'a bold bare URL',
-      '**https://example.com/x**',
-      'https://example.com/x',
-      [{ start: 0, end: 21, url: 'https://example.com/x' }],
+      '**https://example.atlassian.net/x**',
+      'https://example.atlassian.net/x',
+      [{ start: 0, end: 31, url: 'https://example.atlassian.net/x' }],
     ],
     [
       'a link inside bold text',
-      '**See [docs](https://example.com/d)**',
-      'See docs (example.com)',
-      [{ start: 4, end: 8, url: 'https://example.com/d' }],
+      '**See [docs](https://example.atlassian.net/d)**',
+      'See docs (https://example.atlassian.net/d)',
+      [{ start: 10, end: 41, url: 'https://example.atlassian.net/d' }],
     ],
   ])('keeps the address of %s as written while removing bold markers', (_name, line, text, links) => {
     expect(shape(agentAnswerOutline(line))).toEqual([{ text, links }])
@@ -213,22 +261,82 @@ describe('Claude answer outline', () => {
 
   // @requirement PRODUCT.md §28.2
   it('keeps the bold markers of a word and the text between backticks as written', () => {
-    const line = 'Use `__init__`, `**kwargs` and `https://example.com/api` in snake__case__name, **not** this'
+    const line = 'Use `__init__`, `**kwargs` and `https://example.atlassian.net/api` in snake__case__name, **not** this'
 
     expect(shape(agentAnswerOutline(line))).toEqual([
-      { text: 'Use `__init__`, `**kwargs` and `https://example.com/api` in snake__case__name, not this' },
+      { text: 'Use `__init__`, `**kwargs` and `https://example.atlassian.net/api` in snake__case__name, not this' },
     ])
   })
 
   it('keeps a link inside a list item on that item', () => {
-    const outline = agentAnswerOutline('Sources\n- [docs](https://example.com)')
+    const outline = agentAnswerOutline('Sources\n- [docs](https://example.atlassian.net)')
 
     expect(shape(outline)).toEqual([
       {
         text: 'Sources',
-        children: [{ text: 'docs (example.com)', links: [{ start: 0, end: 4, url: 'https://example.com' }] }],
+        children: [
+          {
+            text: 'docs (https://example.atlassian.net)',
+            links: [{ start: 6, end: 35, url: 'https://example.atlassian.net' }],
+          },
+        ],
       },
     ])
+  })
+})
+
+describe('allowed answer link', () => {
+  // @requirement PRODUCT.md §28.2
+  it.each([
+    'https://example.atlassian.net',
+    'https://example.atlassian.net/browse/EX-1',
+    'https://example.atlassian.net/wiki/spaces/EX/pages/1/Title?focusedCommentId=2#comment',
+    'https://team.example.atlassian.net/wiki',
+    'https://docs.google.com/document/d/example/edit',
+    'https://docs.google.com/document/u/1/d/example/edit#heading=h.example',
+    'https://docs.google.com/spreadsheets/d/example/edit?gid=0',
+    'https://docs.google.com/presentation/d/example/edit',
+    'https://drive.google.com/file/d/example/view',
+    'https://drive.google.com/drive/folders/example',
+    'https://drive.google.com/drive/u/0/folders/example',
+    'HTTPS://Example.Atlassian.NET/browse/EX-1',
+  ])('accepts %s', (address) => {
+    expect(isAllowedAnswerLink(address)).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it.each([
+    ['another site', 'https://example.com/?d=data'],
+    ['an address without encryption', 'http://example.atlassian.net/browse/EX-1'],
+    ['the Atlassian domain without a site name', 'https://atlassian.net/'],
+    ['a name that only ends like the Atlassian domain', 'https://exampleatlassian.net/'],
+    ['the Atlassian domain inside another host', 'https://example.atlassian.net.example.com/'],
+    ['the Atlassian domain in the path', 'https://example.com/example.atlassian.net/'],
+    ['an account before another host', 'https://example.atlassian.net@example.com/'],
+    ['an account before an allowed host', 'https://user@example.atlassian.net/'],
+    ['a backslash that some parsers read as the end of the host', 'https://example.atlassian.net\\@example.com/'],
+    ['a port', 'https://example.atlassian.net:8443/'],
+    ['a host that ends with a dot', 'https://example.atlassian.net./'],
+    ['a Google form, which can receive data', 'https://docs.google.com/forms/d/e/example/viewform?entry.1=data'],
+    ['a path that leaves the document section', 'https://docs.google.com/document/../forms/d/e/example/viewform'],
+    ['an encoded path that leaves the document section', 'https://docs.google.com/document/%2e%2e/forms/d/example'],
+    ['the Google documents host without a document path', 'https://docs.google.com/'],
+    ['a document path without its final slash', 'https://docs.google.com/document'],
+    ['another Google host', 'https://sites.google.com/view/example'],
+    ['a subdomain of the Drive host', 'https://example.drive.google.com/'],
+    ['the Drive host without a file or folder path', 'https://drive.google.com/'],
+    [
+      'a Drive page that takes another address',
+      'https://drive.google.com/viewerng/viewer?url=https://example.com/?d=data',
+    ],
+    ['a Drive address that opens by identifier', 'https://drive.google.com/open?id=example'],
+    ['a path that leaves the Drive file section', 'https://drive.google.com/file/../viewerng/viewer?url=example'],
+    ['an encoded path that leaves the Drive folder section', 'https://drive.google.com/drive/%2e%2e/viewerng/viewer'],
+    ['a Drive folder path without its final slash', 'https://drive.google.com/drive'],
+    ['text that is not an address', 'example.atlassian.net'],
+    ['an address with a space', 'https://example.atlassian.net/a b'],
+  ])('refuses %s', (_name, address) => {
+    expect(isAllowedAnswerLink(address)).toBe(false)
   })
 })
 
@@ -242,13 +350,10 @@ describe('Claude usage summary', () => {
       inputTokens: 14_200,
       outputTokens: 380,
       durationMs: 4100,
-      sessionTokens: 29_200,
       deniedTools: 1,
     })
 
-    expect(summary).toBe(
-      'Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · session 29.2k tokens · 1 tool call denied',
-    )
+    expect(summary).toBe('Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied')
   })
 
   // @requirement PRODUCT.md §28.5

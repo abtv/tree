@@ -1244,7 +1244,7 @@ export class EditorStore {
     if (nodeId === location.currentParentId || agendaRootOf(questionDocument, located) === located.node) return
     const prompt = located.node.text.trim()
     if (prompt === '') return
-    // Questions under one parent form one conversation, which answers one question at a time.
+    // The questions under one parent share a key, so a list answers one question at a time (§28.3).
     const conversation = located.parent?.id ?? 'top-level'
     if (this.agentRequests.has(conversation)) {
       this.showAgentNotice('Claude is still answering in this list.')

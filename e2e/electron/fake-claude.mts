@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 const args = process.argv.slice(2)
 const authFile = join(process.cwd(), 'auth-method.txt')
-// While this file exists, a request stays at its web search so a test can check that state.
+// While this file exists, a request stays at its tool call so a test can check that state.
 const holdFile = join(process.cwd(), 'hold')
 
 function afterRelease(next: () => void): void {
@@ -30,20 +30,21 @@ function answer(prompt: string): void {
     tools: [
       'Read',
       'Bash',
+      // Three tools of Tree's fixed list; the others are denied, also those whose names only read.
       ...(connected
         ? [
+            'mcp__claude_ai_Atlassian__getJiraIssue',
+            'mcp__claude_ai_Atlassian__searchConfluence',
+            'mcp__claude_ai_Atlassian__createJiraIssue',
+            'mcp__claude_ai_Google_Docs__read_doc',
+            'mcp__claude_ai_Google_Docs__update_doc',
             'mcp__claude_ai_Mail__search',
-            'mcp__claude_ai_Mail__read_message',
-            'mcp__claude_ai_Mail__send_message',
             'mcp__tracker__listIssues',
-            'mcp__tracker__create_issue',
-            'mcp__tracker__get_or_create_label',
             'mcp__fetch__fetch',
-            'mcp__browser__navigate',
           ]
         : []),
     ],
-    mcp_servers: ['claude.ai Mail', 'tracker', 'fetch', 'browser'].map((name) => ({
+    mcp_servers: ['claude.ai Atlassian', 'claude.ai Google Docs', 'claude.ai Mail', 'tracker', 'fetch'].map((name) => ({
       name,
       status: connected ? 'connected' : 'pending',
     })),
@@ -60,7 +61,15 @@ function answer(prompt: string): void {
   setTimeout(() => {
     emit({
       type: 'assistant',
-      message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'example search terms' } }] },
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            name: 'mcp__claude_ai_Atlassian__searchConfluence',
+            input: { query: 'example search terms' },
+          },
+        ],
+      },
     })
     afterRelease(() => {
       setTimeout(() => emit({ type: 'user', message: { content: [{ type: 'tool_result', content: 'results' }] } }), 400)
@@ -75,7 +84,6 @@ function finish(prompt: string): void {
     emit({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in. Please run /login' })
     return
   }
-  const resumed = args.includes('--resume') ? args[args.indexOf('--resume') + 1] : undefined
   emit({
     type: 'assistant',
     message: {
@@ -86,7 +94,7 @@ function finish(prompt: string): void {
     type: 'result',
     subtype: 'success',
     is_error: false,
-    session_id: resumed ?? `session-${process.pid}`,
+    session_id: `session-${process.pid}`,
     duration_ms: 4123,
     usage: {
       input_tokens: 12,
@@ -102,12 +110,13 @@ function finish(prompt: string): void {
     result: [
       `## Answer to: ${prompt}`,
       '',
-      `Resumed: ${resumed ?? 'no'}`,
       'Options are **bold**:',
       '- first',
       '  - nested',
       '- second',
-      'See ([One](https://example.com/a/), [Two](https://example.org/wiki/Item_a.b.)) and https://example.net/news/.',
+      // Two addresses that Tree may link and two addresses of other sites.
+      'See ([One](https://example.atlassian.net/browse/EX-1), [Two](https://example.org/wiki/Item_a.b.)) and https://docs.google.com/document/d/example/edit.',
+      'Not https://example.net/news/.',
       '```',
       'code line',
       '```',

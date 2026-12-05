@@ -173,8 +173,6 @@ export interface AgentUsage {
   readonly durationMs?: number
   /** Tool calls the permission rules refused. */
   readonly deniedTools: number
-  /** Input and output tokens of every answer in this Claude session so far, this one included. */
-  readonly sessionTokens?: number
   readonly effort?: string
   /** The share of the model's context window still free after this answer, 0–100. */
   readonly contextLeftPercent?: number
@@ -216,7 +214,7 @@ export interface TreeApi {
   askAgent?: (prompt: string, conversation: string) => Promise<AgentAnswer>
   /** Stops the conversation's pending request; it then fails as canceled. */
   cancelAgent?: (conversation: string) => Promise<void>
-  /** Reports what the agent is doing, such as `WebSearch: query`; returns the unsubscribe function. */
+  /** Reports what the agent is doing, such as `Atlassian: searchConfluence`; returns the unsubscribe function. */
   onAgentProgress?: (listener: (conversation: string, activity: string) => void) => () => void
   getUpdateCommands?: () => Promise<UpdateCommandsState>
   runUpdateCommand?: (command: UpdateCommand, version?: string) => Promise<void>

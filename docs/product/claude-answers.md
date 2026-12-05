@@ -14,9 +14,12 @@ The feature is experimental and off by default. **Tree > Claude Answers (Experim
 * Pending text edits commit first; a pending Vim command clears, and the editing mode, including a Visual selection, is otherwise unchanged.
 * A held `Cmd+P` sends one request: key repeats send nothing more.
 * Text that starts with `/`, such as a file path, is sent as a question; it never runs a Claude Code command or skill.
+* Text such as `@notes.txt` is sent as text; it attaches no local file to the question.
 * In the find prompt, in the Vim help view and outside a node editor, `Cmd+P` does nothing. This deliberately differs from the macOS convention (§1.3), where `Cmd+P` prints: Tree has no print command, so it uses the shortcut for Claude and never opens Print.
 
 Tree runs the `claude` command of Claude Code. It looks for the command only in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and the system command directories, not in the user's shell `PATH`. Claude Code must be logged in with a claude.ai subscription; Tree checks the login before every request, and with another login, such as an API key, it refuses the request and reports why. Tree uses the newest Haiku model with medium effort. It passes Claude Code none of the user's environment variables except the account name, home and temporary directories, and does not run the login shell.
+
+For these requests, Claude Code reads no `CLAUDE.md` or memory file, stores no prompt history or session transcript, and sends no telemetry, error report or update request.
 
 ### 28.2 Answer
 
@@ -26,35 +29,48 @@ The answer's Markdown becomes an outline:
 
 * Each nonempty line becomes a node. Heading markers, bold markers and code-fence lines are removed. Web addresses and text between backticks stay as written, and so does `__` inside a word, as in `snake__case__name`.
 * A list item (`-`, `*`, `+` or a number such as `1.`) becomes a child of the nearest line above it with less indentation; a numbered item keeps its number. An indented line that is not a list item continues the list item above it with less indentation and becomes its child. Any other line starts a new sibling.
-* A Markdown link such as `[docs](https://example.com/docs)` becomes its label as a link (§2.8), followed by its site in parentheses, as `docs (example.com)`, unless a word of the label is that site; a label such as `myexample.com` still shows `(example.com)`. An autolink `<url>` and a bare `http` or `https` URL become links to themselves; sentence punctuation and bold markers after a bare URL are not part of it. A URL between backticks stays plain text, as Markdown shows code.
+* An address becomes a link (§13) only when it is on an allowed site: an `https` address of an Atlassian cloud site (a host that ends with `.atlassian.net`), of a Google document, spreadsheet or presentation (`docs.google.com/document/`, `docs.google.com/spreadsheets/` or `docs.google.com/presentation/`), or of a Google Drive file or folder (`drive.google.com/file/` or `drive.google.com/drive/`), written without an account name or a port.
+* A Markdown link, such as `[page](https://example.atlassian.net/wiki/page)`, becomes its label and then its whole address in parentheses, as `page (https://example.atlassian.net/wiki/page)`; a label that is the address itself is not repeated. The address is the link, not the label: a link's text is its address (§12), so a label cannot hide where the link goes, and the link stays after a restart and after an edit elsewhere in its node. An autolink `<url>` and a bare URL become their address; sentence punctuation and bold markers after a bare URL are not part of it.
+* An address of any other site stays plain text, in each of these forms: text in a document that Claude read can make Claude write an address that carries private text to another site, and plain text does not open with a click. Like any address in a node, a bare address becomes a link when the user edits or pastes it (§13).
+* A URL between backticks stays plain text, as Markdown shows code.
 
-### 28.3 Conversations and Limits
+### 28.3 Requests and Limits
 
-Questions under the same parent form one conversation, as do the top-level nodes. A later question in a conversation continues the same Claude session, so Claude knows the earlier questions and answers. Conversations last until Tree quits.
+Each question starts a new Claude session. Claude does not know the earlier questions and answers of the list, so a question must be complete on its own. Tree continues no session because Claude Code would have to store its transcript, with the text of every document that a tool returned, in a plain-text file.
 
-* A conversation answers one question at a time. `Cmd+P` in a list whose request is pending sends nothing and shows "Claude is still answering in this list." for 5 seconds.
+* A list, the nodes under one parent or the top-level nodes, answers one question at a time. `Cmd+P` in a list whose request is pending sends nothing and shows "Claude is still answering in this list." for 5 seconds.
 * At most four requests run in the whole application. A fifth sends nothing and shows "At most 4 agent requests can run at once." for 5 seconds.
-* `Cmd+Option+P` on the waiting question, even after it moved to another list, or on any node of the list it was sent from stops that request. No answer is inserted, "Claude request canceled." shows for 5 seconds, and the conversation keeps its session.
+* `Cmd+Option+P` on the waiting question, even after it moved to another list, or on any node of the list it was sent from stops that request. No answer is inserted, and "Claude request canceled." shows for 5 seconds.
 * A request that has not finished after 10 minutes stops and reports the failure.
 
 ### 28.4 Tool Access
 
-Claude may write its answer, search the web, and use connected MCP tools that only read.
+Claude may write its answer and read Jira, Confluence and Google Docs through the Atlassian and Google Docs connectors of the user's claude.ai account. Tree keeps a fixed list of the connector tools that Claude may use, by exact name:
 
-* An MCP tool counts as reading when its name starts with `get`, `list`, `search`, `read`, `find`, `view`, `describe`, `lookup`, `retrieve` or `count` and contains no word of a change, such as `send`, `create`, `update`, `delete`, `fetch`, `open` or `navigate`.
-* The name also contains no word of a web address or a database statement, such as `url`, `web`, `browse` or `sql`: such a tool could carry data to a site as WebFetch can.
-* Every other tool is denied: opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools, and every other MCP tool.
+| Tool | What it reads |
+| --- | --- |
+| `mcp__claude_ai_Atlassian__getAccessibleAtlassianResources` | The Atlassian sites the account can reach |
+| `mcp__claude_ai_Atlassian__getJiraIssue` | One Jira issue |
+| `mcp__claude_ai_Atlassian__listJiraIssueComments` | The comments of one Jira issue |
+| `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` | Jira issues that match a search |
+| `mcp__claude_ai_Atlassian__getConfluenceContent` | One Confluence page |
+| `mcp__claude_ai_Atlassian__searchConfluence` | Confluence pages that match a search |
+| `mcp__claude_ai_Google_Docs__read_doc` | One Google document, by its identifier |
+
+* Every other tool is denied: web search, opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools except the one that loads the definitions of connected tools (ToolSearch), and every other MCP tool. A tool that a service adds or renames, and every tool of another service, stays denied until this list names it.
+* Tree does not judge a tool by its name: the Product Owner approves each tool of the list. Tree cannot prove that a listed tool only reads; the permissions that the user gave the connector in its service and in claude.ai decide that.
+* The list limits which tools Claude calls, not what those tools can reach: each tool reads everything the user's account can read in its service.
 * The user's own Claude Code settings, such as permissions, hooks and plugins, do not apply to these requests.
 * Each run of Claude Code waits up to 10 seconds for connected services to start, so a slow service can delay a request. Tree reads the list of connected tools once per application session, in a run before the first request, which can therefore wait up to 20 seconds. A service that starts later becomes usable from the next request, and until then its tools are denied.
-* Tree checks each MCP tool call when Claude makes it: a tool outside the request's list of reading tools is refused, even one from a service that started during the request or one that a Claude Code permission setting allows. Claude reads "Tree allows only read-only MCP tools." and the call counts as denied (§28.5).
+* Tree checks each MCP tool call when Claude makes it: a tool outside the fixed list is refused, even one from a service that started during the request or one that a Claude Code permission setting allows. Claude reads "Tree allows only the tools of its fixed list." and the call counts as denied (§28.5).
 
-**Tree > Claude Tool Access** shows a message that lists the tools Claude may use and the tools it may not use.
+**Tree > Claude Tool Access** shows a message with the tools Claude may use now, the tools of the fixed list that no connected service offers now, and one line that every other tool is denied. It lists no denied tool, so the message stays short enough to read without scrolling. When Tree cannot read the tools of the connected services, the message gives the reason instead of a list.
 
 ### 28.5 Status
 
 Each workspace tab (§27) shows only the requests sent from it and their notices, including notices that arrive while another tab is active.
 
-* While a request runs, the status bar shows `Claude · 0:42 · WebSearch: query · ⌥⌘P stops`: the time since the request was sent and what Claude reports doing, such as `starting`, `waiting for the model`, a web search with its query, an MCP tool, `reading tool results`, `thinking`, `writing the answer` or, after `Cmd+Option+P`, `canceling`. With several requests in the tab it shows the newest one, as `Claude (3) · …`.
+* While a request runs, the status bar shows `Claude · 0:42 · Atlassian: searchConfluence: query · ⌥⌘P stops`: the time since the request was sent and what Claude reports doing, such as `starting`, `waiting for the model`, an MCP tool with its search query, `reading tool results`, `thinking`, `writing the answer` or, after `Cmd+Option+P`, `canceling`. With several requests in the tab it shows the newest one, as `Claude (3) · …`.
 * The bullet of each question that waits for an answer shows as a ring, in every tab that shows the question.
-* After an answer, the status bar shows what it used for 10 seconds, such as `Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · session 29.2k tokens · 1 tool call denied`. The session total counts every answer of the conversation's session. A value Claude Code does not report is left out.
+* After an answer, the status bar shows what it used for 10 seconds, such as `Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied`. A value Claude Code does not report is left out.
 * A failure shows `Claude: ` and the reason for 10 seconds.

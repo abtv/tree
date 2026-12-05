@@ -3,10 +3,10 @@ import { execFile, spawn, type SpawnOptions } from 'node:child_process'
 import { accessSync, constants, mkdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  ALLOWED_MCP_TOOLS,
   agentActivity,
   agentUsage,
   createAgentRunner,
-  isReadOnlyMcpTool,
   mcpToolRules,
   refusedMcpToolMatcher,
 } from './agent-runner'
@@ -24,7 +24,13 @@ type Event = Record<string, unknown>
 const BINARY = '/example/bin/claude'
 const RUNNER_OPTIONS = { homeDirectory: '/home/example', workingDirectory: '/data/agent', binaryOverride: BINARY }
 const BASE_ARGS = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'haiku']
-const RUN_ARGS = ['--setting-sources', 'project,local', '--tools', 'WebSearch,ToolSearch']
+const RUN_ARGS = ['--setting-sources', 'project,local', '--tools', 'ToolSearch', '--no-session-persistence']
+const JIRA_ISSUE = 'mcp__claude_ai_Atlassian__getJiraIssue'
+const CONFLUENCE_SEARCH = 'mcp__claude_ai_Atlassian__searchConfluence'
+const GOOGLE_DOCUMENT = 'mcp__claude_ai_Google_Docs__read_doc'
+/** Tools that the connectors offer and the fixed list does not name. */
+const JIRA_CREATE = 'mcp__claude_ai_Atlassian__createJiraIssue'
+const GOOGLE_UPDATE = 'mcp__claude_ai_Google_Docs__update_doc'
 const DENIED_BUILT_IN_TOOLS = [
   'Bash',
   'BashOutput',
@@ -39,10 +45,17 @@ const DENIED_BUILT_IN_TOOLS = [
   'Glob',
   'Grep',
   'LS',
+  'WebSearch',
   'WebFetch',
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
 ]
+/** The hook of every request refuses each MCP tool outside the fixed list. */
+const REFUSED_MATCHER =
+  '^(?!(?:mcp__claude_ai_Atlassian__getAccessibleAtlassianResources|mcp__claude_ai_Atlassian__getJiraIssue|' +
+  'mcp__claude_ai_Atlassian__listJiraIssueComments|mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql|' +
+  'mcp__claude_ai_Atlassian__getConfluenceContent|mcp__claude_ai_Atlassian__searchConfluence|' +
+  'mcp__claude_ai_Google_Docs__read_doc)$)mcp__'
 const FIXED_ENVIRONMENT = {
   HOME: '/home/example',
   USER: expect.any(String),
@@ -60,6 +73,11 @@ const FIXED_ENVIRONMENT = {
     '/sbin',
   ].join(':'),
   CLAUDE_CODE_EFFORT_LEVEL: 'medium',
+  CLAUDE_CODE_DISABLE_ATTACHMENTS: '1',
+  CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1',
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+  CLAUDE_CODE_SKIP_PROMPT_HISTORY: '1',
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
 }
 /** Every `-p` run also waits for MCP servers to connect; `claude auth status` does not. */
 const RUN_ENVIRONMENT = { ...FIXED_ENVIRONMENT, MCP_CONNECTION_NONBLOCKING: '0', MCP_CONNECT_TIMEOUT_MS: '10000' }
@@ -154,80 +172,47 @@ function assistantBlocks(...content: unknown[]): StreamEvent {
   return { type: 'assistant', message: { content } }
 }
 
-describe('isReadOnlyMcpTool', () => {
+describe('ALLOWED_MCP_TOOLS', () => {
   // @requirement PRODUCT.md §28.4
-  it.each([
-    'mcp__claude_ai_Gmail__search_threads',
-    'mcp__docs__getPage',
-    'mcp__docs__GetPage',
-    'mcp__files__list-files',
-    'mcp__wiki__getConfluencePage',
-    'mcp__calendar__count_events',
-  ])('allows %s, whose name starts with a read verb', (tool) => {
-    expect(isReadOnlyMcpTool(tool)).toBe(true)
+  it('names exactly the seven tools that the owner approved', () => {
+    // A change to this list changes what Claude may read, so it must be deliberate.
+    expect(ALLOWED_MCP_TOOLS).toEqual([
+      'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
+      'mcp__claude_ai_Atlassian__getJiraIssue',
+      'mcp__claude_ai_Atlassian__listJiraIssueComments',
+      'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
+      'mcp__claude_ai_Atlassian__getConfluenceContent',
+      'mcp__claude_ai_Atlassian__searchConfluence',
+      'mcp__claude_ai_Google_Docs__read_doc',
+    ])
   })
-
-  // @requirement PRODUCT.md §28.4
-  it.each([
-    'mcp__mail__send_message',
-    'mcp__docs__createPage',
-    'mcp__files__delete-file',
-    'mcp__web__fetch',
-    'mcp__web__fetch_url',
-    'mcp__browser__open_page',
-    'mcp__browser__navigate',
-    'mcp__claude_ai_Gmail__get_or_create_label',
-    'mcp__mail__searchAndArchive',
-    'mcp__mail__list-and-send',
-    'mcp__docs__page_get',
-    'mcp__docs____',
-    // Opening a URL can carry data to any site, as WebFetch can; a query can run SQL that writes.
-    'mcp__reader__read_url',
-    'mcp__reader__getWebPage',
-    'mcp__reader__get_uri',
-    'mcp__reader__retrieve_https_resource',
-    'mcp__reader__browse',
-    'mcp__db__query_issues',
-    'mcp__db__get_sql',
-  ])('denies %s, whose name changes something or does not start with a read verb', (tool) => {
-    expect(isReadOnlyMcpTool(tool)).toBe(false)
-  })
-
-  // @requirement PRODUCT.md §28.4
-  it.each(['WebSearch', 'Read', 'search_messages', 'mcp__docs', 'mcp__docs__', 'mcp_docs__search'])(
-    'denies %s, which is not an MCP tool name',
-    (tool) => {
-      expect(isReadOnlyMcpTool(tool)).toBe(false)
-    },
-  )
 })
 
 describe('mcpToolRules', () => {
   // @requirement PRODUCT.md §28.4
-  it('splits MCP tools into exact-name rules and ignores built-in tools and other values', () => {
-    const tools = [
-      'mcp__docs__search_pages',
-      'mcp__docs__create_page',
-      'WebSearch',
-      'Read',
-      42,
-      null,
-      { name: 'mcp__docs__get_page' },
-      'mcp__mail__list_threads',
-    ]
+  it('allows the tools of the fixed list and ignores built-in tools and other values', () => {
+    const tools = [CONFLUENCE_SEARCH, JIRA_CREATE, 'WebSearch', 'Read', 42, null, { name: JIRA_ISSUE }, GOOGLE_DOCUMENT]
 
-    expect(mcpToolRules(tools)).toEqual({
-      allowed: ['mcp__docs__search_pages', 'mcp__mail__list_threads'],
-      denied: ['mcp__docs__create_page'],
-    })
+    expect(mcpToolRules(tools)).toEqual({ allowed: [CONFLUENCE_SEARCH, GOOGLE_DOCUMENT], denied: [JIRA_CREATE] })
   })
 
-  it.each([undefined, null, 'mcp__docs__search_pages', { tools: ['mcp__docs__search_pages'] }])(
-    'returns no rules for the tool list %j',
-    (tools) => {
-      expect(mcpToolRules(tools)).toEqual({ allowed: [], denied: [] })
-    },
-  )
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    ['a tool of a listed service whose name only reads', 'mcp__claude_ai_Atlassian__getConfluencePage'],
+    ['a tool of a listed service that runs other tools', 'mcp__claude_ai_Atlassian__executeRead'],
+    ['a tool of a listed service that changes a document', GOOGLE_UPDATE],
+    ['a reading tool of another service', 'mcp__claude_ai_Mail__search_threads'],
+    ['a listed tool name on another server', 'mcp__atlassian__getJiraIssue'],
+    ['a listed tool name in another case', 'mcp__claude_ai_atlassian__getjiraissue'],
+    ['a longer name that starts with a listed one', `${JIRA_ISSUE}Transitions`],
+    ['a name that ends with a listed one', `mcp__proxy__${JIRA_ISSUE}`],
+  ])('denies %s', (_name, tool) => {
+    expect(mcpToolRules([tool])).toEqual({ allowed: [], denied: [tool] })
+  })
+
+  it.each([undefined, null, JIRA_ISSUE, { tools: [JIRA_ISSUE] }])('returns no rules for the tool list %j', (tools) => {
+    expect(mcpToolRules(tools)).toEqual({ allowed: [], denied: [] })
+  })
 })
 
 describe('refusedMcpToolMatcher', () => {
@@ -255,15 +240,26 @@ describe('refusedMcpToolMatcher', () => {
     expect(refuses(refusedMcpToolMatcher(allowed), 'WebSearch')).toBe(false)
     expect(refuses(refusedMcpToolMatcher([]), 'ToolSearch')).toBe(false)
   })
+
+  // @requirement PRODUCT.md §28.4
+  it('lets exactly the fixed list through', () => {
+    const matcher = refusedMcpToolMatcher(ALLOWED_MCP_TOOLS)
+
+    expect(matcher).toBe(REFUSED_MATCHER)
+    expect(ALLOWED_MCP_TOOLS.filter((tool) => refuses(matcher, tool))).toEqual([])
+    expect(
+      [JIRA_CREATE, GOOGLE_UPDATE, 'mcp__claude_ai_Atlassian__executeRead'].map((tool) => refuses(matcher, tool)),
+    ).toEqual([true, true, true])
+  })
 })
 
 describe('agentActivity', () => {
   // @requirement PRODUCT.md §28.5
   it.each<[string, StreamEvent, string | undefined]>([
     [
-      'a web search with its query',
-      assistantBlocks({ type: 'tool_use', name: 'WebSearch', input: { query: 'example query' } }),
-      'WebSearch: example query',
+      'a search with its query',
+      assistantBlocks({ type: 'tool_use', name: CONFLUENCE_SEARCH, input: { query: 'example query' } }),
+      'Atlassian: searchConfluence: example query',
     ],
     [
       'a page by its host',
@@ -393,13 +389,14 @@ describe('agentUsage', () => {
 describe('createAgentRunner', () => {
   // @requirement PRODUCT.md §28.1
   // @requirement PRODUCT.md §28.4
-  it('runs the binary with the read-only tool policy, the prompt on stdin and only the fixed environment', async () => {
+  it('runs the binary with the fixed tool policy, the prompt on stdin and only the fixed environment', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'example-key')
     const runner = createRunner()
     const options = { cwd: '/data/agent', env: RUN_ENVIRONMENT, stdio: ['pipe', 'pipe', 'pipe'] }
 
     const pending = runner.ask('What is a tree?', 'parent-1')
-    await discover(['mcp__docs__search_pages', 'mcp__docs__create_page', 'WebSearch'])
+    // A tool of another service is denied even when its name only reads.
+    await discover([JIRA_ISSUE, JIRA_CREATE, 'mcp__docs__search_pages', 'WebSearch'])
     const request = await respond(1, result())
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
@@ -412,20 +409,20 @@ describe('createAgentRunner', () => {
       '--permission-mode',
       'default',
       '--allowedTools',
-      'WebSearch,ToolSearch,mcp__docs__search_pages',
+      `ToolSearch,${JIRA_ISSUE}`,
       '--disallowedTools',
-      [...DENIED_BUILT_IN_TOOLS, 'mcp__docs__create_page'].join(','),
+      [...DENIED_BUILT_IN_TOOLS, JIRA_CREATE, 'mcp__docs__search_pages'].join(','),
       '--settings',
       expect.any(String),
     ])
-    // Every MCP call outside the allow list is refused when Claude makes it, whatever rule allows it.
+    // Every MCP call outside the fixed list is refused when Claude makes it, whatever rule allows it.
     expect(JSON.parse(argument(request, '--settings')!)).toEqual({
       disableAllHooks: false,
       hooks: {
         PreToolUse: [
           {
-            matcher: '^(?!(?:mcp__docs__search_pages)$)mcp__',
-            hooks: [{ type: 'command', command: "echo 'Tree allows only read-only MCP tools.' >&2; exit 2" }],
+            matcher: REFUSED_MATCHER,
+            hooks: [{ type: 'command', command: "echo 'Tree allows only the tools of its fixed list.' >&2; exit 2" }],
           },
         ],
       },
@@ -553,7 +550,7 @@ describe('createAgentRunner', () => {
     const runner = createRunner()
 
     const first = runner.ask('First question', 'parent-1')
-    const discovery = await discover(['mcp__docs__search_pages', 'mcp__docs__create_page'])
+    const discovery = await discover([GOOGLE_DOCUMENT, GOOGLE_UPDATE])
     await respond(1, result())
     await first
     const second = runner.ask('Second question', 'parent-2')
@@ -565,7 +562,7 @@ describe('createAgentRunner', () => {
     // A built-in command that `-p` mode cannot run returns without a model turn.
     expect(discovery.stdin.end).toHaveBeenCalledExactlyOnceWith('/theme')
     expect(discovery.kill).toHaveBeenCalledWith('SIGTERM')
-    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__docs__search_pages')
+    expect(argument(children[1]!, '--allowedTools')).toBe(`ToolSearch,${GOOGLE_DOCUMENT}`)
     expect(children[2]!.args).toEqual(children[1]!.args)
   })
 
@@ -574,13 +571,13 @@ describe('createAgentRunner', () => {
     const runner = createRunner()
 
     const first = runner.ask('First question', 'parent-1')
-    await discover(['mcp__claude_ai_Docs__read'])
+    await discover([GOOGLE_DOCUMENT])
     // A server that connected after discovery appears in the request's own init event. Its tools have
-    // no allow rule in that run, and the hook refuses them if Claude calls them.
+    // no allow rule in that run, so nobody can approve them there.
     const firstRun = await respond(1, {
       type: 'system',
       subtype: 'init',
-      tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message'],
+      tools: [GOOGLE_DOCUMENT, CONFLUENCE_SEARCH, JIRA_CREATE],
     })
     // The run goes on after its init event.
     expect(firstRun.kill).not.toHaveBeenCalled()
@@ -597,18 +594,15 @@ describe('createAgentRunner', () => {
       FIXED_ENVIRONMENT,
       FIXED_ENVIRONMENT,
     ])
-    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__claude_ai_Docs__read')
-    expect(argument(children[2]!, '--allowedTools')).toBe(
-      'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
-    )
-    expect(argument(children[2]!, '--disallowedTools')).toBe(
-      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
-    )
-    expect(JSON.parse(argument(children[2]!, '--settings')!).hooks.PreToolUse[0].matcher).toBe(
-      refusedMcpToolMatcher(['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search']),
-    )
+    expect(argument(children[1]!, '--allowedTools')).toBe(`ToolSearch,${GOOGLE_DOCUMENT}`)
+    expect(argument(children[2]!, '--allowedTools')).toBe(`ToolSearch,${GOOGLE_DOCUMENT},${CONFLUENCE_SEARCH}`)
+    expect(argument(children[2]!, '--disallowedTools')).toBe([...DENIED_BUILT_IN_TOOLS, JIRA_CREATE].join(','))
+    // The hook does not depend on the connected servers: it names the fixed list in every request.
+    expect(
+      children.slice(1).map((running) => JSON.parse(argument(running, '--settings')!).hooks.PreToolUse[0].matcher),
+    ).toEqual([REFUSED_MATCHER, REFUSED_MATCHER])
     await expect(runner.toolPolicy()).resolves.toMatchObject({
-      allowed: ['WebSearch', 'ToolSearch', 'mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'],
+      allowed: ['ToolSearch', GOOGLE_DOCUMENT, CONFLUENCE_SEARCH],
     })
   })
 
@@ -635,13 +629,13 @@ describe('createAgentRunner', () => {
     await respond(1, result())
     await first
     const second = runner.ask('Second question', 'parent-2')
-    await respond(2, { type: 'system', subtype: 'init', tools: ['mcp__docs__search_pages', 'mcp__docs__create_page'] })
+    await respond(2, { type: 'system', subtype: 'init', tools: [JIRA_ISSUE, JIRA_CREATE] })
     await respond(3, result())
     await second
 
-    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch')
+    expect(argument(children[1]!, '--allowedTools')).toBe('ToolSearch')
     expect(argument(children[1]!, '--disallowedTools')).toBe(DENIED_BUILT_IN_TOOLS.join(','))
-    expect(argument(children[3]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__docs__search_pages')
+    expect(argument(children[3]!, '--allowedTools')).toBe(`ToolSearch,${JIRA_ISSUE}`)
   })
 
   // @requirement PRODUCT.md §28.5
@@ -652,7 +646,10 @@ describe('createAgentRunner', () => {
     await discover()
     await respond(
       1,
-      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'trees' } }] } },
+      {
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', name: CONFLUENCE_SEARCH, input: { query: 'trees' } }] },
+      },
       { type: 'user', message: { content: [{ type: 'tool_result', content: 'Found' }] } },
       { type: 'assistant', message: { content: [{ type: 'text', text: 'Answer' }] } },
       result(),
@@ -662,7 +659,7 @@ describe('createAgentRunner', () => {
     expect(progress.mock.calls).toEqual([
       ['starting'],
       ['waiting for the model'],
-      ['WebSearch: trees'],
+      ['Atlassian: searchConfluence: trees'],
       ['reading tool results'],
       ['writing the answer'],
     ])
@@ -694,7 +691,7 @@ describe('createAgentRunner', () => {
   })
 
   // @requirement PRODUCT.md §28.3
-  it('resumes the session of the same conversation but not of another one', async () => {
+  it('asks every question in a new session that Claude Code does not store', async () => {
     const runner = createRunner()
 
     const first = runner.ask('First question', 'parent-1')
@@ -702,40 +699,17 @@ describe('createAgentRunner', () => {
     await respond(1, result({ session_id: 'session-1' }))
     await first
     const followUp = runner.ask('Follow-up question', 'parent-1')
-    await respond(2, result({ session_id: 'session-1' }))
+    await respond(2, result({ session_id: 'session-2' }))
     await followUp
-    const other = runner.ask('Other question', 'parent-2')
-    await respond(3, result({ session_id: 'session-2' }))
-    await other
 
-    expect(children[1]!.args).not.toContain('--resume')
-    expect(argument(children[2]!, '--resume')).toBe('session-1')
-    expect(children[3]!.args).not.toContain('--resume')
-  })
-
-  // @requirement PRODUCT.md §28.5
-  it('adds every answer of a session to its token total and restarts the total for a new session', async () => {
-    const runner = createRunner()
-
-    const first = runner.ask('First question', 'parent-1')
-    await discover()
-    await respond(
-      1,
-      result({
-        usage: { input_tokens: 100, cache_read_input_tokens: 20, cache_creation_input_tokens: 30, output_tokens: 50 },
-      }),
-    )
-    const firstAnswer = await first
-    const second = runner.ask('Second question', 'parent-1')
-    await respond(2, result({ usage: { input_tokens: 10, output_tokens: 5 } }))
-    const secondAnswer = await second
-    const third = runner.ask('Third question', 'parent-1')
-    await respond(3, result({ session_id: 'session-2', usage: { input_tokens: 7, output_tokens: 3 } }))
-    const thirdAnswer = await third
-
-    expect([firstAnswer, secondAnswer, thirdAnswer].map((answer) => answer.usage?.sessionTokens)).toEqual([
-      200, 215, 10,
-    ])
+    // The discovery run, which reads no document, stores nothing either.
+    for (const running of children) {
+      expect(running.args).toContain('--no-session-persistence')
+      expect(running.args).not.toContain('--resume')
+      expect(running.args).not.toContain('--continue')
+      expect(running.options.env).toMatchObject({ CLAUDE_CODE_SKIP_PROMPT_HISTORY: '1' })
+    }
+    expect(children[2]!.args).toEqual(children[1]!.args)
   })
 
   // @requirement PRODUCT.md §28.5
@@ -761,7 +735,6 @@ describe('createAgentRunner', () => {
         outputTokens: 40,
         durationMs: 4100,
         deniedTools: 0,
-        sessionTokens: 3040,
         effort: 'medium',
         contextLeftPercent: 95,
       },
@@ -794,60 +767,36 @@ describe('createAgentRunner', () => {
     await expect(pending).rejects.toThrow(message)
   })
 
-  // @requirement PRODUCT.md §28.3
-  it.each([
-    [
-      'ends without a result',
-      (running: FakeChild) => {
-        running.stderr.emit('data', 'Loading\nThe session could not be resumed.\n')
-        running.emit('close', 1, null)
-      },
-      'The session could not be resumed.',
-    ],
-    [
-      'returns an error result without a session',
-      (running: FakeChild) =>
-        running.emitEvents(result({ is_error: true, result: 'Overloaded.', session_id: undefined })),
-      'Overloaded.',
-    ],
-  ])('starts a new session after a request that %s', async (_case, fail, message) => {
-    const runner = createRunner()
-    const first = runner.ask('First question', 'parent-1')
+  // @requirement PRODUCT.md §28.5
+  it('rejects with the last line that a process without a result wrote to its error output', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    const rejected = expect(pending).rejects.toThrow('The connection failed.')
     await discover()
-    await respond(1, result({ session_id: 'session-1' }))
-    await first
+    const running = await child(1)
 
-    const failed = runner.ask('Second question', 'parent-1')
-    const rejected = expect(failed).rejects.toThrow(message)
-    fail(await child(2))
+    running.stderr.emit('data', 'Loading\nThe connection failed.\n')
+    running.emit('close', 1, null)
+
     await rejected
-    const next = runner.ask('Third question', 'parent-1')
-    await respond(3, result({ session_id: 'session-2' }))
-    await next
-
-    expect(argument(children[2]!, '--resume')).toBe('session-1')
-    expect(children[3]!.args).not.toContain('--resume')
   })
 
   // @requirement PRODUCT.md §28.3
-  it('stops a canceled request and keeps its session', async () => {
+  it('stops a canceled request and answers the next question of its list', async () => {
     const runner = createRunner()
-    const first = runner.ask('First question', 'parent-1')
-    await discover()
-    await respond(1, result({ session_id: 'session-1' }))
-    await first
     const controller = new AbortController()
-    const canceled = runner.ask('Second question', 'parent-1', controller.signal)
-    const running = await child(2)
+    const canceled = runner.ask('First question', 'parent-1', controller.signal)
+    const rejected = expect(canceled).rejects.toThrow('The request was canceled.')
+    await discover()
+    const running = await child(1)
 
     controller.abort()
 
-    await expect(canceled).rejects.toThrow('The request was canceled.')
+    await rejected
     expect(running.kill).toHaveBeenCalledWith('SIGTERM')
-    const next = runner.ask('Third question', 'parent-1')
-    await respond(3, result({ session_id: 'session-1' }))
-    await next
-    expect(argument(children[3]!, '--resume')).toBe('session-1')
+    const next = runner.ask('Second question', 'parent-1')
+    const nextProcess = await respond(2, result())
+    await expect(next).resolves.toMatchObject({ text: 'Answer' })
+    expect(nextProcess.args).toEqual(running.args)
   })
 
   // @requirement PRODUCT.md §28.3
@@ -979,23 +928,41 @@ describe('createAgentRunner', () => {
   })
 
   // @requirement PRODUCT.md §28.4
-  it('lists the allowed tools and the denied tools for the tool access dialog', async () => {
+  it('lists the tools Claude may use now and the listed tools that no service offers', async () => {
     const runner = createRunner()
 
     const policy = runner.toolPolicy()
-    await discover([
-      'mcp__docs__search_pages',
-      'mcp__docs__create_page',
-      'mcp__mail__list_threads',
-      'WebSearch',
-      'Read',
-    ])
+    await discover([JIRA_ISSUE, JIRA_CREATE, GOOGLE_DOCUMENT, 'mcp__mail__list_threads', 'WebSearch', 'Read'])
 
+    // A listed tool that no service offers, such as a renamed one, is named so the owner can see it.
     await expect(policy).resolves.toEqual({
-      allowed: ['WebSearch', 'ToolSearch', 'mcp__docs__search_pages', 'mcp__mail__list_threads'],
-      denied: [...DENIED_BUILT_IN_TOOLS, 'mcp__docs__create_page'],
+      allowed: ['ToolSearch', JIRA_ISSUE, GOOGLE_DOCUMENT],
+      notOffered: [
+        'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
+        'mcp__claude_ai_Atlassian__listJiraIssueComments',
+        'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
+        'mcp__claude_ai_Atlassian__getConfluenceContent',
+        CONFLUENCE_SEARCH,
+      ],
     })
     expect(children).toHaveLength(1)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('reports why it could not read the connected tools, and reads them again on the next call', async () => {
+    const runner = createRunner()
+
+    const failed = runner.toolPolicy()
+    const failedDiscovery = await child(0)
+    failedDiscovery.emit('close', 1, null)
+
+    // A list that named every tool as not offered would say what Tree did not learn.
+    await expect(failed).rejects.toThrow('Claude stopped without an answer.')
+
+    const policy = runner.toolPolicy()
+    await respond(1, { type: 'system', subtype: 'init', tools: [JIRA_ISSUE] })
+
+    await expect(policy).resolves.toMatchObject({ allowed: ['ToolSearch', JIRA_ISSUE] })
   })
 
   it('kills every running process when the application quits', async () => {

@@ -9,7 +9,6 @@ export interface AgentUsageFacts {
   readonly outputTokens: number
   readonly durationMs?: number
   readonly deniedTools: number
-  readonly sessionTokens?: number
   readonly effort?: string
   readonly contextLeftPercent?: number
 }
@@ -38,7 +37,7 @@ function modelState(usage: AgentUsageFacts): string | undefined {
   return parts.length === 0 ? undefined : parts.join(' ')
 }
 
-/** For example `Haiku 5.5 · medium (98% ctx left) · 14.2k in / 380 out · 4.1 s · session 29.2k tokens`. */
+/** For example `Haiku 5.5 · medium (98% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied`. */
 export function agentUsageSummary(usage: AgentUsageFacts): string {
   const state = modelState(usage)
   return [
@@ -46,7 +45,6 @@ export function agentUsageSummary(usage: AgentUsageFacts): string {
     ...(state === undefined ? [] : [state]),
     `${tokenCount(usage.inputTokens)} in / ${tokenCount(usage.outputTokens)} out`,
     ...(usage.durationMs === undefined ? [] : [`${(usage.durationMs / 1000).toFixed(1)} s`]),
-    ...(usage.sessionTokens === undefined ? [] : [`session ${tokenCount(usage.sessionTokens)} tokens`]),
     ...(usage.deniedTools === 0
       ? []
       : [`${usage.deniedTools} tool ${usage.deniedTools === 1 ? 'call' : 'calls'} denied`]),
@@ -74,16 +72,35 @@ interface RichLine {
   links: LinkRange[]
 }
 
+/** The paths of a text document, a spreadsheet and a presentation on `docs.google.com`. */
+const GOOGLE_DOCUMENT_PATH = /^\/(?:document|spreadsheets|presentation)\//
+
 /**
- * Whether a link label already names the link's site as a whole word, as `example.com` or
- * `www.example.com` does; a longer name such as `google.com` hides `oogle.com`, so it does not count.
+ * The paths of a file and of a folder on `drive.google.com`. Another page of that host may load the
+ * address of another site, so no other path is allowed.
  */
-function namesSite(label: string, site: string): boolean {
-  return label
-    .toLowerCase()
-    .split(/[^a-z0-9.-]+/)
-    .map((word) => word.replace(/^www\./, '').replace(/\.+$/, ''))
-    .includes(site)
+const GOOGLE_DRIVE_PATH = /^\/(?:file|drive)\//
+
+/**
+ * Whether an answer may link to this address: an Atlassian cloud site, a Google document, or a
+ * Google Drive file or folder (`docs/PRODUCT.md` §28.2). An injected instruction can make Claude
+ * write a link whose address carries the text of a private document to another site, so every other
+ * address stays plain text.
+ *
+ * The address must name its host plainly, as `https://host/…`: with an account, a port or a character
+ * that another URL parser could read as a different host, it is not allowed.
+ */
+export function isAllowedAnswerLink(address: string): boolean {
+  if (!isHttpUrl(address)) return false
+  const url = new URL(address)
+  const origin = `https://${url.hostname}`
+  if (address.slice(0, origin.length).toLowerCase() !== origin) return false
+  const next = address[origin.length]
+  if (next !== undefined && next !== '/' && next !== '?' && next !== '#') return false
+
+  if (url.hostname.endsWith('.atlassian.net')) return url.hostname.length > '.atlassian.net'.length
+  if (url.hostname === 'drive.google.com') return GOOGLE_DRIVE_PATH.test(url.pathname)
+  return url.hostname === 'docs.google.com' && GOOGLE_DOCUMENT_PATH.test(url.pathname)
 }
 
 /** Removes bold markers. `__` inside a word, as in `snake__case__name`, is not one, as in CommonMark. */
@@ -106,8 +123,14 @@ function withoutBoldOutsideCode(text: string): string {
 type Token = { readonly code: string } | { readonly label?: string; readonly url: string }
 
 /**
- * Removes bold markers and turns Markdown links and bare URLs into Tree links. Links and text between
- * backticks are found first, so no marker is removed from a web address or from code.
+ * Removes bold markers and turns the addresses of allowed sites into Tree links; any other address
+ * stays plain text. Links and text between backticks are found first, so no marker is removed from a
+ * web address or from code.
+ *
+ * A Tree link's text is its address (`docs/PRODUCT.md` §12): a link with other text is dropped when
+ * its notes are loaded or its node is edited. So a Markdown link becomes its label and then its whole
+ * address in parentheses, and only the address is the link. The label can then not hide where the
+ * link goes.
  */
 function rich(raw: string): RichLine {
   const tokens: Token[] = []
@@ -129,15 +152,15 @@ function rich(raw: string): RichLine {
     if ('code' in token) text += token.code
     else {
       const label = token.label === undefined ? undefined : withoutBoldOutsideCode(token.label)
+      // A label that is the address itself is not repeated.
+      const labeled = label !== undefined && label !== token.url
+      if (labeled) text += `${label} (`
+
       const start = text.length
-      text += label ?? token.url
-      if (isHttpUrl(token.url)) {
-        links.push({ start, end: text.length, url: token.url })
-        // A label can hide where a link goes, and an injected link can carry data in its URL, so a
-        // labeled link shows its site after the label.
-        const site = new URL(token.url).hostname.replace(/^www\./, '')
-        if (label !== undefined && !namesSite(label, site)) text += ` (${site})`
-      }
+      text += token.url
+      if (isAllowedAnswerLink(token.url)) links.push({ start, end: text.length, url: token.url })
+
+      if (labeled) text += ')'
     }
     text += parts[index + 1]!
   }

@@ -31,7 +31,7 @@ interface FakeClaude {
   requests(): Call[]
   /** Makes `claude auth status` report another login, or the subscription again with `undefined`. */
   setAuthMethod(method: string | undefined): void
-  /** Keeps requests at their web search, or lets them finish again with `false`. */
+  /** Keeps requests at their tool call, or lets them finish again with `false`. */
   hold(held: boolean): void
 }
 
@@ -121,15 +121,31 @@ function argument(call: Call, flag: string): string | undefined {
   return index < 0 ? undefined : call.args[index + 1]
 }
 
-function answerTexts(prompt: string, resumed: string): string[] {
+const JIRA_ISSUE = 'mcp__claude_ai_Atlassian__getJiraIssue'
+const CONFLUENCE_SEARCH = 'mcp__claude_ai_Atlassian__searchConfluence'
+const GOOGLE_DOCUMENT = 'mcp__claude_ai_Google_Docs__read_doc'
+/** Tree's fixed list of MCP tools (`docs/PRODUCT.md` §28.4), in its order. */
+const FIXED_LIST = [
+  'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
+  JIRA_ISSUE,
+  'mcp__claude_ai_Atlassian__listJiraIssueComments',
+  'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
+  'mcp__claude_ai_Atlassian__getConfluenceContent',
+  CONFLUENCE_SEARCH,
+  GOOGLE_DOCUMENT,
+]
+/** The tools of the fixed list that the fake command offers. */
+const OFFERED = [JIRA_ISSUE, CONFLUENCE_SEARCH, GOOGLE_DOCUMENT]
+
+function answerTexts(prompt: string): string[] {
   return [
     `Answer to: ${prompt}`,
-    `Resumed: ${resumed}`,
     'Options are bold:',
     'first',
     'nested',
     'second',
-    'See (One (example.com), Two (example.org)) and https://example.net/news/.',
+    'See (One (https://example.atlassian.net/browse/EX-1), Two (https://example.org/wiki/Item_a.b.)) and https://docs.google.com/document/d/example/edit.',
+    'Not https://example.net/news/.',
     'code line',
   ]
 }
@@ -139,7 +155,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §28.2
   // @requirement PRODUCT.md §28.4
   // @requirement PRODUCT.md §28.5
-  test('answers a node through the Claude Code process and continues the conversation', async ({
+  test('answers a node through the Claude Code process and asks the next question in a new session', async ({
     userDataDir,
     claude,
   }) => {
@@ -154,7 +170,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     await window.keyboard.press('Meta+p')
 
     const status = window.locator('.agent-pending')
-    await expect(status).toHaveText(/^Claude · 0:0\d · WebSearch: example search terms · ⌥⌘P stops$/)
+    await expect(status).toHaveText(/^Claude · 0:0\d · Atlassian: searchConfluence: example search terms · ⌥⌘P stops$/)
     expect(await bulletShadow(window, 1)).toContain('inset')
     // The question stays the current row, so its focus dot shows the ring too.
     const focusMarker = window.locator('.node-row', { has: node(window, 1) }).locator('.node-focus-marker')
@@ -165,32 +181,27 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     await expect(status).toHaveCount(0)
     await expect(focusMarker).toHaveCSS('box-shadow', 'none')
     expect(await bulletShadow(window, 1)).toBe('none')
-    expect(await nodeTexts(window)).toEqual(['Hello world', ...answerTexts('Hello world', 'no'), 'Next'])
+    expect(await nodeTexts(window)).toEqual(['Hello world', ...answerTexts('Hello world'), 'Next'])
     await expect(node(window, 1)).toBeFocused()
     await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
     await expect(window.locator('.agent-notice')).toHaveText(
-      'Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · session 14.6k tokens · 1 tool call denied',
+      'Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied',
     )
-    await expect(window.getByRole('link', { name: 'One', exact: true })).toHaveAttribute(
+    // Only the addresses of allowed sites are links, each with its address as its text; a label and
+    // the other two sites stay plain text.
+    await expect(
+      window.getByRole('link', { name: 'https://example.atlassian.net/browse/EX-1', exact: true }),
+    ).toHaveAttribute('href', 'https://example.atlassian.net/browse/EX-1')
+    await expect(window.getByRole('link', { name: 'https://docs.google.com/document/d/example/edit' })).toHaveAttribute(
       'href',
-      'https://example.com/a/',
+      'https://docs.google.com/document/d/example/edit',
     )
-    await expect(window.getByRole('link', { name: 'Two', exact: true })).toHaveAttribute(
-      'href',
-      'https://example.org/wiki/Item_a.b.',
-    )
-    await expect(window.getByRole('link', { name: 'https://example.net/news/' })).toHaveAttribute(
-      'href',
-      'https://example.net/news/',
-    )
+    await expect(window.getByRole('link')).toHaveCount(2)
 
     const discovery = claude.calls().find((call) => !call.args.includes('--allowedTools'))!
     const first = claude.requests()[0]!
     expect(first.prompt).toBe('Hello world')
-    expect(first.args).not.toContain('--resume')
-    expect(argument(first, '--allowedTools')).toBe(
-      'WebSearch,ToolSearch,mcp__claude_ai_Mail__search,mcp__claude_ai_Mail__read_message,mcp__tracker__listIssues',
-    )
+    expect(argument(first, '--allowedTools')).toBe(['ToolSearch', ...OFFERED].join(','))
     expect(argument(first, '--disallowedTools')?.split(',')).toEqual([
       'Bash',
       'BashOutput',
@@ -205,35 +216,37 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       'Glob',
       'Grep',
       'LS',
+      'WebSearch',
       'WebFetch',
       'ListMcpResourcesTool',
       'ReadMcpResourceTool',
-      'mcp__claude_ai_Mail__send_message',
-      'mcp__tracker__create_issue',
-      'mcp__tracker__get_or_create_label',
+      'mcp__claude_ai_Atlassian__createJiraIssue',
+      'mcp__claude_ai_Google_Docs__update_doc',
+      // Tools of services outside the fixed list are denied, also those whose names only read.
+      'mcp__claude_ai_Mail__search',
+      'mcp__tracker__listIssues',
       'mcp__fetch__fetch',
-      'mcp__browser__navigate',
     ])
     // Discovery needs its built-in command; a question never runs one.
     expect(discovery.prompt).toBe('/theme')
     expect(discovery.args).not.toContain('--disable-slash-commands')
     expect(first.args).toContain('--disable-slash-commands')
-    // A hook refuses each call of an MCP tool outside the allow list when Claude makes it.
+    // A hook refuses each call of an MCP tool outside the fixed list when Claude makes it.
     expect(discovery.args).not.toContain('--settings')
     expect(JSON.parse(argument(first, '--settings')!)).toMatchObject({
       disableAllHooks: false,
       hooks: {
         PreToolUse: [
-          {
-            matcher:
-              '^(?!(?:mcp__claude_ai_Mail__search|mcp__claude_ai_Mail__read_message|mcp__tracker__listIssues)$)mcp__',
-          },
+          // The whole fixed list, also the tools that no service offers in this run.
+          { matcher: `^(?!(?:${FIXED_LIST.join('|')})$)mcp__` },
         ],
       },
     })
     for (const call of [discovery, first]) {
       expect(argument(call, '--setting-sources')).toBe('project,local')
-      expect(argument(call, '--tools')).toBe('WebSearch,ToolSearch')
+      expect(argument(call, '--tools')).toBe('ToolSearch')
+      // Claude Code stores no transcript of a run.
+      expect(call.args).toContain('--no-session-persistence')
       expect(argument(call, '--model')).toBe('haiku')
       // macOS adds `__CF_USER_TEXT_ENCODING` to every process it starts.
       expect(
@@ -241,7 +254,12 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
           .filter((name) => name !== '__CF_USER_TEXT_ENCODING')
           .sort(),
       ).toEqual([
+        'CLAUDE_CODE_DISABLE_ATTACHMENTS',
+        'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
+        'CLAUDE_CODE_DISABLE_CLAUDE_MDS',
+        'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
         'CLAUDE_CODE_EFFORT_LEVEL',
+        'CLAUDE_CODE_SKIP_PROMPT_HISTORY',
         'HOME',
         'LANG',
         'LOGNAME',
@@ -264,8 +282,11 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     await window.keyboard.press('Meta+p')
 
     await expect.poll(() => nodeTexts(window)).toContain('Answer to: Next question')
-    expect(argument(claude.requests()[1]!, '--resume')).toMatch(/^session-\d+$/)
-    await expect(window.locator('.agent-notice')).toContainText('session 29.2k tokens')
+    // The next question of the list runs like the first one: it continues no earlier session.
+    const second = claude.requests()[1]!
+    expect(second.prompt).toBe('Next question')
+    expect(second.args).toEqual(first.args)
+    expect(second.args).not.toContain('--resume')
     expect(claude.calls().filter((call) => !call.args.includes('--allowedTools'))).toHaveLength(1)
   })
 
@@ -315,11 +336,13 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       return shown
     })
 
-    const [allowed = '', denied = ''] = detail.split('Claude may not use:')
-    expect(allowed).toContain('• WebSearch\n• ToolSearch\n• mcp__claude_ai_Mail__search')
-    expect(allowed).not.toContain('send_message')
-    expect(denied).toContain('• WebFetch')
-    expect(denied).toContain('• mcp__claude_ai_Mail__send_message')
+    // The message names the fixed list only, so it stays short: a native message cannot scroll.
+    const listed = (tools: string[]) => tools.map((tool) => `• ${tool}`).join('\n')
+    expect(detail).toBe(
+      `Claude may use:\n${listed(['ToolSearch', ...OFFERED])}\n\n` +
+        `Not offered by a connected service now:\n${listed(FIXED_LIST.filter((tool) => !OFFERED.includes(tool)))}\n\n` +
+        'Every other tool is denied, including web search, commands and local files.',
+    )
   })
 
   // @requirement PRODUCT.md §28.1
@@ -428,7 +451,7 @@ test.describe('Claude answer keys', { tag: '@input' }, () => {
     const status = window.locator('.agent-pending')
     const notice = window.locator('.agent-notice')
     await expect(notice).toHaveText('Claude is still answering in this list.')
-    await expect(status).toContainText('WebSearch: example search terms')
+    await expect(status).toContainText('Atlassian: searchConfluence: example search terms')
     expect(claude.requests()).toHaveLength(1)
 
     await node(window, 2).click()
