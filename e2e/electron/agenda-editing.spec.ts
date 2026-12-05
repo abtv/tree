@@ -1,5 +1,5 @@
 // @editing-modes: independent
-import type { ElectronApplication, Locator } from '@playwright/test'
+import type { ElectronApplication, Locator, Page } from '@playwright/test'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
@@ -13,6 +13,7 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
+  startRowDrag,
   test,
   unlockSystemClipboard,
   writeClipboardImageSized,
@@ -214,5 +215,88 @@ test.describe('Agenda composition in Vim Insert', { tag: '@input' }, () => {
 
     await expect.poll(() => editorText(input)).toBe(`${date} 日本aaaPrepare 2026-10-11`)
     await session.detach()
+  })
+})
+
+/**
+ * Holds a note until its drag starts, then moves the pointer to `y` in the press column, which keeps the
+ * note's level.
+ */
+async function holdNoteAt(window: Page, nodeId: string, y: number): Promise<void> {
+  const source = window.locator(`.node-row[data-node-id="${nodeId}"] .node-input`)
+  const box = await source.boundingBox()
+  if (box === null) throw new Error(`Note ${nodeId} was not rendered.`)
+  await startRowDrag(window, source)
+  await window.mouse.move(box.x + 8, y, { steps: 5 })
+}
+
+test.describe('Agenda note dragging', { tag: '@input' }, () => {
+  test.use({ editingMode: 'standard' })
+
+  // Each day's list captures the pointer for its own drag, also while the pointer crosses another day.
+  // `drop-targets.test.ts` and `editor-store-agenda-notebook.test.ts` own the target and day rules.
+  // @requirement PRODUCT.md §11
+  // @requirement PRODUCT.md §23.12
+  test('reorders notes within a day and keeps a note in its day when released over another date', async ({
+    userDataDir,
+  }) => {
+    const thursdayId = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
+    seedDocument(userDataDir, {
+      version: 8,
+      view: { expandedIds: [] },
+      document: {
+        roots,
+        agendaDays: [
+          {
+            id: thursdayId,
+            text: '2026-10-08',
+            children: [
+              { id: 'first', text: 'First note', children: [] },
+              { id: 'second', text: 'Second note', children: [] },
+            ],
+          },
+          { id: dayId, text: date, children: [{ id: 'note', text, children: [] }] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'origin' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await setAgendaToday(window)
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    const row = (nodeId: string): Locator => window.locator(`.node-row[data-node-id="${nodeId}"]`)
+    const order = (): Promise<(string | undefined)[]> =>
+      window.locator('.node-row').evaluateAll((rows) => rows.map((element) => (element as HTMLElement).dataset.nodeId))
+    const second = row('second').locator('.node-input')
+    await second.click()
+    await expect(second).toBeFocused()
+    const firstBox = (await row('first').boundingBox())!
+
+    await holdNoteAt(window, 'second', firstBox.y + 2)
+    await window.mouse.up()
+
+    await expect.poll(order).toEqual(['second', 'first', 'note'])
+    await expect(second).toBeFocused()
+
+    const otherDayBox = (await row('note').boundingBox())!
+    await holdNoteAt(window, 'first', otherDayBox.y + otherDayBox.height / 2)
+    await expect(window.locator('body')).toHaveClass(/node-drag-active/)
+
+    await window.mouse.up()
+    await fireIdleSave(window)
+    await window.evaluate(() =>
+      (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
+    )
+
+    expect(await order()).toEqual(['second', 'first', 'note'])
+    expect(readPersisted(userDataDir).document.agendaDays).toMatchObject([
+      {
+        id: thursdayId,
+        children: [
+          { id: 'second', children: [] },
+          { id: 'first', children: [] },
+        ],
+      },
+      { id: dayId, children: [{ id: 'note', text, children: [] }] },
+    ])
   })
 })
