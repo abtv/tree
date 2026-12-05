@@ -42,8 +42,30 @@ async function notesWrite(write: () => Promise<void>): Promise<void> {
 }
 
 export function createElectronEditorServices(): EditorServices {
+  // The experimental Claude answers setting, kept current from the main process. It reads as off
+  // until the main process replies, so an early Cmd+P does nothing rather than asking.
+  let agentEnabled = false
+  void window.treeApi.getAgentEnabled?.().then(
+    (enabled) => (agentEnabled = enabled),
+    () => undefined,
+  )
+  window.treeApi.onAgentEnabledChanged?.((enabled) => (agentEnabled = enabled))
   return {
     ...(window.treeApi.imageToText === undefined ? {} : { imageToText: window.treeApi.imageToText }),
+    ...(window.treeApi.askAgent === undefined
+      ? {}
+      : {
+          askAgent: (prompt: string, conversation: string) =>
+            window.treeApi.askAgent!(prompt, conversation).catch((error: unknown) => {
+              // Electron wraps main-process errors in its own IPC prefix; show only the reason.
+              const message = error instanceof Error ? error.message : String(error)
+              throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''))
+            }),
+        }),
+    isAgentEnabled: () => agentEnabled,
+    now: () => Date.now(),
+    ...(window.treeApi.cancelAgent === undefined ? {} : { cancelAgent: window.treeApi.cancelAgent }),
+    ...(window.treeApi.onAgentProgress === undefined ? {} : { onAgentProgress: window.treeApi.onAgentProgress }),
     today: () => {
       const date = new Date()
       return dayNumberOf({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() })

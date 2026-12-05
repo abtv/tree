@@ -1,0 +1,337 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EditorStore, type EditorServices } from './editor-store'
+import { isNodeExpanded } from './expansion-state'
+import type { AgentAnswer } from '../shared/ipc'
+import type { Location } from '../domain/document'
+import { dayNumberOf, formatCanonicalDate } from '../domain/calendar-date'
+import { agendaDayId } from '../domain/document-agenda'
+
+afterEach(() => vi.useRealTimers())
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve(value: T): void
+  reject(error: unknown): void
+}
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done
+    reject = fail
+  })
+  return { promise, resolve, reject }
+}
+
+/** Five lists: the top level and one child list under each of four roots. */
+const roots = [
+  { id: 'alpha', text: '  Alpha question  ', children: [{ id: 'alpha-child', text: 'Alpha child', children: [] }] },
+  { id: 'beta', text: 'Beta', children: [{ id: 'beta-child', text: 'Beta child', children: [] }] },
+  { id: 'gamma', text: 'Gamma', children: [{ id: 'gamma-child', text: 'Gamma child', children: [] }] },
+  { id: 'delta', text: 'Delta', children: [{ id: 'delta-child', text: 'Delta child', children: [] }] },
+  { id: 'blank', text: '   ', children: [] },
+]
+const DAY = { year: 2026, month: 10, day: 8 }
+const DAY_ID = agendaDayId(dayNumberOf(DAY))
+const agendaDays = [
+  { id: DAY_ID, text: formatCanonicalDate(DAY), children: [{ id: 'day-note', text: 'Day note', children: [] }] },
+]
+
+async function setup({
+  enabled = true,
+  withAgent = true,
+  location = { currentParentId: null, selectedNodeId: 'alpha' },
+}: { enabled?: boolean; withAgent?: boolean; location?: Location } = {}) {
+  vi.useFakeTimers()
+  let id = 0
+  let progress: ((conversation: string, activity: string) => void) | undefined
+  const pending = new Map<string, Deferred<AgentAnswer>>()
+  const askAgent = vi.fn((_prompt: string, conversation: string) => {
+    const answer = deferred<AgentAnswer>()
+    pending.set(conversation, answer)
+    return answer.promise
+  })
+  const cancelAgent = vi.fn(async (conversation: string) => {
+    pending.get(conversation)?.reject(new Error('The request was canceled.'))
+  })
+  const agent: Partial<EditorServices> = withAgent
+    ? {
+        askAgent,
+        cancelAgent,
+        isAgentEnabled: () => enabled,
+        now: () => 5000,
+        onAgentProgress: (listener) => {
+          progress = listener
+          return () => (progress = undefined)
+        },
+      }
+    : {}
+  const store = new EditorStore(
+    {
+      ...agent,
+      load: async () => ({
+        version: 8,
+        view: { expandedIds: [] },
+        document: { roots, agendaDays, keywords: ['Gamma'] },
+        location,
+      }),
+      save: async () => undefined,
+      readClipboard: async () => ({ kind: 'text', text: '' }),
+      writeAttachment: async () => undefined,
+      cleanupAttachments: async () => undefined,
+    },
+    () => `new-${id++}`,
+  )
+  await store.initialize()
+  const answer = (conversation: string) => pending.get(conversation)!
+  const report = (conversation: string, activity: string) => progress?.(conversation, activity)
+  return { store, askAgent, cancelAgent, answer, report }
+}
+
+function ready(store: EditorStore) {
+  const state = store.getSnapshot()
+  if (state.status !== 'ready') throw new Error('Expected ready')
+  return state
+}
+
+function tabId(store: EditorStore, index = 0): number {
+  return store.getWorkspaceTabs().tabs[index]!.id
+}
+
+function rootTexts(store: EditorStore): string[] {
+  return ready(store).document.roots.map((node) => node.text)
+}
+
+describe('Claude answers in the editor store', () => {
+  // @requirement PRODUCT.md §28.2
+  it('inserts the answer after the question as one undo step and keeps the selection', async () => {
+    const f = await setup()
+    const before = ready(f.store)
+
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.answer('top-level').resolve({ text: 'Summary\n- Point\n  - Detail\nClosing' })
+    await asking
+
+    const state = ready(f.store)
+    expect(f.askAgent).toHaveBeenCalledWith('Alpha question', 'top-level')
+    expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Summary', 'Closing', 'Beta', 'Gamma', 'Delta', '   '])
+    const summary = state.document.roots[1]!
+    expect(summary.children.map((node) => node.text)).toEqual(['Point'])
+    expect(summary.children[0]!.children.map((node) => node.text)).toEqual(['Detail'])
+    expect(isNodeExpanded(state.expansion, summary.id)).toBe(true)
+    expect(isNodeExpanded(state.expansion, summary.children[0]!.id)).toBe(true)
+    expect(state.location).toEqual(before.location)
+    expect({ nodeId: state.focus.nodeId, cursor: state.focus.cursor }).toEqual({
+      nodeId: before.focus.nodeId,
+      cursor: before.focus.cursor,
+    })
+    expect(state.agentRequests).toBeUndefined()
+
+    f.store.undo()
+
+    expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('keeps an answer that arrives while a keyword view is open out of that view', async () => {
+    const f = await setup()
+    const asking = f.store.evaluateWithAgent('alpha')
+    expect(f.store.openKeyword('gamma')).toBe(true)
+    const members = [...ready(f.store).keywordView!.members]
+
+    f.answer('top-level').resolve({ text: 'Answer' })
+    await asking
+
+    expect(rootTexts(f.store)).toContain('Answer')
+    expect([...ready(f.store).keywordView!.members].sort()).toEqual(members.sort())
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('records the pending request with its tab and start time and follows the reported activity', async () => {
+    const f = await setup()
+
+    void f.store.evaluateWithAgent('alpha-child')
+    f.report('alpha', 'WebSearch: weather')
+    f.report('other-list', 'thinking')
+
+    expect(ready(f.store).agentRequests).toEqual([
+      {
+        conversation: 'alpha',
+        nodeId: 'alpha-child',
+        tabId: tabId(f.store),
+        startedAt: 5000,
+        activity: 'WebSearch: weather',
+      },
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('shows the usage of an answer for ten seconds', async () => {
+    const f = await setup()
+
+    const asking = f.store.evaluateWithAgent('beta-child')
+    f.answer('beta').resolve({ text: 'Done', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } })
+    await asking
+
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
+
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28
+  it.each([
+    ['the setting is off', { enabled: false }, 'alpha'],
+    ['the platform has no agent', { withAgent: false }, 'alpha'],
+    ['the node has only whitespace', {}, 'blank'],
+  ])('sends nothing when %s', async (_name, options, nodeId) => {
+    const f = await setup(options)
+    const before = ready(f.store)
+
+    await f.store.evaluateWithAgent(nodeId)
+
+    expect(f.askAgent).not.toHaveBeenCalled()
+    expect(f.store.canAskAgent()).toBe(nodeId === 'blank')
+    expect(ready(f.store).document).toBe(before.document)
+    expect(ready(f.store).agentRequests).toBeUndefined()
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it.each([
+    ['the current-parent heading', { currentParentId: 'alpha', selectedNodeId: 'alpha-child' }, 'alpha'],
+    ['an Agenda day heading', { currentParentId: null, selectedNodeId: 'alpha' }, DAY_ID],
+  ] as const)('sends nothing from %s, whose own list is not displayed', async (_name, location, nodeId) => {
+    const f = await setup({ location })
+    const before = ready(f.store)
+
+    await f.store.evaluateWithAgent(nodeId)
+
+    expect(f.askAgent).not.toHaveBeenCalled()
+    expect(ready(f.store).document).toBe(before.document)
+    expect(ready(f.store).agentRequests).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('inserts the answer to an Agenda note after it in its day', async () => {
+    const f = await setup()
+
+    const asking = f.store.evaluateWithAgent('day-note')
+    f.answer(DAY_ID).resolve({ text: 'Day answer' })
+    await asking
+
+    expect(ready(f.store).document.agendaDays![0]!.children.map((node) => node.text)).toEqual([
+      'Day note',
+      'Day answer',
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('answers one question at a time in a list and says so for five seconds', async () => {
+    const f = await setup()
+    void f.store.evaluateWithAgent('alpha')
+
+    await f.store.evaluateWithAgent('beta')
+
+    expect(f.askAgent).toHaveBeenCalledOnce()
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('runs at most four requests in the application', async () => {
+    const f = await setup()
+    for (const nodeId of ['alpha', 'alpha-child', 'beta-child', 'gamma-child']) void f.store.evaluateWithAgent(nodeId)
+
+    await f.store.evaluateWithAgent('delta-child')
+
+    expect(f.askAgent).toHaveBeenCalledTimes(4)
+    expect(ready(f.store).agentRequests).toHaveLength(4)
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'At most 4 agent requests can run at once.' })
+
+    const finishing = f.store.evaluateWithAgent('alpha')
+    f.answer('top-level').resolve({ text: 'Answer' })
+    await vi.advanceTimersByTimeAsync(0)
+    await finishing
+    void f.store.evaluateWithAgent('delta-child')
+
+    expect(f.askAgent).toHaveBeenCalledTimes(5)
+    expect(f.askAgent).toHaveBeenLastCalledWith('Delta child', 'delta')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('stops a list request from any node of that list without inserting an answer', async () => {
+    const f = await setup()
+    const asking = f.store.evaluateWithAgent('alpha')
+
+    f.store.cancelAgentRequest('beta')
+
+    expect(f.cancelAgent).toHaveBeenCalledWith('top-level')
+    expect(ready(f.store).agentRequests?.[0]?.activity).toBe('canceling')
+
+    await asking
+
+    expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
+    expect(ready(f.store).agentRequests).toBeUndefined()
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('stops the request of a waiting question that moved to another list from the question itself', async () => {
+    const f = await setup()
+    const asking = f.store.evaluateWithAgent('beta')
+    f.store.shiftNodeVisual('in', 'beta', 'beta')
+
+    f.store.cancelAgentRequest('beta')
+
+    expect(f.cancelAgent).toHaveBeenCalledExactlyOnceWith('top-level')
+    await asking
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+  })
+
+  it('does nothing when the list has no pending request', async () => {
+    const f = await setup()
+    void f.store.evaluateWithAgent('alpha-child')
+
+    f.store.cancelAgentRequest('beta')
+
+    expect(f.cancelAgent).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('shows a failure in the tab that asked, not in the active tab', async () => {
+    const f = await setup()
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.store.openWorkspaceTab(0)
+
+    f.answer('top-level').reject(new Error('Claude Code was not found.'))
+    await asking
+
+    expect(f.store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 0)]: 'Claude: Claude Code was not found.' })
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('inserts nothing when the question was deleted before the answer arrived', async () => {
+    const f = await setup()
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.store.deleteSelected()
+    const afterDelete = rootTexts(f.store)
+
+    f.answer('top-level').resolve({ text: 'Late answer' })
+    await asking
+
+    expect(afterDelete).not.toContain('  Alpha question  ')
+    expect(rootTexts(f.store)).toEqual(afterDelete)
+    expect(ready(f.store).agentRequests).toBeUndefined()
+  })
+})

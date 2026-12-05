@@ -41,7 +41,7 @@ Global Search (§20.14) lists keywords after starred nodes and before ordinary n
 
 #### 20.16.4 Keyword View
 
-Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as `Cmd+P` does (§23.1).
+Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as View > Tree does (§23.1).
 
 * The location bar reads `Keyword › <keyword>`, without the root glyph. Neither part is a control: neither shows a pointer or a hover color, and a click on either does nothing.
 * The heading is the keyword in its stored spelling, bold and read-only, in the current-parent heading position (§6.1). The first row is selected; with no rows, the heading is.

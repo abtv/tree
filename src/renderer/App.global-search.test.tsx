@@ -141,7 +141,7 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
     location: { currentParentId: 'a', selectedNodeId: 'child' },
   })
   await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
-  await f.press(document.activeElement as HTMLElement, 'p', { metaKey: true })
+  await f.toggleAgenda()
 
   const week = ready(f).agendaNotebook
   expect(week).toBeDefined()

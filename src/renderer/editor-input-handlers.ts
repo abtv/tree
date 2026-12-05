@@ -344,10 +344,19 @@ export function createEditorKeyDownHandler({
         prepareVimCommand(vim, 'text-edit', event.currentTarget)
         void store.cut(node.id, selection.start, selection.end).catch((error: unknown) => store.reportError(error))
       }
-    } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+    } else if (primary && !event.shiftKey && event.altKey && event.code === 'KeyP') {
+      // Stops the pending Claude request in this node's list (`docs/PRODUCT.md` §28.3). Option changes `key`
+      // (Option+P types π), so the physical key decides.
       event.preventDefault()
-      prepareVimCommand(vim, 'navigation', event.currentTarget)
-      store.openAgenda(getCaret(event.currentTarget))
+      store.cancelAgentRequest(node.id)
+    } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+      // Asks Claude about this node (`docs/PRODUCT.md` §28.1); pending text edits commit first and the
+      // editing mode stays. A held shortcut sends one request, not one per key repeat.
+      // While the setting is off, nothing changes, including the editing session and a pending command.
+      event.preventDefault()
+      if (event.repeat || !store.canAskAgent()) return
+      prepareVimCommand(vim, 'text-read', event.currentTarget)
+      void store.evaluateWithAgent(node.id)
     } else if (primary && event.key === '.') {
       event.preventDefault()
       prepareVimCommand(vim, 'navigation', event.currentTarget)

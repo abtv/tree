@@ -374,7 +374,6 @@ function ReadyVimHelpView({
                   {search.draft !== undefined ? (
                     <SearchPrompt
                       vim
-                      allowAgenda={false}
                       store={store}
                       snapshot={search}
                       shortcuts={shortcuts}

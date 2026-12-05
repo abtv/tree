@@ -1,5 +1,14 @@
 // @editing-modes: vim
-import { agendaDay, test, expect, launchTree, seedDocument, setAgendaToday, setMainWindowBounds } from './fixtures'
+import {
+  agendaDay,
+  test,
+  expect,
+  launchTree,
+  seedDocument,
+  setAgendaToday,
+  setMainWindowBounds,
+  clickApplicationMenuItem,
+} from './fixtures'
 
 // The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
 test.describe('Star presentation', { tag: '@render' }, () => {
@@ -80,7 +89,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       const agendaNode = window.locator('.node-row[data-node-id="calendar"]')
       await agendaNode.locator('.node-input').click()
       await expect(agendaNode.locator('.node-input')).toBeFocused()

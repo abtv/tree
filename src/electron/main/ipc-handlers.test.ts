@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ipcChannels } from '../../shared/ipc'
+import { ipcChannels, ipcEvents, type AgentAnswer } from '../../shared/ipc'
 import type { FileServices } from '../../infrastructure/main/file-services'
 import type { NativeClipboard } from '../../infrastructure/main/clipboard'
 import { registerIpcHandlers, type IpcHandlerDependencies, type IpcInvokeEvent } from './ipc-handlers'
@@ -1202,4 +1202,197 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
     'Untrusted renderer IPC call.',
   )
   expect(setTabMenuState).toHaveBeenCalledTimes(3)
+})
+
+describe('Claude answer handlers', () => {
+  const trusted = { senderFrame: { url: rendererUrl } }
+
+  /** `null` leaves the setting dependency out. */
+  function agentHarness(enabled: boolean | null = true) {
+    const askAgent = vi.fn<NonNullable<IpcHandlerDependencies['askAgent']>>(async () => ({ text: 'Answer' }))
+    const harness = createHarness((dependencies) => {
+      dependencies.askAgent = askAgent
+      if (enabled !== null) dependencies.getAgentEnabled = () => enabled
+    })
+    const ask = (event: IpcInvokeEvent, ...args: unknown[]) =>
+      harness.handlers.get(ipcChannels.askAgent)!(event, ...args) as Promise<AgentAnswer>
+    const cancel = (event: IpcInvokeEvent, ...args: unknown[]) =>
+      harness.handlers.get(ipcChannels.cancelAgent)!(event, ...args)
+    return { ...harness, askAgent, ask, cancel }
+  }
+
+  function agentSender() {
+    return Object.assign(new EventEmitter(), { send: vi.fn(), isDestroyed: vi.fn(() => false) })
+  }
+
+  function senderEvent(sender: ReturnType<typeof agentSender>): IpcInvokeEvent {
+    return { ...trusted, sender: sender as unknown as NonNullable<IpcInvokeEvent['sender']> }
+  }
+
+  it('rejects Claude requests from an untrusted renderer', async () => {
+    const { handlers, askAgent, ask, cancel } = agentHarness()
+    const untrusted = { senderFrame: { url: 'https://untrusted.example/' } }
+
+    await expect(ask(untrusted, 'Question', 'parent-1')).rejects.toThrow('Untrusted renderer IPC call.')
+    expect(() => cancel(untrusted, 'parent-1')).toThrow('Untrusted renderer IPC call.')
+    expect(() => handlers.get(ipcChannels.getAgentEnabled)!(untrusted)).toThrow('Untrusted renderer IPC call.')
+
+    expect(askAgent).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it.each([
+    ['a prompt that is not text', [42, 'parent-1'], 'Invalid agent prompt.'],
+    ['an empty prompt', ['', 'parent-1'], 'Invalid agent prompt.'],
+    ['a prompt of whitespace', [' \n ', 'parent-1'], 'Invalid agent prompt.'],
+    ['a prompt over 100,000 characters', ['x'.repeat(100_001), 'parent-1'], 'Invalid agent prompt.'],
+    ['a conversation that is not text', ['Question', 42], 'Invalid agent conversation.'],
+    ['an empty conversation', ['Question', ''], 'Invalid agent conversation.'],
+    ['a conversation over 256 characters', ['Question', 'x'.repeat(257)], 'Invalid agent conversation.'],
+    ['an extra argument', ['Question', 'parent-1', 'extra'], 'This request takes no arguments.'],
+  ])('rejects %s before asking Claude', async (_case, args, message) => {
+    const { askAgent, ask } = agentHarness()
+
+    await expect(ask(trusted, ...args)).rejects.toThrow(message)
+
+    expect(askAgent).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it('accepts the longest prompt and conversation key', async () => {
+    const { askAgent, ask } = agentHarness()
+
+    await ask(trusted, 'x'.repeat(100_000), 'c'.repeat(256))
+
+    expect(askAgent).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §28
+  it.each([
+    ['off', false],
+    ['missing', null],
+  ])('refuses Claude requests while the setting is %s', async (_case, enabled) => {
+    const { askAgent, ask } = agentHarness(enabled)
+
+    await expect(ask(trusted, 'Question', 'parent-1')).rejects.toThrow('Claude answers are turned off.')
+
+    expect(askAgent).not.toHaveBeenCalled()
+  })
+
+  it('reports Claude as unavailable without a runner', async () => {
+    const { handlers } = createHarness((dependencies) => {
+      dependencies.getAgentEnabled = () => true
+    })
+
+    await expect(handlers.get(ipcChannels.askAgent)!(trusted, 'Question', 'parent-1')).rejects.toThrow(
+      'Claude is unavailable.',
+    )
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('forwards a request and sends its progress with the conversation key while the renderer exists', async () => {
+    const { askAgent, ask } = agentHarness()
+    const sender = agentSender()
+    const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
+    askAgent.mockImplementation(async (_prompt, _conversation, _signal, onProgress) => {
+      onProgress('WebSearch: example query')
+      sender.isDestroyed.mockReturnValue(true)
+      onProgress('thinking')
+      return answer
+    })
+
+    await expect(ask(senderEvent(sender), 'Question', 'parent-1')).resolves.toBe(answer)
+
+    expect(askAgent).toHaveBeenCalledExactlyOnceWith(
+      'Question',
+      'parent-1',
+      expect.any(AbortSignal),
+      expect.any(Function),
+    )
+    expect(sender.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentProgress, 'parent-1', 'WebSearch: example query')
+    expect(sender.eventNames()).toEqual([])
+  })
+
+  it('propagates a Claude failure and releases the renderer listeners', async () => {
+    const { askAgent, ask } = agentHarness()
+    const sender = agentSender()
+    const failure = new Error('Claude Code is not logged in.')
+    askAgent.mockRejectedValueOnce(failure)
+
+    await expect(ask(senderEvent(sender), 'Question', 'parent-1')).rejects.toBe(failure)
+
+    expect(sender.eventNames()).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('cancels only the pending request of the named conversation', async () => {
+    const { askAgent, ask, cancel } = agentHarness()
+    const signals = new Map<string, AbortSignal>()
+    askAgent.mockImplementation(
+      (_prompt, conversation, signal) =>
+        new Promise((_resolve, reject) => {
+          signals.set(conversation, signal)
+          signal.addEventListener('abort', () => reject(new Error('The request was canceled.')))
+        }),
+    )
+    const first = ask(trusted, 'Question', 'parent-1')
+    const canceled = expect(first).rejects.toThrow('The request was canceled.')
+    void ask(trusted, 'Question', 'parent-2')
+
+    cancel(trusted, 'parent-1')
+    cancel(trusted, 'parent-3')
+
+    await canceled
+    expect(signals.get('parent-1')?.aborted).toBe(true)
+    expect(signals.get('parent-2')?.aborted).toBe(false)
+  })
+
+  it('validates the conversation of a cancel request', () => {
+    const { cancel } = agentHarness()
+
+    expect(() => cancel(trusted, 42)).toThrow('Invalid agent conversation.')
+    expect(() => cancel(trusted, 'parent-1', 'extra')).toThrow('This request takes no arguments.')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it.each(['destroyed', 'render-process-gone', 'did-start-loading'])(
+    'aborts the Claude request on %s and retires listeners',
+    async (eventName) => {
+      const { askAgent, ask } = agentHarness()
+      const sender = agentSender()
+      let signal: AbortSignal | undefined
+      let finish!: (answer: AgentAnswer) => void
+      askAgent.mockImplementation(
+        (_prompt, _conversation, requestSignal) =>
+          new Promise((done) => {
+            signal = requestSignal
+            finish = done
+          }),
+      )
+      const pending = ask(senderEvent(sender), 'Question', 'parent-1')
+
+      sender.emit(eventName)
+      finish({ text: 'Answer' })
+      await pending
+
+      expect(signal?.aborted).toBe(true)
+      expect(sender.eventNames()).toEqual([])
+    },
+  )
+
+  // @requirement PRODUCT.md §28
+  it.each([true, false])('reports the Claude answers setting %s', (enabled) => {
+    const { handlers } = agentHarness(enabled)
+
+    expect(handlers.get(ipcChannels.getAgentEnabled)!(trusted)).toBe(enabled)
+  })
+
+  // @requirement PRODUCT.md §28
+  it('reports the setting as off without a setting and rejects arguments', () => {
+    const { handlers } = agentHarness(null)
+    const getAgentEnabled = handlers.get(ipcChannels.getAgentEnabled)!
+
+    expect(getAgentEnabled(trusted)).toBe(false)
+    expect(() => getAgentEnabled(trusted, true)).toThrow('This request takes no arguments.')
+  })
 })

@@ -2,6 +2,7 @@
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
+  clickApplicationMenuItem,
   expect,
   launchTree,
   seedDocument,
@@ -63,7 +64,7 @@ test.describe('Date-like text indicator (standard editing)', { tag: '@render' },
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
+        await clickApplicationMenuItem(app, 'View', 'Agenda')
         await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =

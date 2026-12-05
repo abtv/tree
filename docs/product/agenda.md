@@ -4,13 +4,13 @@
 
 ### 23.1 Opening and Closing
 
-`Cmd+P` opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. `Cmd+P` again returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. The View menu and command panel use the same view commands.
+View > Agenda opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. View > Tree returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. The command panel and `<Leader>p` (§20.2.32) use the same view commands.
 
 Opening centers the complete Today section when it fits. A taller section starts at its heading. The viewport uses natural scroll limits without padding added for centering. The initial alignment follows layout changes until the user interacts.
 
 Agenda uses the same document as Tree. Its location bar uses a calendar glyph. Inside a day, it shows the date and the path to any entered node. Restart opens Tree.
 
-`Cmd+P` is deliberately assigned to Agenda instead of Print because Tree has no print command. It is application-scoped. Separate presses act immediately and held repeats retain the shared pacing rule.
+Agenda has no keyboard shortcut of its own outside Vim editing. `Cmd+P` asks Claude about the selected node instead (§28.1).
 
 ### 23.2 Day Membership and Dates in Text
 

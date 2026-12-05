@@ -39,6 +39,7 @@ import { applicationMenuTemplate } from './application-menu'
 import { createMenuIcons, type MenuIcons } from './menu-icons'
 import { registerIpcHandlers } from './ipc-handlers'
 import { createImageToText } from './image-to-text'
+import { createAgentRunner } from './agent-runner'
 import { showEditorContextMenu } from './editor-context-menu'
 import { bootstrapApplication, type QuitControl } from './bootstrap'
 import { createNotesArchiveController, type NotesArchiveController } from './notes-archive-controller'
@@ -66,6 +67,7 @@ let closeSavedMainWindow: (() => void) | undefined
 let quitControl!: QuitControl
 let alwaysOnTopStore: BooleanPreferenceStore | null = null
 let vimEnabledStore: BooleanPreferenceStore | null = null
+let agentEnabledStore: BooleanPreferenceStore | null = null
 let lineNumbersStore: BooleanPreferenceStore | null = null
 let appearanceStore: AppearancePreferenceStore | null = null
 let selectedAppearance: AppearancePreference = 'system'
@@ -79,6 +81,8 @@ let rendererModalOpen = false
 let appUpdates: AppUpdates | undefined
 let updateRecovery: { window: BrowserWindow; message: string } | undefined
 let appUpdateBlocked = false
+/** Shows the tools Claude may use from Tree; set once the agent runner exists. */
+let showAgentTools: (() => void) | undefined
 
 const nativeClipboard: NativeClipboard = {
   read: () => clipboard.read(),
@@ -104,6 +108,10 @@ function isAlwaysOnTop(): boolean {
 
 function isVimEnabled(): boolean {
   return vimEnabledStore?.load() ?? false
+}
+
+function isAgentEnabled(): boolean {
+  return agentEnabledStore?.load() ?? false
 }
 
 function currentAppearance(): AppearancePreference {
@@ -142,6 +150,7 @@ function rebuildApplicationMenu(): void {
       applicationMenuTemplate(
         {
           vimEnabled: isVimEnabled(),
+          agentEnabled: isAgentEnabled(),
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
           notes: notesMenuState,
@@ -203,6 +212,7 @@ function rebuildApplicationMenu(): void {
             }
           },
           setAppearance,
+          showAgentTools: () => showAgentTools?.(),
           showAbout: () => {
             if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
               mainWindow.webContents.send(ipcEvents.aboutRequested)
@@ -215,6 +225,13 @@ function rebuildApplicationMenu(): void {
             }
             vimEnabledStore?.save(value)
             mainWindow?.webContents.send(ipcEvents.vimEnabledChanged, value)
+          },
+          setAgentEnabled: (value) => {
+            if (!rendererModalOpen) {
+              agentEnabledStore?.save(value)
+              mainWindow?.webContents.send(ipcEvents.agentEnabledChanged, value)
+            }
+            rebuildApplicationMenu()
           },
           setAlwaysOnTop: (value) => {
             if (rendererModalOpen) {
@@ -443,6 +460,28 @@ bootstrapApplication({
           )
         : undefined
     app.on('will-quit', () => imageToText?.cancel())
+    const agentRunner = createAgentRunner({
+      homeDirectory: app.getPath('home'),
+      workingDirectory: join(app.getPath('userData'), 'agent'),
+      // The E2E hook, like ELECTRON_RENDERER_URL, never applies to a packaged application.
+      ...(app.isPackaged ? {} : { binaryOverride: process.env['TREE_CLAUDE_PATH'] }),
+    })
+    app.on('will-quit', () => agentRunner.cancelAll())
+    showAgentTools = () => {
+      void agentRunner
+        .toolPolicy()
+        .then(
+          ({ allowed, denied }) =>
+            `Claude may use:\n${allowed.map((tool) => `• ${tool}`).join('\n')}\n\n` +
+            `Claude may not use:\n${denied.map((tool) => `• ${tool}`).join('\n')}\n\n` +
+            'An MCP tool is allowed only when its name shows that it only reads; any other tool is denied.',
+          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        )
+        .then((detail) => {
+          const options = { type: 'info' as const, message: 'Claude Tool Access', detail, buttons: ['OK'] }
+          return mainWindow === null ? dialog.showMessageBox(options) : dialog.showMessageBox(mainWindow, options)
+        })
+    }
     notesArchive = createNotesArchiveController({
       fileServices,
       attachmentsDirectory: join(dataDirectory, 'attachments'),
@@ -466,6 +505,7 @@ bootstrapApplication({
     const emojiHistory = createEmojiHistoryStore(join(app.getPath('userData'), 'data', 'emoji-history.json'))
     alwaysOnTopStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'window-always-on-top.json'))
     vimEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'vim-enabled.json'))
+    agentEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'agent-enabled.json'))
     lineNumbersStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'line-numbers.json'))
     appearanceStore = createAppearancePreferenceStore(join(app.getPath('userData'), 'data', 'appearance.json'))
     // Leave the default untouched for Automatic so the system appearance applies as Electron starts it.
@@ -476,6 +516,8 @@ bootstrapApplication({
     }
     registerIpcHandlers({
       ...(imageToText === undefined ? {} : { imageToText }),
+      askAgent: (prompt, conversation, signal, onProgress) => agentRunner.ask(prompt, conversation, signal, onProgress),
+      getAgentEnabled: isAgentEnabled,
       getUpdateCommands,
       runUpdateCommand: (command) => {
         const item = Menu.getApplicationMenu()?.getMenuItemById(command)

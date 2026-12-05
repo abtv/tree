@@ -20,6 +20,12 @@ const mocks = vi.hoisted(() => ({
   createArchive: vi.fn(),
   createOcr: vi.fn(),
   ocr: { recognize: vi.fn(), cancel: vi.fn() },
+  createAgent: vi.fn(),
+  agent: {
+    ask: vi.fn(async () => ({ text: 'Answer' })),
+    cancelAll: vi.fn(),
+    toolPolicy: vi.fn(async () => ({ allowed: ['WebSearch'], denied: ['Bash'] })),
+  },
   createFiles: vi.fn(),
   booleanStore: { load: vi.fn(() => false), save: vi.fn() },
   appearanceStore: { load: vi.fn(() => 'system'), save: vi.fn() },
@@ -48,6 +54,7 @@ vi.mock('./ipc-handlers', () => ({ registerIpcHandlers: mocks.ipc }))
 vi.mock('./application-menu', () => ({ applicationMenuTemplate: mocks.menu }))
 vi.mock('./notes-archive-controller', () => ({ createNotesArchiveController: mocks.createArchive }))
 vi.mock('./image-to-text', () => ({ createImageToText: mocks.createOcr }))
+vi.mock('./agent-runner', () => ({ createAgentRunner: mocks.createAgent }))
 vi.mock('./editor-context-menu', () => ({ showEditorContextMenu: mocks.contextMenu }))
 vi.mock('node:worker_threads', () => ({ Worker: mocks.archiveWorker }))
 vi.mock('node:fs/promises', () => ({ readFile: mocks.readFile }))
@@ -236,6 +243,7 @@ beforeEach(async () => {
   mocks.createFiles.mockReturnValue(mocks.fileServices)
   mocks.createArchive.mockReturnValue(mocks.archive)
   mocks.createOcr.mockReturnValue(mocks.ocr)
+  mocks.createAgent.mockReturnValue(mocks.agent)
   mocks.menu.mockReturnValue([])
   mocks.loadURL.mockReset().mockResolvedValue(undefined)
   mocks.booleanStore.load.mockReturnValue(false)
@@ -1169,6 +1177,7 @@ describe('desktop entry wiring', () => {
       ['emoji', '/profile/userData/data/emoji-history.json'],
       ['boolean', '/profile/userData/data/window-always-on-top.json'],
       ['boolean', '/profile/userData/data/vim-enabled.json'],
+      ['boolean', '/profile/userData/data/agent-enabled.json'],
       ['boolean', '/profile/userData/data/line-numbers.json'],
       ['appearance', '/profile/userData/data/appearance.json'],
       ['bounds', '/profile/userData/data/window-bounds.json'],
@@ -1719,5 +1728,84 @@ describe('desktop entry wiring', () => {
 
     expect(confirmed).toHaveBeenCalledOnce()
     expect(electron.BrowserWindow.getAllWindows()).toHaveLength(count)
+  })
+
+  // @requirement PRODUCT.md §28
+  it('saves the Claude answers setting from the menu and notifies the renderer unless a modal is open', async () => {
+    const { ipc, window, actions } = await setup()
+
+    actions().setAgentEnabled!(true)
+
+    expect(mocks.booleanStore.save).toHaveBeenCalledExactlyOnceWith(true)
+    expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.agentEnabledChanged, true)
+    ipc.setRendererModalOpen!(true)
+    vi.mocked(window.webContents.send).mockClear()
+    const rebuilds = mocks.menu.mock.calls.length
+
+    actions().setAgentEnabled!(false)
+
+    expect(mocks.booleanStore.save).toHaveBeenCalledOnce()
+    expect(window.webContents.send).not.toHaveBeenCalledWith(ipcEvents.agentEnabledChanged, false)
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('creates the Claude runner in the application data folder, forwards requests and stops it on quit', async () => {
+    const { ipc, electron } = await setup()
+    const signal = new AbortController().signal
+    const onProgress = vi.fn()
+
+    await expect(ipc.askAgent!('Question', 'parent-1', signal, onProgress)).resolves.toEqual({ text: 'Answer' })
+    electron.app.emit('will-quit', { preventDefault: vi.fn() })
+
+    expect(mocks.createAgent).toHaveBeenCalledExactlyOnceWith({
+      homeDirectory: '/profile/home',
+      workingDirectory: '/profile/userData/agent',
+      binaryOverride: undefined,
+    })
+    expect(mocks.agent.ask).toHaveBeenCalledExactlyOnceWith('Question', 'parent-1', signal, onProgress)
+    expect(mocks.agent.cancelAll).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it.each([
+    [false, '/example/fake-claude'],
+    [true, undefined],
+  ])('passes the E2E Claude binary only to an unpackaged application (packaged: %s)', async (packaged, override) => {
+    vi.stubEnv('TREE_CLAUDE_PATH', '/example/fake-claude')
+
+    await setup(packaged)
+
+    expect(mocks.createAgent.mock.lastCall?.[0]).toEqual({
+      homeDirectory: '/profile/home',
+      workingDirectory: '/profile/userData/agent',
+      ...(packaged ? {} : { binaryOverride: override }),
+    })
+    vi.unstubAllEnvs()
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('shows the Claude tool policy, or why it is unavailable, in a dialog over the main window', async () => {
+    const { actions, window, electron } = await setup()
+    const showMessageBox = vi.mocked(electron.dialog.showMessageBox)
+
+    actions().showAgentTools!()
+    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledOnce())
+    mocks.agent.toolPolicy.mockRejectedValueOnce(new Error('Claude Code was not found.'))
+    actions().showAgentTools!()
+    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(2))
+
+    expect(showMessageBox.mock.calls).toEqual([
+      [
+        window,
+        {
+          type: 'info',
+          message: 'Claude Tool Access',
+          detail: expect.stringMatching(/^Claude may use:\n• WebSearch\n\nClaude may not use:\n• Bash\n\n/),
+          buttons: ['OK'],
+        },
+      ],
+      [window, { type: 'info', message: 'Claude Tool Access', detail: 'Claude Code was not found.', buttons: ['OK'] }],
+    ])
   })
 })

@@ -9,7 +9,7 @@ import { createAppHarness, settleApp } from './test/app-harness'
 // @requirement PRODUCT.md §23.13
 it('moves left from the displayed Vim block at the end of a date', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
 
   await f.press(date, '$', { shiftKey: true })
@@ -25,7 +25,7 @@ it('moves left from the displayed Vim block at the end of a date', async () => {
 // @requirement PRODUCT.md §23.13
 it('reads the argument of a Vim find or replace on a date as a character, not a command', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
   const document = f.snapshot().document
   const notebook = f.snapshot().agendaNotebook
@@ -56,7 +56,7 @@ it('reads the argument of a Vim find or replace on a date as a character, not a 
 // @requirement PRODUCT.md §23.13
 it('extends a character Visual date selection with a find and refuses replace', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
   const selected = (): string => date.value.slice(date.selectionStart!, date.selectionEnd!)
   await f.press(date, 'v')
@@ -90,7 +90,7 @@ it.each([
       ],
     },
   })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole('textbox', { name: 'Thu Oct 8' })
 
   // As in Tree, Space does not start Leader while a command is pending, and `t m` is a find.
@@ -127,7 +127,7 @@ it.each([
         ],
       },
     })
-    await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+    await f.toggleAgenda()
     const thursday = screen.getByRole('textbox', { name: 'Thu Oct 8' })
     const friday = screen.getByRole('textbox', { name: 'Fri Oct 9' })
     await f.press(thursday, pending)
@@ -160,7 +160,7 @@ it('opens the day and enters a week note when Vim dot repeats a date heading o o
       ],
     },
   })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   await f.press(screen.getByRole('textbox', { name: 'Thu Oct 8' }), 'o')
   await f.input(document.activeElement as HTMLElement, 'x')
   await f.press(document.activeElement as HTMLElement, 'Escape')
@@ -186,7 +186,7 @@ it.each([
   { command: 'Open Day', key: '.', mode: 'day' },
 ])('ends character Visual on a date for $command', async ({ key, mode }) => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
   await f.press(date, 'v')
   await f.press(date, 'l')
@@ -201,7 +201,7 @@ it.each([
 // @requirement PRODUCT.md §20.2.6
 it('ends character Visual on a date for Return to Week', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   await f.press(screen.getByRole('textbox', { name: 'Thu Oct 8' }), '.', { metaKey: true })
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
   await f.press(date, 'v')
@@ -216,7 +216,7 @@ it('ends character Visual on a date for Return to Week', async () => {
 // @requirement PRODUCT.md §20.2.26
 it('returns the backward Vim date selection after canceling Find', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole<HTMLInputElement>('textbox', { name: 'Thu Oct 8' })
   for (const key of ['3', 'l', 'v', '2', 'h']) await f.press(date, key)
 
@@ -243,7 +243,7 @@ it('returns the backward Vim date selection after canceling Find', async () => {
 // @requirement PRODUCT.md §22.1
 it('moves a large Vim count through empty days without publishing each intermediate date', async () => {
   const f = await createAppHarness({ vimEnabled: true })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const date = screen.getByRole('textbox', { name: 'Thu Oct 8' })
   const day = f.snapshot().agendaNotebook!.day
   const publish = vi.fn()
@@ -273,7 +273,7 @@ it('stops batching at a populated date and keeps each visible note as a motion s
       ],
     },
   })
-  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+  await f.toggleAgenda()
   const active = () => document.activeElement as HTMLElement
 
   for (const key of ['1', '3', 'j']) await f.press(active(), key)
@@ -324,7 +324,7 @@ it.each([false, true])(
     const nodeRow = (id: string) => f.container.querySelector(`.agenda-notebook .node-row[data-node-id="${id}"]`)
     const heading = (name: string) => screen.getByRole('textbox', { name })
 
-    await f.press(tree, 'p', { metaKey: true })
+    await f.toggleAgenda()
 
     expect(labels()).toEqual([
       'Mon Oct 5',
@@ -373,11 +373,11 @@ it.each([false, true])(
     expect(f.node('next').text).toBe('2026-10-18 needle next edited')
     expect(screen.getByRole('textbox', { name: 'Node 1' })).toHaveFocus()
 
-    await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+    await f.toggleAgenda()
 
     expect(f.snapshot().agendaNotebook).toBeUndefined()
 
-    await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true })
+    await f.toggleAgenda()
 
     expect(today()).toHaveFocus()
     expect(nodeRow('current')).not.toBeNull()
@@ -415,8 +415,7 @@ it('opens a day with gd and keeps counted motions equivalent across headings', a
       ],
     },
   })
-  const tree = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.press(tree, 'p', { metaKey: true })
+  await f.toggleAgenda()
   const heading = () => screen.getByRole('textbox', { name: 'Thu Oct 8' })
   const editor = (id: string) => f.container.querySelector<HTMLElement>(`[data-node-id="${id}"] .node-input`)!
 

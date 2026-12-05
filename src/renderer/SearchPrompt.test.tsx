@@ -26,27 +26,26 @@ it('returns to the editor after confirming a Vim query', () => {
   expect(restoreEditor).toHaveBeenCalledOnce()
 })
 
-// @requirement PRODUCT.md §20.2.6
-it('resolves the editor modes after returning focus and before Cmd+P switches the view', () => {
+// @requirement PRODUCT.md §28.1
+it('claims Cmd+P in the find prompt without switching the view or asking Claude', () => {
   const store = createEditorStoreDouble()
-  const calls: string[] = []
-  vi.spyOn(store, 'openAgenda').mockImplementation(() => {
-    calls.push('switch')
-  })
+  const restoreEditor = vi.fn()
   render(
     <SearchPrompt
       store={store}
       snapshot={{ confirmed: '', draft: 'apple', visible: true, pending: false }}
-      restoreEditor={() => calls.push('restore')}
-      beforeViewChange={() => calls.push('prepare')}
+      restoreEditor={restoreEditor}
       vim
     />,
   )
 
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search' }), { key: 'p', metaKey: true })
+  const event = new KeyboardEvent('keydown', { key: 'p', metaKey: true, bubbles: true, cancelable: true })
+  screen.getByRole('textbox', { name: 'Search' }).dispatchEvent(event)
 
-  // A switch from Find reaches another view, so Visual mode ends as for any other Cmd+P.
-  expect(calls).toEqual(['restore', 'prepare', 'switch'])
+  expect(event.defaultPrevented).toBe(true)
+  expect(store.openAgenda).not.toHaveBeenCalled()
+  expect(store.evaluateWithAgent).not.toHaveBeenCalled()
+  expect(restoreEditor).not.toHaveBeenCalled()
 })
 
 it('confirms backward with Shift+Enter while retaining input focus', () => {

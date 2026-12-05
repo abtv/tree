@@ -1,0 +1,899 @@
+import { EventEmitter } from 'node:events'
+import { execFile, spawn, type SpawnOptions } from 'node:child_process'
+import { accessSync, constants, mkdirSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentActivity, agentUsage, createAgentRunner, isReadOnlyMcpTool, mcpToolRules } from './agent-runner'
+
+vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }))
+vi.mock('node:fs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:fs')>()),
+  accessSync: vi.fn(),
+  mkdirSync: vi.fn(),
+}))
+
+type StreamEvent = Parameters<typeof agentActivity>[0]
+type Event = Record<string, unknown>
+
+const BINARY = '/example/bin/claude'
+const RUNNER_OPTIONS = { homeDirectory: '/home/example', workingDirectory: '/data/agent', binaryOverride: BINARY }
+const BASE_ARGS = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'haiku']
+const RUN_ARGS = ['--setting-sources', 'project,local', '--tools', 'WebSearch,ToolSearch']
+const DENIED_BUILT_IN_TOOLS = [
+  'Bash',
+  'BashOutput',
+  'KillShell',
+  'PowerShell',
+  'Edit',
+  'MultiEdit',
+  'Write',
+  'NotebookEdit',
+  'NotebookRead',
+  'Read',
+  'Glob',
+  'Grep',
+  'LS',
+  'WebFetch',
+  'ListMcpResourcesTool',
+  'ReadMcpResourceTool',
+]
+const FIXED_ENVIRONMENT = {
+  HOME: '/home/example',
+  USER: expect.any(String),
+  LOGNAME: expect.any(String),
+  TMPDIR: expect.any(String),
+  LANG: 'en_US.UTF-8',
+  PATH: [
+    '/home/example/.local/bin',
+    '/home/example/.claude/local',
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+    '/usr/bin',
+    '/bin',
+    '/usr/sbin',
+    '/sbin',
+  ].join(':'),
+  CLAUDE_CODE_EFFORT_LEVEL: 'medium',
+}
+const SUBSCRIPTION_LOGIN = JSON.stringify({ authMethod: 'claude.ai' })
+
+/** A `claude` process: the test writes its stream-json output and decides when it closes. */
+class FakeChild extends EventEmitter {
+  readonly stdout = Object.assign(new EventEmitter(), { setEncoding: vi.fn() })
+  readonly stderr = Object.assign(new EventEmitter(), { setEncoding: vi.fn() })
+  readonly stdin = Object.assign(new EventEmitter(), { end: vi.fn() })
+  readonly kill = vi.fn((signal?: string) => {
+    queueMicrotask(() => this.emit('close', null, signal))
+    return true
+  })
+
+  constructor(
+    readonly args: readonly string[],
+    readonly options: SpawnOptions,
+  ) {
+    super()
+  }
+
+  emitEvents(...events: Event[]): void {
+    this.stdout.emit('data', events.map((event) => `${JSON.stringify(event)}\n`).join(''))
+  }
+}
+
+const children: FakeChild[] = []
+let authStatus = SUBSCRIPTION_LOGIN
+
+beforeEach(() => {
+  children.length = 0
+  authStatus = SUBSCRIPTION_LOGIN
+  vi.mocked(accessSync).mockImplementation(() => undefined)
+  vi.mocked(spawn).mockImplementation((...args: unknown[]) => {
+    const child = new FakeChild(args[1] as string[], args[2] as SpawnOptions)
+    children.push(child)
+    return child as unknown as ReturnType<typeof spawn>
+  })
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string) => void
+    queueMicrotask(() => callback(null, authStatus))
+    return { stdin: { end: vi.fn() } } as unknown as ReturnType<typeof execFile>
+  })
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
+})
+
+function createRunner(options: Partial<Parameters<typeof createAgentRunner>[0]> = {}) {
+  return createAgentRunner({ ...RUNNER_OPTIONS, ...options })
+}
+
+async function child(index: number): Promise<FakeChild> {
+  await vi.waitFor(() => expect(children.length).toBeGreaterThan(index))
+  return children[index]!
+}
+
+async function respond(index: number, ...events: Event[]): Promise<FakeChild> {
+  const running = await child(index)
+  running.emitEvents(...events)
+  return running
+}
+
+/** Answers the discovery run, always the first process of a runner. */
+function discover(tools: unknown[] = []): Promise<FakeChild> {
+  return respond(0, { type: 'system', subtype: 'init', session_id: 'discovery', tools })
+}
+
+function result(fields: Event = {}): Event {
+  return { type: 'result', subtype: 'success', is_error: false, result: 'Answer', session_id: 'session-1', ...fields }
+}
+
+function assistant(usage: Event): Event {
+  return { type: 'assistant', message: { content: [{ type: 'text', text: 'Partial answer' }], usage } }
+}
+
+function argument(running: FakeChild, flag: string): string | undefined {
+  const index = running.args.indexOf(flag)
+  return index < 0 ? undefined : running.args[index + 1]
+}
+
+/** Lets promise callbacks that run after an answer, such as releasing its slot, finish. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
+function assistantBlocks(...content: unknown[]): StreamEvent {
+  return { type: 'assistant', message: { content } }
+}
+
+describe('isReadOnlyMcpTool', () => {
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    'mcp__claude_ai_Gmail__search_threads',
+    'mcp__docs__getPage',
+    'mcp__docs__GetPage',
+    'mcp__files__list-files',
+    'mcp__wiki__getConfluencePage',
+    'mcp__calendar__count_events',
+  ])('allows %s, whose name starts with a read verb', (tool) => {
+    expect(isReadOnlyMcpTool(tool)).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    'mcp__mail__send_message',
+    'mcp__docs__createPage',
+    'mcp__files__delete-file',
+    'mcp__web__fetch',
+    'mcp__web__fetch_url',
+    'mcp__browser__open_page',
+    'mcp__browser__navigate',
+    'mcp__claude_ai_Gmail__get_or_create_label',
+    'mcp__mail__searchAndArchive',
+    'mcp__mail__list-and-send',
+    'mcp__docs__page_get',
+    'mcp__docs____',
+    // Opening a URL can carry data to any site, as WebFetch can; a query can run SQL that writes.
+    'mcp__reader__read_url',
+    'mcp__reader__getWebPage',
+    'mcp__reader__get_uri',
+    'mcp__reader__retrieve_https_resource',
+    'mcp__reader__browse',
+    'mcp__db__query_issues',
+    'mcp__db__get_sql',
+  ])('denies %s, whose name changes something or does not start with a read verb', (tool) => {
+    expect(isReadOnlyMcpTool(tool)).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each(['WebSearch', 'Read', 'search_messages', 'mcp__docs', 'mcp__docs__', 'mcp_docs__search'])(
+    'denies %s, which is not an MCP tool name',
+    (tool) => {
+      expect(isReadOnlyMcpTool(tool)).toBe(false)
+    },
+  )
+})
+
+describe('mcpToolRules', () => {
+  // @requirement PRODUCT.md §28.4
+  it('splits MCP tools into exact-name rules and ignores built-in tools and other values', () => {
+    const tools = [
+      'mcp__docs__search_pages',
+      'mcp__docs__create_page',
+      'WebSearch',
+      'Read',
+      42,
+      null,
+      { name: 'mcp__docs__get_page' },
+      'mcp__mail__list_threads',
+    ]
+
+    expect(mcpToolRules(tools)).toEqual({
+      allowed: ['mcp__docs__search_pages', 'mcp__mail__list_threads'],
+      denied: ['mcp__docs__create_page'],
+    })
+  })
+
+  it.each([undefined, null, 'mcp__docs__search_pages', { tools: ['mcp__docs__search_pages'] }])(
+    'returns no rules for the tool list %j',
+    (tools) => {
+      expect(mcpToolRules(tools)).toEqual({ allowed: [], denied: [] })
+    },
+  )
+})
+
+describe('agentActivity', () => {
+  // @requirement PRODUCT.md §28.5
+  it.each<[string, StreamEvent, string | undefined]>([
+    [
+      'a web search with its query',
+      assistantBlocks({ type: 'tool_use', name: 'WebSearch', input: { query: 'example query' } }),
+      'WebSearch: example query',
+    ],
+    [
+      'a page by its host',
+      assistantBlocks({ type: 'tool_use', name: 'WebFetch', input: { url: 'https://docs.example.com/guide?page=2' } }),
+      'WebFetch: docs.example.com',
+    ],
+    [
+      'a tool with an invalid URL by its name only',
+      assistantBlocks({ type: 'tool_use', name: 'WebFetch', input: { url: 'not a url', query: 'ignored' } }),
+      'WebFetch',
+    ],
+    [
+      'a file by its path',
+      assistantBlocks({ type: 'tool_use', name: 'Read', input: { file_path: '/example/notes.txt' } }),
+      'Read: /example/notes.txt',
+    ],
+    [
+      'the first nonempty subject',
+      assistantBlocks({ type: 'tool_use', name: 'Grep', input: { query: '', pattern: 'todo' } }),
+      'Grep: todo',
+    ],
+    [
+      'a claude.ai MCP tool by its server and name',
+      assistantBlocks({ type: 'tool_use', name: 'mcp__claude_ai_Gmail__search', input: {} }),
+      'Gmail: search',
+    ],
+    [
+      'another MCP tool by its server and name',
+      assistantBlocks({ type: 'tool_use', name: 'mcp__example_docs__search_pages' }),
+      'example docs: search pages',
+    ],
+    [
+      'a query on one line',
+      assistantBlocks({ type: 'tool_use', name: 'WebSearch', input: { query: 'first\n\n  second' } }),
+      'WebSearch: first second',
+    ],
+    ['text as writing the answer', assistantBlocks({ type: 'text', text: 'Partial answer' }), 'writing the answer'],
+    ['thinking', assistantBlocks({ type: 'thinking', thinking: 'A plan' }), 'thinking'],
+    [
+      'the latest block of a message',
+      assistantBlocks(
+        { type: 'text', text: 'Intro' },
+        { type: 'tool_use', name: 'WebSearch', input: { query: 'later query' } },
+      ),
+      'WebSearch: later query',
+    ],
+    [
+      'tool results',
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'Found' }] } },
+      'reading tool results',
+    ],
+    [
+      'no activity for a user message without tool results',
+      { type: 'user', message: { content: [{ type: 'text', text: 'Question' }] } },
+      undefined,
+    ],
+    ['no activity for a result event', { type: 'result', result: 'Answer' }, undefined],
+    ['no activity for content that is not a list', { type: 'assistant', message: { content: 'Answer' } }, undefined],
+    [
+      'no activity for a tool call without a name',
+      assistantBlocks({ type: 'tool_use', input: { query: 'example' } }),
+      undefined,
+    ],
+  ])('describes %s', (_case, event, activity) => {
+    expect(agentActivity(event)).toBe(activity)
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('shortens a long activity to 60 characters', () => {
+    const event = assistantBlocks({ type: 'tool_use', name: 'WebSearch', input: { query: 'word '.repeat(20) } })
+
+    expect(agentActivity(event)).toBe(`WebSearch: ${'word '.repeat(9)}wor…`)
+  })
+})
+
+describe('agentUsage', () => {
+  it('reports nothing for a result without usage', () => {
+    expect(agentUsage({ type: 'result', result: 'Answer' })).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('counts cache tokens as input, names the model with most output and counts denied tool calls', () => {
+    const usage = agentUsage({
+      type: 'result',
+      usage: { input_tokens: 100, cache_read_input_tokens: 2000, cache_creation_input_tokens: 300, output_tokens: 40 },
+      modelUsage: { 'claude-small-example': { outputTokens: 5 }, 'claude-haiku-example': { outputTokens: 35 } },
+      duration_ms: 4100,
+      permission_denials: [{ tool_name: 'WebFetch' }, { tool_name: 'Bash' }],
+    })
+
+    expect(usage).toStrictEqual({
+      model: 'claude-haiku-example',
+      inputTokens: 2400,
+      outputTokens: 40,
+      durationMs: 4100,
+      deniedTools: 2,
+    })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('ignores invalid numbers', () => {
+    const usage = agentUsage({
+      usage: {
+        input_tokens: -5,
+        cache_read_input_tokens: Number.NaN,
+        cache_creation_input_tokens: '7',
+        output_tokens: Number.POSITIVE_INFINITY,
+      },
+      modelUsage: { 'claude-unknown-example': { outputTokens: 'many' }, 'claude-haiku-example': { outputTokens: 3 } },
+      duration_ms: '4 s',
+      permission_denials: 2,
+    })
+
+    expect(usage).toStrictEqual({ model: 'claude-haiku-example', inputTokens: 0, outputTokens: 0, deniedTools: 0 })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('leaves out the model and duration when Claude Code does not report them', () => {
+    expect(agentUsage({ usage: { input_tokens: 12, output_tokens: 3 } })).toStrictEqual({
+      inputTokens: 12,
+      outputTokens: 3,
+      deniedTools: 0,
+    })
+  })
+})
+
+describe('createAgentRunner', () => {
+  // @requirement PRODUCT.md §28.1
+  // @requirement PRODUCT.md §28.4
+  it('runs the binary with the read-only tool policy, the prompt on stdin and only the fixed environment', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'example-key')
+    const runner = createRunner()
+    const options = { cwd: '/data/agent', env: FIXED_ENVIRONMENT, stdio: ['pipe', 'pipe', 'pipe'] }
+
+    const pending = runner.ask('What is a tree?', 'parent-1')
+    await discover(['mcp__docs__search_pages', 'mcp__docs__create_page', 'WebSearch'])
+    const request = await respond(1, result())
+
+    await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+    expect(vi.mocked(spawn).mock.calls.map(([binary]) => binary)).toEqual([BINARY, BINARY])
+    expect(request.args).toEqual([
+      ...BASE_ARGS,
+      ...RUN_ARGS,
+      '--permission-mode',
+      'default',
+      '--allowedTools',
+      'WebSearch,ToolSearch,mcp__docs__search_pages',
+      '--disallowedTools',
+      [...DENIED_BUILT_IN_TOOLS, 'mcp__docs__create_page'].join(','),
+    ])
+    expect(request.stdin.end).toHaveBeenCalledExactlyOnceWith('What is a tree?')
+    expect(children.map((running) => running.options)).toEqual([options, options])
+    expect(vi.mocked(execFile).mock.calls[0]?.[2]).toMatchObject({ env: FIXED_ENVIRONMENT })
+    expect(mkdirSync).toHaveBeenCalledWith('/data/agent', { recursive: true })
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it('looks for claude only in the fixed directories, not in the shell PATH or the test variable', async () => {
+    // Main passes the override only to an unpackaged application; the variable alone does nothing.
+    vi.stubEnv('TREE_CLAUDE_PATH', '/example/shell/bin/claude')
+    vi.stubEnv('PATH', '/example/shell/bin')
+    vi.mocked(accessSync).mockImplementation((path) => {
+      if (path !== '/example/shell/bin/claude' && path !== '/usr/local/bin/claude') throw new Error('ENOENT')
+    })
+
+    const pending = createRunner({ binaryOverride: undefined }).ask('Question', 'parent-1')
+    await discover()
+    await respond(1, result())
+    await pending
+
+    expect(vi.mocked(accessSync).mock.calls).toEqual([
+      ['/home/example/.local/bin/claude', constants.X_OK],
+      ['/home/example/.claude/local/claude', constants.X_OK],
+      ['/opt/homebrew/bin/claude', constants.X_OK],
+      ['/usr/local/bin/claude', constants.X_OK],
+    ])
+    expect(vi.mocked(spawn).mock.calls.map(([binary]) => binary)).toEqual([
+      '/usr/local/bin/claude',
+      '/usr/local/bin/claude',
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it.each([
+    ['a missing override path', '/example/missing/claude'],
+    ['an empty override', ''],
+  ])('tries no other directory after %s', async (_name, binaryOverride) => {
+    // Every directory would hold a command; only the override is missing.
+    vi.mocked(accessSync).mockImplementation((path) => {
+      if (path === binaryOverride) throw new Error('ENOENT')
+    })
+
+    await expect(createRunner({ binaryOverride }).ask('Question', 'parent-1')).rejects.toThrow(
+      'Claude Code was not found. Install the `claude` command.',
+    )
+
+    expect(vi.mocked(accessSync).mock.calls.map(([path]) => path)).toEqual(
+      binaryOverride === '' ? [] : [binaryOverride],
+    )
+    expect(spawn).not.toHaveBeenCalled()
+    expect(execFile).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it('reports a missing claude command and looks again on the next request', async () => {
+    vi.mocked(accessSync).mockImplementation(() => {
+      throw new Error('ENOENT')
+    })
+    const runner = createRunner({ binaryOverride: '/example/missing/claude' })
+
+    await expect(runner.ask('Question', 'parent-1')).rejects.toThrow(
+      'Claude Code was not found. Install the `claude` command.',
+    )
+
+    expect(accessSync).toHaveBeenCalledExactlyOnceWith('/example/missing/claude', constants.X_OK)
+    expect(execFile).not.toHaveBeenCalled()
+    vi.mocked(accessSync).mockImplementation(() => undefined)
+    const retry = runner.ask('Question', 'parent-1')
+    await discover()
+    await respond(1, result())
+    await expect(retry).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it.each([
+    [
+      JSON.stringify({ authMethod: 'none' }),
+      'Claude Code is not logged in. Run `claude` and use /login with your subscription.',
+    ],
+    [
+      JSON.stringify({ authMethod: 'api_key_helper' }),
+      'Claude Code must use your subscription login, but it uses api_key_helper.',
+    ],
+    [JSON.stringify({ authMethod: 42 }), 'Claude Code must use your subscription login, but it uses unknown.'],
+    ['not JSON', 'Claude Code must use your subscription login, but it uses unknown.'],
+  ])('refuses to ask when the login status is %s', async (status, message) => {
+    authStatus = status
+
+    await expect(createRunner().ask('Question', 'parent-1')).rejects.toThrow(message)
+
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it('checks the login before every request, so a login switched in a terminal is refused', async () => {
+    authStatus = JSON.stringify({ authMethod: 'none' })
+    const runner = createRunner()
+    await expect(runner.ask('Question', 'parent-1')).rejects.toThrow('not logged in')
+    authStatus = SUBSCRIPTION_LOGIN
+
+    const second = runner.ask('Question', 'parent-1')
+    await discover()
+    await respond(1, result())
+    await second
+    authStatus = JSON.stringify({ authMethod: 'api_key_helper' })
+    const third = runner.ask('Question', 'parent-2')
+
+    await expect(third).rejects.toThrow('but it uses api_key_helper.')
+    expect(children).toHaveLength(2)
+    expect(execFile).toHaveBeenCalledTimes(3)
+    expect(execFile).toHaveBeenLastCalledWith(
+      BINARY,
+      ['auth', 'status'],
+      { cwd: '/data/agent', env: FIXED_ENVIRONMENT, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 },
+      expect.any(Function),
+    )
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('discovers the tools once with a prompt that asks no model, and reuses the split for later requests', async () => {
+    const runner = createRunner()
+
+    const first = runner.ask('First question', 'parent-1')
+    const discovery = await discover(['mcp__docs__search_pages', 'mcp__docs__create_page'])
+    await respond(1, result())
+    await first
+    const second = runner.ask('Second question', 'parent-2')
+    await respond(2, result())
+    await second
+
+    expect(children).toHaveLength(3)
+    expect(discovery.args).toEqual([...BASE_ARGS, ...RUN_ARGS, '--disallowedTools', DENIED_BUILT_IN_TOOLS.join(',')])
+    // A built-in command that `-p` mode cannot run returns without a model turn.
+    expect(discovery.stdin.end).toHaveBeenCalledExactlyOnceWith('/theme')
+    expect(discovery.kill).toHaveBeenCalledWith('SIGTERM')
+    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__docs__search_pages')
+    expect(children[2]!.args).toEqual(children[1]!.args)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('runs a request without MCP tools when discovery fails and discovers again on the next request', async () => {
+    const runner = createRunner()
+
+    const first = runner.ask('First question', 'parent-1')
+    const failedDiscovery = await child(0)
+    failedDiscovery.emit('close', 1, null)
+    await respond(1, result())
+    await first
+    const second = runner.ask('Second question', 'parent-2')
+    await respond(2, { type: 'system', subtype: 'init', tools: ['mcp__docs__search_pages', 'mcp__docs__create_page'] })
+    await respond(3, result())
+    await second
+
+    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch')
+    expect(argument(children[1]!, '--disallowedTools')).toBe(DENIED_BUILT_IN_TOOLS.join(','))
+    expect(argument(children[3]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__docs__search_pages')
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('reports progress from the start until Claude writes the answer', async () => {
+    const progress = vi.fn()
+
+    const pending = createRunner().ask('Question', 'parent-1', undefined, progress)
+    await discover()
+    await respond(
+      1,
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'trees' } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'Found' }] } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Answer' }] } },
+      result(),
+    )
+    await pending
+
+    expect(progress.mock.calls).toEqual([
+      ['starting'],
+      ['waiting for the model'],
+      ['WebSearch: trees'],
+      ['reading tool results'],
+      ['writing the answer'],
+    ])
+  })
+
+  it.each([
+    [
+      'split across output chunks after a line that is not JSON',
+      (running: FakeChild, line: string) => {
+        running.stdout.emit('data', `not JSON\n\n${line.slice(0, 10)}`)
+        running.stdout.emit('data', `${line.slice(10)}\n`)
+      },
+    ],
+    [
+      'without a final newline',
+      (running: FakeChild, line: string) => {
+        running.stdout.emit('data', line)
+        running.emit('close', 0, null)
+      },
+    ],
+  ])('reads a result %s', async (_case, deliver) => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    const running = await child(1)
+
+    deliver(running, JSON.stringify(result({ result: 'Complete answer' })))
+
+    await expect(pending).resolves.toMatchObject({ text: 'Complete answer' })
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('resumes the session of the same conversation but not of another one', async () => {
+    const runner = createRunner()
+
+    const first = runner.ask('First question', 'parent-1')
+    await discover()
+    await respond(1, result({ session_id: 'session-1' }))
+    await first
+    const followUp = runner.ask('Follow-up question', 'parent-1')
+    await respond(2, result({ session_id: 'session-1' }))
+    await followUp
+    const other = runner.ask('Other question', 'parent-2')
+    await respond(3, result({ session_id: 'session-2' }))
+    await other
+
+    expect(children[1]!.args).not.toContain('--resume')
+    expect(argument(children[2]!, '--resume')).toBe('session-1')
+    expect(children[3]!.args).not.toContain('--resume')
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('adds every answer of a session to its token total and restarts the total for a new session', async () => {
+    const runner = createRunner()
+
+    const first = runner.ask('First question', 'parent-1')
+    await discover()
+    await respond(
+      1,
+      result({
+        usage: { input_tokens: 100, cache_read_input_tokens: 20, cache_creation_input_tokens: 30, output_tokens: 50 },
+      }),
+    )
+    const firstAnswer = await first
+    const second = runner.ask('Second question', 'parent-1')
+    await respond(2, result({ usage: { input_tokens: 10, output_tokens: 5 } }))
+    const secondAnswer = await second
+    const third = runner.ask('Third question', 'parent-1')
+    await respond(3, result({ session_id: 'session-2', usage: { input_tokens: 7, output_tokens: 3 } }))
+    const thirdAnswer = await third
+
+    expect([firstAnswer, secondAnswer, thirdAnswer].map((answer) => answer.usage?.sessionTokens)).toEqual([
+      200, 215, 10,
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('reports the context left after the latest model call and the effort', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    await respond(
+      1,
+      assistant({ input_tokens: 1000 }),
+      assistant({ input_tokens: 2000, cache_read_input_tokens: 7000, cache_creation_input_tokens: 1000 }),
+      result({
+        usage: { input_tokens: 3000, output_tokens: 40 },
+        modelUsage: { 'claude-haiku-example': { outputTokens: 40, contextWindow: 200_000 } },
+        duration_ms: 4100,
+      }),
+    )
+
+    await expect(pending).resolves.toStrictEqual({
+      text: 'Answer',
+      usage: {
+        model: 'claude-haiku-example',
+        inputTokens: 3000,
+        outputTokens: 40,
+        durationMs: 4100,
+        deniedTools: 0,
+        sessionTokens: 3040,
+        effort: 'medium',
+        contextLeftPercent: 95,
+      },
+    })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('leaves out usage that Claude Code does not report', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    await respond(1, assistant({ input_tokens: 1000 }), result())
+
+    await expect(pending).resolves.toStrictEqual({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it.each([
+    [{ is_error: true, result: 'Usage limit reached.' }, 'Usage limit reached.'],
+    [
+      { is_error: true, result: '', errors: ['First problem.', 42, 'Second problem.'] },
+      'First problem. Second problem.',
+    ],
+    [{ subtype: 'error_max_turns', result: undefined }, 'error_max_turns'],
+  ])('rejects with the reason of the error result %j', async (fields, message) => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+
+    await respond(1, result(fields))
+
+    await expect(pending).rejects.toThrow(message)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it.each([
+    [
+      'ends without a result',
+      (running: FakeChild) => {
+        running.stderr.emit('data', 'Loading\nThe session could not be resumed.\n')
+        running.emit('close', 1, null)
+      },
+      'The session could not be resumed.',
+    ],
+    [
+      'returns an error result without a session',
+      (running: FakeChild) =>
+        running.emitEvents(result({ is_error: true, result: 'Overloaded.', session_id: undefined })),
+      'Overloaded.',
+    ],
+  ])('starts a new session after a request that %s', async (_case, fail, message) => {
+    const runner = createRunner()
+    const first = runner.ask('First question', 'parent-1')
+    await discover()
+    await respond(1, result({ session_id: 'session-1' }))
+    await first
+
+    const failed = runner.ask('Second question', 'parent-1')
+    const rejected = expect(failed).rejects.toThrow(message)
+    fail(await child(2))
+    await rejected
+    const next = runner.ask('Third question', 'parent-1')
+    await respond(3, result({ session_id: 'session-2' }))
+    await next
+
+    expect(argument(children[2]!, '--resume')).toBe('session-1')
+    expect(children[3]!.args).not.toContain('--resume')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('stops a canceled request and keeps its session', async () => {
+    const runner = createRunner()
+    const first = runner.ask('First question', 'parent-1')
+    await discover()
+    await respond(1, result({ session_id: 'session-1' }))
+    await first
+    const controller = new AbortController()
+    const canceled = runner.ask('Second question', 'parent-1', controller.signal)
+    const running = await child(2)
+
+    controller.abort()
+
+    await expect(canceled).rejects.toThrow('The request was canceled.')
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
+    const next = runner.ask('Third question', 'parent-1')
+    await respond(3, result({ session_id: 'session-1' }))
+    await next
+    expect(argument(children[3]!, '--resume')).toBe('session-1')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('starts no process for a request canceled before it runs', async () => {
+    const controller = new AbortController()
+    controller.abort()
+
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
+    await discover()
+
+    await rejected
+    await settle()
+    expect(children).toHaveLength(1)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('refuses a fifth request while four run and accepts one after a request finishes', async () => {
+    const runner = createRunner()
+    const running = ['parent-1', 'parent-2', 'parent-3', 'parent-4'].map((conversation) =>
+      runner.ask(`Question in ${conversation}`, conversation),
+    )
+
+    await expect(runner.ask('Question in parent-5', 'parent-5')).rejects.toThrow(
+      'At most 4 agent requests can run at once.',
+    )
+
+    await discover()
+    await child(4)
+    children[1]!.emitEvents(result())
+    await Promise.race(running)
+    await settle()
+    const fifth = runner.ask('Question in parent-5', 'parent-5')
+    await respond(5, result())
+    await expect(fifth).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('runs the requests of one conversation one after another, also after a failure', async () => {
+    const runner = createRunner()
+    const first = runner.ask('First question', 'parent-1')
+    const firstRejected = expect(first).rejects.toThrow('Claude stopped without an answer.')
+    const second = runner.ask('Second question', 'parent-1')
+    await discover()
+    const firstProcess = await child(1)
+    await settle()
+
+    expect(children).toHaveLength(2)
+
+    firstProcess.emit('close', 1, null)
+    await firstRejected
+    const secondProcess = await respond(2, result({ result: 'Second answer' }))
+
+    await expect(second).resolves.toMatchObject({ text: 'Second answer' })
+    expect(secondProcess.stdin.end).toHaveBeenCalledExactlyOnceWith('Second question')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('stops a request that has not finished after 10 minutes', async () => {
+    vi.useFakeTimers()
+    const pending = createRunner().ask('Question', 'parent-1')
+    const rejected = expect(pending).rejects.toThrow('Claude did not answer in time.')
+    await discover()
+    const running = await child(1)
+
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 - 1000)
+
+    expect(running.kill).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    await rejected
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('kills a stopped process that ignores SIGTERM, so its canceled request settles', async () => {
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
+    await discover()
+    const running = await child(1)
+    const stubborn = Object.assign(running, { exitCode: null, signalCode: null })
+    stubborn.kill.mockImplementation((signal?: string) => {
+      if (signal === 'SIGKILL') queueMicrotask(() => stubborn.emit('close', null, signal))
+      return true
+    })
+
+    controller.abort()
+    await vi.advanceTimersByTimeAsync(4999)
+
+    expect(stubborn.kill.mock.calls).toEqual([['SIGTERM']])
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    await rejected
+    expect(stubborn.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']])
+  })
+
+  it('stops a request whose output exceeds 16 MiB', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    const running = await child(1)
+
+    running.stdout.emit('data', 'x'.repeat(16 * 1024 * 1024 + 1))
+
+    await expect(pending).rejects.toThrow('Claude returned too much output.')
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('lists the allowed tools and the denied tools for the tool access dialog', async () => {
+    const runner = createRunner()
+
+    const policy = runner.toolPolicy()
+    await discover([
+      'mcp__docs__search_pages',
+      'mcp__docs__create_page',
+      'mcp__mail__list_threads',
+      'WebSearch',
+      'Read',
+    ])
+
+    await expect(policy).resolves.toEqual({
+      allowed: ['WebSearch', 'ToolSearch', 'mcp__docs__search_pages', 'mcp__mail__list_threads'],
+      denied: [...DENIED_BUILT_IN_TOOLS, 'mcp__docs__create_page'],
+    })
+    expect(children).toHaveLength(1)
+  })
+
+  it('kills every running process when the application quits', async () => {
+    const runner = createRunner()
+    const settled = Promise.allSettled([runner.ask('Question', 'parent-1'), runner.ask('Question', 'parent-2')])
+    await discover()
+    await child(2)
+
+    runner.cancelAll()
+
+    expect((await settled).map((outcome) => outcome.status)).toEqual(['rejected', 'rejected'])
+    expect(children.slice(1).map((running) => running.kill.mock.calls)).toEqual([[['SIGTERM']], [['SIGTERM']]])
+  })
+
+  it('still reaches a stopped discovery process that has not exited when the application quits', async () => {
+    const runner = createRunner()
+    const pending = runner.toolPolicy()
+    const discovery = await child(0)
+    // The process ignores SIGTERM and keeps running.
+    discovery.kill.mockImplementation(() => true)
+    discovery.emitEvents({ type: 'system', subtype: 'init', tools: [] })
+    await pending
+
+    runner.cancelAll()
+
+    expect(discovery.kill.mock.calls).toEqual([['SIGTERM'], ['SIGTERM']])
+  })
+})

@@ -15,7 +15,7 @@
 
 Opening also dismisses the current five-second export-success notice (§24.3, §25.2). Closing the panel does not restore it. Archive progress and results that require acknowledgement, including errors and missing-image warnings, remain visible under §20.2.7.
 
-`Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the previous editor focus, node, mode and selection, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them. `Cmd+P` continues to toggle Agenda (§23).
+`Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the previous editor focus, node, mode and selection, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
 
 * The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty, as the standard Find panel shows `Find` (§20.2.26). The prompt follows the editing mode, not the opening key.
 * At narrow widths, status messages wrap above the command controls as needed to keep the input visible and editable alongside the count and mode indicator.
@@ -94,7 +94,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-View changes resolve editing sessions and selection as `Cmd+P` does; an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
+View changes resolve editing sessions and selection as View > Agenda and View > Tree do (§23.1); an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
 
 Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names. `q` is the only alias. `auto` means Automatic.
 

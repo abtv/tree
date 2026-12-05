@@ -1,7 +1,15 @@
 // @editing-modes: both
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
-import { describeForEachEditingMode, expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
+import {
+  clickApplicationMenuItem,
+  describeForEachEditingMode,
+  expect,
+  launchTree,
+  seedDocument,
+  setAgendaToday,
+  test,
+} from './fixtures'
 
 describeForEachEditingMode('Agenda scroll rendering', ({ mode }) => {
   // @requirement PRODUCT.md §23.6
@@ -29,9 +37,9 @@ describeForEachEditingMode('Agenda scroll rendering', ({ mode }) => {
         },
         location: { currentParentId: null, selectedNodeId: 'tree' },
       })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
       const first = window.locator('[data-node-id="note-0"] .node-input')
 

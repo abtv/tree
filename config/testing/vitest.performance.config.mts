@@ -10,7 +10,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('../..', import.meta.url)),
   test: {
     environment: 'node',
-    setupFiles: ['src/test/fast-check-setup.ts'],
+    setupFiles: ['src/test/agent-process-guard-setup.ts', 'src/test/fast-check-setup.ts'],
     include: ['src/**/*.performance.test.ts'],
     exclude: [...configDefaults.exclude],
     fileParallelism: false,

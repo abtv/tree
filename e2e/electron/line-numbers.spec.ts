@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Locator } from '@playwright/test'
 import {
   agendaDay,
+  clickApplicationMenuItem,
   closeApp,
   describeForEachEditingMode,
   expect,
@@ -86,7 +87,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await window.emulateMedia({ colorScheme: 'dark' })
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
       await editor.focus()
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(first.app, 'View', 'Agenda')
 
       const notebook = window.getByLabel('Agenda week', { exact: true })
       const rows = notebook.locator('.node-row')
@@ -156,7 +157,7 @@ test.describe('windowed line numbers', () => {
         },
         location: { currentParentId: null, selectedNodeId: 'n8500' },
       })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
       await node(window, 8501).focus()
       const treeGeometry = await outlineGeometry(window.locator('.node-row'))
@@ -171,7 +172,7 @@ test.describe('windowed line numbers', () => {
       await window.keyboard.press('G')
 
       await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       const notebook = window.getByLabel('Agenda week', { exact: true })
       const rows = notebook.locator('.node-row')
       await window.keyboard.press('j')

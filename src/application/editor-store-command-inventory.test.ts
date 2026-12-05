@@ -30,6 +30,11 @@ const exclusions: Record<string, string> = {
   recordAttachmentDimensions:
     'Derived image sizes change no text or structure; focused tests cover batching, history and saving.',
   imageToTextAvailable: 'Read-only platform capability covered by OCR store and preload tests.',
+  evaluateWithAgent:
+    'An asynchronous external answer inserted as one structural step; editor-store-agent.test.ts covers its limits and insertion.',
+  cancelAgentRequest:
+    'Stops a pending external request without a document change; editor-store-agent.test.ts covers it.',
+  canAskAgent: 'Read-only platform and setting check covered by editor-store-agent.test.ts.',
   disposeSearch: 'Renderer unmount retires search without document changes; editor-search.test.ts covers retirement.',
   openSearchResult: 'Search-result navigation is covered by focused store tests and real popup navigation tests.',
   hideSearch:

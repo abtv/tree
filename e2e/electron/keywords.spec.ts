@@ -13,6 +13,7 @@ import {
   setAgendaToday,
   setCursor,
   pressShifted,
+  clickApplicationMenuItem,
 } from './fixtures'
 import { macOSSnapshot } from './macos-snapshot'
 
@@ -376,7 +377,7 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
     await expect(window).toHaveScreenshot('keyword-adjacent-tree.png')
 
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const agendaKeywords = row('calendar-keywords').locator(underlined)
     await expect(agendaKeywords).toHaveText(['Team', 'Alex'])
     await expect(agendaKeywords.first()).toHaveCSS('text-decoration-line', 'underline')

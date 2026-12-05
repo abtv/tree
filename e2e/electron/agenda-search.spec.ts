@@ -1,7 +1,15 @@
 // @editing-modes: both
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
-import { describeForEachEditingMode, expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
+import {
+  clickApplicationMenuItem,
+  describeForEachEditingMode,
+  expect,
+  launchTree,
+  seedDocument,
+  setAgendaToday,
+  test,
+} from './fixtures'
 
 const makeDay = (day: number, text: string) => ({
   id: agendaDayId(dayNumberOf({ year: 2026, month: 10, day })),
@@ -26,9 +34,9 @@ describeForEachEditingMode('Agenda Find', ({ mode }) => {
         },
         location: { currentParentId: null, selectedNodeId: 'origin' },
       })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       const week = window.getByLabel('Agenda week')
       const thursday = week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
       const friday = week.getByRole('textbox', { name: 'Fri Oct 9', exact: true })

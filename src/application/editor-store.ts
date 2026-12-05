@@ -6,6 +6,7 @@ import {
   displayedNodes,
   deleteLink,
   editNodeContent,
+  insertSubtreeSibling,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
@@ -27,6 +28,7 @@ import {
   type NodeId,
   type TreeNode,
 } from '../domain/document'
+import { agentAnswerOutline, agentUsageSummary } from '../domain/agent-answer'
 import { CUT_CONFLICT_ERROR, GENERIC_OPERATION_ERROR, PASTE_CONFLICT_ERROR } from '../domain/product-messages'
 import type { ClipboardContent } from '../shared/ipc'
 import { readPngDimensions } from '../shared/png-validation'
@@ -86,6 +88,7 @@ import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
   systemClock,
+  type AgentRequestView,
   type Clock,
   type EditorServices,
   type FocusIntent,
@@ -127,7 +130,13 @@ import {
   type WorkspaceTabPlace,
   type WorkspaceTabs,
 } from './workspace-tabs'
-import { agendaDayOfNode, agendaParentId, dayFromAgendaId, withAgendaDay } from '../domain/document-agenda'
+import {
+  agendaDayOfNode,
+  agendaParentId,
+  agendaRootOf,
+  dayFromAgendaId,
+  withAgendaDay,
+} from '../domain/document-agenda'
 import { ReturnPositions } from './return-positions'
 import { adjacentAgendaDay, agendaWeekStart } from './agenda-state'
 import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
@@ -168,6 +177,12 @@ const NO_DOCUMENT: Document = { roots: [] }
 
 // Long enough to gather the images of one screen as they finish decoding.
 const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
+
+/** Claude requests of the whole application at once (`docs/PRODUCT.md` §28.3). */
+const MAX_AGENT_REQUESTS = 4
+const AGENT_NOTICE_MILLISECONDS = 5000
+/** Usage summaries and errors stay longer: they carry more to read. */
+const AGENT_USAGE_MILLISECONDS = 10_000
 
 // Document nodes are immutable. Retain their text and links without retaining the subtree.
 function pasteContent({ text, links = [] }: TreeNode) {
@@ -1207,6 +1222,148 @@ export class EditorStore {
 
   public get imageToTextAvailable(): boolean {
     return this.services.imageToText !== undefined
+  }
+
+  /** Whether this platform can ask Claude and the experimental setting is on (`docs/PRODUCT.md` §28). */
+  public canAskAgent(): boolean {
+    return this.services.askAgent !== undefined && this.services.isAgentEnabled?.() === true
+  }
+
+  /**
+   * Sends the node's text to Claude and inserts the answer's outline as siblings after the node
+   * (`docs/PRODUCT.md` §28.2). The selection and focus stay where they are.
+   */
+  public async evaluateWithAgent(nodeId: NodeId): Promise<void> {
+    const askAgent = this.services.askAgent
+    if (askAgent === undefined || !this.canAskAgent()) return
+    if (this.runtime.snapshot.status !== 'ready') return
+    const { document: questionDocument, location } = this.runtime.ready()
+    const located = requireNode(questionDocument, nodeId)
+    // The answer goes after the question in its list (§28.2), so a heading whose own list is not
+    // displayed asks nothing: the current parent, like `P` (§20.2.13), and an Agenda day.
+    if (nodeId === location.currentParentId || agendaRootOf(questionDocument, located) === located.node) return
+    const prompt = located.node.text.trim()
+    if (prompt === '') return
+    // Questions under one parent form one conversation, which answers one question at a time.
+    const conversation = located.parent?.id ?? 'top-level'
+    if (this.agentRequests.has(conversation)) {
+      this.showAgentNotice('Claude is still answering in this list.')
+      return
+    }
+    if (this.agentRequests.size >= MAX_AGENT_REQUESTS) {
+      this.showAgentNotice(`At most ${MAX_AGENT_REQUESTS} agent requests can run at once.`)
+      return
+    }
+
+    this.agentProgressSubscription ??= this.services.onAgentProgress?.((key, activity) => {
+      const request = this.agentRequests.get(key)
+      if (request === undefined) return
+      this.agentRequests.set(key, { ...request, activity })
+      this.publishAgentRequests()
+    })
+    const tabId = this.activeWorkspaceTabId()
+    this.agentRequests.set(conversation, { conversation, nodeId, tabId, startedAt: this.services.now?.() ?? 0 })
+    this.publishAgentRequests()
+    try {
+      const answer = await askAgent(prompt, conversation)
+      if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
+      const state = this.runtime.ready()
+      if (locateNode(state.document, nodeId) === undefined) return
+      const outline = agentAnswerOutline(answer.text)
+      if (outline.length === 0) return
+
+      // Inserting in reverse order directly after the question keeps the answer's order.
+      let document = state.document
+      for (const root of outline.toReversed()) {
+        document = insertSubtreeSibling(document, nodeId, 'after', root, this.createId)
+      }
+      // The answer's lists show open, so the whole answer is visible at once.
+      const question = requireNode(document, nodeId)
+      let expansion = state.expansion
+      const pending = question.siblings.slice(question.index + 1, question.index + 1 + outline.length)
+      for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+        if (next.children.length === 0) continue
+        expansion = expandNode(expansion, next.id)
+        pending.push(...next.children)
+      }
+      this.endTextSession()
+      // The answer mentions no keyword of its own, so it does not join an open keyword view.
+      this.applyStructural(document, state.location, state.focus, expansion, false)
+      if (answer.usage !== undefined)
+        this.showAgentNotice(agentUsageSummary(answer.usage), AGENT_USAGE_MILLISECONDS, tabId)
+    } catch (error) {
+      // Results go to the tab that asked, even when another tab is active now.
+      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.', undefined, tabId)
+      else this.showAgentNotice(`Claude: ${messageOf(error)}`, AGENT_USAGE_MILLISECONDS, tabId)
+    } finally {
+      this.agentRequests.delete(conversation)
+      this.agentCanceled.delete(conversation)
+      this.publishAgentRequests()
+    }
+  }
+
+  /**
+   * Stops the pending Claude request of the waiting question itself, which may have moved to another
+   * list, or else of the node's list, if there is one.
+   */
+  public cancelAgentRequest(nodeId: NodeId): void {
+    if (this.runtime.snapshot.status !== 'ready') return
+    const located = locateNode(this.runtime.ready().document, nodeId)
+    if (located === undefined) return
+    const own = [...this.agentRequests.values()].find((request) => request.nodeId === nodeId)
+    const conversation = own?.conversation ?? located.parent?.id ?? 'top-level'
+    if (!this.agentRequests.has(conversation) || this.services.cancelAgent === undefined) return
+    this.agentCanceled.add(conversation)
+    this.agentRequests.set(conversation, { ...this.agentRequests.get(conversation)!, activity: 'canceling' })
+    this.publishAgentRequests()
+    void this.services.cancelAgent(conversation).catch((error: unknown) => this.reportError(error))
+  }
+
+  /** The pending request of each conversation, by parent; one request each. */
+  private readonly agentRequests = new Map<string, AgentRequestView>()
+  private readonly agentCanceled = new Set<string>()
+  private agentProgressSubscription: (() => void) | undefined
+  private readonly agentNoticeTimers = new Map<number, unknown>()
+
+  private activeWorkspaceTabId(): number {
+    return this.workspaceTabs.tabs[this.workspaceTabs.active]!.id
+  }
+
+  /** Shows a short status notice in one workspace tab; it clears itself. */
+  private showAgentNotice(
+    message: string,
+    milliseconds = AGENT_NOTICE_MILLISECONDS,
+    tabId = this.activeWorkspaceTabId(),
+  ): void {
+    if (this.runtime.snapshot.status !== 'ready') return
+    const notices = { ...this.runtime.snapshot.agentNotices, [tabId]: message }
+    this.runtime.snapshot = { ...this.runtime.snapshot, agentNotices: notices }
+    this.runtime.emit()
+    const previous = this.agentNoticeTimers.get(tabId)
+    if (previous !== undefined) this.clock.clearTimeout(previous)
+    this.agentNoticeTimers.set(
+      tabId,
+      this.clock.setTimeout(() => {
+        this.agentNoticeTimers.delete(tabId)
+        if (this.runtime.snapshot.status !== 'ready' || this.runtime.snapshot.agentNotices === undefined) return
+        const remaining = { ...this.runtime.snapshot.agentNotices }
+        delete remaining[tabId]
+        const next = { ...this.runtime.snapshot }
+        if (Object.keys(remaining).length > 0) next.agentNotices = remaining
+        else delete next.agentNotices
+        this.runtime.snapshot = next
+        this.runtime.emit()
+      }, milliseconds),
+    )
+  }
+
+  private publishAgentRequests(): void {
+    if (this.runtime.snapshot.status !== 'ready') return
+    const next = { ...this.runtime.snapshot }
+    if (this.agentRequests.size > 0) next.agentRequests = [...this.agentRequests.values()]
+    else delete next.agentRequests
+    this.runtime.snapshot = next
+    this.runtime.emit()
   }
 
   public reindexAllImages(): void {

@@ -34,9 +34,14 @@ function createActions() {
   }
 }
 
+function agentActions() {
+  return { ...createActions(), setAgentEnabled: vi.fn(), showAgentTools: vi.fn() }
+}
+
 function state(
   overrides: Partial<{
     vimEnabled: boolean
+    agentEnabled: boolean
     alwaysOnTop: boolean
     appearance: AppearancePreference
     modalOpen: boolean
@@ -471,5 +476,50 @@ describe('application menu template', () => {
     clickWithChecked(quit, false)
 
     expect(actions.requestQuit).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §28
+  it.each([false, true])(
+    'shows the Claude answers setting (on: %s) and its tool access item only while it is on',
+    (agentEnabled) => {
+      const template = applicationMenuTemplate(state({ agentEnabled }), agentActions())
+
+      const setting = menuItem(template, 'Tree', 'Claude Answers (Experimental)')
+      const labels = submenuItems(template, 'Tree').map((item) => item.label ?? item.type)
+
+      expect([setting.type, setting.checked, setting.enabled]).toEqual(['checkbox', agentEnabled, true])
+      // The updates follow About Tree (§1.3); the setting forms its own group before Quit Tree.
+      expect(labels).toEqual([
+        'About Tree',
+        'Check for Updates…',
+        'Restart and Install Update',
+        'separator',
+        'Claude Answers (Experimental)',
+        ...(agentEnabled ? ['Claude Tool Access'] : []),
+        'separator',
+        'Quit Tree',
+      ])
+    },
+  )
+
+  // @requirement PRODUCT.md §28
+  // @requirement PRODUCT.md §28.4
+  it('passes the new Claude answers state and opens tool access through their actions', () => {
+    const actions = agentActions()
+    const template = applicationMenuTemplate(state({ agentEnabled: true }), actions)
+
+    clickWithChecked(menuItem(template, 'Tree', 'Claude Answers (Experimental)'), false)
+    clickWithChecked(menuItem(template, 'Tree', 'Claude Tool Access'), false)
+
+    expect(actions.setAgentEnabled).toHaveBeenCalledExactlyOnceWith(false)
+    expect(actions.showAgentTools).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §9.4
+  it('disables the Claude items while a modal is open', () => {
+    const template = applicationMenuTemplate(state({ agentEnabled: true, modalOpen: true }), agentActions())
+
+    expect(menuItem(template, 'Tree', 'Claude Answers (Experimental)').enabled).toBe(false)
+    expect(menuItem(template, 'Tree', 'Claude Tool Access').enabled).toBe(false)
   })
 })

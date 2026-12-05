@@ -1,5 +1,6 @@
 // @editing-modes: independent
 import {
+  clickApplicationMenuItem,
   clickApplicationMenuQuit,
   clickApplicationSubmenuItem,
   expect,
@@ -66,7 +67,7 @@ test(
       const root = (await originEditor.boundingBox())!.x
       const child = (await window.locator('.node-row[data-node-id="tree-child"] .node-input').boundingBox())!.x
       const treeFold = (await origin.getByRole('button', { name: 'Collapse node 1' }).boundingBox())!.x
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
 
       await expect(today).toBeFocused()
       await expect(today).toHaveCSS('outline-style', 'none')
@@ -91,7 +92,7 @@ test(
       await expect(fold).toBeFocused()
       await expect(fold).toHaveCSS('outline-style', 'solid')
       expect(await nextRow.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Tree')
     }
   },
 )
@@ -112,7 +113,7 @@ test(
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const week = window.getByLabel('Agenda week')
     const today = week.locator('.agenda-notebook-heading[aria-current="date"]')
     await expect(today).toBeFocused()
@@ -149,7 +150,7 @@ test(
     const restarted = await launchTree(userDataDir)
     await setAgendaToday(restarted.window)
     await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(0)
-    await restarted.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
     await expect(
       restarted.window.getByLabel('Agenda week').locator('.node-row[data-depth="1"] .node-input'),
     ).toHaveValue('Nested calendar note')
@@ -183,9 +184,9 @@ test(
       },
       location: { currentParentId: null, selectedNodeId: 'origin' },
     })
-    const { window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const week = window.getByLabel('Agenda week')
     const todayHeading = week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
     const viewport = window.locator('.scroll-viewport')

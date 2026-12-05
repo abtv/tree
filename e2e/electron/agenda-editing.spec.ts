@@ -3,6 +3,7 @@ import type { ElectronApplication, Locator } from '@playwright/test'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
+  clickApplicationMenuItem,
   clickApplicationMenuQuit,
   expect,
   fireIdleSave,
@@ -90,7 +91,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     const { app, window } = await launchTree(userDataDir)
     await window.clock.install()
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await setCursor(input, 11)
     const gate = await hold(app, 'tree:read-clipboard')
@@ -120,7 +121,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await setCursor(input, text.length)
     const gate = await hold(app, 'tree:write-attachment')
@@ -141,7 +142,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     ])
     const restarted = await launchTree(userDataDir)
     await setAgendaToday(restarted.window)
-    await restarted.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
     await expect(restarted.window.locator('[data-node-id="note"]').getByAltText('Attached image')).toBeVisible()
   })
 
@@ -151,7 +152,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await window.evaluate(() => {
       for (const name of ['cut', 'copy', 'paste'])
@@ -189,9 +190,9 @@ test.describe('Agenda composition in Vim Insert', { tag: '@input' }, () => {
   // @requirement PRODUCT.md §23.9
   test('keeps Chromium composition and repeated key input continuous in decorated text', async ({ userDataDir }) => {
     seed(userDataDir)
-    const { window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await input.click()
     await window.keyboard.press('Escape')

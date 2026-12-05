@@ -3,6 +3,7 @@ import type { Locator } from '@playwright/test'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
+  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -69,7 +70,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
         await window.keyboard.press('Meta+Enter')
         for (const view of ['tree', 'agenda'] as const) {
           if (view === 'agenda') {
-            await window.keyboard.press('Meta+p')
+            await clickApplicationMenuItem(app, 'View', 'Agenda')
             const todayHeading = window.locator('.agenda-notebook-heading[aria-current="date"]')
             await expect(todayHeading).toHaveCSS('font-weight', '400')
           }
@@ -125,7 +126,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
       await window.keyboard.press('Meta+Enter')
       for (const view of ['tree', 'agenda'] as const) {
         if (view === 'agenda') {
-          await window.keyboard.press('Meta+p')
+          await clickApplicationMenuItem(app, 'View', 'Agenda')
           await window.locator('[data-node-id="calendar-a"] .node-input').click()
           await window.keyboard.press('Meta+Enter')
         }
@@ -147,7 +148,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
         }
       }
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Tree')
       await input.click()
       await window.keyboard.press('Meta+Enter')
 

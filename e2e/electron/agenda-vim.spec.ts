@@ -1,7 +1,7 @@
 // @editing-modes: vim
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
-import { expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
+import { clickApplicationMenuItem, expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
 
 const dayId = (day: number) => agendaDayId(dayNumberOf({ year: 2026, month: 10, day }))
 
@@ -35,9 +35,9 @@ function seed(userDataDir: string): void {
 // @requirement PRODUCT.md §23.13
 test('restores a Visual range from its read-only date heading', { tag: '@input' }, async ({ userDataDir }) => {
   seed(userDataDir)
-  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await setAgendaToday(window)
-  await window.keyboard.press('Meta+p')
+  await clickApplicationMenuItem(app, 'View', 'Agenda')
   const heading = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
   const note = window.locator('[data-node-id="one"] .node-input')
   await window.keyboard.press('j')
@@ -71,9 +71,9 @@ test(
   { tag: '@input' },
   async ({ userDataDir }) => {
     seed(userDataDir)
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const first = window.locator('[data-node-id="one"] .node-input')
     const second = window.locator('[data-node-id="two"] .node-input')
     const friday = window.getByRole('textbox', { name: 'Fri Oct 9', exact: true })

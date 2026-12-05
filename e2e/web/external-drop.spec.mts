@@ -34,7 +34,8 @@ for (const vim of [false, true]) {
     await expectExternalDropBlocked(page, editor)
 
     const agendaId = await addAgendaFixtureNote(page, '2026-10-25 Original calendar note')
-    await page.keyboard.press('ControlOrMeta+p')
+    await page.locator('#tree-menu-button').click()
+    await page.locator('#prototype-agenda').click()
     const agendaEditor = page.locator(`.agenda-notebook [data-node-id="${agendaId}"] .node-input`)
 
     await expect(agendaEditor).toBeVisible()

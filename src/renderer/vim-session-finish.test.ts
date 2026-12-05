@@ -311,6 +311,7 @@ describe('command interruption policy', () => {
     { reason: 'search-open', keeps: true, block: undefined },
     { reason: 'focus-borrow', keeps: true, block: undefined },
     { reason: 'selection-command', keeps: true, block: undefined },
+    { reason: 'text-read', keeps: true, block: undefined },
     { reason: 'command', keeps: true, block: undefined },
   ] as const)('ends or keeps character Visual mode with its range for $reason', async ({ reason, keeps, block }) => {
     const f = await commandFixture('visual')
@@ -338,6 +339,7 @@ describe('command interruption policy', () => {
     { reason: 'search-jump', normal: false, preserve: true, cursor: 1, clear: false },
     { reason: 'history', normal: true, preserve: false, cursor: 0, clear: true },
     { reason: 'selection-command', normal: true, preserve: true, cursor: 1, clear: true },
+    { reason: 'text-read', normal: false, preserve: true, cursor: 1, clear: true },
   ] as const)('resolves Replace for $reason without losing its command-specific outcome', async (expected) => {
     const f = await commandFixture('replace')
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
@@ -367,6 +369,7 @@ describe('command interruption policy', () => {
     { reason: 'search-jump', consumed: true, clear: false },
     { reason: 'history', consumed: true, clear: true },
     { reason: 'selection-command', consumed: false, clear: true },
+    { reason: 'text-read', consumed: true, clear: true },
     { reason: 'command', consumed: false, clear: true },
   ] as const)('preserves Insert mode and previous repeat through $reason', async ({ reason, consumed, clear }) => {
     const f = await commandFixture('insert')
@@ -388,15 +391,16 @@ describe('command interruption policy', () => {
     expect(f.node().text).toBe('hello')
   })
 
-  it.each(['text-edit', 'navigation', 'view-change', 'history', 'selection-command', 'command'] as const)(
-    'retains a whole-node range only for a text edit (%s)',
+  it.each(['text-edit', 'text-read', 'navigation', 'view-change', 'history', 'selection-command', 'command'] as const)(
+    'retains a whole-node range only for a text edit or read (%s)',
     async (reason) => {
       const f = await commandFixture('visual-node')
+      const retains = reason === 'text-edit' || reason === 'text-read'
 
       prepareVimCommand(f.vim, reason, f.element)
 
-      expect(f.nodeVisual()).toBe(reason === 'text-edit')
-      expect(f.vim.mode).toBe(reason === 'text-edit' ? 'visual-node' : 'normal')
+      expect(f.nodeVisual()).toBe(retains)
+      expect(f.vim.mode).toBe(retains ? 'visual-node' : 'normal')
       expect(f.commandState.lastChange).toBe(f.previous)
     },
   )

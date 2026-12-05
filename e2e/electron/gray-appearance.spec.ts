@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   agendaDay,
   checkedApplicationSubmenuItems,
+  clickApplicationMenuItem,
   clickApplicationSubmenuItem,
   closeApp,
   expect,
@@ -225,7 +226,7 @@ test(
     for (const view of ['tree', 'agenda']) {
       if (view === 'agenda') {
         await setAgendaToday(window)
-        await window.keyboard.press('Meta+p')
+        await clickApplicationMenuItem(app, 'View', 'Agenda')
       }
 
       const dates = window.locator('.date-past')

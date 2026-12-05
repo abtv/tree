@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchSessionSnapshot } from '../application/search-session'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
-import { getCaret } from './editor-dom'
 import { findPromptComposition, isCommittedCompositionInput } from './editor-composition'
 
 export function SearchPrompt({
@@ -13,8 +12,6 @@ export function SearchPrompt({
   navigate,
   beginEditing,
   vim = false,
-  allowAgenda = true,
-  beforeViewChange,
 }: {
   store: EditorStore
   snapshot: SearchSessionSnapshot
@@ -23,9 +20,6 @@ export function SearchPrompt({
   navigate?: (direction: -1 | 1) => void
   beginEditing?: () => void
   vim?: boolean
-  allowAgenda?: boolean
-  /** Resolves the editor's sessions and modes before `Cmd+P` switches between Tree and Agenda. */
-  beforeViewChange?: () => void
 }): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null)
   const editing = snapshot.draft !== undefined
@@ -94,16 +88,8 @@ export function SearchPrompt({
           event.stopPropagation()
           if (findPromptComposition.owns(event.currentTarget) || event.nativeEvent.isComposing) return
           if (shortcuts.isPrimary(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+            // Cmd+P asks Claude about a node (`docs/PRODUCT.md` §28.1); the find prompt has no node to ask about.
             event.preventDefault()
-            if (!allowAgenda) return
-            store.search.cancelDraft()
-            restoreEditor()
-            const active = document.activeElement
-            // The switch reaches another view, as the other `Cmd+P` paths do (PRODUCT §20.2.6).
-            beforeViewChange?.()
-            const state = store.getSnapshot()
-            if (state.status === 'ready' && state.agendaNotebook !== undefined) store.closeAgenda()
-            else store.openAgenda(active instanceof HTMLElement ? getCaret(active) : undefined)
           } else if (event.key === 'Escape') {
             event.preventDefault()
             store.hideSearch()

@@ -63,11 +63,13 @@ function keyEvent(
     shiftKey?: boolean
     isComposing?: boolean
     repeat?: boolean
+    code?: string
   } = {},
 ) {
   return {
     currentTarget: input,
     key,
+    code: options.code ?? '',
     altKey: options.altKey ?? false,
     ctrlKey: options.ctrlKey ?? false,
     metaKey: options.metaKey ?? false,
@@ -2572,38 +2574,75 @@ describe('editor keyboard handler', () => {
     expect(vim.mode).toBe('insert')
   })
 
-  it.each(['insert', 'replace', 'visual', 'visual-node', 'normal'] as const)(
-    'resolves %s and command assembly before Cmd+P opens Agenda at the live cursor',
+  // @requirement PRODUCT.md §28.1
+  it.each(['insert', 'replace', 'normal', 'visual', 'visual-node'] as const)(
+    'commits pending %s edits, clears a pending command and keeps the mode before Cmd+P asks Claude',
     (mode) => {
       const store = createStore()
       const input = document.createElement('textarea')
       input.value = 'text'
-      input.setSelectionRange(2, 2)
       const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, mode)
       vim.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
-      // Only character Visual mode owns a range.
-      if (mode === 'visual') setVisualRange(vim.commandState, 'node', 0, 2, true)
       vim.finishReplace = vi.fn(() => true)
+      vim.finishInsert = vi.fn()
+      const exitNodeVisual = vi.fn()
+      vim.nodeVisual = { ...vim.nodeVisual, exit: exitNodeVisual } as typeof vim.nodeVisual
       const event = keyEvent(input, 'p', { metaKey: true })
 
       handle(event)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(vim.finishInsert).toHaveBeenCalledWith(input)
-      expect(store.openAgenda).toHaveBeenCalledWith(2)
-      expect(vim.commandState.pending).toBeUndefined()
-      expect(vim.commandState.visualAnchor).toBeUndefined()
-      expect(vim.commandState.visualFocus).toBeUndefined()
-      // Opening Agenda reaches another place, so both Visual modes end (PRODUCT §20.2.6).
-      expect(vim.mode).toBe(mode === 'insert' ? 'insert' : 'normal')
-      if (mode === 'replace') {
-        expect(vim.finishReplace).toHaveBeenCalledWith(input, false)
-        expect(vi.mocked(vim.finishReplace).mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(store.openAgenda).mock.invocationCallOrder[0]!,
+      expect(store.evaluateWithAgent).toHaveBeenCalledExactlyOnceWith('node')
+      expect(store.openAgenda).not.toHaveBeenCalled()
+      expect(vim.mode).toBe(mode)
+      expect(exitNodeVisual).not.toHaveBeenCalled()
+      // Insert mode assembles no command, so only the others have one to clear.
+      if (mode !== 'insert') expect(vim.commandState.pending).toBeUndefined()
+      const commit = mode === 'replace' ? vim.finishReplace : mode === 'insert' ? vim.finishInsert : undefined
+      if (commit !== undefined) {
+        expect(vi.mocked(commit).mock.invocationCallOrder[0]).toBeLessThan(
+          vi.mocked(store.evaluateWithAgent).mock.invocationCallOrder[0]!,
         )
       }
     },
   )
+
+  // @requirement PRODUCT.md §28.3
+  it('sends one Claude request for a held Cmd+P and stops it with Cmd+Option+P', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    const { handle } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'normal')
+    const repeat = keyEvent(input, 'p', { metaKey: true, repeat: true })
+    const cancel = keyEvent(input, 'π', { metaKey: true, altKey: true, code: 'KeyP' })
+
+    handle(keyEvent(input, 'p', { metaKey: true }))
+    handle(repeat)
+    handle(cancel)
+
+    expect(store.evaluateWithAgent).toHaveBeenCalledOnce()
+    expect(repeat.preventDefault).toHaveBeenCalledOnce()
+    expect(cancel.preventDefault).toHaveBeenCalledOnce()
+    expect(store.cancelAgentRequest).toHaveBeenCalledExactlyOnceWith('node')
+  })
+
+  // @requirement PRODUCT.md §28
+  it('keeps the Replace session and a pending command when Cmd+P cannot ask Claude', () => {
+    const store = createStore()
+    vi.mocked(store.canAskAgent).mockReturnValue(false)
+    const input = document.createElement('textarea')
+    const { handle, vim } = vimHandler(store, { id: 'node', text: 'text', children: [] }, 'replace')
+    vim.commandState.pending = { count: '2', motionCount: '', prefix: 'g' }
+    const pending = vim.commandState.pending
+    vim.finishReplace = vi.fn(() => true)
+    const event = keyEvent(input, 'p', { metaKey: true })
+
+    handle(event)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(store.evaluateWithAgent).not.toHaveBeenCalled()
+    expect(vim.finishReplace).not.toHaveBeenCalled()
+    expect(vim.commandState.pending).toBe(pending)
+  })
 
   it('commits and ends a pending Replace session before Cmd+. enters the selected node', () => {
     const store = createStore()

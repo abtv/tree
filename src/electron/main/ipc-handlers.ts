@@ -15,6 +15,7 @@ import {
 } from './ipc-security'
 import {
   ipcChannels,
+  ipcEvents,
   isAppUpdateVersion,
   isTabMenuState,
   type NotesMenuState,
@@ -25,7 +26,7 @@ import {
 import type { NotesArchiveController } from './notes-archive-controller'
 import type { FileServices } from '../../infrastructure/main/file-services'
 import { readClipboard, writeClipboard, type NativeClipboard } from '../../infrastructure/main/clipboard'
-import type { EditorContextMenuCommand, EditorContextMenuRequest } from '../../shared/ipc'
+import type { AgentAnswer, EditorContextMenuCommand, EditorContextMenuRequest } from '../../shared/ipc'
 import type { WebContents } from 'electron'
 import { EMOJI_HISTORY_LIMIT, normalizeEmojiHistory } from '../../domain/emoji-completion'
 
@@ -40,6 +41,13 @@ export interface IpcMain {
 
 export interface IpcHandlerDependencies {
   imageToText?: { recognize(read: () => Promise<Uint8Array | null>): Promise<string[]>; cancel(): void }
+  askAgent?: (
+    prompt: string,
+    conversation: string,
+    signal: AbortSignal,
+    onProgress: (activity: string) => void,
+  ) => Promise<AgentAnswer>
+  getAgentEnabled?: () => boolean
   getUpdateCommands?: () => UpdateCommandsState
   runUpdateCommand?: (command: UpdateCommand) => void
   setRendererModalOpen?: (open: boolean) => void
@@ -76,6 +84,8 @@ export interface IpcHandlerDependencies {
 
 export function registerIpcHandlers({
   imageToText,
+  getAgentEnabled,
+  askAgent,
   getUpdateCommands,
   runUpdateCommand,
   setRendererModalOpen,
@@ -121,6 +131,45 @@ export function registerIpcHandlers({
     try {
       return await imageToText.recognize(() => fileServices.readAttachment(id))
     } finally {
+      event.sender?.removeListener('destroyed', cancel)
+      event.sender?.removeListener('render-process-gone', cancel)
+      event.sender?.removeListener('did-start-loading', cancel)
+    }
+  })
+
+  // The pending Claude request of each conversation, so the renderer can stop it.
+  const agentControllers = new Map<string, AbortController>()
+  ipcMain.handle(ipcChannels.cancelAgent, (event, conversation, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    if (typeof conversation !== 'string') throw new Error('Invalid agent conversation.')
+    agentControllers.get(conversation)?.abort()
+  })
+
+  ipcMain.handle(ipcChannels.askAgent, async (event, prompt, conversation, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    if (typeof prompt !== 'string' || prompt.trim() === '' || prompt.length > 100_000)
+      throw new Error('Invalid agent prompt.')
+    if (typeof conversation !== 'string' || conversation === '' || conversation.length > 256)
+      throw new Error('Invalid agent conversation.')
+    if (askAgent === undefined) throw new Error('Claude is unavailable.')
+    // The renderer does not ask while the setting is off; this check holds even if it does.
+    if (getAgentEnabled?.() !== true) throw new Error('Claude answers are turned off.')
+    const controller = new AbortController()
+    const cancel = (): void => controller.abort()
+    event.sender?.once('destroyed', cancel)
+    event.sender?.once('render-process-gone', cancel)
+    event.sender?.once('did-start-loading', cancel)
+    agentControllers.set(conversation, controller)
+    const progress = (activity: string): void => {
+      if (event.sender !== undefined && !event.sender.isDestroyed())
+        event.sender.send(ipcEvents.agentProgress, conversation, activity)
+    }
+    try {
+      return await askAgent(prompt, conversation, controller.signal, progress)
+    } finally {
+      if (agentControllers.get(conversation) === controller) agentControllers.delete(conversation)
       event.sender?.removeListener('destroyed', cancel)
       event.sender?.removeListener('render-process-gone', cancel)
       event.sender?.removeListener('did-start-loading', cancel)
@@ -317,6 +366,11 @@ export function registerIpcHandlers({
     requireNoArguments(args)
     if (typeof value !== 'boolean') throw new Error('Invalid line numbers setting.')
     setLineNumbers(value)
+  })
+  ipcMain.handle(ipcChannels.getAgentEnabled, (event, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    return getAgentEnabled?.() ?? false
   })
   ipcMain.handle(ipcChannels.setVimEnabled, (event, value) => {
     requireTrustedRenderer(event)

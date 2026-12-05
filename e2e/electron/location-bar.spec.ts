@@ -1,6 +1,6 @@
 // @editing-modes: independent
 import { dayNumberOf } from '../../src/domain/calendar-date'
-import { expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
+import { clickApplicationMenuItem, expect, launchTree, seedDocument, setAgendaToday, test } from './fixtures'
 
 // Committed baselines of the Agenda location bar.
 // @requirement PRODUCT.md §2.2
@@ -14,13 +14,13 @@ test(
       document: { roots: [{ id: 'item', text: '2026-10-09 Review', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'item' },
     })
-    const { window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
 
     await setAgendaToday(window)
     const root = window.getByRole('button', { name: 'Top level', exact: true })
     const treeIcon = await root.locator('svg').boundingBox()
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const bar = window.locator('.agenda-location-bar')
     const agendaStart = await bar.evaluate((element) => element.firstElementChild!.getBoundingClientRect().left)
 
@@ -45,7 +45,7 @@ test(
     await expect(calendar).toBeVisible()
     await expect(bar).toHaveScreenshot('agenda-location-focused.png')
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Tree')
 
     await expect(root).toBeVisible()
   },

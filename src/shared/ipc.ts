@@ -11,6 +11,8 @@ export const NOTES_RECOVERY_REQUIRED_MESSAGE = 'Restart Tree to complete the not
 
 export const ipcChannels = {
   imageToText: 'tree:image-to-text',
+  askAgent: 'tree:ask-agent',
+  cancelAgent: 'tree:cancel-agent',
   getUpdateCommands: 'tree:get-update-commands',
   runUpdateCommand: 'tree:run-update-command',
   setRendererModalOpen: 'tree:set-renderer-modal-open',
@@ -34,6 +36,7 @@ export const ipcChannels = {
   getAlwaysOnTop: 'tree:get-always-on-top',
   setAlwaysOnTop: 'tree:set-always-on-top',
   getVimEnabled: 'tree:get-vim-enabled',
+  getAgentEnabled: 'tree:get-agent-enabled',
   setVimEnabled: 'tree:set-vim-enabled',
   getLineNumbers: 'tree:get-line-numbers',
   setLineNumbers: 'tree:set-line-numbers',
@@ -63,6 +66,8 @@ export const ipcEvents = {
   appUpdateFinished: 'tree:app-update-finished',
   alwaysOnTopChanged: 'tree:always-on-top-changed',
   vimEnabledChanged: 'tree:vim-enabled-changed',
+  agentEnabledChanged: 'tree:agent-enabled-changed',
+  agentProgress: 'tree:agent-progress',
   appearanceChanged: 'tree:appearance-changed',
   notesProgress: 'tree:notes-progress',
   notesMenuCommand: 'tree:notes-menu-command',
@@ -158,6 +163,28 @@ export function isTabMenuState(value: unknown): value is TabMenuState {
   return value === 'unavailable' || value === 'single' || value === 'multiple'
 }
 
+/** What one Claude answer used, as Claude Code reported it. */
+export interface AgentUsage {
+  /** The model that wrote most of the answer, for example `claude-haiku-5-5`. */
+  readonly model?: string
+  /** Input tokens, including cache reads and writes. */
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly durationMs?: number
+  /** Tool calls the permission rules refused. */
+  readonly deniedTools: number
+  /** Input and output tokens of every answer in this Claude session so far, this one included. */
+  readonly sessionTokens?: number
+  readonly effort?: string
+  /** The share of the model's context window still free after this answer, 0–100. */
+  readonly contextLeftPercent?: number
+}
+
+export interface AgentAnswer {
+  readonly text: string
+  readonly usage?: AgentUsage
+}
+
 export type ClipboardPayload =
   { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }
 
@@ -182,6 +209,15 @@ export type EditorContextMenuCommand = 'cut' | 'copy' | 'paste' | 'selectAll' | 
 
 export interface TreeApi {
   imageToText?: (attachmentId: string) => Promise<string[]>
+  /**
+   * Sends a prompt to the local Claude Code CLI and resolves with its answer. Prompts with the
+   * same conversation key continue one Claude session.
+   */
+  askAgent?: (prompt: string, conversation: string) => Promise<AgentAnswer>
+  /** Stops the conversation's pending request; it then fails as canceled. */
+  cancelAgent?: (conversation: string) => Promise<void>
+  /** Reports what the agent is doing, such as `WebSearch: query`; returns the unsubscribe function. */
+  onAgentProgress?: (listener: (conversation: string, activity: string) => void) => () => void
   getUpdateCommands?: () => Promise<UpdateCommandsState>
   runUpdateCommand?: (command: UpdateCommand, version?: string) => Promise<void>
   onUpdateCommandsChanged?: (listener: (state: UpdateCommandsState) => void) => () => void
@@ -229,6 +265,9 @@ export interface TreeApi {
   /** Fires when the application menu changes the setting, so the renderer can follow it. */
   onAlwaysOnTopChanged?: (listener: (alwaysOnTop: boolean) => void) => () => void
   onVimEnabledChanged?: (listener: (vimEnabled: boolean) => void) => () => void
+  /** Whether the experimental Claude answers setting is on; Cmd+P does nothing while it is off. */
+  getAgentEnabled?: () => Promise<boolean>
+  onAgentEnabledChanged?: (listener: (enabled: boolean) => void) => () => void
   onViewMenuCommand?: (listener: (command: ViewMenuCommand) => void) => () => void
   onFindMenuCommand?: (listener: (command: FindMenuCommand) => void) => () => void
   onTabMenuCommand?: (listener: (command: TabMenuCommand) => void) => () => void

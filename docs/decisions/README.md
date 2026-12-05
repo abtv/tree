@@ -39,5 +39,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
 | [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
 | [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Accepted | 2026-12-03 |
+| [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Accepted | 2026-12-05 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

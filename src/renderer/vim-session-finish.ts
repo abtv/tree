@@ -64,6 +64,7 @@ type VimCommandInterruption =
   | 'history'
   | 'select-all'
   | 'selection-command'
+  | 'text-read'
   | 'command'
 
 function leaveCommandAssembly(vim: VimTextCommandState): void {
@@ -100,7 +101,9 @@ function leaveCharacterVisual(
  * choosing commit flags, clearing owners and changing modes themselves. These policies deliberately
  * differ: search borrows the current mode, text edits preserve selection, and history retreats the
  * Replace caret. Text edits, navigation, view changes, history and select-all end character Visual
- * mode; search, a borrowed focus, a strikethrough toggle and a fold command keep it with its range.
+ * mode; search, a borrowed focus, a text read, a strikethrough toggle and a fold command keep it with
+ * its range. A text read (asking Claude about the node, PRODUCT §28.1) commits Insert and Replace edits
+ * so the store holds the text, and keeps every mode.
  * None captures an Insert change for dot-repeat (PRODUCT §20.2.5/6/19).
  */
 export function prepareVimCommand(
@@ -181,6 +184,12 @@ export function prepareVimCommand(
         vim.setMode('normal')
       }
       leaveCommandAssembly(vim)
+      return
+    case 'text-read':
+      if (input !== undefined) vim.finishInsert?.(input)
+      if (mode === 'replace') vim.finishReplace?.(input, false, true)
+      if (mode === 'visual' || mode === 'visual-node') clearPending(vim.commandState)
+      else clearCommandAssembly(vim.commandState)
       return
     case 'command':
       leaveCommandAssembly(vim)

@@ -1,5 +1,5 @@
 import type { AttachmentId, Document, Location, NodeId, PersistedEditorState } from '../domain/document'
-import type { ClipboardContent, ClipboardPayload, ClipboardWritePayload } from '../shared/ipc'
+import type { AgentAnswer, ClipboardContent, ClipboardPayload, ClipboardWritePayload } from '../shared/ipc'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { ExpansionState } from './expansion-state'
 import type { DayNumber } from '../domain/calendar-date'
@@ -17,6 +17,14 @@ export interface EditorServices {
   /** A cut or paste can still change the document after its platform I/O finishes. */
   onPendingEditsChanged?(pending: boolean): void
   imageToText?(attachmentId: AttachmentId): Promise<string[]>
+  /** Asks the local Claude Code and resolves with its answer (`docs/PRODUCT.md` §28). */
+  askAgent?(prompt: string, conversation: string): Promise<AgentAnswer>
+  /** Whether the experimental Claude answers setting is on. */
+  isAgentEnabled?(): boolean
+  cancelAgent?(conversation: string): Promise<void>
+  /** Milliseconds since the epoch, for the elapsed time of Claude requests. */
+  now?(): number
+  onAgentProgress?(listener: (conversation: string, activity: string) => void): () => void
   loadEmojiHistory?(): Promise<unknown>
   saveEmojiHistory?(names: readonly string[]): Promise<void>
   today?(): DayNumber
@@ -29,6 +37,17 @@ export interface EditorServices {
   /** Reads the PNG header sizes of up to `MAX_ATTACHMENT_SIZE_BATCH` attachments; null when unreadable. */
   readAttachmentDimensions?(ids: readonly AttachmentId[]): Promise<Array<AttachmentDimensions | null>>
   cleanupAttachments(referencedIds: AttachmentId[]): Promise<void>
+}
+
+/** A pending Claude request: the question node and what Claude reports doing. */
+export interface AgentRequestView {
+  readonly conversation: string
+  readonly nodeId: NodeId
+  /** The workspace tab the request was sent from; only that tab shows its status. */
+  readonly tabId: number
+  /** When the request was sent, from `EditorServices.now`; 0 without a clock. */
+  readonly startedAt: number
+  readonly activity?: string
 }
 
 export interface Clock {
@@ -60,6 +79,10 @@ export type EditorSnapshot =
       keywordView?: KeywordViewState
       saveError?: string
       operationError?: string
+      /** The Claude requests still running, oldest first. */
+      agentRequests?: readonly AgentRequestView[]
+      /** Short Claude notices by workspace tab id; each clears after a few seconds. */
+      agentNotices?: Readonly<Record<number, string>>
       persistenceLocked?: boolean
       quitWithoutSavingPrompt?: boolean
     }

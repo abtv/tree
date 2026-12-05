@@ -49,7 +49,7 @@ it.each([false, true])(
   async (vimEnabled) => {
     const date = { year: 2026, month: 10, day: 8 }
     const today = dayNumberOf(date)
-    const { container } = await renderApp({
+    const { container, store } = await renderApp({
       vimEnabled,
       services: { today: () => today },
       document: {
@@ -67,7 +67,8 @@ it.each([false, true])(
     })
     const editor = await editorAt(container, 1)
     editor.focus()
-    await userEvent.keyboard('{Meta>}p{/Meta}')
+    // The View menu's Agenda command; Agenda has no keyboard shortcut outside Vim (`docs/PRODUCT.md` §23.1).
+    store.openAgenda(0)
     const row = () => container.querySelector<HTMLElement>('.node-row[data-node-id="calendar-entry"]')
     await vi.waitFor(() => {
       if (row() === null) throw new Error('The Calendar note is not visible yet')

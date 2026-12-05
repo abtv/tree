@@ -733,6 +733,14 @@ In particular, domain tests should cover:
 
 Tests should verify behavior rather than implementation details.
 
+### Agent processes in tests
+
+No test starts a real agent CLI, such as Claude Code or Codex: it would use the owner's account, subscription and connected services. A test replaces the process with a mocked `node:child_process` or with the fake CLI `e2e/electron/fake-claude.mts`.
+
+* `e2e/electron/agent-process-guard.cjs` refuses to start a known agent command or agent package, directly or through a shell, `env` or `npx`. Every Vitest worker installs it through `src/test/agent-process-guard-setup.ts`, and every Electron launch installs it through `e2e/electron/electron-entry.cjs`. Add a new agent's command and package names to the guard together with its integration.
+* The Electron test entry sets `TREE_CLAUDE_PATH` to the fake command that a test names in `TREE_E2E_FAKE_CLAUDE`, or else to a path that does not exist. The value of the test process's own `TREE_CLAUDE_PATH` is ignored, and the unpackaged application tries no other path.
+* The release check `scripts/packaged-smoke.mts` starts the packaged application, which accepts no test path, with a new profile; Claude Answers is off there and the run sends no request.
+
 Requirement traceability uses a standalone comment directly above a test or suite:
 
 ```typescript

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
   attachmentPath,
+  clickApplicationMenuItem,
   expect,
   launchTree,
   screenshotContentSize,
@@ -200,11 +201,11 @@ test.describe('Layout stability when leaving a node', () => {
         },
         location: { currentParentId: null, selectedNodeId: 'first' },
       })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
 
       await expect(window.locator('[data-node-id="image"]')).toHaveCount(0)
 
@@ -223,7 +224,7 @@ test.describe('Layout stability when leaving a node', () => {
         })
         observer.observe(document.body, { childList: true, subtree: true })
       })
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Tree')
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 

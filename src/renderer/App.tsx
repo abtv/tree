@@ -31,6 +31,7 @@ import { VimHelpView, type VimHelpSearchCommand } from './VimHelpView'
 import { prepareVimCommand } from './vim-session-finish'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { NodeInput } from './NodeInput'
+import { AgentStatus } from './AgentStatus'
 import { SearchPrompt } from './SearchPrompt'
 import { findPromptComposition } from './editor-composition'
 import { createBlankPressFocus } from './blank-press-focus'
@@ -54,7 +55,6 @@ import { BooleanPreference, type EditingPreferences } from './editing-preference
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
 import { captureFocusRestoration, getCaret } from './editor-dom'
-import { useAgendaRepeat } from './use-agenda-repeat'
 import { StatusBar } from './StatusBar'
 import { WorkspaceTabBar } from './WorkspaceTabBar'
 import { useWorkspaceTabs } from './use-workspace-tabs'
@@ -333,7 +333,6 @@ export function App({
       store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
     }
   }
-  useAgendaRepeat({ shortcuts, blocked: updateBlocked || vimHelpOpen, switchView: switchAgendaView })
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
   // Tab commands need no open dialog, Vim help, update block or command panel (`docs/PRODUCT.md` §27). The panel
   // runs its tab commands after it closes, so it checks the rest.
@@ -811,18 +810,7 @@ export function App({
         if (vimHelpOpen) {
           const target = event.target
           if (!(target instanceof Element) || target.closest('dialog, [role="dialog"]')) return
-          if (
-            event.key.toLowerCase() === 'p' &&
-            shortcuts.isPrimary(event) &&
-            !shortcuts.hasNonPrimaryCtrl(event) &&
-            !event.shiftKey &&
-            !event.altKey &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault()
-            event.stopPropagation()
-            switchAgendaView()
-          } else if (event.key === 'Escape' && !target.closest('.vim-help-view, .vim-search-line')) {
+          if (event.key === 'Escape' && !target.closest('.vim-help-view, .vim-search-line')) {
             event.preventDefault()
             event.stopPropagation()
             closeVimHelp()
@@ -834,19 +822,9 @@ export function App({
         if (command !== undefined) dispatchLeaderCommand(command)
       }}
       onKeyDown={(event) => {
-        if (vimHelpOpen) return
-        const target = event.target
-        if (
-          !(target instanceof Element) ||
-          target.closest(
-            '.node-input, .agenda-notebook, .command-input-line, .search-controls, dialog, [role="dialog"]',
-          )
-        )
-          return
-        if (shortcuts.isPrimary(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
-          event.preventDefault()
-          switchAgendaView()
-        }
+        // Cmd+P asks Claude in a node editor (`docs/PRODUCT.md` §28.1); elsewhere it does nothing.
+        // Tree has no print command, so the shortcut never opens the browser's Print dialog.
+        if (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'p') event.preventDefault()
       }}
     >
       {workspaceTabs.tabs.length > 1 && !vimHelpOpen ? (
@@ -944,20 +922,6 @@ export function App({
         }}
       >
         <section
-          onKeyDownCapture={(event) => {
-            if (
-              agendaNotebook === undefined ||
-              vimHelpOpen ||
-              isEditorComposing(event.target) ||
-              !shortcuts.isPrimary(event)
-            )
-              return
-            if (!event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
-              event.preventDefault()
-              event.stopPropagation()
-              switchAgendaView()
-            }
-          }}
           onClick={(event) => {
             if (
               event.button === 0 &&
@@ -1130,7 +1094,6 @@ export function App({
             shortcuts={shortcuts}
             navigate={localSearch.navigate}
             beginEditing={() => localSearch.open(false)}
-            beforeViewChange={beforeViewChange}
           />
           <SearchCount
             pending={search.pending}
@@ -1190,6 +1153,15 @@ export function App({
             </span>
           )}
           {operationError}
+          {/* Each workspace tab shows only its own Claude notices and requests. */}
+          {state.agentNotices?.[workspaceTabs.tabs[workspaceTabs.active]!.id] === undefined ? null : (
+            <span className="agent-notice" role="status">
+              {state.agentNotices[workspaceTabs.tabs[workspaceTabs.active]!.id]}
+            </span>
+          )}
+          {state.agentRequests === undefined ? null : (
+            <AgentStatus requests={state.agentRequests} tabId={workspaceTabs.tabs[workspaceTabs.active]!.id} />
+          )}
           {persistenceLocked ? (
             <span className="save-error persistence-locked" role="alert">
               {SAVE_LOCKED_MESSAGE}
@@ -1209,7 +1181,6 @@ export function App({
                   shortcuts={shortcuts}
                   navigate={localSearch.navigate}
                   vim
-                  beforeViewChange={beforeViewChange}
                 />
               ) : (
                 <span>/{search.confirmed}</span>

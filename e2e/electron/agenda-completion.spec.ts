@@ -129,7 +129,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
 
         await setAgendaToday(window)
         if (view === 'Agenda') {
-          await window.keyboard.press('Meta+p')
+          await clickApplicationMenuItem(app, 'View', 'Agenda')
           await window.locator('[data-node-id="n"] .node-input').click()
         }
         const input =
@@ -227,7 +227,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
-        await window.keyboard.press('Meta+p')
+        await clickApplicationMenuItem(app, 'View', 'Agenda')
         await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =

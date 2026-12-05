@@ -15,6 +15,15 @@ export const treeApi: TreeApi = {
   ...(process.platform === 'darwin' && process.arch === 'arm64'
     ? { imageToText: (id: string) => ipcRenderer.invoke(ipcChannels.imageToText, id) }
     : {}),
+  askAgent: (prompt: string, conversation: string) => ipcRenderer.invoke(ipcChannels.askAgent, prompt, conversation),
+  cancelAgent: (conversation: string) => ipcRenderer.invoke(ipcChannels.cancelAgent, conversation),
+  onAgentProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, conversation: unknown, activity: unknown): void => {
+      if (typeof conversation === 'string' && typeof activity === 'string') listener(conversation, activity)
+    }
+    ipcRenderer.on(ipcEvents.agentProgress, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.agentProgress, handler)
+  },
   getUpdateCommands: () => ipcRenderer.invoke(ipcChannels.getUpdateCommands),
   runUpdateCommand: (command, version) =>
     version === undefined
@@ -156,6 +165,14 @@ export const treeApi: TreeApi = {
     const handler = (_event: Electron.IpcRendererEvent, value: boolean): void => listener(value)
     ipcRenderer.on(ipcEvents.vimEnabledChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.vimEnabledChanged, handler)
+  },
+  getAgentEnabled: () => ipcRenderer.invoke(ipcChannels.getAgentEnabled),
+  onAgentEnabledChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, value: unknown): void => {
+      if (typeof value === 'boolean') listener(value)
+    }
+    ipcRenderer.on(ipcEvents.agentEnabledChanged, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.agentEnabledChanged, handler)
   },
   chooseNotesExportDestination: () => ipcRenderer.invoke(ipcChannels.chooseNotesExportDestination),
   startNotesExport: () => ipcRenderer.invoke(ipcChannels.startNotesExport),

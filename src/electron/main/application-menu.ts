@@ -21,6 +21,8 @@ export interface ApplicationMenuState {
   updateApplying?: boolean
   modalOpen: boolean
   vimEnabled: boolean
+  /** The experimental Claude answers setting. */
+  agentEnabled?: boolean
   alwaysOnTop: boolean
   appearance: AppearancePreference
   notes: NotesMenuState
@@ -32,6 +34,9 @@ export interface ApplicationMenuActions {
   downloadUpdate?: (version?: string) => void
   updateApp?: (version?: string) => void
   showAbout: () => void
+  setAgentEnabled?: (enabled: boolean) => void
+  /** Lists the tools Claude may and may not use from Tree. */
+  showAgentTools?: () => void
   requestQuit: () => void
   setVimEnabled: (vimEnabled: boolean) => void
   setAlwaysOnTop: (alwaysOnTop: boolean) => void
@@ -98,6 +103,22 @@ export function applicationMenuTemplate(
             ? () => actions.downloadUpdate?.(state.updateDownloadVersion)
             : () => actions.updateApp?.(state.updateVersion),
         },
+        // The application's settings group, where macOS applications place Settings.
+        ...(actions.setAgentEnabled === undefined
+          ? []
+          : [
+              { type: 'separator' as const },
+              {
+                label: 'Claude Answers (Experimental)',
+                type: 'checkbox' as const,
+                checked: state.agentEnabled === true,
+                enabled: !state.modalOpen,
+                click: (item: { checked: boolean }) => actions.setAgentEnabled?.(item.checked),
+              },
+              ...(state.agentEnabled === true && actions.showAgentTools !== undefined
+                ? [{ label: 'Claude Tool Access', enabled: !state.modalOpen, click: actions.showAgentTools }]
+                : []),
+            ]),
         { type: 'separator' },
         { label: 'Quit Tree', accelerator: 'CommandOrControl+Q', click: actions.requestQuit },
       ],

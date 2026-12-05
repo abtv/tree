@@ -1,5 +1,15 @@
 // @editing-modes: vim
-import { agendaDay, expect, launchTree, node, seedDocument, setAgendaToday, setCursor, test } from './fixtures'
+import {
+  agendaDay,
+  clickApplicationMenuItem,
+  expect,
+  launchTree,
+  node,
+  seedDocument,
+  setAgendaToday,
+  setCursor,
+  test,
+} from './fixtures'
 
 // macOS text fields bind Ctrl+A and Ctrl+X natively, so the counters must keep that default out in the plain and
 // the rich editor. Both variants share one launch; src/domain/vim-number.test.ts and editor-input-handlers.test.ts
@@ -29,7 +39,7 @@ test(
       },
       location: { currentParentId: null, selectedNodeId: 'plain' },
     })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
     const plain = node(window, 2)
     await plain.focus()
@@ -58,7 +68,7 @@ test(
     await window.keyboard.press('Control+a')
     await expect(plain).toHaveValue('Count 020')
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const rich = window.locator('[data-node-id="counter"] .node-input')
     await rich.click()
     await setCursor(rich, text.length - 1)

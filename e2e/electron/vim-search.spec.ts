@@ -277,13 +277,13 @@ test(
     await expect(prompt).toHaveValue('apple')
 
     await prompt.fill('discard on view change')
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
 
     await expect(window.locator('.agenda-notebook')).toHaveCount(1)
     await expect(prompt).toHaveCount(0)
     await expect(window.locator('.search-count')).toHaveCount(0)
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Tree')
 
     await expect(window.locator('.agenda-notebook')).toHaveCount(0)
     await expect(node(window, 1)).toBeFocused()

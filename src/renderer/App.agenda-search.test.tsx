@@ -80,7 +80,7 @@ it('searches folded notes and moves the caret within and across days', async () 
   expect(f.row('child')).toBeNull()
   expect(f.snapshot().agendaNotebook?.collapsedDays.has(day)).toBe(true)
 
-  await f.press(f.editor('later-child')!, 'p', { metaKey: true })
+  await f.toggleAgenda()
 
   expect(f.snapshot().agendaNotebook).toBeUndefined()
   expect(f.container.querySelector('[data-node-id="child"]')).toBeNull()

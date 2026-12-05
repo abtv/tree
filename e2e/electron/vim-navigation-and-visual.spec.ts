@@ -2157,9 +2157,9 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       },
       location: { currentParentId: null, selectedNodeId: 'first' },
     })
-    const { window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     const entry = window.locator('[data-node-id="calendar"] .node-input')
     await entry.click()
     await window.keyboard.press('Escape')

@@ -426,6 +426,62 @@ describe('preload bridge', () => {
       'clipboard failed',
     )
   })
+
+  // @requirement PRODUCT.md §28.1
+  it('forwards Claude requests, cancellation and the setting read with their channels, results and errors', async () => {
+    const { treeApi } = await import('./index')
+    const answer = { text: 'Answer' }
+    mocks.invoke.mockResolvedValueOnce(answer)
+    mocks.invoke.mockResolvedValueOnce(undefined)
+    mocks.invoke.mockResolvedValueOnce(true)
+
+    await expect(treeApi.askAgent!('Question', 'parent-1')).resolves.toBe(answer)
+    await expect(treeApi.cancelAgent!('parent-1')).resolves.toBeUndefined()
+    await expect(treeApi.getAgentEnabled!()).resolves.toBe(true)
+
+    expect(mocks.invoke.mock.calls).toEqual([
+      ['tree:ask-agent', 'Question', 'parent-1'],
+      ['tree:cancel-agent', 'parent-1'],
+      ['tree:get-agent-enabled'],
+    ])
+    mocks.invoke.mockRejectedValueOnce(new Error('Claude answers are turned off.'))
+    await expect(treeApi.askAgent!('Question', 'parent-1')).rejects.toThrow('Claude answers are turned off.')
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('delivers only well-formed Claude progress and removes the exact listener', async () => {
+    const { treeApi } = await import('./index')
+    const listener = vi.fn()
+    const remove = treeApi.onAgentProgress!(listener)
+    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-progress')![1]
+
+    handler({}, 'parent-1', 'thinking')
+    for (const [conversation, activity] of [
+      [1, 'thinking'],
+      ['parent-1', null],
+      [undefined, undefined],
+      [{}, 'thinking'],
+    ])
+      handler({}, conversation, activity)
+    remove()
+
+    expect(listener.mock.calls).toEqual([['parent-1', 'thinking']])
+    expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentProgress, handler)
+  })
+
+  // @requirement PRODUCT.md §28
+  it('delivers only boolean Claude setting changes and removes the exact listener', async () => {
+    const { treeApi } = await import('./index')
+    const listener = vi.fn()
+    const remove = treeApi.onAgentEnabledChanged!(listener)
+    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-enabled-changed')![1]
+
+    for (const value of [true, false, 'true', 1, null, undefined]) handler({}, value)
+    remove()
+
+    expect(listener.mock.calls).toEqual([[true], [false]])
+    expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentEnabledChanged, handler)
+  })
 })
 
 it.each(['dark', 'gray', 'white'])(

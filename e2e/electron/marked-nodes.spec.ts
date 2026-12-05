@@ -2,7 +2,17 @@
 import type { Page } from '@playwright/test'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
-import { test, expect, launchTree, seedDocument, closeApp, node, setAgendaToday, setMainWindowBounds } from './fixtures'
+import {
+  test,
+  expect,
+  launchTree,
+  seedDocument,
+  closeApp,
+  node,
+  setAgendaToday,
+  setMainWindowBounds,
+  clickApplicationMenuItem,
+} from './fixtures'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -123,7 +133,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await expect(popup).toHaveScreenshot(`mark-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       await expect(window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(1)
       const agendaNode = row('calendar')
       await agendaNode.locator('.node-input').click()
@@ -196,9 +206,9 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await popup.getByRole('searchbox').fill('')
     await expect(popup.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
-    await second.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(second.app, 'View', 'Agenda')
     await expect(second.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
-    await second.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(second.app, 'View', 'Tree')
     await node(second.window, 2).focus()
     await command(second.window, 'toggle-mark-node')
     await expect(enterControl(second.window, 'zulu')).not.toHaveAttribute('data-marked', 'true')
@@ -211,7 +221,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await third.window.keyboard.press('Meta+;')
     await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveCount(0)
     await third.window.keyboard.press('Escape')
-    await third.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(third.app, 'View', 'Agenda')
     await expect(third.window.locator('.agenda-notebook-heading').first()).toBeVisible()
     await expect(third.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
   })

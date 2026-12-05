@@ -5,6 +5,7 @@ import type { Locator } from '@playwright/test'
 import {
   agendaDay,
   attachmentPath,
+  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -98,7 +99,7 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
         },
         location: { currentParentId: null, selectedNodeId: 'plain' },
       })
-      const { window } = await launchTree(userDataDir)
+      const { app, window } = await launchTree(userDataDir)
       const cross = async (input: Locator, prefix: string): Promise<void> => {
         const selection = async (): Promise<{ start: number; end: number }> =>
           input.evaluate((element) => {
@@ -148,7 +149,7 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
 
       await cross(rich, richPrefix)
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       const agenda = window.locator('[data-node-id="agenda-rich"] .node-input')
       await agenda.click()
 

@@ -418,12 +418,12 @@ test('chooses tabs with Vim gt and gT', { tag: '@input' }, async ({ userDataDir 
 // @requirement PRODUCT.md §27.4
 test('draws the tab strip in the light and dark appearance', { tag: '@render' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, seed)
-  const { window } = await launchTree(userDataDir, { vimPreference: false })
+  const { app, window } = await launchTree(userDataDir, { vimPreference: false })
   await node(window, 1).click()
   await window.keyboard.press('Meta+t')
   await window.keyboard.press('Meta+.')
   await window.keyboard.press('Meta+t')
-  await window.keyboard.press('Meta+p')
+  await clickApplicationMenuItem(app, 'View', 'Agenda')
   await window.keyboard.press('Meta+Shift+BracketLeft')
   await window.mouse.move(300, 300)
   const locationBar = (await window.locator('.location-bar').boundingBox())!

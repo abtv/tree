@@ -424,7 +424,7 @@ test.describe('Normal command panel', () => {
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
 
       await row.click()
@@ -515,7 +515,7 @@ test.describe('Normal command panel', () => {
       },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
     await editor.focus()
 
@@ -529,7 +529,7 @@ test.describe('Normal command panel', () => {
     await expect(editor).toBeFocused()
     expect(await selected()).toBe(before)
 
-    await window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
     await window.locator('.agenda-notebook-heading[aria-current="date"]').first().click()
     const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
 
@@ -647,7 +647,7 @@ test.describe('Command panel application shortcut', () => {
         document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'one' },
       })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       const editor = node(window, 1)
       await editor.focus()
 
@@ -697,11 +697,11 @@ test.describe('Command panel application shortcut', () => {
       await expect(window.locator('.agenda-notebook')).toHaveCount(0)
       await expect(editor).toBeFocused()
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
 
       await expect(window.locator('.agenda-notebook')).toBeVisible()
 
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Tree')
 
       await expect(window.locator('.agenda-notebook')).toHaveCount(0)
 

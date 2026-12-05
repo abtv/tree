@@ -70,6 +70,9 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
 
   const double: EditorStorePublic = {
     imageToTextAvailable: false,
+    canAskAgent: vi.fn(() => true),
+    evaluateWithAgent: vi.fn(() => Promise.resolve()),
+    cancelAgentRequest: vi.fn(),
     getWorkspaceTabs: vi.fn(() => singleWorkspaceTab),
     subscribeWorkspaceTabs: vi.fn(() => () => undefined),
     openWorkspaceTab: vi.fn(),

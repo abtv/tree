@@ -100,7 +100,9 @@ async function capture() {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680))
     // The pointer still rests on the Vim toggle from the earlier click and would show its tooltip.
     await page.mouse.move(0, 0)
-    await page.keyboard.press('Meta+p')
+    // Vim is on, so the Leader command opens Agenda.
+    await page.keyboard.press('Space')
+    await page.keyboard.press('p')
     await expect(page.getByLabel('Agenda week', { exact: true })).toBeVisible()
     await expect(page.locator('[data-node-id="calendar-room"] .node-input')).toHaveValue(
       'Confirm a room for the meetup',

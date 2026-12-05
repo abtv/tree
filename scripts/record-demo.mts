@@ -26,14 +26,14 @@ async function demonstrate(page: import('@playwright/test').Page) {
   await expect(page.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
   await page.clock.setFixedTime(new Date(2026, 9, 8, 12))
   await pause()
-  await command('Meta+p')
+  await command('Space', 'p')
   await expect(page.locator('.agenda-location-bar').getByRole('img', { name: 'Agenda' })).toBeVisible()
   await expect(page.locator('[data-node-id="calendar-room"] .node-input')).toHaveValue('Confirm a room for the meetup')
   await expect(page.locator('[data-node-id="calendar-feedback"] .node-input')).toHaveValue(
     'Review feedback from the team',
   )
   await pause(1400)
-  await command('Meta+p')
+  await command('Space', 'p')
   await expect(page.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
   await command('z', 'o')
   await expect(page.getByRole('button', { name: 'Collapse node 1', exact: true })).toBeVisible()

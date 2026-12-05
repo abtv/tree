@@ -1,6 +1,7 @@
 // @editing-modes: both
 import {
   agendaDay,
+  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -208,12 +209,12 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
       },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
-    const { window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir)
 
     await setAgendaToday(window)
     const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'calendar' : 'n'}"] .node-input`)
     if (view === 'Agenda') {
-      await window.keyboard.press('Meta+p')
+      await clickApplicationMenuItem(app, 'View', 'Agenda')
       await input.click()
       await expect(input).toBeFocused()
     }
@@ -385,7 +386,7 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
 
     await expect(popup.getByRole('option').first()).toContainText(':rabbit:')
     await first.window.keyboard.press('Escape')
-    await first.window.keyboard.press('Meta+p')
+    await clickApplicationMenuItem(first.app, 'View', 'Agenda')
     const agendaInput = first.window.locator('[data-node-id="calendar"] .node-input')
     await agendaInput.click()
     await expect(agendaInput).toBeFocused()
