@@ -359,15 +359,29 @@ export function insertSubtreeSibling(
   source: TreeNode,
   createId: () => NodeId,
 ): Document {
+  return insertSubtreeSiblings(document, nodeId, position, [source], createId)
+}
+
+/**
+ * Inserts copies of `sources`, in their order and with new ids, as siblings before or after the node.
+ * One structural copy for all of them, so the cost does not grow with their count times the document.
+ */
+export function insertSubtreeSiblings(
+  document: Document,
+  nodeId: NodeId,
+  position: 'before' | 'after',
+  sources: readonly TreeNode[],
+  createId: () => NodeId,
+): Document {
   const located = requireNode(document, nodeId)
-  if (wouldExceedMaximumDepth(document, nodeId, [source])) {
+  if (wouldExceedMaximumDepth(document, nodeId, sources)) {
     throw new Error(MAX_DOCUMENT_DEPTH_ERROR)
   }
-  const copy = cloneNodeWithNewIds(source, createId)
+  const copies = sources.map((source) => cloneNodeWithNewIds(source, createId))
   const siblings = located.siblings.slice()
-  siblings.splice(located.index + (position === 'after' ? 1 : 0), 0, copy)
+  siblings.splice(located.index + (position === 'after' ? 1 : 0), 0, ...copies)
   const next = copyToRoot(document, located, siblings)
-  addAttachmentIds(document, next, countAttachmentIdsByTraversal([source]))
+  addAttachmentIds(document, next, countAttachmentIdsByTraversal(sources))
   return next
 }
 

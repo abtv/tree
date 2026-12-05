@@ -52,6 +52,7 @@ export {
   insertSiblingAfter,
   insertSiblingBefore,
   insertSubtreeSibling,
+  insertSubtreeSiblings,
   isValidLocation,
   joinSiblingRange,
   moveSibling,

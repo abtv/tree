@@ -6,7 +6,7 @@ import {
   displayedNodes,
   deleteLink,
   editNodeContent,
-  insertSubtreeSibling,
+  insertSubtreeSiblings,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
@@ -1277,11 +1277,8 @@ export class EditorStore {
       const outline = agentAnswerOutline(answer.text)
       if (outline.length === 0) return
 
-      // Inserting in reverse order directly after the question keeps the answer's order.
-      let document = state.document
-      for (const root of outline.toReversed()) {
-        document = insertSubtreeSibling(document, nodeId, 'after', root, this.createId)
-      }
+      // One insertion for the whole answer, so its cost does not grow with its lines times the document.
+      const document = insertSubtreeSiblings(state.document, nodeId, 'after', outline, this.createId)
       // The answer's lists show open, so the whole answer is visible at once.
       const question = requireNode(document, nodeId)
       let expansion = state.expansion

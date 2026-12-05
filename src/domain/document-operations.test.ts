@@ -14,6 +14,7 @@ import {
   insertSiblingAfter,
   insertSiblingBefore,
   insertSubtreeSibling,
+  insertSubtreeSiblings,
   isValidLocation,
   joinSiblingRange,
   locateNode,
@@ -572,6 +573,35 @@ describe('strikethrough across node operations', () => {
     expect(
       insertSubtreeSibling(struck, 'task', 'after', struck.roots[0]!, () => `put-${next++}`).roots[1],
     ).toMatchObject({ struckThrough: true })
+  })
+})
+
+describe('inserting several subtrees', () => {
+  it('inserts copies in their order with new ids next to the node and counts their attachments', () => {
+    const document: Document = {
+      roots: [
+        { id: 'question', text: 'Question', children: [] },
+        { id: 'next', text: 'Next', attachment, children: [] },
+      ],
+    }
+    let next = 0
+    const sources: TreeNode[] = [
+      { id: '', text: 'One', children: [{ id: '', text: 'Detail', children: [] }] },
+      { id: '', text: 'Two', attachment, children: [] },
+    ]
+
+    const after = insertSubtreeSiblings(document, 'question', 'after', sources, () => `new-${next++}`)
+    const before = insertSubtreeSiblings(document, 'next', 'before', sources, () => `new-${next++}`)
+
+    expect(after.roots.map((node) => node.id)).toEqual(['question', 'new-0', 'new-2', 'next'])
+    expect(after.roots[1]).toEqual({
+      id: 'new-0',
+      text: 'One',
+      children: [{ id: 'new-1', text: 'Detail', children: [] }],
+    })
+    expect(before.roots.map((node) => node.text)).toEqual(['Question', 'One', 'Two', 'Next'])
+    expect(new Map(attachmentSummary(after))).toEqual(new Map([[attachment.id, 2]]))
+    expect(attachmentSummary(document).get(attachment.id)).toBe(1)
   })
 })
 

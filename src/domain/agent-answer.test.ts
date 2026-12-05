@@ -163,6 +163,63 @@ describe('Claude answer outline', () => {
     ])
   })
 
+  // @requirement PRODUCT.md §28.2
+  it.each([
+    [
+      'a bare URL',
+      'Get https://example.com/a__b__c now',
+      'Get https://example.com/a__b__c now',
+      [{ start: 4, end: 31, url: 'https://example.com/a__b__c' }],
+    ],
+    [
+      'a labeled URL',
+      '[file](https://example.com/a__b__c) **here**',
+      'file (example.com) here',
+      [{ start: 0, end: 4, url: 'https://example.com/a__b__c' }],
+    ],
+    [
+      'a bare URL with markers at a word start',
+      'Open https://example.com/pkg/__init__.py now',
+      'Open https://example.com/pkg/__init__.py now',
+      [{ start: 5, end: 40, url: 'https://example.com/pkg/__init__.py' }],
+    ],
+    [
+      'a labeled URL with markers at a word start',
+      '[init](https://example.com/pkg/__init__.py)',
+      'init (example.com)',
+      [{ start: 0, end: 4, url: 'https://example.com/pkg/__init__.py' }],
+    ],
+    [
+      'a link whose label holds text between backticks',
+      '[`__init__` and `**kwargs` **here**](https://example.com/a)',
+      '`__init__` and `**kwargs` here (example.com)',
+      [{ start: 0, end: 30, url: 'https://example.com/a' }],
+    ],
+    [
+      'a bold bare URL',
+      '**https://example.com/x**',
+      'https://example.com/x',
+      [{ start: 0, end: 21, url: 'https://example.com/x' }],
+    ],
+    [
+      'a link inside bold text',
+      '**See [docs](https://example.com/d)**',
+      'See docs (example.com)',
+      [{ start: 4, end: 8, url: 'https://example.com/d' }],
+    ],
+  ])('keeps the address of %s as written while removing bold markers', (_name, line, text, links) => {
+    expect(shape(agentAnswerOutline(line))).toEqual([{ text, links }])
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('keeps the bold markers of a word and the text between backticks as written', () => {
+    const line = 'Use `__init__`, `**kwargs` and `https://example.com/api` in snake__case__name, **not** this'
+
+    expect(shape(agentAnswerOutline(line))).toEqual([
+      { text: 'Use `__init__`, `**kwargs` and `https://example.com/api` in snake__case__name, not this' },
+    ])
+  })
+
   it('keeps a link inside a list item on that item', () => {
     const outline = agentAnswerOutline('Sources\n- [docs](https://example.com)')
 

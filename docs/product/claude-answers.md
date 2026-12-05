@@ -24,9 +24,9 @@ The answer is inserted as siblings directly after the question, in the answer's 
 
 The answer's Markdown becomes an outline:
 
-* Each nonempty line becomes a node. Heading markers, bold markers and code-fence lines are removed.
+* Each nonempty line becomes a node. Heading markers, bold markers and code-fence lines are removed. Web addresses and text between backticks stay as written, and so does `__` inside a word, as in `snake__case__name`.
 * A list item (`-`, `*`, `+` or a number such as `1.`) becomes a child of the nearest line above it with less indentation; a numbered item keeps its number. An indented line that is not a list item continues the list item above it with less indentation and becomes its child. Any other line starts a new sibling.
-* A Markdown link such as `[docs](https://example.com/docs)` becomes its label as a link (§2.8), followed by its site in parentheses, as `docs (example.com)`, unless a word of the label is that site; a label such as `myexample.com` still shows `(example.com)`. An autolink `<url>` and a bare `http` or `https` URL become links to themselves; sentence punctuation after a bare URL is not part of it.
+* A Markdown link such as `[docs](https://example.com/docs)` becomes its label as a link (§2.8), followed by its site in parentheses, as `docs (example.com)`, unless a word of the label is that site; a label such as `myexample.com` still shows `(example.com)`. An autolink `<url>` and a bare `http` or `https` URL become links to themselves; sentence punctuation and bold markers after a bare URL are not part of it. A URL between backticks stays plain text, as Markdown shows code.
 
 ### 28.3 Conversations and Limits
 
