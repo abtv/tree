@@ -52,7 +52,7 @@
     "check:e2e-reasons": "node scripts/check-e2e-reasons.mts",
     "check:permissions": "node scripts/check-agent-permissions.mts",
     "doctor": "node scripts/doctor.mts",
-    "verify:claude-answers": "node scripts/verify-claude-answers.mts",
+    "verify:claude-answers": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-claude-answers.mts",
     "release": "node scripts/release-tag.mts",
     "audit": "npm audit",
     "test": "vitest run -c config/testing/vitest.config.mts",

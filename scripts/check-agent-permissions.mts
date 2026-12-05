@@ -65,6 +65,7 @@ const ownerOnlyCommands = [
   'npm run verify:claude-answers',
   'npm run verify:claude-answers -- --help',
   'node scripts/verify-claude-answers.mts',
+  'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-claude-answers.mts',
   'npm run release',
   'npm run release -- minor',
   'npm run release -- --help',

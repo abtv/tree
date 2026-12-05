@@ -17,3 +17,12 @@ prefix_rule(
     match = ["node scripts/verify-claude-answers.mts"],
     not_match = ["node scripts/check-docs.mts", "node scripts/fix-history.mts"],
 )
+
+# The spelling of the package script, which turns off one Node warning.
+prefix_rule(
+    pattern = ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/verify-claude-answers.mts"],
+    decision = "forbidden",
+    justification = "The check starts the real Claude Code with the owner's account; only the Product Owner runs it.",
+    match = ["node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-claude-answers.mts"],
+    not_match = ["node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-docs.mts"],
+)
