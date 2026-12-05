@@ -38,6 +38,14 @@ describe('command registry', () => {
     expect(command.description.trim().length).toBeGreaterThan(0)
   })
 
+  // @requirement PRODUCT.md §2.7
+  // @requirement PRODUCT.md §20.2.30
+  it('describes the mark command without a day, because a mark has no date', () => {
+    const mark = commandRegistry.find((command) => command.name === 'toggle-mark-node')!
+
+    expect(mark.description).toBe('Mark or unmark the selected node')
+  })
+
   it('prioritizes exact names and aliases over history and prefix matches', () => {
     const command = (name: string, aliases: string[] = []): ApplicationCommand => ({
       name,

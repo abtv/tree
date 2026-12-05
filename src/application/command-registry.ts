@@ -90,7 +90,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
   {
     name: 'toggle-mark-node',
     aliases: [],
-    description: 'Mark or unmark the selected node for Today',
+    description: 'Mark or unmark the selected node',
     active: (context) => context.marked === true,
     run: async (services) => {
       await services.toggleMarkNode?.()
