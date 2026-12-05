@@ -33,6 +33,8 @@ interface FakeClaude {
   setAuthMethod(method: string | undefined): void
   /** Keeps requests at their tool call, or lets them finish again with `false`. */
   hold(held: boolean): void
+  /** Makes every run offer this built-in tool although Tree's arguments leave it out. */
+  offerTool(tool: string): void
 }
 
 /** Variables of the test process that Tree must not pass to Claude Code. */
@@ -79,6 +81,7 @@ const test = base.extend<{ claude: FakeClaude }>({
           if (held) writeFileSync(holdFile, '')
           else rmSync(holdFile, { force: true })
         },
+        offerTool: (tool) => writeFileSync(join(agentDirectory, 'offered-tool.txt'), tool),
       })
     } finally {
       for (const [name, value] of Object.entries(saved)) {
@@ -346,10 +349,15 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §28.1
+  // @requirement PRODUCT.md §28.4
   // @requirement PRODUCT.md §28.5
-  test('reports a refused login and a failed answer, then retries the login check', async ({ userDataDir, claude }) => {
+  test('reports a refused login, a failed answer and a run that offers a tool outside the list', async ({
+    userDataDir,
+    claude,
+  }) => {
     allowRendererError(/Claude Code must use your subscription login/)
     allowRendererError(/Claude: Not logged in/)
+    allowRendererError(/Claude Code offers a tool that Tree does not allow/)
     seed(userDataDir, ['please fail'])
     claude.setAuthMethod('api_key_helper')
     const { window } = await launchTree(userDataDir)
@@ -367,6 +375,23 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     await expect(notice).toHaveText('Claude: Not logged in. Please run /login')
     expect(await nodeTexts(window)).toEqual(['please fail'])
     expect(claude.requests()).toHaveLength(1)
+
+    // Tree stops the real process at its tool list, before the process writes its own failure.
+    claude.offerTool('WebSearch')
+    await window.keyboard.press('Meta+p')
+
+    await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
+    expect(await nodeTexts(window)).toEqual(['please fail'])
+    expect(claude.requests()).toHaveLength(2)
+
+    // Tree now reads the tools again before it sends a question. That run asks no model, and while
+    // it offers the tool, the question reaches no process.
+    await window.keyboard.press('Meta+p')
+
+    await expect.poll(() => claude.calls().length - claude.requests().length).toBe(2)
+    await expect(window.locator('.agent-pending')).toHaveCount(0)
+    await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
+    expect(claude.requests()).toHaveLength(2)
   })
 
   // @requirement PRODUCT.md §28.1

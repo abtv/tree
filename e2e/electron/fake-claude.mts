@@ -9,6 +9,14 @@ const args = process.argv.slice(2)
 const authFile = join(process.cwd(), 'auth-method.txt')
 // While this file exists, a request stays at its tool call so a test can check that state.
 const holdFile = join(process.cwd(), 'hold')
+// While this file exists, a run also offers the built-in tool it names, although `--tools` leaves
+// that tool out, as a later Claude Code release might.
+const offeredToolFile = join(process.cwd(), 'offered-tool.txt')
+
+function argument(flag: string): string | undefined {
+  const index = args.indexOf(flag)
+  return index < 0 ? undefined : args[index + 1]
+}
 
 function afterRelease(next: () => void): void {
   if (existsSync(holdFile)) setTimeout(() => afterRelease(next), 50)
@@ -28,8 +36,9 @@ function answer(prompt: string): void {
     type: 'system',
     subtype: 'init',
     tools: [
-      'Read',
-      'Bash',
+      // Like Claude Code, `--tools` names the only built-in tools of a run.
+      ...(argument('--tools')?.split(',') ?? ['Read', 'Bash']),
+      ...(existsSync(offeredToolFile) ? [readFileSync(offeredToolFile, 'utf8').trim()] : []),
       // Three tools of Tree's fixed list; the others are denied, also those whose names only read.
       ...(connected
         ? [

@@ -3,6 +3,7 @@ import type { LinkRange } from '../domain/document'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { NotesArchiveProgress, NotesArchiveSummary } from '../application/notes-archive/export-notes'
 import type { IncomingNotes, NotesCounts } from '../application/notes-archive/import-notes'
+import type { AgentAnswer, AgentUsage } from './agent-types'
 import type { AppearancePreference } from './appearance'
 
 /** Rejects saves and image writes after the notes were replaced, until the window reloads them. */
@@ -163,25 +164,7 @@ export function isTabMenuState(value: unknown): value is TabMenuState {
   return value === 'unavailable' || value === 'single' || value === 'multiple'
 }
 
-/** What one Claude answer used, as Claude Code reported it. */
-export interface AgentUsage {
-  /** The model that wrote most of the answer, for example `claude-haiku-5-5`. */
-  readonly model?: string
-  /** Input tokens, including cache reads and writes. */
-  readonly inputTokens: number
-  readonly outputTokens: number
-  readonly durationMs?: number
-  /** Tool calls the permission rules refused. */
-  readonly deniedTools: number
-  readonly effort?: string
-  /** The share of the model's context window still free after this answer, 0–100. */
-  readonly contextLeftPercent?: number
-}
-
-export interface AgentAnswer {
-  readonly text: string
-  readonly usage?: AgentUsage
-}
+export type { AgentAnswer, AgentUsage }
 
 export type ClipboardPayload =
   { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }

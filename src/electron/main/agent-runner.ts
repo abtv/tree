@@ -2,7 +2,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { accessSync, constants, mkdirSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { delimiter, join } from 'node:path'
-import type { AgentAnswer, AgentUsage } from '../../shared/ipc'
+import type { AgentAnswer, AgentUsage } from '../../shared/agent-types'
 
 // Asks the local Claude Code CLI about node text in headless mode (`docs/PRODUCT.md` §28,
 // `docs/ARCHITECTURE.md`, Claude Code process).
@@ -12,7 +12,7 @@ const DISCOVERY_TIMEOUT_MS = 60 * 1000
 const AUTH_STATUS_TIMEOUT_MS = 10_000
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024
 /** How long a stopped process may take to exit after SIGTERM before it is killed. */
-const KILL_DELAY_MS = 5000
+export const KILL_DELAY_MS = 5000
 
 /**
  * Security policy (`docs/PRODUCT.md` §28.4): Claude may answer and use the connector tools of
@@ -25,7 +25,8 @@ const KILL_DELAY_MS = 5000
  * `--tools` limits the built-in tools to this list, so a built-in tool that needs no approval, or one
  * a later Claude Code release adds, is unavailable unless named here. ToolSearch is also allowed, so
  * it does not wait for an approval that `-p` mode cannot give. It only loads the definitions of
- * deferred MCP tools, which their own rules still govern.
+ * deferred MCP tools, which their own rules still govern. Tree does not rely on Claude Code applying
+ * `--tools`: it checks the tool list that every run reports (`toolListProblem`).
  */
 const BUILT_IN_TOOLS = ['ToolSearch']
 /**
@@ -85,6 +86,43 @@ const DISCOVERY_PROMPT = '/theme'
 const MAX_REQUESTS = 4
 /** What Claude reads when Tree refuses an MCP tool call. */
 const MCP_REFUSAL = 'Tree allows only the tools of its fixed list.'
+/** Why Tree stops a run whose tool list it cannot read. */
+const NO_TOOL_LIST = 'Claude Code did not report its tools.'
+/** How many tool names a failure names, so that the status bar and the dialog can show it. */
+const MAX_NAMED_TOOLS = 5
+
+/**
+ * Why a run must stop, from the tool list of its init event, or `undefined` when the list is what
+ * Tree's arguments ask for. `--tools` leaves `BUILT_IN_TOOLS` as the only built-in tools, and every
+ * MCP tool has a rule by its name and the hook of `REQUEST_SETTINGS`. Any other built-in tool in the
+ * list therefore means that Claude Code does not apply the arguments as documented, for example
+ * after an update, and the deny list names only the built-in tools that Tree knows. A list that
+ * Tree cannot read is refused too: Tree then cannot tell what the run may use.
+ */
+export function toolListProblem(tools: unknown): string | undefined {
+  if (!Array.isArray(tools)) return NO_TOOL_LIST
+  const unexpected: string[] = []
+  for (const tool of tools) {
+    if (typeof tool !== 'string') return NO_TOOL_LIST
+    if (!tool.startsWith('mcp__') && !BUILT_IN_TOOLS.includes(tool)) unexpected.push(tool)
+  }
+  if (unexpected.length === 0) return undefined
+
+  const more = unexpected.length - MAX_NAMED_TOOLS
+  const names = `${unexpected.slice(0, MAX_NAMED_TOOLS).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+  return `Claude Code offers ${unexpected.length === 1 ? 'a tool' : 'tools'} that Tree does not allow: ${names}.`
+}
+
+/** The failure of a run that Tree stopped because of its tool list (`toolListProblem`). */
+class ToolListError extends Error {}
+
+/**
+ * Whether a model wrote the event, or the event ends a run. Claude Code reports the tools of a run
+ * before the first such event, so one that arrives without a tool list stops the run.
+ */
+function followsToolList(event: StreamEvent): boolean {
+  return event.type === 'assistant' || event.type === 'user' || event.type === 'result'
+}
 
 /**
  * A hook matcher, a JavaScript regular expression tested against the tool name, for every MCP tool
@@ -493,11 +531,13 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
   /**
    * Reads the session's tool names from the init event, the stream's first event, of a run whose
    * prompt asks no model (`DISCOVERY_PROMPT`); the run stops there. Once per application session;
-   * a failed run rejects, and the next call runs again.
+   * a failed run, or one whose tool list has a problem (`toolListProblem`), rejects, and the next
+   * call runs again. So does the call after a request whose own tool list had a problem.
    */
   const discover = (current: Environment): Promise<McpToolRules> => {
-    mcpRules ??= (async () => {
-      let rules: McpToolRules = { allowed: [], denied: [] }
+    if (mcpRules !== undefined) return mcpRules
+    const run = (async () => {
+      const init: { tools?: unknown } = {}
       await runClaude(
         current,
         workingDirectory,
@@ -506,24 +546,38 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
         DISCOVERY_TIMEOUT_MS,
         children,
         (event) => {
-          if (event.type !== 'system' || event.subtype !== 'init') return false
-          rules = mcpToolRules(event.tools)
-          return true
+          if (event.type === 'system' && event.subtype === 'init') {
+            init.tools = event.tools
+            return true
+          }
+          // A run that writes such an event first has reported no tools; it stops without a list.
+          return followsToolList(event)
         },
       )
-      return rules
+      const problem = toolListProblem(init.tools)
+      if (problem !== undefined) throw new ToolListError(problem)
+      return mcpToolRules(init.tools)
     })()
-    mcpRules.catch(() => (mcpRules = undefined))
-    return mcpRules
+    mcpRules = run
+    // A request can already have replaced this run (`askOnce`); a failure forgets only itself.
+    run.catch(() => {
+      if (mcpRules === run) mcpRules = undefined
+    })
+    return run
   }
 
   /**
    * The rules of a request: the discovered tools and the tools that the init events of earlier
    * requests listed (`learnedRules`). Without the discovered rules, the request still runs: MCP
-   * tools need an allow rule, so none is usable until a later retry.
+   * tools need an allow rule, so none is usable until a later retry. A discovery run whose tool list
+   * Tree refused is different: Claude Code does not apply Tree's limits then, so the request fails
+   * with that reason and its question reaches no process.
    */
   const discoverMcpRules = async (current: Environment): Promise<McpToolRules> => {
-    const discovered = await discover(current).catch(() => ({ allowed: [], denied: [] }))
+    const discovered = await discover(current).catch((error: unknown) => {
+      if (error instanceof ToolListError) throw error
+      return { allowed: [], denied: [] }
+    })
     return mergeMcpRules(discovered, learnedRules)
   }
   let active = 0
@@ -545,7 +599,8 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
     const rules = await discoverMcpRules(current)
     if (signal?.aborted === true) throw new Error('The request was canceled.')
     onProgress?.('waiting for the model')
-    const received: { result?: StreamEvent; context?: number } = {}
+    const received: { result?: StreamEvent; context?: number; problem?: string } = {}
+    let toolsChecked = false
     await runClaude(
       current,
       workingDirectory,
@@ -566,9 +621,23 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
       REQUEST_TIMEOUT_MS,
       children,
       (event) => {
-        // A server that connected after discovery becomes usable from the next request.
-        if (event.type === 'system' && event.subtype === 'init')
+        if (event.type === 'system' && event.subtype === 'init') {
+          const problem = toolListProblem(event.tools)
+          if (problem !== undefined) {
+            received.problem = problem
+            return true
+          }
+          toolsChecked = true
+          // A server that connected after discovery becomes usable from the next request.
           learnedRules = mergeMcpRules(learnedRules, mcpToolRules(event.tools))
+        }
+        // Claude Code reports its tools before a model acts. Without a checked list, nothing that a
+        // model wrote or called is taken from the run.
+        if (!toolsChecked && followsToolList(event)) {
+          received.problem = NO_TOOL_LIST
+          return true
+        }
+
         const context = event.type === 'assistant' ? contextTokens(event) : undefined
         if (context !== undefined) received.context = context
         const activity = agentActivity(event)
@@ -579,6 +648,12 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
       },
       signal,
     )
+    if (received.problem !== undefined) {
+      // Claude Code does not apply Tree's limits now. The next request reads the tools again first,
+      // in a discovery run, which asks no model, so its question reaches no such process.
+      mcpRules = undefined
+      throw new ToolListError(received.problem)
+    }
     const result = received.result
     if (result === undefined) throw new Error('Claude stopped without an answer.')
     if (result.is_error === true || typeof result.result !== 'string') {

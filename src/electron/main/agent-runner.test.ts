@@ -9,6 +9,7 @@ import {
   createAgentRunner,
   mcpToolRules,
   refusedMcpToolMatcher,
+  toolListProblem,
 } from './agent-runner'
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn(), spawn: vi.fn() }))
@@ -145,9 +146,19 @@ async function respond(index: number, ...events: Event[]): Promise<FakeChild> {
   return running
 }
 
+/** The first event of a run: the tools that Claude Code offers in it. */
+function init(tools: unknown = ['ToolSearch']): Event {
+  return { type: 'system', subtype: 'init', tools }
+}
+
 /** Answers the discovery run, always the first process of a runner. */
 function discover(tools: unknown[] = []): Promise<FakeChild> {
-  return respond(0, { type: 'system', subtype: 'init', session_id: 'discovery', tools })
+  return respond(0, { ...init(tools), session_id: 'discovery' })
+}
+
+/** Answers a request: its process reports its tools and then writes the events. */
+function answer(index: number, ...events: Event[]): Promise<FakeChild> {
+  return respond(index, init(), ...events)
 }
 
 function result(fields: Event = {}): Event {
@@ -251,6 +262,39 @@ describe('refusedMcpToolMatcher', () => {
       [JIRA_CREATE, GOOGLE_UPDATE, 'mcp__claude_ai_Atlassian__executeRead'].map((tool) => refuses(matcher, tool)),
     ).toEqual([true, true, true])
   })
+})
+
+describe('toolListProblem', () => {
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    ['ToolSearch and MCP tools, which have their own rules', ['ToolSearch', JIRA_ISSUE, JIRA_CREATE, 'mcp__late__x']],
+    ['no tool', []],
+  ])('finds no problem in a list with %s', (_name, tools) => {
+    expect(toolListProblem(tools)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each([
+    ['web search', ['ToolSearch', 'WebSearch', JIRA_ISSUE], 'a tool that Tree does not allow: WebSearch.'],
+    ['two built-in tools', ['Read', JIRA_ISSUE, 'Bash'], 'tools that Tree does not allow: Read, Bash.'],
+    ['another spelling of the allowed tool', ['toolsearch'], 'a tool that Tree does not allow: toolsearch.'],
+    ['a name that only contains the MCP prefix', ['Tool_mcp__x'], 'a tool that Tree does not allow: Tool_mcp__x.'],
+    [
+      'more tools than a message can name',
+      ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch'],
+      'tools that Tree does not allow: Bash, Read, Write, Edit, Glob and 2 more.',
+    ],
+  ])('reports %s', (_name, tools, problem) => {
+    expect(toolListProblem(tools)).toBe(`Claude Code offers ${problem}`)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each([undefined, null, 'ToolSearch', { tools: ['ToolSearch'] }, ['ToolSearch', 42]])(
+    'refuses the tool list %j, which it cannot read',
+    (tools) => {
+      expect(toolListProblem(tools)).toBe('Claude Code did not report its tools.')
+    },
+  )
 })
 
 describe('agentActivity', () => {
@@ -396,8 +440,8 @@ describe('createAgentRunner', () => {
 
     const pending = runner.ask('What is a tree?', 'parent-1')
     // A tool of another service is denied even when its name only reads.
-    await discover([JIRA_ISSUE, JIRA_CREATE, 'mcp__docs__search_pages', 'WebSearch'])
-    const request = await respond(1, result())
+    await discover(['ToolSearch', JIRA_ISSUE, JIRA_CREATE, 'mcp__docs__search_pages'])
+    const request = await answer(1, result())
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
     expect(vi.mocked(spawn).mock.calls.map(([binary]) => binary)).toEqual([BINARY, BINARY])
@@ -444,7 +488,7 @@ describe('createAgentRunner', () => {
 
     const pending = createRunner({ binaryOverride: undefined }).ask('Question', 'parent-1')
     await discover()
-    await respond(1, result())
+    await answer(1, result())
     await pending
 
     expect(vi.mocked(accessSync).mock.calls).toEqual([
@@ -496,7 +540,7 @@ describe('createAgentRunner', () => {
     vi.mocked(accessSync).mockImplementation(() => undefined)
     const retry = runner.ask('Question', 'parent-1')
     await discover()
-    await respond(1, result())
+    await answer(1, result())
     await expect(retry).resolves.toMatchObject({ text: 'Answer' })
   })
 
@@ -529,7 +573,7 @@ describe('createAgentRunner', () => {
 
     const second = runner.ask('Question', 'parent-1')
     await discover()
-    await respond(1, result())
+    await answer(1, result())
     await second
     authStatus = JSON.stringify({ authMethod: 'api_key_helper' })
     const third = runner.ask('Question', 'parent-2')
@@ -551,10 +595,10 @@ describe('createAgentRunner', () => {
 
     const first = runner.ask('First question', 'parent-1')
     const discovery = await discover([GOOGLE_DOCUMENT, GOOGLE_UPDATE])
-    await respond(1, result())
+    await answer(1, result())
     await first
     const second = runner.ask('Second question', 'parent-2')
-    await respond(2, result())
+    await answer(2, result())
     await second
 
     expect(children).toHaveLength(3)
@@ -584,7 +628,7 @@ describe('createAgentRunner', () => {
     firstRun.emitEvents(result())
     await first
     const second = runner.ask('Second question', 'parent-2')
-    await respond(2, result())
+    await answer(2, result())
     await second
 
     expect(children).toHaveLength(3)
@@ -612,7 +656,7 @@ describe('createAgentRunner', () => {
     const pending = createRunner().ask('Question', 'parent-1', undefined, progress)
     await discover()
 
-    const running = await respond(1, result())
+    const running = await answer(1, result())
     running.emitEvents({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
@@ -626,11 +670,11 @@ describe('createAgentRunner', () => {
     const first = runner.ask('First question', 'parent-1')
     const failedDiscovery = await child(0)
     failedDiscovery.emit('close', 1, null)
-    await respond(1, result())
+    await answer(1, result())
     await first
     const second = runner.ask('Second question', 'parent-2')
     await respond(2, { type: 'system', subtype: 'init', tools: [JIRA_ISSUE, JIRA_CREATE] })
-    await respond(3, result())
+    await answer(3, result())
     await second
 
     expect(argument(children[1]!, '--allowedTools')).toBe('ToolSearch')
@@ -644,7 +688,7 @@ describe('createAgentRunner', () => {
 
     const pending = createRunner().ask('Question', 'parent-1', undefined, progress)
     await discover()
-    await respond(
+    await answer(
       1,
       {
         type: 'assistant',
@@ -683,7 +727,7 @@ describe('createAgentRunner', () => {
   ])('reads a result %s', async (_case, deliver) => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
-    const running = await child(1)
+    const running = await respond(1, init())
 
     deliver(running, JSON.stringify(result({ result: 'Complete answer' })))
 
@@ -696,10 +740,10 @@ describe('createAgentRunner', () => {
 
     const first = runner.ask('First question', 'parent-1')
     await discover()
-    await respond(1, result({ session_id: 'session-1' }))
+    await answer(1, result({ session_id: 'session-1' }))
     await first
     const followUp = runner.ask('Follow-up question', 'parent-1')
-    await respond(2, result({ session_id: 'session-2' }))
+    await answer(2, result({ session_id: 'session-2' }))
     await followUp
 
     // The discovery run, which reads no document, stores nothing either.
@@ -716,7 +760,7 @@ describe('createAgentRunner', () => {
   it('reports the context left after the latest model call and the effort', async () => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
-    await respond(
+    await answer(
       1,
       assistant({ input_tokens: 1000 }),
       assistant({ input_tokens: 2000, cache_read_input_tokens: 7000, cache_creation_input_tokens: 1000 }),
@@ -745,7 +789,7 @@ describe('createAgentRunner', () => {
   it('leaves out usage that Claude Code does not report', async () => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
-    await respond(1, assistant({ input_tokens: 1000 }), result())
+    await answer(1, assistant({ input_tokens: 1000 }), result())
 
     await expect(pending).resolves.toStrictEqual({ text: 'Answer' })
   })
@@ -762,7 +806,7 @@ describe('createAgentRunner', () => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
 
-    await respond(1, result(fields))
+    await answer(1, result(fields))
 
     await expect(pending).rejects.toThrow(message)
   })
@@ -794,7 +838,7 @@ describe('createAgentRunner', () => {
     await rejected
     expect(running.kill).toHaveBeenCalledWith('SIGTERM')
     const next = runner.ask('Second question', 'parent-1')
-    const nextProcess = await respond(2, result())
+    const nextProcess = await answer(2, result())
     await expect(next).resolves.toMatchObject({ text: 'Answer' })
     expect(nextProcess.args).toEqual(running.args)
   })
@@ -845,11 +889,11 @@ describe('createAgentRunner', () => {
 
     await discover()
     await child(4)
-    children[1]!.emitEvents(result())
+    children[1]!.emitEvents(init(), result())
     await Promise.race(running)
     await settle()
     const fifth = runner.ask('Question in parent-5', 'parent-5')
-    await respond(5, result())
+    await answer(5, result())
     await expect(fifth).resolves.toMatchObject({ text: 'Answer' })
   })
 
@@ -867,7 +911,7 @@ describe('createAgentRunner', () => {
 
     firstProcess.emit('close', 1, null)
     await firstRejected
-    const secondProcess = await respond(2, result({ result: 'Second answer' }))
+    const secondProcess = await answer(2, result({ result: 'Second answer' }))
 
     await expect(second).resolves.toMatchObject({ text: 'Second answer' })
     expect(secondProcess.stdin.end).toHaveBeenCalledExactlyOnceWith('Second question')
@@ -932,7 +976,7 @@ describe('createAgentRunner', () => {
     const runner = createRunner()
 
     const policy = runner.toolPolicy()
-    await discover([JIRA_ISSUE, JIRA_CREATE, GOOGLE_DOCUMENT, 'mcp__mail__list_threads', 'WebSearch', 'Read'])
+    await discover(['ToolSearch', JIRA_ISSUE, JIRA_CREATE, GOOGLE_DOCUMENT, 'mcp__mail__list_threads'])
 
     // A listed tool that no service offers, such as a renamed one, is named so the owner can see it.
     await expect(policy).resolves.toEqual({
@@ -963,6 +1007,135 @@ describe('createAgentRunner', () => {
     await respond(1, { type: 'system', subtype: 'init', tools: [JIRA_ISSUE] })
 
     await expect(policy).resolves.toMatchObject({ allowed: ['ToolSearch', JIRA_ISSUE] })
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('stops a request whose run offers a built-in tool outside the list, and reads the tools again before the next question', async () => {
+    const runner = createRunner()
+    const progress = vi.fn()
+
+    const stopped = runner.ask('First question', 'parent-1', undefined, progress)
+    await discover(['ToolSearch', JIRA_ISSUE])
+    // After an update, Claude Code might offer a tool although `--tools` leaves it out.
+    const running = await respond(1, init(['ToolSearch', 'WebSearch', JIRA_ISSUE]))
+    // Nothing that the model does after the tool list reaches Tree.
+    running.emitEvents(
+      {
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', name: 'WebSearch', input: { query: 'private' } }] },
+      },
+      result(),
+    )
+
+    await expect(stopped).rejects.toThrow('Claude Code offers a tool that Tree does not allow: WebSearch.')
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
+    expect(progress.mock.calls).toEqual([['starting'], ['waiting for the model']])
+
+    // The discovery run asks no model, so the second question reaches no process that has the tool.
+    const refused = runner.ask('Second question', 'parent-1')
+    const rejected = expect(refused).rejects.toThrow('Claude Code offers a tool that Tree does not allow: WebSearch.')
+    await respond(2, init(['ToolSearch', 'WebSearch', JIRA_ISSUE]))
+
+    await rejected
+    await settle()
+    expect(children).toHaveLength(3)
+    expect(children[2]!.stdin.end).toHaveBeenCalledExactlyOnceWith('/theme')
+
+    const next = runner.ask('Third question', 'parent-1')
+    await respond(3, init(['ToolSearch', JIRA_ISSUE]))
+    const request = await answer(4, result())
+
+    await expect(next).resolves.toMatchObject({ text: 'Answer' })
+    expect(argument(request, '--allowedTools')).toBe(`ToolSearch,${JIRA_ISSUE}`)
+    expect(request.stdin.end).toHaveBeenCalledExactlyOnceWith('Third question')
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each<[string, Event[]]>([
+    ['an answer', [result()]],
+    ['a model message', [assistant({ input_tokens: 1000 }), init(), result()]],
+    ['a tool result', [{ type: 'user', message: { content: [{ type: 'tool_result', content: 'Found' }] } }, init()]],
+    ['a tool list that Tree cannot read', [init('ToolSearch'), result()]],
+  ])('stops a request whose run writes %s before it reports its tools', async (_name, events) => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+
+    const running = await respond(1, ...events)
+
+    await expect(pending).rejects.toThrow('Claude Code did not report its tools.')
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('waits for the tool list through events that no model wrote', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+
+    await respond(1, { type: 'system', subtype: 'hook_started' }, { type: 'rate_limit_event' }, init(), result())
+
+    await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('reports a built-in tool outside the list that the discovery run offers, and discovers again', async () => {
+    const runner = createRunner()
+
+    const failed = runner.toolPolicy()
+    const discovery = await discover(['ToolSearch', 'Read', 'Bash', JIRA_ISSUE])
+
+    // A list of allowed tools would say that every other tool is denied.
+    await expect(failed).rejects.toThrow('Claude Code offers tools that Tree does not allow: Read, Bash.')
+    expect(discovery.kill).toHaveBeenCalledWith('SIGTERM')
+
+    const policy = runner.toolPolicy()
+    await respond(1, init(['ToolSearch', JIRA_ISSUE]))
+
+    await expect(policy).resolves.toMatchObject({ allowed: ['ToolSearch', JIRA_ISSUE] })
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it.each<[string, Event[]]>([
+    ['an answer', [result()]],
+    ['a model message', [assistant({ input_tokens: 1000 }), init()]],
+    ['a tool list that Tree cannot read', [init({ tools: ['ToolSearch'] })]],
+  ])('reports a discovery run that writes %s before it reports its tools', async (_name, events) => {
+    const runner = createRunner()
+
+    const failed = runner.toolPolicy()
+    const rejected = expect(failed).rejects.toThrow('Claude Code did not report its tools.')
+    const discovery = await respond(0, ...events)
+
+    await rejected
+    expect(discovery.kill).toHaveBeenCalledWith('SIGTERM')
+
+    // Tree cannot tell what such a Claude Code may use, so a question starts no process either.
+    const refused = runner.ask('Question', 'parent-1')
+    const refusal = expect(refused).rejects.toThrow('Claude Code did not report its tools.')
+    await respond(1, ...events)
+
+    await refusal
+    await settle()
+    expect(children).toHaveLength(2)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('starts no process for a question after the discovery run offers a tool outside the list', async () => {
+    const runner = createRunner()
+
+    const refused = runner.ask('First question', 'parent-1')
+    const rejected = expect(refused).rejects.toThrow('Claude Code offers a tool that Tree does not allow: Read.')
+    await discover(['ToolSearch', 'Read'])
+
+    // The discovery run asks no model. The question must not reach a Claude Code that has the tool.
+    await rejected
+    await settle()
+    expect(children).toHaveLength(1)
+
+    const next = runner.ask('Second question', 'parent-1')
+    await respond(1, init(['ToolSearch']))
+    await answer(2, result())
+
+    await expect(next).resolves.toMatchObject({ text: 'Answer' })
   })
 
   it('kills every running process when the application quits', async () => {
