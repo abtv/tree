@@ -224,8 +224,21 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
         Object.keys(call.env)
           .filter((name) => name !== '__CF_USER_TEXT_ENCODING')
           .sort(),
-      ).toEqual(['CLAUDE_CODE_EFFORT_LEVEL', 'HOME', 'LANG', 'LOGNAME', 'PATH', 'TMPDIR', 'USER'])
+      ).toEqual([
+        'CLAUDE_CODE_EFFORT_LEVEL',
+        'HOME',
+        'LANG',
+        'LOGNAME',
+        'MCP_CONNECTION_NONBLOCKING',
+        'MCP_CONNECT_TIMEOUT_MS',
+        'PATH',
+        'TMPDIR',
+        'USER',
+      ])
       expect(call.env['CLAUDE_CODE_EFFORT_LEVEL']).toBe('medium')
+      // Every run waits for MCP servers, so their tools are listed from its start.
+      expect(call.env['MCP_CONNECTION_NONBLOCKING']).toBe('0')
+      expect(call.env['MCP_CONNECT_TIMEOUT_MS']).toBe('10000')
     }
 
     await window.keyboard.press('Escape')

@@ -36,7 +36,11 @@ directory keeps the user's own Claude Code settings (permissions, hooks, plugins
 approval and tools that later releases add; both remaining tools are also allowed by name. Before the first request, a discovery run reads the
 session's tool names from the `system/init` event, the stream's first event. Its prompt is `/theme`,
 a built-in command that `-p` mode cannot run; Claude Code documents that such a command returns
-without a model turn, so discovery spends no tokens. MCP tools are classified by name, because the
+without a model turn, so discovery spends no tokens; the owner confirmed a total cost of 0 with the real CLI.
+MCP servers connect in the background by default, and init lists only connected servers' tools, so
+every run sets `MCP_CONNECTION_NONBLOCKING=0` and `MCP_CONNECT_TIMEOUT_MS=10000` to wait up to 10 seconds
+for them; with these, the real CLI listed a connected claude.ai connector's tools. The MCP tools that a
+request's own init event lists are added for later requests. MCP tools are classified by name, because the
 stream does not carry the servers' read-only hints: a tool is allowed only if its name starts with a
 read verb and contains no word of a change, a web address or a database statement. Every other MCP
 tool and the built-in command, file, MCP-resource and WebFetch tools are passed by exact name to
@@ -57,8 +61,8 @@ deny a read-only tool with an unusual name (safe) or allow a tool whose name hid
 Web search results and MCP data can carry prompt injection. With no write, fetch, URL or command
 tools, an injected instruction can affect the answer text and the arguments of read-only tools,
 which reach only the services the user connected and Anthropic's web search; labeled links show their
-site. The no-token claim for discovery rests on Claude Code's documentation, not on a measurement. The
-process runs with the user's OS authority and is not a new sandbox boundary. Rejected
+site. While an MCP server is slow to connect, each run can wait up to 10 seconds longer before it
+starts. The process runs with the user's OS authority and is not a new sandbox boundary. Rejected
 alternatives: the Claude API with a key (the owner requires the subscription), the Agent SDK
 inside Tree (a new dependency with the same tool surface), and `--permission-prompt-tool` (its
 input format is not documented).

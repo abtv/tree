@@ -54,6 +54,8 @@ const FIXED_ENVIRONMENT = {
   ].join(':'),
   CLAUDE_CODE_EFFORT_LEVEL: 'medium',
 }
+/** Every `-p` run also waits for MCP servers to connect; `claude auth status` does not. */
+const RUN_ENVIRONMENT = { ...FIXED_ENVIRONMENT, MCP_CONNECTION_NONBLOCKING: '0', MCP_CONNECT_TIMEOUT_MS: '10000' }
 const SUBSCRIPTION_LOGIN = JSON.stringify({ authMethod: 'claude.ai' })
 
 /** A `claude` process: the test writes its stream-json output and decides when it closes. */
@@ -360,7 +362,7 @@ describe('createAgentRunner', () => {
   it('runs the binary with the read-only tool policy, the prompt on stdin and only the fixed environment', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'example-key')
     const runner = createRunner()
-    const options = { cwd: '/data/agent', env: FIXED_ENVIRONMENT, stdio: ['pipe', 'pipe', 'pipe'] }
+    const options = { cwd: '/data/agent', env: RUN_ENVIRONMENT, stdio: ['pipe', 'pipe', 'pipe'] }
 
     const pending = runner.ask('What is a tree?', 'parent-1')
     await discover(['mcp__docs__search_pages', 'mcp__docs__create_page', 'WebSearch'])
@@ -380,7 +382,7 @@ describe('createAgentRunner', () => {
     ])
     expect(request.stdin.end).toHaveBeenCalledExactlyOnceWith('What is a tree?')
     expect(children.map((running) => running.options)).toEqual([options, options])
-    expect(vi.mocked(execFile).mock.calls[0]?.[2]).toMatchObject({ env: FIXED_ENVIRONMENT })
+    expect(vi.mocked(execFile).mock.calls[0]?.[2]).toHaveProperty('env', FIXED_ENVIRONMENT)
     expect(mkdirSync).toHaveBeenCalledWith('/data/agent', { recursive: true })
   })
 
@@ -515,6 +517,46 @@ describe('createAgentRunner', () => {
     expect(discovery.kill).toHaveBeenCalledWith('SIGTERM')
     expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__docs__search_pages')
     expect(children[2]!.args).toEqual(children[1]!.args)
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('waits for MCP servers in every run and adds the tools a request lists to later requests', async () => {
+    const runner = createRunner()
+
+    const first = runner.ask('First question', 'parent-1')
+    await discover(['mcp__claude_ai_Docs__read'])
+    // A server that connected after discovery appears in the request's own init event.
+    await respond(
+      1,
+      {
+        type: 'system',
+        subtype: 'init',
+        tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message'],
+      },
+      result(),
+    )
+    await first
+    const second = runner.ask('Second question', 'parent-2')
+    await respond(2, result())
+    await second
+
+    expect(children).toHaveLength(3)
+    expect(children.map((running) => running.options.env)).toEqual([RUN_ENVIRONMENT, RUN_ENVIRONMENT, RUN_ENVIRONMENT])
+    // The login check connects to no server, so a slow server cannot make it time out.
+    expect(vi.mocked(execFile).mock.calls.map((call) => (call[2] as { env: unknown }).env)).toEqual([
+      FIXED_ENVIRONMENT,
+      FIXED_ENVIRONMENT,
+    ])
+    expect(argument(children[1]!, '--allowedTools')).toBe('WebSearch,ToolSearch,mcp__claude_ai_Docs__read')
+    expect(argument(children[2]!, '--allowedTools')).toBe(
+      'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
+    )
+    expect(argument(children[2]!, '--disallowedTools')).toBe(
+      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
+    )
+    await expect(runner.toolPolicy()).resolves.toMatchObject({
+      allowed: ['WebSearch', 'ToolSearch', 'mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'],
+    })
   })
 
   // @requirement PRODUCT.md §28.4

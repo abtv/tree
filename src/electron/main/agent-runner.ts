@@ -343,6 +343,13 @@ function agentEnvironment(homeDirectory: string): NodeJS.ProcessEnv {
   }
 }
 
+/**
+ * MCP servers, including claude.ai connectors, connect in the background by default, and a run
+ * starts with only the tools of servers connected by then. A `-p` run's startup waits for them, up
+ * to 10 s; `claude auth status` connects to no server and does not wait.
+ */
+const MCP_WAIT_ENVIRONMENT = { MCP_CONNECTION_NONBLOCKING: '0', MCP_CONNECT_TIMEOUT_MS: '10000' }
+
 /** Reads `authMethod` from `claude auth status`, for example `claude.ai` or `api_key_helper`. */
 function authMethod(binary: string, env: NodeJS.ProcessEnv, cwd: string): Promise<string> {
   return new Promise((resolve) => {
@@ -379,6 +386,14 @@ export function mcpToolRules(tools: unknown): McpToolRules {
   return { allowed, denied }
 }
 
+/** Both sets of rules together, each tool once. A tool's classification depends only on its name. */
+function mergeMcpRules(first: McpToolRules, second: McpToolRules): McpToolRules {
+  return {
+    allowed: [...new Set([...first.allowed, ...second.allowed])],
+    denied: [...new Set([...first.denied, ...second.denied])],
+  }
+}
+
 function parseEvent(line: string): StreamEvent | undefined {
   try {
     const value: unknown = JSON.parse(line)
@@ -408,7 +423,7 @@ function runClaude(
       ['-p', '--output-format', 'stream-json', '--verbose', '--model', CLAUDE_MODEL, ...args],
       {
         cwd,
-        env,
+        env: { ...env, ...MCP_WAIT_ENVIRONMENT },
         stdio: ['pipe', 'pipe', 'pipe'],
       },
     )
@@ -488,6 +503,8 @@ function runClaude(
 export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverride }: AgentRunnerOptions) {
   const children = new Set<ChildProcess>()
   let mcpRules: Promise<McpToolRules> | undefined
+  /** Tools that the init events of requests listed, such as those of a server that connected late. */
+  let learnedRules: McpToolRules = { allowed: [], denied: [] }
 
   /**
    * Finds Claude Code and checks its login before every run, because the user can switch the login
@@ -512,9 +529,10 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
 
   /**
    * Reads the session's tool names from the init event, the stream's first event, of a run whose
-   * prompt asks no model (`DISCOVERY_PROMPT`); the run stops there. Once per application session.
+   * prompt asks no model (`DISCOVERY_PROMPT`); the run stops there. Once per application session;
+   * the tools that later requests' init events list are added (`learnedRules`).
    */
-  const discoverMcpRules = (current: Environment): Promise<McpToolRules> => {
+  const discoverMcpRules = async (current: Environment): Promise<McpToolRules> => {
     mcpRules ??= (async () => {
       let rules: McpToolRules = { allowed: [], denied: [] }
       await runClaude(
@@ -535,7 +553,8 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
     // Without the rules, the request still runs: MCP tools need an allow rule, so none is usable
     // until a later retry.
     mcpRules.catch(() => (mcpRules = undefined))
-    return mcpRules.catch(() => ({ allowed: [], denied: [] }))
+    const discovered = await mcpRules.catch(() => ({ allowed: [], denied: [] }))
+    return mergeMcpRules(discovered, learnedRules)
   }
   let active = 0
 
@@ -577,6 +596,9 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
         REQUEST_TIMEOUT_MS,
         children,
         (event) => {
+          // A server that connected after discovery becomes usable from the next request.
+          if (event.type === 'system' && event.subtype === 'init')
+            learnedRules = mergeMcpRules(learnedRules, mcpToolRules(event.tools))
           const context = event.type === 'assistant' ? contextTokens(event) : undefined
           if (context !== undefined) received.context = context
           const activity = agentActivity(event)

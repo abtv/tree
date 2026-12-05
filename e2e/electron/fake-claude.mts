@@ -21,21 +21,32 @@ function emit(event: unknown): void {
 
 function answer(prompt: string): void {
   appendFileSync(join(process.cwd(), 'calls.log'), `${JSON.stringify({ args, prompt, env: process.env })}\n`)
+  // Like Claude Code, MCP servers connect in the background unless startup is told to wait for
+  // them; the init event then lists only the tools of servers that are already connected.
+  const connected = process.env['MCP_CONNECTION_NONBLOCKING'] === '0'
   emit({
     type: 'system',
     subtype: 'init',
     tools: [
       'Read',
       'Bash',
-      'mcp__claude_ai_Mail__search',
-      'mcp__claude_ai_Mail__read_message',
-      'mcp__claude_ai_Mail__send_message',
-      'mcp__tracker__listIssues',
-      'mcp__tracker__create_issue',
-      'mcp__tracker__get_or_create_label',
-      'mcp__fetch__fetch',
-      'mcp__browser__navigate',
+      ...(connected
+        ? [
+            'mcp__claude_ai_Mail__search',
+            'mcp__claude_ai_Mail__read_message',
+            'mcp__claude_ai_Mail__send_message',
+            'mcp__tracker__listIssues',
+            'mcp__tracker__create_issue',
+            'mcp__tracker__get_or_create_label',
+            'mcp__fetch__fetch',
+            'mcp__browser__navigate',
+          ]
+        : []),
     ],
+    mcp_servers: ['claude.ai Mail', 'tracker', 'fetch', 'browser'].map((name) => ({
+      name,
+      status: connected ? 'connected' : 'pending',
+    })),
   })
   if (!args.includes('--allowedTools')) {
     // Tool discovery: Tree must stop the process after the init event, before any answer.

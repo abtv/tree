@@ -44,6 +44,7 @@ Claude may write its answer, search the web, and use connected MCP tools that on
 * The name also contains no word of a web address or a database statement, such as `url`, `web`, `browse` or `sql`: such a tool could carry data to a site as WebFetch can.
 * Every other tool is denied: opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools, and every other MCP tool.
 * The user's own Claude Code settings, such as permissions, hooks and plugins, do not apply to these requests.
+* Each request waits up to 10 seconds for connected services to start, so a slow service can delay it. Tree reads the list of connected tools once per application session, before the first request; a service that starts later becomes usable from the next request, and until then its tools are denied.
 
 **Tree > Claude Tool Access** shows a message that lists the tools Claude may use and the tools it may not use.
 
