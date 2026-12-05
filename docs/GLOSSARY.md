@@ -42,6 +42,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Character Visual mode** (product) — The Vim Visual mode that selects characters inside one node. `PRODUCT.md §20.2.20`. *Avoid:* character-wise Visual. *UI:* `VISUAL`.
 
+**Claude answers** (product) — The experimental desktop feature that asks the locally installed Claude Code about the selected node and inserts the answer into the notes. `PRODUCT.md §28`, `ARCHITECTURE.md §17.2`, ADR 0036, ADR 0037. *UI:* `Claude Answers (Experimental)`. *In code:* `createAgentRunner`, `EditorStore.evaluateWithAgent`.
+
 **Command panel** (product) — The input at the bottom of the window that lists and runs application commands. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 
 **Completion** (product) — A popup suggestion that replaces the text the user is typing: a date, an emoji or a keyword. `PRODUCT.md §20.9`, `PRODUCT.md §20.12`, `PRODUCT.md §20.16.5`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
@@ -67,6 +69,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Expansion view** (domain) — The set of expanded folds that Tree remembers. Tree has one root view and one view for each starred node. `PRODUCT.md §2.4`, `ARCHITECTURE.md §8.10`, ADR 0028. *Avoid:* "view" alone. *In code:* `ExpansionState`.
 
 **Exploratory section** (product) — A specification section that the Product Owner marked as still being worked out through use. `PRODUCT.md §1.2`.
+
+**Fixed tool list** (product) — The exact names of the connector tools that Claude may use for Claude answers. Every other tool is denied. `PRODUCT.md §28.4`, `ARCHITECTURE.md §17.2.1`, ADR 0037. *In code:* `ALLOWED_MCP_TOOLS`.
 
 **Focus** (product) — Keyboard focus: the element that receives key input. `PRODUCT.md §2.1`. *Avoid:* focused node and focused row for the selected node.
 

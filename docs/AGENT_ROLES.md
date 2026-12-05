@@ -55,7 +55,7 @@ Checks changed behavior as a careful user and reports meaningful product issues 
 2. The primary role saves the text verbatim as `e2e/electron/_verify-<task>.spec.ts` with its file-editing tool. It does not edit or run the spec.
 3. The primary role continues the same verifier session (in Claude Code, through `SendMessage`) and names the file. The verifier compares the file with its text, runs `npm run test:e2e -- e2e/electron/_verify-<task>.spec.ts`, reads the output and the screenshots in `test-results/`, and gives its verdict.
 4. When the spec fails because of the spec itself, such as a wrong selector or a code error, the verifier sends the corrected complete text, and steps 2 and 3 repeat. A failed expectation about product behavior is a finding, not a spec defect.
-5. After the verdict, the primary role deletes the file. The file is never staged or committed.
+5. After the verdict, the primary role moves the file to `test-results/`. The file is never staged or committed.
 
 While the verifier runs tests, the primary role runs no Playwright suite. The procedure uses hidden windows only; it does not include `npm run test:e2e:visible`. When a scenario needs manual visual inspection, the verifier reports that scenario as unverified.
 
