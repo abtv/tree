@@ -286,6 +286,21 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.3
+  it('inserts no answer that main sent before the cancel reached it', async () => {
+    const f = await setup()
+    f.cancelAgent.mockImplementation(async () => undefined)
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.store.cancelAgentRequest('alpha')
+
+    f.answer('top-level').resolve({ text: 'Late answer', usage: { inputTokens: 1, outputTokens: 1, deniedTools: 0 } })
+    await asking
+
+    expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
+    expect(ready(f.store).agentRequests).toBeUndefined()
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+  })
+
+  // @requirement PRODUCT.md §28.3
   it('stops the request of a waiting question that moved to another list from the question itself', async () => {
     const f = await setup()
     const asking = f.store.evaluateWithAgent('beta')

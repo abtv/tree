@@ -214,7 +214,10 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       'mcp__fetch__fetch',
       'mcp__browser__navigate',
     ])
+    // Discovery needs its built-in command; a question never runs one.
     expect(discovery.prompt).toBe('/theme')
+    expect(discovery.args).not.toContain('--disable-slash-commands')
+    expect(first.args).toContain('--disable-slash-commands')
     for (const call of [discovery, first]) {
       expect(argument(call, '--setting-sources')).toBe('project,local')
       expect(argument(call, '--tools')).toBe('WebSearch,ToolSearch')

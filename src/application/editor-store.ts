@@ -1266,6 +1266,11 @@ export class EditorStore {
     this.publishAgentRequests()
     try {
       const answer = await askAgent(prompt, conversation)
+      // Main may have sent the answer before the cancel reached it.
+      if (this.agentCanceled.has(conversation)) {
+        this.showAgentNotice('Claude request canceled.', undefined, tabId)
+        return
+      }
       if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
       const state = this.runtime.ready()
       if (locateNode(state.document, nodeId) === undefined) return

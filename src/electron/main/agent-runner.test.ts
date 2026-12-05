@@ -373,6 +373,8 @@ describe('createAgentRunner', () => {
     expect(request.args).toEqual([
       ...BASE_ARGS,
       ...RUN_ARGS,
+      // Node text is a question: a leading `/` must not run a Claude Code command or skill.
+      '--disable-slash-commands',
       '--permission-mode',
       'default',
       '--allowedTools',
@@ -528,11 +530,7 @@ describe('createAgentRunner', () => {
     // A server that connected after discovery appears in the request's own init event.
     await respond(
       1,
-      {
-        type: 'system',
-        subtype: 'init',
-        tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message'],
-      },
+      { type: 'system', subtype: 'init', tools: ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'] },
       result(),
     )
     await first
@@ -551,12 +549,66 @@ describe('createAgentRunner', () => {
     expect(argument(children[2]!, '--allowedTools')).toBe(
       'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
     )
-    expect(argument(children[2]!, '--disallowedTools')).toBe(
-      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
-    )
     await expect(runner.toolPolicy()).resolves.toMatchObject({
       allowed: ['WebSearch', 'ToolSearch', 'mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search'],
     })
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('stops a run whose init lists a new tool that changes something and runs the request again with it denied', async () => {
+    const runner = createRunner()
+    const tools = ['mcp__claude_ai_Docs__read', 'mcp__claude_ai_Mail__search', 'mcp__claude_ai_Mail__send_message']
+
+    const progress = vi.fn()
+    const pending = runner.ask('Question', 'parent-1', undefined, progress)
+    await discover(['mcp__claude_ai_Docs__read'])
+    // Without a rule for the new tool, a server-wide allow rule from a settings level could reach it.
+    const stopped = await respond(1, { type: 'system', subtype: 'init', tools })
+    // A stopped run that has not exited yet reports nothing more.
+    stopped.emitEvents({ type: 'assistant', message: { content: [{ type: 'thinking' }] } })
+    const again = await respond(2, { type: 'system', subtype: 'init', tools }, result())
+
+    await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+    // A graceful exit could still let the model call the tool, so the run is killed at once.
+    expect(stopped.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+    expect(progress.mock.calls).toEqual([['starting'], ['waiting for the model'], ['waiting for the model']])
+    expect(children).toHaveLength(3)
+    expect(again.stdin.end).toHaveBeenCalledExactlyOnceWith('Question')
+    expect(argument(again, '--allowedTools')).toBe(
+      'WebSearch,ToolSearch,mcp__claude_ai_Docs__read,mcp__claude_ai_Mail__search',
+    )
+    expect(argument(again, '--disallowedTools')).toBe(
+      [...DENIED_BUILT_IN_TOOLS, 'mcp__claude_ai_Mail__send_message'].join(','),
+    )
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('fails a request whose second run lists yet another new tool that changes something, and keeps its session', async () => {
+    const runner = createRunner()
+    const first = runner.ask('First question', 'parent-1')
+    await discover()
+    await respond(1, result({ session_id: 'session-1' }))
+    await first
+
+    const pending = runner.ask('Second question', 'parent-1')
+    const rejected = expect(pending).rejects.toThrow('New MCP tools appeared while Claude was starting. Ask again.')
+    await respond(2, { type: 'system', subtype: 'init', tools: ['mcp__mail__send_message'] })
+    await respond(3, {
+      type: 'system',
+      subtype: 'init',
+      tools: ['mcp__mail__send_message', 'mcp__tracker__create_issue'],
+    })
+
+    await rejected
+    expect(children[3]!.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+    const next = runner.ask('Third question', 'parent-1')
+    await respond(4, result({ session_id: 'session-1' }))
+    await next
+    expect(children).toHaveLength(5)
+    expect(argument(children[4]!, '--resume')).toBe('session-1')
+    expect(argument(children[4]!, '--disallowedTools')).toBe(
+      [...DENIED_BUILT_IN_TOOLS, 'mcp__mail__send_message', 'mcp__tracker__create_issue'].join(','),
+    )
   })
 
   // @requirement PRODUCT.md §28.4
@@ -782,6 +834,25 @@ describe('createAgentRunner', () => {
     await respond(3, result({ session_id: 'session-1' }))
     await next
     expect(argument(children[3]!, '--resume')).toBe('session-1')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it.each([
+    ['a result that the process writes after it was told to stop', false],
+    ['an unterminated result that the stream held when the request was canceled', true],
+  ])('ignores %s', async (_name, beforeCancel) => {
+    const controller = new AbortController()
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
+    await discover()
+    const running = await child(1)
+
+    if (beforeCancel) running.stdout.emit('data', JSON.stringify(result()))
+    controller.abort()
+    if (!beforeCancel) running.emitEvents(result())
+
+    await rejected
+    expect(running.kill).toHaveBeenCalledWith('SIGTERM')
   })
 
   // @requirement PRODUCT.md §28.3

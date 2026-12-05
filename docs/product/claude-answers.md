@@ -13,6 +13,7 @@ The feature is experimental and off by default. **Tree > Claude Answers (Experim
 * A node with empty text sends nothing, and so do the current-parent heading and an Agenda day heading, whose answer would land outside the displayed list (like `P`, §20.2.13).
 * Pending text edits commit first; a pending Vim command clears, and the editing mode, including a Visual selection, is otherwise unchanged.
 * A held `Cmd+P` sends one request: key repeats send nothing more.
+* Text that starts with `/`, such as a file path, is sent as a question; it never runs a Claude Code command or skill.
 * In the find prompt, in the Vim help view and outside a node editor, `Cmd+P` does nothing. This deliberately differs from the macOS convention (§1.3), where `Cmd+P` prints: Tree has no print command, so it uses the shortcut for Claude and never opens Print.
 
 Tree runs the `claude` command of Claude Code. It looks for the command only in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and the system command directories, not in the user's shell `PATH`. Claude Code must be logged in with a claude.ai subscription; Tree checks the login before every request, and with another login, such as an API key, it refuses the request and reports why. Tree uses the newest Haiku model with medium effort. It passes Claude Code none of the user's environment variables except the account name, home and temporary directories, and does not run the login shell.
@@ -44,7 +45,8 @@ Claude may write its answer, search the web, and use connected MCP tools that on
 * The name also contains no word of a web address or a database statement, such as `url`, `web`, `browse` or `sql`: such a tool could carry data to a site as WebFetch can.
 * Every other tool is denied: opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools, and every other MCP tool.
 * The user's own Claude Code settings, such as permissions, hooks and plugins, do not apply to these requests.
-* Each request waits up to 10 seconds for connected services to start, so a slow service can delay it. Tree reads the list of connected tools once per application session, before the first request; a service that starts later becomes usable from the next request, and until then its tools are denied.
+* Each run of Claude Code waits up to 10 seconds for connected services to start, so a slow service can delay a request. Tree reads the list of connected tools once per application session, in a run before the first request, which can therefore wait up to 20 seconds. A service that starts later becomes usable from the next request, and until then its tools are denied.
+* When a service that started later offers a tool that does not only read, Tree stops the request before Claude can use any tool and sends it again with that tool denied, which can add up to 10 seconds. If yet another such tool appears then, the request fails with "New MCP tools appeared while Claude was starting. Ask again." and the conversation keeps its session.
 
 **Tree > Claude Tool Access** shows a message that lists the tools Claude may use and the tools it may not use.
 
