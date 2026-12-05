@@ -42,8 +42,10 @@ The workflow-only update does not publish a package.
 
 For an existing installation, replace `pages.yml` with `deploy-web-app.yml` in
 one target commit. Do not leave both files installed: both would deploy on the
-same package push. Source publication accepts either installed path during this
-migration; both obtain verifier tools from source main. The publisher cannot
+same package push. The transfer step accepts either installed path, but source
+deployment verification waits only for `deploy-web-app.yml` runs, so
+publication fails until the rename is installed. Both obtain verifier tools from
+source main. The publisher cannot
 rename the protected target workflow itself.
 
 Current signatures require `release-new-app-version.yml`. Provenance identifies the exact

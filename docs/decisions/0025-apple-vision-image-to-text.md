@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-11-11
 
+Commit `805f6503` (2026-11-21) removed the explicit command that appended recognized text as visible children. Recognition now stores only hidden attachment search text ([PRODUCT §15.1](../product/images.md#151-image-text-recognition)).
+
 ## Context
 
 The owner approved English OCR for Apple Silicon macOS Electron after trying a local

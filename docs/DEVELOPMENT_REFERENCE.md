@@ -279,7 +279,7 @@ the work they invoke, and execution jobs by the stage they perform. For example,
 and the execution stage. Avoid generic names such as `Check`, `generate`, or
 `chrome`, and avoid repeating the entire workflow name at every nesting level.
 Matrix jobs include the distinguishing shard or layer, such as
-`Run macOS Electron E2E tests (shard 1/2)` or `Run mutation testing (domain)`; aggregate
+`Run macOS Electron E2E tests (shard 1/2)` or `Run mutation testing (renderer)`; aggregate
 jobs state their role, such as `Require all Electron E2E shards to pass`.
 
 Review the complete set of names together, including PR checks and nested

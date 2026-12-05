@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-14
 
+The scrolling details below are historical. Since commit `bb476c64` (2026-10-02) the content scrolls in its own viewport below the location toolbar, and since `2df58eba` (2026-11-07) a windowed list positions its mounted rows at an anchor instead of leading and trailing spacers ([List Rendering §8.4.1](../architecture/list-rendering.md#841-windowing-and-row-mounting)).
+
 ## Context
 
 Memoizing rows bounded some wide-document rendering and memory work, but the entire displayed sibling list stayed mounted. Measurements showed that live form controls dominated typing cost: at 30,000 displayed siblings typing took about 100 ms per keystroke, and a Blink trace attributed over 100 ms per keystroke to layout even though JavaScript reconciliation was only a few milliseconds per run. Prototypes showed that mounting only the visible rows plus an overscan removes that cost.

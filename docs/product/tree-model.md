@@ -61,7 +61,6 @@ While the Tree or Agenda list contains keyboard focus, only its selected row has
 
 * For all text, including soft wrapping, the tint matches the current visual text line's height and position and follows the caret or active selection end.
 * A Normal block caret identifies its character's line.
-* Textless day separators use one ordinary text-line-height band.
 * An active image caret uses a band whose top and bottom coincide with the outer edges of the image's visible focus outline. The band excludes the caption and surrounding spacing. Without a visible outline, the loading placeholder uses its own bounds.
 * The tint never changes the text selection.
 
@@ -92,9 +91,8 @@ Each visible node receives one number, starting at 1 in the current view and
 following its displayed order, including expanded descendants. Wrapped text and
 image-only nodes each receive one number. Collapsed descendants are excluded;
 scrolling and list virtualization do not restart numbering. The Tree parent
-heading, Agenda day headings and separators are not numbered. Agenda counts each visible
-direct-match node occurrence, including repeated occurrences on different
-days. Changing view, scope or folds recomputes the numbers for that view.
+heading and Agenda day headings are not numbered. Changing view, scope or folds
+recomputes the numbers for that view.
 
 Numbering stays independent of wrapping. In Vim Normal, `j`/`k` still follow
 visual text lines (§20.2.9, §23.4), so the caret can move while the node's number
@@ -198,7 +196,7 @@ Dragging visible descendants moves a sibling subtree as one unit. Gaps are resol
 
 ### 2.5 Struck-Through Nodes
 
-A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates in Tree and Agenda inherit the surrounding struck-through text color instead of their date color; their font weight stays unchanged. Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
+A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates in Tree and Agenda take the surrounding struck-through text color and keep their regular font weight (§20.11). Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
 
 This presentation applies to Tree, Agenda, location breadcrumbs, the marked and starred list of global Search, global search results, and each node label in their parent paths; path separators remain unstruck. Search-match emphasis remains visible under the line.
 

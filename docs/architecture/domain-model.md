@@ -47,7 +47,7 @@ Document
 └── Root Node
 ```
 
-The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node.
+The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `agendaDays` forest of calendar-day roots (§4.1) and the optional `keywords` phrase list (§13.5.6).
 
 A node contains:
 
@@ -123,7 +123,7 @@ removeAttachment
 
 PRODUCT.md §2.3 defines behavior at the depth limit. Application transitions use `wouldExceedMaximumDepth` for subtree pastes at a sibling position. When pasting into a current parent with no children, `pasteNodeForestTransition` checks the child depth using `subtreeHeight`. A depth violation returns `{ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }` before the transition allocates IDs or changes editor state.
 
-`moveSubtree` moves a node with its subtree under any parent, or to the document root, at a given index counted after the node is removed from its old place. It reports `impossible` for an unknown ID or a destination inside the moved subtree, and `too-deep` when the subtree would exceed the maximum-depth limit. It copies only the two affected root-to-array paths and carries the attachment summary over, so a move shares every other subtree with the previous document.
+`moveSubtree` moves a node with its subtree under any parent, or to the document root, at a given index counted after the node is removed from its old place. It reports `impossible` for an unknown ID, a destination inside the moved subtree, an Agenda day root, or a destination outside the node's own day or forest (§4.1), and `too-deep` when the subtree would exceed the maximum-depth limit. It copies only the two affected root-to-array paths and carries the attachment summary over, so a move shares every other subtree with the previous document.
 
 The exact API and naming may evolve.
 

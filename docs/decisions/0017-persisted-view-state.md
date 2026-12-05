@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-29
 
+[ADR 0028](0028-expansion-views-of-starred-nodes.md) replaces the single per-node expansion set below with one root view and one view for each starred node. The decision to keep view state in `document.json`, saved by the ordinary pending-change policy, stands.
+
 ## Context
 
 Inline expansion became a settled feature. The Product Owner asked that each node remember its expansion across navigation and restarts, saved by the same policy as other pending changes, and that the page scroll position be restored at launch. ADR 0016 made expansion transient: it reset whenever the current parent changed and was never persisted.

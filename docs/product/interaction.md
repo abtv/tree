@@ -20,7 +20,7 @@ The tree hierarchy can be navigated by entering and leaving nodes or inspected a
 
 Over ordinary node text, the mouse pointer is an I-beam only when the node editor has focus and standard editing, Vim Insert, or Vim Replace is active. Vim Normal, Visual, and whole-node Visual use the system arrow, following MacVim's distinction between text entry and navigation or selection. Unfocused node editors and text the user cannot edit — the location path, the Vim mode indicator, tooltips, status and error messages, and dialog text — also use the system arrow.
 
-A primary or secondary press on an area that is not an editor, a control, an Agenda row, a dialog or a message — the margins, the space beside and below the node text, the title bar, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor or Agenda row that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.9). Status and error messages stay selectable text, and scrollbars keep their native behavior.
+A primary or secondary press on an area that is not an editor, a control, a dialog or a message — the margins, the space beside and below the node text, the title bar, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor or Agenda day heading that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.9). Status and error messages stay selectable text, and scrollbars keep their native behavior.
 
 The desktop app keeps the mouse pointer visible while typing and navigating with the keyboard, in both standard and Vim editing. This deliberately overrides automatic pointer hiding so users can locate the pointer without moving the mouse. It does not change the text caret or pointer shapes.
 
@@ -82,7 +82,7 @@ The dark appearance uses a palette adapted from the Emacs port of the Zenburn co
 
 * In the dark appearance, Tree node text uses an eight-color depth palette based on its absolute depth in the document: root nodes use the first color, their children the second, and so on. Nodes deeper than the eighth level use the ordinary text color.
 * Entering or leaving a focused parent preserves each node's color, including when the node becomes the editable current-parent heading; indentation remains relative to the current parent.
-* Agenda retains its depth colors. The light appearance does not color text by depth. Semantic colors for links, dates, struck-through text, and selection highlights still apply.
+* Agenda retains its depth colors. The light appearance does not color text by depth. Semantic colors for links, struck-through text, and selection highlights still apply; dates use the surrounding text color (§20.11).
 
 * The light appearance is an original palette, not adapted from a published color scheme. Its direction is a soft, paper-like notebook surface, modeled on a note-taking application with a cream background and muted accents and on the dotted-page look of a bullet journal. It uses a warm cream document surface, warm graphite text, warm gray-beige secondary text and rules, and a muted amber selection highlight with dark text.
 * The gutter dots of node rows are light warm gray, so they stay quiet beside the text.
@@ -120,7 +120,7 @@ The content area is the scrolling region between the location toolbar and the st
 
 Going back to the node the user entered from (§7.1) is the exception: its row returns to the window position it had before entering, within the limits §7.1 states, instead of following the rules below.
 
-In Tree, Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. Counts and `J`/`K` apply this rule to the final destination. Image destinations and commands without a line-reveal rule use the node-reveal rules.
+In Tree and in Agenda notes, Normal `j`/`k` reveal the destination text line instead of the whole node, including when the caret stays in the same node. The context and minimum-distance rules below apply to that line. A wrapped node is revealed progressively as the caret approaches an edge; a node taller than the viewport does not keep its start visible at the expense of its caret. Counts and `J`/`K` apply this rule to the final destination. Image destinations and commands without a line-reveal rule use the node-reveal rules.
 
 Undo and redo reveal the change site as specified in §10. Tree local Find (§20.2.26) reveals the line containing the start of the match instead of the start of the row when the row cannot fit between the viewport margins. Where space and scroll limits allow, that line stays clear of the floating Find panel.
 

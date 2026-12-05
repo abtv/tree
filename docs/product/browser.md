@@ -5,7 +5,7 @@
 The browser version under `src/web/` can be built as
 static files for HTTPS hosting. Once hosted, using it requires no local server.
 Static hosting does not change the shared editor, compact ellipsis menu, appearance choices,
-Agenda and Vim behavior. The browser version has no workspace tabs (§27): `Cmd+T`, `Cmd+W` and the other tab shortcuts keep the browser's meaning, and Vim `gt` and `gT` choose no tab. It has no synchronization or accounts;
+Agenda and Vim behavior. The browser version has no workspace tabs (§27): `Cmd+T`, `Cmd+W` and the other tab shortcuts keep the browser's meaning, and Vim `gt` and `gT` choose no tab. It has no Claude answers (§28); `Cmd+P` does nothing. It has no synchronization or accounts;
 installation, offline access, app updates, storage protection, exporting, importing, backing up and restoring notes are defined in §24.
 
 While an image preview is open, the browser's ellipsis menu button is hidden.
@@ -16,8 +16,9 @@ The browser's ellipsis menu ends with **About Tree** below the Update App
 button when present. It opens the About dialog, which §9.4 defines.
 
 The browser Tree menu temporarily borrows editing focus. Closing it with Escape,
-its trigger, or a setting action returns focus to the previous connected Tree or
-Agenda editor/row, keeping the caret, selection direction and editing mode/session.
+its trigger, or a setting action returns focus to the previous connected node
+editor, Agenda day heading or Vim Help row, keeping the caret, selection
+direction and editing mode/session.
 View changes and Vim toggles apply their own documented result.
 
 The browser menu shows decorative icons beside Tree, Agenda, Export Notes… and Import Notes…; these items have text labels and accessible names. Tree and Agenda reuse their location glyphs; export and import use arrows pointing out of and into a tray. All menu labels share a text column, with a separate icon column. Icons inherit the item's normal, focused or disabled color; check marks are at the trailing edge. Other actions are text-only. When folder actions are available, a separator places them in their own text-only group below export/import, keeping each group's icon treatment consistent (§1.3).
@@ -85,7 +86,7 @@ The primary modifier is Cmd on Apple platforms (macOS, iOS, iPadOS) and Ctrl on 
 Outside Apple platforms, every Cmd shortcut in this document runs on Ctrl with the same Shift and Alt qualifiers, and the label `⌘Q` shows as `Ctrl+Q`. Option is Alt. The rules below settle the differences.
 
 * Super/Meta combinations have no command. AltGr is character entry, never a shortcut.
-* `Cmd+Left` and `Cmd+Right` are `Home` and `End`. `Option+Left` and `Option+Right` are `Ctrl+Left` and `Ctrl+Right`. In Agenda rows without an editor the same keys apply. `Home` and `End` never cross a node (§4.3); `Ctrl+Left` and `Ctrl+Right` behave as `Option+Left` and `Option+Right` do.
+* `Cmd+Left` and `Cmd+Right` are `Home` and `End`. `Option+Left` and `Option+Right` are `Ctrl+Left` and `Ctrl+Right`. On an Agenda day heading the same keys apply (§23.9). `Home` and `End` never cross a node (§4.3); `Ctrl+Left` and `Ctrl+Right` behave as `Option+Left` and `Option+Right` do.
 * `Ctrl+click` opens a link, and holding left Ctrl shows the link cursor. Ctrl+click is no context-menu gesture there.
 * In Vim Normal, `Ctrl+D`, `Ctrl+U`, `Ctrl+O` and `Ctrl+R` stay Vim commands, because the application has no such Cmd shortcut. In the other non-Insert Vim modes they stay blocked. `Ctrl+V` pastes.
 * In Vim Normal, `Ctrl+A` and `Ctrl+X` change numbers (§20.2.10), taking precedence over Select All and Cut. Outside Normal they have their application or native behavior.
