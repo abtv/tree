@@ -121,7 +121,7 @@ test(
     await keys(window, 'Space', 's')
     await expect(search).toBeFocused()
     await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
-    const keyword = window.getByRole('option', { name: 'Research', exact: true })
+    const keyword = window.getByRole('option', { name: 'Keyword Research', exact: true })
     await expect(keyword.locator('.keyword-text')).toHaveCSS('font-weight', '700')
     await keyword.click()
     const heading = window.getByRole('heading', { name: 'Research', exact: true })
@@ -200,7 +200,7 @@ test('goes to the root from a nested Tree location, Agenda, keywords and Help', 
 
   await enterBranch()
   await keys(window, 'Space', 's')
-  await window.getByRole('option', { name: 'Alex', exact: true }).click()
+  await window.getByRole('option', { name: 'Keyword Alex', exact: true }).click()
   const heading = window.getByRole('heading', { name: 'Alex', exact: true })
   await expect(heading).toBeVisible()
   await keys(window, 'k')

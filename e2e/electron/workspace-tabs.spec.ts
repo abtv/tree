@@ -561,7 +561,7 @@ test(
     seedDocument(userDataDir, { ...seed, document: { ...seed.document, keywords: ['Beta'] } })
     const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
     const search = window.getByRole('searchbox', { name: 'Search query' })
-    const result = window.getByRole('option', { name: 'Beta', exact: true })
+    const result = window.getByRole('option', { name: 'Keyword Beta', exact: true })
     await window.keyboard.press('i')
     await window.keyboard.press('Meta+;')
     await expect(result).toHaveCount(1)
@@ -595,7 +595,7 @@ test('reopens a keyword tab that Search opened after a restart', { tag: '@bounda
   const first = await launchTree(userDataDir, { vimPreference: false })
   // Without a query, Search lists the keyword and no node named like it.
   await first.window.keyboard.press('Meta+;')
-  await first.window.getByRole('option', { name: 'Beta', exact: true }).click()
+  await first.window.getByRole('option', { name: 'Keyword Beta', exact: true }).click()
 
   await expect(first.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
 

@@ -176,7 +176,7 @@ it('opens a keyword result with its captured editor caret, even when a node shar
   editor.setSelectionRange(2, 2)
   fireEvent.keyDown(editor, { key: ';', metaKey: true })
   const dialog = screen.getByRole('dialog', { name: 'Search' })
-  const keyword = screen.getByRole('option', { name: 'Alpha' })
+  const keyword = screen.getByRole('option', { name: /Alpha$/ })
 
   const nodeRows = dialog.querySelectorAll('[data-result-id="alpha"]')
   expect(nodeRows).toHaveLength(1)
@@ -187,6 +187,42 @@ it('opens a keyword result with its captured editor caret, even when a node shar
   expect(store.openKeyword).toHaveBeenCalledWith('alpha', 2)
   expect(store.openSearchResult).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+// @requirement PRODUCT.md §20.14.2
+// @requirement PRODUCT.md §20.16.3
+it('leads keyword and destination rows with their icon, before the title', () => {
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  vi.mocked(store.initialSearchResults).mockReturnValue([
+    { id: 'star', text: 'Starred note', path: null, starred: true },
+    { id: 'alex', text: 'Alex', path: null, keyword: true },
+  ])
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={vi.fn()}
+        beforeVisit={vi.fn()}
+        workspaceTabsAvailable
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+
+  const keywordLine = screen.getByRole('option', { name: /Alex$/ }).querySelector('.recent-node-title-line')!
+  const destinationLine = screen.getByRole('option', { name: 'Agenda' }).querySelector('.recent-node-title-line')!
+
+  expect(keywordLine.firstElementChild).toBe(screen.getByRole('img', { name: 'Keyword' }))
+  expect(keywordLine.lastElementChild).toBe(keywordLine.querySelector('.recent-node-text'))
+  expect(destinationLine.firstElementChild).toHaveClass('recent-node-leading-icon')
+  expect(destinationLine.lastElementChild).toBe(destinationLine.querySelector('.recent-node-text'))
+  expect(screen.getByRole('img', { name: 'Starred' })).toBeInTheDocument()
 })
 
 function setupDestinations(workspaceTabsAvailable: boolean) {
@@ -228,6 +264,8 @@ it('lists destinations that match every term before node results and opens one',
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda', 'Agenda notes'])
   expect(screen.getByLabelText('Result position')).toHaveTextContent('1 / 2')
   expect(screen.queryByText('No marked or starred nodes')).toBeNull()
+  expect(screen.getByText('Destinations')).toBeInTheDocument()
+  expect(screen.getByText('Results')).toBeInTheDocument()
 
   fireEvent.change(input, { target: { value: 'top lev' } })
 
@@ -247,6 +285,8 @@ it('omits destinations that miss a term or case, and in the browser', () => {
   fireEvent.change(input, { target: { value: 'agenda zzz' } })
 
   expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+  expect(screen.queryByText('Destinations')).toBeNull()
+  expect(screen.getByText('Results')).toBeInTheDocument()
 
   fireEvent.change(input, { target: { value: 'AGENDA' } })
 

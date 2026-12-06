@@ -118,7 +118,9 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
   })
 
   // @requirement PRODUCT.md §20.14.3
-  test('filters the Top level and Agenda destinations by name and opens the match', async ({ userDataDir }) => {
+  test('filters the Top level and Agenda destinations by name and opens the match @boundary', async ({
+    userDataDir,
+  }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'a', text: 'Agenda planning', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'a' },
@@ -130,13 +132,20 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
 
     await input.fill('agen')
 
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Results')
+    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
+    await expect(popup.locator('.node-search-section-title:not(.node-search-results-heading)')).toHaveText('Results')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda', 'Agenda planning'])
     await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
 
     await input.fill('top lev')
 
+    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
     await expect(popup.locator('.recent-node-text')).toHaveText(['Top level'])
+
+    await input.fill('planning')
+
+    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Results')
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda planning'])
 
     await input.fill('zzz')
 

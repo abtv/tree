@@ -28,6 +28,7 @@ import {
 } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
 import { AgendaIcon } from './AgendaLocationBar'
+import { KeywordIcon } from './KeywordIcon'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { matchingSearchDestinations, SEARCH_DESTINATIONS } from './search-destinations'
 import { useSearchDecorations } from './search-decorations'
@@ -598,7 +599,9 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const heading = query === '' ? (items[0]?.destination ? 'Destinations' : initialHeading) : 'Results'
+  const heading = items[0]?.destination ? 'Destinations' : query === '' ? initialHeading : 'Results'
+  // The list after the destinations names what it holds: marked, starred and keywords, or search results.
+  const afterDestinationsHeading = completedQuery === '' ? initialHeading : 'Results'
   const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
 
   return (
@@ -650,7 +653,7 @@ export function GlobalSearchPopup({
         className="node-search-results"
         style={{
           flexBasis: items.length > 0 ? layout.total : undefined,
-          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS - Number(items.length > DESTINATIONS.length && items[0]?.destination !== undefined && items[0].matched !== true)} * var(--node-row-min-height))`,
+          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS - Number(hasSavedResultsHeading(items, 1) || hasSavedResultsHeading(items, 2))} * var(--node-row-min-height))`,
         }}
         onScroll={(event) => {
           updateResultEdges(event.currentTarget)
@@ -707,7 +710,7 @@ export function GlobalSearchPopup({
                   >
                     {startsGroup && index > 0 && <div className="recent-node-group-divider" aria-hidden="true" />}
                     {hasSavedResultsHeading(items, index) && (
-                      <div className="node-search-section-title">{initialHeading}</div>
+                      <div className="node-search-section-title">{afterDestinationsHeading}</div>
                     )}
                     {startsGroup && item.path !== null && (
                       <div
@@ -736,7 +739,20 @@ export function GlobalSearchPopup({
                       onClick={() => visit(index, 'node')}
                     >
                       <span className="recent-node-title-line">
-                        {item.starred ? (
+                        {item.destination !== undefined ? (
+                          <span className="recent-node-root recent-node-leading-icon location-icon" aria-hidden="true">
+                            {item.destination === 'root' ? <OutlineRootIcon /> : <AgendaIcon />}
+                          </span>
+                        ) : item.keyword ? (
+                          <span
+                            className="recent-node-root recent-node-leading-icon location-icon"
+                            role="img"
+                            aria-label="Keyword"
+                            title="Keyword"
+                          >
+                            <KeywordIcon />
+                          </span>
+                        ) : item.starred ? (
                           <span className="node-star" role="img" aria-label="Starred">
                             ★
                           </span>
@@ -767,11 +783,7 @@ export function GlobalSearchPopup({
                             />
                           )}
                         </span>
-                        {item.destination !== undefined ? (
-                          <span className="recent-node-root location-icon" aria-hidden="true">
-                            {item.destination === 'root' ? <OutlineRootIcon /> : <AgendaIcon />}
-                          </span>
-                        ) : item.path === null && !item.keyword ? (
+                        {item.destination === undefined && !item.keyword && item.path === null ? (
                           <span
                             className="recent-node-root location-icon"
                             role="img"

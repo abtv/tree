@@ -15,5 +15,5 @@ function matches(text: string, query: string): boolean {
 
 /** Destinations whose names match every query term, in their fixed order (`docs/PRODUCT.md` §20.14.3). */
 export function matchingSearchDestinations(query: string): readonly GlobalSearchItem[] {
-  return SEARCH_DESTINATIONS.filter(({ text }) => matches(text, query)).map((item) => ({ ...item, matched: true }))
+  return SEARCH_DESTINATIONS.filter(({ text }) => matches(text, query))
 }

@@ -198,13 +198,14 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     expect(await markedEntries()).toEqual([true, false])
     const headingBox = await heading.boundingBox()
     await popup.getByRole('searchbox').fill('l')
-    await expect(heading.locator('> span')).toHaveText('Results')
+    // `l` also names the Top level destination, so the heading keeps `Destinations`.
+    await expect(heading.locator('> span')).toHaveText('Destinations')
     expect(await heading.boundingBox()).toEqual(headingBox)
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])
+    // The uppercase `A` is case-sensitive: it finds Agenda and Alpha, but no lowercase `a`.
     await popup.getByRole('searchbox').fill('A')
-    await expect(popup.getByRole('option')).toHaveCount(1)
-    await expect(popup.getByRole('option')).toContainText('Alpha')
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda', 'Alpha'])
     await popup.getByRole('searchbox').fill('')
     await expect(notes.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')

@@ -35,7 +35,7 @@ In Vim Normal mode, `Enter` on a keyword occurrence has no keyword action. `Ente
 
 Global Search (§20.14) lists keywords after starred nodes and before ordinary node results:
 
-* Every keyword in the document is listed, including keywords no node mentions, in alphabetical order ignoring case. Rows are bold and show no path or location icon.
+* Every keyword in the document is listed, including keywords no node mentions, in alphabetical order ignoring case. Rows are bold and show no path. A keyword icon, a tag with the accessible name `Keyword`, leads each row (§20.14.2).
 * A nonempty query lists keywords containing every word of the query, compared as keywords compare text (§20.16.1). Matches are highlighted as in Search (§20.14.2), wherever the filter finds a query word.
 * `Enter` or a click opens the selected keyword (§20.16.4). On desktop, Search opens it in a new tab or activates its open tab (§20.14).
 

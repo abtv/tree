@@ -101,7 +101,7 @@ it('lists keywords in global Search, opens one as a parent, and returns with Ctr
       .map((option) => option.textContent),
   ).toEqual(['Top level', 'Agenda', 'Carol'])
 
-  fireEvent.click(within(list).getByRole('option', { name: 'Carol' }))
+  fireEvent.click(within(list).getByRole('option', { name: /Carol$/ }))
   await settleApp()
 
   expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
@@ -203,7 +203,7 @@ it('selects the heading above the first row and creates a mentioning node from i
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  fireEvent.click(screen.getByRole('option', { name: /Carol$/ }))
   await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
@@ -228,7 +228,7 @@ it('gives the selection back to the row the heading took it from when that row i
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  fireEvent.click(screen.getByRole('option', { name: /Carol$/ }))
   await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
@@ -249,7 +249,7 @@ it('keeps the heading selected after Find opened from it is cancelled', async ()
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  fireEvent.click(screen.getByRole('option', { name: /Carol$/ }))
   await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
@@ -271,7 +271,7 @@ it('returns from the heading with Ctrl+O without creating a node', async () => {
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  fireEvent.click(screen.getByRole('option', { name: /Carol$/ }))
   await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
@@ -291,7 +291,7 @@ it('opens an unused keyword with its heading selected and removes it with Leader
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
   for (const key of [' ', 's']) await f.press(input, key)
-  fireEvent.click(screen.getByRole('option', { name: 'Bob' }))
+  fireEvent.click(screen.getByRole('option', { name: /Bob$/ }))
   await settleApp()
   const heading = screen.getByRole('heading', { name: 'Bob' })
 
@@ -446,8 +446,10 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
       .map((option) => option.textContent ?? '')
 
   expect(options()).toEqual(['Top level', 'Agenda', 'Alex', 'Bob', 'finn', 'top Bob'])
-  expect(within(list).getByRole('option', { name: 'Alex' }).querySelector('.keyword-text')).not.toBeNull()
-  expect(list.querySelectorAll('.recent-node-root')).toHaveLength(2)
+  expect(within(list).getByRole('option', { name: /Alex$/ }).querySelector('.keyword-text')).not.toBeNull()
+  // Every keyword row leads with the tag icon, and no keyword row shows the top-level node icon.
+  expect(within(list).getAllByRole('img', { name: 'Keyword' })).toHaveLength(4)
+  expect(within(list).queryAllByRole('img', { name: 'Top level' })).toHaveLength(0)
 
   fireEvent.change(within(list).getByRole('searchbox'), { target: { value: 'BOB t' } })
   await settleApp()

@@ -2409,3 +2409,8 @@ span.search-thumbnail {
   width: 14px;
   height: 14px;
 }
+
+/* A leading icon takes the width of a star or mark, so titles start at one x in every row. */
+.recent-node-leading-icon {
+  margin-right: -2px;
+}
