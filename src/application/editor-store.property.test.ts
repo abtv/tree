@@ -80,8 +80,15 @@ function assertTransition(
     case 'openKeyword':
       return
     case 'workspaceTab':
-      // A switch, or closing the active tab, shows another tab's place (§27.2). Opening a tab, moving one
-      // and closing another tab keep the place.
+      // Top level can open a new tab at a different place (§20.14.7).
+      if (action.a % 6 === 5) {
+        expect(after.location.currentParentId).toBeNull()
+        expect(after.agendaNotebook).toBeUndefined()
+        expect(after.keywordView).toBeUndefined()
+        return
+      }
+      // A switch, or closing the active tab, shows another tab's place (§27.2). Duplicating a tab,
+      // moving one and closing another tab keep the place.
       if (showsAnotherTab(tabsBefore, store.getWorkspaceTabs())) return
       break
     case 'shift':

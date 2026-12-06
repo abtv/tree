@@ -26,7 +26,7 @@ const tabs: WorkspaceTabs = {
 }
 
 function renderBar(state: WorkspaceTabs = tabs, canChange = true) {
-  const handlers = { onSelect: vi.fn(), onClose: vi.fn(), onOpen: vi.fn(), onMove: vi.fn() }
+  const handlers = { onSelect: vi.fn(), onClose: vi.fn(), onMove: vi.fn() }
   let live = state
   handlers.onMove.mockImplementation((from: number, to: number) => {
     live = moveWorkspaceTab(live, from, to)
@@ -62,7 +62,7 @@ it('titles each tab by its place, marks the active tab and shows the shortcut hi
   expect(shown[0]!.querySelector('.workspace-tab-root svg')).not.toBeNull()
 })
 
-it('selects on press, closes on middle press or the close button, and opens from the new-tab button', () => {
+it('selects on press and closes on middle press or the close button', () => {
   const handlers = renderBar()
   const [first, , last] = screen.getAllByRole('tab')
 
@@ -70,11 +70,9 @@ it('selects on press, closes on middle press or the close button, and opens from
   fireEvent.pointerUp(first!, { pointerId: 1 })
   fireEvent.pointerDown(last!, { button: 1, pointerId: 2 })
   fireEvent.mouseDown(screen.getAllByRole('button', { name: 'Close tab' })[1]!)
-  fireEvent.mouseDown(screen.getByRole('button', { name: 'New tab' }))
 
   expect(handlers.onSelect.mock.calls).toEqual([[0]])
   expect(handlers.onClose.mock.calls).toEqual([[2], [1]])
-  expect(handlers.onOpen).toHaveBeenCalledOnce()
 })
 
 // @requirement PRODUCT.md §27.5
@@ -134,7 +132,7 @@ it('reorders a dragged tab past half of its neighbor and follows the live order'
 })
 
 // @requirement PRODUCT.md §27
-it('selects, closes, opens and drags nothing while tabs cannot change', () => {
+it('selects, closes and drags nothing while tabs cannot change', () => {
   const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 100 } as DOMRect)
   const handlers = renderBar(tabs, false)
   const [first, , last] = screen.getAllByRole('tab')
@@ -145,7 +143,6 @@ it('selects, closes, opens and drags nothing while tabs cannot change', () => {
   fireEvent.pointerUp(strip, { pointerId: 1 })
   fireEvent.pointerDown(last!, { button: 1, pointerId: 2 })
   fireEvent.mouseDown(screen.getAllByRole('button', { name: 'Close tab' })[0]!)
-  fireEvent.mouseDown(screen.getByRole('button', { name: 'New tab' }))
 
   expect(Object.values(handlers).every((handler) => handler.mock.calls.length === 0)).toBe(true)
   rect.mockRestore()

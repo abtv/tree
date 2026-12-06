@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeResult } from '../application/node-result'
-import { hasGroupHeading } from './global-search-session'
+import { hasGroupHeading, hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
 import { computeSearchResultWindow } from './search-result-window'
 
 const rows: readonly NodeResult[] = Array.from({ length: 60 }, (_, index) => ({
@@ -52,5 +52,24 @@ describe('Search thumbnail window', () => {
     expect(pinned.pinnedIndex).toBe(0)
     expect(countOptions(visible)).toBe(40)
     expect(countOptions(pinned)).toBe(40)
+  })
+
+  it('reserves both headings when the first saved result is pinned outside the window', () => {
+    const initial: readonly GlobalSearchItem[] = [
+      { id: 'root', destination: 'root', text: 'Top level', path: null },
+      { id: 'agenda', destination: 'agenda', text: 'Agenda', path: null },
+      ...rows.map((row, index) => ({ ...row, path: 'Group', parentId: `p-${index}` })),
+    ]
+
+    const { start, end, pinnedIndex } = computeSearchResultWindow(initial, offsetAt, 750, 75 * 18, 2)
+
+    expect(pinnedIndex).toBe(2)
+    const mounted = [pinnedIndex!, ...Array.from({ length: end - start }, (_, index) => start + index)]
+    const count = mounted.reduce(
+      (sum, index) =>
+        sum + 1 + Number(hasGroupHeading(initial, index)) + Number(hasSavedResultsHeading(initial, index)),
+      0,
+    )
+    expect(count).toBeLessThanOrEqual(40)
   })
 })

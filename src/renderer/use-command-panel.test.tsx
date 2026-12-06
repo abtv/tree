@@ -417,7 +417,7 @@ describe('command panel owner', () => {
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
 
     expect(screen.getByLabelText('Commands').textContent).toBe(
-      'close-tab,new-tab,show-next-tab,show-previous-tab,toggle-pin-tab',
+      'close-tab,show-next-tab,show-previous-tab,toggle-pin-tab',
     )
 
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })

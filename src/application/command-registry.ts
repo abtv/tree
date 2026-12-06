@@ -27,7 +27,7 @@ export interface CommandCapabilities {
 }
 
 /** The workspace tab actions of the File and Window menus. */
-export type WorkspaceTabCommand = 'new-tab' | 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
+export type WorkspaceTabCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
 
 export interface CommandServices {
   toggleStarNode?(): Promise<void>
@@ -131,7 +131,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       ['find', 'Find in the current view', 'F', false, 'find'],
       ['find-next', 'Find next match', 'G', false, 'findNext'],
       ['find-previous', 'Find previous match', 'G', true, 'findPrevious'],
-      ['search-all-nodes', 'Search all nodes', ';', false, 'searchAllNodes'],
+      ['search-all-nodes', 'Search', ';', false, 'searchAllNodes'],
     ] as const
   ).map(([name, description, key, shift, service]): ApplicationCommand => ({
     name,
@@ -146,7 +146,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
   // Tab commands use the names of their menu items, as the data commands do.
   ...(
     [
-      ['new-tab', 'New Tab', { key: 'T' }, 'new-tab'],
       ['close-tab', 'Close Tab', { key: 'W' }, 'close-tab'],
       ['show-previous-tab', 'Show Previous Tab', { key: '[', shift: true }, 'previous-tab'],
       ['show-next-tab', 'Show Next Tab', { key: ']', shift: true }, 'next-tab'],
@@ -242,7 +241,13 @@ export function rememberCommand(history: readonly string[], name: string): strin
 const alphabeticalCommands = [...commandRegistry].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 
 export function availableCommands(capabilities: CommandCapabilities): readonly ApplicationCommand[] {
-  return alphabeticalCommands.filter((command) => command.requires === undefined || capabilities[command.requires])
+  return alphabeticalCommands
+    .filter((command) => command.requires === undefined || capabilities[command.requires])
+    .map((command) =>
+      command.name === 'search-all-nodes' && !capabilities.workspaceTabs
+        ? { ...command, description: 'Search all nodes' }
+        : command,
+    )
 }
 
 export function matchCommands(

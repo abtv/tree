@@ -105,7 +105,9 @@ test(
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
-    const titles = window.getByRole('dialog', { name: 'Search' }).locator('.recent-node-text')
+    const titles = window
+      .getByRole('dialog', { name: 'Search' })
+      .locator('.recent-node-entry:not([data-search-destination]) .recent-node-text')
     await expect(editor).toBeFocused()
 
     const legacy = window.locator('.node-row[data-node-id="review"] .node-enter-control')
@@ -197,7 +199,8 @@ test('goes to the root from a nested Tree location, Agenda, keywords and Help', 
   await expectRoot()
 
   await enterBranch()
-  await keys(window, 'Space', 's', 'Enter')
+  await keys(window, 'Space', 's')
+  await window.getByRole('option', { name: 'Alex', exact: true }).click()
   const heading = window.getByRole('heading', { name: 'Alex', exact: true })
   await expect(heading).toBeVisible()
   await keys(window, 'k')
@@ -542,7 +545,7 @@ test(
     await expect(editor).toHaveValue(/に/u)
     const search = window.getByRole('searchbox', { name: 'Search query' })
 
-    await clickApplicationMenuItem(app, 'Edit', 'Search All Nodes…')
+    await clickApplicationMenuItem(app, 'Edit', 'Search…')
     await expect(search).toHaveCount(0)
     await expect(editor).toBeFocused()
 

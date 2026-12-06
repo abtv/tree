@@ -31,7 +31,6 @@ export function WorkspaceTabBar({
   shortcuts,
   onSelect,
   onClose,
-  onOpen,
   onMove,
   getTabs,
   canChange,
@@ -42,11 +41,10 @@ export function WorkspaceTabBar({
   shortcuts: Pick<ShortcutProfile, 'format'>
   onSelect: (index: number) => void
   onClose: (index: number) => void
-  onOpen: () => void
   onMove: (from: number, to: number) => void
   /** The live tab order: several pointer moves can arrive before the next render. */
   getTabs: () => WorkspaceTabs
-  /** Whether tabs can change now; a press while they cannot selects, closes, opens and drags nothing. */
+  /** Whether tabs can change now; a press while they cannot selects, closes and drags nothing. */
   canChange: () => boolean
 }): React.JSX.Element {
   // The strip, not the tab, captures the pointer: reordering moves the tab's DOM node, which would
@@ -167,21 +165,6 @@ export function WorkspaceTabBar({
           </div>
         )
       })}
-      <button
-        className="workspace-tab-new"
-        aria-label="New tab"
-        title="New Tab"
-        type="button"
-        tabIndex={-1}
-        onMouseDown={(event) => {
-          event.preventDefault()
-          if (canChange()) onOpen()
-        }}
-      >
-        <svg aria-hidden="true" viewBox="0 0 12 12">
-          <path d="M6 1.5v9M1.5 6h9" />
-        </svg>
-      </button>
     </div>
   )
 }

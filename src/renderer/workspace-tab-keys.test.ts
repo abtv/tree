@@ -30,7 +30,6 @@ const three = tabs(3, 1)
 // @requirement PRODUCT.md §27.2
 describe('workspace tab shortcuts', () => {
   it.each([
-    ['Cmd+T', key({ key: 't', code: 'KeyT', metaKey: true }), 'open'],
     ['Cmd+W', key({ key: 'w', code: 'KeyW', metaKey: true }), 'close'],
     ['Cmd+Shift+[', key({ key: '{', code: 'BracketLeft', metaKey: true, shiftKey: true }), { select: 0 }],
     ['Cmd+Shift+]', key({ key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }), { select: 2 }],
@@ -52,6 +51,7 @@ describe('workspace tab shortcuts', () => {
   it.each([
     ['Cmd+4 past the last tab', key({ key: '4', code: 'Digit4', metaKey: true })],
     ['Cmd+0', key({ key: '0', code: 'Digit0', metaKey: true })],
+    ['Cmd+T', key({ key: 't', code: 'KeyT', metaKey: true })],
     ['Cmd+Shift+T', key({ key: 'T', code: 'KeyT', metaKey: true, shiftKey: true })],
     ['Cmd+Option+T', key({ key: '†', code: 'KeyT', metaKey: true, altKey: true })],
     ['plain T', key({ key: 't', code: 'KeyT' })],
@@ -64,8 +64,8 @@ describe('workspace tab shortcuts', () => {
   })
 
   it('uses Ctrl as the primary modifier on other platforms', () => {
-    expect(workspaceTabShortcut(key({ key: 't', code: 'KeyT', ctrlKey: true }), OTHER_SHORTCUTS, three)).toBe('open')
-    expect(workspaceTabShortcut(key({ key: 't', code: 'KeyT', metaKey: true }), OTHER_SHORTCUTS, three)).toBeUndefined()
+    expect(workspaceTabShortcut(key({ key: 'w', code: 'KeyW', ctrlKey: true }), OTHER_SHORTCUTS, three)).toBe('close')
+    expect(workspaceTabShortcut(key({ key: 'w', code: 'KeyW', metaKey: true }), OTHER_SHORTCUTS, three)).toBeUndefined()
   })
 })
 

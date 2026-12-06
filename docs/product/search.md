@@ -66,7 +66,7 @@ visible keyboard focus, naming only the action without shortcuts. Tooltips appea
 below the panel and do not intercept input.
 
 Edit menu and command-panel actions expose local Find, Find Next, Find Previous
-and Search All Nodes. Search opening borrows editing focus; cancellation preserves
+and Search. Search opening borrows editing focus; cancellation preserves
 the original mode and selection, including its direction, even when match highlighting
 replaces the text editor or its contents. Pending Replace text is committed before searching,
 without leaving Replace on opening; cancellation or confirmation without a match permits
@@ -115,9 +115,9 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 
 ### 20.14 Search
 
-`Cmd+;` opens the same notes Search in Tree, Agenda and Vim Help (§20.2.32), in standard editing and every Vim mode. Vim also opens it with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same Search in Tree, Agenda and Vim Help (§20.2.32), in standard editing and every Vim mode. On desktop `Cmd+T` opens that same Search instead of immediately creating a workspace tab (§27.1). Vim also opens Search with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
-* The input receives focus and starts empty on every opening. Empty input shows marked nodes, starred nodes and keywords (§20.14.5). Its placeholder reads `Search text`.
+* The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3 and keywords using §20.16.3. Results update as the input changes.
 * Search covers the entire document, including folded Tree branches and notes from every Agenda day. Each matching note appears once with its text and parent path, in the order specified in §20.14.3. The path for an Agenda note begins with its calendar date.
 * All results are reachable by scrolling and keyboard selection. Pending work lasting more than 200ms displays `Searching…` once in the footer; no matches displays `No results`. Typing does not navigate or edit the document.
@@ -126,13 +126,13 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * On small windows Search uses up to 92% of the window width with at least 12 px on each side. This width levels off at 960 px until 80% of the window exceeds it, then grows to a maximum of 1040 px. The height limit is 88% for windows up to 900 px tall and 80% otherwise, constrained by space below the fixed top edge. Short lists retain a compact height. The document and application chrome behind Search are dimmed without blur or animation.
 * The search field is the first visible element. The heading identifies the initial categories or matching results. Section labels, field text, options, paths and keyboard hints share a left edge.
 * The 27 px footer displays `↑↓ Select`, `↵ Open` and `Esc Close`.
-* When the list is nonempty, the trailing edge of its heading shows the selected row and total as `3 / 24`. The total covers all listed nodes and keywords, including those outside the rendered scroll window. A selected group heading shows the position of its first matching node and the same total.
-* The counter does not move while the popup is open. The position and the total each reserve one digit place per digit of the document's combined node and keyword count; the position is right-aligned and the total left-aligned around a fixed ` / ` separator. No digit, separator or counter edge moves as selection moves between rows, wraps, or as the query changes the total. For example, a document of 3,200 nodes and no keywords shows `   1 / 5   ` and `3200 / 3200`. The reserved width can change only when the combined count gains or loses a digit.
+* When the list is nonempty, the trailing edge of its heading shows the selected row and total as `3 / 24`. The total covers all listed destinations, nodes and keywords, including those outside the rendered scroll window. A selected path heading shows the position of its first matching node and the same total.
+* The counter does not move while the popup is open. The position and the total each reserve one digit place per digit of the document's combined node and keyword count plus the available destinations; the position is right-aligned and the total left-aligned around a fixed ` / ` separator. No digit, separator or counter edge moves as selection moves between rows, wraps, or as the query changes the total. For example, a document of 3,200 nodes and no keywords shows `   1 / 5   ` and `3200 / 3200`. The reserved width can change only when the combined count gains or loses a digit.
 * The indicator is hidden when there are no results. The footer contains keyboard hints or the pending-search status, not the result counter.
 
 Search work yields between batches and obsolete queries are cancelled on refinement or dismissal. Result rendering is windowed. A document replacement refreshes the active query. Search text is not persisted or recalled; the independent Vim `/` search follows §20.2.26. Resource constraints are in §20.14.3. The list for empty input is specified in §20.14.5.
 
-* Up and Down cycle through group headings, nodes and keywords in display order. The first result is initially selected.
+* Up and Down cycle through destinations, selectable path headings, nodes and keywords in display order. The first result is initially selected.
 * Arrow navigation keeps visible results in place and scrolls only far enough to reveal the next selected row. If that row exceeds the available list height, reveal its first highlighted match, or its beginning when no match exists. Late-arriving highlights also reveal that match for the active selection. Ordinary manual scrolling does not repeatedly return to the match. Crossing the list boundary wraps to the opposite end. Selection changes the highlight, not the text size or row geometry. Resizing invalidates measured row heights and preserves correct navigation and scrolling.
 * Pointer scrolling and large scrollbar jumps retain the last painted results until replacement rows and their position are ready together. The results list must not flash empty while its rendered window changes. Scrolling preserves the query, result selection and input focus. At most 40 rows are mounted in the results list, including group headings and the selected entry when scrolled out of view. The list limits its height in tall windows to leave room for those rows. Any spare rows mounted outside the visible area also count toward the limit.
 * A thin divider separates each list heading from its scrollable list. The node-result list softly fades at an edge only while more content exists beyond that edge, so partially visible rows do not appear to overlap the heading or footer. Keyboard reveal leaves the selected row clear of the fades when space permits; a list that fits shows no fade. A width change remeasures wrapped rows and reveals the selected result after the new geometry is applied.
@@ -171,11 +171,14 @@ Query preparation and matching retain only the current terms, result list and an
 #### 20.14.5 Initial Results
 
 * With empty input the popup lists marked nodes (§2.7), then starred nodes (§2.6), then all keywords (§20.16.3). No other nodes appear, and editing or visiting a node does not add it to this list.
+* On desktop, `Top level` and `Agenda` appear first under `Destinations`. The marked, starred and keyword rows, when present, follow under their own heading. The browser does not show the destination group.
 * Each node category keeps document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the consecutive-parent grouping of §20.14.2.
-* The heading names the categories present, for example `Marked, starred and keywords` or `Keywords`. An empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
-* Typing replaces the heading text with `Results` in the same heading row, so the list does not shift. Clearing the query restores this list. Titles and paths follow edits and moves.
+* The heading for marked, starred and keyword rows names the categories present, for example `Marked, starred and keywords` or `Keywords`. In the browser an empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
+* Typing replaces the initial list with matching results and changes the main heading to `Results` in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.
 
 #### 20.14.7 Opening and Dismissing Results
+
+* Choosing `Agenda` works like View > Agenda (§23.1). Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab immediately after the current tab. The source tab keeps its place.
 
 * Enter or clicking a result or group heading closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself. When no desktop tab can be reused, or in the browser, Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). For a leaf, Tree shows its parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
 * An Agenda result opens the target's day and actual location within that day, even if it is in another week. It selects the target with the same branch and leaf rules. On desktop, if the day view already shows the target or has its parent open, Search selects the target there without leaving that location. Selecting a date path heading opens that day.

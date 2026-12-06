@@ -148,10 +148,10 @@ export type NotesMenuCommand = 'export' | 'import'
 export type ViewMenuCommand = 'tree' | 'agenda'
 export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
 /** The workspace tab commands of the File and Window menus (`docs/PRODUCT.md` §27). */
-export type TabMenuCommand = 'new-tab' | 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
+export type TabMenuCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
 
 /**
- * Which tab menu commands apply: none while the editor cannot change tabs, New Tab and Pin Tab with one
+ * Which tab menu commands apply: none while the editor cannot change tabs, Pin Tab with one
  * tab, and every command with two or more tabs. A `-pinned` state means the active tab is pinned
  * (`docs/PRODUCT.md` §27.5): the menu offers Unpin Tab, and Close Tab is disabled. The unavailable state
  * keeps the pin too, so the disabled item still reads Unpin Tab.
@@ -159,7 +159,7 @@ export type TabMenuCommand = 'new-tab' | 'close-tab' | 'toggle-pin-tab' | 'previ
 export type TabMenuState =
   'unavailable' | 'unavailable-pinned' | 'single' | 'single-pinned' | 'multiple' | 'multiple-pinned'
 
-const TAB_MENU_COMMANDS: readonly unknown[] = ['new-tab', 'close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab']
+const TAB_MENU_COMMANDS: readonly unknown[] = ['close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab']
 const TAB_MENU_STATES: readonly unknown[] = [
   'unavailable',
   'unavailable-pinned',

@@ -71,6 +71,56 @@ function enter(store: EditorStore, measure: (top: number) => void, nodeId: strin
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.3
 describe('workspace tabs in the editor', () => {
+  // @requirement PRODUCT.md §20.14.7
+  it('opens Top level beside a focused branch and reuses that tab with its live selection and caret', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 100)
+    store.selectNode('x', 0)
+
+    store.showRootTab(3)
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
+    store.selectNode('other', 5)
+    store.switchWorkspaceTab(0, 5)
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus.cursor).toBe(3)
+
+    store.showRootTab(3)
+    store.showRootTab(1)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus.cursor).toBe(5)
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('opens Top level when an open keyword view lost the branch it was opened from', async () => {
+    const { store, measure } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 8,
+        document: {
+          roots: [node('project', [node('child', [], 'Ask Alex')], 'Alex project'), node('other', [], 'Alex is here')],
+          keywords: ['Alex'],
+        },
+        location: { currentParentId: null, selectedNodeId: 'project' },
+        view: { expandedIds: [] },
+      },
+    })
+    enter(store, measure, 'project', 120)
+    store.openKeyword('alex', 0)
+    expect(ready(store).keywordView?.origin.location.currentParentId).toBe('project')
+    store.selectNode('project', 0)
+    expect(store.deleteSelected()).toBe(true)
+
+    store.showRootTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).keywordView).toBeUndefined()
+  })
+
   it('opens a tab at the current place and returns each tab to its own place, caret and row position', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 200)

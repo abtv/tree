@@ -12,7 +12,8 @@ it.each(['shortcut', 'pointer', 'view menu'] as const)(
       document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
     })
     const activeInput = () => document.activeElement as HTMLElement
-    await f.press(activeInput(), 't', { metaKey: true, code: 'KeyT' })
+    f.store.openWorkspaceTab(0)
+    await settleApp()
     const mode = screen.getByLabelText('Vim mode')
     await f.press(activeInput(), 'i')
     await f.input(activeInput(), 'XAlpha', 1)

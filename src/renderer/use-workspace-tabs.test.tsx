@@ -87,14 +87,13 @@ describe('workspace tab keys', () => {
     document.body.addEventListener('keydown', editorKeys)
 
     const events = [
-      press({ key: 't', code: 'KeyT', metaKey: true }),
       press({ key: 'w', code: 'KeyW', metaKey: true }),
       press({ key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }),
       press({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }),
       press({ key: '9', code: 'Digit9', metaKey: true }),
     ]
 
-    expect(run.mock.calls).toEqual([['open'], ['close'], [{ select: 2 }], [{ select: 0 }], [{ select: 2 }]])
+    expect(run.mock.calls).toEqual([['close'], [{ select: 2 }], [{ select: 0 }], [{ select: 2 }]])
     expect(events.every((event) => event.defaultPrevented)).toBe(true)
     expect(editorKeys).not.toHaveBeenCalled()
   })
@@ -249,11 +248,11 @@ describe('workspace tab menu', () => {
   it('runs the menu commands and reports which apply', () => {
     const { run, menu, onMenuStateChange, hook, unregister } = setup({ state: tabs(1, 0) })
 
-    menu('new-tab')
+    menu('toggle-pin-tab')
     menu('next-tab')
     menu('close-tab')
 
-    expect(run.mock.calls).toEqual([['open']])
+    expect(run.mock.calls).toEqual([['pin']])
     expect(onMenuStateChange.mock.calls).toEqual([['single']])
 
     hook.rerender({ state: tabs(3, 0) })

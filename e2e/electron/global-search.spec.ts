@@ -41,7 +41,7 @@ test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () 
     const popup = window.getByRole('dialog', { name: 'Search' })
     const input = popup.getByRole('searchbox')
 
-    await expect(popup.getByRole('option')).toHaveCount(8)
+    await expect(popup.getByRole('option')).toHaveCount(10)
     expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(treeRowHeight)
 
     await input.fill('Node')
@@ -73,7 +73,7 @@ test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () 
 
 describeForEachEditingMode('Global Search @linux', (mode) => {
   // @requirement PRODUCT.md §20.14
-  test('lists only starred nodes for empty input, cancels without navigation and opens a node', async ({
+  test('lists destinations and starred nodes for empty input, cancels without navigation and opens a node', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -91,14 +91,15 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await window.keyboard.press('Meta+;')
 
     const popup = window.getByRole('dialog', { name: 'Search' })
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Starred')
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Alpha', 'Beta'])
+    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
+    await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
+    await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Agenda', 'Alpha', 'Beta'])
     await expect(popup.getByRole('img', { name: 'Top level' })).toHaveCount(2)
     const fontSize = await node(window, 2).evaluate((element) => getComputedStyle(element).fontSize)
     await expect(popup.locator('.recent-node-text').first()).toHaveCSS('font-size', fontSize)
     await window.keyboard.press('ArrowUp')
-    await expect(popup.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+    await expect(popup.getByRole('option').last()).toHaveAttribute('aria-selected', 'true')
     await window.keyboard.press('Escape')
 
     await expect(popup).toHaveCount(0)
@@ -107,6 +108,8 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     if (mode.mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
 
     await window.keyboard.press('Meta+;')
+    await window.keyboard.press('ArrowDown')
+    await window.keyboard.press('ArrowDown')
     await window.keyboard.press('Enter')
 
     await expect(node(window, 1)).toBeFocused()
@@ -276,14 +279,20 @@ test.describe('Search popup geometry (mode-independent)', () => {
       const list = window.getByRole('listbox', { name: 'Search results' })
       const selected = list.locator('[aria-selected="true"]')
 
-      await expect(selected).toHaveText('★Starred item 0')
+      await expect(selected).toHaveText('Top level')
       await expect(list).toHaveAttribute('data-scroll-after', '')
       expect(await list.evaluate((element) => element.scrollTop), 'initial scroll').toBe(0)
 
       await window.keyboard.press('ArrowUp')
-      await expect(selected).toHaveText('Project 00')
-      await window.keyboard.press('ArrowUp')
       await expect(selected).toHaveText('★Starred item 17')
+      await window.keyboard.press('ArrowUp')
+      await expect(selected).toHaveText('Project 17')
+      await window.keyboard.press('ArrowDown')
+      await expect(selected).toHaveText('★Starred item 17')
+      await window.keyboard.press('ArrowDown')
+      await expect(selected).toHaveText('Top level')
+      await window.keyboard.press('ArrowDown')
+      await expect(selected).toHaveText('Agenda')
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveText('Project 00')
       await window.keyboard.press('ArrowDown')
@@ -298,7 +307,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(list).not.toHaveAttribute('data-scroll-before')
       const entries = list.locator('.recent-node-entry')
       await expect(entries.first().locator('.recent-node-group-divider')).toHaveCount(0)
-      await expect(entries.nth(1).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
+      await expect(entries.nth(3).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
       const sectionHeading = window.getByRole('dialog', { name: 'Search' }).locator('.node-search-results-heading')
       await expect(sectionHeading).toHaveCSS('border-bottom-width', '1px')
 
@@ -340,7 +349,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       const list = window.locator('.node-search-results')
       const input = window.getByRole('searchbox')
       await expect(list.locator('.recent-node-group-path')).toHaveText(['Project A', 'Project B'])
-      await expect(list.getByRole('option')).toHaveCount(7)
+      await expect(list.getByRole('option')).toHaveCount(9)
       const entries = await list.locator('.recent-node-entry').evaluateAll((elements) =>
         elements.map((element) => {
           const box = element.getBoundingClientRect()
@@ -381,7 +390,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await window.keyboard.press('Enter')
       await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
       await window.keyboard.press('Meta+;')
-      await expect(list.locator('[aria-selected="true"]')).toContainText('Needle 0-0')
+      await expect(list.locator('[aria-selected="true"]')).toHaveText('Top level')
       await window.keyboard.press('Escape')
       await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
     },
@@ -407,7 +416,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       })
       const { window, app } = await launchTree(userDataDir)
       await window.keyboard.press('Meta+;')
-      await expect(window.getByLabel('Result position')).toHaveCount(0)
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 2')
       const input = window.getByRole('searchbox')
       await input.fill('needle')
       const list = window.getByRole('listbox', { name: 'Search results' })
@@ -472,7 +481,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await input.fill('absent')
       await expect(window.getByText('No results', { exact: true })).toBeVisible()
       await input.fill('')
-      await expect(window.getByLabel('Result position')).toHaveCount(0)
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 2')
       await window.keyboard.press('Escape')
       await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
     },

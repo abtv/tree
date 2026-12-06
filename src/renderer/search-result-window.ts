@@ -1,5 +1,4 @@
-import type { NodeResult } from '../application/node-result'
-import { hasGroupHeading } from './global-search-session'
+import { hasGroupHeading, hasSavedResultsHeading, type GlobalSearchItem } from './global-search-session'
 import { computeListWindow, type ListWindow, type OffsetLookup } from './list-window'
 
 const MOUNTED_ROW_LIMIT = 40
@@ -11,7 +10,7 @@ const THUMBNAIL_OVERSCAN_ENTRIES = 4
 export const SEARCH_RESULT_VIEWPORT_ROWS = MOUNTED_ROW_LIMIT - 1 - 2 - 2
 
 export function computeSearchResultWindow(
-  items: readonly NodeResult[],
+  items: readonly GlobalSearchItem[],
   offsets: OffsetLookup,
   viewportStart: number,
   viewportHeight: number,
@@ -25,12 +24,13 @@ export function computeSearchResultWindow(
     overscan: 0,
     focusedIndex: selected,
   })
-  const optionCount = (index: number): number => (hasGroupHeading(items, index) ? 2 : 1)
+  const rowCount = (index: number): number =>
+    1 + Number(hasGroupHeading(items, index)) + Number(hasSavedResultsHeading(items, index))
   const pin = visible.pinnedIndex
-  let remaining = MOUNTED_ROW_LIMIT - (pin === undefined ? 0 : optionCount(pin))
+  let remaining = MOUNTED_ROW_LIMIT - (pin === undefined ? 0 : rowCount(pin))
   let hasVisibleThumbnails = false
   for (let index = visible.start; index < visible.end; index++) {
-    remaining -= optionCount(index)
+    remaining -= rowCount(index)
     if (items[index]?.attachment !== undefined) hasVisibleThumbnails = true
   }
 
@@ -46,14 +46,14 @@ export function computeSearchResultWindow(
   // Grow both edges from nearest to farthest. The selected entry already has a reservation.
   for (let distance = 0; distance < overscanLimit; distance++) {
     if (distance < beforeLimit && start > 0) {
-      const cost = start - 1 === pin ? 0 : optionCount(start - 1)
+      const cost = start - 1 === pin ? 0 : rowCount(start - 1)
       if (cost <= remaining) {
         start--
         remaining -= cost
       }
     }
     if (distance < afterLimit && end < items.length) {
-      const cost = end === pin ? 0 : optionCount(end)
+      const cost = end === pin ? 0 : rowCount(end)
       if (cost <= remaining) {
         end++
         remaining -= cost

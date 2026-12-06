@@ -72,7 +72,6 @@ function menuItem(template: MenuItemConstructorOptions[], menu: string, label: s
 
 const NOTES_ITEMS = new Set(['Export Notes…', 'Import Notes…'])
 const TAB_ITEMS = [
-  ['File', 'New Tab', 'CommandOrControl+T', 'new-tab'],
   ['File', 'Close Tab', 'CommandOrControl+W', 'close-tab'],
   ['Window', 'Show Previous Tab', 'CommandOrControl+Shift+[', 'previous-tab'],
   ['Window', 'Show Next Tab', 'CommandOrControl+Shift+]', 'next-tab'],
@@ -127,10 +126,10 @@ describe('application menu template', () => {
   // @requirement PRODUCT.md §27.1
   // @requirement PRODUCT.md §27.2
   it.each([
-    ['unavailable', false, [false, false, false, false]],
-    ['single', false, [true, false, false, false]],
-    ['multiple', false, [true, true, true, true]],
-    ['multiple', true, [false, false, false, false]],
+    ['unavailable', false, [false, false, false]],
+    ['single', false, [false, false, false]],
+    ['multiple', false, [true, true, true]],
+    ['multiple', true, [false, false, false]],
   ] as const)('enables the tab commands for %s tabs (modal %s)', (tabs, modalOpen, enabled) => {
     const template = applicationMenuTemplate(state({ tabs, modalOpen }), createActions())
 
@@ -363,7 +362,6 @@ describe('application menu template', () => {
 
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'View', 'Window'])
     expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([
-      'New Tab',
       'Close Tab',
       'Pin Tab',
       'separator',
@@ -382,7 +380,7 @@ describe('application menu template', () => {
       'Find…',
       'Find Next',
       'Find Previous',
-      'Search All Nodes…',
+      'Search…',
       undefined,
       'Vim Editing',
     ])

@@ -140,6 +140,7 @@ for (const [profile, modifier, label] of [
       'toggle-vim-editing',
     ])
     await expect(page.locator('.command-count')).toHaveText('22 of 22')
+    await expect(panel.getByRole('option').filter({ hasText: 'search-all-nodes' })).toContainText('Search all nodes')
 
     await capture(page, `${profile}-available-commands.png`)
     const selected = () => panel.locator('[aria-selected="true"]').getAttribute('id')

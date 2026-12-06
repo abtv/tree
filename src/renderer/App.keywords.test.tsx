@@ -99,9 +99,10 @@ it('lists keywords in global Search, opens one as a parent, and returns with Ctr
     within(list)
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Carol'])
+  ).toEqual(['Top level', 'Agenda', 'Carol'])
 
-  await f.press(within(list).getByRole('searchbox'), 'Enter')
+  fireEvent.click(within(list).getByRole('option', { name: 'Carol' }))
+  await settleApp()
 
   expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
   expect(screen.getByRole('banner', { name: 'Current location' })).toHaveTextContent('Keyword›Carol')
@@ -202,7 +203,8 @@ it('selects the heading above the first row and creates a mentioning node from i
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  await f.press(screen.getByRole('searchbox'), 'Enter')
+  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
 
@@ -226,7 +228,8 @@ it('gives the selection back to the row the heading took it from when that row i
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  await f.press(screen.getByRole('searchbox'), 'Enter')
+  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -246,7 +249,8 @@ it('keeps the heading selected after Find opened from it is cancelled', async ()
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  await f.press(screen.getByRole('searchbox'), 'Enter')
+  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -267,7 +271,8 @@ it('returns from the heading with Ctrl+O without creating a node', async () => {
   await f.focus(input, 7)
   await f.press(input, ' ')
   await f.press(input, 's')
-  await f.press(screen.getByRole('searchbox'), 'Enter')
+  fireEvent.click(screen.getByRole('option', { name: 'Carol' }))
+  await settleApp()
   const row = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(row, 0)
   await f.press(row, 'k')
@@ -286,7 +291,8 @@ it('opens an unused keyword with its heading selected and removes it with Leader
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 0)
   for (const key of [' ', 's']) await f.press(input, key)
-  await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Enter')
+  fireEvent.click(screen.getByRole('option', { name: 'Bob' }))
+  await settleApp()
   const heading = screen.getByRole('heading', { name: 'Bob' })
 
   expect(heading).toHaveFocus()
@@ -439,9 +445,9 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
       .queryAllByRole('option')
       .map((option) => option.textContent ?? '')
 
-  expect(options()).toEqual(['Alex', 'Bob', 'finn', 'top Bob'])
-  expect(within(list).getAllByRole('option')[0]!.querySelector('.keyword-text')).not.toBeNull()
-  expect(list.querySelector('.recent-node-root')).toBeNull()
+  expect(options()).toEqual(['Top level', 'Agenda', 'Alex', 'Bob', 'finn', 'top Bob'])
+  expect(within(list).getByRole('option', { name: 'Alex' }).querySelector('.keyword-text')).not.toBeNull()
+  expect(list.querySelectorAll('.recent-node-root')).toHaveLength(2)
 
   fireEvent.change(within(list).getByRole('searchbox'), { target: { value: 'BOB t' } })
   await settleApp()
@@ -460,7 +466,12 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
   await settleApp()
   for (const key of [' ', 's']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
 
-  expect(screen.getByRole('dialog', { name: 'Search' })).toHaveTextContent('No marked or starred nodes')
+  const reopened = screen.getByRole('dialog', { name: 'Search' })
+  expect(
+    within(reopened)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['Top level', 'Agenda'])
 })
 
 // @requirement PRODUCT.md §20.14.2

@@ -116,7 +116,7 @@ test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({
       await mkdir(join(profile, 'data'))
       await writeFile(join(profile, 'data/vim-enabled.json'), 'false')
       const driver = await phase('Electron startup', launch)
-      await phase('Tree and Agenda happy path', () => happyPath(driver))
+      await phase('Tree and Agenda happy path', () => happyPath(driver, { desktop: true }))
       if (process.platform === 'darwin' && process.arch === 'arm64') {
         await phase('Apple Vision OCR and persistence', async () => imageToTextSmoke(await app!.firstWindow()))
       }

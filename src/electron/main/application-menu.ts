@@ -65,7 +65,7 @@ export function applicationMenuTemplate(
 ): MenuItemConstructorOptions[] {
   // The renderer handles the tab shortcuts itself, as it does Find's, so the keys keep working while the
   // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
-  const canOpenTab = state.tabs !== 'unavailable' && state.tabs !== 'unavailable-pinned' && !state.modalOpen
+  const canPinTab = state.tabs !== 'unavailable' && state.tabs !== 'unavailable-pinned' && !state.modalOpen
   const canChangeTab = (state.tabs === 'multiple' || state.tabs === 'multiple-pinned') && !state.modalOpen
   const canCloseTab = state.tabs === 'multiple' && !state.modalOpen
   const tabPinned = state.tabs.endsWith('-pinned')
@@ -129,13 +129,6 @@ export function applicationMenuTemplate(
       label: 'File',
       submenu: [
         {
-          label: 'New Tab',
-          enabled: canOpenTab,
-          accelerator: 'CommandOrControl+T',
-          registerAccelerator: false,
-          click: () => actions.tabCommand('new-tab'),
-        },
-        {
           label: 'Close Tab',
           enabled: canCloseTab,
           accelerator: 'CommandOrControl+W',
@@ -144,7 +137,7 @@ export function applicationMenuTemplate(
         },
         {
           label: tabPinned ? 'Unpin Tab' : 'Pin Tab',
-          enabled: canOpenTab,
+          enabled: canPinTab,
           click: () => actions.tabCommand('toggle-pin-tab'),
         },
         { type: 'separator' },
@@ -187,7 +180,7 @@ export function applicationMenuTemplate(
           click: () => actions.findCommand('previous'),
         },
         {
-          label: 'Search All Nodes…',
+          label: 'Search…',
           enabled: !state.modalOpen,
           accelerator: 'CommandOrControl+;',
           registerAccelerator: false,

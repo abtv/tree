@@ -18,7 +18,7 @@ Opening centers the complete Today section when it fits. A taller section starts
 
 Agenda uses the same document as Tree. Its location bar uses a calendar glyph. Inside a day, it shows the date and the path to any entered node. Restart opens Tree, except that on desktop a tab that showed Agenda reopens Agenda at the week of Today (§27.1).
 
-Agenda has no keyboard shortcut of its own outside Vim editing. `Cmd+P` asks Claude about the selected node instead (§28.1).
+Agenda has no keyboard shortcut of its own outside Vim editing. On desktop it is a destination in Search (§20.14). `Cmd+P` asks Claude about the selected node instead (§28.1).
 
 ### 23.2 Day Membership and Dates in Text
 

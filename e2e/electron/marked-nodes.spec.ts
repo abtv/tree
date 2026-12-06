@@ -103,23 +103,24 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
 
       await window.keyboard.press('Meta+;')
       const popup = window.getByRole('dialog', { name: 'Search' })
-      await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Marked')
-      await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
-      await expect(popup.locator('.recent-node-text')).toHaveText([
+      const markedRows = popup.locator('.recent-node-entry:not([data-search-destination])')
+      await expect(popup.getByText('Marked', { exact: true })).toBeVisible()
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
+      await expect(markedRows.locator('.recent-node-text')).toHaveText([
         'Write the report',
         'Collect figures\nSecond line',
         'Review budget',
       ])
       // Marked entries carry no leading stripe; the mark indicator alone identifies them.
-      const stripes = await popup
-        .locator('.recent-node-entry')
-        .evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content))
+      const stripes = await markedRows.evaluateAll((entries) =>
+        entries.map((entry) => getComputedStyle(entry, '::before').content),
+      )
       expect(stripes).toEqual(['none', 'none', 'none'])
-      const textEdges = await popup
+      const textEdges = await markedRows
         .locator('.recent-node-text')
         .evaluateAll((texts) => texts.map((text) => Math.round(text.getBoundingClientRect().x)))
       expect(new Set(textEdges).size).toBe(1)
-      const alignment = await popup.locator('.recent-node-title-line').evaluateAll((rows) =>
+      const alignment = await markedRows.locator('.recent-node-title-line').evaluateAll((rows) =>
         rows.map((row) => {
           const indicator = row.querySelector('.node-mark')!.getBoundingClientRect()
           const text = row.querySelector('.recent-node-text')!
@@ -187,12 +188,12 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await second.window.keyboard.press('Meta+;')
     const popup = second.window.getByRole('dialog', { name: 'Search' })
     const heading = popup.locator('.node-search-results-heading')
+    const notes = popup.locator('.recent-node-entry:not([data-search-destination])')
     const markedEntries = () =>
-      popup
-        .locator('.recent-node-entry')
-        .evaluateAll((entries) => entries.map((entry) => entry.querySelector('.node-mark') !== null))
-    await expect(heading.locator('> span')).toHaveText('Marked and starred')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
+      notes.evaluateAll((entries) => entries.map((entry) => entry.querySelector('.node-mark') !== null))
+    await expect(heading.locator('> span')).toHaveText('Destinations')
+    await expect(popup.getByText('Marked and starred', { exact: true })).toBeVisible()
+    await expect(notes.locator('.recent-node-text')).toHaveText(['Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])
     const headingBox = await heading.boundingBox()
     await popup.getByRole('searchbox').fill('l')
@@ -204,7 +205,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await expect(popup.getByRole('option')).toHaveCount(1)
     await expect(popup.getByRole('option')).toContainText('Alpha')
     await popup.getByRole('searchbox').fill('')
-    await expect(popup.getByRole('option').first()).toContainText('Zulu')
+    await expect(notes.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
     await clickApplicationMenuItem(second.app, 'View', 'Agenda')
     await expect(second.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
@@ -219,7 +220,10 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
 
     const third = await launchTree(userDataDir)
     await third.window.keyboard.press('Meta+;')
-    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveCount(0)
+    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText([
+      'Top level',
+      'Agenda',
+    ])
     await third.window.keyboard.press('Escape')
     await clickApplicationMenuItem(third.app, 'View', 'Agenda')
     await expect(third.window.locator('.agenda-notebook-heading').first()).toBeVisible()

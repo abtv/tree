@@ -18,8 +18,17 @@ import { underlinedKeywords } from './keyword-decoration'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
-import { effectiveQuery, GlobalSearchSession, hasGroupHeading, startsSearchGroup } from './global-search-session'
+import {
+  effectiveQuery,
+  GlobalSearchSession,
+  hasGroupHeading,
+  hasSavedResultsHeading,
+  startsSearchGroup,
+  type GlobalSearchItem,
+  type SearchDestination,
+} from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
+import { AgendaIcon } from './AgendaLocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { useSearchDecorations } from './search-decorations'
 import { ResultTextPieces } from './search-result-pieces'
@@ -34,6 +43,10 @@ import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
 const RESULT_KEYS = '↑↓ Select   ↵ Open   Esc Close'
+const DESTINATIONS: readonly GlobalSearchItem[] = [
+  { id: 'root', destination: 'root', text: 'Top level', path: null },
+  { id: 'agenda', destination: 'agenda', text: 'Agenda', path: null },
+]
 
 function updateResultEdges(element: HTMLElement): void {
   element.toggleAttribute('data-scroll-before', element.scrollTop > 1)
@@ -197,6 +210,7 @@ export function GlobalSearchPopup({
   isEditorComposing,
   beforeOpen,
   beforeVisit,
+  visitDestination,
   workspaceTabsAvailable = false,
   openRef,
   attachmentImages,
@@ -207,6 +221,7 @@ export function GlobalSearchPopup({
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   beforeVisit(): void
+  visitDestination?(destination: SearchDestination): void
   workspaceTabsAvailable?: boolean
   openRef?: { current: (() => void) | undefined }
   attachmentImages?: AttachmentImageCache
@@ -214,10 +229,13 @@ export function GlobalSearchPopup({
   const session = useMemo(
     () =>
       new GlobalSearchSession({
-        initial: () => store.initialSearchResults(),
+        initial: () => {
+          const results = store.initialSearchResults()
+          return workspaceTabsAvailable ? [...DESTINATIONS, ...results] : results
+        },
         search: (query, publish) => store.searchAll(query, publish),
       }),
-    [store],
+    [store, workspaceTabsAvailable],
   )
   const { items, selected, selectedPart, query, completedQuery, pending } = useSyncExternalStore(
     session.subscribe,
@@ -242,10 +260,11 @@ export function GlobalSearchPopup({
       SearchResultLayout.estimate(items?.length ?? 0, (index) => {
         const item = items![index]!
         const heading = hasGroupHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
+        const savedHeading = hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
         // The first window should load images for the rows that actually fit in it.
         const thumbnailHeight = estimateSearchThumbnailBlockHeight(item.attachment?.width, item.attachment?.height)
         const excerptHeight = item.imageExcerpt && !item.imageExcerpt.replacesTitle ? IMAGE_EXCERPT_LINE_HEIGHT : 0
-        return ROW_HEIGHT_ESTIMATE + heading + thumbnailHeight + excerptHeight
+        return ROW_HEIGHT_ESTIMATE + heading + savedHeading + thumbnailHeight + excerptHeight
       }),
     [items],
   )
@@ -253,10 +272,10 @@ export function GlobalSearchPopup({
   // The heading depends only on the listed items, so selection moves and scrolling do not rescan them.
   const initialHeading = useMemo(() => initialSearchHeading(items ?? []), [items])
   // Both counter numbers reserve room for every result, so no digit or separator moves while typing or navigating.
-  const capacityDigits = useMemo(
-    () => (items === undefined ? 0 : String(store.searchResultCapacity()).length),
-    [items, store],
-  )
+  const capacityDigits = useMemo(() => {
+    if (items === undefined) return 0
+    return String(store.searchResultCapacity() + (workspaceTabsAvailable ? DESTINATIONS.length : 0)).length
+  }, [items, store, workspaceTabsAvailable])
   const input = useRef<HTMLInputElement>(null)
   const open = items !== undefined
   const popup = useRef<HTMLDivElement>(null)
@@ -287,6 +306,10 @@ export function GlobalSearchPopup({
     const target = session.takeResult(index, part)
     if (target === undefined) return
     restore.current()
+    if (target.kind === 'destination') {
+      visitDestination?.(target.destination)
+      return
+    }
     beforeVisit()
     // From Help the notes editor takes focus back only in `beforeVisit`.
     const active = document.activeElement
@@ -348,14 +371,14 @@ export function GlobalSearchPopup({
         return
       }
       if (event.isComposing || queryComposing) return
+      const searchShortcut =
+        shortcuts.isPrimary(event) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !shortcuts.hasNonPrimaryCtrl(event) &&
+        (event.key === ';' || (workspaceTabsAvailable && event.key.toLowerCase() === 't'))
       if (items !== undefined) {
-        if (
-          shortcuts.isPrimary(event) &&
-          !event.shiftKey &&
-          !event.altKey &&
-          !shortcuts.hasNonPrimaryCtrl(event) &&
-          event.key === ';'
-        ) {
+        if (searchShortcut) {
           event.preventDefault()
           event.stopImmediatePropagation()
           input.current?.focus({ preventScroll: true })
@@ -376,12 +399,7 @@ export function GlobalSearchPopup({
         return
       }
       if (
-        blocked ||
-        event.key !== ';' ||
-        !shortcuts.isPrimary(event) ||
-        event.shiftKey ||
-        event.altKey ||
-        shortcuts.hasNonPrimaryCtrl(event) ||
+        !searchShortcut ||
         store.getSnapshot().status !== 'ready' ||
         document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
       )
@@ -577,7 +595,7 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const heading = query === '' ? initialHeading : 'Results'
+  const heading = query === '' ? (items[0]?.destination ? 'Destinations' : initialHeading) : 'Results'
   const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
 
   return (
@@ -629,7 +647,7 @@ export function GlobalSearchPopup({
         className="node-search-results"
         style={{
           flexBasis: items.length > 0 ? layout.total : undefined,
-          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS} * var(--node-row-min-height))`,
+          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS - Number(items.length > DESTINATIONS.length && items[0]?.destination !== undefined)} * var(--node-row-min-height))`,
         }}
         onScroll={(event) => {
           updateResultEdges(event.currentTarget)
@@ -656,21 +674,25 @@ export function GlobalSearchPopup({
                 const active = index === selected
                 const headingSelected = active && selectedPart === 'heading'
                 const nodeSelected = active && selectedPart === 'node'
+                const kind = item.destination !== undefined ? 'destination' : item.keyword ? 'keyword' : 'node'
                 const title = item.imageExcerpt?.replacesTitle ? null : (
                   <SearchResultText
                     text={item.text}
                     query={highlightQuery}
                     queryMatcher={item.keyword ? keywordQueryMatches : undefined}
-                    keywordMatches={item.keyword ? undefined : store.keywordRanges(item.id, item.text)}
+                    keywordMatches={
+                      item.keyword || item.destination ? undefined : store.keywordRanges(item.id, item.text)
+                    }
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
                   />
                 )
                 return (
                   <div
-                    key={item.keyword ? `keyword:${item.id}` : `node:${item.id}`}
+                    key={`${kind}:${item.id}`}
                     className="recent-node-entry"
-                    data-result-id={item.keyword ? undefined : item.id}
+                    data-result-id={item.keyword || item.destination ? undefined : item.id}
+                    data-search-destination={item.destination}
                     data-result-index={index}
                     onMouseDown={(event) => event.preventDefault()}
                     style={{
@@ -681,6 +703,9 @@ export function GlobalSearchPopup({
                     }}
                   >
                     {startsGroup && index > 0 && <div className="recent-node-group-divider" aria-hidden="true" />}
+                    {hasSavedResultsHeading(items, index) && (
+                      <div className="node-search-section-title">{initialHeading}</div>
+                    )}
                     {startsGroup && item.path !== null && (
                       <div
                         id={`recent-heading-${index}`}
@@ -739,7 +764,11 @@ export function GlobalSearchPopup({
                             />
                           )}
                         </span>
-                        {item.path === null && !item.keyword && (
+                        {item.destination !== undefined ? (
+                          <span className="recent-node-root location-icon" aria-hidden="true">
+                            {item.destination === 'root' ? <OutlineRootIcon /> : <AgendaIcon />}
+                          </span>
+                        ) : item.path === null && !item.keyword ? (
                           <span
                             className="recent-node-root location-icon"
                             role="img"
@@ -748,7 +777,7 @@ export function GlobalSearchPopup({
                           >
                             <OutlineRootIcon />
                           </span>
-                        )}
+                        ) : null}
                       </span>
                     </div>
                   </div>

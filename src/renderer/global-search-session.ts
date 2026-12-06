@@ -1,14 +1,16 @@
 import type { SearchResult } from '../application/keyword-search'
 import { moveSuggestionIndex } from './completion-controller'
 
+export type SearchDestination = 'root' | 'agenda'
+export type GlobalSearchItem = SearchResult & { readonly destination?: SearchDestination }
+
 interface SearchSource {
-  /** Marked nodes, starred nodes and keywords for empty input. */
-  initial(): readonly SearchResult[]
+  initial(): readonly GlobalSearchItem[]
   search(query: string, publish: (results: readonly SearchResult[]) => void): () => void
 }
 
 interface GlobalSearchSnapshot {
-  readonly items: readonly SearchResult[] | undefined
+  readonly items: readonly GlobalSearchItem[] | undefined
   readonly query: string
   /** The query whose results are displayed; their matches are highlighted for it. */
   readonly completedQuery: string
@@ -35,6 +37,10 @@ export function startsSearchGroup(items: readonly SearchResult[], index: number)
 
 export function hasGroupHeading(items: readonly SearchResult[], index: number): boolean {
   return items[index]!.path !== null && startsSearchGroup(items, index)
+}
+
+export function hasSavedResultsHeading(items: readonly GlobalSearchItem[], index: number): boolean {
+  return items[index - 1]?.destination !== undefined && items[index]?.destination === undefined
 }
 
 /** Repeated terms and whitespace change neither results nor highlights, so they start no new work. */
@@ -126,9 +132,13 @@ export class GlobalSearchSession {
   public takeResult(
     index = this.snapshot.selected,
     part = this.snapshot.selectedPart,
-  ): { id: string; kind: 'node' | 'keyword' } | undefined {
+  ): { id: string; kind: 'node' | 'keyword' } | { kind: 'destination'; destination: SearchDestination } | undefined {
     if (this.snapshot.pending) return undefined
     const item = this.snapshot.items?.[index]
+    if (item?.destination !== undefined) {
+      this.close()
+      return { kind: 'destination', destination: item.destination }
+    }
     const target = part === 'heading' ? item?.parentId : item?.id
     if (target === undefined) return undefined
     this.close()

@@ -84,7 +84,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
-**Global search** (product) — The search across all nodes and keywords in the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search All Nodes…`. *In code:* `GlobalSearchSession`, `node-search.ts`.
+**Global search** (product) — The search across all nodes and keywords in the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
 
@@ -190,4 +190,4 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Windowing** (architecture) — The rendering of only the rows near the viewport of a long list. `PRODUCT.md §20.1`, `ARCHITECTURE.md §8.4.1`, ADR 0007. *Avoid:* virtualization. *In code:* `list-window.ts`.
 
-**Workspace tab** (product) — One of the desktop window's tabs: a separate place (view, location, selected node and caret) in the one shared document. Tabs share the document, undo history and node folds, and are saved with the notes, so they reopen after a restart. A tab can be pinned, which protects it from closing until it is unpinned. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window; "pin" alone where it can mean Float on Top. *UI:* New Tab, Close Tab, Pin Tab, Unpin Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.
+**Workspace tab** (product) — One of the desktop window's tabs: a separate place (view, location, selected node and caret) in the one shared document. Tabs share the document, undo history and node folds, and are saved with the notes, so they reopen after a restart. A tab can be pinned, which protects it from closing until it is unpinned. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window; "pin" alone where it can mean Float on Top. *UI:* Close Tab, Pin Tab, Unpin Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.

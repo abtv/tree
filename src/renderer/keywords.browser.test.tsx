@@ -26,7 +26,7 @@ it('gives the selection back to the row the heading left when that row is clicke
 
   await userEvent.keyboard(' s')
   await expect.poll(() => container.querySelector('.global-search-popup')).not.toBeNull()
-  await userEvent.keyboard('{Enter}')
+  await userEvent.keyboard('{ArrowUp}{Enter}')
   await expect.poll(heading).not.toBeNull()
   await userEvent.keyboard('k')
   await expect.poll(() => document.activeElement === heading()).toBe(true)

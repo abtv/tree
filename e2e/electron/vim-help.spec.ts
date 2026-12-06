@@ -127,7 +127,7 @@ test(
     await keys(window, 'Meta+f')
     await expect(find).toHaveValue('Space h')
     await find.fill('unconfirmed draft')
-    await clickApplicationMenuItem(app, 'Edit', 'Search All Nodes…')
+    await clickApplicationMenuItem(app, 'Edit', 'Search…')
 
     await expect(search).toBeFocused()
     await expect(find).toHaveCount(0)
@@ -164,14 +164,14 @@ test(
     await ime.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 })
     await expect(find).toHaveValue('日')
 
-    await clickApplicationMenuItem(app, 'Edit', 'Search All Nodes…')
+    await clickApplicationMenuItem(app, 'Edit', 'Search…')
 
     await expect(find).toBeFocused()
     await expect(find).toHaveValue('日')
     await expect(search).toHaveCount(0)
     await ime.send('Input.insertText', { text: '日本' })
     await expect(find).toHaveValue('日本')
-    await clickApplicationMenuItem(app, 'Edit', 'Search All Nodes…')
+    await clickApplicationMenuItem(app, 'Edit', 'Search…')
     await expect(search).toBeFocused()
     await keys(window, 'Escape')
     await expect(heading).toBeFocused()

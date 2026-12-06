@@ -778,6 +778,39 @@ export class EditorStore {
     this.openWorkspaceTabFrom(state, cursor, { state: this.openingAgendaState(state, cursor), changedStructure: false })
   }
 
+  public showRootTab(cursor: number): void {
+    const state = this.runtime.ready()
+    const isRoot = (place: Pick<ReadySnapshot, 'location' | 'agendaNotebook'>) =>
+      place.agendaNotebook === undefined &&
+      (place.location.currentParentId === null ||
+        locateNode(state.document, place.location.currentParentId) === undefined)
+    if (state.keywordView === undefined && isRoot(state)) return
+
+    const existing = recentWorkspacePlace(this.workspaceTabs, (place) => place.keyword === undefined && isRoot(place))
+    if (existing !== undefined) {
+      this.switchWorkspaceTab(existing, cursor)
+      return
+    }
+
+    this.finishPendingEdits()
+    this.endTextSession()
+    const current = this.runtime.ready()
+    const root = current.document.roots[0]
+    if (root === undefined) return
+    const origin =
+      current.agendaNotebook === undefined
+        ? (current.keywordView?.origin.location ?? current.location)
+        : this.notebookOrigin(current, current.agendaNotebook)
+    const location = isValidLocation(current.document, origin)
+      ? (ancestorNavigationTransition(current.document, origin, null)?.location ?? origin)
+      : { currentParentId: null, selectedNodeId: root.id }
+    this.openWorkspaceTabFrom(current, cursor, {
+      state: this.searchResultState(current, current, location, undefined, false),
+      changedStructure: true,
+      persistLocation: true,
+    })
+  }
+
   /**
    * View > Tree on desktop (`docs/PRODUCT.md` §23.1): activates the most recently active Tree tab and
    * keeps the Agenda tab. When Agenda is the only tab, it returns to its Tree origin in place.

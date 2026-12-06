@@ -24,7 +24,8 @@ export const activeTab = (window: Page): Promise<number> =>
 export async function openPlaceTabs(app: ElectronApplication, window: Page): Promise<void> {
   await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
   await window.keyboard.press('Meta+t')
-  await window.keyboard.press('Meta+.')
+  await window.getByRole('searchbox', { name: 'Search query' }).fill('Branch item 0')
+  await window.locator('[data-result-id="branch-0"] [role="option"]').last().click()
   await expect(window.locator('.node-row[data-node-id="branch-0"]')).toBeVisible()
   // View > Agenda opens Agenda in its own tab after the branch tab (PRODUCT §23.1).
   await app.evaluate(({ Menu }) => {

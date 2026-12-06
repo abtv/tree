@@ -68,8 +68,9 @@ test.describe('Star presentation', { tag: '@render' }, () => {
 
       await window.keyboard.press('Meta+;')
       const popup = window.getByRole('dialog', { name: 'Search' })
-      await expect(popup.locator('.recent-node-row')).toHaveCount(3)
-      const alignment = await popup.locator('.recent-node-title-line').evaluateAll((rows) =>
+      const starredRows = popup.locator('.recent-node-entry:not([data-search-destination])')
+      await expect(starredRows.locator('.recent-node-row')).toHaveCount(3)
+      const alignment = await starredRows.locator('.recent-node-title-line').evaluateAll((rows) =>
         rows.map((row) => {
           const star = row.querySelector('.node-star')!.getBoundingClientRect()
           const text = row.querySelector('.recent-node-text')!
@@ -81,11 +82,9 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       )
       expect(alignment.every((difference) => difference <= 3)).toBe(true)
       expect(
-        await popup
-          .locator('.recent-node-entry')
-          .evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
+        await starredRows.evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
       ).toEqual(['none', 'none', 'none'])
-      await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 

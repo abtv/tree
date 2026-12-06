@@ -123,7 +123,7 @@ async function search(driver: SmokeDriver, query: string) {
     document.activeElement?.matches('.node-input')`)
 }
 
-export async function happyPath(driver: SmokeDriver) {
+export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await driver.waitFor(`return !!document.querySelector(${JSON.stringify(first)})`)
   await driver.fill(first, parentText)
   await driver.waitFor(selectedText(parentText))
@@ -318,7 +318,15 @@ export async function happyPath(driver: SmokeDriver) {
   await restored.waitFor(selectedResult(parentText))
   await restored.press(query, 'Enter')
 
-  // A Search target with children is entered and selected as the parent heading, not its first child.
+  if (desktop) {
+    // The active root tab already shows the target. Keep the tab and select its row.
+    await restored.waitFor(`return !document.querySelector('${popup}, .current-parent') &&
+      ${textAt(focused)} === ${JSON.stringify(parentText)}`)
+    await restored.click('.node-row:has(.node-input:focus) .node-enter-control')
+    await restored.click('.current-parent .node-input')
+  }
+
+  // In the browser Search enters the matching parent and selects its heading.
   await restored.waitFor(`return !document.querySelector('${popup}') &&
     !!document.querySelector('.current-parent .node-input:focus') &&
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
@@ -343,6 +351,12 @@ export async function happyPath(driver: SmokeDriver) {
 
   await restored.press(focused, 'Primary+;')
   const expectedEntries = [
+    ...(desktop
+      ? [
+          [null, 'Top level'],
+          [null, 'Agenda'],
+        ]
+      : []),
     ['Marked', parentText],
     ['Starred', treeChild],
     [null, keyword],

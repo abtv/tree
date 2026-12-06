@@ -352,9 +352,9 @@ test.describe('image thumbnails in Search', () => {
       writeFileSync(attachmentPath(userDataDir, 'wide-image'), solidPng(800, 240))
       writeFileSync(attachmentPath(userDataDir, 'tall-image'), solidPng(100, 300))
       const { app, window } = await launchTree(userDataDir)
-      // Center the initially odd-height popup on a whole pixel so the screenshot does not include
+      // Center the initially even-height popup on a whole pixel so the screenshot does not include
       // a row of pixels from the outline behind its top edge.
-      const contentSize = { width: 700, height: 601 }
+      const contentSize = { width: 700, height: 600 }
       await setMainWindowContentSize(app, contentSize)
       await expect
         .poll(() => window.evaluate(() => [innerWidth, innerHeight]))

@@ -144,7 +144,8 @@ describe('global Search session', () => {
     session.subscribe(() => {
       const state = session.getSnapshot()
       if (state.items && state.query === '' && !state.pending && visited.length === 0) {
-        visited.push(session.takeResult()!.id)
+        const chosen = session.takeResult()
+        if (chosen && 'id' in chosen) visited.push(chosen.id)
       }
     })
 

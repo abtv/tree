@@ -110,7 +110,7 @@ export function useCommandPanel(options: {
         }).map((command) =>
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
-            : command.name === 'new-tab' || command.name === 'toggle-pin-tab'
+            : command.name === 'toggle-pin-tab'
               ? { ...command, enabled: workspaceTabsReady }
               : command.name === 'close-tab'
                 ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 && !activeTabPinned }

@@ -88,7 +88,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
 
     for (const key of ['Space', 's']) await window.keyboard.press(key)
     const list = window.getByRole('dialog', { name: 'Search' })
-    await expect(list.getByRole('option')).toHaveText(['Alex', 'Top Bob'])
+    await expect(list.getByRole('option')).toHaveText(['Top level', 'Agenda', 'Alex', 'Top Bob'])
     await expect(list).toHaveScreenshot('keywords-list.png')
 
     // The filter ignores case, and so does the highlight of its matches.
@@ -181,7 +181,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     const heading = window.getByRole('heading', { name: 'Alex', exact: true })
     const row = (id: string) => window.locator(`.node-row[data-node-id="${id}"] .node-input`)
     for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
+    await window.getByRole('option', { name: 'Alex', exact: true }).click()
     await window.keyboard.press('k')
     await expect(heading).toBeFocused()
 
@@ -242,7 +242,7 @@ test.describe('Vim editing only: keyword heading history', () => {
     await expect(window.getByRole('region', { name: 'Vim shortcuts (read only)' })).toBeVisible()
     for (const key of ['Space', 's']) await window.keyboard.press(key)
     await expect(window.getByRole('dialog', { name: 'Search' })).toBeVisible()
-    await window.keyboard.press('Enter')
+    await window.getByRole('option', { name: 'Alex', exact: true }).click()
     await expect(window.locator('.location-bar')).toHaveText(/^Keyword\s*›\s*Alex$/)
 
     await window.keyboard.press('Control+o')
@@ -271,7 +271,7 @@ test.describe('Keyword view in the dark appearance', { tag: '@render' }, () => {
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
 
     for (const key of ['Space', 's']) await window.keyboard.press(key)
-    await window.keyboard.press('Enter')
+    await window.getByRole('option', { name: 'Alex', exact: true }).click()
     await expect(window.locator('.keyword-path-label')).toHaveText(['Tree project', 'Telegram › team'])
 
     await expect(window).toHaveScreenshot('keywords-view-dark.png')

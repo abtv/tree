@@ -430,6 +430,7 @@ export function App({
     showView: panelShowView,
   })
   const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
+  const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   // Dialogs are not React state here, so each tab command also checks for an open one.
   const workspaceTabsChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) &&
@@ -443,8 +444,7 @@ export function App({
       return
     }
     const cursor = prepareWorkspaceTabChange(current)
-    if (action === 'open') store.openWorkspaceTab(cursor)
-    else if (action === 'close') store.closeWorkspaceTab()
+    if (action === 'close') store.closeWorkspaceTab()
     else store.switchWorkspaceTab(action.select, cursor)
   }
   const workspaceTabs = useWorkspaceTabs({
@@ -467,7 +467,6 @@ export function App({
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   useActiveLineHighlight(activeLineRoot)
-  const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const localSearch = useLocalSearch({
     vimEnabled,
     completionOpen: completionPopup !== undefined,
@@ -876,7 +875,6 @@ export function App({
             onSelect={(index) => {
               if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
             }}
-            onOpen={() => runWorkspaceTabAction('open')}
             onMove={(from, to) => store.moveWorkspaceTab(from, to)}
             getTabs={store.getWorkspaceTabs}
             canChange={workspaceTabsChangeable}
@@ -944,6 +942,22 @@ export function App({
         beforeVisit={() => {
           restoreNotesBeforeViewChange()
           beforeViewChange()
+        }}
+        visitDestination={(destination) => {
+          if (vimHelpOpen) restoreNotesBeforeViewChange()
+          if (destination === 'agenda') {
+            showView('agenda')
+            return
+          }
+          const current = store.getSnapshot()
+          if (
+            current.status !== 'ready' ||
+            (current.agendaNotebook === undefined &&
+              current.keywordView === undefined &&
+              current.location.currentParentId === null)
+          )
+            return
+          store.showRootTab(prepareWorkspaceTabChange(current))
         }}
       />
       <div

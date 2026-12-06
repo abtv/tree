@@ -125,7 +125,6 @@ describe('command registry', () => {
       ['find-next', { key: 'G', shift: false }],
       ['find-previous', { key: 'G', shift: true }],
       ['search-all-nodes', { key: ';', shift: false }],
-      ['new-tab', { key: 'T' }],
       ['close-tab', { key: 'W' }],
       ['show-previous-tab', { key: '[', shift: true }],
       ['show-next-tab', { key: ']', shift: true }],
@@ -137,7 +136,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'new-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab']
+    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
@@ -148,13 +147,9 @@ describe('command registry', () => {
 
     expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames)
     expect(matchCommands('tab', tabNames, browser)).toEqual([])
-    expect(workspaceTab.mock.calls).toEqual([
-      ['close-tab'],
-      ['new-tab'],
-      ['next-tab'],
-      ['previous-tab'],
-      ['toggle-pin-tab'],
-    ])
+    expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
+    expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
+    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['next-tab'], ['previous-tab'], ['toggle-pin-tab']])
   })
 
   // @requirement PRODUCT.md §27.5
@@ -240,7 +235,6 @@ describe('command registry', () => {
       'find',
       'find-next',
       'find-previous',
-      'new-tab',
       'quit',
       'reindex-all-images',
       'search-all-nodes',

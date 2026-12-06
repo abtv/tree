@@ -9,7 +9,7 @@ import type { VimPendingCommand } from './vim-keyboard-types'
 import type { ShortcutProfile } from './shortcut-profile'
 
 /** A workspace tab request from a key, a menu item or the tab strip (`docs/PRODUCT.md` §27). */
-export type WorkspaceTabAction = 'open' | 'close' | 'pin' | { readonly select: number }
+export type WorkspaceTabAction = 'close' | 'pin' | { readonly select: number }
 
 /** Whether `Cmd+W` and Close Tab have a tab to close: two tabs are open and the active one is not pinned. */
 export function canCloseActiveWorkspaceTab(tabs: WorkspaceTabs): boolean {
@@ -24,7 +24,6 @@ export function workspaceTabCommandAction(
   command: WorkspaceTabCommand,
   tabs: WorkspaceTabs,
 ): WorkspaceTabAction | undefined {
-  if (command === 'new-tab') return 'open'
   if (command === 'toggle-pin-tab') return 'pin'
   if (tabs.tabs.length < 2) return undefined
   if (command === 'close-tab') return canCloseActiveWorkspaceTab(tabs) ? 'close' : undefined
@@ -71,7 +70,6 @@ export function workspaceTabShortcut(
   if (step !== undefined) return { select: steppedWorkspaceTab(tabs, step) }
   if (event.isComposing || event.altKey || event.shiftKey || !shortcuts.isPrimary(event)) return undefined
   const key = event.key.toLowerCase()
-  if (key === 't') return 'open'
   if (key === 'w') return 'close'
   const digit = /^Digit([1-9])$/.exec(event.code)?.[1]
   if (digit === undefined) return undefined

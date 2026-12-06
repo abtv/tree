@@ -401,7 +401,7 @@ it('opens only global Search and quits through Leader', async () => {
   await f.press(input, 's')
 
   expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
-  expect(titles()).toEqual(['Marked note', 'Starred note'])
+  expect(titles()).toEqual(['Top level', 'Agenda', 'Marked note', 'Starred note'])
   expect(f.node('starred').starred).toBe(true)
   await f.press(screen.getByRole('searchbox'), 'Escape')
 
