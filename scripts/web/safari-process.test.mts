@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { chmod, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import { readSafariProcesses, stopOwnedSafari } from './safari-startup.mts'
 
@@ -19,11 +19,22 @@ it.skipIf(process.platform !== 'darwin')(
     try {
       await mkdir(executableDirectory, { recursive: true })
       // Use the user-installed Node executable: relocated Apple system executables may fail launch constraints.
-      await copyFile(process.execPath, executable)
+      const original = await realpath(process.execPath)
+      await copyFile(original, executable)
+      // Dynamically linked Node distributions such as Homebrew look for libnode in ../lib.
+      await symlink(join(dirname(original), '..', 'lib'), join(executableDirectory, '..', 'lib'), 'dir')
       await chmod(executable, 0o700)
-      child = spawn(executable, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+      child = spawn(executable, ['-e', "process.send('ready'); setInterval(() => {}, 1000)"], {
+        stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      })
       const exited = once(child, 'exit')
-      await once(child, 'spawn')
+      const [ready] = await Promise.race([
+        once(child, 'message', { signal: AbortSignal.timeout(2000) }),
+        exited.then(([code, signal]) => {
+          throw new Error(`The test process exited before startup (code ${code}, signal ${signal})`)
+        }),
+      ])
+      expect(ready).toBe('ready')
       const pid = child.pid!
       const owned = async () => (await readSafariProcesses()).filter((entry) => entry.pid === pid)
 
