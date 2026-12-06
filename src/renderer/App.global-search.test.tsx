@@ -83,9 +83,10 @@ it('combines literal terms through ancestors and highlights them in the grouped 
 
   await query('@alex   #k8s &meeting infrastructure opensearch')
 
+  // The node whose text is the whole query leads the ordinary results (§20.14.3).
   expect(texts(results().querySelectorAll('.recent-node-text'))).toEqual([
-    'opensearch-dashboards',
     '@Alex #K8s &Meeting Infrastructure opensearch',
+    'opensearch-dashboards',
   ])
   expect(texts(results().querySelectorAll('.recent-node-group-path .node-search-match'))).toEqual([
     '@Alex',
@@ -93,7 +94,7 @@ it('combines literal terms through ancestors and highlights them in the grouped 
     '#K8s',
     '&Meeting',
   ])
-  expect(rowMatches(1)).toEqual(['@Alex', '#K8s', '&Meeting', 'Infrastructure', 'opensearch'])
+  expect(rowMatches(0)).toEqual(['@Alex', '#K8s', '&Meeting', 'Infrastructure', 'opensearch'])
 
   await query('tect image')
 

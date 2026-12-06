@@ -11,7 +11,7 @@ import {
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-executor'
 import { searchKeywords, withKeywordResults, type SearchResult } from './keyword-search'
-import { searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
+import { prepareSearch, searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
 
 interface ImageEvidence {
   readonly node: TreeNode
@@ -85,14 +85,31 @@ function parentPresentation(ancestors: readonly TreeNode[]): ParentPresentation 
   }
 }
 
+/**
+ * Whether the node's own text is the whole query: whitespace runs count as one space and the ends are trimmed,
+ * with the smart case of the query. Image text and ancestors never make a full match.
+ */
+function* isFullMatch(text: string, phrase: SearchPattern): Generator<undefined, boolean> {
+  // Matching compares code points one to one, and a code point takes at least one UTF-16 unit.
+  if (text.length < phrase.codes.length) return false
+  const normalized = text.trim().replace(/\s+/gu, ' ')
+  const match = yield* firstMatch(searchText(normalized, phrase))
+  return match !== undefined && match.start === 0 && match.end === normalized.length
+}
+
 export function* searchNodes(document: Document, query: string): Generator<undefined, readonly NodeResult[]> {
   const terms = yield* prepareNodeSearch(query)
   if (terms.length === 0) return []
+  const phrase = yield* prepareSearch(query.trim().replace(/\s+/gu, ' '), { nativeShortText: true })
   const counts = terms.map(() => 0)
   const imageMatches = new Map<number, ImageEvidence[]>()
   let covered = 0
+  // Full matches lead their own group: marked, starred and ordinary nodes keep that order.
+  const markedFull: NodeResult[] = []
   const markedResults: NodeResult[] = []
+  const starredFull: NodeResult[] = []
   const starredResults: NodeResult[] = []
+  const fullResults: NodeResult[] = []
   const results: NodeResult[] = []
   const ancestors: TreeNode[] = []
   const days = document.agendaDays ?? []
@@ -158,7 +175,11 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       // Consecutive hits under the same parent share the path.
       // Keep one projection, without retaining paths for unrelated branches or other queries.
       if (parent?.frame !== frame) parent = { frame, presentation: parentPresentation(ancestors) }
-      const matches = node.marked ? markedResults : node.starred ? starredResults : results
+      const full = yield* isFullMatch(node.text, phrase)
+      let matches = results
+      if (node.marked) matches = full ? markedFull : markedResults
+      else if (node.starred) matches = full ? starredFull : starredResults
+      else if (full) matches = fullResults
       const excerpt = image === undefined ? undefined : yield* imageExcerpt(image, node, terms)
       matches.push({
         id: node.id,
@@ -184,9 +205,13 @@ export function* searchNodes(document: Document, query: string): Generator<undef
       }
     }
   }
-  return markedResults.length === 0 && starredResults.length === 0
+  return markedFull.length === 0 &&
+    markedResults.length === 0 &&
+    starredFull.length === 0 &&
+    starredResults.length === 0 &&
+    fullResults.length === 0
     ? results
-    : markedResults.concat(starredResults, results)
+    : markedFull.concat(markedResults, starredFull, starredResults, fullResults, results)
 }
 
 /** Release obsolete snapshots immediately and yield between bounded batches of search work. */

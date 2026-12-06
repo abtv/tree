@@ -16,7 +16,8 @@ const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => 
 it('requires all unordered terms with flexible whitespace and smart case per term', () => {
   const document = { roots: [node('a', 'OpenSearch    slow'), node('b', 'SLOW opensearch'), node('c', 'slow')] }
 
-  expect(ids(document, 'slow opensearch')).toEqual(['a', 'b'])
+  // `b` is the whole query, ignoring case, so it leads (§20.14.3).
+  expect(ids(document, 'slow opensearch')).toEqual(['b', 'a'])
   expect(ids(document, '  opensearch\t\n slow\u00a0')).toEqual(['a', 'b'])
   expect(ids(document, 'OpenSearch slow')).toEqual(['a'])
   expect(ids(document, 'opensearch SLOW')).toEqual(['b'])
@@ -40,7 +41,7 @@ it('inherits every term through the full chain and excludes siblings without the
     ],
   }
 
-  expect(ids(document, '@alex #k8s &meeting infrastructure opensearch')).toEqual(['leaf', 'direct'])
+  expect(ids(document, '@alex #k8s &meeting infrastructure opensearch')).toEqual(['direct', 'leaf'])
   expect(ids(document, 'opensearch #k8s @alex')).toEqual(['leaf', 'direct'])
   expect(ids(document, '@ALEX #k8s opensearch')).toEqual([])
   expect(ids(document, '@alex #K8s opensearch')).toEqual(['leaf', 'direct'])

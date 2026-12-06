@@ -118,6 +118,60 @@ it('puts matching marked nodes, then starred nodes, before ordinary matches', ()
   expect(next.value[0]).toMatchObject({ marked: true })
 })
 
+function ids(roots: Document['roots'], query: string): string[] {
+  const work = searchNodes({ roots }, query)
+  let next = work.next()
+  while (!next.done) next = work.next()
+  return next.value.map(({ id }) => id)
+}
+
+// @requirement PRODUCT.md §20.14.3
+it('puts full matches first inside each of the marked, starred and ordinary groups', () => {
+  const roots: Document['roots'] = [
+    { id: 'plain-part', text: 'Alpha plan', children: [] },
+    { id: 'star-part', text: 'Alpha plan B', starred: true, children: [] },
+    { id: 'mark-part', text: 'Plan alpha', marked: true, children: [] },
+    { id: 'plain-full', text: 'alpha', children: [] },
+    { id: 'star-full', text: 'ALPHA', starred: true, children: [] },
+    { id: 'mark-full', text: 'Alpha', marked: true, children: [] },
+    { id: 'plain-full-later', text: 'Alpha', children: [] },
+  ]
+
+  expect(ids(roots, 'alpha')).toEqual([
+    'mark-full',
+    'mark-part',
+    'star-full',
+    'star-part',
+    'plain-full',
+    'plain-full-later',
+    'plain-part',
+  ])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('treats a full match as the whole node text with smart case, collapsed whitespace and trimmed ends', () => {
+  const roots: Document['roots'] = [
+    { id: 'longer', text: 'Open the plan now', children: [] },
+    { id: 'spaced', text: '  open   the\nplan ', children: [] },
+    { id: 'lower', text: 'open the plan', children: [] },
+    { id: 'title', text: 'Open the plan', children: [] },
+  ]
+
+  expect(ids(roots, 'open the plan')).toEqual(['spaced', 'lower', 'title', 'longer'])
+  expect(ids(roots, 'Open the plan')).toEqual(['title', 'longer'])
+  expect(ids(roots, 'plan open')).toEqual(['longer', 'spaced', 'lower', 'title'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('judges a full match by the node own text, not by its ancestors', () => {
+  const roots: Document['roots'] = [
+    { id: 'alpha', text: 'Alpha', children: [{ id: 'child', text: 'child', children: [] }] },
+    { id: 'exact', text: 'alpha child', children: [] },
+  ]
+
+  expect(ids(roots, 'alpha child')).toEqual(['exact', 'child'])
+})
+
 // @requirement PRODUCT.md §20.14.3
 // @requirement PRODUCT.md §20.16.3
 it('publishes matched keywords after flags and before ordinary matches in one list', () => {
@@ -338,9 +392,10 @@ it('does not reuse an earlier leaf image to explain a later node’s visible mat
 
   const matches = results('release tree', source)
 
-  expect(matches.map(({ id }) => id)).toEqual(['image', 'plain'])
-  expect(matches[0]?.imageExcerpt?.text).toBe('Tree')
-  expect(matches[1]?.imageExcerpt).toBeUndefined()
+  // `plain` is the whole query, so it leads; `image` matches only through its image text.
+  expect(matches.map(({ id }) => id)).toEqual(['plain', 'image'])
+  expect(matches[0]?.imageExcerpt).toBeUndefined()
+  expect(matches[1]?.imageExcerpt?.text).toBe('Tree')
 })
 
 // @requirement PRODUCT.md §20.14.2
