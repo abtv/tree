@@ -359,7 +359,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
       : []),
     ['Marked', parentText],
     ['Starred', treeChild],
-    [null, keyword],
+    ['Keyword', keyword],
   ]
   await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&
     JSON.stringify(Array.from(document.querySelectorAll('${popup} .recent-node-row'), row => [

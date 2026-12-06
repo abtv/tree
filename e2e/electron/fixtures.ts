@@ -366,7 +366,8 @@ export function exactMessage(message: string): RegExp {
  */
 export async function showView(app: ElectronApplication, view: 'tree' | 'agenda'): Promise<void> {
   const window = await app.firstWindow()
-  await window.keyboard.press('ControlOrMeta+Shift+p')
+  // Electron tests use the Apple shortcut profile on Linux as well as macOS.
+  await window.keyboard.press('Meta+Shift+p')
 
   const input = window.locator('.command-input-line input')
 
