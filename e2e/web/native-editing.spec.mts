@@ -1,5 +1,5 @@
 // @editing-modes: independent
-import { test, expect, capture, pressPaste, primaryKey } from './fixtures.mts'
+import { test, expect, capture, chooseView, pressPaste, primaryKey } from './fixtures.mts'
 import { addAgendaFixtureNote } from './data-helpers.mts'
 
 // @requirement PRODUCT.md §1.4
@@ -50,7 +50,7 @@ test('preserves native editing across modes and input scopes', async ({ newConte
     ).toBeTruthy()
   }
   for (const scope of ['tree', 'parent', 'agenda']) {
-    if (scope === 'agenda') await page.keyboard.press(`${primaryKey}+p`)
+    if (scope === 'agenda') await chooseView(page, 'Agenda')
     const input = field(scope)
 
     await input.click()
@@ -96,7 +96,7 @@ test('preserves native editing across modes and input scopes', async ({ newConte
   }
 
   // Return to Tree; whole-node Visual does not need a native editing host either.
-  await page.keyboard.press(`${primaryKey}+p`)
+  await chooseView(page, 'Tree')
   const input = field('tree')
 
   await input.click()

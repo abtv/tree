@@ -57,9 +57,9 @@ async function seed(page: Page, baseURL: string | undefined) {
 }
 
 // @requirement PRODUCT.md §1.5
-for (const [profile, modifier, otherModifier, label] of [
-  ['apple', 'Meta', 'Control', '⌘Q'],
-  ['other', 'Control', 'Meta', 'Ctrl+Q'],
+for (const [profile, modifier, label] of [
+  ['apple', 'Meta', '⌘Q'],
+  ['other', 'Control', 'Ctrl+Q'],
 ] as const) {
   test(`${profile}: routes application shortcuts and formats the command panel`, async ({ newContext, baseURL }) => {
     const context = await newContext({ shortcutPlatform: profile })
@@ -69,21 +69,9 @@ for (const [profile, modifier, otherModifier, label] of [
     const state = () =>
       page.evaluate(() => {
         const s = window.prototypeStore.getSnapshot() as ReadyEditorSnapshot
-        return { location: s.location, agenda: !!s.agendaNotebook, parent: s.document.roots[0]! }
+        return { location: s.location, parent: s.document.roots[0]! }
       })
     await rowInput(page, 'parent').focus()
-
-    await page.keyboard.press(`${otherModifier}+p`)
-
-    expect((await state()).agenda).toBe(false)
-
-    await press('p')
-
-    await expect.poll(async () => (await state()).agenda).toBe(true)
-
-    await press('p')
-
-    await expect.poll(async () => (await state()).agenda).toBe(false)
 
     await press('e')
 

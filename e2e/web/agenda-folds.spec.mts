@@ -1,5 +1,5 @@
 // @editing-modes: both
-import { test, expect, primaryKey } from './fixtures.mts'
+import { test, expect, primaryKey, chooseView } from './fixtures.mts'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 
@@ -38,7 +38,7 @@ describeForEachEditingMode('Browser Agenda folds', (vimEnabled) => {
     await page.reload()
     await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
-    await page.keyboard.press(`${primaryKey}+p`)
+    await chooseView(page, 'Agenda')
     const friday = page
       .locator('.agenda-notebook-day')
       .filter({ has: page.getByRole('textbox', { name: 'Fri Oct 9' }) })
@@ -54,7 +54,7 @@ describeForEachEditingMode('Browser Agenda folds', (vimEnabled) => {
     await page.reload()
     await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
     await expect(page.locator('.agenda-notebook')).toHaveCount(0)
-    await page.keyboard.press(`${primaryKey}+p`)
+    await chooseView(page, 'Agenda')
 
     await expect(friday.getByRole('button', { name: 'Expand Fri Oct 9', exact: true })).toBeVisible()
     await expect(friday.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveCount(0)
@@ -63,7 +63,7 @@ describeForEachEditingMode('Browser Agenda folds', (vimEnabled) => {
     await page.evaluate(() => window.prototypeStore.flushPersistence())
     await page.reload()
     await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
-    await page.keyboard.press(`${primaryKey}+p`)
+    await chooseView(page, 'Agenda')
 
     await expect(friday.getByRole('button', { name: 'Collapse Fri Oct 9', exact: true })).toBeVisible()
     await expect(friday.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Remember this day')
@@ -86,7 +86,7 @@ test('yanks the read-only date through the browser clipboard and crosses an empt
   await page.evaluate(() => window.treeApi.setVimEnabled(true))
   await page.reload()
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
-  await page.keyboard.press(`${primaryKey}+p`)
+  await chooseView(page, 'Agenda')
   const today = page.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
 
   await expect(today).toBeFocused()

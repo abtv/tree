@@ -1,5 +1,5 @@
 // @editing-modes: both
-import { test, expect, primaryKey } from './fixtures.mts'
+import { test, expect, chooseView, primaryKey } from './fixtures.mts'
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 
@@ -91,7 +91,7 @@ test('searches the week across independent days through native editing mode tran
   await page.reload()
   await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
-  await page.keyboard.press(`${primaryKey}+p`)
+  await chooseView(page, 'Agenda')
   await page.locator('.agenda-notebook-heading').first().click()
   await page.keyboard.press('/')
   const prompt = page.getByRole('textbox', { name: 'Search', exact: true })
