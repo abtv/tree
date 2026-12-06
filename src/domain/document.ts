@@ -12,6 +12,8 @@ export type {
   PersistedEditorState,
   PersistedAgendaFolds,
   PersistedView,
+  PersistedWorkspaceTab,
+  PersistedWorkspaceTabs,
   TreeNode,
 } from './document-types'
 

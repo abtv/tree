@@ -10,6 +10,8 @@ import {
   type PersistedEditorState,
   type PersistedAgendaFolds,
   type PersistedView,
+  type PersistedWorkspaceTab,
+  type PersistedWorkspaceTabs,
   type TreeNode,
 } from './document-types'
 import { isValidLocation } from './document-operations'
@@ -69,6 +71,8 @@ export interface ViewState {
   readonly starredExpandedIds?: StarredViews
   readonly selectedRowTop?: number
   readonly agendaFolds?: PersistedAgendaFolds
+  /** An inactive tab's place may no longer apply to the document; it is saved as §27.3 would show it. */
+  readonly workspaceTabs?: PersistedWorkspaceTabs
 }
 
 /** Starred views as the running session keeps them, or as a parsed file holds them. */
@@ -106,6 +110,8 @@ export function serializeState(
   for (const id of view.expandedIds) if (exists(id)) expandedIds.push(id)
   const starredExpandedIds = starredViews(document, starredViewEntries(view.starredExpandedIds), exists)
   const agendaFolds = normalizeAgendaFolds(view.agendaFolds)
+  const workspaceTabs =
+    view.workspaceTabs === undefined ? undefined : settledWorkspaceTabs(document, view.workspaceTabs)
   return {
     version: document.agendaDays === undefined ? 7 : currentVersion,
     document,
@@ -115,8 +121,50 @@ export function serializeState(
       ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
       ...(agendaFolds === undefined ? {} : { agendaFolds }),
+      ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
     },
   }
+}
+
+/**
+ * Copies the tab list field by field and settles each inactive tab's place against the document: a place
+ * that no longer applies is replaced as a tab that becomes active replaces it (`docs/PRODUCT.md` §27.3),
+ * so the file never names a node it does not contain.
+ */
+function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs): PersistedWorkspaceTabs {
+  return {
+    active: tabs.active,
+    list: tabs.list.map((tab, index): PersistedWorkspaceTab => {
+      const flags = {
+        ...(tab.agenda === true ? { agenda: true as const } : {}),
+        ...(tab.pinned === true ? { pinned: true as const } : {}),
+      }
+      if (index === tabs.active || tab.location === undefined) return flags
+      const location = settledTabLocation(document, tab.location)
+      const kept = location === tab.location && tab.agenda !== true && tab.selectedRowTop !== undefined
+      return {
+        location: { currentParentId: location.currentParentId, selectedNodeId: location.selectedNodeId },
+        ...(kept ? { selectedRowTop: tab.selectedRowTop } : {}),
+        ...flags,
+      }
+    }),
+  }
+}
+
+/**
+ * A saved Tree place, or the place that replaces it when it no longer applies: its current parent with the
+ * heading selected while that parent is a Tree node, otherwise the top level (`docs/PRODUCT.md` §27.3).
+ */
+function settledTabLocation(document: Document, location: Location): Location {
+  if (isTreeLocation(document, location)) return location
+  const parentId = location.currentParentId
+  if (parentId !== null && isTreeLocation(document, { currentParentId: parentId, selectedNodeId: parentId }))
+    return { currentParentId: parentId, selectedNodeId: parentId }
+  return { currentParentId: null, selectedNodeId: document.roots[0]!.id }
+}
+
+function isTreeLocation(document: Document, location: Location): boolean {
+  return isValidLocation(document, location) && agendaDayOfNode(document, location.selectedNodeId) === undefined
 }
 
 /**
@@ -159,12 +207,51 @@ function assertView(value: Record<string, unknown>): void {
     !isRecord(view) ||
     !isIdList(view.expandedIds) ||
     (view.starredExpandedIds !== undefined && !isStarredViews(view.starredExpandedIds)) ||
-    (view.selectedRowTop !== undefined &&
-      (typeof view.selectedRowTop !== 'number' || !Number.isFinite(view.selectedRowTop) || view.selectedRowTop < 0)) ||
-    (view.agendaFolds !== undefined && !isAgendaFolds(view.agendaFolds))
+    (view.selectedRowTop !== undefined && !isRowTop(view.selectedRowTop)) ||
+    (view.agendaFolds !== undefined && !isAgendaFolds(view.agendaFolds)) ||
+    (view.workspaceTabs !== undefined && !isWorkspaceTabs(view.workspaceTabs))
   ) {
     throw new Error('The saved view state is invalid.')
   }
+}
+
+function isRowTop(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+/**
+ * A tab list with at least one tab, an active index inside it, and at most one tab that shows Agenda
+ * (`docs/PRODUCT.md` §23.1). Only inactive tabs carry a place. A place may name nodes the document no longer
+ * contains; parsing replaces it as §27.3 does.
+ */
+function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
+  if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
+  const { active, list } = value
+  if (typeof active !== 'number' || !Number.isInteger(active) || active < 0 || active >= list.length) return false
+  let agendaTabs = 0
+  const valid = list.every((tab: unknown, index) => {
+    if (
+      !isRecord(tab) ||
+      (tab.agenda !== undefined && tab.agenda !== true) ||
+      (tab.pinned !== undefined && tab.pinned !== true) ||
+      (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
+    )
+      return false
+    if (tab.agenda === true) agendaTabs += 1
+    return index === active
+      ? tab.location === undefined && tab.selectedRowTop === undefined
+      : isLocationShape(tab.location)
+  })
+  return valid && agendaTabs <= 1
+}
+
+function isLocationShape(value: unknown): value is Location {
+  return (
+    isRecord(value) &&
+    (value.currentParentId === null || (typeof value.currentParentId === 'string' && value.currentParentId !== '')) &&
+    typeof value.selectedNodeId === 'string' &&
+    value.selectedNodeId !== ''
+  )
 }
 
 function isIdList(value: unknown): value is NodeId[] {
@@ -321,11 +408,14 @@ function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>,
   const starredExpandedIds = starredViews(document, starredViewEntries(savedStarredViews), exists)
   const selectedRowTop = value.view.selectedRowTop
   const agendaFolds = normalizeAgendaFolds(value.view.agendaFolds as PersistedAgendaFolds | undefined)
+  const savedTabs = value.view.workspaceTabs as PersistedWorkspaceTabs | undefined
+  const workspaceTabs = savedTabs === undefined ? undefined : settledWorkspaceTabs(document, savedTabs)
   return {
     expandedIds,
     ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
     ...(agendaFolds === undefined ? {} : { agendaFolds }),
+    ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
   }
 }
 

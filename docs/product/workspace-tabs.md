@@ -14,7 +14,8 @@ The tab commands are available while the notes are open. They do nothing while a
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A pinned tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
-* Tabs are not saved. The saved location (§16) is that of the active tab, and after a restart the window has one tab at that location. A pin is not saved either (§27.5).
+* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5). The saved location (§16) is that of the active tab. Each other tab reopens at its own Tree place: its current parent, selected node and the selected row's position in the window. A tab that showed Agenda reopens Agenda at the week of Today, as View > Agenda opens it (§23.1), and a tab that showed a keyword view reopens at the Tree place where the view was opened. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
+* Opening, closing, moving, pinning and unpinning a tab are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
 ### 27.2 Choosing a Tab
 
@@ -53,4 +54,4 @@ A pinned tab is protected from being closed by mistake.
 * While a tab is pinned, `Cmd+W`, **File > Close Tab**, the `close-tab` command and a middle click on the tab do nothing, and the tab has no close button. `Cmd+W` on a pinned tab does nothing at all: like `Cmd+W` on the last tab, it does not end Find or Visual and does not close the window. Close Tab and `close-tab` are disabled while the active tab is pinned. To close the tab, unpin it first.
 * A pinned tab shows a pin in the place of its close button, always, not only under the pointer. The pin's tooltip reads `Pinned tab`, and assistive technology announces the tab as pinned. With one tab the strip is not shown (§27.4), so a pin is not visible until a second tab opens.
 * A pinned tab otherwise behaves as any tab: it keeps its position, can be chosen and dragged, and receives no special shortcut. A tab opened from it is not pinned. Pinning and unpinning change nothing in the document or the tab's place, finish no edit, and are not undoable.
-* The pin lasts while the tab exists and is not saved (§27.1).
+* The pin lasts while the tab exists and is saved with the tabs, so a pinned tab is still pinned after a restart (§27.1).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
-import type { Document, PersistedEditorState, TreeNode } from '../domain/document'
+import type { Document, PersistedEditorState, PersistedWorkspaceTabs, TreeNode } from '../domain/document'
 import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
 import { agendaDayId } from '../domain/document-agenda'
 
@@ -16,23 +16,27 @@ const document: Document = {
   keywords: ['Alex'],
 }
 
-async function open({ workspaceTabs = false } = {}): Promise<{
+async function open({
+  workspaceTabs = false,
+  loaded = {
+    version: 8,
+    document,
+    location: { currentParentId: null, selectedNodeId: 'a' },
+    view: { expandedIds: [] },
+  } as PersistedEditorState,
+  today: launchDay = day,
+} = {}): Promise<{
   store: EditorStore
   saves: PersistedEditorState[]
   measure: (top: number) => void
   setToday: (value: DayNumber) => void
 }> {
   const saves: PersistedEditorState[] = []
-  let today = day
+  let today = launchDay
   const services: EditorServices = {
     workspaceTabs,
     today: () => today,
-    load: async () => ({
-      version: 8,
-      document,
-      location: { currentParentId: null, selectedNodeId: 'a' },
-      view: { expandedIds: [] },
-    }),
+    load: async () => loaded,
     save: async (state) => {
       saves.push(JSON.parse(JSON.stringify(state)) as PersistedEditorState)
     },
@@ -248,20 +252,6 @@ describe('workspace tabs in the editor', () => {
 
     expect(store.closeWorkspaceTab()).toBe(true)
     expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
-  })
-
-  // @requirement PRODUCT.md §27.5
-  it('writes nothing to disk when a tab is pinned or unpinned', async () => {
-    const { store, saves } = await open()
-    store.openWorkspaceTab(0)
-    await store.flushPersistence()
-    const savesBefore = saves.length
-
-    store.toggleWorkspaceTabPin()
-    store.toggleWorkspaceTabPin()
-    await store.flushPersistence()
-
-    expect(saves).toHaveLength(savesBefore)
   })
 
   // @requirement PRODUCT.md §27.5
@@ -620,5 +610,198 @@ describe('Agenda in its own workspace tab', () => {
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
     expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
+  })
+})
+
+const savedTabs = (saves: readonly PersistedEditorState[]) => saves.at(-1)?.view?.workspaceTabs
+
+// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.5
+describe('workspace tabs across a restart', () => {
+  it('saves the tabs, the active tab and pins and reopens them, each tab at its own place', async () => {
+    const first = await open({ workspaceTabs: true })
+    enter(first.store, first.measure, 'a', 200)
+    first.store.selectNode('x', 3)
+    first.measure(140)
+    first.store.openWorkspaceTab(3)
+    first.store.leave()
+    first.store.selectNode('other', 2)
+    first.store.toggleWorkspaceTabPin()
+
+    await first.store.flushPersistence()
+
+    const saved = first.saves.at(-1)!
+    expect(saved.location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(savedTabs(first.saves)).toEqual({
+      active: 1,
+      list: [{ location: { currentParentId: 'a', selectedNodeId: 'x' }, selectedRowTop: 140 }, { pinned: true }],
+    })
+
+    const { store, saves } = await open({ workspaceTabs: true, loaded: saved })
+    // Reopening the tabs is not a change to save.
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(0)
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1, pinned: true }] })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 0 })
+
+    // The caret starts at the start of the text, and the row returns to where it sat.
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0, returnRowTop: 140 })
+    expect(store.closeWorkspaceTab(1)).toBe(false)
+
+    // Back positions are not saved, so going back from the restored tab finds none, and new tab ids follow
+    // the restored ones.
+    store.leave()
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(ready(store).focus.returnRowTop).toBeUndefined()
+
+    store.openWorkspaceTab(0)
+
+    expect(store.getWorkspaceTabs().tabs.map(({ id }) => id)).toEqual([0, 2, 1])
+  })
+
+  // @requirement PRODUCT.md §23.1
+  it('reopens the tab that showed Agenda at the week of Today, not the day it showed', async () => {
+    const first = await open({ workspaceTabs: true })
+    enter(first.store, first.measure, 'a', 200)
+    first.store.selectNode('b', 0)
+    first.measure(90)
+    first.store.showAgendaTab(0)
+    first.store.selectNotebookDay(day + 9, 'day')
+
+    await first.store.flushPersistence()
+
+    const saved = first.saves.at(-1)!
+    expect(saved.location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    expect(saved.view?.selectedRowTop).toBe(90)
+    expect(savedTabs(first.saves)).toEqual({
+      active: 1,
+      list: [{ location: { currentParentId: 'a', selectedNodeId: 'b' }, selectedRowTop: 90 }, { agenda: true }],
+    })
+
+    const later = day + 1
+    const second = await open({ workspaceTabs: true, loaded: saved, today: later })
+
+    expect(ready(second.store).agendaNotebook).toMatchObject({
+      today: later,
+      day: later,
+      mode: 'week',
+      headingSelected: true,
+      origin: { location: { currentParentId: 'a', selectedNodeId: 'b' }, cursor: 0 },
+    })
+    // The saved row position belongs to the Tree origin, not to an Agenda row.
+    expect(second.store.getRestoredSelectedRowTop()).toBeUndefined()
+
+    second.store.showTreeTab(0)
+    await second.store.flushPersistence()
+
+    expect(ready(second.store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    expect(savedTabs(second.saves)).toEqual({ active: 0, list: [{}, { location: saved.location, agenda: true }] })
+
+    // Inactive at launch, it opens the week of Today when it becomes active.
+    const { store } = await open({ workspaceTabs: true, loaded: second.saves.at(-1)!, today: day })
+
+    expect(ready(store).agendaNotebook).toBeUndefined()
+
+    store.showAgendaTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1 })
+    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: true })
+    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: agendaDayId(day) })
+
+    store.showTreeTab(0)
+    store.switchWorkspaceTab(1, 0)
+    store.closeAgenda()
+
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+  })
+
+  // @requirement PRODUCT.md §23.1
+  it.each([false, true])('reopens Agenda when it is shown in the only tab, pinned: %s', async (pinned) => {
+    const first = await open({ workspaceTabs: true })
+    enter(first.store, first.measure, 'a', 0)
+    first.store.showAgendaTab(0)
+    first.store.closeWorkspaceTab(0)
+    if (pinned) first.store.toggleWorkspaceTabPin()
+
+    await first.store.flushPersistence()
+
+    expect(savedTabs(first.saves)).toEqual({ active: 0, list: [{ agenda: true, ...(pinned ? { pinned } : {}) }] })
+
+    const { store } = await open({ workspaceTabs: true, loaded: first.saves.at(-1)! })
+
+    expect(store.getWorkspaceTabs().tabs).toEqual([{ id: 0, ...(pinned ? { pinned } : {}) }])
+    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: true })
+
+    store.showTreeTab(0)
+
+    expect(ready(store).agendaNotebook).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+  })
+
+  it('saves every change of the tab list by the next ordinary save, with no write of its own', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    const top = { currentParentId: null, selectedNodeId: 'a' }
+    const changes: Array<[string, () => void, PersistedWorkspaceTabs | undefined]> = [
+      ['open', () => store.openWorkspaceTab(0), { active: 1, list: [{ location: top, selectedRowTop: 0 }, {}] }],
+      [
+        'pin an inactive tab',
+        () => store.toggleWorkspaceTabPin(0),
+        { active: 1, list: [{ location: top, selectedRowTop: 0, pinned: true }, {}] },
+      ],
+      [
+        'move',
+        () => store.moveWorkspaceTab(0, 1),
+        { active: 0, list: [{}, { location: top, selectedRowTop: 0, pinned: true }] },
+      ],
+      ['unpin', () => store.toggleWorkspaceTabPin(1), { active: 0, list: [{}, { location: top, selectedRowTop: 0 }] }],
+      ['close an inactive tab', () => store.closeWorkspaceTab(1), undefined],
+      ['pin the only tab', () => store.toggleWorkspaceTabPin(), { active: 0, list: [{ pinned: true }] }],
+    ]
+    await store.flushPersistence()
+
+    for (const [name, change, expected] of changes) {
+      const before = saves.length
+      change()
+      await Promise.resolve()
+
+      expect(saves, name).toHaveLength(before)
+
+      await store.flushPersistence()
+
+      expect(saves, name).toHaveLength(before + 1)
+      expect(savedTabs(saves), name).toEqual(expected)
+    }
+  })
+
+  it('opens one tab and saves no tabs on a host without workspace tabs', async () => {
+    const loaded: PersistedEditorState = {
+      version: 8,
+      document,
+      location: { currentParentId: null, selectedNodeId: 'a' },
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 0,
+          list: [{ agenda: true }, { location: { currentParentId: 'a', selectedNodeId: 'b' } }],
+        },
+      },
+    }
+
+    const { store, saves } = await open({ loaded })
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(ready(store).agendaNotebook).toBeUndefined()
+
+    store.selectNode('other', 0)
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.view).not.toHaveProperty('workspaceTabs')
   })
 })

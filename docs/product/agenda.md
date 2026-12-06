@@ -10,13 +10,13 @@ On desktop, Agenda always opens in its own workspace tab (§27), and at most one
 
 * View > Agenda opens a new tab right after the active tab and shows Agenda there. The tab it was opened from keeps its place, which is Agenda's original Tree location.
 * When a tab already shows Agenda, View > Agenda makes that tab active instead. Agenda shows the day and selection the user left (§27.3).
-* View > Tree in the Agenda tab makes the most recently active other tab active, and the Agenda tab stays open. When the Agenda tab is the only tab, View > Tree returns it to the original Tree location as described above.
+* View > Tree in the Agenda tab makes the most recently active other tab active, and the Agenda tab stays open. A tab that has not been active since the launch counts as less recent than one that has, and among such tabs the first one is chosen. When the Agenda tab is the only tab, View > Tree returns it to the original Tree location as described above.
 
 The browser version has no workspace tabs (§1.4), so View > Agenda and View > Tree switch the one view in place.
 
 Opening centers the complete Today section when it fits. A taller section starts at its heading. The viewport uses natural scroll limits without padding added for centering. The initial alignment follows layout changes until the user interacts.
 
-Agenda uses the same document as Tree. Its location bar uses a calendar glyph. Inside a day, it shows the date and the path to any entered node. Restart opens Tree.
+Agenda uses the same document as Tree. Its location bar uses a calendar glyph. Inside a day, it shows the date and the path to any entered node. Restart opens Tree, except that on desktop a tab that showed Agenda reopens Agenda at the week of Today (§27.1).
 
 Agenda has no keyboard shortcut of its own outside Vim editing. `Cmd+P` asks Claude about the selected node instead (§28.1).
 

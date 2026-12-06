@@ -28,6 +28,8 @@ const validState = {
   location: { currentParentId: null, selectedNodeId: 'root' },
 }
 
+const rootLocation = { currentParentId: null, selectedNodeId: 'root' }
+
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
   const current = serializeState({ ...validState.document, agendaDays: [] }, validState.location).version
@@ -414,7 +416,49 @@ const cases: PersistedStateCase[] = [
     decision: 'reject',
     error: MAX_DOCUMENT_DEPTH_ERROR,
   },
+  {
+    name: 'accepts workspace tabs whose inactive place names a missing node',
+    state: workspaceTabsState({
+      active: 1,
+      list: [{ location: { currentParentId: 'gone', selectedNodeId: 'gone' }, selectedRowTop: 0 }, { pinned: true }],
+    }),
+    decision: 'accept',
+  },
+  ...[
+    { name: 'an empty tab list', tabs: { active: 0, list: [] } },
+    { name: 'an active index past the last tab', tabs: { active: 1, list: [{}] } },
+    { name: 'a fractional active index', tabs: { active: 0.5, list: [{}] } },
+    { name: 'an active tab with a place', tabs: { active: 0, list: [{ location: rootLocation }] } },
+    { name: 'an active tab with a row position', tabs: { active: 0, list: [{ selectedRowTop: 4 }] } },
+    { name: 'an inactive tab without a place', tabs: { active: 0, list: [{}, {}] } },
+    {
+      name: 'an inactive place with an empty node id',
+      tabs: { active: 0, list: [{}, { location: { currentParentId: null, selectedNodeId: '' } }] },
+    },
+    {
+      name: 'an inactive place with a numeric parent',
+      tabs: { active: 0, list: [{}, { location: { currentParentId: 3, selectedNodeId: 'root' } }] },
+    },
+    {
+      name: 'a negative row position',
+      tabs: { active: 0, list: [{}, { location: rootLocation, selectedRowTop: -1 }] },
+    },
+    { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
+    {
+      name: 'two tabs that show Agenda',
+      tabs: { active: 0, list: [{ agenda: true }, { location: rootLocation, agenda: true }] },
+    },
+  ].map(({ name, tabs }) => ({
+    name: `rejects workspace tabs with ${name}`,
+    state: workspaceTabsState(tabs),
+    decision: 'reject' as const,
+    error: 'The saved view state is invalid.',
+  })),
 ]
+
+function workspaceTabsState(workspaceTabs: unknown): unknown {
+  return { ...validState, version: 8, view: { expandedIds: [], workspaceTabs } }
+}
 
 describe('persisted state validator conformance', () => {
   // @requirement PRODUCT.md §22.1

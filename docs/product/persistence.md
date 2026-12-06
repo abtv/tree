@@ -20,7 +20,7 @@ A save is performed when:
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
-Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and changing an Agenda week day fold (§23.5) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
+Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, changing an Agenda week day fold (§23.5), and opening, closing, moving, choosing, pinning or unpinning a workspace tab (§27) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
@@ -66,9 +66,10 @@ The following state must be persisted:
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
 * each explicit Agenda week day fold choice (§23.5);
-* the scroll position, as where the selected node's row sits in the window.
+* the scroll position, as where the selected node's row sits in the window;
+* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's Tree place with its row position, or whether it showed Agenda (§27.1).
 
-On launch, the application scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.
+On launch, the application scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.
 
 Scrolling by the user is a pending change like a selection change, but it does not reset an idle timer that is already running, so continuous scrolling cannot postpone the idle save of an earlier change. If attachment cleanup is waiting for a retry, scrolling still starts the idle save. Every save, including the quit flush, records the position shown at that moment.
 

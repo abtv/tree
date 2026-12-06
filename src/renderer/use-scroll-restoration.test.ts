@@ -2,6 +2,8 @@
 
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EditorStore } from '../application/editor-store'
+import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { useScrollRestoration } from './use-scroll-restoration'
 
@@ -160,6 +162,38 @@ describe('useScrollRestoration', () => {
     },
   )
 
+  // A native menu command changes the place without a renderer input event (PRODUCT.md §27.1).
+  it.each([
+    ['another node is selected', 'other', (store: EditorStore) => store.selectNode('other', 0)],
+    ['another tab becomes active', 'node', (store: EditorStore) => store.openWorkspaceTab(0)],
+  ])('stops realigning when %s without user input', async (_, selected, change) => {
+    const f = await createRealStoreHarness({
+        document: {
+          roots: [
+            { id: 'node', text: 'hello', children: [] },
+            { id: 'other', text: 'world', children: [] },
+          ],
+        },
+        selectedRowTop: 80,
+        services: { workspaceTabs: true },
+      }),
+      g = geometry(),
+      observer = resizeObserver()
+    renderHook(() => useScrollRestoration(f.store, true))
+    g.row.dataset.nodeId = selected
+    g.position.top = 230
+
+    act(() => change(f.store))
+    observer.notify()
+
+    expect(g.position.top).toBe(230)
+
+    f.store.editText(selected, 'changed')
+    await f.store.flushPersistence()
+
+    expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: 230 } })
+  })
+
   it.each([-100, 900])('clamps a user-scrolled offscreen row at %s when saving', async (top) => {
     const f = await createRealStoreHarness(),
       g = geometry()
@@ -175,6 +209,21 @@ describe('useScrollRestoration', () => {
     await f.store.flushPersistence()
 
     expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: top < 0 ? 0 : 460 } })
+  })
+
+  it('keeps the restore pending while the store shows no document', () => {
+    let read: (() => number | undefined) | undefined
+    const store = createEditorStoreDouble({
+      getRestoredSelectedRowTop: () => 80,
+      registerSelectedRowTopReader: (reader) => {
+        read = reader
+        return () => undefined
+      },
+    })
+
+    renderHook(() => useScrollRestoration(store, true))
+
+    expect(read?.()).toBe(80)
   })
 
   it('keeps saves usable when there is no restored top and no rendered row', async () => {

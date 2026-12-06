@@ -1,6 +1,13 @@
-import { locateNode, type Document, type Location, type NodeId } from '../domain/document'
+import {
+  locateNode,
+  type Document,
+  type Location,
+  type NodeId,
+  type PersistedWorkspaceTab,
+  type PersistedWorkspaceTabs,
+} from '../domain/document'
 import type { AgendaNotebook } from './agenda-notebook'
-import type { ReturnPositions } from './return-positions'
+import { ReturnPositions } from './return-positions'
 
 /** Where an inactive workspace tab stands (`docs/PRODUCT.md` §27.3); the active tab shows the editor snapshot. */
 export interface WorkspaceTabPlace {
@@ -92,6 +99,51 @@ export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): Work
   const place = tab.place === undefined ? {} : { place: tab.place }
   tabs[index] = tab.pinned === true ? { id: tab.id, ...place } : { id: tab.id, ...place, pinned: true }
   return { tabs, active: state.active }
+}
+
+/**
+ * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single unpinned
+ * Tree tab, which the saved location alone describes. A tab in Agenda keeps the Tree place Agenda was opened from,
+ * which `agendaOrigin` gives; its Agenda day is not kept. A tab in a keyword view already holds its origin.
+ */
+export function persistedWorkspaceTabs(
+  state: WorkspaceTabs,
+  activeShowsAgenda: boolean,
+  agendaOrigin: (notebook: AgendaNotebook) => Location,
+): PersistedWorkspaceTabs | undefined {
+  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && !activeShowsAgenda) return undefined
+  const list = state.tabs.map(({ place, pinned }, index): PersistedWorkspaceTab => {
+    const pin = pinned === true ? { pinned: true as const } : {}
+    if (index === state.active || place === undefined)
+      return activeShowsAgenda && index === state.active ? { agenda: true, ...pin } : pin
+    if (place.agendaNotebook !== undefined)
+      return { location: agendaOrigin(place.agendaNotebook), agenda: true, ...pin }
+    // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
+    const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
+    return { location: place.location, ...rowTop, ...pin }
+  })
+  return { active: state.active, list }
+}
+
+/**
+ * The tabs a launch reopens from the document file. Tab ids restart at 0; every tab begins without Back
+ * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1). `agendaPlace` gives the
+ * Agenda that a tab which showed Agenda opens with, from its saved Tree origin.
+ */
+export function restoredWorkspaceTabs(
+  saved: PersistedWorkspaceTabs,
+  agendaPlace: (origin: Location) => Pick<WorkspaceTabPlace, 'location' | 'agendaNotebook'>,
+): WorkspaceTabs {
+  const tabs = saved.list.map(({ location, selectedRowTop, agenda, pinned }, id): WorkspaceTab => {
+    const pin = pinned === true ? { pinned: true as const } : {}
+    if (id === saved.active || location === undefined) return { id, ...pin }
+    const shown =
+      agenda === true
+        ? agendaPlace(location)
+        : { location, ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }) }
+    return { id, place: { ...shown, cursor: 0, returnPositions: new ReturnPositions() }, ...pin }
+  })
+  return { tabs, active: saved.active }
 }
 
 /** Moves a tab to another position; the same tab stays active. */

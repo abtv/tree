@@ -1047,6 +1047,7 @@ Tests should cover:
 * preserving the current parent;
 * preserving the selected node;
 * preserving remembered inline expansion and the scroll position;
+* preserving the workspace tabs, the active tab and pins;
 * schema version handling;
 * attachment references;
 * attachment cleanup where applicable.

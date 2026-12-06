@@ -301,6 +301,37 @@ describe('document invariants', () => {
     )
   })
 
+  // @requirement PRODUCT.md §27.1
+  // @requirement PRODUCT.md §27.3
+  it('saves every inactive workspace tab at a valid Tree place, keeps a valid one and round-trips the tabs', () => {
+    // Ids beyond the generated nodes name nodes the document does not contain.
+    const id = fc.nat({ max: 40 }).map((value) => `n${value}`)
+    const place = fc.record({ parent: fc.option(id, { nil: null }), selected: id })
+    fc.assert(
+      fc.property(forest, fc.array(place, { minLength: 1, maxLength: 5 }), (rawForest, places) => {
+        const document = materialize(rawForest)
+        const list = places.map(({ parent, selected }) => ({
+          location: { currentParentId: parent, selectedNodeId: selected },
+          selectedRowTop: 10,
+        }))
+        const saved = serializeState(document, locationFor(document, pick(document, 0)), {
+          expandedIds: [],
+          workspaceTabs: { active: list.length, list: [...list, {}] },
+        })
+
+        const savedList = saved.view!.workspaceTabs!.list
+        savedList.slice(0, -1).forEach((tab, index) => {
+          const valid = isValidLocation(document, list[index]!.location)
+          expect(isValidLocation(document, tab.location!)).toBe(true)
+          expect(tab).toEqual(valid ? list[index] : { location: tab.location })
+        })
+        expect(validatePersistedState(saved)).toBe(saved)
+        expect(parsePersistedState(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
+      }),
+      { numRuns: propertyRuns(100) },
+    )
+  })
+
   // @requirement PRODUCT.md §23.5
   it('round-trips generated Agenda fold choices independently of document dates', () => {
     const day = fc.integer({

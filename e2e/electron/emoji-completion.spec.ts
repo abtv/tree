@@ -400,6 +400,8 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
     await closeApp(first.app)
 
     const second = await launchTree(userDataDir)
+    // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
+    await clickApplicationMenuItem(second.app, 'View', 'Tree')
     const restored = second.window.getByRole('textbox', { name: 'Node 1', exact: true })
     const end = await restored.evaluate((element) => element.textContent!.length)
     await setCursor(restored, end)

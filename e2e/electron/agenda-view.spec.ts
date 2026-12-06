@@ -47,6 +47,8 @@ describeForEachEditingMode('Agenda week', ({ mode }) => {
 
     await expect(heading).toBeFocused()
     await expect(window.getByRole('button', { name: 'Expand Thu Oct 8' })).toBeVisible()
+    // An open Agenda tab would reopen at the launch's actual Today (§27.1), before the test clock applies.
+    await clickApplicationMenuItem(app, 'File', 'Close Tab')
     const closed = new Promise<void>((resolve) => app.once('close', resolve))
     await clickApplicationMenuQuit(app)
     await closed

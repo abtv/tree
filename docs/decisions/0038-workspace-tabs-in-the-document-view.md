@@ -1,0 +1,23 @@
+# Workspace Tabs in the Document View
+
+Status: Accepted
+Date: 2026-12-06
+
+## Context
+
+Workspace tabs (`docs/PRODUCT.md` §27) were runtime state of `EditorStore`: after a restart the window had one tab at the saved location, and pins were lost. The Product Owner asked that the tabs, the active tab and the pins reopen after a restart. Two storage options were considered: an optional field in the `view` block of `document.json`, as [ADR 0017](0017-persisted-view-state.md) decided for the location, expansion and scroll position, or a separate desktop file like the window geometry.
+
+The Product Owner chose the document view on 2026-12-06, together with two product rules: a tab that showed Agenda reopens at the week of Today rather than at its saved day, and Back positions and the caret are not saved, as `docs/PRODUCT.md` §16.1 already states for the single location.
+
+## Decision
+
+The tabs are saved as the optional `view.workspaceTabs` field: the active index and one entry per tab in order. The active tab's place stays in `location` and `view.selectedRowTop`; each other entry holds its Tree location and row position, or, for the tab that showed Agenda, the Tree origin of that Agenda with an `agenda` flag; any entry may be `pinned`. The field is written and restored only by hosts with workspace tabs (the Electron services), and every change of the tab list marks the ordinary pending change. Saving and loading settle each inactive place with the replacement rule of `docs/PRODUCT.md` §27.3.
+
+A separate file was rejected: it needs its own IPC channel, write path and quit ordering, and after a notes import or a recovery from an older generation its places would name nodes of other notes. In the document, the tabs ride the existing save, flush, generation, recovery, archive and failure-lock path, and an import reopens the tabs saved with the imported notes.
+
+## Consequences
+
+* No schema version change, IPC channel, storage identity or dependency is added. An older build accepts the field and drops it on its next save, under the existing unsupported-downgrade policy.
+* A tab change costs one document save through the pending-change batching, like a selection change; a save or load adds work linear in the number of tabs times the depth of their places.
+* Desktop-only view state travels through notes archives. The browser ignores it when it opens such notes and drops it when it saves.
+* Validation, settling and their cost are described in `docs/ARCHITECTURE.md` §13.5.7.

@@ -149,9 +149,13 @@ test(
     await closed
 
     expect(readPersisted(userDataDir)).toMatchObject({ document: { roots }, location: origin, version: 8 })
-    const restarted = await launchTree(userDataDir)
-    await setAgendaToday(restarted.window)
+    // The tab that showed Agenda reopens Agenda at the launch's actual Today (§27.1); its date heading
+    // takes focus, so Vim stays in Normal mode.
+    const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
+    await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(1)
+    await clickApplicationMenuItem(restarted.app, 'File', 'Close Tab')
     await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(0)
+    await setAgendaToday(restarted.window)
     await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
     await expect(
       restarted.window.getByLabel('Agenda week').locator('.node-row[data-depth="1"] .node-input'),

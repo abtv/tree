@@ -109,6 +109,8 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
 
       await closeApp(first.app)
       const second = await launchTree(userDataDir)
+      // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
+      await clickApplicationMenuItem(second.app, 'View', 'Tree')
 
       await expect(second.window.locator('.line-number')).not.toHaveCount(0)
 

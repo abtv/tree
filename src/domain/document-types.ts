@@ -56,6 +56,25 @@ export interface PersistedView {
   readonly starredExpandedIds?: Readonly<Record<NodeId, readonly NodeId[]>>
   readonly selectedRowTop?: number
   readonly agendaFolds?: PersistedAgendaFolds
+  readonly workspaceTabs?: PersistedWorkspaceTabs
+}
+
+/**
+ * The desktop window's workspace tabs in order and the active one (`docs/PRODUCT.md` §27.1). The
+ * active tab's place is the state's `location` and `view.selectedRowTop`, so its entry has neither.
+ */
+export interface PersistedWorkspaceTabs {
+  readonly active: number
+  readonly list: readonly PersistedWorkspaceTab[]
+}
+
+export interface PersistedWorkspaceTab {
+  /** An inactive tab's Tree place; for a tab that shows Agenda, the Tree place Agenda was opened from. */
+  readonly location?: Location
+  /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
+  readonly selectedRowTop?: number
+  readonly agenda?: true
+  readonly pinned?: true
 }
 
 /** Explicit timeline choices, independent of current occurrences and temporary reveals. */

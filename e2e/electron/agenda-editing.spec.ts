@@ -142,6 +142,9 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
       { id: dayId, children: [{ id: 'note', text, attachment: { mimeType: 'image/png' } }] },
     ])
     const restarted = await launchTree(userDataDir)
+    // The reopened Agenda tab shows the launch's actual Today (§27.1); reopen Agenda under the test clock.
+    await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(1)
+    await clickApplicationMenuItem(restarted.app, 'File', 'Close Tab')
     await setAgendaToday(restarted.window)
     await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
     await expect(restarted.window.locator('[data-node-id="note"]').getByAltText('Attached image')).toBeVisible()

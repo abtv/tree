@@ -34,6 +34,15 @@ export interface PersistedState {
     starredExpandedIds?: Record<string, string[]>
     selectedRowTop?: number
     agendaFolds?: { days: number[]; overdueWeeks: number[] }
+    workspaceTabs?: {
+      active: number
+      list: {
+        location?: { currentParentId: string | null; selectedNodeId: string }
+        selectedRowTop?: number
+        agenda?: true
+        pinned?: true
+      }[]
+    }
   }
 }
 

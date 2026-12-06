@@ -59,6 +59,15 @@ function tabMenuEnabled(app: ElectronApplication): Promise<Array<boolean | undef
   })
 }
 
+function pinMenu(app: ElectronApplication): Promise<Array<string | boolean | undefined>> {
+  return app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'File')
+    const pin = file?.submenu?.items.find((entry) => entry.label === 'Pin Tab' || entry.label === 'Unpin Tab')
+    const close = file?.submenu?.items.find((entry) => entry.label === 'Close Tab')
+    return [pin?.label, pin?.enabled, close?.enabled]
+  })
+}
+
 async function caret(window: Page): Promise<number> {
   return window.evaluate(() => (document.activeElement as HTMLTextAreaElement).selectionStart)
 }
@@ -160,10 +169,13 @@ test(
 )
 
 // @requirement PRODUCT.md §9.3
+// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
+// @requirement PRODUCT.md §27.5
 test(
-  'runs the File and Window tab commands, enables them by the tab count and saves the active tab location',
+  'runs the File and Window tab commands, enables them by the tab count and reopens the tabs after a restart',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, seed)
@@ -224,15 +236,51 @@ test(
 
     await expect(first.window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
 
+    await clickApplicationMenuItem(first.app, 'File', 'Pin Tab')
+
+    await expect.poll(() => pinMenu(first.app)).toEqual(['Unpin Tab', true, false])
+
     await closeApp(first.app)
 
-    expect(readPersisted(userDataDir).location).toEqual({ currentParentId: 'a', selectedNodeId: 'a1' })
+    // The quit save keeps the tabs in order, the active one and its pin; the active tab's place is the location.
+    const saved = readPersisted(userDataDir)
+    expect(saved.location).toEqual({ currentParentId: 'a', selectedNodeId: 'a1' })
+    expect(saved.view?.workspaceTabs).toMatchObject({
+      active: 1,
+      list: [{ location: { currentParentId: null, selectedNodeId: 'a' } }, { pinned: true }],
+    })
 
     const second = await launchTree(userDataDir, { vimPreference: false })
 
     await expect(parent(second.window)).toHaveValue('Alpha')
-    await expect(second.window.locator('.workspace-tabs')).toHaveCount(0)
-    await expect.poll(() => tabMenuEnabled(second.app)).toEqual([true, false, false, false])
+    await expect(node(second.window, 1)).toBeFocused()
+    expect(await titles(second.window)).toEqual(['Top level', 'Alpha'])
+    expect(await activeIndex(second.window)).toBe(1)
+    await expect(second.window.locator('.workspace-tab-active .workspace-tab-pin svg')).toHaveCount(1)
+    await expect.poll(() => tabMenuEnabled(second.app)).toEqual([true, false, true, true])
+    await expect.poll(() => pinMenu(second.app)).toEqual(['Unpin Tab', true, false])
+
+    await second.window.keyboard.press('Meta+1')
+
+    await expect(node(second.window, 1)).toBeFocused()
+    await expect(node(second.window, 1)).toHaveValue('Alpha')
+
+    // A tab that shows Agenda when the application quits shows Agenda at the next launch.
+    await clickApplicationMenuItem(second.app, 'View', 'Agenda')
+
+    await expect(second.window.locator('.agenda-notebook')).toHaveCount(1)
+
+    await closeApp(second.app)
+    const third = await launchTree(userDataDir, { vimPreference: false })
+
+    await expect(third.window.locator('.agenda-notebook')).toHaveCount(1)
+    expect(await titles(third.window)).toEqual(['Top level', 'Agenda', 'Alpha'])
+    expect(await activeIndex(third.window)).toBe(1)
+
+    await clickApplicationMenuItem(third.app, 'View', 'Tree')
+
+    await expect.poll(() => activeIndex(third.window)).toBe(0)
+    await expect(node(third.window, 1)).toBeFocused()
   },
 )
 
@@ -335,15 +383,6 @@ test('selects, closes, opens and reorders tabs with the pointer', { tag: '@input
   expect(await titles(window)).toEqual(['Top level', 'Top level'])
   await expect(window.locator('.node-input:focus')).toHaveCount(1)
 })
-
-function pinMenu(app: ElectronApplication): Promise<Array<string | boolean | undefined>> {
-  return app.evaluate(({ Menu }) => {
-    const file = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'File')
-    const pin = file?.submenu?.items.find((entry) => entry.label === 'Pin Tab' || entry.label === 'Unpin Tab')
-    const close = file?.submenu?.items.find((entry) => entry.label === 'Close Tab')
-    return [pin?.label, pin?.enabled, close?.enabled]
-  })
-}
 
 // @requirement PRODUCT.md §27.5
 test(

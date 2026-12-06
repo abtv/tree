@@ -26,6 +26,7 @@ import {
   type LinkRange,
   type Location,
   type NodeId,
+  type PersistedWorkspaceTabs,
   type TreeNode,
 } from '../domain/document'
 import { agentAnswerOutline, agentUsageSummary } from '../domain/agent-answer'
@@ -125,7 +126,9 @@ import {
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
+  persistedWorkspaceTabs,
   recentWorkspaceTab,
+  restoredWorkspaceTabs,
   SINGLE_WORKSPACE_TAB,
   switchWorkspaceTab,
   toggleWorkspaceTabPin,
@@ -311,11 +314,18 @@ export class EditorStore {
           const { expandedIds, starredExpandedIds } = savedExpansionViews(this.searchOwner.persistentExpansion(state))
           const selectedRowTop = this.selectedRowTop
           const agendaFolds = this.agendaFoldMemory.persisted
+          const workspaceTabs =
+            this.services.workspaceTabs === true
+              ? persistedWorkspaceTabs(this.workspaceTabs, state.agendaNotebook !== undefined, (notebook) =>
+                  this.notebookOrigin(state, notebook),
+                )
+              : undefined
           const view = {
             expandedIds,
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
             ...(agendaFolds === undefined ? {} : { agendaFolds }),
+            ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
           }
           const keywordOrigin = state.keywordView?.origin.location
           const location =
@@ -610,17 +620,27 @@ export class EditorStore {
     const origin =
       keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
     this.captureTreeRowTop(state)
-    const today = this.agendaToday()
     this.endTextSession()
-    const notebook: AgendaNotebook = {
+    this.showNotebookDay(
+      state,
+      this.weekOfToday(
+        this.agendaToday(),
+        origin?.location ?? state.location,
+        origin?.cursor ?? cursor ?? state.focus.cursor,
+      ),
+    )
+  }
+
+  /** Agenda as it opens: the week of Today with the heading selected and the remembered day folds. */
+  private weekOfToday(today: DayNumber, origin: Location, cursor: number): AgendaNotebook {
+    return {
       today,
       day: today,
       mode: 'week',
       headingSelected: true,
       collapsedDays: new Set(this.agendaFoldMemory.persisted?.days),
-      origin: { location: origin?.location ?? state.location, cursor: origin?.cursor ?? cursor ?? state.focus.cursor },
+      origin: { location: origin, cursor },
     }
-    this.showNotebookDay(state, notebook)
   }
 
   public closeAgenda(): void {
@@ -740,8 +760,13 @@ export class EditorStore {
     if (moved !== this.workspaceTabs) this.publishWorkspaceTabs(moved)
   }
 
+  /**
+   * Every change of the tab list is saved by the next ordinary save, as a selection change is
+   * (`docs/PRODUCT.md` §16.1); hosts without workspace tabs save none.
+   */
   private publishWorkspaceTabs(next: WorkspaceTabs): void {
     this.workspaceTabs = next
+    if (this.services.workspaceTabs === true) this.markPersistedChange()
     this.workspaceTabListeners.forEach((listener) => listener())
   }
 
@@ -831,11 +856,17 @@ export class EditorStore {
     this.runtime.replaceReady(this.notebookDayState(state, notebook, cursor), changedStructure)
   }
 
-  private notebookDayState(state: ReadySnapshot, notebook: AgendaNotebook, cursor = 0): ReadySnapshot {
+  /** The date heading of the notebook's day, or its Tree origin while that day has no notes. */
+  private notebookDayLocation(state: Pick<ReadySnapshot, 'document'>, notebook: AgendaNotebook): Location {
     const found = locateNode(state.document, agendaParentId(state.document, notebook.day))
     const root = found?.siblings === state.document.agendaDays ? found?.node : undefined
-    const location =
-      root === undefined ? this.notebookOrigin(state, notebook) : { currentParentId: root.id, selectedNodeId: root.id }
+    return root === undefined
+      ? this.notebookOrigin(state, notebook)
+      : { currentParentId: root.id, selectedNodeId: root.id }
+  }
+
+  private notebookDayState(state: ReadySnapshot, notebook: AgendaNotebook, cursor = 0): ReadySnapshot {
+    const location = this.notebookDayLocation(state, notebook)
     const next = {
       ...state,
       agendaNotebook: notebook,
@@ -1507,6 +1538,8 @@ export class EditorStore {
           Object.entries(parsed.view?.starredExpandedIds ?? {}),
         ),
       })
+      const savedTabs = this.services.workspaceTabs === true ? parsed.view?.workspaceTabs : undefined
+      if (savedTabs !== undefined) this.restoreWorkspaceTabs(savedTabs)
       this.queueAttachmentCleanup()
       // Startup does not wait for the image headers (`docs/PRODUCT.md` §17).
       void this.backfillAttachmentSizes()
@@ -1518,6 +1551,27 @@ export class EditorStore {
       }
       this.runtime.emit()
     }
+  }
+
+  /**
+   * Reopens the saved workspace tabs at launch (`docs/PRODUCT.md` §27.1). The active tab is already at the
+   * saved location; a tab that showed Agenda opens the week of Today, as View > Agenda does (§23.1). The
+   * saved row position belongs to Agenda's Tree origin then, so the launch does not apply it to Agenda.
+   */
+  private restoreWorkspaceTabs(saved: PersistedWorkspaceTabs): void {
+    const state = this.runtime.ready()
+    const today = this.agendaToday()
+    const tabs = restoredWorkspaceTabs(saved, (origin) => {
+      const notebook = this.weekOfToday(today, origin, 0)
+      return { location: this.notebookDayLocation(state, notebook), agendaNotebook: notebook }
+    })
+    // A restored list is not a change, so it marks nothing for saving.
+    this.workspaceTabs = tabs
+    this.nextWorkspaceTabId = tabs.tabs.length
+    this.workspaceTabListeners.forEach((listener) => listener())
+    if (saved.list[saved.active]?.agenda !== true) return
+    this.restoredSelectedRowTop = undefined
+    this.showNotebookDay(state, this.weekOfToday(today, state.location, 0))
   }
 
   /**

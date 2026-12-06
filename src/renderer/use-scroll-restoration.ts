@@ -15,6 +15,15 @@ function selectedRowElement(store: EditorStore): HTMLElement | undefined {
   return undefined
 }
 
+/** The launch place the restored row position belongs to: the selection and the active tab. */
+function launchPlaceKey(store: EditorStore): string | undefined {
+  const state = store.getSnapshot()
+  if (state.status !== 'ready') return undefined
+  const { tabs, active } = store.getWorkspaceTabs()
+  const { currentParentId, selectedNodeId } = state.location
+  return JSON.stringify([tabs[active]?.id, currentParentId, selectedNodeId, state.agendaNotebook !== undefined])
+}
+
 /**
  * Restores where the selected row sat in the window at launch and keeps that measurement current for
  * saves (`docs/PRODUCT.md` §16.1).
@@ -23,7 +32,9 @@ function selectedRowElement(store: EditorStore): HTMLElement | undefined {
  * rows it has not measured, and images load after the first render, so the same pixel offset shows
  * different content. The selected row is always rendered, so the restore scrolls it back to its saved
  * distance from the top of the window and keeps re-aligning it while the page grows, until the user
- * scrolls, types, or points. Until then the saved value is what a save records.
+ * scrolls, types, or points, or until another place is shown. A native menu command shows another
+ * place without a renderer input event, and that place has its own row position (§27.1). Until then
+ * the saved value is what a save records.
  *
  * Call this after the input bindings, so the alignment runs after their initial focus has scrolled
  * the selected row into view.
@@ -49,6 +60,10 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
       userActive = true
       pendingTop.current = undefined
     }
+    const launchPlace = launchPlaceKey(store)
+    const onPlaceChange = (): void => {
+      if (pendingTop.current !== undefined && launchPlaceKey(store) !== launchPlace) pendingTop.current = undefined
+    }
     const realign = (): void => {
       const target = pendingTop.current
       const row = target === undefined ? undefined : selectedRowElement(store)
@@ -63,6 +78,8 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
     for (const type of USER_INPUT_EVENTS)
       globalThis.addEventListener(type, onUserInput, { capture: true, passive: true })
     const unsubscribeScroll = onViewportScroll(onScroll)
+    const unsubscribeStore = store.subscribe(onPlaceChange)
+    const unsubscribeTabs = store.subscribeWorkspaceTabs(onPlaceChange)
     const unregister = store.registerSelectedRowTopReader(() => {
       const row = selectedRowElement(store)
       if (row === undefined) return pendingTop.current
@@ -72,6 +89,8 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
       observer?.disconnect()
       for (const type of USER_INPUT_EVENTS) globalThis.removeEventListener(type, onUserInput, { capture: true })
       unsubscribeScroll()
+      unsubscribeStore()
+      unsubscribeTabs()
       unregister()
     }
   }, [ready, store])
