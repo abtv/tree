@@ -601,13 +601,24 @@ it('delivers only supported tab menu commands, removes the exact listener and fo
   const remove = treeApi.onTabMenuCommand?.(listener)
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
 
-  for (const value of ['new-tab', 'close-tab', 'previous-tab', 'next-tab', 'tree', '', null, {}, ['new-tab']])
+  for (const value of [
+    'new-tab',
+    'close-tab',
+    'toggle-pin-tab',
+    'previous-tab',
+    'next-tab',
+    'tree',
+    '',
+    null,
+    {},
+    ['new-tab'],
+  ])
     handler({}, value)
   remove?.()
   await treeApi.setTabMenuState?.('multiple')
 
   expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:tab-menu-command')
-  expect(listener.mock.calls).toEqual([['new-tab'], ['close-tab'], ['previous-tab'], ['next-tab']])
+  expect(listener.mock.calls).toEqual([['new-tab'], ['close-tab'], ['toggle-pin-tab'], ['previous-tab'], ['next-tab']])
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, handler)
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-tab-menu-state', 'multiple')
 })

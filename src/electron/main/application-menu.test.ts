@@ -137,6 +137,40 @@ describe('application menu template', () => {
     expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual(enabled)
   })
 
+  // @requirement PRODUCT.md §27.5
+  it.each([
+    ['unavailable', false, 'Pin Tab', false, false],
+    ['unavailable-pinned', false, 'Unpin Tab', false, false],
+    ['single', false, 'Pin Tab', true, false],
+    ['single-pinned', false, 'Unpin Tab', true, false],
+    ['multiple', false, 'Pin Tab', true, true],
+    ['multiple-pinned', false, 'Unpin Tab', true, false],
+    ['multiple', true, 'Pin Tab', false, false],
+  ] as const)(
+    'offers Pin Tab or Unpin Tab and disables Close Tab for pinned tabs (%s, modal %s)',
+    (tabs, modalOpen, label, pinEnabled, closeEnabled) => {
+      const actions = createActions()
+      const template = applicationMenuTemplate(state({ tabs, modalOpen }), actions)
+      const pin = menuItem(template, 'File', label)
+
+      clickWithChecked(pin, false)
+
+      expect([pin.enabled, pin.accelerator]).toEqual([pinEnabled, undefined])
+      expect(menuItem(template, 'File', 'Close Tab').enabled).toBe(closeEnabled)
+      expect(actions.tabCommand.mock.calls).toEqual([['toggle-pin-tab']])
+    },
+  )
+
+  // @requirement PRODUCT.md §27.2
+  it('keeps the Window tab commands enabled while the active tab is pinned', () => {
+    const template = applicationMenuTemplate(state({ tabs: 'multiple-pinned' }), createActions())
+
+    expect(['Show Previous Tab', 'Show Next Tab'].map((label) => menuItem(template, 'Window', label).enabled)).toEqual([
+      true,
+      true,
+    ])
+  })
+
   // @requirement PRODUCT.md §27.1
   // @requirement PRODUCT.md §27.2
   it('shows the tab shortcuts without registering them and routes each tab command', () => {
@@ -331,6 +365,7 @@ describe('application menu template', () => {
     expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([
       'New Tab',
       'Close Tab',
+      'Pin Tab',
       'separator',
       'Export Notes…',
       'Import Notes…',

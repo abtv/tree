@@ -7,6 +7,7 @@ import { clearPending, type VimCommandState } from './vim-command-state'
 import type { VimMode } from './vim-editing'
 import type { ShortcutProfile } from './shortcut-profile'
 import {
+  canCloseActiveWorkspaceTab,
   workspaceTabCommandAction,
   workspaceTabShortcut,
   workspaceTabStep,
@@ -99,8 +100,9 @@ export function useWorkspaceTabs({
       if (action === undefined) return
       event.preventDefault()
       event.stopPropagation()
-      // `Cmd+W` on the last tab does nothing at all: it neither closes the window nor ends Find or Visual.
-      if (action === 'close' && current.tabs.length < 2) return
+      // `Cmd+W` on the last or a pinned tab does nothing at all: it neither closes the window nor ends Find
+      // or Visual.
+      if (action === 'close' && !canCloseActiveWorkspaceTab(current)) return
       if (typeof action === 'object' && action.select === current.active) return
       perform(action)
     }
@@ -132,7 +134,18 @@ export function useWorkspaceTabs({
     })
   }, [available, registerMenuCommands, store])
 
-  const menuState: TabMenuState = !canChange ? 'unavailable' : tabs.tabs.length > 1 ? 'multiple' : 'single'
+  const pinned = tabs.tabs[tabs.active]?.pinned === true
+  const menuState: TabMenuState = !canChange
+    ? pinned
+      ? 'unavailable-pinned'
+      : 'unavailable'
+    : tabs.tabs.length > 1
+      ? pinned
+        ? 'multiple-pinned'
+        : 'multiple'
+      : pinned
+        ? 'single-pinned'
+        : 'single'
   useEffect(() => {
     if (available) onMenuStateChange?.(menuState)
   }, [available, menuState, onMenuStateChange])

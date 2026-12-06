@@ -9,19 +9,25 @@ import type { VimPendingCommand } from './vim-keyboard-types'
 import type { ShortcutProfile } from './shortcut-profile'
 
 /** A workspace tab request from a key, a menu item or the tab strip (`docs/PRODUCT.md` §27). */
-export type WorkspaceTabAction = 'open' | 'close' | { readonly select: number }
+export type WorkspaceTabAction = 'open' | 'close' | 'pin' | { readonly select: number }
+
+/** Whether `Cmd+W` and Close Tab have a tab to close: two tabs are open and the active one is not pinned. */
+export function canCloseActiveWorkspaceTab(tabs: WorkspaceTabs): boolean {
+  return tabs.tabs.length > 1 && tabs.tabs[tabs.active]?.pinned !== true
+}
 
 /**
  * The action of a menu or command panel tab command. Close and the previous/next commands need two tabs,
- * as their disabled menu items do; with one tab they give undefined.
+ * as their disabled menu items do, and Close also an unpinned active tab; otherwise they give undefined.
  */
 export function workspaceTabCommandAction(
   command: WorkspaceTabCommand,
   tabs: WorkspaceTabs,
 ): WorkspaceTabAction | undefined {
   if (command === 'new-tab') return 'open'
+  if (command === 'toggle-pin-tab') return 'pin'
   if (tabs.tabs.length < 2) return undefined
-  if (command === 'close-tab') return 'close'
+  if (command === 'close-tab') return canCloseActiveWorkspaceTab(tabs) ? 'close' : undefined
   return { select: steppedWorkspaceTab(tabs, command === 'next-tab' ? 'next' : 'previous') }
 }
 

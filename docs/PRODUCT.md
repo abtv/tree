@@ -31,7 +31,7 @@ Each section number is listed once, with the file that holds its heading.
 | 23, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10, 23.11, 23.12, 23.13, 23.14, 23.15 | [agenda.md](product/agenda.md) |
 | 1.4, 1.5, 24, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 | [browser.md](product/browser.md) |
 | 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
-| 27, 27.1, 27.2, 27.3, 27.4 | [workspace-tabs.md](product/workspace-tabs.md) |
+| 27, 27.1, 27.2, 27.3, 27.4, 27.5 | [workspace-tabs.md](product/workspace-tabs.md) |
 | 28, 28.1, 28.2, 28.3, 28.4, 28.5 | [claude-answers.md](product/claude-answers.md) |
 
 ## Retired Numbers

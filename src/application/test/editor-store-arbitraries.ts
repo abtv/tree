@@ -358,11 +358,12 @@ export async function applyCommand(
     case 'workspaceTab': {
       // Workspace tabs share the document, history and folds; each keeps its own place (PRODUCT §27.3).
       const count = store.getWorkspaceTabs().tabs.length
-      const choice = action.a % 4
+      const choice = action.a % 5
       if (choice === 0) store.openWorkspaceTab(state.focus.cursor)
       else if (choice === 1) store.closeWorkspaceTab(action.b % count)
       else if (choice === 2) store.switchWorkspaceTab(action.b % count, state.focus.cursor)
-      else store.moveWorkspaceTab(action.b % count, (action.b + 1) % count)
+      else if (choice === 3) store.moveWorkspaceTab(action.b % count, (action.b + 1) % count)
+      else store.toggleWorkspaceTabPin(action.b % count)
       break
     }
   }

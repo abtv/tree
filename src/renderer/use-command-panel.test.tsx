@@ -416,7 +416,9 @@ describe('command panel owner', () => {
     fireEvent.keyDown(editor, { key: ':' })
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
 
-    expect(screen.getByLabelText('Commands').textContent).toBe('close-tab,new-tab,show-next-tab,show-previous-tab')
+    expect(screen.getByLabelText('Commands').textContent).toBe(
+      'close-tab,new-tab,show-next-tab,show-previous-tab,toggle-pin-tab',
+    )
 
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
@@ -427,6 +429,30 @@ describe('command panel owner', () => {
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
     await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('close-tab'))
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §27.5
+  it('disables close-tab while the active tab is pinned and still runs toggle-pin-tab', async () => {
+    const run = vi.fn()
+    const { editor, store } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+      ready: true,
+      run,
+    })
+    act(() => store.openWorkspaceTab(0))
+    act(() => store.toggleWorkspaceTabPin())
+
+    fireEvent.keyDown(editor, { key: ':' })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    expect(run).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Command')).toBe(document.activeElement)
+
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-pin-tab' } })
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('toggle-pin-tab'))
   })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {

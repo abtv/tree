@@ -11,10 +11,10 @@ The tab commands are available while the notes are open. They do nothing while a
 * `Cmd+T` and **File > New Tab** open a tab right after the active tab and make it active. The new tab starts at the place of the tab it was opened from (§27.3), with the same view, current parent, selected node and caret. Opened from the Agenda tab, the new tab shows Tree at Agenda's original Tree location with its selection and caret, because only one tab shows Agenda (§23.1).
 * View > Agenda opens Agenda in its own tab, or makes the tab that shows Agenda active (§23.1).
 * Opening a node or group heading from global Search opens a new active tab at the result instead (§20.14). An Agenda result opens in the tab that shows Agenda.
-* `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application.
-* A tab's close button and a middle click close that tab. Closing an inactive tab keeps the active tab and its place.
+* `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A pinned tab does not close (§27.5).
+* A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
-* Tabs are not saved. The saved location (§16) is that of the active tab, and after a restart the window has one tab at that location.
+* Tabs are not saved. The saved location (§16) is that of the active tab, and after a restart the window has one tab at that location. A pin is not saved either (§27.5).
 
 ### 27.2 Choosing a Tab
 
@@ -44,3 +44,13 @@ While two or more tabs are open, the tabs replace the title `Tree` in the window
 * A tab shows its close button at its left edge while the pointer is over it. Its right edge shows the shortcut that chooses it in a dimmed label, `⌘1` through `⌘8`, and `⌘9` on the last tab. A `+` button at the end of the strip opens a tab.
 * Dragging a tab moves it: it follows the pointer within the strip and changes places with a neighbor when the pointer passes half of that neighbor's width. The dragged tab is active. A short press without movement only selects it.
 * Pressing the strip never takes focus from the editor. The strip outside the tabs still drags the window, and the window controls keep their standard behavior.
+
+### 27.5 Pinned Tabs
+
+A pinned tab is protected from being closed by mistake.
+
+* **File > Pin Tab** and the `toggle-pin-tab` command (§20.2.30) pin the active tab. The menu item reads **Unpin Tab**, and the command panel shows the command as active, while the active tab is pinned. Pin Tab is available whenever tab commands are (§27), including with one tab; it has no shortcut.
+* While a tab is pinned, `Cmd+W`, **File > Close Tab**, the `close-tab` command and a middle click on the tab do nothing, and the tab has no close button. `Cmd+W` on a pinned tab does nothing at all: like `Cmd+W` on the last tab, it does not end Find or Visual and does not close the window. Close Tab and `close-tab` are disabled while the active tab is pinned. To close the tab, unpin it first.
+* A pinned tab shows a pin in the place of its close button, always, not only under the pointer. The pin's tooltip reads `Pinned tab`, and assistive technology announces the tab as pinned. With one tab the strip is not shown (§27.4), so a pin is not visible until a second tab opens.
+* A pinned tab otherwise behaves as any tab: it keeps its position, can be chosen and dragged, and receives no special shortcut. A tab opened from it is not pinned. Pinning and unpinning change nothing in the document or the tab's place, finish no edit, and are not undoable.
+* The pin lasts while the tab exists and is not saved (§27.1).

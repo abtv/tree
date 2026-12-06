@@ -70,6 +70,10 @@ export function useCommandPanel(options: {
     store.subscribeWorkspaceTabs,
     () => store.getWorkspaceTabs().tabs.length,
   )
+  const activeTabPinned = useSyncExternalStore(store.subscribeWorkspaceTabs, () => {
+    const { tabs, active } = store.getWorkspaceTabs()
+    return tabs[active]?.pinned === true
+  })
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
@@ -106,11 +110,13 @@ export function useCommandPanel(options: {
         }).map((command) =>
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
-            : command.name === 'new-tab'
+            : command.name === 'new-tab' || command.name === 'toggle-pin-tab'
               ? { ...command, enabled: workspaceTabsReady }
-              : command.requires === 'workspaceTabs'
-                ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
-                : command,
+              : command.name === 'close-tab'
+                ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 && !activeTabPinned }
+                : command.requires === 'workspaceTabs'
+                  ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
+                  : command,
         ),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
@@ -123,6 +129,7 @@ export function useCommandPanel(options: {
       workspaceTabs,
       workspaceTabsReady,
       workspaceTabCount,
+      activeTabPinned,
     ],
   )
   const matches = useMemo(() => matchCommands(input, history, commands), [input, history, commands])
@@ -443,7 +450,7 @@ export function useCommandPanel(options: {
     bindInput,
     matches,
     total: commands.length,
-    context: { alwaysOnTop, appearance, vimEnabled, lineNumbers, view, starred, marked },
+    context: { alwaysOnTop, appearance, vimEnabled, lineNumbers, view, starred, marked, tabPinned: activeTabPinned },
     runFileCommand: (name: 'export-notes' | 'import-notes'): Promise<void> => {
       // The browser picker must be opened on the same trusted key event, without deferring.
       return run(

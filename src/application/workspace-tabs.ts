@@ -18,6 +18,8 @@ export interface WorkspaceTabPlace {
 export interface WorkspaceTab {
   readonly id: number
   readonly place?: WorkspaceTabPlace
+  /** A pinned tab does not close until it is unpinned (`docs/PRODUCT.md` §27.5). Absent means not pinned. */
+  readonly pinned?: true
 }
 
 export interface WorkspaceTabs {
@@ -30,9 +32,19 @@ export const SINGLE_WORKSPACE_TAB: WorkspaceTabs = { tabs: [{ id: 0 }], active: 
 /** Opens a tab right after the active one and activates it; the left tab keeps `leaving`. */
 export function openWorkspaceTab(state: WorkspaceTabs, id: number, leaving: WorkspaceTabPlace): WorkspaceTabs {
   const tabs = [...state.tabs]
-  tabs[state.active] = { id: tabs[state.active]!.id, place: leaving }
+  tabs[state.active] = leftWorkspaceTab(tabs[state.active]!, leaving)
   tabs.splice(state.active + 1, 0, { id })
   return { tabs, active: state.active + 1 }
+}
+
+/** The tab as an inactive tab that keeps `place`; its pin stays. */
+function leftWorkspaceTab(tab: WorkspaceTab, place: WorkspaceTabPlace): WorkspaceTab {
+  return { id: tab.id, place, ...(tab.pinned === true ? { pinned: true as const } : {}) }
+}
+
+/** The tab as the active tab, which has no stored place; its pin stays. */
+function enteredWorkspaceTab(tab: WorkspaceTab): WorkspaceTab {
+  return { id: tab.id, ...(tab.pinned === true ? { pinned: true as const } : {}) }
 }
 
 /**
@@ -47,27 +59,39 @@ export function switchWorkspaceTab(
   if (index === state.active || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
   const target = state.tabs[index]!
   const tabs = [...state.tabs]
-  tabs[state.active] = { id: tabs[state.active]!.id, place: leaving }
-  tabs[index] = { id: target.id }
+  tabs[state.active] = leftWorkspaceTab(tabs[state.active]!, leaving)
+  tabs[index] = enteredWorkspaceTab(target)
   return { tabs: { tabs, active: index }, show: target.place! }
 }
 
 /**
  * Closes the tab at `index`. Closing the active tab activates its right neighbor, or its left one at
- * the end, and returns that tab's place to show. The last tab never closes.
+ * the end, and returns that tab's place to show. The last tab never closes, and neither does a pinned
+ * tab (`docs/PRODUCT.md` §27.5).
  */
 export function closeWorkspaceTab(
   state: WorkspaceTabs,
   index: number,
 ): { readonly tabs: WorkspaceTabs; readonly show?: WorkspaceTabPlace } | undefined {
   if (state.tabs.length < 2 || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
+  if (state.tabs[index]!.pinned === true) return undefined
   const tabs = state.tabs.filter((_, position) => position !== index)
   if (index !== state.active) return { tabs: { tabs, active: index < state.active ? state.active - 1 : state.active } }
 
   const active = Math.min(index, tabs.length - 1)
   const show = tabs[active]!.place!
-  tabs[active] = { id: tabs[active]!.id }
+  tabs[active] = enteredWorkspaceTab(tabs[active]!)
   return { tabs: { tabs, active }, show }
+}
+
+/** Pins the tab at `index`, or unpins it when it is pinned. A missing tab gives the same state. */
+export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): WorkspaceTabs {
+  if (!Number.isInteger(index) || index < 0 || index >= state.tabs.length) return state
+  const tabs = [...state.tabs]
+  const tab = tabs[index]!
+  const place = tab.place === undefined ? {} : { place: tab.place }
+  tabs[index] = tab.pinned === true ? { id: tab.id, ...place } : { id: tab.id, ...place, pinned: true }
+  return { tabs, active: state.active }
 }
 
 /** Moves a tab to another position; the same tab stays active. */

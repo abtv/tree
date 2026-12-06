@@ -137,7 +137,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'new-tab', 'show-next-tab', 'show-previous-tab']
+    const tabNames = ['close-tab', 'new-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
@@ -148,7 +148,28 @@ describe('command registry', () => {
 
     expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames)
     expect(matchCommands('tab', tabNames, browser)).toEqual([])
-    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['new-tab'], ['next-tab'], ['previous-tab']])
+    expect(workspaceTab.mock.calls).toEqual([
+      ['close-tab'],
+      ['new-tab'],
+      ['next-tab'],
+      ['previous-tab'],
+      ['toggle-pin-tab'],
+    ])
+  })
+
+  // @requirement PRODUCT.md §27.5
+  it('marks toggle-pin-tab active while the active tab is pinned', () => {
+    const command = commandRegistry.find(({ name }) => name === 'toggle-pin-tab')!
+    const context = {
+      alwaysOnTop: false,
+      appearance: 'system',
+      vimEnabled: true,
+      lineNumbers: false,
+      view: 'tree',
+    } as const
+
+    expect(command.active(context)).toBe(false)
+    expect(command.active({ ...context, tabPinned: true })).toBe(true)
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -189,11 +210,13 @@ describe('command registry', () => {
         'toggle-keyword',
         'toggle-line-numbers',
         'toggle-mark-node',
+        'toggle-pin-tab',
         'toggle-star-node',
         'toggle-vim-editing',
       ],
     ],
     ['mark', ['toggle-mark-node']],
+    ['pin', ['toggle-pin-tab']],
     ['keyword', ['toggle-keyword']],
     ['q', ['quit']],
     ['qui', ['quit']],
@@ -232,6 +255,7 @@ describe('command registry', () => {
       'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
+      'toggle-pin-tab',
       'toggle-star-node',
       'toggle-vim-editing',
     ])

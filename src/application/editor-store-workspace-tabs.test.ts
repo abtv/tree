@@ -227,6 +227,59 @@ describe('workspace tabs in the editor', () => {
     expect(store.closeWorkspaceTab()).toBe(false)
   })
 
+  // @requirement PRODUCT.md §27.5
+  it('keeps a pinned tab open, active or not, until it is unpinned', async () => {
+    const { store } = await open()
+    store.openWorkspaceTab(0)
+    store.openWorkspaceTab(0)
+    let notified = 0
+    store.subscribeWorkspaceTabs(() => notified++)
+
+    store.toggleWorkspaceTabPin(0)
+    store.toggleWorkspaceTabPin()
+
+    expect(notified).toBe(2)
+    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false, true])
+    expect(store.closeWorkspaceTab()).toBe(false)
+    expect(store.closeWorkspaceTab(0)).toBe(false)
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 2, tabs: [{}, {}, {}] })
+
+    store.toggleWorkspaceTabPin()
+
+    expect(store.closeWorkspaceTab()).toBe(true)
+    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
+  })
+
+  // @requirement PRODUCT.md §27.5
+  it('writes nothing to disk when a tab is pinned or unpinned', async () => {
+    const { store, saves } = await open()
+    store.openWorkspaceTab(0)
+    await store.flushPersistence()
+    const savesBefore = saves.length
+
+    store.toggleWorkspaceTabPin()
+    store.toggleWorkspaceTabPin()
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(savesBefore)
+  })
+
+  // @requirement PRODUCT.md §27.5
+  it('keeps the pin of a tab through leaving and entering it, and does not pin a tab opened from it', async () => {
+    const { store } = await open()
+    store.toggleWorkspaceTabPin()
+
+    store.openWorkspaceTab(0)
+    store.switchWorkspaceTab(0, 0)
+
+    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
+    expect(store.getWorkspaceTabs().active).toBe(0)
+
+    store.toggleWorkspaceTabPin(5)
+
+    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
+  })
+
   it('saves the location of the active tab', async () => {
     const { store, saves, measure } = await open()
     store.openWorkspaceTab(0)

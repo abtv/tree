@@ -12,6 +12,7 @@ import {
   SINGLE_WORKSPACE_TAB,
   steppedWorkspaceTab,
   switchWorkspaceTab,
+  toggleWorkspaceTabPin,
   workspaceTabForDigit,
   workspaceTabForVim,
   workspaceTabShortcutDigit,
@@ -308,4 +309,64 @@ it('returns every tab to the place it was left at and keeps one active tab witho
     }),
     { numRuns: propertyRuns(200) },
   )
+})
+
+// @requirement PRODUCT.md §27.5
+describe('pinned workspace tabs', () => {
+  const pinnedAt = (state: WorkspaceTabs, ...indexes: number[]): WorkspaceTabs =>
+    indexes.reduce(toggleWorkspaceTabPin, state)
+
+  it('pins a tab and unpins it again without touching its place or the others', () => {
+    const state = tabs(3, 0)
+
+    const pinned = toggleWorkspaceTabPin(state, 1)
+
+    expect(pinned.tabs.map((tab) => tab.pinned === true)).toEqual([false, true, false])
+    expect(pinned.tabs[1]!.place).toBe(state.tabs[1]!.place)
+    expect(pinned.active).toBe(0)
+    expect(toggleWorkspaceTabPin(pinned, 1)).toEqual(state)
+    expect('pinned' in toggleWorkspaceTabPin(pinned, 1).tabs[1]!).toBe(false)
+  })
+
+  it.each([-1, 3, 0.5])('leaves the tabs as they are for the missing tab %s', (index) => {
+    const state = tabs(3, 0)
+
+    expect(toggleWorkspaceTabPin(state, index)).toBe(state)
+  })
+
+  it('refuses to close a pinned tab, active or inactive, and closes it after it is unpinned', () => {
+    const state = pinnedAt(tabs(3, 1), 0, 1)
+
+    expect(closeWorkspaceTab(state, 0)).toBeUndefined()
+    expect(closeWorkspaceTab(state, 1)).toBeUndefined()
+    expect(closeWorkspaceTab(state, 2)).toBeDefined()
+    expect(closeWorkspaceTab(toggleWorkspaceTabPin(state, 1), 1)).toBeDefined()
+  })
+
+  it('keeps the pin when its tab is left, chosen, or a neighbor closes', () => {
+    const left = switchWorkspaceTab(pinnedAt(tabs(3, 0), 0, 2), 2, place('here'))!.tabs
+
+    expect(left.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, true])
+    expect(left.tabs[0]!.place).toBeDefined()
+    expect(left.tabs[2]!.place).toBeUndefined()
+
+    const opened = openWorkspaceTab(pinnedAt(tabs(2, 0), 0), 9, place('here'))
+
+    expect(opened.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, false])
+
+    const closed = closeWorkspaceTab(pinnedAt(tabs(3, 0), 1, 2), 0)!
+
+    expect(closed.tabs.tabs.map((tab) => tab.pinned === true)).toEqual([true, true])
+    expect(closed.tabs.tabs[closed.tabs.active]!.place).toBeUndefined()
+  })
+
+  it('keeps the pin when a tab moves', () => {
+    const moved = moveWorkspaceTab(pinnedAt(tabs(3, 0), 0), 0, 2)
+
+    expect(moved.tabs.map((tab) => [tab.id, tab.pinned === true])).toEqual([
+      [1, false],
+      [2, false],
+      [0, true],
+    ])
+  })
 })

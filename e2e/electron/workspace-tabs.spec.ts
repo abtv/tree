@@ -336,6 +336,75 @@ test('selects, closes, opens and reorders tabs with the pointer', { tag: '@input
   await expect(window.locator('.node-input:focus')).toHaveCount(1)
 })
 
+function pinMenu(app: ElectronApplication): Promise<Array<string | boolean | undefined>> {
+  return app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'File')
+    const pin = file?.submenu?.items.find((entry) => entry.label === 'Pin Tab' || entry.label === 'Unpin Tab')
+    const close = file?.submenu?.items.find((entry) => entry.label === 'Close Tab')
+    return [pin?.label, pin?.enabled, close?.enabled]
+  })
+}
+
+// @requirement PRODUCT.md §27.5
+test(
+  'keeps a pinned tab open against Cmd+W, the menu, the pointer and the command panel until it is unpinned',
+  { tag: ['@boundary', '@render'] },
+  async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, seed)
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    await node(window, 1).click()
+    await window.keyboard.press('Meta+t')
+    await window.keyboard.press('Meta+t')
+
+    await expect.poll(() => pinMenu(app)).toEqual(['Pin Tab', true, true])
+
+    // The menu pins the active tab: it shows the pin in place of the close button, and Close Tab is disabled.
+    await clickApplicationMenuItem(app, 'File', 'Pin Tab')
+
+    await expect(window.locator('.workspace-tab-active .workspace-tab-pin svg')).toHaveCount(1)
+    await expect(window.locator('.workspace-tab-active .workspace-tab-close')).toHaveCount(0)
+    await expect.poll(() => pinMenu(app)).toEqual(['Unpin Tab', true, false])
+    await window.screenshot({ path: testInfo.outputPath('pinned-tab.png') })
+
+    // `Cmd+W` and a middle click leave the pinned tab, and Cmd+W does not end an open Find either.
+    await window.keyboard.press('Meta+f')
+    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await window.keyboard.press('Meta+w')
+
+    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await expect(tabs(window)).toHaveCount(3)
+
+    await window.keyboard.press('Escape')
+    await tabs(window).nth(2).click({ button: 'middle' })
+
+    await expect(tabs(window)).toHaveCount(3)
+    expect(await activeIndex(window)).toBe(2)
+
+    // An inactive pinned tab has no close button either, while the others keep theirs.
+    await window.keyboard.press('Meta+1')
+
+    expect(await activeIndex(window)).toBe(0)
+    await expect(window.locator('.workspace-tab-pin')).toHaveCount(1)
+    await expect(window.locator('.workspace-tab-close')).toHaveCount(2)
+    await expect.poll(() => pinMenu(app)).toEqual(['Pin Tab', true, true])
+
+    // The command panel unpins the tab through the same command; then the tab closes as any tab does.
+    await window.keyboard.press('Meta+3')
+    await window.keyboard.press('Meta+Shift+p')
+    await window.getByRole('combobox', { name: 'Command' }).pressSequentially('toggle-pin-tab')
+    await expect(window.locator('.command-state')).toHaveText('✓')
+    await window.keyboard.press('Enter')
+
+    await expect(window.locator('.command-panel')).toHaveCount(0)
+    await expect(window.locator('.workspace-tab-pin')).toHaveCount(0)
+    await expect.poll(() => pinMenu(app)).toEqual(['Pin Tab', true, true])
+
+    await window.keyboard.press('Meta+w')
+
+    await expect(tabs(window)).toHaveCount(2)
+  },
+)
+
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.3

@@ -128,6 +128,7 @@ import {
   recentWorkspaceTab,
   SINGLE_WORKSPACE_TAB,
   switchWorkspaceTab,
+  toggleWorkspaceTabPin,
   type WorkspaceTabPlace,
   type WorkspaceTabs,
 } from './workspace-tabs'
@@ -695,9 +696,12 @@ export class EditorStore {
     this.publishWorkspaceTabs(openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving))
   }
 
-  /** Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab stays. */
+  /**
+   * Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab and a pinned
+   * tab stay (§27.5); a refused close leaves pending edits and the text session untouched.
+   */
   public closeWorkspaceTab(index = this.workspaceTabs.active): boolean {
-    if (this.workspaceTabs.tabs.length < 2) return false
+    if (this.workspaceTabs.tabs.length < 2 || this.workspaceTabs.tabs[index]?.pinned === true) return false
     if (index === this.workspaceTabs.active) {
       this.finishPendingEdits()
       this.endTextSession()
@@ -719,6 +723,15 @@ export class EditorStore {
     if (switched === undefined) return
     this.installWorkspacePlace(state, switched.show)
     this.publishWorkspaceTabs(switched.tabs)
+  }
+
+  /**
+   * Pins a workspace tab, or unpins it when it is pinned (`docs/PRODUCT.md` §27.5); by default the active
+   * tab. The pin changes nothing in the document or the tab's place, so no edit is finished.
+   */
+  public toggleWorkspaceTabPin(index = this.workspaceTabs.active): void {
+    const toggled = toggleWorkspaceTabPin(this.workspaceTabs, index)
+    if (toggled !== this.workspaceTabs) this.publishWorkspaceTabs(toggled)
   }
 
   /** Moves a workspace tab to another position; the same tab stays active. */

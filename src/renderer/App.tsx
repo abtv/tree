@@ -429,6 +429,11 @@ export function App({
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
+    // Pinning changes neither the place nor the document, so it leaves Find, Visual and pending edits alone.
+    if (action === 'pin') {
+      store.toggleWorkspaceTabPin()
+      return
+    }
     const cursor = prepareWorkspaceTabChange(current)
     if (action === 'open') store.openWorkspaceTab(cursor)
     else if (action === 'close') store.closeWorkspaceTab()

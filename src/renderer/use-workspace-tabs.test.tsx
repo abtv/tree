@@ -276,3 +276,41 @@ describe('workspace tab menu', () => {
     expect(onMenuStateChange.mock.calls).toEqual([['unavailable']])
   })
 })
+
+/** The tabs with the active tab pinned. */
+function pinnedActive(state: WorkspaceTabs): WorkspaceTabs {
+  return { ...state, tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, pinned: true } : tab)) }
+}
+
+// @requirement PRODUCT.md §27.5
+describe('pinned workspace tab', () => {
+  it('consumes Cmd+W on a pinned tab without closing it and still pins and unpins from the menu', () => {
+    const { run, menu } = setup({ state: pinnedActive(tabs(3, 1)) })
+    const editorKeys = vi.fn()
+    document.body.addEventListener('keydown', editorKeys)
+
+    const close = press({ key: 'w', code: 'KeyW', metaKey: true })
+    menu('close-tab')
+    menu('toggle-pin-tab')
+
+    expect(close.defaultPrevented).toBe(true)
+    expect(editorKeys).not.toHaveBeenCalled()
+    expect(run.mock.calls).toEqual([['pin']])
+  })
+
+  it('reports whether the active tab is pinned with the menu state', () => {
+    const { onMenuStateChange, hook } = setup({ state: tabs(1, 0) })
+
+    hook.rerender({ state: pinnedActive(tabs(1, 0)) })
+    hook.rerender({ state: pinnedActive(tabs(3, 1)) })
+    hook.rerender({ state: tabs(3, 1) })
+
+    expect(onMenuStateChange.mock.calls).toEqual([['single'], ['single-pinned'], ['multiple-pinned'], ['multiple']])
+  })
+
+  it('keeps the pin in the menu state while the editor cannot change tabs', () => {
+    const { onMenuStateChange } = setup({ state: pinnedActive(tabs(3, 1)), canChange: false })
+
+    expect(onMenuStateChange.mock.calls).toEqual([['unavailable-pinned']])
+  })
+})

@@ -3,7 +3,13 @@ import { ReturnPositions } from '../application/return-positions'
 import type { WorkspaceTabs } from '../application/workspace-tabs'
 import { APPLE_SHORTCUTS, OTHER_SHORTCUTS } from './shortcut-profile'
 import type { VimPendingCommand } from './vim-keyboard-types'
-import { workspaceTabShortcut, workspaceTabVimCommand, type WorkspaceTabKeyEvent } from './workspace-tab-keys'
+import {
+  canCloseActiveWorkspaceTab,
+  workspaceTabCommandAction,
+  workspaceTabShortcut,
+  workspaceTabVimCommand,
+  type WorkspaceTabKeyEvent,
+} from './workspace-tab-keys'
 
 function tabs(count: number, active: number): WorkspaceTabs {
   const place = {
@@ -60,6 +66,34 @@ describe('workspace tab shortcuts', () => {
   it('uses Ctrl as the primary modifier on other platforms', () => {
     expect(workspaceTabShortcut(key({ key: 't', code: 'KeyT', ctrlKey: true }), OTHER_SHORTCUTS, three)).toBe('open')
     expect(workspaceTabShortcut(key({ key: 't', code: 'KeyT', metaKey: true }), OTHER_SHORTCUTS, three)).toBeUndefined()
+  })
+})
+
+// @requirement PRODUCT.md §27.5
+describe('tab commands with a pinned tab', () => {
+  const pinnedActive = (state: WorkspaceTabs): WorkspaceTabs => ({
+    ...state,
+    tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, pinned: true } : tab)),
+  })
+  const pinnedInactive = (state: WorkspaceTabs): WorkspaceTabs => ({
+    ...state,
+    tabs: state.tabs.map((tab, index) => (index === 0 ? { ...tab, pinned: true } : tab)),
+  })
+
+  it.each([
+    ['two unpinned tabs', tabs(2, 1), true],
+    ['one tab', tabs(1, 0), false],
+    ['a pinned active tab', pinnedActive(three), false],
+    ['a pinned inactive tab', pinnedInactive(three), true],
+  ])('closes the active tab only with two tabs and no pin: %s', (_, state, closable) => {
+    expect(canCloseActiveWorkspaceTab(state)).toBe(closable)
+    expect(workspaceTabCommandAction('close-tab', state)).toBe(closable ? 'close' : undefined)
+  })
+
+  it('pins from the menu or panel with any number of tabs and still steps between tabs', () => {
+    expect(workspaceTabCommandAction('toggle-pin-tab', tabs(1, 0))).toBe('pin')
+    expect(workspaceTabCommandAction('toggle-pin-tab', pinnedActive(three))).toBe('pin')
+    expect(workspaceTabCommandAction('next-tab', pinnedActive(three))).toEqual({ select: 2 })
   })
 })
 

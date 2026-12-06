@@ -1191,17 +1191,18 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
   const invoke = handlers.get(ipcChannels.setTabMenuState)!
   const event = { senderFrame: { url: rendererUrl } }
 
-  for (const value of ['unavailable', 'single', 'multiple']) expect(invoke(event, value)).toBeUndefined()
+  const states = ['unavailable', 'unavailable-pinned', 'single', 'single-pinned', 'multiple', 'multiple-pinned']
+  for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
-  expect(setTabMenuState.mock.calls).toEqual([['unavailable'], ['single'], ['multiple']])
-  for (const value of [undefined, null, true, 2, 'many', '', { tabs: 'single' }, ['single']]) {
+  expect(setTabMenuState.mock.calls).toEqual(states.map((value) => [value]))
+  for (const value of [undefined, null, true, 2, 'many', '', 'pinned', { tabs: 'single' }, ['single']]) {
     expect(() => invoke(event, value)).toThrow('Invalid tab menu state.')
   }
   expect(() => invoke(event, 'single', 'extra')).toThrow('This request takes no arguments.')
   expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, 'single')).toThrow(
     'Untrusted renderer IPC call.',
   )
-  expect(setTabMenuState).toHaveBeenCalledTimes(3)
+  expect(setTabMenuState).toHaveBeenCalledTimes(states.length)
 })
 
 describe('Claude answer handlers', () => {

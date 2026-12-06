@@ -77,6 +77,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     subscribeWorkspaceTabs: vi.fn(() => () => undefined),
     openWorkspaceTab: vi.fn(),
     closeWorkspaceTab: vi.fn(() => false),
+    toggleWorkspaceTabPin: vi.fn(),
     switchWorkspaceTab: vi.fn(),
     moveWorkspaceTab: vi.fn(),
     reindexAllImages: vi.fn(),

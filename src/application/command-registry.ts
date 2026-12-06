@@ -27,7 +27,7 @@ export interface CommandCapabilities {
 }
 
 /** The workspace tab actions of the File and Window menus. */
-export type WorkspaceTabCommand = 'new-tab' | 'close-tab' | 'previous-tab' | 'next-tab'
+export type WorkspaceTabCommand = 'new-tab' | 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
 
 export interface CommandServices {
   toggleStarNode?(): Promise<void>
@@ -52,6 +52,8 @@ export interface CommandServices {
 export interface CommandContext {
   starred?: boolean
   marked?: boolean
+  /** The active workspace tab is pinned (`docs/PRODUCT.md` §27.5). */
+  tabPinned?: boolean
   alwaysOnTop: boolean
   appearance: CommandAppearance
   vimEnabled: boolean
@@ -160,6 +162,16 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       await services.workspaceTab?.(command)
     },
   })),
+  {
+    name: 'toggle-pin-tab',
+    aliases: [],
+    description: 'Pin or unpin the active tab',
+    requires: 'workspaceTabs',
+    active: (context) => context.tabPinned === true,
+    run: async (services) => {
+      await services.workspaceTab?.('toggle-pin-tab')
+    },
+  },
   {
     name: 'show-agenda',
     aliases: [],

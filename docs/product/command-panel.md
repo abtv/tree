@@ -67,7 +67,8 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `show-tree` | — | Show Tree | Tree open | — | Same as View > Tree (§23.1); do nothing if already in Tree |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `new-tab` | — | New Tab | — | `⌘T` | Same as File > New Tab (§27.1) |
-| `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab |
+| `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab or while the active tab is pinned (§27.5) |
+| `toggle-pin-tab` | — | Pin or unpin the active tab | Active tab pinned | — | Same as File > Pin Tab and Unpin Tab (§27.5) |
 | `show-previous-tab` | — | Show Previous Tab | — | `⌘Shift+[` | Same as Window > Show Previous Tab (§27.2); disabled with one tab |
 | `show-next-tab` | — | Show Next Tab | — | `⌘Shift+]` | Same as Window > Show Next Tab (§27.2); disabled with one tab |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3) |
@@ -96,7 +97,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 View changes resolve editing sessions and selection as View > Agenda and View > Tree do (§23.1); an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-pin-tab`, which names the one state that File > Pin Tab and Unpin Tab switch. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

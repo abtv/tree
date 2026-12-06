@@ -6,6 +6,7 @@ import {
   type WorkspaceTabs,
   type WorkspaceTabTitle,
 } from '../application/workspace-tabs'
+import { PinIcon } from './AlwaysOnTopToggle'
 import { OutlineRootIcon } from './LocationBar'
 import { workspaceTabDragStep } from './workspace-tab-drag'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -56,10 +57,11 @@ export function WorkspaceTabBar({
   const [dragOffset, setDragOffset] = useState<{ id: number; x: number }>()
   const strip = useRef<HTMLDivElement>(null)
 
-  const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number): void => {
+  const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number, pinned: boolean): void => {
     if (!canChange()) return
     if (event.button === 1) {
-      onClose(index)
+      // A pinned tab closes only after it is unpinned (`docs/PRODUCT.md` §27.5).
+      if (!pinned) onClose(index)
       return
     }
     if (event.button !== 0) return
@@ -115,33 +117,40 @@ export function WorkspaceTabBar({
         )
         const digit = workspaceTabShortcutDigit(index, tabs.tabs.length)
         const dragged = dragOffset?.id === tab.id
+        const pinned = tab.pinned === true
         return (
           <div
             key={tab.id}
             role="tab"
             aria-selected={selected}
-            aria-label={titleLabel(title)}
+            aria-label={pinned ? `${titleLabel(title)}, pinned` : titleLabel(title)}
             className={`workspace-tab${selected ? ' workspace-tab-active' : ''}${dragged ? ' workspace-tab-dragging' : ''}`}
             style={dragged ? { transform: `translateX(${dragOffset.x}px)` } : undefined}
             title={titleLabel(title)}
-            onPointerDown={(event) => pressTab(event, tab.id, index)}
+            onPointerDown={(event) => pressTab(event, tab.id, index, pinned)}
           >
-            <button
-              className="workspace-tab-close"
-              aria-label="Close tab"
-              type="button"
-              tabIndex={-1}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                if (canChange()) onClose(index)
-              }}
-            >
-              <svg aria-hidden="true" viewBox="0 0 10 10">
-                <path d="M2.5 2.5l5 5m0-5-5 5" />
-              </svg>
-            </button>
+            {pinned ? (
+              <span className="workspace-tab-pin" title="Pinned tab" aria-hidden="true">
+                <PinIcon />
+              </span>
+            ) : (
+              <button
+                className="workspace-tab-close"
+                aria-label="Close tab"
+                type="button"
+                tabIndex={-1}
+                onPointerDown={(event) => event.stopPropagation()}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (canChange()) onClose(index)
+                }}
+              >
+                <svg aria-hidden="true" viewBox="0 0 10 10">
+                  <path d="M2.5 2.5l5 5m0-5-5 5" />
+                </svg>
+              </button>
+            )}
             <span className="workspace-tab-title">
               {title.kind === 'root' ? (
                 <span className="workspace-tab-root">

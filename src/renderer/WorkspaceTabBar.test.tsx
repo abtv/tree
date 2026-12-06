@@ -77,6 +77,30 @@ it('selects on press, closes on middle press or the close button, and opens from
   expect(handlers.onOpen).toHaveBeenCalledOnce()
 })
 
+// @requirement PRODUCT.md §27.5
+it('shows a pin in place of the close button on a pinned tab and does not close it on a middle press', () => {
+  const handlers = renderBar({
+    ...tabs,
+    tabs: tabs.tabs.map((tab) => (tab.id === 12 ? { ...tab, pinned: true } : tab)),
+  })
+  const [first, second, last] = screen.getAllByRole('tab')
+
+  fireEvent.pointerDown(last!, { button: 1, pointerId: 1 })
+  fireEvent.pointerDown(last!, { button: 0, pointerId: 2, clientX: 10 })
+  fireEvent.pointerUp(last!, { pointerId: 2 })
+  fireEvent.pointerDown(first!, { button: 1, pointerId: 3 })
+
+  expect(last!.querySelector('.workspace-tab-pin svg')).not.toBeNull()
+  expect(last!.querySelector('.workspace-tab-pin')).toHaveAttribute('title', 'Pinned tab')
+  expect(last).toHaveAccessibleName('Agenda, pinned')
+  expect(last!.querySelector('.workspace-tab-close')).toBeNull()
+  expect(first!.querySelector('.workspace-tab-pin')).toBeNull()
+  expect(second!.querySelector('.workspace-tab-close')).not.toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Close tab' })).toHaveLength(2)
+  expect(handlers.onSelect.mock.calls).toEqual([[2]])
+  expect(handlers.onClose.mock.calls).toEqual([[0]])
+})
+
 it('keeps editor focus when the strip is pressed', () => {
   renderBar()
 
