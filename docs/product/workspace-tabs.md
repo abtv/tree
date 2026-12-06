@@ -43,10 +43,10 @@ All tabs share the document, Undo and Redo history (§10) and node folds (§2.4)
 While two or more tabs are open, the tabs replace the title `Tree` in the window's top strip (§20.5). With one tab the strip shows the title as before.
 
 * The tab title is the text of the tab's current parent. At the top level it is the outline root icon, in Agenda `Agenda`, and in a keyword view the keyword. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
-* Tabs share the strip width equally, separated by thin dividers. The strip has a recessed shade a little darker than the document surface; in the dark appearance it is darker still. The active tab has the document background and opens into the location bar below it without a dividing line. Inactive tabs use the secondary text color, and the active tab uses the ordinary text color.
+* Tabs share the strip width equally, separated by thin dividers. Whatever the number of tabs, the strip keeps an empty area at its right end as wide as the inset that holds the window controls at its left end, and a divider ends the last tab. The strip has a recessed shade a little darker than the document surface; in the dark appearance it is darker still. The active tab has the document background and opens into the location bar below it without a dividing line. Inactive tabs use the secondary text color, and the active tab uses the ordinary text color.
 * A tab shows its close button at its left edge while the pointer is over it. Its right edge shows the shortcut that chooses it in a dimmed label, `⌘1` through `⌘8`, and `⌘9` on the last tab. The strip has no add-tab control.
 * Dragging a tab moves it: it follows the pointer within the strip and changes places with a neighbor when the pointer passes half of that neighbor's width. The dragged tab is active. A short press without movement only selects it.
-* Pressing the strip never takes focus from the editor. The strip outside the tabs still drags the window, and the window controls keep their standard behavior.
+* Pressing the strip never takes focus from the editor. The strip outside the tabs, including the empty area at its right end, drags the window, and the window controls keep their standard behavior.
 
 ### 27.5 Pinned Tabs
 

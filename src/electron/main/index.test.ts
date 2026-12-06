@@ -1345,6 +1345,7 @@ describe('desktop entry wiring', () => {
       minHeight: 480,
       title: 'Tree',
       titleBarStyle: 'hidden',
+      trafficLightPosition: { x: 9, y: 7 },
       disableAutoHideCursor: true,
       backgroundColor: '#fff',
       webPreferences: { preload: expect.stringMatching(/preload\/index\.js$/), sandbox: true },

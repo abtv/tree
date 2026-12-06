@@ -312,13 +312,14 @@ textarea {
 
 /* Workspace tabs share the title strip, modeled on native macOS titlebar tabs (`docs/PRODUCT.md` §27.4). The strip
    takes a recessed shade; the active tab has the document background and joins the location bar.
-   The left inset keeps the window controls clear. */
+   The left inset keeps the window controls clear. The right inset stays empty whatever the number of tabs, so the
+   strip always keeps a place that drags the window. */
 .title-bar-tabs {
   --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 13%, var(--color-background));
   --workspace-tab-divider: color-mix(in srgb, var(--color-secondary) 28%, var(--color-background));
   justify-content: stretch;
   align-items: stretch;
-  padding: 0 0 0 78px;
+  padding: 0 78px 0 78px;
   background: var(--workspace-tab-recess);
   box-shadow: inset 0 -1px var(--workspace-tab-divider);
 }
@@ -336,6 +337,7 @@ textarea {
   flex: 1 1 auto;
   align-items: stretch;
   min-width: 0;
+  border-right: 1px solid var(--workspace-tab-divider);
 }
 
 .workspace-tab {

@@ -78,6 +78,8 @@ On desktop, the document first appears with the bundled editor font, so late fon
 
 The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance while one workspace tab is open. With two or more tabs, the tabs replace the title and the strip takes the shade of §27.4. The system title bar is not shown, so with one tab the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
 
+The window controls are centered vertically in the strip and horizontally in the inset at its left end that the workspace tabs leave clear (§27.4), so the space before the close button equals the space after the zoom button. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the two spaces differ slightly.
+
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 
 * In the dark appearance, Tree node text uses an eight-color depth palette based on its absolute depth in the document: root nodes use the first color, their children the second, and so on. Nodes deeper than the eighth level use the ordinary text color.

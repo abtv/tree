@@ -783,7 +783,7 @@ test(
 
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §27.4
-test('draws the tab strip in the light and dark appearance', { tag: '@render' }, async ({ userDataDir }) => {
+test('draws the tab strip and its window areas in light and dark', { tag: '@render' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { vimPreference: false })
   await visitSearch(window, 'Alpha one')
@@ -795,7 +795,26 @@ test('draws the tab strip in the light and dark appearance', { tag: '@render' },
   const width = await window.evaluate(() => document.documentElement.clientWidth)
   const clip = { x: 0, y: 0, width, height: Math.ceil(locationBar.y + locationBar.height) }
 
+  // The empty area at the right end is as wide as the window-control inset at the left end, and it drags the window.
+  const strip = (await window.locator('.workspace-tabs').boundingBox())!
+  const rightArea = await window.evaluate(
+    ({ x, y }) => {
+      const hit = document.elementFromPoint(x, y)
+      return {
+        inTab: hit?.closest('.workspace-tab') !== null,
+        region: hit === null ? '' : getComputedStyle(hit).getPropertyValue('-webkit-app-region'),
+      }
+    },
+    { x: width - strip.x / 2, y: strip.y + strip.height / 2 },
+  )
+  const controls = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
+  )
+
   expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Agenda'])
+  expect(width - (strip.x + strip.width)).toBe(strip.x)
+  expect(rightArea).toEqual({ inTab: false, region: 'drag' })
+  expect(controls).toEqual({ x: 9, y: 7 })
   await expect(window).toHaveScreenshot('workspace-tabs-light.png', { clip })
 
   await window.emulateMedia({ colorScheme: 'dark' })
