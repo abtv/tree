@@ -428,6 +428,11 @@ const cases: PersistedStateCase[] = [
     }),
     decision: 'accept',
   },
+  {
+    name: 'accepts workspace tabs whose keyword the document does not have',
+    state: workspaceTabsState({ active: 0, list: [{ keyword: 'Gone' }, { location: rootLocation, keyword: 'Gone' }] }),
+    decision: 'accept',
+  },
   ...[
     { name: 'an empty tab list', tabs: { active: 0, list: [] } },
     { name: 'an active index past the last tab', tabs: { active: 1, list: [{}] } },
@@ -450,6 +455,11 @@ const cases: PersistedStateCase[] = [
     { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
     { name: 'an Agenda flag that is not true', tabs: { active: 0, list: [{ agenda: false }] } },
     { name: 'an Agenda flag that is not a boolean', tabs: { active: 0, list: [{ agenda: 'yes' }] } },
+    { name: 'a keyword that is not text', tabs: { active: 0, list: [{ keyword: 1 }] } },
+    {
+      name: 'a keyword in the tab that shows Agenda',
+      tabs: { active: 0, list: [{}, { location: rootLocation, agenda: true, keyword: 'Root' }] },
+    },
     {
       name: 'two tabs that show Agenda',
       tabs: { active: 0, list: [{ agenda: true }, { location: rootLocation, agenda: true }] },

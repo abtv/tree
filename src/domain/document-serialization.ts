@@ -16,7 +16,7 @@ import {
 } from './document-types'
 import { isValidLocation } from './document-operations'
 import { normalizeLinks } from './document-links'
-import { normalizeKeywordList } from './keywords'
+import { findKeyword, keywordKey, normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
@@ -135,8 +135,11 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
   return {
     active: tabs.active,
     list: tabs.list.map((tab, index): PersistedWorkspaceTab => {
+      // A removed keyword leaves the tab at its Tree origin, as a restart then shows it.
+      const keyword = tab.keyword === undefined ? undefined : findKeyword(document, keywordKey(tab.keyword))
       const flags = {
         ...(tab.agenda === true ? { agenda: true as const } : {}),
+        ...(keyword === undefined ? {} : { keyword }),
         ...(tab.pinned === true ? { pinned: true as const } : {}),
       }
       if (index === tabs.active || tab.location === undefined) return flags
@@ -222,7 +225,8 @@ function isRowTop(value: unknown): value is number {
 /**
  * A tab list with at least one tab, an active index inside it, and at most one tab that shows Agenda
  * (`docs/PRODUCT.md` §23.1). Only inactive tabs carry a place. A place may name nodes the document no longer
- * contains; parsing replaces it as §27.3 does.
+ * contains; parsing replaces it as §27.3 does. A tab that shows Agenda names no keyword; a keyword the document
+ * no longer has is dropped when parsed.
  */
 function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
   if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
@@ -233,6 +237,7 @@ function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
     if (
       !isRecord(tab) ||
       (tab.agenda !== undefined && tab.agenda !== true) ||
+      (tab.keyword !== undefined && (typeof tab.keyword !== 'string' || tab.agenda === true)) ||
       (tab.pinned !== undefined && tab.pinned !== true) ||
       (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
     )

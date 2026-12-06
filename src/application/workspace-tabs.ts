@@ -15,7 +15,7 @@ export interface WorkspaceTabPlace {
   readonly location: Location
   readonly cursor: number
   readonly agendaNotebook?: AgendaNotebook
-  /** Search-opened keyword views stay in their tab for this session. The tab's location remains its Tree origin. */
+  /** Search-opened keyword views stay in their tab and reopen after a restart. The tab's location remains its Tree origin. */
   readonly keyword?: {
     readonly view: KeywordViewState
     readonly selectedNodeId: NodeId
@@ -114,23 +114,27 @@ export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): Work
 /**
  * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single unpinned
  * Tree tab, which the saved location alone describes. A tab in Agenda keeps the Tree place Agenda was opened from,
- * which `agendaOrigin` gives; its Agenda day is not kept. A tab in a keyword view already holds its origin.
+ * which `agendaOrigin` gives; its Agenda day is not kept. A tab in a keyword view that Search opened keeps its
+ * origin and the keyword; the view's rows and selection are not kept. `active` names what the active tab shows
+ * beyond the saved location.
  */
 export function persistedWorkspaceTabs(
   state: WorkspaceTabs,
-  activeShowsAgenda: boolean,
+  active: Pick<PersistedWorkspaceTab, 'agenda' | 'keyword'>,
   agendaOrigin: (notebook: AgendaNotebook) => Location,
 ): PersistedWorkspaceTabs | undefined {
-  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && !activeShowsAgenda) return undefined
+  const activeView = active.agenda === true || active.keyword !== undefined
+  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && !activeView) return undefined
   const list = state.tabs.map(({ place, pinned }, index): PersistedWorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
-    if (index === state.active || place === undefined)
-      return activeShowsAgenda && index === state.active ? { agenda: true, ...pin } : pin
+    if (index === state.active) return { ...active, ...pin }
+    if (place === undefined) return pin
     if (place.agendaNotebook !== undefined)
       return { location: agendaOrigin(place.agendaNotebook), agenda: true, ...pin }
     // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
     const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
-    return { location: place.location, ...rowTop, ...pin }
+    const keyword = place.keyword === undefined ? {} : { keyword: place.keyword.view.label }
+    return { location: place.location, ...rowTop, ...keyword, ...pin }
   })
   return { active: state.active, list }
 }
@@ -138,19 +142,26 @@ export function persistedWorkspaceTabs(
 /**
  * The tabs a launch reopens from the document file. Tab ids restart at 0; every tab begins without Back
  * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1). `agendaPlace` gives the
- * Agenda that a tab which showed Agenda opens with, from its saved Tree origin.
+ * Agenda that a tab which showed Agenda opens with, from its saved Tree origin. `keywordPlace` gives the keyword
+ * view a tab reopens, or undefined when the document no longer has its keyword; the tab then shows its origin.
  */
 export function restoredWorkspaceTabs(
   saved: PersistedWorkspaceTabs,
   agendaPlace: (origin: Location) => Pick<WorkspaceTabPlace, 'location' | 'agendaNotebook'>,
+  keywordPlace: (origin: Location, keyword: string) => WorkspaceTabPlace['keyword'],
 ): WorkspaceTabs {
-  const tabs = saved.list.map(({ location, selectedRowTop, agenda, pinned }, id): WorkspaceTab => {
+  const tabs = saved.list.map(({ location, selectedRowTop, agenda, keyword, pinned }, id): WorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
     if (id === saved.active || location === undefined) return { id, ...pin }
+    const view = keyword === undefined ? undefined : keywordPlace(location, keyword)
     const shown =
       agenda === true
         ? agendaPlace(location)
-        : { location, ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }) }
+        : {
+            location,
+            ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }),
+            ...(view === undefined ? {} : { keyword: view }),
+          }
     return { id, place: { ...shown, cursor: 0, returnPositions: new ReturnPositions() }, ...pin }
   })
   return { tabs, active: saved.active }

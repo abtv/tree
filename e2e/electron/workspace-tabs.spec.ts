@@ -583,6 +583,56 @@ test(
   },
 )
 
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §27.1
+test('reopens a keyword tab that Search opened after a restart', { tag: '@boundary' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    ...seed,
+    document: { ...seed.document, keywords: ['Beta'] },
+    location: { currentParentId: 'a', selectedNodeId: 'a2' },
+  })
+  const first = await launchTree(userDataDir, { vimPreference: false })
+  // Without a query, Search lists the keyword and no node named like it.
+  await first.window.keyboard.press('Meta+;')
+  await first.window.getByRole('option', { name: 'Beta', exact: true }).click()
+
+  await expect(first.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
+
+  await closeApp(first.app)
+
+  expect(readPersisted(userDataDir).view?.workspaceTabs?.list).toEqual([
+    { location: { currentParentId: 'a', selectedNodeId: 'a2' }, selectedRowTop: expect.any(Number) },
+    { keyword: 'Beta' },
+  ])
+
+  // Active at launch, the tab shows the keyword view instead of the Tree place it was opened from.
+  const second = await launchTree(userDataDir, { vimPreference: false })
+
+  await expect(second.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
+  await expect(second.window.locator('.keyword-location-bar')).toHaveCount(1)
+  expect(await titles(second.window)).toEqual(['Alpha', 'Beta'])
+  expect(await activeIndex(second.window)).toBe(1)
+  // The first row is selected: the node Beta, whose text holds the keyword.
+  await expect(second.window.locator('[data-node-id="b"] .node-input')).toBeFocused()
+
+  await second.window.keyboard.press('Meta+1')
+
+  await expect(parent(second.window)).toHaveValue('Alpha')
+
+  await closeApp(second.app)
+
+  // Inactive at launch, it shows the keyword view when it becomes active.
+  const third = await launchTree(userDataDir, { vimPreference: false })
+
+  expect(await titles(third.window)).toEqual(['Alpha', 'Beta'])
+  expect(await activeIndex(third.window)).toBe(0)
+
+  await third.window.keyboard.press('Meta+2')
+
+  await expect(third.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
+  await expect(third.window.locator('[data-node-id="b"] .node-input')).toBeFocused()
+})
+
 // @requirement PRODUCT.md §20.14
 test(
   'reuses the parent tab and scrolls only for a result outside its viewport',

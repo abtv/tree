@@ -95,6 +95,30 @@ describe('saved workspace tabs', () => {
     })
   })
 
+  // @requirement PRODUCT.md §20.16.4
+  it('saves the keyword of a tab in its stored spelling and drops a keyword the document no longer has', () => {
+    const withKeyword: Document = { ...document, keywords: ['Alex'] }
+
+    const saved = serializeState(withKeyword, location, {
+      expandedIds: [],
+      workspaceTabs: {
+        active: 1,
+        list: [{ location, keyword: 'ALEX' }, { keyword: 'alex' }, { location, keyword: 'Removed' }],
+      },
+    })
+    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+
+    const expected = [{ location, keyword: 'Alex' }, { keyword: 'Alex' }, { location }]
+    expect(saved.view?.workspaceTabs?.list).toStrictEqual(expected)
+    expect(reloaded.view?.workspaceTabs?.list).toStrictEqual(expected)
+    // Loading a file whose document lost the keyword reopens those tabs at their Tree origin.
+    expect(parsePersistedState({ ...saved, document }).view?.workspaceTabs?.list).toStrictEqual([
+      { location },
+      {},
+      { location },
+    ])
+  })
+
   it('keeps no row position for a tab that shows Agenda', () => {
     const saved = serializeState(document, location, {
       expandedIds: [],

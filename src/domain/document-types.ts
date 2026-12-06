@@ -74,6 +74,11 @@ export interface PersistedWorkspaceTab {
   /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
   readonly selectedRowTop?: number
   readonly agenda?: true
+  /**
+   * The stored spelling of a keyword whose view Search opened in this tab (`docs/PRODUCT.md` §27.1). The tab's
+   * `location` is then the view's Tree origin; the active tab's origin is the saved location.
+   */
+  readonly keyword?: string
   readonly pinned?: true
 }
 

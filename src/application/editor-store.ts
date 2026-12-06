@@ -158,6 +158,7 @@ import { canRepeatVimForest } from '../domain/vim-repeat-limits'
 import {
   findKeyword,
   keywordAt,
+  keywordKey,
   keywordMatcherFor,
   type KeywordMatcher,
   type KeywordRange,
@@ -337,7 +338,7 @@ export class EditorStore {
           const agendaFolds = this.agendaFoldMemory.persisted
           const workspaceTabs =
             this.services.workspaceTabs === true
-              ? persistedWorkspaceTabs(this.workspaceTabs, state.agendaNotebook !== undefined, (notebook) =>
+              ? persistedWorkspaceTabs(this.workspaceTabs, savedActiveView(state), (notebook) =>
                   this.notebookOrigin(state, notebook),
                 )
               : undefined
@@ -497,8 +498,18 @@ export class EditorStore {
     // The renderer supplies the live Tree caret, which the last focus intent does not follow while typing.
     // From Agenda that caret belongs to an Agenda row; the restored focus holds Agenda's saved Tree caret.
     const originCursor = fromAgenda ? state.focus.cursor : (cursor ?? state.focus.cursor)
-    this.runtime.replaceReady(this.keywordState(state, key, label, originCursor), true)
+    // Reopening the keyword of a view that Search opened leaves that view in its tab (`docs/PRODUCT.md` §27.3).
+    const kept = state.keywordView?.keepInWorkspaceTab === true && state.keywordView.key === key
+    this.runtime.replaceReady(this.keywordState(state, key, label, originCursor, kept), true)
+    // Another keyword opened in place replaces a kept view, which the tab no longer reopens after a restart.
+    this.markSavedKeywordChange(state)
     return true
+  }
+
+  /** Marks a pending change when the keyword the active tab reopens after a restart differs from `previous`'s. */
+  private markSavedKeywordChange(previous: ReadySnapshot): void {
+    if (this.services.workspaceTabs !== true) return
+    if (savedActiveView(previous).keyword !== savedActiveView(this.runtime.ready()).keyword) this.markPersistedChange()
   }
 
   /** Opens a keyword from desktop Search, reusing its tab if it is still open. */
@@ -519,6 +530,8 @@ export class EditorStore {
       if (!current.keywordView.headingSelected)
         this.runtime.replaceReady(this.revealSearchSelection(kept, current.location, leavingCursor))
       else if (kept !== current) this.runtime.replaceReady(kept)
+      // Search keeps a view that was opened in place, so the tab now reopens it after a restart.
+      this.markSavedKeywordChange(current)
       return
     }
 
@@ -1759,23 +1772,51 @@ export class EditorStore {
 
   /**
    * Reopens the saved workspace tabs at launch (`docs/PRODUCT.md` §27.1). The active tab is already at the
-   * saved location; a tab that showed Agenda opens the week of Today, as View > Agenda does (§23.1). The
-   * saved row position belongs to Agenda's Tree origin then, so the launch does not apply it to Agenda.
+   * saved location; a tab that showed Agenda opens the week of Today, as View > Agenda does (§23.1), and a tab
+   * that showed a keyword Search opened reopens that keyword's view over its Tree origin, as Search opens it. The
+   * saved row position belongs to the Tree origin then, so the launch does not apply it to Agenda or the view.
    */
   private restoreWorkspaceTabs(saved: PersistedWorkspaceTabs): void {
     const state = this.runtime.ready()
     const today = this.agendaToday()
-    const tabs = restoredWorkspaceTabs(saved, (origin) => {
-      const notebook = this.weekOfToday(today, origin, 0)
-      return { location: this.notebookDayLocation(state, notebook), agendaNotebook: notebook }
-    })
-    if (saved.list[saved.active]?.agenda === true) {
+    const tabs = restoredWorkspaceTabs(
+      saved,
+      (origin) => {
+        const notebook = this.weekOfToday(today, origin, 0)
+        return { location: this.notebookDayLocation(state, notebook), agendaNotebook: notebook }
+      },
+      (origin, keyword) => {
+        const shown = this.restoredKeywordState({ ...state, location: origin }, keyword)
+        if (shown?.keywordView === undefined) return undefined
+        // A copy, so the inactive tab does not keep the launch document through the opened view's row cache.
+        return {
+          view: { ...shown.keywordView },
+          selectedNodeId: shown.location.selectedNodeId,
+          cursor: 0,
+          rowTop: undefined,
+        }
+      },
+    )
+    const active = saved.list[saved.active]
+    if (active?.agenda === true) {
       this.restoredSelectedRowTop = undefined
       this.runtime.installReady(this.notebookDayState(state, this.weekOfToday(today, state.location, 0)))
+    }
+    const keywordState = active?.keyword === undefined ? undefined : this.restoredKeywordState(state, active.keyword)
+    if (keywordState !== undefined) {
+      this.restoredSelectedRowTop = undefined
+      this.runtime.installReady(keywordState, true)
     }
     // Startup publishes the restored list and place together, without marking either for saving.
     this.workspaceTabs = tabs
     this.nextWorkspaceTabId = tabs.tabs.length
+  }
+
+  /** The saved keyword's view over `state`'s Tree place, or undefined when the document no longer has it. */
+  private restoredKeywordState(state: ReadySnapshot, keyword: string): ReadySnapshot | undefined {
+    const key = keywordKey(keyword)
+    const label = findKeyword(state.document, key)
+    return label === undefined ? undefined : this.keywordState(state, key, label, 0, true)
   }
 
   /**
@@ -3413,4 +3454,13 @@ export class EditorStore {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : GENERIC_OPERATION_ERROR
+}
+
+/**
+ * What the active tab shows beyond the saved location: Agenda, or a keyword view that Search opened and that
+ * therefore stays in its tab (`docs/PRODUCT.md` §27.1). A view opened in place closes with its tab and is not kept.
+ */
+function savedActiveView(state: ReadySnapshot): { readonly agenda?: true; readonly keyword?: string } {
+  if (state.agendaNotebook !== undefined) return { agenda: true }
+  return state.keywordView?.keepInWorkspaceTab === true ? { keyword: state.keywordView.label } : {}
 }

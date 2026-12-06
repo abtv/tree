@@ -200,7 +200,7 @@ describe('workspace tabs in the editor', () => {
 
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §27.1
-  it('reuses a Search keyword tab with its live caret and saves only its Tree origin', async () => {
+  it('reuses a Search keyword tab with its live caret and saves its Tree origin with the keyword', async () => {
     const { store, saves } = await open({ workspaceTabs: true })
     store.openKeywordSearchResult('alex', 1)
 
@@ -211,10 +211,10 @@ describe('workspace tabs in the editor', () => {
     store.switchWorkspaceTab(0, 4)
     await store.flushPersistence()
 
-    expect(saves.at(-1)?.view?.workspaceTabs?.list[1]).toMatchObject({
+    expect(saves.at(-1)?.view?.workspaceTabs?.list[1]).toEqual({
       location: { currentParentId: null, selectedNodeId: 'a' },
+      keyword: 'Alex',
     })
-    expect(saves.at(-1)?.view?.workspaceTabs?.list[1]).not.toHaveProperty('keyword')
 
     store.openKeywordSearchResult('alex', 1)
 
@@ -1061,6 +1061,141 @@ describe('workspace tabs across a restart', () => {
 
     expect(ready(store).agendaNotebook).toBeUndefined()
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('reopens a keyword view that Search opened over its Tree origin, in the active and an inactive tab', async () => {
+    const first = await open({ workspaceTabs: true })
+    enter(first.store, first.measure, 'a', 200)
+    first.store.selectNode('x', 3)
+    first.measure(140)
+    first.store.openKeywordSearchResult('alex', 3)
+
+    await first.store.flushPersistence()
+
+    const saved = first.saves.at(-1)!
+    expect(saved.location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(savedTabs(first.saves)).toEqual({
+      active: 1,
+      list: [{ location: { currentParentId: 'a', selectedNodeId: 'x' }, selectedRowTop: 140 }, { keyword: 'Alex' }],
+    })
+
+    const second = await open({ workspaceTabs: true, loaded: saved })
+    await second.store.flushPersistence()
+
+    expect(second.saves).toHaveLength(0)
+    expect(ready(second.store).keywordView).toMatchObject({
+      label: 'Alex',
+      keepInWorkspaceTab: true,
+      origin: { location: { currentParentId: 'a', selectedNodeId: 'x' }, cursor: 0 },
+    })
+    expect(ready(second.store).focus).toMatchObject({ nodeId: 'other', cursor: 0 })
+    // The saved row position belongs to the Tree origin, not to a row of the view.
+    expect(second.store.getRestoredSelectedRowTop()).toBeUndefined()
+
+    second.store.switchWorkspaceTab(0, 0)
+    await second.store.flushPersistence()
+
+    expect(ready(second.store).keywordView).toBeUndefined()
+    expect(ready(second.store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(savedTabs(second.saves)).toEqual({
+      active: 0,
+      list: [{}, { location: { currentParentId: 'a', selectedNodeId: 'x' }, keyword: 'Alex' }],
+    })
+
+    // Inactive at launch, it shows the view when it becomes active and returns to its origin when the view closes.
+    const { store } = await open({ workspaceTabs: true, loaded: second.saves.at(-1)! })
+
+    expect(ready(store).keywordView).toBeUndefined()
+
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).keywordView).toMatchObject({ label: 'Alex', keepInWorkspaceTab: true })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 0 })
+
+    store.leave()
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+  })
+
+  it('saves a view opened in place once Search chooses it, and keeps it when its keyword opens in place', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.openKeyword('alex')
+    await store.flushPersistence()
+
+    store.openKeywordSearchResult('alex')
+    await store.flushPersistence()
+
+    expect(savedTabs(saves)).toEqual({ active: 0, list: [{ keyword: 'Alex' }] })
+
+    // Cmd+click on an occurrence of the view's own keyword.
+    store.openKeyword('alex')
+
+    expect(ready(store).keywordView?.keepInWorkspaceTab).toBe(true)
+  })
+
+  it('forgets a kept view that another keyword opened in place replaces', async () => {
+    const { store, saves } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 8,
+        document: { ...document, keywords: ['Alex', 'Beta'] },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      },
+    })
+    store.openKeywordSearchResult('alex')
+    await store.flushPersistence()
+
+    expect(savedTabs(saves)?.list[1]).toEqual({ keyword: 'Alex' })
+
+    store.openKeyword('beta')
+    await store.flushPersistence()
+
+    expect(ready(store).keywordView?.keepInWorkspaceTab).toBeUndefined()
+    expect(savedTabs(saves)?.list[1]).toEqual({})
+  })
+
+  it('saves a Search keyword view shown in the only tab, but not a view opened in place', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex')
+    store.closeWorkspaceTab(0)
+
+    await store.flushPersistence()
+
+    expect(savedTabs(saves)).toEqual({ active: 0, list: [{ keyword: 'Alex' }] })
+
+    const inPlace = await open({ workspaceTabs: true })
+    inPlace.store.openKeyword('alex')
+
+    await inPlace.store.flushPersistence()
+
+    expect(savedTabs(inPlace.saves)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §27.3
+  it('reopens the Tree origin of a keyword tab whose keyword was removed', async () => {
+    const origin = { currentParentId: 'a', selectedNodeId: 'x' }
+    const loaded: PersistedEditorState = {
+      version: 8,
+      document: { ...document, keywords: ['Other'] },
+      location: origin,
+      view: {
+        expandedIds: [],
+        workspaceTabs: { active: 1, list: [{ location: origin, keyword: 'Alex' }, { keyword: 'Alex' }] },
+      },
+    }
+
+    const { store } = await open({ workspaceTabs: true, loaded })
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual(origin)
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual(origin)
   })
 
   it('saves every change of the tab list by the next ordinary save, with no write of its own', async () => {

@@ -15,7 +15,7 @@ Follow ADR 0018's content-field compatibility policy: write schema 7 with an opt
 
 Recognition is derived, never stored. `KeywordMatcher` in `src/domain/keywords.ts` compiles one case-insensitive Unicode expression per keyword list, longest phrase first, with word-boundary guards and `\s+` between words, and caches each node's occurrences by immutable node identity. Domain operations that rebuild the document keep the list by spreading the previous document. A toggle is one undoable document change through the existing history and delayed persistence path.
 
-The keyword view that lists a keyword's nodes is runtime state of the editor snapshot, like Agenda's presentation (ADR 0020). It is never saved; a save while it is open writes the location it was opened from.
+The keyword view that lists a keyword's nodes is runtime state of the editor snapshot, like Agenda's presentation (ADR 0020). It is never saved; a save while it is open writes the location it was opened from. [ADR 0038](0038-workspace-tabs-in-the-document-view.md) later added one exception on desktop: a workspace tab whose view Search opened saves the keyword, so the tab reopens the view.
 
 ## Consequences
 

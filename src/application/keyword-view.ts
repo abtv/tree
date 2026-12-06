@@ -11,7 +11,10 @@ import { COLLAPSED_EXPANSION_STATE, isNodeExpanded, type ExpansionState } from '
 import { pathText } from './node-result'
 import type { VisibleRow } from './visible-rows'
 
-/** A keyword opened as the current parent (`docs/PRODUCT.md` §20.16.4). Runtime only: nothing here is saved. */
+/**
+ * A keyword opened as the current parent (`docs/PRODUCT.md` §20.16.4). Runtime state: only the keyword of a view
+ * kept in its workspace tab is saved, with that tab (§27.1).
+ */
 export interface KeywordViewState {
   readonly key: string
   readonly label: string
