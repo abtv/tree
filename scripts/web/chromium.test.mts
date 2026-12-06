@@ -133,9 +133,9 @@ it('streams smoke launch dependencies without baseline images, host output or cr
   )
 })
 
-it('streams every repository module the smoke specs import', () => {
+it('streams every repository module the smoke specs and the Electron entry import', () => {
   const files = new Set(containerSourceFiles(true))
-  const pending = [...files].filter((path) => path.startsWith('e2e/smoke/'))
+  const pending = ['e2e/electron/electron-entry.cjs', ...[...files].filter((path) => path.startsWith('e2e/smoke/'))]
   // Starting files count as visited, so a spec that another spec imports is read once.
   const imported = new Set<string>(pending)
   const unresolved: string[] = []

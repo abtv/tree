@@ -96,6 +96,7 @@ export function containerSourceFiles(smoke = false) {
             'electron-process.ts',
             'clipboard-lock.ts',
             'electron-entry.cjs',
+            'agent-process-guard.cjs',
             'hidden-windows.cjs',
             'shortcut-stub.cjs',
           ].map((name) => `e2e/electron/${name}`),
