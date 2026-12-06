@@ -37,6 +37,22 @@ export interface WorkspaceTabKeyEvent {
 }
 
 /**
+ * The direction of a next or previous tab shortcut (`docs/PRODUCT.md` §27.2): `Ctrl+Tab`, `Cmd+Shift+]` and
+ * their `Shift` or `[` counterparts. Undefined for any other key.
+ */
+export function workspaceTabStep(
+  event: WorkspaceTabKeyEvent,
+  shortcuts: Pick<ShortcutProfile, 'isPrimary'>,
+): 'next' | 'previous' | undefined {
+  if (event.isComposing || event.altKey) return undefined
+  if (event.key === 'Tab' && event.ctrlKey && !event.metaKey) return event.shiftKey ? 'previous' : 'next'
+  if (!shortcuts.isPrimary(event) || !event.shiftKey) return undefined
+  if (event.code === 'BracketLeft') return 'previous'
+  if (event.code === 'BracketRight') return 'next'
+  return undefined
+}
+
+/**
  * The action of an application shortcut (`docs/PRODUCT.md` §27.1, §27.2), or undefined when the key is
  * not a tab shortcut. `Cmd+1`…`Cmd+9` for a missing tab give undefined, so the key keeps its other use.
  */
@@ -45,15 +61,9 @@ export function workspaceTabShortcut(
   shortcuts: Pick<ShortcutProfile, 'isPrimary'>,
   tabs: WorkspaceTabs,
 ): WorkspaceTabAction | undefined {
-  if (event.isComposing || event.altKey) return undefined
-  if (event.key === 'Tab' && event.ctrlKey && !event.metaKey)
-    return { select: steppedWorkspaceTab(tabs, event.shiftKey ? 'previous' : 'next') }
-  if (!shortcuts.isPrimary(event)) return undefined
-  if (event.shiftKey) {
-    if (event.code === 'BracketLeft') return { select: steppedWorkspaceTab(tabs, 'previous') }
-    if (event.code === 'BracketRight') return { select: steppedWorkspaceTab(tabs, 'next') }
-    return undefined
-  }
+  const step = workspaceTabStep(event, shortcuts)
+  if (step !== undefined) return { select: steppedWorkspaceTab(tabs, step) }
+  if (event.isComposing || event.altKey || event.shiftKey || !shortcuts.isPrimary(event)) return undefined
   const key = event.key.toLowerCase()
   if (key === 't') return 'open'
   if (key === 'w') return 'close'

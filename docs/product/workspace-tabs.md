@@ -18,6 +18,7 @@ The tab commands are available while the notes are open. They do nothing while a
 ### 27.2 Choosing a Tab
 
 * `Cmd+Shift+]` and `Ctrl+Tab` make the next tab active; `Cmd+Shift+[` and `Ctrl+Shift+Tab` make the previous one active. Both wrap around at the ends. **Window > Show Next Tab** and **Window > Show Previous Tab** do the same and are disabled with one tab.
+* Holding one of these shortcuts keeps switching tabs at a pace that lets each tab be drawn. The first press and separate presses act immediately. Excess key repeats merge into one pending switch instead of a growing queue, so the switching stops as soon as the keys are released. Releasing a key, another key or pointer press, scrolling, starting text composition or leaving the window cancels a pending switch.
 * `Cmd+1` through `Cmd+8` choose a tab by its position, and `Cmd+9` chooses the last tab. A digit past the last tab does nothing.
 * In Vim Normal mode, `gt` and `gT` make the next and previous tab active, wrapping around; `{N}gt` chooses tab N and `{N}gT` goes N tabs back, wrapping around, as Vim's tab page commands do. A count past the last tab does nothing. In the other modes, and in the command and search input lines, `t` keeps its ordinary meaning.
 * Clicking a tab makes it active. Choosing the active tab changes nothing.

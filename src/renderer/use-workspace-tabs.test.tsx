@@ -177,6 +177,73 @@ describe('workspace tab keys', () => {
   })
 })
 
+const nextTab = { key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }
+
+// @requirement PRODUCT.md §27.2
+describe('held next and previous tab shortcuts', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('switch once per two rendering opportunities instead of once per key repeat', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { run } = setup()
+
+    press(nextTab)
+    const repeats = Array.from({ length: 20 }, () => press({ ...nextTab, repeat: true }))
+
+    expect(run.mock.calls).toEqual([[{ select: 2 }]])
+    expect(repeats.every((event) => event.defaultPrevented)).toBe(true)
+
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersToNextFrame()
+
+    expect(run.mock.calls).toEqual([[{ select: 2 }], [{ select: 2 }]])
+  })
+
+  it('runs separate presses at once and the previous tab shortcut as its own step', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { run } = setup()
+
+    press(nextTab)
+    press(nextTab)
+    press({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true, repeat: true })
+
+    expect(run.mock.calls).toEqual([[{ select: 2 }], [{ select: 2 }], [{ select: 0 }]])
+  })
+
+  const bodyEvent = (type: string) => () => document.body.dispatchEvent(new Event(type, { bubbles: true }))
+  it.each<[string, (hook: ReturnType<typeof setup>['hook']) => void]>([
+    ['release', () => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Meta' }))],
+    ['other key', () => press({ key: 'j', code: 'KeyJ' })],
+    ['pointer press', bodyEvent('pointerdown')],
+    ['wheel', bodyEvent('wheel')],
+    ['composition', bodyEvent('compositionstart')],
+    ['window blur', () => window.dispatchEvent(new Event('blur'))],
+    ['unmount', (hook) => hook.unmount()],
+  ])('discards a pending switch on %s', (_, interrupt) => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { run, hook } = setup()
+    press(nextTab)
+    press({ ...nextTab, repeat: true })
+
+    interrupt(hook)
+    vi.advanceTimersByTime(100)
+
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('consumes a held step with one tab without switching', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { run } = setup({ state: tabs(1, 0) })
+
+    const first = press(nextTab)
+    const repeat = press({ ...nextTab, repeat: true })
+    vi.advanceTimersByTime(100)
+
+    expect([first.defaultPrevented, repeat.defaultPrevented]).toEqual([true, true])
+    expect(run).not.toHaveBeenCalled()
+  })
+})
+
 // @requirement PRODUCT.md §27.1
 describe('workspace tab menu', () => {
   it('runs the menu commands and reports which apply', () => {

@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import type { WorkspaceTabs } from '../application/workspace-tabs'
+import { steppedWorkspaceTab, type WorkspaceTabs } from '../application/workspace-tabs'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
+import { createRepeatPacer } from './repeat-pacer'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { VimMode } from './vim-editing'
 import type { ShortcutProfile } from './shortcut-profile'
 import {
   workspaceTabCommandAction,
   workspaceTabShortcut,
+  workspaceTabStep,
   workspaceTabVimCommand,
   type WorkspaceTabAction,
 } from './workspace-tab-keys'
@@ -18,7 +20,9 @@ const TEXT_ENTRY_SURFACES = '.command-input-line, .search-controls, .search-inpu
 /**
  * Routes workspace tab shortcuts, Vim `gt`/`gT` and the native tab menu to `run`, and reports whether the
  * menu's per-tab commands apply (`docs/PRODUCT.md` §27). Keys are read in the capture phase so a focused
- * editor cannot consume them first. Hosts without tabs (the browser version) pass `available: false`.
+ * editor cannot consume them first. A held next or previous tab shortcut is paced with rendering
+ * (`repeat-pacer.ts`); releasing a key, another press, a pointer press, a wheel, composition or leaving the
+ * window discards its pending switch. Hosts without tabs (the browser version) pass `available: false`.
  */
 export function useWorkspaceTabs({
   store,
@@ -50,10 +54,30 @@ export function useWorkspaceTabs({
 
   useEffect(() => {
     if (!available) return
+    const steps = createRepeatPacer<'next' | 'previous'>(
+      (direction) => {
+        const current = store.getWorkspaceTabs()
+        if (current.tabs.length < 2 || document.activeElement?.closest('dialog, [role="dialog"]')) return
+        latest.current.run({ select: steppedWorkspaceTab(current, direction) })
+      },
+      { request: (callback) => requestAnimationFrame(callback), cancel: (id) => cancelAnimationFrame(id) },
+    )
+    const stop = (): void => steps.stop()
     const keydown = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null
-      if (target?.closest('dialog, [role="dialog"]')) return
+      const step = workspaceTabStep(event, shortcuts)
+      if (step === undefined) steps.stop()
+      if (target?.closest('dialog, [role="dialog"]')) {
+        steps.stop()
+        return
+      }
       const current = store.getWorkspaceTabs()
+      if (step !== undefined) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (current.tabs.length > 1) steps.press(step, event.repeat)
+        return
+      }
       const { vim: vimState, run: perform } = latest.current
       if (
         vimState.enabled &&
@@ -81,7 +105,22 @@ export function useWorkspaceTabs({
       perform(action)
     }
     window.addEventListener('keydown', keydown, true)
-    return () => window.removeEventListener('keydown', keydown, true)
+    window.addEventListener('keyup', stop, true)
+    window.addEventListener('pointerdown', stop, true)
+    window.addEventListener('wheel', stop, { capture: true, passive: true })
+    window.addEventListener('compositionstart', stop, true)
+    window.addEventListener('blur', stop)
+    document.addEventListener('visibilitychange', stop)
+    return () => {
+      steps.stop()
+      window.removeEventListener('keydown', keydown, true)
+      window.removeEventListener('keyup', stop, true)
+      window.removeEventListener('pointerdown', stop, true)
+      window.removeEventListener('wheel', stop, true)
+      window.removeEventListener('compositionstart', stop, true)
+      window.removeEventListener('blur', stop)
+      document.removeEventListener('visibilitychange', stop)
+    }
   }, [available, shortcuts, store, vimCommandState])
 
   useEffect(() => {
