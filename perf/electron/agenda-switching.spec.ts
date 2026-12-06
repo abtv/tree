@@ -1,4 +1,4 @@
-import { agendaDay, expect, launchTree, seedDocument, test, round } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, test, round, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 interface SwitchProbe {
@@ -16,6 +16,7 @@ for (const scenario of [
   { hz: 120, agenda: true },
 ]) {
   // @requirement PRODUCT.md §23.1
+  // @requirement PRODUCT.md §27.2
   // @requirement PRODUCT.md §22.2
   test(`held navigation after ten seconds of ${scenario.hz} Hz view switching into ${scenario.agenda ? 'Agenda' : 'Tree'}`, async ({
     userDataDir,
@@ -37,6 +38,11 @@ for (const scenario of [
       location: { currentParentId: null, selectedNodeId: 'switch-0' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    // The supported repeating shortcut switches workspace tabs, not the Vim Leader command.
+    await toggleAgenda(window)
+    await expect(window.locator('.agenda-notebook')).toBeVisible()
+    await expect(window.locator('.workspace-tab')).toHaveCount(2)
+
     await window.evaluate(() => {
       const probe: SwitchProbe = {
         switches: 0,
@@ -51,7 +57,7 @@ for (const scenario of [
       globalThis.addEventListener(
         'keydown',
         (event) => {
-          if (event.metaKey && event.key.toLowerCase() === 'p') {
+          if (event.metaKey && event.shiftKey && event.code === 'BracketRight') {
             probe.switches++
             if (event.repeat) probe.repeatedSwitches++
           } else if (!event.metaKey && ['j', 'k'].includes(event.key)) {
@@ -66,7 +72,7 @@ for (const scenario of [
       globalThis.addEventListener(
         'keyup',
         (event) => {
-          if (event.key.toLowerCase() === 'p' && probe.releaseDelay === null)
+          if (event.code === 'BracketRight' && probe.releaseDelay === null)
             probe.releaseDelay = performance.now() - event.timeStamp
         },
         true,
@@ -92,14 +98,14 @@ for (const scenario of [
         win.webContents.getURL().includes('index.html'),
       )!.webContents
       let switches = 1
-      target.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: ['meta'] })
+      target.sendInputEvent({ type: 'keyDown', keyCode: ']', modifiers: ['meta', 'shift'] })
       const timer = setInterval(() => {
-        target.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: ['meta', 'isautorepeat'] })
+        target.sendInputEvent({ type: 'keyDown', keyCode: ']', modifiers: ['meta', 'shift', 'isautorepeat'] })
         switches++
       }, 1000 / scenario.hz)
       await new Promise((resolve) => setTimeout(resolve, 10000))
       clearInterval(timer)
-      target.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: ['meta'] })
+      target.sendInputEvent({ type: 'keyUp', keyCode: ']', modifiers: ['meta', 'shift'] })
       return switches
     }, scenario)
     await window.waitForFunction(
@@ -109,17 +115,17 @@ for (const scenario of [
       () => (globalThis as unknown as { switchProbe: SwitchProbe }).switchProbe.releaseDelay!,
     )
     expect(releaseDelay).toBeLessThan(50)
-    const correctDestination = (await window.locator('.agenda-notebook').count()) > 0 !== scenario.agenda
+    const needsSwitch = (await window.locator('.agenda-notebook').count()) > 0 !== scenario.agenda
     const navigation = await app.evaluate(
-      async ({ BrowserWindow }, { scenario, correctDestination }) => {
+      async ({ BrowserWindow }, { scenario, needsSwitch }) => {
         const target = BrowserWindow.getAllWindows().find((win) =>
           win.webContents.getURL().includes('index.html'),
         )!.webContents
         // Select the destination with a distinct press, then feed navigation without waiting for
         // that view to settle. The release-delay assertion above also detects a preexisting backlog.
-        if (correctDestination) {
-          target.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: ['meta'] })
-          target.sendInputEvent({ type: 'keyUp', keyCode: 'P', modifiers: ['meta'] })
+        if (needsSwitch) {
+          target.sendInputEvent({ type: 'keyDown', keyCode: ']', modifiers: ['meta', 'shift'] })
+          target.sendInputEvent({ type: 'keyUp', keyCode: ']', modifiers: ['meta', 'shift'] })
         }
 
         let navigation = 0
@@ -136,9 +142,9 @@ for (const scenario of [
         }
         return navigation
       },
-      { scenario, correctDestination },
+      { scenario, needsSwitch },
     )
-    const sent = { switches: switches + (correctDestination ? 1 : 0), navigation }
+    const sent = { switches: switches + (needsSwitch ? 1 : 0), navigation }
     await window.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     )

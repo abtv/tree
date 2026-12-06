@@ -1,4 +1,4 @@
-import { agendaSeed, expect, launchTree, round, seedDocument, test } from './fixtures'
+import { agendaSeed, expect, launchTree, round, seedDocument, test, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 // @requirement PRODUCT.md §22.1
@@ -24,7 +24,7 @@ test('line numbers keep Tree and Agenda navigation bounded at scale', async ({ u
   })
 
   for (const view of ['tree', 'agenda']) {
-    if (view === 'agenda') await window.keyboard.press('Meta+p')
+    if (view === 'agenda') await toggleAgenda(window)
     const first = window.locator(`[data-node-id="${view === 'tree' ? 'tree-0' : 'dated-0'}"] .node-input`)
     await first.focus()
 

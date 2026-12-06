@@ -1,4 +1,4 @@
-import { agendaSeed, expect, launchTree, round, seedDocument, setCalendarDate, test } from './fixtures'
+import { agendaSeed, expect, launchTree, round, seedDocument, setCalendarDate, test, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 type LaunchedApp = Awaited<ReturnType<typeof launchTree>>['app']
@@ -28,7 +28,7 @@ test('Agenda horizontal navigation stays responsive with bounded mounted rows an
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
   await installSaveProbe(app)
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   await window.locator('[data-node-id="dated-0"] .node-input').first().click()
   await window.keyboard.press('$')
   const keys = ['l', 'h']
@@ -79,7 +79,7 @@ test('Agenda Replace row clicks stay responsive with bounded mounted rows and no
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
   await installSaveProbe(app)
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   const destination = window.locator('[data-node-id="dated-0"] .node-input').first()
 
   await destination.click()
@@ -132,7 +132,7 @@ test('Agenda typing keeps mounted rows bounded and stays within the interactive 
   seedDocument(userDataDir, agendaSeed(6000))
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   await window.locator('[data-node-id="dated-0"] .node-input').first().click()
   const input = window.locator('[data-node-id="dated-0"] .node-input')
 
@@ -178,7 +178,7 @@ test('Agenda keystrokes that change date recognition stay within the interactive
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
   await installSaveProbe(app)
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   await window.locator('[data-node-id="dated-0"] .node-input').first().click()
   const input = window.locator('[data-node-id="dated-0"] .node-input')
 
@@ -243,7 +243,7 @@ test('Agenda open, scroll, week switching and vertical motion stay responsive in
       'keydown',
       (event) => {
         const samples =
-          event.metaKey && event.key === 'p'
+          event.key === 'p'
             ? probe.open
             : probe.measureWeeks && ['ArrowUp', 'ArrowDown'].includes(event.key)
               ? probe.weeks
@@ -256,7 +256,7 @@ test('Agenda open, scroll, week switching and vertical motion stay responsive in
       { capture: true },
     )
   })
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
 
   await expect(window.getByLabel('Agenda week', { exact: true })).toBeVisible()
   await expect(window.locator('.agenda-notebook-heading[data-selected="true"]')).toBeFocused()

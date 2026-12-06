@@ -57,6 +57,12 @@ export const test = base.extend<{ userDataDir: string }>({
 
 export { expect }
 
+/** Switch views from Vim Normal mode. The final key, p, invokes the view change. */
+export async function toggleAgenda(window: Page): Promise<void> {
+  await window.keyboard.press('Space')
+  await window.keyboard.press('p')
+}
+
 /** Fix calendar dates without replacing the native timers, animation frames or performance clock being measured. */
 export async function setCalendarDate(window: Page, today: Date): Promise<void> {
   await window.evaluate((timestamp) => {

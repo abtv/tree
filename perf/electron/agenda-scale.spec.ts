@@ -1,4 +1,4 @@
-import { expect, launchTree, round, seedDocument, setCalendarDate, test, type Seed } from './fixtures'
+import { expect, launchTree, round, seedDocument, setCalendarDate, test, type Seed, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 import { writeFileSync } from 'node:fs'
 import { dayNumberOf } from '../../src/domain/calendar-date'
@@ -86,7 +86,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
         document.addEventListener(
           'keydown',
           (event) => {
-            const key = event.metaKey && event.key === 'p' ? 'open' : event.key
+            const key = event.key === 'p' ? 'open' : event.key
             if (!['open', 'j', 'k', 'a', '5', 'u'].includes(key)) return
             requestAnimationFrame(() =>
               requestAnimationFrame(() => (samples[key] ??= []).push(performance.now() - event.timeStamp)),
@@ -95,7 +95,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
           { capture: true },
         )
       })
-      await window.keyboard.press('Meta+p')
+      await toggleAgenda(window)
 
       await expect(window.getByLabel('Agenda week')).toBeVisible()
 
@@ -193,6 +193,7 @@ for (const shape of ['wide', 'deep', 'mixed'] as const) {
       const dates = samples['5']!.slice(0, 15).toSorted((a, b) => a - b)
 
       expect(motion).toHaveLength(40)
+      expect(samples.open).toHaveLength(1)
       expect(typing).toHaveLength(30)
       expect(dates).toHaveLength(15)
 

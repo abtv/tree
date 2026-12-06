@@ -982,7 +982,7 @@ npm run test:perf -- --project=electron
 
 `make test-perf` combines domain timing guards, both performance projects, and the Safari/Electron comparison. For selected Electron specs, use `npm run test:perf -- --project=electron <specs>`. For the browser archive scenarios, use `npm run test:perf -- --project=web` ([Browser archive performance](../src/web/README.md#browser-archive-performance)).
 
-Some Electron performance scenarios, including `perf/electron/agenda.spec.ts` and `perf/electron/search.spec.ts`, still use the former `Cmd+P` shortcut to open Agenda. Those scenarios cannot validate the current Agenda until their setup is updated. The [Safari/Electron comparison](../src/web/README.md#local-safari-performance-comparisons) has the same limitation.
+Agenda performance scenarios open Agenda with Vim `<Leader>p`. Opening latency starts at the final `p` key, when the view command runs. The sustained switching scenarios open Tree and Agenda in two tabs, then use the repeating Show Next Tab shortcut (`Cmd+Shift+]`) before measuring navigation in the destination view.
 
 Known Electron/macOS issue (observed on macOS 26.6.2, November 2026): the idle main-process delay guard in `perf/electron/notes-archive.spec.ts` can fail on Electron 45.2.1 and 45.2.3. Native sampling traced the wait to Chromium's window-occlusion checker calling AppKit's ordered-window query. The same failure reproduces on the unchanged commit before the windowing-threshold reduction; selecting Electron 44.10.1 removed this measured main delay in controlled runs. Electron 45.2.3 produced both passing and failing runs. These observations do not establish behavior on other systems, physical keyboard latency, or a validated production downgrade.
 

@@ -141,21 +141,36 @@ async function close() {
 function seed(kind: Scenario) {
   const today = new Date()
   const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  const count = kind === 'agenda' ? 3000 : 10000
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000
   return {
-    version: 1,
+    version: 8,
+    view: { expandedIds: [] },
     document: {
       roots: [
         {
           id: 'root',
           text: 'Synthetic performance document',
-          children: Array.from({ length: count }, (_, index) => ({
+          children: Array.from({ length: kind === 'agenda' ? 1 : 10000 }, (_, index) => ({
             id: `n${index}`,
-            text: kind === 'agenda' ? `${date} Item ${index} Review the synthetic rollout details.` : `Child ${index}`,
+            text: `Child ${index}`,
             children: [],
           })),
         },
       ],
+      agendaDays:
+        kind === 'agenda'
+          ? [
+              {
+                id: `agenda-day:${day}`,
+                text: date,
+                children: Array.from({ length: 3000 }, (_, index) => ({
+                  id: `calendar-${index}`,
+                  text: `${date} Item ${index} Review the synthetic rollout details.`,
+                  children: [],
+                })),
+              },
+            ]
+          : [],
     },
     location: { currentParentId: 'root', selectedNodeId: 'n0' },
   }
@@ -226,9 +241,9 @@ async function probe() {
       'keydown',
       (event) => {
         const samples =
-          event.metaKey && event.key === 'p'
+          event.key === 'p' && !document.querySelector('.agenda-notebook')
             ? window.perfProbe.open
-            : ['j', 'k'].includes(event.key) && document.querySelector('.agenda-list')
+            : ['j', 'k'].includes(event.key) && document.querySelector('.agenda-notebook')
               ? window.perfProbe.motion
               : null
         if (!samples) return
@@ -293,37 +308,19 @@ async function run(kind: Scenario) {
   if (kind === 'typing') {
     metrics = await typeMeasured('abcdefghijklmnopqrstuvwxyz'.repeat(2))
   } else if (kind === 'agenda') {
-    // The same native shortcut opens Agenda in both products.
-    if (browser === 'electron') await page.keyboard.press('Meta+p')
-    else
-      await webdriver(`/session/${session}/actions`, {
-        actions: [
-          {
-            type: 'key',
-            id: 'keyboard',
-            actions: [
-              { type: 'keyDown', value: '\uE03D' },
-              { type: 'keyDown', value: 'p' },
-              { type: 'keyUp', value: 'p' },
-              { type: 'keyUp', value: '\uE03D' },
-            ],
-          },
-        ],
-      })
-    await waitFor(() => !!document.querySelector('[aria-label="Agenda timeline"]'))
-    await waitFor(() => window.perfProbe.open.length > 0)
-    const before = await evaluate(() =>
-      document.querySelector('.agenda-row[aria-selected="true"]')?.getAttribute('data-agenda-key'),
-    )
+    // Both apps use Vim Leader p. Measure from the final key, which opens Agenda.
+    await key(' p')
+    await waitFor(() => document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]'))
+    await waitFor(() => window.perfProbe.open.length === 1)
     for (let index = 0; index < 20; index++) {
       await key('j')
       await delay(35)
     }
     await waitFor(() => window.perfProbe.motion.length === 20)
-    const after = await evaluate(() =>
-      document.querySelector('.agenda-row[aria-selected="true"]')?.getAttribute('data-agenda-key'),
+    const focusedNote = await evaluate(() =>
+      document.activeElement?.closest('.agenda-notebook [data-node-id]')?.getAttribute('data-node-id'),
     )
-    assert(before && after && before !== after, 'Agenda navigation did not change selected node')
+    assert.equal(focusedNote, 'calendar-19', 'Agenda navigation did not reach the twentieth note')
     const agenda = await evaluate(async () => {
       const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       await frame()
@@ -337,12 +334,12 @@ async function run(kind: Scenario) {
       }
       return {
         scroll: samples,
-        mountedRows: document.querySelectorAll('.agenda-row').length,
+        mountedRows: document.querySelectorAll('.agenda-notebook .node-row').length,
         maxScroll: viewport.scrollHeight - viewport.clientHeight,
       }
     })
     assert(agenda.maxScroll > 0, 'Agenda did not scroll')
-    assert(agenda.mountedRows < 100, 'Agenda rows are not windowed')
+    assert(agenda.mountedRows > 0 && agenda.mountedRows < 100, 'Agenda rows are not windowed')
     metrics = {
       scroll: summarize(agenda.scroll),
       mountedRows: agenda.mountedRows,

@@ -1,4 +1,14 @@
-import { agendaSeed, expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
+import {
+  agendaSeed,
+  expect,
+  launchTree,
+  round,
+  seedDocument,
+  setCalendarDate,
+  test,
+  wideSeed,
+  toggleAgenda,
+} from './fixtures'
 import { MemoryProbe } from './memory-probe'
 import { recordPerfResult } from '../results'
 import type { TreeNode } from '../../src/domain/document'
@@ -12,7 +22,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await setCalendarDate(window, today)
 
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   await window.keyboard.press('/')
   const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
 
@@ -150,7 +160,8 @@ test(
         await prompt.fill(`absent ${index}`)
         await prompt.fill(`Item ${index}`)
         await window.keyboard.press('Escape')
-        await window.keyboard.press('Meta+p')
+        await toggleAgenda(window)
+        await expect(window.locator('.agenda-notebook')).toHaveCount(index % 2 === 0 ? 1 : 0)
       }
 
       await expect(window.locator('.search-count')).toHaveCount(0)

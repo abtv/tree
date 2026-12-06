@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { agendaDay, expect, launchTree, round, seedDocument, setCalendarDate, test } from './fixtures'
+import { agendaDay, expect, launchTree, round, seedDocument, setCalendarDate, test, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 interface MotionSample {
@@ -37,7 +37,7 @@ for (const { view, size, start, scenario, processingBudgetMs } of [
     await setCalendarDate(window, today)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
     if (view === 'Agenda') {
-      await window.keyboard.press('Meta+p')
+      await toggleAgenda(window)
       await window.keyboard.press('j')
     }
     const editor = (index: number) => window.locator(`.node-row[data-node-id="review-${index}"] .node-input`)

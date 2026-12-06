@@ -1,4 +1,4 @@
-import { agendaDay, expect, launchTree, seedDocument, test, round } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, test, round, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 // @requirement PRODUCT.md §22.1
@@ -38,7 +38,7 @@ test('pending Tree save does not stall held Agenda navigation on 100000 nodes', 
   await window.keyboard.type(' edited')
   await window.keyboard.press('Escape')
   await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Tree origin edited')
-  await window.keyboard.press('Meta+p')
+  await toggleAgenda(window)
   await window.keyboard.press('j')
   await expect(window.locator('[data-node-id="save-0"] .node-input')).toBeFocused()
   await window.evaluate(

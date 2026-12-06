@@ -264,12 +264,10 @@ or durability of a physical backup disk.
 
 ### Local Safari performance comparisons
 
-The macOS command `npm run test:perf:safari` is currently blocked at the Agenda
-scenario. The runner still uses `Cmd+P` and the former Agenda timeline selectors.
-It cannot complete a full comparison until that scenario uses the current Agenda.
-
-The comparison is designed to measure typing in a large Tree, opening and navigating
-Agenda, and typing while an automatic save is pending. The command builds both
+The macOS command `npm run test:perf:safari` measures typing in a large Tree,
+opening and navigating Agenda, and typing while an automatic save is pending.
+Both apps open Agenda with Vim `<Leader>p` and measure opening from the final
+`p` key. The command builds both
 versions. Its runner, `perf/comparisons/safari-electron.mts`, starts a temporary
 loopback server and SafariDriver on port 7056, and runs the same scenarios serially
 in visible Safari and Electron.

@@ -1,4 +1,4 @@
-import { agendaSeed, expect, launchTree, seedDocument, test } from './fixtures'
+import { agendaSeed, expect, launchTree, seedDocument, test, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 for (const view of ['Tree', 'Agenda'] as const) {
@@ -7,7 +7,7 @@ for (const view of ['Tree', 'Agenda'] as const) {
     seedDocument(userDataDir, agendaSeed(100))
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     if (view === 'Agenda') {
-      await window.keyboard.press('Meta+p')
+      await toggleAgenda(window)
       await window.keyboard.press('j')
     }
     const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'dated-0' : 'tree-0'}"] .node-input`)

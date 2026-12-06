@@ -1,4 +1,4 @@
-import { agendaDay, expect, launchTree, seedDocument, setCalendarDate, test } from './fixtures'
+import { agendaDay, expect, launchTree, seedDocument, setCalendarDate, test, toggleAgenda } from './fixtures'
 import { recordPerfResult } from '../results'
 
 for (const count of [80, 10000]) {
@@ -47,7 +47,7 @@ for (const count of [80, 10000]) {
     }
 
     const beforeOpen = await layouts()
-    await window.keyboard.press('Meta+p')
+    await toggleAgenda(window)
     await settle()
     const openLayouts = (await layouts()) - beforeOpen
 

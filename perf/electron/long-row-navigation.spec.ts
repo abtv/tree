@@ -1,5 +1,15 @@
 import type { Locator } from '@playwright/test'
-import { agendaDay, expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
+import {
+  agendaDay,
+  expect,
+  launchTree,
+  round,
+  seedDocument,
+  setCalendarDate,
+  test,
+  wideSeed,
+  toggleAgenda,
+} from './fixtures'
 import { recordPerfResult } from '../results'
 
 async function caretOffset(input: Locator): Promise<number> {
@@ -30,7 +40,7 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
 
   for (const view of ['tree', 'agenda']) {
     if (view === 'agenda') {
-      await window.keyboard.press('Meta+p')
+      await toggleAgenda(window)
       await window.keyboard.press('j')
     }
     const input = window.locator(`[data-node-id="${view === 'tree' ? 'c0' : 'calendar-c0'}"] .node-input`)
