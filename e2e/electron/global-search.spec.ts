@@ -109,10 +109,9 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await window.keyboard.press('Meta+;')
     await window.keyboard.press('Enter')
 
-    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-    await expect(heading).toBeFocused()
-    await expect(heading).toHaveValue('Alpha')
-    await expect(window.locator('[data-node-id="child"] .node-input')).toBeVisible()
+    await expect(node(window, 1)).toBeFocused()
+    await expect(node(window, 1)).toHaveValue('Alpha')
+    await expect(window.locator('[data-node-id="child"] .node-input')).toHaveCount(0)
   })
 })
 
@@ -305,10 +304,10 @@ test.describe('Search popup geometry (mode-independent)', () => {
 
       await window.keyboard.press('ArrowUp')
       await window.keyboard.press('Enter')
-      const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-      await expect(parentHeading).toHaveValue('Project 00')
-      await expect(parentHeading).toBeFocused()
-      await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeVisible()
+      const project = window.getByRole('textbox', { name: 'Node 1', exact: true })
+      await expect(project).toHaveValue('Project 00')
+      await expect(project).toBeFocused()
+      await expect(window.locator('[data-node-id="star-0"] .node-input')).toHaveCount(0)
     },
   )
 
@@ -353,9 +352,8 @@ test.describe('Search popup geometry (mode-independent)', () => {
       }
 
       await list.locator('.recent-node-group-path').first().click()
-      const parentHeading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-      await expect(parentHeading).toHaveValue('Project A')
-      await expect(parentHeading).toBeFocused()
+      await expect(node(window, 1)).toHaveValue('Project A')
+      await expect(node(window, 1)).toBeFocused()
       await window.keyboard.press('Meta+;')
       await expect(input).toBeFocused()
       await window.keyboard.type('Needle')

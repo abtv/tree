@@ -197,7 +197,7 @@ export function GlobalSearchPopup({
   isEditorComposing,
   beforeOpen,
   beforeVisit,
-  openNodesInNewTab = false,
+  workspaceTabsAvailable = false,
   openRef,
   attachmentImages,
 }: {
@@ -207,7 +207,7 @@ export function GlobalSearchPopup({
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   beforeVisit(): void
-  openNodesInNewTab?: boolean
+  workspaceTabsAvailable?: boolean
   openRef?: { current: (() => void) | undefined }
   attachmentImages?: AttachmentImageCache
 }): React.JSX.Element | null {
@@ -292,8 +292,10 @@ export function GlobalSearchPopup({
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
     if (target.kind === 'keyword') {
-      store.openKeyword(target.id, openingCaret.current ?? caret)
-    } else if (openNodesInNewTab) {
+      const cursor = openingCaret.current ?? caret
+      if (workspaceTabsAvailable) store.openKeywordSearchResult(target.id, cursor)
+      else store.openKeyword(target.id, cursor)
+    } else if (workspaceTabsAvailable) {
       store.openSearchResult(target.id, { cursor: caret ?? openingCaret.current })
     } else {
       store.openSearchResult(target.id)

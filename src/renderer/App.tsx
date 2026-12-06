@@ -313,6 +313,14 @@ export function App({
     },
     [preferences],
   )
+  useLayoutEffect(() => {
+    if (!vimEnabled) return
+    return store.onWorkspaceTabActivation(() => {
+      if (vimTextCommandState.mode === 'normal') return
+      if (vimTextCommandState.mode === 'visual-node') vimTextCommandState.nodeVisual?.exit()
+      vimTextCommandState.setMode('normal')
+    })
+  }, [store, vimEnabled, vimTextCommandState])
   const beforeViewChange = useCallback(() => {
     const active = document.activeElement
     prepareVimCommand(
@@ -915,7 +923,7 @@ export function App({
       )}
       <GlobalSearchPopup
         openRef={openGlobalSearch}
-        openNodesInNewTab={workspaceTabsAvailable}
+        workspaceTabsAvailable={workspaceTabsAvailable}
         store={store}
         attachmentImages={attachmentImages}
         shortcuts={shortcuts}

@@ -86,12 +86,7 @@ test(
     await expect(node(window, 2)).toBeFocused()
     await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
     await expect(node(window, 1)).toHaveValue('original note')
-
-    await keys(window, 'Meta+1')
-
-    await expect(window.locator('.workspace-tab')).toHaveCount(2)
-    await expect(node(window, 1)).toBeFocused()
-    await expect(help).toHaveCount(0)
+    await expect(window.locator('.workspace-tab')).toHaveCount(0)
   },
 )
 

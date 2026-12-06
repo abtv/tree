@@ -38,7 +38,7 @@ import {
   pointerCellTransition,
   pointerSelectionTransition,
 } from './vim-caret-transition'
-import { revealInViewport } from './scroll-viewport'
+import { revealInViewport, viewportScroller } from './scroll-viewport'
 import { createViewportReveal } from './viewport-reveal'
 import { moveViewportSelection } from './vim-viewport-motion'
 import type { VimFoldCommand, VimRegister, VimStructuralChange, VimViewportMotion } from './vim-keyboard-types'
@@ -736,6 +736,10 @@ export function useNodeInputBindings({
         if (!keepSearchFocus) input.focus({ preventScroll: true })
         if (!preserve) {
           const row = input.closest('.node-row') ?? input
+          if (firstPass && focus.restoreViewportTop !== undefined) {
+            const viewport = viewportScroller()
+            if (viewport !== undefined) viewport.scrollTop = focus.restoreViewportTop
+          }
           if (firstPass && focus.revealLine === 'history') {
             const attachment = hasAttachmentCharacter(input) && focus.cursor === nodeText(input).length
             viewportReveal.beginLine(() => inputs.current.get(focus.nodeId), focus.cursor, isCurrentLine, {
@@ -755,7 +759,7 @@ export function useNodeInputBindings({
           else if (restoring) {
             // Session restoration owns startup alignment and its asynchronous geometry until input.
             if (firstPass) revealInViewport(row, keepContext)
-          } else if (firstPass) viewportReveal.begin(row, keepContext, isCurrent)
+          } else if (firstPass) viewportReveal.begin(row, keepContext && focus.revealOnlyIfNeeded !== true, isCurrent)
           else viewportReveal.correct()
         }
         searchFocus.completeFocusProjection(focus, keepSearchFocus)

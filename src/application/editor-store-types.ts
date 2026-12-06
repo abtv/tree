@@ -60,6 +60,10 @@ export interface Clock {
 export interface FocusIntent {
   /** Reveal a caret line, or the change site of a successful undo or redo. */
   readonly revealLine?: boolean | 'history'
+  /** Selecting a Search result must not move a row that is already fully visible. */
+  readonly revealOnlyIfNeeded?: true
+  /** The destination tab's last scroll offset, applied before revealing a different Search selection. */
+  readonly restoreViewportTop?: number
   /** Going back: place the row at this distance from the top of the window (`docs/PRODUCT.md` §7.1). */
   readonly returnRowTop?: number
   nodeId: NodeId

@@ -24,7 +24,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20, 20.1, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.15 | [interaction.md](product/interaction.md) |
 | 20.2, 20.2.1, 20.2.2, 20.2.3, 20.2.4, 20.2.5, 20.2.6, 20.2.8, 20.2.9, 20.2.10, 20.2.11, 20.2.12, 20.2.13, 20.2.14, 20.2.15, 20.2.16, 20.2.17, 20.2.19, 20.2.20, 20.2.21, 20.2.22, 20.2.23, 20.2.24, 20.2.25, 20.2.27, 20.2.32, 20.2.33 | [vim.md](product/vim.md) |
 | 20.2.7, 20.2.28, 20.2.29, 20.2.30 | [command-panel.md](product/command-panel.md) |
-| 20.2.26, 20.2.31, 20.14, 20.14.2, 20.14.3, 20.14.5 | [search.md](product/search.md) |
+| 20.2.26, 20.2.31, 20.14, 20.14.2, 20.14.3, 20.14.5, 20.14.7 | [search.md](product/search.md) |
 | 20.9, 20.9.1, 20.9.2, 20.9.3, 20.10, 20.11, 20.12 | [completion.md](product/completion.md) |
 | 20.16, 20.16.1, 20.16.2, 20.16.3, 20.16.4, 20.16.5 | [keywords.md](product/keywords.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |

@@ -445,10 +445,11 @@ test(
 )
 
 // @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §20.14.7
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.3
 test(
-  'opens Search results in new tabs and returns to the original caret',
+  'opens Search results in new tabs only when needed and returns to the original caret',
   { tag: ['@input', '@render'] },
   async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, seed)
@@ -486,11 +487,85 @@ test(
     await window.getByRole('searchbox').fill('Beta one')
     await results.getByRole('option', { name: 'Beta', exact: true }).click()
 
-    await expect(tabs(window)).toHaveCount(3)
-    expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Beta'])
+    await expect(tabs(window)).toHaveCount(2)
+    expect(await titles(window)).toEqual(['Alpha', 'Beta'])
     expect(await activeIndex(window)).toBe(1)
     await expect(parent(window)).toBeFocused()
     expect(await caret(window)).toBe(0)
+  },
+)
+
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §20.16.3
+test(
+  'reuses a keyword tab for both keyboard and pointer Search results',
+  { tag: '@input' },
+  async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, { ...seed, document: { ...seed.document, keywords: ['Beta'] } })
+    const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
+    const search = window.getByRole('searchbox', { name: 'Search query' })
+    const result = window.getByRole('option', { name: 'Beta', exact: true })
+    await window.keyboard.press('i')
+    await window.keyboard.press('Meta+;')
+    await expect(result).toHaveCount(1)
+    await search.press('Enter')
+
+    await expect(tabs(window)).toHaveCount(2)
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect(window.getByRole('heading', { name: 'Beta' })).toBeVisible()
+
+    await window.keyboard.press('Meta+1')
+    expect(await titles(window)).toEqual(['Top level', 'Beta'])
+    await window.keyboard.press('Meta+;')
+    await result.click()
+
+    await expect(tabs(window)).toHaveCount(2)
+    expect(await activeIndex(window)).toBe(1)
+    await expect(window.getByRole('heading', { name: 'Beta' })).toBeVisible()
+    await window.screenshot({ path: testInfo.outputPath('search-keyword-tab.png') })
+  },
+)
+
+// @requirement PRODUCT.md §20.14
+test(
+  'reuses the parent tab and scrolls only for a result outside its viewport',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    const children = Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, text: `Search row ${i}`, children: [] }))
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'a', text: 'Parent', children }] },
+      location: { currentParentId: 'a', selectedNodeId: 'r0' },
+    })
+    const { window } = await launchTree(userDataDir, { vimPreference: false })
+    const viewport = window.locator('.scroll-viewport')
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+    const visit = async (text: string): Promise<void> => {
+      await window.keyboard.press('Meta+;')
+      await window.getByRole('searchbox').fill(text)
+      await window.getByRole('option', { name: text, exact: true }).click()
+    }
+
+    await viewport.evaluate((element) => (element.scrollTop = 1400))
+    await expect(window.locator('[data-node-id="r60"]')).toBeInViewport({ ratio: 1 })
+    const original = await scrollTop()
+    await visit('Search row 60')
+
+    await expect(window.locator('[data-node-id="r60"] .node-input')).toBeFocused()
+    expect(await scrollTop()).toBe(original)
+    await expect(tabs(window)).toHaveCount(0)
+
+    await window.keyboard.press('Meta+t')
+    await window.keyboard.press('Meta+,')
+    await visit('Search row 61')
+
+    await expect(window.locator('[data-node-id="r61"] .node-input')).toBeFocused()
+    expect(await activeIndex(window)).toBe(0)
+    await expect.poll(scrollTop).toBe(original)
+    await visit('Search row 149')
+
+    await expect(window.locator('[data-node-id="r149"]')).toBeInViewport({ ratio: 1 })
+    expect(await scrollTop()).toBeGreaterThan(original)
+    await expect(tabs(window)).toHaveCount(2)
   },
 )
 
@@ -558,6 +633,43 @@ test('chooses tabs with Vim gt and gT', { tag: '@input' }, async ({ userDataDir 
 
   await expect.poll(async () => (await node(window, 1).inputValue()).length).toBe(before.length - 1)
 })
+
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.2
+test(
+  'ends Vim Insert and Replace on tab changes and keeps the edits',
+  { tag: '@input' },
+  async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, seed)
+    const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
+    const mode = window.getByLabel('Vim mode')
+    await window.keyboard.press('Meta+t')
+    await window.keyboard.type('0iX')
+    await expect(mode).toHaveText('INSERT')
+
+    await window.keyboard.press('Meta+2')
+
+    await expect(mode).toHaveText('INSERT')
+
+    await window.keyboard.press('Meta+1')
+
+    await expect(mode).toHaveText('NORMAL')
+    await expect(node(window, 1)).toBeFocused()
+    await expect(node(window, 1)).toHaveValue('XAlpha')
+    expect(await caret(window)).toBe(0)
+    await window.screenshot({ path: testInfo.outputPath('tab-vim-normal.png') })
+
+    await window.keyboard.type('2RZ')
+    await expect(mode).toHaveText('REPLACE')
+
+    await tabs(window).nth(1).click()
+
+    await expect(mode).toHaveText('NORMAL')
+    await expect(node(window, 1)).toBeFocused()
+    await expect(node(window, 1)).toHaveValue('ZAlpha')
+    expect(await caret(window)).toBe(1)
+  },
+)
 
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §27.4

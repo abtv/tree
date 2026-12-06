@@ -10,10 +10,11 @@ The tab commands are available while the notes are open. They do nothing while a
 
 * `Cmd+T` and **File > New Tab** open a tab right after the active tab and make it active. The new tab starts at the place of the tab it was opened from (§27.3), with the same view, current parent, selected node and caret. Opened from the Agenda tab, the new tab shows Tree at Agenda's original Tree location with its selection and caret, because only one tab shows Agenda (§23.1).
 * View > Agenda opens Agenda in its own tab, or makes the tab that shows Agenda active (§23.1).
-* Opening a node or group heading from global Search opens a new active tab at the result instead (§20.14). An Agenda result opens in the tab that shows Agenda.
+* Global Search activates a tab that already shows the target or its parent, or opens a new tab at the result (§20.14). An Agenda result opens in the tab that shows Agenda when one is open. A keyword result opens a new tab when no tab shows that keyword.
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A pinned tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
+* With Vim editing enabled, choosing another tab, opening a tab or closing the active tab returns to Normal mode before the new tab becomes active. A command that leaves the active tab unchanged keeps the current mode.
 * The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5). The saved location (§16) is that of the active tab. Each other tab reopens at its own Tree place: its current parent, selected node and the selected row's position in the window. A tab that showed Agenda reopens Agenda at the week of Today, as View > Agenda opens it (§23.1), and a tab that showed a keyword view reopens at the Tree place where the view was opened. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
 * Opening, closing, moving, pinning and unpinning a tab are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
@@ -33,7 +34,7 @@ All tabs share the document, Undo and Redo history (§10) and node folds (§2.4)
 
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, a current parent that no longer exists leaves the tab at the top level, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
 * A tab left in Agenda returns to Agenda at its shown day and marks the current Today, which can differ from the Today of when the tab was left.
-* A keyword view (§20.16.4) lasts only while its tab is active. Leaving the tab closes the view, and the tab returns to the Tree place where the view was opened. A tab opened from a keyword view shows that view, and the tab it was opened from returns to that Tree place.
+* A keyword view opened or chosen by global Search (§20.16.4) stays in its tab until the view or tab closes. Switching back restores the selection if it still exists. A keyword view opened in place by clicking an occurrence and not chosen by Search closes when its tab is left. That tab returns to the Tree place where the view was opened. A new tab opened from a keyword view starts at that view.
 * Find (§20.2.26) belongs to the place it searched, so a tab change closes it and focus stays in the editor.
 
 ### 27.4 Tab Strip

@@ -113,6 +113,7 @@ export function WorkspaceTabBar({
             : {
                 currentParentId: tab.place?.location.currentParentId ?? null,
                 agenda: tab.place?.agendaNotebook !== undefined,
+                keywordLabel: tab.place?.keyword?.view.label,
               },
         )
         const digit = workspaceTabShortcutDigit(index, tabs.tabs.length)

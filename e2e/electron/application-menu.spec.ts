@@ -54,13 +54,14 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
       await clickApplicationMenuItem(app, 'View', 'Tree')
 
       await expect(editor).toBeFocused()
+      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
       expect(
         await editor.evaluate((element) => {
           if (element instanceof HTMLTextAreaElement) return element.selectionStart
-          const selection = element.ownerDocument.getSelection()!
+          const selection = element.ownerDocument.getSelection()!.getRangeAt(0)
           const range = element.ownerDocument.createRange()
           range.selectNodeContents(element)
-          range.setEnd(selection.focusNode!, selection.focusOffset)
+          range.setEnd(selection.startContainer, selection.startOffset)
           return range.toString().length
         }),
       ).toBe(3)

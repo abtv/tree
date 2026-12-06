@@ -87,6 +87,11 @@ export class EditorHistory {
     return this.attachmentCounts.keys()
   }
 
+  /** Whether a departure is still recorded by an undo or redo entry. */
+  public hasRestorableViewOwner(nodeId: NodeId): boolean {
+    return this.departureCounts.has(nodeId)
+  }
+
   /**
    * The view owners whose departure no retained snapshot records any longer, collected since the previous
    * call. A snapshot records the owners that left as it was replaced, and it is the last history state

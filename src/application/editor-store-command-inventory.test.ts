@@ -37,6 +37,7 @@ const exclusions: Record<string, string> = {
   canAskAgent: 'Read-only platform and setting check covered by editor-store-agent.test.ts.',
   disposeSearch: 'Renderer unmount retires search without document changes; editor-search.test.ts covers retirement.',
   openSearchResult: 'Search-result navigation is covered by focused store tests and real popup navigation tests.',
+  openKeywordSearchResult: 'Keyword tab routing and lifecycle are covered by workspace-tab store and popup tests.',
   hideSearch:
     'Search-owned folds require an active asynchronous search; editor-search-folds.property.test.ts generates it.',
   hideSearchAtPointer:

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { alignRowAt, clampRowTop, onViewportScroll, viewportContent } from './scroll-viewport'
+import { alignRowAt, clampRowTop, onViewportScroll, viewportContent, viewportScroller } from './scroll-viewport'
 
 const USER_INPUT_EVENTS = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const
 
@@ -80,11 +80,14 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
     const unsubscribeScroll = onViewportScroll(onScroll)
     const unsubscribeStore = store.subscribe(onPlaceChange)
     const unsubscribeTabs = store.subscribeWorkspaceTabs(onPlaceChange)
-    const unregister = store.registerSelectedRowTopReader(() => {
-      const row = selectedRowElement(store)
-      if (row === undefined) return pendingTop.current
-      return clampRowTop(row, pendingTop.current ?? row.getBoundingClientRect().top)
-    })
+    const unregister = store.registerSelectedRowTopReader(
+      () => {
+        const row = selectedRowElement(store)
+        if (row === undefined) return pendingTop.current
+        return clampRowTop(row, pendingTop.current ?? row.getBoundingClientRect().top)
+      },
+      () => viewportScroller()?.scrollTop,
+    )
     return () => {
       observer?.disconnect()
       for (const type of USER_INPUT_EVENTS) globalThis.removeEventListener(type, onUserInput, { capture: true })

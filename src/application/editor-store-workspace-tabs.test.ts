@@ -4,6 +4,7 @@ import type { ReadySnapshot } from './editor-runtime-state'
 import type { Document, PersistedEditorState, PersistedWorkspaceTabs, TreeNode } from '../domain/document'
 import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
 import { agendaDayId } from '../domain/document-agenda'
+import { HISTORY_LIMIT } from './editor-history'
 
 const node = (id: string, children: TreeNode[] = [], text = id): TreeNode => ({ id, text, children })
 
@@ -111,7 +112,7 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  it('keeps the original row position and caret when a Search result opens the same node in a new tab', async () => {
+  it('keeps the active tab and caret when Search finds its selected node', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 200)
     store.selectNode('x', 3)
@@ -123,13 +124,121 @@ describe('workspace tabs in the editor', () => {
 
     store.openSearchResult('x', { cursor: 3 })
 
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3 })
+  })
+
+  // @requirement PRODUCT.md §20.14
+  it('selects a branch in its already open parent tab without entering the branch', async () => {
+    const { store, measure } = await open()
+    enter(store, measure, 'a', 200)
+    store.openWorkspaceTab(0)
+    store.navigateToRoot()
+
+    store.openSearchResult('b', { cursor: 0 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 0 })
+
+    store.openSearchResult('other', { cursor: 0 })
+
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0 })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+  })
+
+  // @requirement PRODUCT.md §20.14
+  // @requirement PRODUCT.md §27.1
+  it('reuses a Search keyword tab with its live caret and saves only its Tree origin', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex', 1)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).keywordView?.label).toBe('Alex')
+    expect(ready(store).location.selectedNodeId).toBe('other')
+
+    store.switchWorkspaceTab(0, 4)
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.view?.workspaceTabs?.list[1]).toMatchObject({
+      location: { currentParentId: null, selectedNodeId: 'a' },
+    })
+    expect(saves.at(-1)?.view?.workspaceTabs?.list[1]).not.toHaveProperty('keyword')
+
+    store.openKeywordSearchResult('alex', 1)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).keywordView?.label).toBe('Alex')
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 4 })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('keeps a reused keyword view that was first opened in place', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.openKeyword('alex')
+
+    store.openKeywordSearchResult('alex', 2)
+    store.switchWorkspaceTab(0, 2)
+    store.openKeywordSearchResult('alex')
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).keywordView?.label).toBe('Alex')
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it.each(['active', 'inactive'])(
+    'restores a deleted member after leaving a keyword tab (%s when deleted)',
+    async (tab) => {
+      const { store } = await open({ workspaceTabs: true })
+      store.openKeywordSearchResult('alex')
+      store.editText('other', 'No keyword here')
+      if (tab === 'inactive') {
+        store.switchWorkspaceTab(0, 0)
+        store.selectNode('other', 0)
+      }
+
+      expect(store.deleteSelected()).toBe(true)
+      if (tab === 'active') store.switchWorkspaceTab(0, 0)
+      store.switchWorkspaceTab(1, 0)
+      store.undo()
+
+      expect(ready(store).keywordView?.label).toBe('Alex')
+      expect(store.getVisibleRows().map(({ node }) => node.id)).toContain('other')
+    },
+  )
+
+  it('drops inactive keyword members once history can no longer restore them', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex')
+    store.switchWorkspaceTab(0, 0)
+    store.selectNode('other', 0)
+    expect(store.deleteSelected()).toBe(true)
+
+    for (let edit = 0; edit < HISTORY_LIMIT; edit++) {
+      store.editText('a', `Edit ${edit}`)
+      store.endTextSession()
+    }
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).keywordView?.members.has('other')).toBe(false)
+  })
+
+  it('remembers a new match listed after returning to its keyword tab', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex')
+    store.switchWorkspaceTab(0, 0)
+    store.editText('a', 'Alex branch')
+    store.switchWorkspaceTab(1, 0)
+    expect(store.getVisibleRows().map(({ node }) => node.id)).toEqual(['a', 'other'])
 
     store.switchWorkspaceTab(0, 0)
+    store.editText('a', 'Ordinary branch')
+    store.switchWorkspaceTab(1, 0)
 
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3, returnRowTop: 140 })
+    expect(store.getVisibleRows().map(({ node }) => node.id)).toEqual(['a', 'other'])
   })
 
   it('copies Back row positions into a new tab and keeps them for each tab', async () => {
@@ -579,9 +688,10 @@ describe('Agenda in its own workspace tab', () => {
     expect(store.getWorkspaceTabs().active).toBe(1)
     expect(agendaTabs(store)).toEqual([1])
 
-    store.openSearchResult('note', { cursor: 0 })
+    store.openSearchResult('note', { cursor: 2 })
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+    expect(ready(store).focus).toMatchObject({ nodeId: 'note', cursor: 2 })
 
     store.openSearchResult('x', { cursor: 0 })
 
@@ -594,6 +704,45 @@ describe('Agenda in its own workspace tab', () => {
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
     expect(agendaTabs(store)).toEqual([1])
     expect(ready(store).location.selectedNodeId).toBe('note')
+  })
+
+  // @requirement PRODUCT.md §23.1
+  it('returns from Agenda to the most recent tab even when that tab shows a keyword', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex')
+    store.showAgendaTab(0)
+    store.closeWorkspaceTab(0)
+
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 1 }, { id: 2 }] })
+    expect(ready(store).keywordView?.label).toBe('Alex')
+    expect(agendaTabs(store)).toEqual([1])
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('selects a branch in the open Agenda day while its date heading is selected', async () => {
+    const { store } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 8,
+        document: {
+          ...document,
+          agendaDays: [node(agendaDayId(day), [node('branch', [node('child')])], '2026-12-03')],
+        },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      },
+    })
+    store.showAgendaTab(0)
+    store.selectNotebookDay(day, 'day')
+    const weekReturn = ready(store).agendaNotebook?.returnToWeek
+    expect(weekReturn).toBeDefined()
+
+    store.openSearchResult('branch', { cursor: 0 })
+
+    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'branch' })
+    expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
   })
 
   // @requirement PRODUCT.md §20.14

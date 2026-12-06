@@ -15,6 +15,7 @@ import type { VisibleRow } from './visible-rows'
 export interface KeywordViewState {
   readonly key: string
   readonly label: string
+  readonly keepInWorkspaceTab?: true
   readonly origin: { readonly location: Location; readonly cursor: number }
   /** Nodes listed since opening stay listed, so an edit never removes a row under the caret. */
   readonly members: ReadonlySet<NodeId>
@@ -30,10 +31,12 @@ export function openKeywordView(
   keywordLabel: string,
   origin: KeywordViewState['origin'],
   members: readonly TreeNode[],
+  keepInWorkspaceTab = false,
 ): KeywordViewState {
   const view: KeywordViewState = {
     key,
     label: keywordLabel,
+    ...(keepInWorkspaceTab ? { keepInWorkspaceTab: true } : {}),
     origin,
     members: new Set(members.map((node) => node.id)),
     expansion: COLLAPSED_EXPANSION_STATE,

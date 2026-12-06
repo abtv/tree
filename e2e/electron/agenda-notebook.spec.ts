@@ -163,6 +163,47 @@ test(
   },
 )
 
+// @requirement PRODUCT.md §20.14.7
+test(
+  'selects a Search result in the open Agenda day and keeps its return to the week',
+  { tag: '@input' },
+  async ({ userDataDir }) => {
+    const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+    seedDocument(userDataDir, {
+      version: 8,
+      document: {
+        roots: [{ id: 'origin', text: 'Tree note', children: [] }],
+        agendaDays: [
+          {
+            id: agendaDayId(today),
+            text: '2026-10-08',
+            children: [
+              { id: 'branch', text: 'Project note', children: [{ id: 'child', text: 'Follow-up', children: [] }] },
+            ],
+          },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'origin' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setAgendaToday(window)
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await window.keyboard.press('Meta+.')
+    const week = window.getByLabel('Agenda week')
+    await expect(week).toHaveCount(0)
+
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox').fill('Project note')
+    await window.getByRole('option', { name: 'Project note', exact: true }).click()
+
+    await expect(window.locator('[data-node-id="branch"] .node-input')).toBeFocused()
+    await expect(window.locator('.location-bar')).not.toContainText('Project note')
+    await expect(window.locator('.workspace-tab')).toHaveCount(2)
+    await window.keyboard.press('Meta+,')
+    await expect(week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })).toBeFocused()
+  },
+)
+
 // @requirement PRODUCT.md §23.3
 // @requirement PRODUCT.md §23.4
 // @requirement PRODUCT.md §23.5
@@ -216,6 +257,8 @@ test(
     await expect(week).toHaveCount(0)
     const note = window.locator('[data-node-id="day-0-0"] .node-input')
     await note.click()
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await window.keyboard.press('i')
     await window.keyboard.press('End')
     await window.keyboard.type(' edited')
     await expect(note).toHaveValue('Calendar note 1 edited')
