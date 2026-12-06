@@ -33,7 +33,7 @@ import {
   type BooleanPreferenceStore,
   type WindowBounds,
 } from '../../infrastructure/main/window-state'
-import { ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
+import { type AgentToolAccess, ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
 import { appearanceThemeSource, type AppearancePreference } from '../../shared/appearance'
 import { applicationMenuTemplate } from './application-menu'
 import { createMenuIcons, type MenuIcons } from './menu-icons'
@@ -468,18 +468,14 @@ bootstrapApplication({
       void agentRunner
         .toolPolicy()
         .then(
-          // A native message cannot scroll, so it lists only the fixed allow list, never the denied tools.
-          ({ allowed, notOffered }) =>
-            `Claude may use:\n${allowed.map((tool) => `• ${tool}`).join('\n')}\n\n` +
-            (notOffered.length === 0
-              ? ''
-              : `Not offered by a connected service now:\n${notOffered.map((tool) => `• ${tool}`).join('\n')}\n\n`) +
-            'Every other tool is denied, including web search, commands and local files.',
-          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+          (policy): AgentToolAccess => policy,
+          (error: unknown): AgentToolAccess => ({ error: error instanceof Error ? error.message : String(error) }),
         )
-        .then((detail) => {
-          const options = { type: 'info' as const, message: 'Claude Tool Access', detail, buttons: ['OK'] }
-          return mainWindow === null ? dialog.showMessageBox(options) : dialog.showMessageBox(mainWindow, options)
+        .then((access) => {
+          // The renderer shows the lists in a scrollable window, like About.
+          if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
+            mainWindow.webContents.send(ipcEvents.agentToolsRequested, access)
+          }
         })
     }
     notesArchive = createNotesArchiveController({

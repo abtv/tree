@@ -30,8 +30,8 @@ export const KILL_DELAY_MS = 5000
  */
 const BUILT_IN_TOOLS = ['ToolSearch']
 /**
- * The MCP tools Claude may use, by exact name: reads of Jira, Confluence and Google Docs through the
- * claude.ai connectors. The list is fixed in code, so a tool that a service adds or renames, or any
+ * The MCP tools Claude may use, by exact name: reads and searches of Jira, Confluence, Google Docs,
+ * Google Drive and Slack through the claude.ai connectors. The list is fixed in code, so a tool that a service adds or renames, or any
  * tool of another service, stays denied until this list names it. A name is not proof of what a tool
  * does: the Product Owner approves each entry, and the permissions that the user gave the connector
  * in its service decide what a tool can change.
@@ -43,7 +43,25 @@ export const ALLOWED_MCP_TOOLS: readonly string[] = [
   'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
   'mcp__claude_ai_Atlassian__getConfluenceContent',
   'mcp__claude_ai_Atlassian__searchConfluence',
+  'mcp__claude_ai_Atlassian__search',
   'mcp__claude_ai_Google_Docs__read_doc',
+  'mcp__claude_ai_Google_Drive__search_files',
+  'mcp__claude_ai_Google_Drive__list_recent_files',
+  'mcp__claude_ai_Google_Drive__read_file_content',
+  'mcp__claude_ai_Slack__slack_search_public',
+  'mcp__claude_ai_Slack__slack_search_public_and_private',
+  'mcp__claude_ai_Slack__slack_search_channels',
+  'mcp__claude_ai_Slack__slack_search_users',
+  'mcp__claude_ai_Slack__slack_read_channel',
+  'mcp__claude_ai_Slack__slack_read_thread',
+  'mcp__claude_ai_Slack__slack_read_canvas',
+  'mcp__claude_ai_Slack__slack_read_user_profile',
+  'mcp__claude_ai_Slack__slack_search_emojis',
+  'mcp__claude_ai_Slack__slack_read_file',
+  'mcp__claude_ai_Slack__slack_list_channel_members',
+  'mcp__claude_ai_Slack__slack_list_user_channels',
+  'mcp__claude_ai_Slack__slack_get_reactions',
+  'mcp__claude_ai_Slack__slack_read_list',
 ]
 const DISALLOWED_TOOLS = [
   'Bash',

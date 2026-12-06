@@ -63,6 +63,7 @@ export const ipcChannels = {
 export const ipcEvents = {
   updateCommandsChanged: 'tree:update-commands-changed',
   aboutRequested: 'tree:about-requested',
+  agentToolsRequested: 'tree:agent-tools-requested',
   appUpdateRequested: 'tree:app-update-requested',
   appUpdateFinished: 'tree:app-update-finished',
   alwaysOnTopChanged: 'tree:always-on-top-changed',
@@ -177,6 +178,10 @@ export function isTabMenuState(value: unknown): value is TabMenuState {
 
 export type { AgentAnswer, AgentUsage }
 
+/** The tools Claude may use from Tree now and the listed tools no service offers, or why Tree cannot list them. */
+export type AgentToolAccess =
+  { readonly allowed: readonly string[]; readonly notOffered: readonly string[] } | { readonly error: string }
+
 export type ClipboardPayload =
   { kind: 'text'; text: string; links?: readonly LinkRange[] } | { kind: 'image'; png: Uint8Array }
 
@@ -215,6 +220,8 @@ export interface TreeApi {
   onUpdateCommandsChanged?: (listener: (state: UpdateCommandsState) => void) => () => void
   setRendererModalOpen?: (open: boolean) => Promise<void>
   onAboutRequested?: (listener: () => void) => () => void
+  /** Shows the Claude Tool Access window with the tools Claude may use, or why Tree cannot list them. */
+  onAgentToolsRequested?: (listener: (access: AgentToolAccess) => void) => () => void
   setAppUpdateBlocked?: (blocked: boolean) => Promise<void>
   checkAppUpdate?: () => Promise<void>
   confirmAppUpdate?: (id: string, saved: boolean) => Promise<void>

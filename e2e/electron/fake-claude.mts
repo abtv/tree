@@ -39,7 +39,7 @@ function answer(prompt: string): void {
       // Like Claude Code, `--tools` names the only built-in tools of a run.
       ...(argument('--tools')?.split(',') ?? ['Read', 'Bash']),
       ...(existsSync(offeredToolFile) ? [readFileSync(offeredToolFile, 'utf8').trim()] : []),
-      // Three tools of Tree's fixed list; the others are denied, also those whose names only read.
+      // Four tools of Tree's fixed list; the others are denied, also those whose names only read.
       ...(connected
         ? [
             'mcp__claude_ai_Atlassian__getJiraIssue',
@@ -47,13 +47,22 @@ function answer(prompt: string): void {
             'mcp__claude_ai_Atlassian__createJiraIssue',
             'mcp__claude_ai_Google_Docs__read_doc',
             'mcp__claude_ai_Google_Docs__update_doc',
+            'mcp__claude_ai_Slack__slack_search_public',
+            'mcp__claude_ai_Slack__slack_send_message',
             'mcp__claude_ai_Mail__search',
             'mcp__tracker__listIssues',
             'mcp__fetch__fetch',
           ]
         : []),
     ],
-    mcp_servers: ['claude.ai Atlassian', 'claude.ai Google Docs', 'claude.ai Mail', 'tracker', 'fetch'].map((name) => ({
+    mcp_servers: [
+      'claude.ai Atlassian',
+      'claude.ai Google Docs',
+      'claude.ai Slack',
+      'claude.ai Mail',
+      'tracker',
+      'fetch',
+    ].map((name) => ({
       name,
       status: connected ? 'connected' : 'pending',
     })),

@@ -1,5 +1,5 @@
 import iconUrl from '../../assets/icons/tree-icon-source.png?url'
-import { captureFocusRestoration } from './editor-dom'
+import { inlineModalDialog } from './inline-modal-dialog'
 import './about.css'
 
 /** One eagerly mounted dialog, shared by both platform entry points. */
@@ -22,60 +22,13 @@ export function installAboutDialog(version: string, changed: (open: boolean) => 
   dialog.querySelector<HTMLImageElement>('#about-icon')!.src = iconUrl
   dialog.querySelector('#app-version')!.textContent = version
   document.body.append(dialog)
-  const button = dialog.querySelector<HTMLButtonElement>('#about-close')!
-  let restore: () => void = () => undefined
-  let open = false
-
-  const finish = () => {
-    if (!open) return
-    open = false
-    changed(false)
-    restore()
-    restore = () => undefined
-  }
-  const close = () => {
-    dialog.close()
-    finish()
-  }
-  button.addEventListener('click', close)
-  dialog.addEventListener('cancel', (event) => {
-    event.preventDefault()
-    close()
-  })
-  dialog.addEventListener('close', () => {
-    if (!dialog.open) finish()
-  })
-  dialog.addEventListener('click', (event) => {
-    if (event.target !== dialog) return
-    const bounds = dialog.getBoundingClientRect()
-    if (
-      event.clientX < bounds.left ||
-      event.clientX > bounds.right ||
-      event.clientY < bounds.top ||
-      event.clientY > bounds.bottom
-    ) {
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-    }
-  })
+  const modal = inlineModalDialog(dialog, dialog.querySelector<HTMLButtonElement>('#about-close')!, changed)
 
   return {
     show() {
-      if (document.getElementById('root')?.inert || document.querySelector('dialog[open][role="alertdialog"]')) return
-      if (open) {
-        button.focus()
-        return
-      }
-      restore = captureFocusRestoration(document.activeElement, 'native-with-input')
-      dialog.showModal()
-      open = true
-      changed(true)
+      modal.show()
     },
-    close,
-    dispose() {
-      close()
-      dialog.remove()
-    },
+    close: modal.close,
+    dispose: modal.dispose,
   }
 }

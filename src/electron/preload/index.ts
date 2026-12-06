@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
 import {
+  type AgentToolAccess,
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
@@ -116,6 +117,11 @@ export const treeApi: TreeApi = {
     }
     ipcRenderer.on(ipcEvents.aboutRequested, handler)
     return () => ipcRenderer.removeListener(ipcEvents.aboutRequested, handler)
+  },
+  onAgentToolsRequested: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, access: AgentToolAccess): void => listener(access)
+    ipcRenderer.on(ipcEvents.agentToolsRequested, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.agentToolsRequested, handler)
   },
   quit: (requestId) => ipcRenderer.invoke(ipcChannels.quit, requestId),
   quitWithoutSaving: () => ipcRenderer.invoke(ipcChannels.quitWithoutSaving),

@@ -4,7 +4,7 @@
 
 The desktop application can ask the locally installed Claude Code about a node and insert the answer into the notes. The browser version has no Claude answers (§1.4); `Cmd+P` does nothing there.
 
-The feature is experimental and off by default. **Tree > Claude Answers (Experimental)** turns it on or off, and the choice persists across restarts like the other menu preferences. While it is off, `Cmd+P` does nothing and Tree starts no Claude process; requests already running when it is turned off finish, and `Cmd+Option+P` can still stop them. While it is on, **Tree > Claude Tool Access** is also shown (§28.4). Both items are unavailable while About Tree is open (§9.4).
+The feature is experimental and off by default. **Tree > Claude Answers (Experimental)** turns it on or off, and the choice persists across restarts like the other menu preferences. While it is off, `Cmd+P` does nothing and Tree starts no Claude process; requests already running when it is turned off finish, and `Cmd+Option+P` can still stop them. While it is on, **Tree > Claude Tool Access** is also shown (§28.4). Both items are unavailable while About Tree or the Claude Tool Access dialog is open (§9.4).
 
 ### 28.1 Asking
 
@@ -45,7 +45,7 @@ Each question starts a new Claude session. Claude does not know the earlier ques
 
 ### 28.4 Tool Access
 
-Claude may write its answer and read Jira, Confluence and Google Docs through the Atlassian and Google Docs connectors of the user's claude.ai account. Tree keeps a fixed list of the connector tools that Claude may use, by exact name:
+Claude may write its answer and read Jira, Confluence, Google Docs, Google Drive and Slack through the Atlassian, Google Docs, Google Drive and Slack connectors of the user's claude.ai account. Tree keeps a fixed list of the connector tools that Claude may use, by exact name:
 
 | Tool | What it reads |
 | --- | --- |
@@ -55,7 +55,27 @@ Claude may write its answer and read Jira, Confluence and Google Docs through th
 | `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` | Jira issues that match a search |
 | `mcp__claude_ai_Atlassian__getConfluenceContent` | One Confluence page |
 | `mcp__claude_ai_Atlassian__searchConfluence` | Confluence pages that match a search |
+| `mcp__claude_ai_Atlassian__search` | Jira, Confluence and the third-party sources connected to the Atlassian site that match a Rovo search; each call can use Rovo credits |
 | `mcp__claude_ai_Google_Docs__read_doc` | One Google document, by its identifier |
+| `mcp__claude_ai_Google_Drive__search_files` | Google Drive files that match a search |
+| `mcp__claude_ai_Google_Drive__list_recent_files` | The most recent Google Drive files |
+| `mcp__claude_ai_Google_Drive__read_file_content` | The content of one Google Drive file |
+| `mcp__claude_ai_Slack__slack_search_public` | Slack messages and files in public channels that match a search |
+| `mcp__claude_ai_Slack__slack_search_public_and_private` | Slack messages and files in every conversation the user can read, including private channels and direct messages |
+| `mcp__claude_ai_Slack__slack_search_channels` | Slack channels that match a search |
+| `mcp__claude_ai_Slack__slack_search_users` | Slack users that match a search |
+| `mcp__claude_ai_Slack__slack_search_emojis` | Custom Slack emoji that match a search |
+| `mcp__claude_ai_Slack__slack_read_channel` | The messages of one Slack channel or direct message |
+| `mcp__claude_ai_Slack__slack_read_thread` | One Slack thread |
+| `mcp__claude_ai_Slack__slack_read_canvas` | One Slack canvas |
+| `mcp__claude_ai_Slack__slack_read_file` | One Slack file |
+| `mcp__claude_ai_Slack__slack_read_list` | One Slack list |
+| `mcp__claude_ai_Slack__slack_read_user_profile` | The profile of one Slack user |
+| `mcp__claude_ai_Slack__slack_list_channel_members` | The members of one Slack channel |
+| `mcp__claude_ai_Slack__slack_list_user_channels` | The Slack channels of the user |
+| `mcp__claude_ai_Slack__slack_get_reactions` | The reactions to one Slack message |
+
+The Slack names come from published descriptions of Slack's MCP server, not from a connected account; a listed name that the connector does not offer shows as not offered (below). None of the listed tools reads the messages that a user saved for later in Slack.
 
 * Every other tool is denied: web search, opening web pages (WebFetch), commands, reading or writing local files, Claude Code's other built-in tools except the one that loads the definitions of connected tools (ToolSearch), and every other MCP tool. A tool that a service adds or renames, and every tool of another service, stays denied until this list names it.
 * Tree does not judge a tool by its name: the Product Owner approves each tool of the list. Tree cannot prove that a listed tool only reads; the permissions that the user gave the connector in its service and in claude.ai decide that.
@@ -66,7 +86,13 @@ Claude may write its answer and read Jira, Confluence and Google Docs through th
 * Tree checks the tool list that Claude Code reports at the start of every run. ToolSearch must be the only built-in tool in it. Another built-in tool means that Claude Code does not apply Tree's limits, for example after an update of Claude Code. Tree then stops the run when it reads the list, inserts no answer and reports "Claude Code offers a tool that Tree does not allow: WebSearch."; the message names at most five tools. When a run does not report its tools first, Tree stops it too and reports "Claude Code did not report its tools."
 * The run that reads the list of connected tools asks no model. When that run fails the check of its tool list, Tree starts no run for the question, so the question does not reach Claude Code. After the run of a question fails the check, Tree reads the list of connected tools again before the next question and for **Tree > Claude Tool Access**.
 
-**Tree > Claude Tool Access** shows a message with the tools Claude may use now, the tools of the fixed list that no connected service offers now, and one line that every other tool is denied. It lists no denied tool, so the message stays short enough to read without scrolling. When Tree cannot read the tools of the connected services, or when that run's tool list fails the check above, the message gives the reason instead of a list.
+**Tree > Claude Tool Access** opens an inline modal dialog:
+
+* It shows the tools Claude may use now, the tools of the fixed list that no connected service offers now, and one line that every other tool is denied. It lists no denied tool.
+* The two lists share one bordered area that scrolls when they do not fit; each opening shows its start, and the heading of the list at the top of the area stays visible while it scrolls.
+* When Tree cannot read the tools of the connected services, or when that run's tool list fails the check above, the dialog gives the reason instead of the lists.
+* The dialog appears once Tree has read the tools; while connected services start, that takes several seconds (above). When the tools arrive while About Tree is open, the dialog opens above it; while a quit confirmation or an application update blocks the editor, it does not open, and choosing the menu item again shows it.
+* Its palette, placement, dismissal, focus restoration and menu state are those of About Tree (§9.4). Like About, it deliberately replaces a native macOS message: a native message cannot scroll, and the fixed list does not fit one.
 
 ### 28.5 Status
 

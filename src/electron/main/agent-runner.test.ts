@@ -56,7 +56,16 @@ const REFUSED_MATCHER =
   '^(?!(?:mcp__claude_ai_Atlassian__getAccessibleAtlassianResources|mcp__claude_ai_Atlassian__getJiraIssue|' +
   'mcp__claude_ai_Atlassian__listJiraIssueComments|mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql|' +
   'mcp__claude_ai_Atlassian__getConfluenceContent|mcp__claude_ai_Atlassian__searchConfluence|' +
-  'mcp__claude_ai_Google_Docs__read_doc)$)mcp__'
+  'mcp__claude_ai_Atlassian__search|mcp__claude_ai_Google_Docs__read_doc|' +
+  'mcp__claude_ai_Google_Drive__search_files|mcp__claude_ai_Google_Drive__list_recent_files|' +
+  'mcp__claude_ai_Google_Drive__read_file_content|mcp__claude_ai_Slack__slack_search_public|' +
+  'mcp__claude_ai_Slack__slack_search_public_and_private|mcp__claude_ai_Slack__slack_search_channels|' +
+  'mcp__claude_ai_Slack__slack_search_users|mcp__claude_ai_Slack__slack_read_channel|' +
+  'mcp__claude_ai_Slack__slack_read_thread|mcp__claude_ai_Slack__slack_read_canvas|' +
+  'mcp__claude_ai_Slack__slack_read_user_profile|mcp__claude_ai_Slack__slack_search_emojis|' +
+  'mcp__claude_ai_Slack__slack_read_file|mcp__claude_ai_Slack__slack_list_channel_members|' +
+  'mcp__claude_ai_Slack__slack_list_user_channels|mcp__claude_ai_Slack__slack_get_reactions|' +
+  'mcp__claude_ai_Slack__slack_read_list)$)mcp__'
 const FIXED_ENVIRONMENT = {
   HOME: '/home/example',
   USER: expect.any(String),
@@ -185,7 +194,7 @@ function assistantBlocks(...content: unknown[]): StreamEvent {
 
 describe('ALLOWED_MCP_TOOLS', () => {
   // @requirement PRODUCT.md §28.4
-  it('names exactly the seven tools that the owner approved', () => {
+  it('names exactly the tools that the owner approved', () => {
     // A change to this list changes what Claude may read, so it must be deliberate.
     expect(ALLOWED_MCP_TOOLS).toEqual([
       'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
@@ -194,7 +203,25 @@ describe('ALLOWED_MCP_TOOLS', () => {
       'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
       'mcp__claude_ai_Atlassian__getConfluenceContent',
       'mcp__claude_ai_Atlassian__searchConfluence',
+      'mcp__claude_ai_Atlassian__search',
       'mcp__claude_ai_Google_Docs__read_doc',
+      'mcp__claude_ai_Google_Drive__search_files',
+      'mcp__claude_ai_Google_Drive__list_recent_files',
+      'mcp__claude_ai_Google_Drive__read_file_content',
+      'mcp__claude_ai_Slack__slack_search_public',
+      'mcp__claude_ai_Slack__slack_search_public_and_private',
+      'mcp__claude_ai_Slack__slack_search_channels',
+      'mcp__claude_ai_Slack__slack_search_users',
+      'mcp__claude_ai_Slack__slack_read_channel',
+      'mcp__claude_ai_Slack__slack_read_thread',
+      'mcp__claude_ai_Slack__slack_read_canvas',
+      'mcp__claude_ai_Slack__slack_read_user_profile',
+      'mcp__claude_ai_Slack__slack_search_emojis',
+      'mcp__claude_ai_Slack__slack_read_file',
+      'mcp__claude_ai_Slack__slack_list_channel_members',
+      'mcp__claude_ai_Slack__slack_list_user_channels',
+      'mcp__claude_ai_Slack__slack_get_reactions',
+      'mcp__claude_ai_Slack__slack_read_list',
     ])
   })
 })
@@ -258,9 +285,20 @@ describe('refusedMcpToolMatcher', () => {
 
     expect(matcher).toBe(REFUSED_MATCHER)
     expect(ALLOWED_MCP_TOOLS.filter((tool) => refuses(matcher, tool))).toEqual([])
-    expect(
-      [JIRA_CREATE, GOOGLE_UPDATE, 'mcp__claude_ai_Atlassian__executeRead'].map((tool) => refuses(matcher, tool)),
-    ).toEqual([true, true, true])
+    // Writes of the listed services, and a longer name that starts with a listed one, stay refused.
+    const refused = [
+      JIRA_CREATE,
+      GOOGLE_UPDATE,
+      'mcp__claude_ai_Atlassian__executeRead',
+      'mcp__claude_ai_Atlassian__searchAtlassian',
+      'mcp__claude_ai_Google_Drive__create_file',
+      'mcp__claude_ai_Google_Drive__update_file',
+      'mcp__claude_ai_Slack__slack_send_message',
+      'mcp__claude_ai_Slack__slack_send_message_draft',
+      'mcp__claude_ai_Slack__slack_update_canvas',
+      'mcp__claude_ai_Slack__slack_get_file_upload_url',
+    ]
+    expect(refused.filter((tool) => !refuses(matcher, tool))).toEqual([])
   })
 })
 
@@ -981,13 +1019,7 @@ describe('createAgentRunner', () => {
     // A listed tool that no service offers, such as a renamed one, is named so the owner can see it.
     await expect(policy).resolves.toEqual({
       allowed: ['ToolSearch', JIRA_ISSUE, GOOGLE_DOCUMENT],
-      notOffered: [
-        'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
-        'mcp__claude_ai_Atlassian__listJiraIssueComments',
-        'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
-        'mcp__claude_ai_Atlassian__getConfluenceContent',
-        CONFLUENCE_SEARCH,
-      ],
+      notOffered: ALLOWED_MCP_TOOLS.filter((tool) => tool !== JIRA_ISSUE && tool !== GOOGLE_DOCUMENT),
     })
     expect(children).toHaveLength(1)
   })

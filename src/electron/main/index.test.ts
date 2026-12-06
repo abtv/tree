@@ -1782,44 +1782,51 @@ describe('desktop entry wiring', () => {
   })
 
   // @requirement PRODUCT.md §28.4
-  it('shows the Claude tool policy, or why it is unavailable, in a dialog over the main window', async () => {
+  it('sends the Claude tool policy, or why it is unavailable, to the renderer instead of a native message', async () => {
     const { actions, window, electron } = await setup()
-    const showMessageBox = vi.mocked(electron.dialog.showMessageBox)
+    const send = vi.mocked(window.webContents.send)
+    const toolNotices = () => send.mock.calls.filter(([channel]) => channel === ipcEvents.agentToolsRequested)
+    send.mockClear()
 
     actions().showAgentTools!()
-    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledOnce())
-    mocks.agent.toolPolicy.mockResolvedValueOnce({ allowed: ['ToolSearch'], notOffered: [] })
-    actions().showAgentTools!()
-    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(toolNotices()).toHaveLength(1))
     mocks.agent.toolPolicy.mockRejectedValueOnce(new Error('Claude Code was not found.'))
     actions().showAgentTools!()
-    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(toolNotices()).toHaveLength(2))
+    mocks.agent.toolPolicy.mockRejectedValueOnce('discovery stopped')
+    actions().showAgentTools!()
+    await vi.waitFor(() => expect(toolNotices()).toHaveLength(3))
 
-    const denied = 'Every other tool is denied, including web search, commands and local files.'
-    expect(showMessageBox.mock.calls).toEqual([
+    expect(toolNotices()).toEqual([
       [
-        window,
+        ipcEvents.agentToolsRequested,
         {
-          type: 'info',
-          message: 'Claude Tool Access',
-          detail:
-            'Claude may use:\n• ToolSearch\n• mcp__claude_ai_Example__read_item\n\n' +
-            'Not offered by a connected service now:\n• mcp__claude_ai_Example__search_items\n\n' +
-            denied,
-          buttons: ['OK'],
+          allowed: ['ToolSearch', 'mcp__claude_ai_Example__read_item'],
+          notOffered: ['mcp__claude_ai_Example__search_items'],
         },
       ],
-      // The message names no denied tool, so it stays short enough to read without scrolling.
-      [
-        window,
-        {
-          type: 'info',
-          message: 'Claude Tool Access',
-          detail: `Claude may use:\n• ToolSearch\n\n${denied}`,
-          buttons: ['OK'],
-        },
-      ],
-      [window, { type: 'info', message: 'Claude Tool Access', detail: 'Claude Code was not found.', buttons: ['OK'] }],
+      [ipcEvents.agentToolsRequested, { error: 'Claude Code was not found.' }],
+      [ipcEvents.agentToolsRequested, { error: 'discovery stopped' }],
     ])
+    expect(electron.dialog.showMessageBox).not.toHaveBeenCalled()
   })
+
+  // @requirement PRODUCT.md §28.4
+  it.each(['destroyed', 'loading'] as const)(
+    'drops the Claude tool policy when the renderer is %s by the time it is read',
+    async (reason) => {
+      const { actions, window } = await setup()
+      let resolve: (policy: { allowed: string[]; notOffered: string[] }) => void = () => undefined
+      mocks.agent.toolPolicy.mockReturnValueOnce(new Promise((done) => (resolve = done)))
+      vi.mocked(window.webContents.send).mockClear()
+
+      actions().showAgentTools!()
+      if (reason === 'destroyed') vi.mocked(window.isDestroyed).mockReturnValue(true)
+      else vi.mocked(window.webContents.isLoadingMainFrame).mockReturnValue(true)
+      resolve({ allowed: ['ToolSearch'], notOffered: [] })
+      await new Promise((done) => setTimeout(done, 0))
+
+      expect(window.webContents.send).not.toHaveBeenCalled()
+    },
+  )
 })

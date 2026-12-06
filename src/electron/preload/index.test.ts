@@ -221,6 +221,20 @@ describe('preload bridge', () => {
     stop()
     expect(mocks.removeListener).toHaveBeenCalledWith('tree:about-requested', handler)
   })
+  it('forwards the Claude tool access of the menu and releases its listener', async () => {
+    const { treeApi } = await import('./index')
+    const listener = vi.fn()
+    const stop = treeApi.onAgentToolsRequested!(listener)
+    const handler = mocks.on.mock.calls.findLast(([channel]) => channel === 'tree:agent-tools-requested')![1]
+    const policy = { allowed: ['ToolSearch'], notOffered: ['mcp__claude_ai_Example__read_item'] }
+
+    handler({}, policy)
+    handler({}, { error: 'Claude Code was not found.' })
+
+    expect(listener.mock.calls).toStrictEqual([[policy], [{ error: 'Claude Code was not found.' }]])
+    stop()
+    expect(mocks.removeListener).toHaveBeenCalledWith('tree:agent-tools-requested', handler)
+  })
   it('forwards update acknowledgments and errors', async () => {
     const { treeApi } = await import('./index')
     await treeApi.checkAppUpdate!()

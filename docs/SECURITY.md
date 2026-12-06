@@ -290,8 +290,10 @@ telemetry of its own. User-invoked features can disclose content:
   selected text as a Google search query through the system browser.
 * **Claude answers (desktop, off by default).** `Cmd+P` sends the selected node's text to
   Anthropic through the installed Claude Code CLI and the user's subscription login
-  (`src/electron/main/agent-runner.ts`). Claude may read Jira, Confluence and Google Docs
-  through a fixed list of claude.ai connector tools and no other tool, and the answer,
+  (`src/electron/main/agent-runner.ts`). Claude may read and search Jira, Confluence, the
+  third-party sources connected to the Atlassian site, Google Docs, Google Drive and Slack,
+  including private channels and direct messages, through a fixed list of claude.ai connector
+  tools and no other tool, and the answer,
   which can hold text of those sources, is saved in the notes. The process runs with the
   user's operating-system authority and is not a sandbox boundary.
   `docs/PRODUCT.md` §28.4 owns the tool list and

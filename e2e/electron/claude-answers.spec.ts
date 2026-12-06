@@ -127,6 +127,7 @@ function argument(call: Call, flag: string): string | undefined {
 const JIRA_ISSUE = 'mcp__claude_ai_Atlassian__getJiraIssue'
 const CONFLUENCE_SEARCH = 'mcp__claude_ai_Atlassian__searchConfluence'
 const GOOGLE_DOCUMENT = 'mcp__claude_ai_Google_Docs__read_doc'
+const SLACK_SEARCH = 'mcp__claude_ai_Slack__slack_search_public'
 /** Tree's fixed list of MCP tools (`docs/PRODUCT.md` §28.4), in its order. */
 const FIXED_LIST = [
   'mcp__claude_ai_Atlassian__getAccessibleAtlassianResources',
@@ -135,10 +136,28 @@ const FIXED_LIST = [
   'mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql',
   'mcp__claude_ai_Atlassian__getConfluenceContent',
   CONFLUENCE_SEARCH,
+  'mcp__claude_ai_Atlassian__search',
   GOOGLE_DOCUMENT,
+  'mcp__claude_ai_Google_Drive__search_files',
+  'mcp__claude_ai_Google_Drive__list_recent_files',
+  'mcp__claude_ai_Google_Drive__read_file_content',
+  SLACK_SEARCH,
+  'mcp__claude_ai_Slack__slack_search_public_and_private',
+  'mcp__claude_ai_Slack__slack_search_channels',
+  'mcp__claude_ai_Slack__slack_search_users',
+  'mcp__claude_ai_Slack__slack_read_channel',
+  'mcp__claude_ai_Slack__slack_read_thread',
+  'mcp__claude_ai_Slack__slack_read_canvas',
+  'mcp__claude_ai_Slack__slack_read_user_profile',
+  'mcp__claude_ai_Slack__slack_search_emojis',
+  'mcp__claude_ai_Slack__slack_read_file',
+  'mcp__claude_ai_Slack__slack_list_channel_members',
+  'mcp__claude_ai_Slack__slack_list_user_channels',
+  'mcp__claude_ai_Slack__slack_get_reactions',
+  'mcp__claude_ai_Slack__slack_read_list',
 ]
 /** The tools of the fixed list that the fake command offers. */
-const OFFERED = [JIRA_ISSUE, CONFLUENCE_SEARCH, GOOGLE_DOCUMENT]
+const OFFERED = [JIRA_ISSUE, CONFLUENCE_SEARCH, GOOGLE_DOCUMENT, SLACK_SEARCH]
 
 function answerTexts(prompt: string): string[] {
   return [
@@ -225,6 +244,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       'ReadMcpResourceTool',
       'mcp__claude_ai_Atlassian__createJiraIssue',
       'mcp__claude_ai_Google_Docs__update_doc',
+      'mcp__claude_ai_Slack__slack_send_message',
       // Tools of services outside the fixed list are denied, also those whose names only read.
       'mcp__claude_ai_Mail__search',
       'mcp__tracker__listIssues',
@@ -327,25 +347,56 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     expect(await applicationMenuItemChecked(app, 'Tree', 'Claude Answers (Experimental)')).toBe(true)
     expect(readFileSync(join(userDataDir, 'data', 'agent-enabled.json'), 'utf8').trim()).toBe('true')
 
-    const detail = await app.evaluate(async ({ Menu, dialog }) => {
-      let shown = ''
-      dialog.showMessageBox = (async (...args: unknown[]) => {
-        shown = String((args.at(-1) as { detail?: string }).detail)
-        return { response: 0, checkboxChecked: false }
-      }) as typeof dialog.showMessageBox
-      const tree = Menu.getApplicationMenu()!.items.find((entry) => entry.label === 'Tree')!.submenu!
-      tree.items.find((entry) => entry.label === 'Claude Tool Access')!.click()
-      for (let attempt = 0; attempt < 100 && shown === ''; attempt++) await new Promise((done) => setTimeout(done, 50))
-      return shown
-    })
+    const focusedLabel = () => window.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+    const focusedBefore = await focusedLabel()
+    expect(focusedBefore).toMatch(/^Node \d+$/)
+    await clickApplicationMenuItem(app, 'Tree', 'Claude Tool Access')
 
-    // The message names the fixed list only, so it stays short: a native message cannot scroll.
-    const listed = (tools: string[]) => tools.map((tool) => `• ${tool}`).join('\n')
-    expect(detail).toBe(
-      `Claude may use:\n${listed(['ToolSearch', ...OFFERED])}\n\n` +
-        `Not offered by a connected service now:\n${listed(FIXED_LIST.filter((tool) => !OFFERED.includes(tool)))}\n\n` +
-        'Every other tool is denied, including web search, commands and local files.',
+    // The main process sends the policy to an inline dialog of the main window's renderer.
+    const toolAccess = window.getByRole('dialog', { name: 'Claude Tool Access' })
+    await expect(toolAccess).toBeVisible()
+    expect(app.windows()).toHaveLength(1)
+    await expect(window.locator('#agent-tools-close')).toBeFocused()
+    const listed = (heading: string) =>
+      toolAccess.getByRole('heading', { name: heading, exact: true }).locator('xpath=following-sibling::ul[1]/li')
+    await expect(listed('Claude may use')).toHaveText(['ToolSearch', ...OFFERED])
+    await expect(listed('Not offered by a connected service now')).toHaveText(
+      FIXED_LIST.filter((tool) => !OFFERED.includes(tool)),
     )
+    await expect(toolAccess.getByText('Every other tool is denied', { exact: false })).toHaveText(
+      'Every other tool is denied, including web search, commands and local files.',
+    )
+    // The fixed list does not fit the dialog, so its lists scroll inside it from their start.
+    const lists = toolAccess.locator('.agent-tools-lists')
+    expect(await lists.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+    expect(await lists.evaluate((element) => element.scrollTop)).toBe(0)
+    const bounds = await toolAccess.boundingBox()
+    expect(bounds!.y).toBeGreaterThanOrEqual(0)
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(await window.evaluate(() => innerHeight))
+    await lists.hover()
+    await window.mouse.wheel(0, 2000)
+    await expect.poll(() => lists.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await expect(listed('Not offered by a connected service now').last()).toBeInViewport()
+    // The heading of the scrolled list stays at the top of the area, so each visible tool shows its list.
+    const notOfferedHeading = toolAccess.getByRole('heading', { name: 'Not offered by a connected service now' })
+    const heading = await notOfferedHeading.boundingBox()
+    const area = await lists.boundingBox()
+    expect(Math.abs(heading!.y - area!.y)).toBeLessThanOrEqual(2)
+    // Like About, the open dialog disables the Claude items of the Tree menu.
+    const claudeItemsEnabled = () =>
+      app.evaluate(({ Menu }) =>
+        Menu.getApplicationMenu()!
+          .items.find((entry) => entry.label === 'Tree')!
+          .submenu!.items.filter((entry) => entry.label.startsWith('Claude'))
+          .map((entry) => entry.enabled),
+      )
+    await expect.poll(claudeItemsEnabled).toEqual([false, false])
+
+    await window.keyboard.press('Escape')
+
+    await expect(toolAccess).toBeHidden()
+    await expect.poll(focusedLabel).toBe(focusedBefore)
+    await expect.poll(claudeItemsEnabled).toEqual([true, true])
   })
 
   // @requirement PRODUCT.md §28.1

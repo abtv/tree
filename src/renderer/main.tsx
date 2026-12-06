@@ -19,6 +19,7 @@ import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import './styles.css'
 import { blockExternalDrops } from './external-drop'
 import { installAboutDialog } from './about-dialog'
+import { installAgentToolsDialog } from './agent-tools-dialog'
 import { installWindowFocusReturn } from './window-focus-return'
 
 declare const __TREE_APP_VERSION__: string
@@ -68,16 +69,22 @@ window.addEventListener(
 let confirmingQuit = false
 const syncModal = (): void => {
   const open =
-    confirmingQuit || document.querySelector('#app-about-dialog[open], dialog[open][role="alertdialog"]') !== null
+    confirmingQuit ||
+    document.querySelector('#app-about-dialog[open], #agent-tools-dialog[open], dialog[open][role="alertdialog"]') !==
+      null
   void window.treeApi.setRendererModalOpen!(open).catch((error: unknown) => store.reportError(error))
 }
 const about = installAboutDialog(`Version ${__TREE_APP_VERSION__} · ${__TREE_BUILD_DATE__}`, syncModal)
 const stopAboutRequests = window.treeApi.onAboutRequested!(() => about.show())
+const agentTools = installAgentToolsDialog(syncModal)
+const stopAgentToolsRequests = window.treeApi.onAgentToolsRequested!((access) => agentTools.show(access))
 window.addEventListener(
   'pagehide',
   () => {
     stopAboutRequests()
     about.dispose()
+    stopAgentToolsRequests()
+    agentTools.dispose()
   },
   { once: true },
 )
