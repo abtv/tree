@@ -498,6 +498,103 @@ describe('incremental executor', () => {
     ).toEqual({ kind: 'navigate', total: 3, wrapped: false, missingOrigin: true })
   })
 
+  it('navigates among precomputed matches without a day on a Tree destination', () => {
+    const occurrence = { nodeId: 'a', text: 'aa aa aa' }
+    const matches = [0, 3, 6].map((start) => ({ occurrence, row: 0, start, end: start + 2 }))
+
+    const result = searchHarness().run({
+      ...base,
+      operation: {
+        kind: 'navigate',
+        origin: { nodeId: 'a', offset: 0 },
+        direction: 1,
+        count: 1,
+        exact: { matches, reference: { occurrence: { nodeId: 'a' }, row: 0 } },
+      },
+    })
+
+    expect(result).toEqual({
+      kind: 'navigate',
+      destination: { nodeId: 'a', start: 3, end: 5, caret: 3 },
+      ordinal: 2,
+      total: 3,
+      wrapped: false,
+      missingOrigin: false,
+    })
+    expect(Object.keys((result as { destination: object }).destination)).not.toContain('day')
+  })
+
+  it('refuses precomputed navigation from a node that is no longer in the scope', () => {
+    const occurrence = { nodeId: 'a', text: 'aa aa aa' }
+
+    expect(
+      searchHarness().run({
+        ...base,
+        operation: {
+          kind: 'navigate',
+          origin: { nodeId: 'removed', offset: 0 },
+          direction: 1,
+          count: 1,
+          exact: { matches: [{ occurrence, row: 0, start: 0, end: 2 }] },
+        },
+      }),
+    ).toEqual({ kind: 'navigate', total: 1, wrapped: false, missingOrigin: true })
+  })
+
+  it('navigates from a synthetic day boundary in a notebook scope', () => {
+    expect(
+      searchHarness().run({
+        ...base,
+        scope: {
+          kind: 'notebook',
+          days: [1, 2, 4].map((day) => ({
+            day: day as DayNumber,
+            nodes: [{ id: 'a', text: 'aa aa aa', children: [] }],
+          })),
+        },
+        operation: { kind: 'navigate', origin: { beforeDay: 3 as DayNumber, offset: 0 }, direction: 1, count: 1 },
+      }),
+    ).toMatchObject({ destination: { day: 4, start: 0 }, missingOrigin: false })
+  })
+
+  it('keeps no complete match list for a scope other than Tree', () => {
+    const neighborhood: SearchNeighborhood = {}
+
+    const result = searchHarness().run({
+      ...base,
+      scope: {
+        kind: 'agenda',
+        projection: [1, 2].map((day) => ({
+          day: day as DayNumber,
+          rows: [{ nodeId: 'a', depth: 0, role: 'match' as const }],
+        })),
+      },
+      operation: {
+        kind: 'navigate',
+        origin: { nodeId: 'a', day: 1 as DayNumber, offset: 0 },
+        direction: 1,
+        count: 1,
+        neighborhood,
+      },
+    })
+
+    expect(result).toMatchObject({ total: 6, missingOrigin: false })
+    expect(neighborhood.complete).toBeUndefined()
+    expect(neighborhood.block).toBeDefined()
+  })
+
+  it('does not rebuild the complete match list when an earlier scan already knows the total', () => {
+    const neighborhood: SearchNeighborhood = { block: { first: 0, total: 3, matches: [] } }
+
+    const result = searchHarness().run({
+      ...base,
+      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 0 }, direction: 1, count: 1, neighborhood },
+    })
+
+    expect(result).toMatchObject({ total: 3, ordinal: 2 })
+    expect(neighborhood.complete).toBeUndefined()
+  })
+
   it('ignores an already queued callback when a scheduler cannot retract it', () => {
     const callbacks: (() => void)[] = []
     const publish = vi.fn()

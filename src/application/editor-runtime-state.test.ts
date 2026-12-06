@@ -94,6 +94,57 @@ describe('EditorRuntimeState', () => {
     })
   })
 
+  describe('leaving the keyword view', () => {
+    const origin = { location: { currentParentId: null, selectedNodeId: 'root' }, cursor: 0 }
+    const keywordView = {
+      key: 'alex',
+      label: 'Alex',
+      origin,
+      members: new Set(['root']),
+      expansion: COLLAPSED_EXPANSION_STATE,
+      headingSelected: false,
+    }
+    const agendaNotebook = {
+      today: 0,
+      day: 0,
+      mode: 'week' as const,
+      headingSelected: false,
+      collapsedDays: new Set<number>(),
+      origin,
+    }
+
+    function readyState(): EditorRuntimeState {
+      const state = new EditorRuntimeState()
+      state.replaceReady({
+        status: 'ready',
+        document: createInitialDocument('root'),
+        location: origin.location,
+        focus: state.newFocus('root', 0),
+        structuralVersion: 0,
+        expansion: COLLAPSED_EXPANSION_STATE,
+      })
+      return state
+    }
+
+    it('keeps the keyword view at the top level of Tree', () => {
+      const state = readyState()
+
+      state.replaceReady({ ...state.ready(), keywordView })
+
+      expect(state.ready().keywordView).toBe(keywordView)
+    })
+
+    it('drops the keyword view when Agenda opens, even at the top level of Tree', () => {
+      const state = readyState()
+      state.replaceReady({ ...state.ready(), keywordView })
+
+      state.replaceReady({ ...state.ready(), agendaNotebook })
+
+      expect(state.ready()).not.toHaveProperty('keywordView')
+      expect(state.ready().agendaNotebook).toBe(agendaNotebook)
+    })
+  })
+
   describe('releasing the node index of a replaced document', () => {
     function readyState(document = createInitialDocument('root')): EditorRuntimeState {
       const state = new EditorRuntimeState()

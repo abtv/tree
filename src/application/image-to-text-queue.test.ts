@@ -58,6 +58,57 @@ it('queues each unique image inside a branch whose root has no image', () => {
   )
 })
 
+// @requirement PRODUCT.md §15.1
+it('queues each unique image of an Agenda day after the Tree images, skipping one the Tree already queued', () => {
+  const queue = new ImageToTextQueue()
+  const document: Document = {
+    roots: [image('tree', 'shared')],
+    agendaDays: [
+      { id: 'agenda-day:1', text: '2026-12-03', children: [image('copy', 'shared'), image('note', 'only-agenda')] },
+    ],
+  }
+
+  queue.enqueueReindex(document)
+  queue.start()
+  const jobs = []
+  for (let job = queue.next(); job !== undefined; job = queue.next()) {
+    jobs.push(job)
+    queue.complete(job)
+  }
+
+  expect(jobs).toEqual([
+    expect.objectContaining({ kind: 'reindex', nodeId: 'tree', attachmentId: 'shared' }),
+    expect.objectContaining({ kind: 'reindex', nodeId: 'note', attachmentId: 'only-agenda' }),
+  ])
+})
+
+it('hands out no job before a drain starts and keeps the work for the drain that starts later', () => {
+  const queue = new ImageToTextQueue()
+  queue.enqueueIndex('first', 'png')
+
+  expect(queue.next()).toBeUndefined()
+  expect(queue.size).toBe(1)
+  expect(queue.start()).toBe(true)
+  expect(queue.next()).toMatchObject({ nodeId: 'first' })
+})
+
+it('stays in its drain while a job is active, so no second drain starts until the job completes', () => {
+  const queue = new ImageToTextQueue()
+  queue.enqueueIndex('first', 'png')
+  queue.start()
+  const active = queue.next()!
+
+  queue.finish()
+
+  expect(queue.start()).toBe(false)
+  expect(queue.size).toBe(1)
+
+  queue.complete(active)
+  queue.finish()
+
+  expect(queue.start()).toBe(true)
+})
+
 it.each(['index', 'reindex'] as const)('reconciles the source of an active %s job without reviving it', (kind) => {
   const queue = new ImageToTextQueue()
   const original: Document = {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { historicalNotes } from '../../e2e/document-formats'
+import { dayNumberOf } from './calendar-date'
+import { agendaDayId } from './document-agenda'
 import {
   MAX_DOCUMENT_DEPTH,
   assertDocument,
@@ -29,6 +31,8 @@ const validState = {
 }
 
 const rootLocation = { currentParentId: null, selectedNodeId: 'root' }
+
+const agendaDay = dayNumberOf({ year: 2026, month: 12, day: 3 })
 
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
@@ -444,9 +448,34 @@ const cases: PersistedStateCase[] = [
       tabs: { active: 0, list: [{}, { location: rootLocation, selectedRowTop: -1 }] },
     },
     { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
+    { name: 'an Agenda flag that is not true', tabs: { active: 0, list: [{ agenda: false }] } },
+    { name: 'an Agenda flag that is not a boolean', tabs: { active: 0, list: [{ agenda: 'yes' }] } },
     {
       name: 'two tabs that show Agenda',
       tabs: { active: 0, list: [{ agenda: true }, { location: rootLocation, agenda: true }] },
+    },
+    { name: 'no value', tabs: null },
+    { name: 'a list wrapper that is an array', tabs: [] },
+    { name: 'no tab list', tabs: { active: 0 } },
+    { name: 'a tab list that is not an array', tabs: { active: 0, list: {} } },
+    { name: 'a tab that is null', tabs: { active: 0, list: [null] } },
+    { name: 'a tab that is not a record', tabs: { active: 0, list: ['tab'] } },
+    { name: 'an active index that is not a number', tabs: { active: '0', list: [{}] } },
+    // These keep every inactive place valid, so only the active index can make them invalid.
+    { name: 'a negative active index', tabs: { active: -1, list: [{ location: rootLocation }] } },
+    { name: 'an active index equal to the tab count', tabs: { active: 1, list: [{ location: rootLocation }] } },
+    { name: 'a fractional active index among valid places', tabs: { active: 0.5, list: [{ location: rootLocation }] } },
+    {
+      name: 'an inactive place with an empty parent id',
+      tabs: { active: 0, list: [{}, { location: { currentParentId: '', selectedNodeId: 'root' } }] },
+    },
+    {
+      name: 'an inactive place with a numeric selected node',
+      tabs: { active: 0, list: [{}, { location: { currentParentId: null, selectedNodeId: 3 } }] },
+    },
+    {
+      name: 'an inactive place without a selected node',
+      tabs: { active: 0, list: [{}, { location: { currentParentId: null } }] },
     },
   ].map(({ name, tabs }) => ({
     name: `rejects workspace tabs with ${name}`,
@@ -454,10 +483,65 @@ const cases: PersistedStateCase[] = [
     decision: 'reject' as const,
     error: 'The saved view state is invalid.',
   })),
+  ...agendaDayCases(),
 ]
 
 function workspaceTabsState(workspaceTabs: unknown): unknown {
   return { ...validState, version: 8, view: { expandedIds: [], workspaceTabs } }
+}
+
+function agendaDayRoot(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { id: agendaDayId(agendaDay), text: '2026-12-03', children: [], ...overrides }
+}
+
+function agendaDaysState(agendaDays: unknown): unknown {
+  return {
+    ...validState,
+    version: 8,
+    document: { ...validState.document, agendaDays },
+    view: { expandedIds: [] },
+  }
+}
+
+function agendaDayCases(): PersistedStateCase[] {
+  const invalidDay = 'The saved Agenda day is invalid.'
+  const rejected = [
+    { name: 'a day root that is null', days: [null] },
+    { name: 'a day root that is not a record', days: ['2026-12-03'] },
+    {
+      name: 'a day root whose id is an array holding a day id',
+      days: [agendaDayRoot({ id: [agendaDayId(agendaDay)] })],
+    },
+    { name: 'a day root whose id is not a day id', days: [agendaDayRoot({ id: 'note' })] },
+    { name: 'a day root with link ranges', days: [agendaDayRoot({ links: [] })] },
+    {
+      name: 'a day root with an attachment',
+      days: [agendaDayRoot({ attachment: { id: '2d08108e-8913-45a3-a91b-8c6bef24cb12', mimeType: 'image/png' } })],
+    },
+    { name: 'a marked day root', days: [agendaDayRoot({ marked: true })] },
+    { name: 'a starred day root', days: [agendaDayRoot({ starred: true })] },
+    { name: 'a struck-through day root', days: [agendaDayRoot({ struckThrough: true })] },
+  ].map(({ name, days }): PersistedStateCase => ({
+    name: `rejects Agenda days with ${name}`,
+    state: agendaDaysState(days),
+    decision: 'reject',
+    error: invalidDay,
+  }))
+
+  return [
+    {
+      name: 'accepts a canonical Agenda day with notes',
+      state: agendaDaysState([agendaDayRoot({ children: [{ id: 'dated', text: 'Dated', children: [] }] })]),
+      decision: 'accept',
+    },
+    ...['not a list', {}].map((days): PersistedStateCase => ({
+      name: `rejects Agenda days that are ${typeof days === 'string' ? 'text' : 'an object'}`,
+      state: agendaDaysState(days),
+      decision: 'reject',
+      error: 'Agenda days must be an array.',
+    })),
+    ...rejected,
+  ]
 }
 
 describe('persisted state validator conformance', () => {

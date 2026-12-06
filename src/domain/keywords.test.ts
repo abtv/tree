@@ -10,6 +10,7 @@ import {
   nodesWithKeyword,
   normalizeKeyword,
   normalizeKeywordList,
+  sortedKeywords,
   suggestKeywords,
   toggleKeyword,
 } from './keywords'
@@ -101,6 +102,14 @@ describe('folding keyword case', () => {
   })
 })
 
+describe('ordering keywords', () => {
+  // @requirement PRODUCT.md §20.16.3
+  it('sorts ignoring case and accents, and keeps the stored order of keywords that compare equal', () => {
+    expect(sortedKeywords(['Beta', 'Alpha', 'alpha'])).toEqual(['Alpha', 'alpha', 'Beta'])
+    expect(sortedKeywords(['é', 'e', 'd'])).toEqual(['d', 'é', 'e'])
+  })
+})
+
 describe('toggling keywords', () => {
   const document: Document = { roots: [node('a', 'text')] }
 
@@ -147,6 +156,16 @@ describe('recognizing keywords', () => {
     const matcher = new KeywordMatcher(['foo', 'foo bar'])
 
     expect(texts('foo bar foo', matcher.find('foo bar foo'))).toEqual(['foo bar', 'foo'])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
+  it.each([
+    ['1', '1̃'],
+    ['1̃', '1'],
+  ])('tries the keyword with more code units first when two have as many characters (%j, %j)', (first, second) => {
+    const text = '1̃ x'
+
+    expect(new KeywordMatcher([first, second]).find(text)).toEqual([{ start: 0, end: 2, key: keywordKey('1̃') }])
   })
 
   // @requirement PRODUCT.md §20.16.2
@@ -303,6 +322,14 @@ describe('recognizing keywords', () => {
   })
 
   // @requirement PRODUCT.md §20.16.2
+  it('maps the end of a keyword that closes the text back through two decomposed letters', () => {
+    // Each `й` takes two code points, so the word ends four code units in, after the second composed piece.
+    const text = 'йй'.normalize('NFD')
+
+    expect(new KeywordMatcher(['йй']).find(text)).toEqual([{ start: 0, end: 4, key: keywordKey('йй') }])
+  })
+
+  // @requirement PRODUCT.md §20.16.2
   it('recognizes every canonically equivalent spelling, also partly composed, at its own offsets', () => {
     // Code points keep the composition of each spelling visible: ê + dot below, e + circumflex + dot below
     // in noncanonical order, and the Angstrom sign, against the stored NFC `ệ` and `Å`.
@@ -377,6 +404,7 @@ describe('recognizing keywords', () => {
     const empty = new KeywordMatcher([])
 
     expect(empty.empty).toBe(true)
+    expect(matcher.empty).toBe(false)
     expect(empty.find(value.text)).toEqual([])
     expect(empty.nodeKeywords(value)).toEqual([])
     expect(matcher.nodeKeywords(value)).toBe(matcher.nodeKeywords(value))
@@ -526,6 +554,13 @@ describe('choosing a phrase to mark', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it('reads a long run of combining marks in linear time', () => {
+    const run = 'a' + '́'.repeat(20_000)
+
+    expect(keywordPhraseAt(run, run.length, run.length)).toBe(run.normalize('NFC'))
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it.each([0x10000, 0x1d7ff])('marks the whole character %i from the caret after it', (codePoint) => {
     const character = String.fromCodePoint(codePoint)
 
@@ -608,6 +643,13 @@ describe('completing keywords', () => {
       end: 6,
       suggestions: ['Bar baz'],
     })
+  })
+
+  // @requirement PRODUCT.md §20.16.5
+  it('completes before a link that starts exactly at the caret', () => {
+    const links = [{ start: 3, end: 7, url: 'https://example.com' }]
+
+    expect(suggestKeywords(['Foobar'], 'foo bar', 3, links)).toEqual({ start: 0, end: 3, suggestions: ['Foobar'] })
   })
 
   // @requirement PRODUCT.md §20.16.5

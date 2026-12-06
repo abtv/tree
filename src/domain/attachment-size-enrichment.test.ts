@@ -118,6 +118,62 @@ describe('attachment size enrichment', () => {
     expect(rootReads).toBe(0)
   })
 
+  describe('in Agenda days', () => {
+    const day = (id: string, children: TreeNode[]): TreeNode => ({ id, text: '2026-12-03', children })
+    const sizes = new Map([['image', { width: 640, height: 480 }]])
+
+    it('fills an image that only an Agenda day holds and keeps the Tree roots', () => {
+      const roots = [image('tree', 'other')]
+      const untouchedDay = day('agenda-day:1', [image('plain', 'other')])
+      const document: Document = { roots, agendaDays: [untouchedDay, day('agenda-day:2', [image('a', 'image')])] }
+      const summary = attachmentSummary(document)
+
+      const result = attachmentSizeEnrichment(sizes, 'fill')(document)
+
+      expect(result.roots).toBe(roots)
+      expect(result.agendaDays![0]).toBe(untouchedDay)
+      expect(result.agendaDays![1]!.children[0]!.attachment).toMatchObject({ width: 640, height: 480 })
+      expect(attachmentSummary(result)).toBe(summary)
+    })
+
+    it('keeps the Agenda days when only a Tree image changes', () => {
+      const agendaDays = [day('agenda-day:1', [image('plain', 'other')])]
+      const document: Document = { roots: [image('a', 'image')], agendaDays }
+
+      const result = attachmentSizeEnrichment(sizes, 'fill')(document)
+
+      expect(result.roots[0]!.attachment).toMatchObject({ width: 640, height: 480 })
+      expect(result.agendaDays).toBe(agendaDays)
+    })
+
+    it('fills the same attachment in the Tree and in an Agenda day', () => {
+      const document: Document = {
+        roots: [image('a', 'image')],
+        agendaDays: [day('agenda-day:1', [image('b', 'image')])],
+      }
+
+      const result = attachmentSizeEnrichment(sizes, 'fill')(document)
+
+      expect(result.roots[0]!.attachment).toMatchObject({ width: 640, height: 480 })
+      expect(result.agendaDays![0]!.children[0]!.attachment).toMatchObject({ width: 640, height: 480 })
+    })
+
+    it('adds no Agenda field to a document that had none', () => {
+      const result = attachmentSizeEnrichment(sizes, 'fill')({ roots: [image('a', 'image')] })
+
+      expect(result).not.toHaveProperty('agendaDays')
+    })
+
+    it('lists an image without a stored size that only an Agenda day holds', () => {
+      const document: Document = {
+        roots: [{ id: 'plain', text: '', children: [] }],
+        agendaDays: [day('agenda-day:1', [image('a', 'first'), image('b', 'sized', { width: 1, height: 1 })])],
+      }
+
+      expect(attachmentIdsWithoutDimensions(document)).toEqual(['first'])
+    })
+  })
+
   it('returns a document that references none of the attachments unchanged', () => {
     const document: Document = { roots: [image('a', 'other')] }
 

@@ -103,4 +103,33 @@ describe('saved workspace tabs', () => {
 
     expect(saved.view?.workspaceTabs?.list[1]).toEqual({ location, agenda: true })
   })
+
+  it('writes no row position field for an unchanged place that never recorded one', () => {
+    const place = { currentParentId: 'a', selectedNodeId: 'c' }
+
+    const saved = serializeState(document, location, {
+      expandedIds: [],
+      workspaceTabs: { active: 0, list: [{}, { location: place }, { location: place, pinned: true }] },
+    })
+
+    expect(saved.view?.workspaceTabs?.list).toStrictEqual([{}, { location: place }, { location: place, pinned: true }])
+  })
+
+  it('never saves a place for the active tab, so the file stays loadable', () => {
+    const place = { currentParentId: 'a', selectedNodeId: 'c' }
+
+    const saved = serializeState(document, location, {
+      expandedIds: [],
+      workspaceTabs: {
+        active: 1,
+        // The active tab's place is the state's own location, so a stale copy must not reach the file.
+        list: [{ location: place }, { location: place, selectedRowTop: 12, pinned: true }],
+      },
+    })
+
+    expect(saved.view?.workspaceTabs?.list).toStrictEqual([{ location: place }, { pinned: true }])
+    expect(parsePersistedState(JSON.parse(JSON.stringify(saved))).view?.workspaceTabs).toStrictEqual(
+      saved.view?.workspaceTabs,
+    )
+  })
 })

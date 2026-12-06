@@ -425,6 +425,85 @@ it('keeps explicit outside focus and never restores a detached editor or dispose
   expect(document.activeElement).toBe(f.trigger)
 })
 
+/** Hides focus loss from the menu's listeners, as a browser that moves no focus on a press does. */
+function hideFocusLoss(): () => void {
+  const block = (event: Event) => event.stopPropagation()
+  window.addEventListener('focusout', block, true)
+  return () => window.removeEventListener('focusout', block, true)
+}
+
+it('remembers the editor when the menu opens, without a focus change or a trigger press to report it', () => {
+  const f = fixture()
+  f.editor.focus()
+  setSelectionRange(f.editor, 5, 1)
+  const stop = hideFocusLoss()
+
+  f.menu.dispatchEvent(Object.assign(new Event('beforetoggle'), { newState: 'open' }))
+  f.item.focus()
+  f.focus.close()
+  stop()
+
+  expect(document.activeElement).toBe(f.editor)
+  expect(getSelectionEndpoints(f.editor)).toEqual({ anchor: 5, focus: 1 })
+})
+
+it('remembers the editor at a press on the trigger, before anything else reports the focus change', () => {
+  const f = fixture()
+  f.editor.focus()
+  setSelectionRange(f.editor, 3, 7)
+  const stop = hideFocusLoss()
+
+  f.trigger.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  f.item.focus()
+  f.focus.restore()
+  stop()
+
+  expect(document.activeElement).toBe(f.editor)
+  expect(getSelectionEndpoints(f.editor)).toEqual({ anchor: 3, focus: 7 })
+})
+
+it('remembers nothing at a press elsewhere while the menu is closed', () => {
+  const f = fixture()
+  f.editor.focus()
+  const stop = hideFocusLoss()
+
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  f.item.focus()
+  f.focus.restore()
+  stop()
+
+  expect(document.activeElement).toBe(f.item)
+})
+
+it('ignores focus leaving a target that is not an element', () => {
+  fixture()
+  const errors: unknown[] = []
+  const onError = (event: ErrorEvent) => {
+    event.preventDefault()
+    errors.push(event.error)
+  }
+  window.addEventListener('error', onError)
+  try {
+    document.dispatchEvent(new FocusEvent('focusout'))
+  } finally {
+    window.removeEventListener('error', onError)
+  }
+
+  expect(errors).toEqual([])
+})
+
+it('releases its page-hide listener when disposed by hand and registers it to run once', () => {
+  const add = vi.spyOn(window, 'addEventListener')
+  const remove = vi.spyOn(window, 'removeEventListener')
+  const f = fixture()
+  const registration = add.mock.calls.find(([type]) => type === 'pagehide')!
+
+  f.focus.dispose()
+
+  expect(registration[2]).toEqual({ once: true })
+  expect(remove).toHaveBeenCalledWith('pagehide', registration[1])
+})
+
 it.each([0, 5, 10])('keeps a collapsed caret at %s and preserves native Tab', (offset) => {
   const f = fixture()
   f.editor.focus()

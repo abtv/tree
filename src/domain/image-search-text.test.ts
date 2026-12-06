@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { attachmentSummary } from './document-attachments'
 import { imageSearchTextEnrichment } from './image-search-text'
 import type { TreeNode } from './document-types'
@@ -61,6 +61,99 @@ it('does not reuse a previous image position occupied by another attachment', ()
 
   expect(result.roots[0]).toBe(other)
   expect(result.roots[1]!.attachment?.searchText).toBe('Recognized')
+})
+
+it('finds the image again when its previous position now holds a note without an attachment', () => {
+  const enrich = imageSearchTextEnrichment('target', 'Recognized')
+  enrich({ roots: [image('target'), image('other', 'Other recognition')] })
+  const plain: TreeNode = { id: 'plain', text: '', children: [] }
+  const reordered = { roots: [plain, image('other', 'Other recognition'), image('target')] }
+
+  const result = enrich(reordered)
+
+  expect(result.roots[0]).toBe(plain)
+  expect(result.roots[2]!.attachment?.searchText).toBe('Recognized')
+})
+
+// @requirement PRODUCT.md §15.1
+it('reuses the previous image position for an edited document without reading unrelated branches', () => {
+  let branchReads = 0
+  const unrelated = (): TreeNode => ({
+    id: 'unrelated',
+    text: '',
+    get children() {
+      branchReads += 1
+      return []
+    },
+  })
+  const enrich = imageSearchTextEnrichment('target', 'Recognized')
+  enrich({ roots: [image('target'), unrelated()] })
+  const edited = { roots: [image('target'), unrelated()] }
+  attachmentSummary(edited)
+  branchReads = 0
+
+  const result = enrich(edited)
+
+  expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
+  expect(branchReads).toBe(0)
+})
+
+// @requirement PRODUCT.md §15.1
+// @requirement PRODUCT.md §23.1
+describe('an image in an Agenda day', () => {
+  const day = (id: string, children: TreeNode[]): TreeNode => ({ id, text: '2026-12-03', children })
+
+  it('updates only the Agenda days and keeps the Tree roots', () => {
+    const roots = [{ id: 'tree', text: 'Tree', children: [] }]
+    const untouchedDay = day('agenda-day:1', [image('other', 'Other recognition')])
+    const nested = { id: 'parent', text: '', children: [image('target')] }
+    const document = { roots, agendaDays: [untouchedDay, day('agenda-day:2', [nested])] }
+
+    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
+
+    expect(result.roots).toBe(roots)
+    expect(result.agendaDays![0]).toBe(untouchedDay)
+    expect(result.agendaDays![1]!.children[0]!.children[0]!.attachment?.searchText).toBe('Recognized')
+    expect(document.agendaDays[1]!.children[0]!.children[0]!.attachment?.searchText).toBeUndefined()
+  })
+
+  it('updates only the Tree roots and keeps the Agenda days', () => {
+    const agendaDays = [day('agenda-day:1', [image('other', 'Other recognition')])]
+    const document = { roots: [image('target')], agendaDays }
+
+    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
+
+    expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
+    expect(result.agendaDays).toBe(agendaDays)
+  })
+
+  it('updates the same image wherever it appears, in Tree and in Agenda', () => {
+    const otherRoot = image('other', 'Other recognition')
+    const otherDay = day('agenda-day:1', [image('other', 'Other recognition')])
+    const document = {
+      roots: [otherRoot, image('target')],
+      agendaDays: [otherDay, day('agenda-day:2', [image('target')])],
+    }
+
+    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
+
+    expect(result.roots).toHaveLength(2)
+    expect(result.roots[0]).toBe(otherRoot)
+    expect(result.roots[1]!.attachment?.searchText).toBe('Recognized')
+    expect(result.agendaDays).toHaveLength(2)
+    expect(result.agendaDays![0]).toBe(otherDay)
+    expect(result.agendaDays![1]!.children[0]!.attachment?.searchText).toBe('Recognized')
+  })
+
+  it('treats an empty list of Agenda days like a document without any', () => {
+    const agendaDays: TreeNode[] = []
+    const document = { roots: [image('target')], agendaDays }
+
+    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
+
+    expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
+    expect(result.agendaDays).toBe(agendaDays)
+  })
 })
 
 // @requirement PRODUCT.md §22.1

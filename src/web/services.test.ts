@@ -427,7 +427,23 @@ describe('browser editing service contracts', () => {
     window.dispatchEvent(unload)
 
     expect(unload.defaultPrevented).toBe(true)
+    expect(unload.returnValue).toBe('')
     expect(store.flush).toHaveBeenCalledOnce()
+  })
+
+  it('treats a parent heading input as unsaved when no parent is open to compare it with', async () => {
+    const f = fixture()
+    const installed = await installBrowserPrototype()
+    const store = connectStore(installed)
+    const input = document.createElement('textarea')
+    input.className = 'node-input current-parent-input'
+    input.value = 'left over after leaving the parent view'
+    document.body.append(input)
+    input.focus()
+
+    store.notify()
+
+    expect(f.status()).toBe('Editing — not saved yet')
   })
 
   it('does not request another save from an inactive dirty page', async () => {

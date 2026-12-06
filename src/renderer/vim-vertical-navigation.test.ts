@@ -4,7 +4,7 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { displayedNodes, type Document, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, expansionFromIds } from '../application/expansion-state'
 import { buildVisibleRows } from '../application/visible-rows'
-import { dayNumberOf } from '../domain/calendar-date'
+import { calendarDateOf, dayNumberOf, formatCanonicalDate } from '../domain/calendar-date'
 import { agendaDayId } from '../domain/document-agenda'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { navigateVertically, type VimVerticalNavigationStore } from './vim-vertical-navigation'
@@ -93,6 +93,22 @@ function scriptedStore(
 }
 
 const IMAGE = { id: 'image', mimeType: 'image/png' as const }
+
+const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
+
+function agendaDay(day: number, notes: TreeNode[] = []): TreeNode {
+  return node(agendaDayId(day), formatCanonicalDate(calendarDateOf(day)), notes)
+}
+
+/** A real store showing Agenda's week with the given days; select a date heading before moving. */
+async function weekHarness(days: TreeNode[]) {
+  const harness = await createRealStoreHarness({
+    services: { today: () => today },
+    document: { roots: [node('tree', 'Tree')], agendaDays: days },
+  })
+  harness.store.openAgenda()
+  return harness
+}
 
 describe('Vim vertical navigation', () => {
   // @requirement PRODUCT.md §20.2.9
@@ -795,5 +811,314 @@ describe('Vim vertical navigation', () => {
     })
 
     expect(applyCaretState).toHaveBeenCalledWith('current', { cursor: 2, imageActive: false })
+  })
+
+  it('does nothing without a node while a note, not a heading, is selected', () => {
+    const navigationStore = store({ roots: [node('a', 'abc'), node('b', 'abc')] }, 'a', null)
+    const moveSelection = vi.spyOn(navigationStore, 'moveSelection')
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: navigationStore,
+      caret: { cursor: 1, imageActive: false },
+      direction: 'down',
+      count: 2,
+      applyCaretState,
+    })
+
+    expect(moveSelection).not.toHaveBeenCalled()
+    expect(applyCaretState).not.toHaveBeenCalled()
+  })
+
+  it('keeps the caret the focus step produced when the destination note has no text', () => {
+    const roots = [node('a', 'abcdef'), node('b', '')]
+    const navigationStore = store({ roots }, 'a', null)
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: navigationStore,
+      node: roots[0] as TreeNode,
+      caret: { cursor: 5, imageActive: false },
+      direction: 'down',
+      count: 1,
+      applyCaretState,
+      textLineCursor: (_target, _cursor, entering) => (entering ? 4 : undefined),
+    })
+
+    expect(applyCaretState).toHaveBeenLastCalledWith('b', { cursor: 0, imageActive: false }, true)
+  })
+})
+
+describe('Vim vertical navigation across Agenda date headings', () => {
+  const column = 3
+  const earlier = node('earlier', 'abcdefgh')
+  const later = { ...node('later', 'ijklmnop'), attachment: IMAGE }
+
+  function agendaHeadingSnapshot(): ReadySnapshot {
+    return {
+      ...readySnapshot({ roots: [node('tree', 'Tree')] }, 'tree', null),
+      agendaNotebook: {
+        today,
+        day: today,
+        mode: 'week',
+        headingSelected: true,
+        collapsedDays: new Set(),
+        origin: { location: { currentParentId: null, selectedNodeId: 'tree' }, cursor: 0 },
+      },
+    }
+  }
+
+  // @requirement PRODUCT.md §23.4
+  it('moves from a date heading to the first note of its day at the calendar column', async () => {
+    const f = await weekHarness([agendaDay(today, [earlier])])
+    f.store.selectNotebookDay(today)
+    const applyCaretState = vi.fn()
+    const textLineCursor = vi.fn(() => undefined)
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'down',
+      count: 1,
+      calendarCursor: () => column,
+      applyCaretState,
+      textLineCursor,
+    })
+
+    expect(applyCaretState.mock.calls).toEqual([['earlier', { cursor: column, imageActive: false }, true]])
+    expect(textLineCursor).toHaveBeenCalledWith(earlier, column, true, false)
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('moves from a date heading onto an image note below it as text, not as the image', async () => {
+    const f = await weekHarness([agendaDay(today, [later])])
+    f.store.selectNotebookDay(today)
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'down',
+      count: 1,
+      calendarCursor: () => column,
+      applyCaretState,
+    })
+
+    expect(applyCaretState.mock.calls).toEqual([['later', { cursor: column, imageActive: false }, true]])
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('moves from a date heading to the last note of the previous day without selecting its image', async () => {
+    const f = await weekHarness([agendaDay(today, [earlier]), agendaDay(today + 1, [node('next', 'qrstuv')])])
+    f.store.selectNotebookDay(today + 1)
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'up',
+      count: 1,
+      calendarCursor: () => column,
+      applyCaretState,
+    })
+
+    expect(applyCaretState.mock.calls).toEqual([['earlier', { cursor: column, imageActive: false }, true]])
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('reports each date heading it reaches without placing an editor caret', async () => {
+    const f = await weekHarness([agendaDay(today, [earlier])])
+    f.store.selectNotebookDay(today)
+    const applyCaretState = vi.fn()
+    const onCalendarHeading = vi.fn()
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'up',
+      count: 2,
+      applyCaretState,
+      onCalendarHeading,
+    })
+
+    expect((f.snapshot().agendaNotebook as { day: number }).day).toBe(today - 2)
+    expect(f.snapshot().agendaNotebook?.headingSelected).toBe(true)
+    expect(onCalendarHeading).toHaveBeenCalledTimes(2)
+    expect(applyCaretState).not.toHaveBeenCalled()
+  })
+
+  it('moves between date headings without a heading callback', async () => {
+    const f = await weekHarness([agendaDay(today, [earlier])])
+    f.store.selectNotebookDay(today)
+
+    navigateVertically({
+      store: f.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'up',
+      count: 1,
+      applyCaretState: vi.fn(),
+    })
+
+    expect(f.snapshot().agendaNotebook?.day).toBe(today - 1)
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it.each([
+    ['an image', { cursor: 4, imageActive: true }, 0],
+    ['text', { cursor: 3, imageActive: false }, 5],
+  ])('leaving %s downward asks for column %i on the date heading below', async (_name, caret, expected) => {
+    const note = { ...node('note', 'abcd'), ...(caret.imageActive ? { attachment: IMAGE } : {}) }
+    const f = await weekHarness([agendaDay(today, [note])])
+    f.store.selectNode('note', 3)
+    const moveSelection = vi.spyOn(f.store, 'moveSelection')
+    const onCalendarHeading = vi.fn()
+
+    navigateVertically({
+      store: f.store,
+      node: note,
+      caret,
+      direction: 'down',
+      count: 1,
+      calendarCursor: () => 5,
+      applyCaretState: vi.fn(),
+      onCalendarHeading,
+    })
+
+    expect(moveSelection).toHaveBeenCalledOnce()
+    expect(moveSelection.mock.calls[0]![3]).toBe(expected)
+    expect(f.snapshot().agendaNotebook).toMatchObject({ day: today + 1, headingSelected: true })
+    expect(onCalendarHeading).toHaveBeenCalledOnce()
+  })
+
+  it('moves down from the last note onto the next date heading without a heading callback', async () => {
+    const note = node('note', 'abcd')
+    const f = await weekHarness([agendaDay(today, [note])])
+    f.store.selectNode('note', 3)
+
+    navigateVertically({
+      store: f.store,
+      node: note,
+      caret: { cursor: 3, imageActive: false },
+      direction: 'down',
+      count: 1,
+      applyCaretState: vi.fn(),
+    })
+
+    expect(f.snapshot().agendaNotebook).toMatchObject({ day: today + 1, headingSelected: true })
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('takes a long counted motion over empty days exactly as repeated presses do', async () => {
+    const days = [16, -5, 3, 0, -16, 5, -2].map((offset) =>
+      agendaDay(today + offset, offset === 3 || offset === -2 ? [] : [node(`note-${offset}`, 'Calendar note')]),
+    )
+    const counted = await weekHarness(days)
+    counted.store.selectNotebookDay(today + 6)
+    const countedHeadings = vi.fn()
+    const repeated = await weekHarness(days)
+    repeated.store.selectNotebookDay(today + 6)
+    const repeatedHeadings = vi.fn()
+
+    navigateVertically({
+      store: counted.store,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'down',
+      count: 10,
+      applyCaretState: vi.fn(),
+      onCalendarHeading: countedHeadings,
+    })
+    for (let press = 0; press < 10; press += 1) {
+      navigateVertically({
+        store: repeated.store,
+        caret: { cursor: 0, imageActive: false },
+        direction: 'down',
+        count: 1,
+        applyCaretState: vi.fn(),
+        onCalendarHeading: repeatedHeadings,
+      })
+    }
+
+    expect(repeated.snapshot().agendaNotebook).toMatchObject({ day: today + 16, headingSelected: true })
+    expect(counted.snapshot().agendaNotebook).toMatchObject({ day: today + 16, headingSelected: true })
+    expect(repeatedHeadings).toHaveBeenCalledTimes(10)
+    expect(countedHeadings.mock.calls.length).toBeGreaterThan(0)
+    expect(countedHeadings.mock.calls.length).toBeLessThan(10)
+  })
+
+  it('counts the headings a skip passed and continues with the remaining steps', () => {
+    const skipNotebookHeadings = vi.fn(() => 3)
+    const navigationStore = {
+      ...scriptedStore(agendaHeadingSnapshot(), [], (_direction, _cursor, current) => current),
+      skipNotebookHeadings,
+    }
+    const onCalendarHeading = vi.fn()
+
+    navigateVertically({
+      store: navigationStore,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'down',
+      count: 5,
+      applyCaretState: vi.fn(),
+      onCalendarHeading,
+    })
+
+    expect(skipNotebookHeadings.mock.calls).toEqual([
+      ['down', 5, 0],
+      ['down', 2, 0],
+    ])
+    expect(onCalendarHeading).toHaveBeenCalledTimes(2)
+    expect(navigationStore.moveSelection).not.toHaveBeenCalled()
+  })
+
+  it('accepts a skip without a heading callback', () => {
+    const navigationStore = {
+      ...scriptedStore(agendaHeadingSnapshot(), [], (_direction, _cursor, current) => current),
+      skipNotebookHeadings: () => 4,
+    }
+
+    expect(() =>
+      navigateVertically({
+        store: navigationStore,
+        caret: { cursor: 0, imageActive: false },
+        direction: 'down',
+        count: 4,
+        applyCaretState: vi.fn(),
+      }),
+    ).not.toThrow()
+  })
+
+  it('stops at the calendar edge without repeating a motion the store ignored', () => {
+    const navigationStore = scriptedStore(agendaHeadingSnapshot(), [], (_direction, _cursor, current) => current)
+    const applyCaretState = vi.fn()
+    const onCalendarHeading = vi.fn()
+
+    navigateVertically({
+      store: navigationStore,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'up',
+      count: 3,
+      applyCaretState,
+      onCalendarHeading,
+    })
+
+    expect(navigationStore.moveSelection).toHaveBeenCalledTimes(1)
+    expect(applyCaretState).not.toHaveBeenCalled()
+    expect(onCalendarHeading).not.toHaveBeenCalled()
+  })
+
+  it('stops quietly when the store stops being ready after a heading motion', () => {
+    const navigationStore = scriptedStore(agendaHeadingSnapshot(), [], () => ({ status: 'loading' }))
+    const applyCaretState = vi.fn()
+
+    navigateVertically({
+      store: navigationStore,
+      caret: { cursor: 0, imageActive: false },
+      direction: 'down',
+      count: 3,
+      applyCaretState,
+    })
+
+    expect(navigationStore.moveSelection).toHaveBeenCalledTimes(1)
+    expect(applyCaretState).not.toHaveBeenCalled()
   })
 })
