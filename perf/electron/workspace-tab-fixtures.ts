@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test'
+import { showView } from '../../e2e/electron/fixtures'
 import { agendaSeed, expect } from './fixtures'
 
 /** The three tabs, in strip order: the top level, a branch entered from it, and Agenda. */
@@ -27,11 +28,8 @@ export async function openPlaceTabs(app: ElectronApplication, window: Page): Pro
   await window.getByRole('searchbox', { name: 'Search query' }).fill('Branch item 0')
   await window.locator('[data-result-id="branch-0"] [role="option"]').last().click()
   await expect(window.locator('.node-row[data-node-id="branch-0"]')).toBeVisible()
-  // View > Agenda opens Agenda in its own tab after the branch tab (PRODUCT §23.1).
-  await app.evaluate(({ Menu }) => {
-    const view = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'View')?.submenu
-    view?.items.find((entry) => entry.label === 'Agenda')?.click()
-  })
+  // Show Agenda opens Agenda in its own tab after the branch tab (PRODUCT §23.1).
+  await showView(app, 'agenda')
   await expect(window.locator('.agenda-notebook')).toHaveCount(1)
   await expect(window.locator('.workspace-tab')).toHaveCount(3)
   expect(await activeTab(window)).toBe(2)

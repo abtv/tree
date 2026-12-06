@@ -63,8 +63,8 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `find-previous` | — | Find previous match | — | `⌘Shift+G` | Navigate to the previous local match (§20.2.26) |
 | `search-all-nodes` | — | Search (browser: Search all nodes) | — | `⌘;` | Open global Search (§20.14) |
 | `quit` | `q` | Quit Tree | — | `⌘Q` (`Ctrl+Q` outside Apple platforms, §1.5) | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
-| `show-agenda` | — | Show Agenda | Agenda open | — | Same as View > Agenda, including its own workspace tab (§23.1); do nothing if already in Agenda |
-| `show-tree` | — | Show Tree | Tree open | — | Same as View > Tree (§23.1); do nothing if already in Tree |
+| `show-agenda` | — | Show Agenda | Agenda open | — | Shows Agenda, including its own workspace tab (§23.1); do nothing if already in Agenda |
+| `show-tree` | — | Show Tree | Tree open | — | Shows Tree (§23.1); do nothing if already in Tree |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab or while the active tab is pinned (§27.5) |
 | `toggle-pin-tab` | — | Pin or unpin the active tab | Active tab pinned | — | Same as File > Pin Tab and Unpin Tab (§27.5) |
@@ -94,7 +94,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-View changes resolve editing sessions and selection as View > Agenda and View > Tree do (§23.1); an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
+View changes resolve editing sessions and selection as Show Agenda and Show Tree do (§23.1); an already-active destination preserves them. Neither edits the document nor adds undo history. Both update command history.
 
 Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `show` selects a view, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-pin-tab`, which names the one state that File > Pin Tab and Unpin Tab switch. `q` is the only alias. `auto` means Automatic.
 

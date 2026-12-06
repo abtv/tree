@@ -345,7 +345,7 @@ export function App({
     const focused = document.activeElement
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : current.focus.cursor
   }
-  // View > Agenda and View > Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
+  // Show Agenda and Show Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
   // view change is a tab change; the browser switches its one view in place.
   const showView = (view: 'tree' | 'agenda'): void => {
     const current = store.getSnapshot()

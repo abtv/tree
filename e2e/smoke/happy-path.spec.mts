@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { browserEditing, happyPath, type SmokeDriver } from './scenario.mts'
 import { assertFreshBuild } from '../../scripts/build-freshness.mts'
 import { createStaticServer } from '../../scripts/web/static-server.mts'
-import { clickApplicationMenuItem, clickApplicationMenuQuit, closeApp } from '../electron/fixtures.ts'
+import { clickApplicationMenuItem, clickApplicationMenuQuit, closeApp, showView } from '../electron/fixtures.ts'
 import { imageToTextSmoke } from './image-to-text.mts'
 
 test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({ playwright }, testInfo) => {
@@ -93,7 +93,7 @@ test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({
       return {
         ...observe(page),
         enableVim: () => clickApplicationMenuItem(owned, 'Edit', 'Vim Editing'),
-        showView: (view) => clickApplicationMenuItem(owned, 'View', view === 'tree' ? 'Tree' : 'Agenda'),
+        showView: (view) => showView(owned, view),
         quitAndReopen: async () => {
           const child = owned.process()
           await clickApplicationMenuQuit(owned)

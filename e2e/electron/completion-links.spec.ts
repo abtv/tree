@@ -2,7 +2,6 @@
 import type { Page } from '@playwright/test'
 import {
   agendaDay,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -10,6 +9,7 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
 } from './fixtures'
 
@@ -195,7 +195,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
         await window.getByRole('searchbox').fill('example')
       }
       await window.keyboard.press('Escape')
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const calendarNote = window.locator('[data-node-id="calendar"] .node-input')
       await expect(window.getByLabel('Agenda week').locator('.node-input')).toHaveCount(1)
 
@@ -217,7 +217,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
       await window.keyboard.press('Meta+Enter')
       await expect(calendarNote).toHaveCSS('text-decoration-line', 'none')
       await expect(calendarNote.locator('a')).toHaveCSS('text-decoration-line', 'underline')
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'tree')
       await expect(input).toHaveCSS('text-decoration-line', 'line-through')
     },
   )

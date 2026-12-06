@@ -117,8 +117,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
             app.evaluate(
               ({ Menu }) =>
                 Menu.getApplicationMenu()
-                  ?.items.find((item) => item.label === 'View')
-                  ?.submenu?.items.find((item) => item.label === 'Agenda')?.enabled,
+                  ?.items.find((item) => item.label === 'Edit')
+                  ?.submenu?.items.find((item) => item.label === 'Search…')?.enabled,
             ),
           )
           .toBe(false)

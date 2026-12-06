@@ -1,13 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
-import type {
-  FindMenuCommand,
-  NotesMenuCommand,
-  NotesMenuState,
-  TabMenuCommand,
-  TabMenuState,
-  ViewMenuCommand,
-} from '../../shared/ipc'
+import type { FindMenuCommand, NotesMenuCommand, NotesMenuState, TabMenuCommand, TabMenuState } from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -42,7 +35,6 @@ export interface ApplicationMenuActions {
   setAlwaysOnTop: (alwaysOnTop: boolean) => void
   setAppearance: (appearance: AppearancePreference) => void
   notesCommand: (command: NotesMenuCommand) => void
-  viewCommand: (command: ViewMenuCommand) => void
   findCommand: (command: FindMenuCommand) => void
   tabCommand: (command: TabMenuCommand) => void
 }
@@ -199,9 +191,6 @@ export function applicationMenuTemplate(
     {
       label: 'View',
       submenu: [
-        { label: 'Tree', enabled: !state.modalOpen, icon: icons.tree, click: () => actions.viewCommand('tree') },
-        { label: 'Agenda', enabled: !state.modalOpen, icon: icons.agenda, click: () => actions.viewCommand('agenda') },
-        { type: 'separator' },
         {
           label: 'Appearance',
           submenu: appearanceItems.map(({ label, value }) => ({

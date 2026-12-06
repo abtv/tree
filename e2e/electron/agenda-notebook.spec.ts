@@ -8,6 +8,7 @@ import {
   readPersisted,
   seedDocument,
   setAgendaToday,
+  showView,
   test,
 } from './fixtures'
 import { dayNumberOf } from '../../src/domain/calendar-date'
@@ -67,7 +68,7 @@ test(
       const root = (await originEditor.boundingBox())!.x
       const child = (await window.locator('.node-row[data-node-id="tree-child"] .node-input').boundingBox())!.x
       const treeFold = (await origin.getByRole('button', { name: 'Collapse node 1' }).boundingBox())!.x
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
 
       await expect(today).toBeFocused()
       await expect(today).toHaveCSS('outline-style', 'none')
@@ -92,7 +93,7 @@ test(
       await expect(fold).toBeFocused()
       await expect(fold).toHaveCSS('outline-style', 'solid')
       expect(await nextRow.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
-      // Agenda has its own tab and View > Tree keeps it with its day (§23.1); closing it opens today again.
+      // Agenda has its own tab and the Tree view command keeps it with its day (§23.1); closing it opens today again.
       await clickApplicationMenuItem(app, 'File', 'Close Tab')
       await expect(window.locator('.workspace-tabs')).toHaveCount(0)
     }
@@ -115,7 +116,7 @@ test(
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
 
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const week = window.getByLabel('Agenda week')
     const today = week.locator('.agenda-notebook-heading[aria-current="date"]')
     await expect(today).toBeFocused()
@@ -156,7 +157,7 @@ test(
     await clickApplicationMenuItem(restarted.app, 'File', 'Close Tab')
     await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(0)
     await setAgendaToday(restarted.window)
-    await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
+    await showView(restarted.app, 'agenda')
     await expect(
       restarted.window.getByLabel('Agenda week').locator('.node-row[data-depth="1"] .node-input'),
     ).toHaveValue('Nested calendar note')
@@ -187,7 +188,7 @@ test(
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     await window.keyboard.press('Meta+.')
     const week = window.getByLabel('Agenda week')
     await expect(week).toHaveCount(0)
@@ -233,7 +234,7 @@ test(
     })
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const week = window.getByLabel('Agenda week')
     const todayHeading = week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
     const viewport = window.locator('.scroll-viewport')

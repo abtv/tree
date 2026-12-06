@@ -1,13 +1,13 @@
 // @editing-modes: vim
 import {
   agendaDay,
-  clickApplicationMenuItem,
   expect,
   launchTree,
   node,
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
 } from './fixtures'
 
@@ -68,7 +68,7 @@ test(
     await window.keyboard.press('Control+a')
     await expect(plain).toHaveValue('Count 020')
 
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const rich = window.locator('[data-node-id="counter"] .node-input')
     await rich.click()
     await setCursor(rich, text.length - 1)

@@ -190,7 +190,7 @@ test(
       document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
     const help = window.getByRole('region', { name: 'Vim shortcuts (read only)' })
     const heading = help.getByRole('heading', { name: 'Vim shortcuts' })
@@ -232,10 +232,5 @@ test(
     const marker = window.getByRole('button', { name: 'Enter node 1', exact: true })
     await expect(marker).not.toHaveAttribute('data-marked', 'true')
     await expect(marker).not.toHaveAttribute('data-starred', 'true')
-    await keys(window, 'Space', 'h', 'h')
-    await expect(heading).toBeFocused()
-    await clickApplicationMenuItem(app, 'View', 'Tree')
-    await expect(editor).toBeFocused()
-    await expect(editor).toHaveJSProperty('selectionStart', 2)
   },
 )

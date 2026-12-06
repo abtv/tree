@@ -360,6 +360,24 @@ export function exactMessage(message: string): RegExp {
   return new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 }
 
+/**
+ * Switches the main window to Tree or Agenda through the `show-tree` or `show-agenda` command of the command panel,
+ * as a user without a native menu item does (`docs/PRODUCT.md` §20.2.32, §23.1). Waits until the panel closes.
+ */
+export async function showView(app: ElectronApplication, view: 'tree' | 'agenda'): Promise<void> {
+  const window = await app.firstWindow()
+  await window.keyboard.press('ControlOrMeta+Shift+p')
+
+  const input = window.locator('.command-input-line input')
+
+  await expect(input).toBeFocused()
+
+  await input.fill(view === 'agenda' ? 'show-agenda' : 'show-tree')
+  await window.keyboard.press('Enter')
+
+  await expect(window.getByRole('listbox', { name: 'Application commands' })).toHaveCount(0)
+}
+
 // Electron toggles a checkbox item's `checked` inside `click`, exactly as a real menu click does.
 export async function clickApplicationMenuItem(app: ElectronApplication, menu: string, label: string): Promise<void> {
   await app.evaluate(

@@ -2,7 +2,6 @@
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
-  clickApplicationMenuItem,
   expect,
   launchTree,
   seedDocument,
@@ -10,6 +9,7 @@ import {
   setCursor,
   screenshotContentSize,
   setMainWindowContentSize,
+  showView,
   test,
 } from './fixtures'
 import { macOSSnapshot } from './macos-snapshot'
@@ -65,7 +65,7 @@ test.describe('Date-like text indicator (standard editing)', { tag: '@render' },
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
-        await clickApplicationMenuItem(app, 'View', 'Agenda')
+        await showView(app, 'agenda')
         await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =

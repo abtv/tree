@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import {
   agendaDay,
   checkedApplicationSubmenuItems,
-  clickApplicationMenuItem,
   clickApplicationSubmenuItem,
   closeApp,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
+  showView,
   test,
 } from './fixtures'
 
@@ -226,7 +226,7 @@ test(
     for (const view of ['tree', 'agenda']) {
       if (view === 'agenda') {
         await setAgendaToday(window)
-        await clickApplicationMenuItem(app, 'View', 'Agenda')
+        await showView(app, 'agenda')
       }
 
       const dates = window.locator('.date-past')

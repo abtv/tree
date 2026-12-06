@@ -7,7 +7,6 @@ import {
   allowRendererError,
   attachmentFiles,
   attachmentPath,
-  clickApplicationMenuItem,
   closeApp,
   exactMessage,
   expect,
@@ -20,6 +19,7 @@ import {
   setAgendaToday,
   setCursor,
   setMainWindowBounds,
+  showView,
   startRowDrag,
   test,
 } from './fixtures'
@@ -63,7 +63,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     seedAttachmentImage(userDataDir, attachment.id)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const note = window.locator('[data-node-id="note"] .node-input')
     await expect(window.locator('[data-node-id="note"] img')).toHaveJSProperty('naturalWidth', 200)
     const heading = window.getByRole('textbox', { name: 'Fri Oct 9', exact: true })

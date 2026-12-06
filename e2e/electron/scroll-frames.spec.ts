@@ -4,12 +4,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   agendaDay,
-  clickApplicationMenuItem,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
   setMainWindowContentSize,
+  showView,
   test,
 } from './fixtures'
 
@@ -357,7 +357,7 @@ test(
 
     await capture(app, window, info, 'rapid-view-changes', async () => {
       for (let switchIndex = 0; switchIndex < 13; switchIndex++) {
-        await clickApplicationMenuItem(app, 'View', switchIndex % 2 === 0 ? 'Agenda' : 'Tree')
+        await showView(app, switchIndex % 2 === 0 ? 'agenda' : 'tree')
         if (switchIndex % 2 === 0) await expect(todayRow).toBeInViewport()
         else {
           await expect(origin).toBeFocused()
@@ -367,7 +367,7 @@ test(
         await window.waitForTimeout(24)
       }
     })
-    await clickApplicationMenuItem(app, 'View', 'Tree')
+    await showView(app, 'tree')
     await expect(origin).toBeFocused()
     await expect(origin).toBeInViewport()
   },
@@ -425,7 +425,7 @@ for (const view of ['Tree', 'Agenda'] as const) {
       writeFileSync(join(userDataDir, 'data', 'attachments', 'late.png'), Buffer.from(image.png, 'base64'))
       if (view === 'Agenda') {
         await setAgendaToday(window)
-        await clickApplicationMenuItem(app, 'View', 'Agenda')
+        await showView(app, 'agenda')
         await window.keyboard.press('Escape')
         await window.keyboard.press('j')
       }

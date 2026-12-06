@@ -93,7 +93,6 @@ test(
       })
     await expect.poll(async () => (await menuState()).map((item) => item.enabled)).toEqual([false, false])
     const blocked = await menuState()
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
     await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
     await clickApplicationMenuItem(app, 'Window', 'Float on Top')
     await clickApplicationMenuItem(app, 'Edit', 'Find…')

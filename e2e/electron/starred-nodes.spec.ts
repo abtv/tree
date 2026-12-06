@@ -7,7 +7,7 @@ import {
   seedDocument,
   setAgendaToday,
   setMainWindowBounds,
-  clickApplicationMenuItem,
+  showView,
 } from './fixtures'
 import { macOSSnapshot } from './macos-snapshot'
 
@@ -89,7 +89,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const agendaNode = window.locator('.node-row[data-node-id="calendar"]')
       await agendaNode.locator('.node-input').click()
       await expect(agendaNode.locator('.node-input')).toBeFocused()

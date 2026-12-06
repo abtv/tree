@@ -13,6 +13,7 @@ import {
   setAgendaToday,
   setMainWindowContentSize,
   screenshotContentSize,
+  showView,
   test,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
@@ -277,13 +278,13 @@ test(
     await expect(prompt).toHaveValue('apple')
 
     await prompt.fill('discard on view change')
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
 
     await expect(window.locator('.agenda-notebook')).toHaveCount(1)
     await expect(prompt).toHaveCount(0)
     await expect(window.locator('.search-count')).toHaveCount(0)
 
-    await clickApplicationMenuItem(app, 'View', 'Tree')
+    await showView(app, 'tree')
 
     await expect(window.locator('.agenda-notebook')).toHaveCount(0)
     await expect(node(window, 1)).toBeFocused()

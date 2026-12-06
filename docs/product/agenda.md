@@ -4,15 +4,15 @@
 
 ### 23.1 Opening and Closing
 
-View > Agenda opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. View > Tree returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. The command panel and `<Leader>p` (§20.2.32) use the same view commands.
+Show Agenda opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. Show Tree returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. On desktop the application menu has no Tree or Agenda items. Agenda opens from the `Agenda` destination of Search (`Cmd+;` or `Cmd+T`, §20.14), the command panel's `show-agenda` and `show-tree` commands, and `<Leader>p` (§20.2.32), which all use the same view commands.
 
 On desktop, Agenda always opens in its own workspace tab (§27), and at most one tab shows Agenda:
 
-* View > Agenda opens a new tab right after the active tab and shows Agenda there. The tab it was opened from keeps its place, which is Agenda's original Tree location.
-* When a tab already shows Agenda, View > Agenda makes that tab active instead. Agenda shows the day and selection the user left (§27.3).
-* View > Tree in the Agenda tab makes the most recently active other tab active, and the Agenda tab stays open. A tab that has not been active since the launch counts as less recent than one that has, and among such tabs the first one is chosen. When the Agenda tab is the only tab, View > Tree returns it to the original Tree location as described above.
+* Show Agenda opens a new tab right after the active tab and shows Agenda there. The tab it was opened from keeps its place, which is Agenda's original Tree location.
+* When a tab already shows Agenda, Show Agenda makes that tab active instead. Agenda shows the day and selection the user left (§27.3).
+* Show Tree in the Agenda tab makes the most recently active other tab active, and the Agenda tab stays open. A tab that has not been active since the launch counts as less recent than one that has, and among such tabs the first one is chosen. When the Agenda tab is the only tab, Show Tree returns it to the original Tree location as described above.
 
-The browser version has no workspace tabs (§1.4), so View > Agenda and View > Tree switch the one view in place.
+The browser version has no workspace tabs (§1.4), so Show Agenda and Show Tree switch the one view in place.
 
 Opening centers the complete Today section when it fits. A taller section starts at its heading. The viewport uses natural scroll limits without padding added for centering. The initial alignment follows layout changes until the user interacts.
 

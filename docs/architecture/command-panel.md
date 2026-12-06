@@ -28,11 +28,11 @@ The browser's `menu-focus.ts` owns the ellipsis menu's temporary focus transfer.
 
 Named view actions resolve sessions through the input owner before dispatching the store's idempotent Agenda open/close methods. They mutate no document and keep no separate view state.
 
-The command-panel owner exposes menu view adapters that restore its borrowed editing focus before invoking a named view command and ignore menu view requests while a modal is open. Both desktop and browser registration use these adapters.
+The command-panel owner exposes menu view adapters that restore its borrowed editing focus before invoking a named view command and ignore menu view requests while a modal is open. The browser registration uses these adapters; the desktop has no menu view items.
 
 The shared renderer registers its view commands with the browser menu so both menu and panel finish buffered edits before changing Tree/Agenda, without an extra save. Registration is released on unmount; menu view controls remain disabled until the renderer supplies its handlers.
 
-The desktop renderer registers the same view commands through `App.registerViewCommands`. Native View menu actions send the `tree:view-menu-command` main-to-renderer event; preload accepts only `tree` and `agenda` and returns a listener disposer. Registration follows the effect lifecycle, including Strict Mode and renderer reload. The main process caches the four native menu symbols once and reuses them across menu rebuilds. Browser menu icons are decorative CSS masks, so they do not change the text and event paths of labels, picker activation and menu-command discovery.
+The desktop application menu has no view items and no view IPC event: the desktop renderer reaches the same view commands only through the command panel, `<Leader>p` and Search's `Agenda` destination. The browser entry point registers them through `App.registerViewCommands`. The main process caches the two native menu symbols of the notes items once and reuses them across menu rebuilds. Browser menu icons are decorative CSS masks, so they do not change the text and event paths of labels, picker activation and menu-command discovery.
 
 ---
 

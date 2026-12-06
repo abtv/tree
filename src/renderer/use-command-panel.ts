@@ -40,7 +40,7 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  /** View > Tree and View > Agenda (`docs/PRODUCT.md` §23.1), which do nothing for the view already shown. */
+  /** Show Tree and Show Agenda (`docs/PRODUCT.md` §23.1), which do nothing for the view already shown. */
   showView(view: 'tree' | 'agenda'): void
   beforeMenuViewChange?: () => void
   beforeOpen?: () => void

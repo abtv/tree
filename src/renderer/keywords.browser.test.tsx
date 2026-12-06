@@ -67,7 +67,7 @@ it.each([false, true])(
     })
     const editor = await editorAt(container, 1)
     editor.focus()
-    // The View menu's Agenda command; Agenda has no keyboard shortcut outside Vim (`docs/PRODUCT.md` §23.1).
+    // The Show Agenda command; Agenda has no keyboard shortcut outside Vim (`docs/PRODUCT.md` §23.1).
     store.openAgenda(0)
     const row = () => container.querySelector<HTMLElement>('.node-row[data-node-id="calendar-entry"]')
     await vi.waitFor(() => {

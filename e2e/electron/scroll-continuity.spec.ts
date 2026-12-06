@@ -1,7 +1,6 @@
 // @editing-modes: both
 import {
   agendaDay,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -9,6 +8,7 @@ import {
   setAgendaToday,
   setCursor,
   setMainWindowContentSize,
+  showView,
   test,
 } from './fixtures'
 
@@ -43,7 +43,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     await setMainWindowContentSize(app, { width: 700, height: 600 })
     if (view === 'Agenda') {
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       if (mode === 'vim') await window.keyboard.press('Escape')
       await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
     }
@@ -112,7 +112,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     await setMainWindowContentSize(app, { width: 700, height: 600 })
     if (view === 'Agenda') {
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       if (mode === 'vim') await window.keyboard.press('Escape')
       await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
     }

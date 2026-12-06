@@ -28,7 +28,6 @@ function createActions() {
     setAlwaysOnTop: vi.fn(),
     setAppearance: vi.fn(),
     notesCommand: vi.fn(),
-    viewCommand: vi.fn(),
     findCommand: vi.fn(),
     tabCommand: vi.fn(),
   }
@@ -92,7 +91,6 @@ it('disables main-window commands while About is modal but keeps About, Quit and
     ...submenuItems(template, 'File'),
     ...submenuItems(template, 'Edit'),
     ...submenuItems(template, 'Window'),
-    ...submenuItems(template, 'View').filter((item) => item.label === 'Tree' || item.label === 'Agenda'),
   ].filter((item) => item.type !== 'separator')
 
   expect(blocked.length).toBeGreaterThan(0)
@@ -193,7 +191,6 @@ describe('application menu template', () => {
       setAlwaysOnTop: vi.fn(),
       setAppearance: vi.fn(),
       notesCommand: vi.fn(),
-      viewCommand: vi.fn(),
       findCommand: vi.fn(),
       tabCommand: vi.fn(),
     }
@@ -293,11 +290,6 @@ describe('application menu template', () => {
       [true, false, 'CommandOrControl+Shift+G'],
       [true, false, 'CommandOrControl+;'],
     ])
-    expect(
-      submenuItems(template, 'View')
-        .slice(0, 2)
-        .every((item) => item.enabled === true),
-    ).toBe(true)
     expect(menuItem(template, 'Window', 'Float on Top').enabled).toBe(true)
     expect(submenuItems(template, 'Edit').find((item) => item.label === 'Vim Editing')?.enabled).toBe(true)
   })
@@ -384,12 +376,7 @@ describe('application menu template', () => {
       undefined,
       'Vim Editing',
     ])
-    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual([
-      'Tree',
-      'Agenda',
-      'separator',
-      'Appearance',
-    ])
+    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual(['Appearance'])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
     expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
       'Show Previous Tab',
@@ -401,35 +388,19 @@ describe('application menu template', () => {
 
   // @requirement PRODUCT.md §9.3
   // @requirement PRODUCT.md §25.1
-  it('uses native symbols for views and notes actions while retaining text and command routing', () => {
+  it('uses native symbols for notes actions while retaining text and command routing', () => {
     const createSymbol = vi.fn((name: string) => ({ name }) as unknown as NativeImage)
     const icons = createMenuIcons(createSymbol)
 
-    expect(createSymbol.mock.calls).toEqual([
-      ['point.3.connected.trianglepath.dotted'],
-      ['calendar'],
-      ['square.and.arrow.up'],
-      ['square.and.arrow.down'],
-    ])
+    expect(createSymbol.mock.calls).toEqual([['square.and.arrow.up'], ['square.and.arrow.down']])
 
-    const actions = createActions()
-    const template = applicationMenuTemplate(state(), actions, icons)
-    const views = submenuItems(template, 'View')
+    const template = applicationMenuTemplate(state(), createActions(), icons)
 
-    expect(views.slice(0, 2).map((item) => [item.label, item.icon, item.accelerator])).toEqual([
-      ['Tree', icons.tree, undefined],
-      ['Agenda', icons.agenda, undefined],
-    ])
     expect(
       submenuItems(template, 'File')
         .filter((item) => NOTES_ITEMS.has(item.label ?? ''))
         .map((item) => item.icon),
     ).toEqual([icons.export, icons.import])
-
-    clickWithChecked(views[0]!, false)
-    clickWithChecked(views[1]!, false)
-
-    expect(actions.viewCommand.mock.calls).toEqual([['tree'], ['agenda']])
   })
 
   // @requirement PRODUCT.md §9.3

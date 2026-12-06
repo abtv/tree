@@ -18,6 +18,7 @@ import {
   setCursor,
   setMainWindowBounds,
   sharedApplicationAdopted,
+  showView,
   test,
   typeInto,
   writeClipboardText,
@@ -2159,7 +2160,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     })
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const entry = window.locator('[data-node-id="calendar"] .node-input')
     await entry.click()
     await window.keyboard.press('Escape')

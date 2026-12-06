@@ -2,12 +2,12 @@
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
+  showView,
   test,
 } from './fixtures'
 
@@ -39,7 +39,7 @@ describeForEachEditingMode('Agenda scroll rendering', ({ mode }) => {
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
       const first = window.locator('[data-node-id="note-0"] .node-input')
 

@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import type { Locator } from '@playwright/test'
 import {
   agendaDay,
-  clickApplicationMenuItem,
   closeApp,
   describeForEachEditingMode,
   expect,
@@ -15,6 +14,7 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
 } from './fixtures'
 
@@ -87,7 +87,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await window.emulateMedia({ colorScheme: 'dark' })
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
       await editor.focus()
-      await clickApplicationMenuItem(first.app, 'View', 'Agenda')
+      await showView(first.app, 'agenda')
 
       const notebook = window.getByLabel('Agenda week', { exact: true })
       const rows = notebook.locator('.node-row')
@@ -110,7 +110,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await closeApp(first.app)
       const second = await launchTree(userDataDir)
       // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
-      await clickApplicationMenuItem(second.app, 'View', 'Tree')
+      await showView(second.app, 'tree')
 
       await expect(second.window.locator('.line-number')).not.toHaveCount(0)
 
@@ -174,7 +174,7 @@ test.describe('windowed line numbers', () => {
       await window.keyboard.press('G')
 
       await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const notebook = window.getByLabel('Agenda week', { exact: true })
       const rows = notebook.locator('.node-row')
       await window.keyboard.press('j')

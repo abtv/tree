@@ -48,14 +48,14 @@ The menu bar has five menus, laid out as macOS applications do (§1.3):
 * **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and the Claude answers items (§28), then a separator and **Quit Tree** (`Cmd+Q`, §9.1).
 * **File** holds **Close Tab** (`Cmd+W`) (§27.1) and **Pin Tab**, which reads **Unpin Tab** while the active tab is pinned (§27.5), then a separator, **Export Notes…** and **Import Notes…** (§25).
 * **Edit** holds the Find commands (§20.2.26), **Search…** (`Cmd+;`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
-* **View** holds **Tree** and **Agenda**, then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
+* **View** holds an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
 * **Window** holds **Show Previous Tab** (`Cmd+Shift+[`) and **Show Next Tab** (`Cmd+Shift+]`) (§27.2), then a separator and a **Float on Top** check item, checked while the window floats above other windows.
 
 The Appearance and Vim Editing items have no status-bar toggles. Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Float on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.
 
-Tree and Agenda invoke the same named view commands as the command panel (§20.2.28), without additional shortcuts. Selecting the already open view does nothing. Switching views finishes buffered editing and follows §23.1, which gives Agenda its own workspace tab. These commands do nothing while no renderer is available or while its main frame is loading. The native Tree, Agenda, Export Notes… and Import Notes… items have text labels and show macOS symbols for connected nodes, a calendar, export and import. Other native items have their standard text/check-mark presentation.
+The desktop menu has no Tree or Agenda item. Desktop opens Agenda from the `Agenda` destination of Search, the command panel's `show-agenda` and `show-tree` commands (§20.2.28) and `<Leader>p` (§23.1). The native Export Notes… and Import Notes… items have text labels and show macOS symbols for export and import. Other native items have their standard text/check-mark presentation.
 
-If the command panel is open, a menu view command first closes it and restores the editing surface before applying the named command. While a modal dialog or image preview is open, menu view commands do nothing and leave the modal's focus and return target intact. Browser view actions use the same preparation.
+In the browser, the menu's Tree and Agenda items invoke the same named view commands as the command panel, without additional shortcuts. Selecting the already open view does nothing. Switching views finishes buffered editing and follows §23.1. If the command panel is open, a browser menu view command first closes it and restores the editing surface before applying the named command. While a modal dialog or image preview is open, these commands do nothing and leave the modal's focus and return target intact.
 
 ### 9.4 About Tree
 
@@ -79,7 +79,7 @@ The outside click only dismisses About; it does not act on the editor.
 Closing restores the previous focus and selection without changing editor state.
 Repeated About commands focus the existing dialog. It closes with the main window.
 
-While it is open, editor, view, data and Float on Top menu actions are disabled;
+While it is open, editor, data and Float on Top menu actions are disabled;
 About Tree, Quit Tree and Appearance remain available. Closing restores the menu actions.
 The shared inline dialog replaces the native About panel so its colors match Tree and it opens promptly.
 

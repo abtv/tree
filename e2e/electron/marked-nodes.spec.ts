@@ -11,7 +11,7 @@ import {
   node,
   setAgendaToday,
   setMainWindowBounds,
-  clickApplicationMenuItem,
+  showView,
 } from './fixtures'
 import { macOSSnapshot } from './macos-snapshot'
 
@@ -135,7 +135,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await expect(popup).toHaveScreenshot(`mark-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       await expect(window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(1)
       const agendaNode = row('calendar')
       await agendaNode.locator('.node-input').click()
@@ -208,9 +208,9 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await popup.getByRole('searchbox').fill('')
     await expect(notes.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
-    await clickApplicationMenuItem(second.app, 'View', 'Agenda')
+    await showView(second.app, 'agenda')
     await expect(second.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
-    await clickApplicationMenuItem(second.app, 'View', 'Tree')
+    await showView(second.app, 'tree')
     await node(second.window, 2).focus()
     await command(second.window, 'toggle-mark-node')
     await expect(enterControl(second.window, 'zulu')).not.toHaveAttribute('data-marked', 'true')
@@ -226,7 +226,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
       'Agenda',
     ])
     await third.window.keyboard.press('Escape')
-    await clickApplicationMenuItem(third.app, 'View', 'Agenda')
+    await showView(third.app, 'agenda')
     await expect(third.window.locator('.agenda-notebook-heading').first()).toBeVisible()
     await expect(third.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
   })

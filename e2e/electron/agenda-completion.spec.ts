@@ -16,6 +16,7 @@ import {
   writeClipboardText,
   firePaste,
   clickApplicationMenuItem,
+  showView,
 } from './fixtures'
 
 function seedForView(userDataDir: string, view: 'Tree' | 'Agenda', notes: readonly TreeNode[]): void {
@@ -129,7 +130,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
 
         await setAgendaToday(window)
         if (view === 'Agenda') {
-          await clickApplicationMenuItem(app, 'View', 'Agenda')
+          await showView(app, 'agenda')
           await window.locator('[data-node-id="n"] .node-input').click()
         }
         const input =
@@ -227,7 +228,7 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
       await setAgendaToday(window)
       await setMainWindowContentSize(app, screenshotContentSize)
       if (view === 'Agenda') {
-        await clickApplicationMenuItem(app, 'View', 'Agenda')
+        await showView(app, 'agenda')
         await window.locator('[data-node-id="n"] .node-input').click()
       }
       const input =

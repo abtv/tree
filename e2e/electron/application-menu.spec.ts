@@ -1,12 +1,12 @@
 // @editing-modes: both
 import {
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
 } from './fixtures'
 
@@ -17,13 +17,13 @@ function seed(userDataDir: string): void {
   })
 }
 
-// The native View menu drives the renderer through IPC, also after a reload. Both modes restore the origin caret, and
-// Vim also finishes a Replace session.
-describeForEachEditingMode('Native view menu', ({ mode }) => {
-  // @requirement PRODUCT.md §9.3
+// The native View menu has no view items; the command panel switches views. Both modes restore the origin caret,
+// and Vim also finishes a Replace session.
+describeForEachEditingMode('View commands', ({ mode }) => {
+  // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §23.1
   test(
-    'switches views idempotently, retains the origin caret and reconnects after reload',
+    'switches views idempotently, retains the origin caret and keeps working after reload',
     { tag: '@boundary' },
     async ({ userDataDir }) => {
       seed(userDataDir)
@@ -34,24 +34,19 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
       await editor.focus()
 
       await setCursor(editor, 3)
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'tree')
 
       await expect(editor).toBeFocused()
 
-      await window.keyboard.press('Meta+Shift+p')
-
-      await expect(window.locator('.command-input-line input')).toBeFocused()
-
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
-
-      await expect(window.locator('.agenda-notebook')).toBeVisible()
-      await expect(window.getByRole('listbox', { name: 'Application commands' })).toHaveCount(0)
-
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
 
       await expect(window.locator('.agenda-notebook')).toBeVisible()
 
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'agenda')
+
+      await expect(window.locator('.agenda-notebook')).toBeVisible()
+
+      await showView(app, 'tree')
 
       await expect(editor).toBeFocused()
       if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
@@ -71,16 +66,12 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
         await window.keyboard.press('0')
         await window.keyboard.press('R')
         await window.keyboard.type('X')
-        await window.keyboard.press('Meta+Shift+p')
 
-        await expect(window.locator('.command-input-line input')).toBeFocused()
+        await showView(app, 'agenda')
 
-        await clickApplicationMenuItem(app, 'View', 'Agenda')
-
-        await expect(window.getByRole('listbox', { name: 'Application commands' })).toHaveCount(0)
         await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-        await clickApplicationMenuItem(app, 'View', 'Tree')
+        await showView(app, 'tree')
 
         await expect(editor).toHaveText('Xlpha 2026-10-14')
         await expect(editor).toBeFocused()
@@ -90,11 +81,11 @@ describeForEachEditingMode('Native view menu', ({ mode }) => {
 
       await expect(editor).toBeVisible()
 
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
 
       await expect(window.locator('.agenda-notebook')).toBeVisible()
 
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'tree')
 
       await expect(editor).toBeFocused()
     },

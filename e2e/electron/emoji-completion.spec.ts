@@ -1,7 +1,6 @@
 // @editing-modes: both
 import {
   agendaDay,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -9,6 +8,7 @@ import {
   setAgendaToday,
   setCursor,
   setMainWindowContentSize,
+  showView,
   test,
   closeApp,
 } from './fixtures'
@@ -214,7 +214,7 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
     await setAgendaToday(window)
     const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'calendar' : 'n'}"] .node-input`)
     if (view === 'Agenda') {
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       await input.click()
       await expect(input).toBeFocused()
     }
@@ -386,7 +386,7 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
 
     await expect(popup.getByRole('option').first()).toContainText(':rabbit:')
     await first.window.keyboard.press('Escape')
-    await clickApplicationMenuItem(first.app, 'View', 'Agenda')
+    await showView(first.app, 'agenda')
     const agendaInput = first.window.locator('[data-node-id="calendar"] .node-input')
     await agendaInput.click()
     await expect(agendaInput).toBeFocused()
@@ -401,7 +401,7 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
 
     const second = await launchTree(userDataDir)
     // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
-    await clickApplicationMenuItem(second.app, 'View', 'Tree')
+    await showView(second.app, 'tree')
     const restored = second.window.getByRole('textbox', { name: 'Node 1', exact: true })
     const end = await restored.evaluate((element) => element.textContent!.length)
     await setCursor(restored, end)

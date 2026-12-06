@@ -14,7 +14,6 @@ import { startAppUpdates } from './app-updates'
 import { createRendererInputLock } from './renderer-input-lock'
 import { BooleanPreference } from './editing-preferences'
 import { installUpdateCommands } from './update-commands'
-import type { CommandServices } from '../application/command-registry'
 import { appearanceColorScheme, type AppearancePreference } from '../shared/appearance'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import './styles.css'
@@ -120,11 +119,6 @@ startRendererLifecycle(store, window.treeApi, () => {
 })
 startAppUpdates(store, window.treeApi, lockInput)
 
-const registerViewCommands = (commands: Pick<CommandServices, 'showTree' | 'showAgenda'>) =>
-  window.treeApi.onViewMenuCommand!((command) => {
-    const run = command === 'tree' ? commands.showTree : commands.showAgenda
-    void run().catch((error: unknown) => store.reportError(error))
-  })
 const registerTabCommands = (run: (command: TabMenuCommand) => void) => window.treeApi.onTabMenuCommand!(run)
 const reportTabMenuState = (state: TabMenuState): void => {
   void window.treeApi.setTabMenuState!(state).catch((error: unknown) => store.reportError(error))
@@ -150,7 +144,6 @@ void Promise.all([
           store={store}
           dataOperations={dataOperations}
           menuCommands={menuCommands}
-          registerViewCommands={registerViewCommands}
           registerTabCommands={registerTabCommands}
           onTabMenuStateChange={reportTabMenuState}
         />

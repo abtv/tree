@@ -1,111 +1,36 @@
 // @editing-modes: independent
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { onePixelPng } from '../../src/electron/main/png-test-utils'
-import type { TreeApi } from '../../src/shared/ipc'
-import { clickApplicationMenuItem, expect, launchTree, seedDocument, test } from './fixtures'
-
-// Native View menu commands delivered while the image preview is open.
-// @requirement PRODUCT.md §9.3
-// @requirement PRODUCT.md §17
-test(
-  'keeps native view commands outside a modal image preview and restores its editor focus',
-  {
-    tag: '@boundary',
-  },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'note',
-            text: '2026-10-14 Preview',
-            children: [],
-            attachment: { id: 'menu-image', mimeType: 'image/png' },
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'note' },
-    })
-    const attachments = join(userDataDir, 'data', 'attachments')
-
-    mkdirSync(attachments, { recursive: true })
-    writeFileSync(join(attachments, 'menu-image.png'), onePixelPng)
-    const { app, window } = await launchTree(userDataDir)
-    const delivered: string[] = []
-
-    await window.exposeFunction('observeMenuCommand', (command: string) => delivered.push(command))
-    await window.evaluate(() => {
-      const rendererWindow = globalThis as unknown as {
-        treeApi: TreeApi
-        observeMenuCommand(command: string): Promise<void>
-      }
-      rendererWindow.treeApi.onViewMenuCommand!((command) => {
-        void rendererWindow.observeMenuCommand(command)
-      })
-    })
-    const editor = window.locator('.node-input').first()
-    await editor.focus()
-
-    await window.getByRole('button', { name: 'Open image preview' }).click()
-    const preview = window.getByRole('dialog', { name: 'Image preview' })
-
-    await expect(preview).toBeVisible()
-
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
-
-    await expect.poll(() => delivered).toEqual(['agenda'])
-
-    await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
-
-    await expect(window.locator('.agenda-notebook')).toHaveCount(0)
-
-    await clickApplicationMenuItem(app, 'View', 'Tree')
-
-    await expect.poll(() => delivered).toEqual(['agenda', 'tree'])
-    await expect(preview).toBeVisible()
-    await expect(window.getByRole('button', { name: 'Close image preview' })).toBeFocused()
-
-    await window.keyboard.press('Escape')
-
-    await expect(preview).toHaveCount(0)
-    await expect(editor).toBeFocused()
-  },
-)
+import { readFileSync } from 'node:fs'
+import { expect, launchTree, seedDocument, test } from './fixtures'
 
 // The native application menu's item images.
 // @requirement PRODUCT.md §9.3
 // @requirement PRODUCT.md §25.1
-test(
-  'installs nonempty native symbols on labeled view and data menu items',
-  { tag: '@boundary' },
-  async ({ userDataDir }) => {
-    const { app } = await launchTree(userDataDir)
-    const items = await app.evaluate(({ Menu, nativeImage }) => {
-      const menu = Menu.getApplicationMenu()!
-      return ['File', 'View'].flatMap((label) =>
-        menu.items
-          .find((item) => item.label === label)!
-          .submenu!.items.filter((item) => item.type !== 'separator' && item.label !== 'Appearance')
-          .map((item) => {
-            const icon = typeof item.icon === 'string' ? nativeImage.createFromPath(item.icon) : item.icon
-            // Electron reports an item without an image as null.
-            return { label: item.label, hasIcon: Boolean(icon), empty: icon?.isEmpty(), size: icon?.getSize() }
-          }),
-      )
-    })
-    const symbols = items.filter((item) => item.hasIcon)
+test('installs nonempty native symbols on labeled data menu items', { tag: '@boundary' }, async ({ userDataDir }) => {
+  const { app } = await launchTree(userDataDir)
+  const items = await app.evaluate(({ Menu, nativeImage }) => {
+    const menu = Menu.getApplicationMenu()!
+    return ['File', 'View'].flatMap((label) =>
+      menu.items
+        .find((item) => item.label === label)!
+        .submenu!.items.filter((item) => item.type !== 'separator' && item.label !== 'Appearance')
+        .map((item) => {
+          const icon = typeof item.icon === 'string' ? nativeImage.createFromPath(item.icon) : item.icon
+          // Electron reports an item without an image as null.
+          return { label: item.label, hasIcon: Boolean(icon), empty: icon?.isEmpty(), size: icon?.getSize() }
+        }),
+    )
+  })
+  const symbols = items.filter((item) => item.hasIcon)
 
-    // The tab items keep the standard text presentation.
-    expect(items.filter((item) => !item.hasIcon).map((item) => item.label)).toEqual(['Close Tab', 'Pin Tab'])
-    expect(symbols.map((item) => item.label)).toEqual(['Export Notes…', 'Import Notes…', 'Tree', 'Agenda'])
-    for (const item of symbols) {
-      expect(item.empty, item.label).toBe(false)
-      expect(item.size!.width, item.label).toBeGreaterThan(0)
-      expect(item.size!.height, item.label).toBeGreaterThan(0)
-    }
-  },
-)
+  // The tab items keep the standard text presentation.
+  expect(items.filter((item) => !item.hasIcon).map((item) => item.label)).toEqual(['Close Tab', 'Pin Tab'])
+  expect(symbols.map((item) => item.label)).toEqual(['Export Notes…', 'Import Notes…'])
+  for (const item of symbols) {
+    expect(item.empty, item.label).toBe(false)
+    expect(item.size!.width, item.label).toBeGreaterThan(0)
+    expect(item.size!.height, item.label).toBeGreaterThan(0)
+  }
+})
 
 // Committed baselines from an isolated Electron window.
 // @requirement PRODUCT.md §1.4

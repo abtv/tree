@@ -8,7 +8,6 @@ import {
   type NotesArchiveProgress,
   type NotesMenuCommand,
   type TreeApi,
-  type ViewMenuCommand,
 } from '../../shared/ipc'
 
 export const treeApi: TreeApi = {
@@ -99,13 +98,6 @@ export const treeApi: TreeApi = {
     return () => ipcRenderer.removeListener(ipcEvents.tabMenuCommand, handler)
   },
   setTabMenuState: (state) => ipcRenderer.invoke(ipcChannels.setTabMenuState, state),
-  onViewMenuCommand: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, command: ViewMenuCommand): void => {
-      if (command === 'tree' || command === 'agenda') listener(command)
-    }
-    ipcRenderer.on(ipcEvents.viewMenuCommand, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.viewMenuCommand, handler)
-  },
   getAppearance: () => ipcRenderer.invoke(ipcChannels.getAppearance),
   setAppearance: (value) => ipcRenderer.invoke(ipcChannels.setAppearance, value),
   getCommandHistory: () => ipcRenderer.invoke(ipcChannels.getCommandHistory),

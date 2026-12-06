@@ -5,13 +5,13 @@ import type { Locator } from '@playwright/test'
 import {
   agendaDay,
   attachmentPath,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
 } from './fixtures'
 
@@ -149,7 +149,7 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
 
       await cross(rich, richPrefix)
 
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const agenda = window.locator('[data-node-id="agenda-rich"] .node-input')
       await agenda.click()
 

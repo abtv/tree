@@ -13,6 +13,7 @@ import {
   describeForEachEditingMode,
   readPersisted,
   setMainWindowContentSize,
+  showView,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
@@ -681,7 +682,7 @@ test.describe('Local search Vim modes', () => {
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const first = window.locator('[data-node-id="one"] .node-input')
     const next = window.locator('[data-node-id="two"] .node-input')
     await first.click()
@@ -696,7 +697,7 @@ test.describe('Local search Vim modes', () => {
     await window.keyboard.type('Q')
 
     await expect(first).toHaveValue('aZpha ')
-    await clickApplicationMenuItem(app, 'View', 'Tree')
+    await showView(app, 'tree')
 
     await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Tree origin')
   })

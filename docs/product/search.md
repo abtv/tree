@@ -178,7 +178,7 @@ Query preparation and matching retain only the current terms, result list and an
 
 #### 20.14.7 Opening and Dismissing Results
 
-* Choosing `Agenda` works like View > Agenda (§23.1). Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab immediately after the current tab. The source tab keeps its place.
+* Choosing `Agenda` works like Show Agenda (§23.1). Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab immediately after the current tab. The source tab keeps its place.
 
 * Enter or clicking a result or group heading closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself. When no desktop tab can be reused, or in the browser, Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). For a leaf, Tree shows its parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
 * An Agenda result opens the target's day and actual location within that day, even if it is in another week. It selects the target with the same branch and leaf rules. On desktop, if the day view already shows the target or has its parent open, Search selects the target there without leaving that location. Selecting a date path heading opens that day.

@@ -1,7 +1,6 @@
 // @editing-modes: both
 import {
   agendaDay,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   fireIdleSave,
@@ -10,6 +9,7 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   test,
   unlockSystemClipboard,
   writeClipboardText,
@@ -46,7 +46,7 @@ describeForEachEditingMode('Agenda date text', ({ mode }) => {
       seed(userDataDir)
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const monday = window.getByRole('textbox', { name: 'Mon Oct 5', exact: true })
       const sundayLast = window.locator('[data-node-id="sunday-last"] .node-input')
       const mondayFirst = window.locator('[data-node-id="monday-first"] .node-input')
@@ -102,7 +102,7 @@ describeForEachEditingMode('Agenda date text', ({ mode }) => {
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await window.clock.install()
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const date = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
       const readClipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
 

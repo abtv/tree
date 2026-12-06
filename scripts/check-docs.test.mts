@@ -1902,7 +1902,7 @@ describe('detail comparison of literals, table cells, and section references', (
 
   it('reports the §7.2 calibration sample with only items the statement map explains', () => {
     const view =
-      '* **View** holds **Tree** and **Agenda**, then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).'
+      '* **View** holds an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).'
     const laterSentences =
       'Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Always on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.'
     const sample = (windowClose: string, firstSentence: string, viewCommands: string) =>

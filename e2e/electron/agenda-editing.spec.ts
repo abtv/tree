@@ -13,6 +13,7 @@ import {
   seedDocument,
   setAgendaToday,
   setCursor,
+  showView,
   startRowDrag,
   test,
   unlockSystemClipboard,
@@ -92,7 +93,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     const { app, window } = await launchTree(userDataDir)
     await window.clock.install()
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await setCursor(input, 11)
     const gate = await hold(app, 'tree:read-clipboard')
@@ -122,7 +123,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await setCursor(input, text.length)
     const gate = await hold(app, 'tree:write-attachment')
@@ -146,7 +147,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     await expect(restarted.window.getByLabel('Agenda week')).toHaveCount(1)
     await clickApplicationMenuItem(restarted.app, 'File', 'Close Tab')
     await setAgendaToday(restarted.window)
-    await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
+    await showView(restarted.app, 'agenda')
     await expect(restarted.window.locator('[data-node-id="note"]').getByAltText('Attached image')).toBeVisible()
   })
 
@@ -156,7 +157,7 @@ test.describe('Agenda native clipboard', { tag: '@boundary' }, () => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await window.evaluate(() => {
       for (const name of ['cut', 'copy', 'paste'])
@@ -196,7 +197,7 @@ test.describe('Agenda composition in Vim Insert', { tag: '@input' }, () => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const input = window.locator('[data-node-id="note"] .node-input')
     await input.click()
     await window.keyboard.press('Escape')
@@ -265,7 +266,7 @@ test.describe('Agenda note dragging', { tag: '@input' }, () => {
     })
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const row = (nodeId: string): Locator => window.locator(`.node-row[data-node-id="${nodeId}"]`)
     const order = (): Promise<(string | undefined)[]> =>
       window.locator('.node-row').evaluateAll((rows) => rows.map((element) => (element as HTMLElement).dataset.nodeId))

@@ -1119,12 +1119,10 @@ describe('desktop entry wiring', () => {
     f.ipc.setVimEnabled!(true)
 
     expect(vi.mocked(f.electron.nativeImage.createMenuSymbol).mock.calls).toEqual([
-      ['point.3.connected.trianglepath.dotted'],
-      ['calendar'],
       ['square.and.arrow.up'],
       ['square.and.arrow.down'],
     ])
-    expect(mocks.menu.mock.lastCall![2]).toEqual({ tree: {}, agenda: {}, export: {}, import: {} })
+    expect(mocks.menu.mock.lastCall![2]).toEqual({ export: {}, import: {} })
   })
 
   it('forwards packaged renderer resolution and protocol reads without changing bytes or errors', async () => {
@@ -1320,7 +1318,6 @@ describe('desktop entry wiring', () => {
     mocks.menu.mockClear()
 
     actions.findCommand('find')
-    actions.viewCommand('tree')
     actions.showAbout()
     actions.notesCommand('export')
     actions.notesCommand('import')
@@ -1545,7 +1542,6 @@ describe('desktop entry wiring', () => {
     vi.mocked(window.webContents.send).mockClear()
 
     actions().findCommand('all')
-    actions().viewCommand('agenda')
     actions().showAbout()
     actions().notesCommand('export')
     actions().notesCommand('import')
@@ -1589,18 +1585,16 @@ describe('desktop entry wiring', () => {
     expect(mocks.surface).toHaveBeenCalledWith(window)
   })
 
-  it('dispatches view, find, notes and About to the ready renderer', async () => {
+  it('dispatches find, notes and About to the ready renderer', async () => {
     const { ipc, window, actions } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
 
     actions().findCommand('next')
-    actions().viewCommand('agenda')
     actions().notesCommand('export')
     actions().notesCommand('import')
     actions().showAbout()
 
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.findMenuCommand, 'next')
-    expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.viewMenuCommand, 'agenda')
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.notesMenuCommand, 'export')
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.notesMenuCommand, 'import')
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.aboutRequested)
@@ -1615,7 +1609,6 @@ describe('desktop entry wiring', () => {
     const rebuilds = mocks.menu.mock.calls.length
 
     actions().findCommand('find')
-    actions().viewCommand('tree')
     actions().notesCommand('export')
     actions().setVimEnabled(true)
     actions().setAlwaysOnTop(true)

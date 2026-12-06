@@ -672,7 +672,7 @@ describe('Agenda in its own workspace tab', () => {
     expect(ready(store).location.selectedNodeId).toBe('other')
   })
 
-  it('finishes pending edits in the Tree tab before View > Agenda opens the Agenda tab', async () => {
+  it('finishes pending edits in the Tree tab before Show Agenda opens the Agenda tab', async () => {
     const { store } = await open({ workspaceTabs: true })
     const tabsAtFinish: number[] = []
     store.registerPendingEditFinisher(() => {
@@ -685,7 +685,7 @@ describe('Agenda in its own workspace tab', () => {
     expect(tabsAtFinish[0]).toBe(1)
   })
 
-  it('keeps the active Tree tab for View > Tree', async () => {
+  it('keeps the active Tree tab for Show Tree', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.openWorkspaceTab(0)
     store.selectNode('other', 0)

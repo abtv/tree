@@ -72,7 +72,6 @@ export const ipcEvents = {
   appearanceChanged: 'tree:appearance-changed',
   notesProgress: 'tree:notes-progress',
   notesMenuCommand: 'tree:notes-menu-command',
-  viewMenuCommand: 'tree:view-menu-command',
   findMenuCommand: 'tree:find-menu-command',
   tabMenuCommand: 'tree:tab-menu-command',
 } as const
@@ -145,7 +144,6 @@ export interface NotesMenuState {
   readonly canImport: boolean
 }
 export type NotesMenuCommand = 'export' | 'import'
-export type ViewMenuCommand = 'tree' | 'agenda'
 export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
 /** The workspace tab commands of the File and Window menus (`docs/PRODUCT.md` §27). */
 export type TabMenuCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
@@ -262,7 +260,6 @@ export interface TreeApi {
   /** Whether the experimental Claude answers setting is on; Cmd+P does nothing while it is off. */
   getAgentEnabled?: () => Promise<boolean>
   onAgentEnabledChanged?: (listener: (enabled: boolean) => void) => () => void
-  onViewMenuCommand?: (listener: (command: ViewMenuCommand) => void) => () => void
   onFindMenuCommand?: (listener: (command: FindMenuCommand) => void) => () => void
   onTabMenuCommand?: (listener: (command: TabMenuCommand) => void) => () => void
   setTabMenuState?: (state: TabMenuState) => Promise<void>

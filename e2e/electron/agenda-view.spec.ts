@@ -12,6 +12,7 @@ import {
   seedDocument,
   setAgendaToday,
   setMainWindowContentSize,
+  showView,
   test,
 } from './fixtures'
 
@@ -37,7 +38,7 @@ describeForEachEditingMode('Agenda week', ({ mode }) => {
     seed(userDataDir, [leaf('calendar', 'Calendar note')])
     const { window, app } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const heading = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
     if (mode === 'vim') {
       await window.keyboard.press('Escape')
@@ -58,7 +59,7 @@ describeForEachEditingMode('Agenda week', ({ mode }) => {
     expect(saved.view?.agendaFolds).toEqual({ days: [today], overdueWeeks: [] })
     const restarted = await launchTree(userDataDir)
     await setAgendaToday(restarted.window)
-    await clickApplicationMenuItem(restarted.app, 'View', 'Agenda')
+    await showView(restarted.app, 'agenda')
 
     await expect(restarted.window.locator('[data-node-id="calendar"]')).toHaveCount(0)
     await restarted.window.getByRole('button', { name: 'Expand Thu Oct 8' }).click()
@@ -82,7 +83,7 @@ test.describe('Windowed Agenda week', { tag: '@render' }, () => {
     )
     const { app, window } = await launchTree(userDataDir)
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     const viewport = window.locator('.scroll-viewport')
     const rows = window.getByLabel('Agenda week').locator('.node-row')
     const heading = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })

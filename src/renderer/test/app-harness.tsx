@@ -53,7 +53,7 @@ export async function createAppHarness(options: RealStoreOptions & { vimEnabled:
     ...options,
     services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
   })
-  // The View menu commands, as the main process menu would run them.
+  // The view commands the browser menu registers through `registerViewCommands`.
   let viewCommands: Pick<CommandServices, 'showAgenda' | 'showTree'> | undefined
   const rendered = render(
     <App
@@ -67,7 +67,7 @@ export async function createAppHarness(options: RealStoreOptions & { vimEnabled:
   )
   await settleApp()
 
-  /** Switches between Tree and Agenda through View > Agenda or View > Tree. */
+  /** Switches between Tree and Agenda through the registered browser menu view commands. */
   const toggleAgenda = async (): Promise<void> => {
     const commands = viewCommands!
     const inAgenda = (harness.store.getSnapshot() as { agendaNotebook?: unknown }).agendaNotebook !== undefined

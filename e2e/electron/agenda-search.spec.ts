@@ -2,12 +2,12 @@
 import { dayNumberOf } from '../../src/domain/calendar-date'
 import { agendaDayId } from '../../src/domain/document-agenda'
 import {
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
   setAgendaToday,
+  showView,
   test,
 } from './fixtures'
 
@@ -36,7 +36,7 @@ describeForEachEditingMode('Agenda Find', ({ mode }) => {
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const week = window.getByLabel('Agenda week')
       const thursday = week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
       const friday = week.getByRole('textbox', { name: 'Fri Oct 9', exact: true })

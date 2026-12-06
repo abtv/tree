@@ -193,12 +193,6 @@ function rebuildApplicationMenu(): void {
               mainWindow.webContents.send(ipcEvents.findMenuCommand, command)
             }
           },
-          viewCommand: (command) => {
-            if (rendererModalOpen) return
-            if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
-              mainWindow.webContents.send(ipcEvents.viewMenuCommand, command)
-            }
-          },
           tabCommand: (command) => {
             if (rendererModalOpen) return
             if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {

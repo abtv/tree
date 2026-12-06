@@ -5,7 +5,6 @@ import {
   agendaDay,
   applicationMenuItemChecked,
   checkedApplicationSubmenuItems,
-  clickApplicationMenuItem,
   clickApplicationSubmenuItem,
   closeApp,
   expect,
@@ -14,6 +13,7 @@ import {
   readPersisted,
   seedDocument,
   setAgendaToday,
+  showView,
   test,
 } from './fixtures'
 
@@ -529,47 +529,32 @@ test(
 
 // @requirement PRODUCT.md §20.2.27
 // @requirement PRODUCT.md §20.2.32
-test(
-  'resumes Leader when switching views removes an editor mid-composition',
-  { tag: '@input' },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'one' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    await expect(editor).toBeFocused()
-    const input = await window.context().newCDPSession(window)
-    await input.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 })
-    await expect(editor).toHaveValue(/に/u)
-    const search = window.getByRole('searchbox', { name: 'Search query' })
+test('resumes Leader when switching views removes an editor', { tag: '@input' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, {
+    document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
+    location: { currentParentId: null, selectedNodeId: 'one' },
+  })
+  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  const editor = node(window, 1)
+  await expect(editor).toBeFocused()
+  const search = window.getByRole('searchbox', { name: 'Search query' })
 
-    await clickApplicationMenuItem(app, 'Edit', 'Search…')
-    await expect(search).toHaveCount(0)
-    await expect(editor).toBeFocused()
+  await keys(window, 'Space', 'p')
+  const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
+  await expect(row).toBeFocused()
+  await keys(window, 'Space', 's')
+  await expect(search).toBeFocused()
+  await keys(window, 'Escape')
+  await keys(window, 'Space', 'p')
+  await expect(editor).toBeFocused()
+  const text = await editor.inputValue()
 
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
-    const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
-    await expect(row).toBeFocused()
-    await keys(window, 'Space', 's')
-    await expect(search).toBeFocused()
-    await keys(window, 'Escape')
-    await clickApplicationMenuItem(app, 'View', 'Tree')
-    await expect(editor).toBeFocused()
-    const text = await editor.inputValue()
-
-    await keys(window, 'Space', 't', 'm')
-    await expect(window.getByRole('button', { name: 'Enter node 1', exact: true })).toHaveAttribute(
-      'data-marked',
-      'true',
-    )
-    await keys(window, 'Space', 's')
-    await expect(search).toBeFocused()
-    await expect(editor).toHaveValue(text)
-    await input.detach()
-  },
-)
+  await keys(window, 'Space', 't', 'm')
+  await expect(window.getByRole('button', { name: 'Enter node 1', exact: true })).toHaveAttribute('data-marked', 'true')
+  await keys(window, 'Space', 's')
+  await expect(search).toBeFocused()
+  await expect(editor).toHaveValue(text)
+})
 
 // @requirement PRODUCT.md §20.2.27
 // @requirement PRODUCT.md §20.2.32
@@ -636,7 +621,7 @@ test(
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
     await expect(window.locator('.agenda-notebook-heading[data-selected="true"]')).toBeFocused()
     await keys(window, 'j')
     const editor = window.locator('[data-node-id="agenda-note"] .node-input')

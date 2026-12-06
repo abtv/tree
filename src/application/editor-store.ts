@@ -775,7 +775,7 @@ export class EditorStore {
   }
 
   /**
-   * View > Agenda on desktop (`docs/PRODUCT.md` §23.1): activates the tab that shows Agenda, or opens
+   * Show Agenda on desktop (`docs/PRODUCT.md` §23.1): activates the tab that shows Agenda, or opens
    * Agenda in a new tab after the active one. `cursor` is the live caret of the tab being left.
    */
   public showAgendaTab(cursor: number): void {
@@ -825,7 +825,7 @@ export class EditorStore {
   }
 
   /**
-   * View > Tree on desktop (`docs/PRODUCT.md` §23.1): activates the most recently active Tree tab and
+   * Show Tree on desktop (`docs/PRODUCT.md` §23.1): activates the most recently active Tree tab and
    * keeps the Agenda tab. When Agenda is the only tab, it returns to its Tree origin in place.
    */
   public showTreeTab(cursor: number): void {
@@ -1772,7 +1772,7 @@ export class EditorStore {
 
   /**
    * Reopens the saved workspace tabs at launch (`docs/PRODUCT.md` §27.1). The active tab is already at the
-   * saved location; a tab that showed Agenda opens the week of Today, as View > Agenda does (§23.1), and a tab
+   * saved location; a tab that showed Agenda opens the week of Today, as Show Agenda does (§23.1), and a tab
    * that showed a keyword Search opened reopens that keyword's view over its Tree origin, as Search opens it. The
    * saved row position belongs to the Tree origin then, so the launch does not apply it to Agenda or the view.
    */

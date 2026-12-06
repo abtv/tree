@@ -10,6 +10,7 @@ import {
   parent,
   readPersisted,
   seedDocument,
+  showView,
   test,
 } from './fixtures'
 
@@ -327,7 +328,7 @@ test(
     await expect(node(second.window, 1)).toHaveValue('Alpha')
 
     // A tab that shows Agenda when the application quits shows Agenda at the next launch.
-    await clickApplicationMenuItem(second.app, 'View', 'Agenda')
+    await showView(second.app, 'agenda')
 
     await expect(second.window.locator('.agenda-notebook')).toHaveCount(1)
 
@@ -338,7 +339,7 @@ test(
     expect(await titles(third.window)).toEqual(['Top level', 'Agenda', 'Alpha'])
     expect(await activeIndex(third.window)).toBe(1)
 
-    await clickApplicationMenuItem(third.app, 'View', 'Tree')
+    await showView(third.app, 'tree')
 
     await expect.poll(() => activeIndex(third.window)).toBe(0)
     await expect(node(third.window, 1)).toBeFocused()
@@ -348,7 +349,7 @@ test(
 // @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §27.1
 test(
-  'opens Agenda in its own tab from the View menu and returns to the Tree tab',
+  'opens Agenda in its own tab with the show-agenda command and returns to the Tree tab',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, seed)
@@ -357,19 +358,19 @@ test(
     await window.keyboard.press('Meta+.')
     await node(window, 2).click()
 
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
 
     await expect(window.locator('.agenda-notebook')).toHaveCount(1)
     expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
     expect(await activeIndex(window)).toBe(1)
 
-    await clickApplicationMenuItem(app, 'View', 'Tree')
+    await showView(app, 'tree')
 
     await expect.poll(() => activeIndex(window)).toBe(0)
     await expect(node(window, 2)).toBeFocused()
     expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
 
-    await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await showView(app, 'agenda')
 
     await expect.poll(() => activeIndex(window)).toBe(1)
     await expect(tabs(window)).toHaveCount(2)
@@ -786,7 +787,7 @@ test('draws the tab strip in the light and dark appearance', { tag: '@render' },
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { vimPreference: false })
   await visitSearch(window, 'Alpha one')
-  await clickApplicationMenuItem(app, 'View', 'Agenda')
+  await showView(app, 'agenda')
   await expect(tabs(window)).toHaveCount(3)
   await window.keyboard.press('Meta+Shift+BracketLeft')
   await window.mouse.move(300, 300)

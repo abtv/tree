@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
   attachmentPath,
-  clickApplicationMenuItem,
   expect,
   launchTree,
   screenshotContentSize,
   seedDocument,
   setMainWindowContentSize,
+  showView,
   test,
 } from './fixtures'
 import { solidPng } from './solid-png'
@@ -205,7 +205,7 @@ test.describe('Layout stability when leaving a node', () => {
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
 
       await expect(window.locator('[data-node-id="image"]')).toHaveCount(0)
 
@@ -224,7 +224,7 @@ test.describe('Layout stability when leaving a node', () => {
         })
         observer.observe(document.body, { childList: true, subtree: true })
       })
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'tree')
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 

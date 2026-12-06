@@ -2,7 +2,6 @@
 import type { Locator } from '@playwright/test'
 import {
   agendaDay,
-  clickApplicationMenuItem,
   describeForEachEditingMode,
   expect,
   launchTree,
@@ -10,6 +9,7 @@ import {
   setAgendaToday,
   setCursor,
   setMainWindowContentSize,
+  showView,
   test,
   unlockSystemClipboard,
   writeClipboardImageSized,
@@ -303,7 +303,7 @@ test.describe('active row (one editing mode)', () => {
       const { app, window } = await launchTree(userDataDir)
 
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const day = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
 
       await day.click()
@@ -528,7 +528,7 @@ test.describe('Active visual line in Vim', () => {
       await expectTextLine(treeRow)
 
       await setAgendaToday(window)
-      await clickApplicationMenuItem(app, 'View', 'Agenda')
+      await showView(app, 'agenda')
       const item = window.locator('.node-row[data-node-id="calendar-wrapped"]')
       const agendaEditor = item.locator('.node-input')
       const other = window.locator('.node-row[data-node-id="calendar-other"]')
@@ -564,7 +564,7 @@ test.describe('Active visual line in Vim', () => {
       }
       await window.setViewportSize({ width: 700, height: 700 })
       await expectTextLine(item)
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      await showView(app, 'tree')
       await expectTextLine(treeRow)
     },
   )
