@@ -202,6 +202,20 @@ interface PendingClipboardEdit {
   expected: ReturnType<typeof pasteContent> | undefined
 }
 
+interface WorkspaceTabDestination {
+  readonly state: ReadySnapshot
+  readonly changedStructure: boolean
+  /** Some commands use the settled destination as the base for the place they finally reveal. */
+  readonly resolveFinalPlace?: ((state: ReadySnapshot) => ReadySnapshot) | undefined
+  /** Installing a saved place also changes the persisted location when used without desktop tab saving. */
+  readonly persistLocation?: true
+}
+
+interface WorkspaceTabActivation {
+  readonly returnPositions: ReturnPositions
+  readonly destination: WorkspaceTabDestination | undefined
+}
+
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
   private readonly agendaFoldMemory = new AgendaFoldMemory()
@@ -236,7 +250,6 @@ export class EditorStore {
   private readonly runtime = new EditorRuntimeState(
     (state) => {
       this.imageToTextQueue.reconcile(state.document)
-      this.searchOwner.update(state)
       const treeLocation = state.agendaNotebook?.origin.location ?? state.location
       this.returnPositions.retainPath(
         state.document,
@@ -244,6 +257,8 @@ export class EditorStore {
         state.structuralVersion,
         state.keywordView?.origin.location,
       )
+      // Updating Find can notify a subscriber that immediately enters a different tab.
+      this.searchOwner.update(state)
     },
     (next, previous) => {
       const notebook = next.agendaNotebook
@@ -614,6 +629,10 @@ export class EditorStore {
   public openAgenda(cursor?: number): void {
     const state = this.runtime.ready()
     if (state.agendaNotebook !== undefined) return
+    this.runtime.replaceReady(this.openingAgendaState(state, cursor))
+  }
+
+  private openingAgendaState(state: ReadySnapshot, cursor?: number): ReadySnapshot {
     // Agenda opened in a keyword view returns to where the view was opened, as leaving the view does
     // (§20.16.4). The view's rows are not the origin's, so their position is not measured.
     const keywordOrigin = state.keywordView?.origin
@@ -621,7 +640,7 @@ export class EditorStore {
       keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
     this.captureTreeRowTop(state)
     this.endTextSession()
-    this.showNotebookDay(
+    return this.notebookDayState(
       state,
       this.weekOfToday(
         this.agendaToday(),
@@ -645,19 +664,22 @@ export class EditorStore {
 
   public closeAgenda(): void {
     const state = this.runtime.ready()
-    if (state.agendaNotebook !== undefined) {
-      const { agendaNotebook, ...tree } = state
-      const location = this.notebookOrigin(state, agendaNotebook)
-      this.endTextSession()
-      this.runtime.replaceReady({
-        ...tree,
-        location,
-        focus: this.runtime.newFocus(
-          location.selectedNodeId,
-          location.selectedNodeId === agendaNotebook.origin.location.selectedNodeId ? agendaNotebook.origin.cursor : 0,
-        ),
-      })
-      return
+    if (state.agendaNotebook === undefined) return
+    this.endTextSession()
+    this.runtime.replaceReady(this.treeStateFromAgenda(state, state.agendaNotebook))
+  }
+
+  private treeStateFromAgenda(state: ReadySnapshot, notebook: AgendaNotebook): ReadySnapshot {
+    const tree = { ...state }
+    delete tree.agendaNotebook
+    const location = this.notebookOrigin(state, notebook)
+    return {
+      ...tree,
+      location,
+      focus: this.runtime.newFocus(
+        location.selectedNodeId,
+        location.selectedNodeId === notebook.origin.location.selectedNodeId ? notebook.origin.cursor : 0,
+      ),
     }
   }
 
@@ -676,9 +698,12 @@ export class EditorStore {
   public openWorkspaceTab(cursor: number): void {
     this.finishPendingEdits()
     this.endTextSession()
-    this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
-    // Leaves Agenda for its Tree origin; in Tree it does nothing.
-    this.closeAgenda()
+    const state = this.runtime.ready()
+    const destination =
+      state.agendaNotebook === undefined
+        ? undefined
+        : { state: this.treeStateFromAgenda(state, state.agendaNotebook), changedStructure: false }
+    this.openWorkspaceTabFrom(state, cursor, destination)
   }
 
   /**
@@ -693,10 +718,9 @@ export class EditorStore {
       return
     }
 
-    // Opening Agenda ends the text session.
     this.finishPendingEdits()
-    this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
-    this.openAgenda(cursor)
+    const state = this.runtime.ready()
+    this.openWorkspaceTabFrom(state, cursor, { state: this.openingAgendaState(state, cursor), changedStructure: false })
   }
 
   /**
@@ -710,10 +734,10 @@ export class EditorStore {
     else this.switchWorkspaceTab(tree, cursor)
   }
 
-  private openWorkspaceTabFrom(state: ReadySnapshot, cursor: number): void {
+  private openWorkspaceTabFrom(state: ReadySnapshot, cursor: number, destination?: WorkspaceTabDestination): void {
     const leaving = this.captureWorkspacePlace(state, cursor)
-    this.returnPositions = this.returnPositions.copy()
-    this.publishWorkspaceTabs(openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving))
+    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving)
+    this.publishWorkspaceTabs(next, { returnPositions: this.returnPositions.copy(), destination })
   }
 
   /**
@@ -728,8 +752,8 @@ export class EditorStore {
     }
     const closed = closeWorkspaceTab(this.workspaceTabs, index)
     if (closed === undefined) return false
-    if (closed.show !== undefined) this.installWorkspacePlace(this.runtime.ready(), closed.show)
-    this.publishWorkspaceTabs(closed.tabs)
+    if (closed.show === undefined) this.publishWorkspaceTabs(closed.tabs)
+    else this.enterWorkspaceTab(this.runtime.ready(), closed.tabs, closed.show)
     return true
   }
 
@@ -741,8 +765,7 @@ export class EditorStore {
     const state = this.runtime.ready()
     const switched = switchWorkspaceTab(this.workspaceTabs, index, this.captureWorkspacePlace(state, cursor))
     if (switched === undefined) return
-    this.installWorkspacePlace(state, switched.show)
-    this.publishWorkspaceTabs(switched.tabs)
+    this.enterWorkspaceTab(state, switched.tabs, switched.show)
   }
 
   /**
@@ -761,12 +784,24 @@ export class EditorStore {
   }
 
   /**
-   * Every change of the tab list is saved by the next ordinary save, as a selection change is
-   * (`docs/PRODUCT.md` §16.1); hosts without workspace tabs save none.
+   * Installs the active place and tab list before notifying either set of subscribers. List-only changes
+   * keep the editor snapshot. Persisted changes wait for the next ordinary save (`docs/PRODUCT.md` §16.1).
    */
-  private publishWorkspaceTabs(next: WorkspaceTabs): void {
+  private publishWorkspaceTabs(next: WorkspaceTabs, activation?: WorkspaceTabActivation): void {
+    const destination = activation?.destination
+    if (destination !== undefined) {
+      this.runtime.installReady(destination.state, destination.changedStructure)
+      if (destination.resolveFinalPlace !== undefined)
+        this.runtime.installReady(destination.resolveFinalPlace(this.runtime.ready()), true)
+    }
+    if (activation !== undefined) this.returnPositions = activation.returnPositions
     this.workspaceTabs = next
-    if (this.services.workspaceTabs === true) this.markPersistedChange()
+    if (this.services.workspaceTabs === true || destination?.persistLocation === true) this.markPersistedChange()
+    if (destination !== undefined) this.runtime.emit()
+    this.emitWorkspaceTabs()
+  }
+
+  private emitWorkspaceTabs(): void {
     this.workspaceTabListeners.forEach((listener) => listener())
   }
 
@@ -790,8 +825,24 @@ export class EditorStore {
    * parent with the heading selected while that parent exists, and otherwise shows the top level; a
    * selection that a fold now hides moves to its nearest displayed ancestor (§2.4).
    */
-  private installWorkspacePlace(state: ReadySnapshot, place: WorkspaceTabPlace): void {
-    this.returnPositions = place.returnPositions
+  private enterWorkspaceTab(
+    state: ReadySnapshot,
+    tabs: WorkspaceTabs,
+    place: WorkspaceTabPlace,
+    resolveFinalPlace?: (state: ReadySnapshot) => ReadySnapshot,
+  ): void {
+    this.publishWorkspaceTabs(tabs, {
+      returnPositions: place.returnPositions,
+      destination: {
+        state: this.workspacePlaceState(state, place),
+        changedStructure: true,
+        resolveFinalPlace,
+        persistLocation: true,
+      },
+    })
+  }
+
+  private workspacePlaceState(state: ReadySnapshot, place: WorkspaceTabPlace): ReadySnapshot {
     const base = { ...state }
     delete base.keywordView
     delete base.agendaNotebook
@@ -802,9 +853,7 @@ export class EditorStore {
     // The note the tab showed is gone, as when Undo in another tab removed it: show its date's heading,
     // as Undo does in Agenda itself.
     if (notebook !== undefined && !valid) {
-      this.showNotebookDay(base, { ...notebook, headingSelected: true, focusedCollapsed: false }, true)
-      this.markPersistedChange()
-      return
+      return this.notebookDayState(base, { ...notebook, headingSelected: true, focusedCollapsed: false })
     }
 
     const parentId = place.location.currentParentId
@@ -820,17 +869,12 @@ export class EditorStore {
     const kept = valid && location === fallback
     const textLength = locateNode(state.document, location.selectedNodeId)?.node.text.length ?? 0
     const focus = this.runtime.newFocus(location.selectedNodeId, kept ? Math.min(place.cursor, textLength) : 0)
-    this.runtime.replaceReady(
-      {
-        ...base,
-        ...(notebook === undefined ? {} : { agendaNotebook: notebook }),
-        location,
-        focus: kept && place.rowTop !== undefined ? { ...focus, returnRowTop: place.rowTop } : focus,
-      },
-      true,
-    )
-    // The saved location is the active tab's: its Tree place, or in Agenda its Tree origin.
-    this.markPersistedChange()
+    return {
+      ...base,
+      ...(notebook === undefined ? {} : { agendaNotebook: notebook }),
+      location,
+      focus: kept && place.rowTop !== undefined ? { ...focus, returnRowTop: place.rowTop } : focus,
+    }
   }
 
   private notebookOrigin(state: Pick<ReadySnapshot, 'document'>, notebook: AgendaNotebook): Location {
@@ -1526,8 +1570,8 @@ export class EditorStore {
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
       this.agendaFoldMemory.restore(parsed.view?.agendaFolds)
-      // Publication activates the view of the displayed location and checks the selection against it.
-      this.runtime.replaceReady({
+      // Settle the saved Tree place first. Agenda, if active, uses it as its origin.
+      this.runtime.installReady({
         status: 'ready',
         document: parsed.document,
         location: parsed.location,
@@ -1540,6 +1584,8 @@ export class EditorStore {
       })
       const savedTabs = this.services.workspaceTabs === true ? parsed.view?.workspaceTabs : undefined
       if (savedTabs !== undefined) this.restoreWorkspaceTabs(savedTabs)
+      this.runtime.emit()
+      if (savedTabs !== undefined) this.emitWorkspaceTabs()
       this.queueAttachmentCleanup()
       // Startup does not wait for the image headers (`docs/PRODUCT.md` §17).
       void this.backfillAttachmentSizes()
@@ -1565,13 +1611,13 @@ export class EditorStore {
       const notebook = this.weekOfToday(today, origin, 0)
       return { location: this.notebookDayLocation(state, notebook), agendaNotebook: notebook }
     })
-    // A restored list is not a change, so it marks nothing for saving.
+    if (saved.list[saved.active]?.agenda === true) {
+      this.restoredSelectedRowTop = undefined
+      this.runtime.installReady(this.notebookDayState(state, this.weekOfToday(today, state.location, 0)))
+    }
+    // Startup publishes the restored list and place together, without marking either for saving.
     this.workspaceTabs = tabs
     this.nextWorkspaceTabId = tabs.tabs.length
-    this.workspaceTabListeners.forEach((listener) => listener())
-    if (saved.list[saved.active]?.agenda !== true) return
-    this.restoredSelectedRowTop = undefined
-    this.showNotebookDay(state, this.weekOfToday(today, state.location, 0))
   }
 
   /**
@@ -2065,7 +2111,7 @@ export class EditorStore {
    */
   public openSearchResult(nodeId: NodeId, newTab?: { cursor: number | undefined }): void {
     if (newTab !== undefined) this.finishPendingEdits()
-    let state = this.runtime.ready()
+    const state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
     const agendaDay = agendaDayOfNode(state.document, nodeId)
@@ -2080,13 +2126,33 @@ export class EditorStore {
       const cursor = newTab.cursor ?? current.focus.cursor
       const agendaTab = agendaDay === undefined ? undefined : recentWorkspaceTab(this.workspaceTabs, true)
       if (agendaTab !== undefined) {
-        this.switchWorkspaceTab(agendaTab, cursor)
-        state = this.runtime.ready()
-      } else if (agendaDay === undefined || current.agendaNotebook === undefined) {
-        this.openWorkspaceTabFrom(current, cursor)
+        const switched = switchWorkspaceTab(this.workspaceTabs, agendaTab, this.captureWorkspacePlace(current, cursor))!
+        this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) =>
+          this.searchResultState(shown, shown, location, agendaDay, dayHeading),
+        )
+        return
+      }
+      if (agendaDay === undefined || current.agendaNotebook === undefined) {
+        this.openWorkspaceTabFrom(current, cursor, {
+          state: this.searchResultState(current, state, location, agendaDay, dayHeading),
+          changedStructure: true,
+          ...(agendaDay === undefined ? { persistLocation: true } : {}),
+        })
+        return
       }
     }
-    const tree = { ...this.runtime.ready() }
+    this.runtime.replaceReady(this.searchResultState(current, state, location, agendaDay, dayHeading), true)
+    if (agendaDay === undefined) this.markPersistedChange()
+  }
+
+  private searchResultState(
+    current: ReadySnapshot,
+    state: ReadySnapshot,
+    location: Location,
+    agendaDay: DayNumber | undefined,
+    dayHeading: boolean,
+  ): ReadySnapshot {
+    const tree = { ...current }
     // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
     delete tree.keywordView
     if (agendaDay !== undefined) {
@@ -2103,20 +2169,10 @@ export class EditorStore {
         collapsedDays: state.agendaNotebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
         origin,
       }
-      if (dayHeading) {
-        this.showNotebookDay(tree, tree.agendaNotebook, true)
-        return
-      }
     } else delete tree.agendaNotebook
-    this.runtime.replaceReady(
-      {
-        ...tree,
-        location,
-        focus: this.runtime.newFocus(location.selectedNodeId, 0),
-      },
-      true,
-    )
-    if (agendaDay === undefined) this.markPersistedChange()
+    return dayHeading && tree.agendaNotebook !== undefined
+      ? this.notebookDayState(tree, tree.agendaNotebook)
+      : { ...tree, location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }
   }
 
   public leave(): void {
@@ -2922,14 +2978,14 @@ export class EditorStore {
       // Leaving Tree for Agenda changes the search scope, which closes Find as every tab change does.
       const agendaTab = recentWorkspaceTab(this.workspaceTabs, true)
       if (agendaTab === undefined) {
-        this.openWorkspaceTabFrom(state, cursor)
+        this.openWorkspaceTabFrom(state, cursor, { state: next, changedStructure: true })
       } else {
         const switched = switchWorkspaceTab(this.workspaceTabs, agendaTab, this.captureWorkspacePlace(state, cursor))!
-        this.installWorkspacePlace(state, switched.show)
-        this.publishWorkspaceTabs(switched.tabs)
-        this.runtime.replaceReady(this.historyState(this.runtime.ready(), document, reconciled, retained), true)
-        return
+        this.enterWorkspaceTab(state, switched.tabs, switched.show, (shown) =>
+          this.historyState(shown, document, reconciled, retained),
+        )
       }
+      return
     }
     this.runtime.replaceReady(next, true)
   }

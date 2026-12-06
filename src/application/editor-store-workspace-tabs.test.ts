@@ -25,6 +25,12 @@ async function open({
     view: { expandedIds: [] },
   } as PersistedEditorState,
   today: launchDay = day,
+  beforeInitialize,
+}: {
+  workspaceTabs?: boolean
+  loaded?: PersistedEditorState
+  today?: DayNumber
+  beforeInitialize?: (store: EditorStore) => void
 } = {}): Promise<{
   store: EditorStore
   saves: PersistedEditorState[]
@@ -46,6 +52,7 @@ async function open({
   }
   let ids = 0
   const store = new EditorStore(services, () => `new-${ids++}`)
+  beforeInitialize?.(store)
   await store.initialize()
   let top = 0
   store.registerSelectedRowTopReader(() => top)
@@ -147,6 +154,23 @@ describe('workspace tabs in the editor', () => {
 
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
     expect(ready(store).focus.returnRowTop).toBe(300)
+  })
+
+  it('keeps the Back position when a Find subscriber switches tabs again', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    enter(store, measure, 'a', 180)
+    const unsubscribe = store.search.subscribe(() => {
+      unsubscribe()
+      store.switchWorkspaceTab(1, 0)
+    })
+
+    store.switchWorkspaceTab(0, 0)
+    store.leave()
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(ready(store).focus.returnRowTop).toBe(180)
   })
 
   it('keeps the parent with its heading selected when another tab deleted the selected node', async () => {
@@ -355,9 +379,88 @@ const agendaTabs = (store: EditorStore): number[] =>
         : [index],
     )
 
+function observeWorkspace(store: EditorStore) {
+  const observations: Array<{ active: number; agenda: number[]; selected: string }> = []
+  const read = () => {
+    const snapshot = store.getSnapshot()
+    if (snapshot.status !== 'ready') return
+    observations.push({
+      active: store.getWorkspaceTabs().active,
+      agenda: agendaTabs(store),
+      selected: snapshot.location.selectedNodeId,
+    })
+  }
+  store.subscribe(read)
+  store.subscribeWorkspaceTabs(read)
+  return observations
+}
+
 // @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §27.1
 describe('Agenda in its own workspace tab', () => {
+  it('publishes the active tab and its place together on open, switch and close', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const observations = observeWorkspace(store)
+    const heading = agendaDayId(day)
+    const expectPlace = (active: number, agenda: number[], selected: string) => {
+      expect(observations.splice(0)).toEqual([
+        { active, agenda, selected },
+        { active, agenda, selected },
+      ])
+    }
+
+    store.showAgendaTab(0)
+    expectPlace(1, [1], heading)
+
+    store.openWorkspaceTab(0)
+    expectPlace(2, [1], 'a')
+
+    store.showAgendaTab(0)
+    expectPlace(1, [1], heading)
+
+    store.closeWorkspaceTab()
+    expectPlace(1, [], 'a')
+  })
+
+  it('publishes a new Search tab at its destination, never at the place it left', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const observations = observeWorkspace(store)
+
+    store.openSearchResult('note', { cursor: 0 })
+
+    expect(observations).toEqual([
+      { active: 1, agenda: [1], selected: 'note' },
+      { active: 1, agenda: [1], selected: 'note' },
+    ])
+  })
+
+  it.each(['Search', 'Undo'])(
+    'finishes %s in the existing Agenda tab before a subscriber can leave it',
+    async (action) => {
+      const { store } = await open({ workspaceTabs: true })
+      store.showAgendaTab(0)
+      if (action === 'Undo') {
+        store.selectNode('note', 0)
+        store.editText('note', 'changed')
+        store.endTextSession()
+      }
+      store.selectNotebookDay(day + 1)
+      store.showTreeTab(0)
+      const unsubscribe = store.subscribeWorkspaceTabs(() => {
+        unsubscribe()
+        store.switchWorkspaceTab(0, 0)
+      })
+
+      if (action === 'Search') store.openSearchResult('note', { cursor: 0 })
+      else store.undo(0)
+
+      expect(store.getWorkspaceTabs().active).toBe(0)
+      expect(agendaTabs(store)).toEqual([1])
+      expect(store.getWorkspaceTabs().tabs[1]?.place?.location.selectedNodeId).toBe('note')
+      expect(ready(store).document.agendaDays?.[0]?.children[0]?.text).toBe('note')
+    },
+  )
+
   it('opens Agenda in a new tab and returns to that tab as the user left it', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 0)
@@ -619,6 +722,22 @@ const savedTabs = (saves: readonly PersistedEditorState[]) => saves.at(-1)?.view
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.5
 describe('workspace tabs across a restart', () => {
+  it('first publishes the restored active tab with its Agenda place already installed', async () => {
+    const first = await open({ workspaceTabs: true })
+    first.store.showAgendaTab(0)
+    await first.store.flushPersistence()
+    let observations: ReturnType<typeof observeWorkspace> = []
+
+    await open({
+      workspaceTabs: true,
+      loaded: first.saves.at(-1)!,
+      beforeInitialize: (store) => (observations = observeWorkspace(store)),
+    })
+
+    const restored = { active: 1, agenda: [1], selected: agendaDayId(day) }
+    expect(observations).toEqual([restored, restored])
+  })
+
   it('saves the tabs, the active tab and pins and reopens them, each tab at its own place', async () => {
     const first = await open({ workspaceTabs: true })
     enter(first.store, first.measure, 'a', 200)

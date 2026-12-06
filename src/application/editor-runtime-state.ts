@@ -40,6 +40,12 @@ export class EditorRuntimeState {
   }
 
   public replaceReady(state: ReadySnapshot, changedStructure = false): void {
+    this.installReady(state, changedStructure)
+    this.emit()
+  }
+
+  /** Installs a ready snapshot without notifying subscribers, for a coordinated workspace publication. */
+  public installReady(state: ReadySnapshot, changedStructure = false): void {
     const previous = this.snapshot
     if (changedStructure) this.structuralVersion += 1
     const next = { ...state, structuralVersion: this.structuralVersion }
@@ -67,7 +73,6 @@ export class EditorRuntimeState {
     if (previous.status === 'ready' && previous.document !== this.snapshot.document) {
       releaseNodeIndex(previous.document)
     }
-    this.emit()
   }
 
   /**
