@@ -43,6 +43,8 @@ const exclusions: Record<string, string> = {
     'Closing search on a text click needs an active search; editor-search-folds.property.test.ts generates it.',
   openAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
   closeAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
+  showAgendaTab: 'The Agenda tab lifecycle is generated in editor-store-agenda.property.test.ts.',
+  showTreeTab: 'The Agenda tab lifecycle is generated in editor-store-agenda.property.test.ts.',
   selectNotebookDay: 'The Agenda notebook store and renderer suites cover day selection and entering and leaving it.',
   skipNotebookHeadings:
     'Counted navigation batches empty dates; App.agenda-week tests the published focus and stopping at notes.',

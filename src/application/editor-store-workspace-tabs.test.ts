@@ -16,7 +16,7 @@ const document: Document = {
   keywords: ['Alex'],
 }
 
-async function open(): Promise<{
+async function open({ workspaceTabs = false } = {}): Promise<{
   store: EditorStore
   saves: PersistedEditorState[]
   measure: (top: number) => void
@@ -25,6 +25,7 @@ async function open(): Promise<{
   const saves: PersistedEditorState[] = []
   let today = day
   const services: EditorServices = {
+    workspaceTabs,
     today: () => today,
     load: async () => ({
       version: 8,
@@ -299,5 +300,272 @@ describe('workspace tabs in the editor', () => {
     expect(created).not.toBe(agendaDayId(day + 1))
     expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1, headingSelected: true })
     expect(ready(store).location.selectedNodeId).not.toBe(created)
+  })
+})
+
+const agendaTabs = (store: EditorStore): number[] =>
+  store
+    .getWorkspaceTabs()
+    .tabs.flatMap(({ place }, index) =>
+      (index === store.getWorkspaceTabs().active ? ready(store).agendaNotebook : place?.agendaNotebook) === undefined
+        ? []
+        : [index],
+    )
+
+// @requirement PRODUCT.md §23.1
+// @requirement PRODUCT.md §27.1
+describe('Agenda in its own workspace tab', () => {
+  it('opens Agenda in a new tab and returns to that tab as the user left it', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 0)
+    store.selectNode('x', 2)
+
+    store.showAgendaTab(2)
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(agendaTabs(store)).toEqual([1])
+    expect(ready(store).agendaNotebook).toMatchObject({
+      day,
+      mode: 'week',
+      headingSelected: true,
+      origin: { location: { currentParentId: 'a', selectedNodeId: 'x' }, cursor: 2 },
+    })
+
+    store.selectNotebookDay(day + 1)
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{}, {}] })
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2 })
+
+    store.showAgendaTab(2)
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
+  })
+
+  it('returns from Agenda to the most recently active Tree tab', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.selectNode('other', 1)
+    store.showAgendaTab(1)
+    store.switchWorkspaceTab(0, 0)
+    store.showAgendaTab(0)
+
+    expect(store.getWorkspaceTabs().active).toBe(2)
+
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+
+    store.switchWorkspaceTab(1, 0)
+    store.switchWorkspaceTab(2, 0)
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(store).location.selectedNodeId).toBe('other')
+  })
+
+  it('finishes pending edits in the Tree tab before View > Agenda opens the Agenda tab', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const tabsAtFinish: number[] = []
+    store.registerPendingEditFinisher(() => {
+      tabsAtFinish.push(store.getWorkspaceTabs().tabs.length)
+      return false
+    })
+
+    store.showAgendaTab(0)
+
+    expect(tabsAtFinish[0]).toBe(1)
+  })
+
+  it('keeps the active Tree tab for View > Tree', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.selectNode('other', 0)
+
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
+    expect(ready(store).location.selectedNodeId).toBe('other')
+  })
+
+  it('returns the only tab from Agenda to its Tree origin in place', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 0)
+    store.selectNode('x', 2)
+    store.showAgendaTab(2)
+    store.closeWorkspaceTab(0)
+
+    store.showTreeTab(0)
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(ready(store).agendaNotebook).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+  })
+
+  it('opens a Tree tab at the Agenda origin from the Agenda tab', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 0)
+    store.selectNode('x', 2)
+    store.showAgendaTab(2)
+    store.selectNotebookDay(day + 1)
+
+    store.openWorkspaceTab(0)
+
+    expect(store.getWorkspaceTabs().active).toBe(2)
+    expect(agendaTabs(store)).toEqual([1])
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2 })
+
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
+  })
+
+  // @requirement PRODUCT.md §20.14
+  it('opens an Agenda Search result in the tab that shows Agenda and a Tree result in a new tab', async () => {
+    const { store } = await open({ workspaceTabs: true })
+
+    store.openSearchResult('note', { cursor: 0 })
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(agendaTabs(store)).toEqual([1])
+
+    store.openSearchResult('note', { cursor: 0 })
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+
+    store.openSearchResult('x', { cursor: 0 })
+
+    expect(store.getWorkspaceTabs().active).toBe(2)
+    expect(ready(store).agendaNotebook).toBeUndefined()
+    expect(ready(store).location.selectedNodeId).toBe('x')
+
+    store.openSearchResult('note', { cursor: 0 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
+    expect(agendaTabs(store)).toEqual([1])
+    expect(ready(store).location.selectedNodeId).toBe('note')
+  })
+
+  // @requirement PRODUCT.md §20.14
+  it('opens a Tree Search result from a Tree tab in a new tab while another tab shows Agenda', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.showAgendaTab(0)
+    store.showTreeTab(0)
+    store.selectNode('other', 0)
+
+    store.openSearchResult('x', { cursor: 5 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
+    expect(agendaTabs(store)).toEqual([2])
+    expect(ready(store).location.selectedNodeId).toBe('x')
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5 })
+  })
+
+  // @requirement PRODUCT.md §27.3
+  it('reveals an Agenda change undone in a Tree tab in the Agenda tab, or in a new one', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.showAgendaTab(0)
+    store.selectNotebookDay(day + 1)
+    expect(store.createNotebookChild()).toBe(true)
+    store.selectNotebookDay(day + 2)
+    store.showTreeTab(0)
+    store.selectNode('other', 3)
+
+    store.undo()
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(agendaTabs(store)).toEqual([1])
+    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1, mode: 'week', headingSelected: true })
+
+    store.switchWorkspaceTab(0, 3)
+
+    expect(ready(store).location.selectedNodeId).toBe('other')
+
+    store.closeWorkspaceTab(1)
+    store.redo()
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
+    expect(agendaTabs(store)).toEqual([1])
+    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
+  })
+
+  it('closes Find and selects the restored note when Undo in a Tree tab reveals an Agenda edit', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.showAgendaTab(0)
+    const origin = ready(store).agendaNotebook!.origin
+    store.selectNode('note', 0)
+    store.editText('note', 'note edited')
+    store.endTextSession()
+    store.showTreeTab(0)
+    store.search.begin({ nodeId: 'a', offset: 0 })
+    store.search.edit('Alex')
+    store.search.confirm()
+    expect(store.search.session.getSnapshot().visible).toBe(true)
+
+    store.undo()
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(agendaTabs(store)).toEqual([1])
+    expect(store.search.session.getSnapshot().visible).toBe(false)
+    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: false, origin })
+    expect(ready(store).location.selectedNodeId).toBe('note')
+    expect(ready(store).document.agendaDays![0]!.children[0]!.text).toBe('note')
+  })
+
+  it('keeps the live caret of the Tree tab that Undo or Redo leaves for Agenda', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.showAgendaTab(0)
+    store.selectNode('note', 0)
+    store.editText('note', 'note edited')
+    store.endTextSession()
+    store.showTreeTab(0)
+    store.selectNode('other', 0)
+
+    store.undo(4)
+    store.showTreeTab(0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 4 })
+
+    store.closeWorkspaceTab(1)
+    store.redo(2)
+
+    expect(agendaTabs(store)).toEqual([1])
+
+    store.showTreeTab(0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
+  })
+
+  it('opens no tab for Undo that a Tree tab reveals in Tree', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.selectNode('x', 0)
+    store.editText('x', 'x edited')
+    store.endTextSession()
+
+    store.undo()
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(ready(store).agendaNotebook).toBeUndefined()
+    expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text')
+  })
+
+  it('keeps Agenda in place for Undo on hosts without workspace tabs', async () => {
+    const { store } = await open()
+    store.openAgenda()
+    store.selectNotebookDay(day + 1)
+    expect(store.createNotebookChild()).toBe(true)
+    store.closeAgenda()
+
+    store.undo()
+
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
   })
 })

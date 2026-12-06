@@ -63,8 +63,8 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `find-previous` | — | Find previous match | — | `⌘Shift+G` | Navigate to the previous local match (§20.2.26) |
 | `search-all-nodes` | — | Search all nodes | — | `⌘;` | Open global search for nodes and keywords (§20.14) |
 | `quit` | `q` | Quit Tree | — | `⌘Q` (`Ctrl+Q` outside Apple platforms, §1.5) | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
-| `show-agenda` | — | Show Agenda | Agenda open | — | Open Agenda using the origin/caret navigation of §23; do nothing if already in Agenda |
-| `show-tree` | — | Show Tree | Tree open | — | Return to Tree using the Agenda origin of §23; do nothing if already in Tree |
+| `show-agenda` | — | Show Agenda | Agenda open | — | Same as View > Agenda, including its own workspace tab (§23.1); do nothing if already in Agenda |
+| `show-tree` | — | Show Tree | Tree open | — | Same as View > Tree (§23.1); do nothing if already in Tree |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `new-tab` | — | New Tab | — | `⌘T` | Same as File > New Tab (§27.1) |
 | `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab |

@@ -110,6 +110,8 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     disposeSearch: vi.fn(),
     openAgenda: vi.fn(),
     closeAgenda: vi.fn(),
+    showAgendaTab: vi.fn(),
+    showTreeTab: vi.fn(),
     selectNotebookDay: vi.fn(),
     getNotebookSections: vi.fn(() => []),
     createNotebookChild: vi.fn(() => false),

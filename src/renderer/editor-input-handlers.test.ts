@@ -2728,6 +2728,23 @@ describe('editor keyboard handler', () => {
     expect(vim.syncImageCaretToFocus).toHaveBeenCalledTimes(3)
   })
 
+  // @requirement PRODUCT.md §27.3
+  it('passes the live caret to Undo and Redo from Cmd+Z, Cmd+Shift+Z, Vim u and Ctrl+R', () => {
+    const store = createStore()
+    const input = document.createElement('textarea')
+    input.value = 'text'
+    input.setSelectionRange(3, 3)
+    const { handle } = vimHandler(store, { id: 'node', text: 'text', children: [] })
+
+    handle(keyEvent(input, 'z', { metaKey: true }))
+    handle(keyEvent(input, 'z', { metaKey: true, shiftKey: true }))
+    handle(keyEvent(input, 'u'))
+    handle(keyEvent(input, 'r', { ctrlKey: true }))
+
+    expect(vi.mocked(store.undo).mock.calls).toEqual([[3], [3]])
+    expect(vi.mocked(store.redo).mock.calls).toEqual([[3], [3]])
+  })
+
   it('clears a whole-node Visual g prefix on Escape so a following d does not run gd', () => {
     const store = createStore()
     const input = document.createElement('textarea')

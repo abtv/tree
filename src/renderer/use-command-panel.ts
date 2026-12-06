@@ -15,7 +15,7 @@ import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
-import { captureFocusRestoration, getCaret, getSelectionRange } from './editor-dom'
+import { captureFocusRestoration, getSelectionRange } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
@@ -40,7 +40,8 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  beforeViewChange(): void
+  /** View > Tree and View > Agenda (`docs/PRODUCT.md` §23.1), which do nothing for the view already shown. */
+  showView(view: 'tree' | 'agenda'): void
   beforeMenuViewChange?: () => void
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
@@ -51,16 +52,8 @@ export function useCommandPanel(options: {
    */
   workspaceTabs?: { readonly ready: boolean; run(command: WorkspaceTabCommand): void } | undefined
 }) {
-  const {
-    store,
-    vimEnabled,
-    vimMode,
-    commandState,
-    alwaysOnTop,
-    toggleAlwaysOnTop,
-    applyVimEnabled,
-    beforeViewChange,
-  } = options
+  const { store, vimEnabled, vimMode, commandState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled, showView } =
+    options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const blocked = options.blocked ?? false
   const { lineNumbers, applyLineNumbers } = options
@@ -193,17 +186,8 @@ export function useCommandPanel(options: {
       .catch((error: unknown) => store.reportError(error))
   }, [applyAppearance, store])
 
-  const showAgenda = useCallback(async () => {
-    if (view === 'agenda') return
-    beforeViewChange()
-    const active = document.activeElement
-    store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
-  }, [view, beforeViewChange, store])
-  const showTree = useCallback(async () => {
-    if (view === 'tree') return
-    beforeViewChange()
-    store.closeAgenda()
-  }, [view, beforeViewChange, store])
+  const showAgenda = useCallback(async () => showView('agenda'), [showView])
+  const showTree = useCallback(async () => showView('tree'), [showView])
 
   const menuViewCommands = useMemo(() => {
     const runViewCommand = async (command: () => Promise<void>): Promise<void> => {

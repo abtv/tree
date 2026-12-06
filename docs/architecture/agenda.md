@@ -14,7 +14,7 @@
 
 #### 7.3.2 Entry into Tree
 
-Opening and closing the notebook preserve the Tree origin. Entering an Agenda note uses the ordinary hierarchy transition within its day. Global Search uses the selected node's root to choose the surface and calendar date, then reveals the exact node. Day headings can serve as a Search path destination without adding a searchable note.
+Opening and closing the notebook preserve the Tree origin. On desktop the notebook lives in its own workspace tab (§7.8), so View > Agenda and View > Tree change tabs, and `closeAgenda` returns to the origin in place only when Agenda has the only tab. Entering an Agenda note uses the ordinary hierarchy transition within its day. Global Search uses the selected node's root to choose the surface and calendar date, then reveals the exact node. Day headings can serve as a Search path destination without adding a searchable note.
 
 #### 7.3.3 Clipboard Transitions
 

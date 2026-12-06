@@ -125,6 +125,7 @@ import {
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
+  recentWorkspaceTab,
   SINGLE_WORKSPACE_TAB,
   switchWorkspaceTab,
   type WorkspaceTabPlace,
@@ -204,6 +205,7 @@ export class EditorStore {
   private returnPositions = new ReturnPositions()
   private workspaceTabs: WorkspaceTabs = SINGLE_WORKSPACE_TAB
   private nextWorkspaceTabId = 1
+  private workspaceTabLeaves = 0
   private readonly workspaceTabListeners = new Set<() => void>()
   private visibleRowsCache:
     | {
@@ -647,12 +649,44 @@ export class EditorStore {
 
   /**
    * Opens a workspace tab at the current place, after the active tab, and activates it
-   * (`docs/PRODUCT.md` §27.1). `cursor` is the live caret of the tab being left.
+   * (`docs/PRODUCT.md` §27.1). Only one tab shows Agenda, so a tab opened from Agenda shows its Tree
+   * origin. `cursor` is the live caret of the tab being left.
    */
   public openWorkspaceTab(cursor: number): void {
     this.finishPendingEdits()
     this.endTextSession()
     this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
+    // Leaves Agenda for its Tree origin; in Tree it does nothing.
+    this.closeAgenda()
+  }
+
+  /**
+   * View > Agenda on desktop (`docs/PRODUCT.md` §23.1): activates the tab that shows Agenda, or opens
+   * Agenda in a new tab after the active one. `cursor` is the live caret of the tab being left.
+   */
+  public showAgendaTab(cursor: number): void {
+    if (this.runtime.ready().agendaNotebook !== undefined) return
+    const agenda = recentWorkspaceTab(this.workspaceTabs, true)
+    if (agenda !== undefined) {
+      this.switchWorkspaceTab(agenda, cursor)
+      return
+    }
+
+    // Opening Agenda ends the text session.
+    this.finishPendingEdits()
+    this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
+    this.openAgenda(cursor)
+  }
+
+  /**
+   * View > Tree on desktop (`docs/PRODUCT.md` §23.1): activates the most recently active Tree tab and
+   * keeps the Agenda tab. When Agenda is the only tab, it returns to its Tree origin in place.
+   */
+  public showTreeTab(cursor: number): void {
+    if (this.runtime.ready().agendaNotebook === undefined) return
+    const tree = recentWorkspaceTab(this.workspaceTabs, false)
+    if (tree === undefined) this.closeAgenda()
+    else this.switchWorkspaceTab(tree, cursor)
   }
 
   private openWorkspaceTabFrom(state: ReadySnapshot, cursor: number): void {
@@ -708,6 +742,7 @@ export class EditorStore {
       ...(state.agendaNotebook === undefined ? {} : { agendaNotebook: state.agendaNotebook }),
       ...(rowTop === undefined || !Number.isFinite(rowTop) ? {} : { rowTop }),
       returnPositions: this.returnPositions,
+      leftOrder: this.workspaceTabLeaves++,
     }
   }
 
@@ -780,6 +815,10 @@ export class EditorStore {
   }
 
   private showNotebookDay(state: ReadySnapshot, notebook: AgendaNotebook, changedStructure = false, cursor = 0): void {
+    this.runtime.replaceReady(this.notebookDayState(state, notebook, cursor), changedStructure)
+  }
+
+  private notebookDayState(state: ReadySnapshot, notebook: AgendaNotebook, cursor = 0): ReadySnapshot {
     const found = locateNode(state.document, agendaParentId(state.document, notebook.day))
     const root = found?.siblings === state.document.agendaDays ? found?.node : undefined
     const location =
@@ -791,7 +830,7 @@ export class EditorStore {
       focus: this.runtime.newFocus(location.selectedNodeId, cursor),
     }
     delete next.keywordView
-    this.runtime.replaceReady(next, changedStructure)
+    return next
   }
 
   public selectNotebookDay(day: DayNumber, mode?: AgendaNotebook['mode'], cursor = 0): void {
@@ -1954,11 +1993,12 @@ export class EditorStore {
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
    * selected as the editable parent heading; a leaf is selected within its parent. The desktop captures
-   * the originating place before navigating, so its tab stays where the user left it.
+   * the originating place before navigating, so its tab stays where the user left it. Only one tab shows
+   * Agenda, so an Agenda result opens in that tab when there is one.
    */
   public openSearchResult(nodeId: NodeId, newTab?: { cursor: number | undefined }): void {
     if (newTab !== undefined) this.finishPendingEdits()
-    const state = this.runtime.ready()
+    let state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
     const agendaDay = agendaDayOfNode(state.document, nodeId)
@@ -1969,8 +2009,17 @@ export class EditorStore {
     this.endTextSession()
     this.hideSearch()
     const current = this.runtime.ready()
-    if (newTab !== undefined) this.openWorkspaceTabFrom(current, newTab.cursor ?? current.focus.cursor)
-    const tree = { ...current }
+    if (newTab !== undefined) {
+      const cursor = newTab.cursor ?? current.focus.cursor
+      const agendaTab = agendaDay === undefined ? undefined : recentWorkspaceTab(this.workspaceTabs, true)
+      if (agendaTab !== undefined) {
+        this.switchWorkspaceTab(agendaTab, cursor)
+        state = this.runtime.ready()
+      } else if (agendaDay === undefined || current.agendaNotebook === undefined) {
+        this.openWorkspaceTabFrom(current, cursor)
+      }
+    }
+    const tree = { ...this.runtime.ready() }
     // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
     delete tree.keywordView
     if (agendaDay !== undefined) {
@@ -2744,18 +2793,23 @@ export class EditorStore {
     }
   }
 
-  public undo(): void {
+  /**
+   * `cursor` is the live caret, which the last focus intent does not follow while the caret moves within a node.
+   * A change revealed in another tab keeps it for the tab being left (`docs/PRODUCT.md` §27.3).
+   */
+  public undo(cursor?: number): void {
     this.endTextSession()
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
     const previous = this.history.undo(state.document, state.location)
     if (previous === undefined) return
-    this.applyHistoryState(state, previous.document, previous.location)
+    this.applyHistoryState(state, previous.document, previous.location, cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
 
-  public redo(): void {
+  /** `cursor` is the live caret, as for `undo`. */
+  public redo(cursor?: number): void {
     // A redo entry exists only after an undo, which ended the session, and any edit that could
     // restart one first begins a history entry that discards the redo branch. The session is
     // therefore already closed here; the call states the boundary and removing it changes nothing.
@@ -2764,7 +2818,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return
     const next = this.history.redo(state.document, state.location)
     if (next === undefined) return
-    this.applyHistoryState(state, next.document, next.location)
+    this.applyHistoryState(state, next.document, next.location, cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
@@ -2777,9 +2831,48 @@ export class EditorStore {
    * Publish a restored history snapshot with the caret at the start of the change it made, which is
    * where Vim leaves it after undo and redo. `reconciled` is the reconciled prior location, used
    * only when the two snapshots hold no locatable difference.
+   *
+   * Only one tab shows Agenda (`docs/PRODUCT.md` §27.3): a change that a Tree tab would reveal in Agenda
+   * is revealed in the Agenda tab instead, as if the user had activated that tab first, or in a new tab
+   * when there is none. Pending edits already finished, so the tab change records no edit. The tab being
+   * left keeps `cursor`, the live caret.
    */
-  private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
-    const { expansion, keywordView } = this.retained(state, state.expansion, document)
+  private applyHistoryState(
+    state: ReadySnapshot,
+    document: Document,
+    reconciled: Location,
+    cursor = state.focus.cursor,
+  ): void {
+    // Retention consumes the views history released, so it runs once. Tabs share the folds, and a change
+    // routed to the Agenda tab comes from a Tree tab without a keyword view.
+    const retained = this.retained(state, state.expansion, document)
+    const next = this.historyState(state, document, reconciled, retained)
+    if (
+      this.services.workspaceTabs === true &&
+      state.agendaNotebook === undefined &&
+      next.agendaNotebook !== undefined
+    ) {
+      // Leaving Tree for Agenda changes the search scope, which closes Find as every tab change does.
+      const agendaTab = recentWorkspaceTab(this.workspaceTabs, true)
+      if (agendaTab === undefined) {
+        this.openWorkspaceTabFrom(state, cursor)
+      } else {
+        const switched = switchWorkspaceTab(this.workspaceTabs, agendaTab, this.captureWorkspacePlace(state, cursor))!
+        this.installWorkspacePlace(state, switched.show)
+        this.publishWorkspaceTabs(switched.tabs)
+        this.runtime.replaceReady(this.historyState(this.runtime.ready(), document, reconciled, retained), true)
+        return
+      }
+    }
+    this.runtime.replaceReady(next, true)
+  }
+
+  private historyState(
+    state: ReadySnapshot,
+    document: Document,
+    reconciled: Location,
+    { expansion, keywordView }: Pick<ReadySnapshot, 'expansion' | 'keywordView'>,
+  ): ReadySnapshot {
     if (keywordView !== undefined) {
       // Undo and Redo stay in the keyword view: the change site is selected when it is listed. A view lists
       // only Tree nodes, so a change in Agenda keeps the previous selection like any unlisted change.
@@ -2790,25 +2883,21 @@ export class EditorStore {
       const selectedNodeId = inTree(restored) ? restored : state.location.selectedNodeId
       const fallback = inTree(selectedNodeId) ? selectedNodeId : document.roots[0]!.id
       // Restored nodes that were listed are still members; history lists nothing new.
-      this.runtime.replaceReady(
-        this.settleKeywordView(
-          state,
-          {
-            ...state,
-            document,
-            expansion,
-            keywordView,
-            location: { currentParentId: null, selectedNodeId: fallback },
-            focus:
-              site !== undefined && site.focus.nodeId === fallback
-                ? this.historyFocus(fallback, site.focus.cursor)
-                : this.runtime.newFocus(fallback, 0),
-          },
-          false,
-        ),
-        true,
+      return this.settleKeywordView(
+        state,
+        {
+          ...state,
+          document,
+          expansion,
+          keywordView,
+          location: { currentParentId: null, selectedNodeId: fallback },
+          focus:
+            site !== undefined && site.focus.nodeId === fallback
+              ? this.historyFocus(fallback, site.focus.cursor)
+              : this.runtime.newFocus(fallback, 0),
+        },
+        false,
       )
-      return
     }
     const target = changeSiteFocus(state.document, document, state.location, (id) =>
       isNodeExpanded(state.expansion, id),
@@ -2830,21 +2919,16 @@ export class EditorStore {
       const removed = state.document.agendaDays?.find((day) => day.children.length > 0 && !kept.has(day.id))
       const removedDay = removed === undefined ? undefined : dayFromAgendaId(removed.id)
       if (removedDay !== undefined) {
-        this.showNotebookDay(
-          next,
-          {
-            ...notebook,
-            today: notebook?.today ?? this.agendaToday(),
-            mode: notebook?.mode ?? 'day',
-            day: removedDay,
-            headingSelected: true,
-            focusedCollapsed: false,
-            origin: notebook?.origin ?? { location: state.location, cursor: state.focus.cursor },
-            collapsedDays: notebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
-          },
-          true,
-        )
-        return
+        return this.notebookDayState(next, {
+          ...notebook,
+          today: notebook?.today ?? this.agendaToday(),
+          mode: notebook?.mode ?? 'day',
+          day: removedDay,
+          headingSelected: true,
+          focusedCollapsed: false,
+          origin: notebook?.origin ?? { location: state.location, cursor: state.focus.cursor },
+          collapsedDays: notebook?.collapsedDays ?? new Set(this.agendaFoldMemory.persisted?.days),
+        })
       }
     }
     const day = agendaDayOfNode(document, location.selectedNodeId)
@@ -2868,13 +2952,10 @@ export class EditorStore {
         next.expansion = ancestors.slice(1).reduce((folds, node) => expandNode(folds, node.id), expansion)
       }
     } else if (notebook !== undefined) {
-      if (target === undefined) {
-        this.showNotebookDay(next, { ...notebook, headingSelected: true }, true)
-        return
-      }
+      if (target === undefined) return this.notebookDayState(next, { ...notebook, headingSelected: true })
       delete next.agendaNotebook
     }
-    this.runtime.replaceReady(next, true)
+    return next
   }
 
   private applyStructural(

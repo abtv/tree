@@ -92,7 +92,9 @@ test(
       await expect(fold).toBeFocused()
       await expect(fold).toHaveCSS('outline-style', 'solid')
       expect(await nextRow.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
-      await clickApplicationMenuItem(app, 'View', 'Tree')
+      // Agenda has its own tab and View > Tree keeps it with its day (§23.1); closing it opens today again.
+      await clickApplicationMenuItem(app, 'File', 'Close Tab')
+      await expect(window.locator('.workspace-tabs')).toHaveCount(0)
     }
   },
 )

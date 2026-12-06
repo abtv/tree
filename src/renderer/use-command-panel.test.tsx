@@ -76,7 +76,7 @@ async function setup(
       applyVimEnabled: async () => undefined,
       lineNumbers: false,
       applyLineNumbers: async () => undefined,
-      beforeViewChange: () => undefined,
+      showView: (view) => (view === 'agenda' ? store.openAgenda() : store.closeAgenda()),
       shortcuts,
       menuCommands,
       workspaceTabs,

@@ -45,7 +45,7 @@ import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 import { useScrollRestoration } from './use-scroll-restoration'
 import { useLeftCommandKey } from './use-left-command-key'
 import type { VimMode } from './vim-editing'
-import type { EditorServices } from '../application/editor-store-types'
+import type { EditorServices, EditorSnapshot } from '../application/editor-store-types'
 import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
@@ -321,17 +321,53 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
-  const switchAgendaView = (): void => {
-    const current = store.getSnapshot()
-    if (current.status !== 'ready' || updateBlocked) return
+  // A tab change prepares the editor as a view change does, and closes Find, which belongs to the place
+  // it searched (`docs/PRODUCT.md` §27.3). Returns the caret of the tab being left, read from the live editor.
+  const prepareWorkspaceTabChange = (current: Extract<EditorSnapshot, { status: 'ready' }>): number => {
     restoreNotesBeforeViewChange()
     beforeViewChange()
     store.search.interruptNavigation()
-    if (current.agendaNotebook !== undefined) store.closeAgenda()
+    const focusedFind = document.activeElement
+    const findFocused =
+      focusedFind instanceof Element && focusedFind.closest('.local-search-panel, .search-input-line') !== null
+    const drafting = store.search.session.getSnapshot().draft !== undefined
+    if (drafting) store.search.cancelDraft()
+    if (drafting || findFocused) restoreSearchFocus()
+    if (store.search.session.getSnapshot().visible) store.hideSearch()
+    const focused = document.activeElement
+    return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : current.focus.cursor
+  }
+  // View > Agenda and View > Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
+  // view change is a tab change; the browser switches its one view in place.
+  const showView = (view: 'tree' | 'agenda'): void => {
+    const current = store.getSnapshot()
+    if (current.status !== 'ready' || (current.agendaNotebook !== undefined) === (view === 'agenda')) return
+    if (workspaceTabsAvailable) {
+      const cursor = prepareWorkspaceTabChange(current)
+      if (view === 'agenda') store.showAgendaTab(cursor)
+      else store.showTreeTab(cursor)
+      return
+    }
+
+    beforeViewChange()
+    store.search.interruptNavigation()
+    if (view === 'tree') store.closeAgenda()
     else {
       const active = document.activeElement
       store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
     }
+  }
+  // The command panel and the native menu keep one view command, so their registration stays stable.
+  const latestShowView = useRef(showView)
+  useLayoutEffect(() => {
+    latestShowView.current = showView
+  })
+  const panelShowView = useCallback((view: 'tree' | 'agenda') => latestShowView.current(view), [])
+  const switchAgendaView = (): void => {
+    const current = store.getSnapshot()
+    if (current.status !== 'ready' || updateBlocked) return
+    restoreNotesBeforeViewChange()
+    showView(current.agendaNotebook === undefined ? 'agenda' : 'tree')
   }
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
   // Tab commands need no open dialog, Vim help, update block or command panel (`docs/PRODUCT.md` §27). The panel
@@ -383,31 +419,17 @@ export function App({
       if (drafting) store.search.cancelDraft()
       if (drafting || findFocused) restoreSearchFocus()
     },
-    beforeViewChange,
+    showView: panelShowView,
   })
   const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
   // Dialogs are not React state here, so each tab command also checks for an open one.
   const workspaceTabsChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) &&
     document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') === null
-  // A tab change prepares the editor as a view change does, and closes Find, which belongs to the place
-  // it searched (`docs/PRODUCT.md` §27.3). The caret of the tab being left is read from the live editor.
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
-    restoreNotesBeforeViewChange()
-    beforeViewChange()
-    store.search.interruptNavigation()
-    const focusedFind = document.activeElement
-    const findFocused =
-      focusedFind instanceof Element && focusedFind.closest('.local-search-panel, .search-input-line') !== null
-    const drafting = store.search.session.getSnapshot().draft !== undefined
-    if (drafting) store.search.cancelDraft()
-    if (drafting || findFocused) restoreSearchFocus()
-    if (store.search.session.getSnapshot().visible) store.hideSearch()
-    const focused = document.activeElement
-    const cursor =
-      focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : current.focus.cursor
+    const cursor = prepareWorkspaceTabChange(current)
     if (action === 'open') store.openWorkspaceTab(cursor)
     else if (action === 'close') store.closeWorkspaceTab()
     else store.switchWorkspaceTab(action.select, cursor)

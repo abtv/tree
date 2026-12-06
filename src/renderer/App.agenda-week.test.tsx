@@ -377,6 +377,14 @@ it.each([false, true])(
 
     expect(f.snapshot().agendaNotebook).toBeUndefined()
 
+    // Agenda keeps its own tab, so it returns as the user left it (§23.1).
+    await f.toggleAgenda()
+
+    expect(f.snapshot().agendaNotebook).toBeDefined()
+    expect(f.snapshot().location.selectedNodeId).toBe('next')
+
+    // A new Agenda tab opens at Today.
+    await f.press(document.activeElement as HTMLElement, 'w', { metaKey: true, code: 'KeyW' })
     await f.toggleAgenda()
 
     expect(today()).toHaveFocus()

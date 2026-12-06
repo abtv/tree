@@ -2,11 +2,13 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
 import type { Document, TreeNode } from '../domain/document'
+import type { AgendaNotebook } from './agenda-notebook'
 import { ReturnPositions } from './return-positions'
 import {
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
+  recentWorkspaceTab,
   SINGLE_WORKSPACE_TAB,
   steppedWorkspaceTab,
   switchWorkspaceTab,
@@ -138,6 +140,35 @@ describe('choosing a workspace tab', () => {
     [8, 9, 9],
   ])('tab %s of %s shows the digit %s', (index, count, digit) => {
     expect(workspaceTabShortcutDigit(index, count)).toBe(digit)
+  })
+
+  // @requirement PRODUCT.md §23.1
+  it('finds the most recently active inactive tab that shows Agenda or Tree', () => {
+    const agendaNotebook: AgendaNotebook = {
+      today: 0,
+      day: 0,
+      mode: 'week',
+      headingSelected: true,
+      collapsedDays: new Set(),
+      origin: { location: { currentParentId: null, selectedNodeId: 'at-0' }, cursor: 0 },
+    }
+    const left = (id: number, order?: number, agenda = false): WorkspaceTabs['tabs'][number] => ({
+      id,
+      place: {
+        ...place(`at-${id}`),
+        ...(order === undefined ? {} : { leftOrder: order }),
+        ...(agenda ? { agendaNotebook } : {}),
+      },
+    })
+    const state: WorkspaceTabs = { tabs: [left(0), left(1, 4), { id: 2 }, left(3, 7), left(4, 9, true)], active: 2 }
+
+    expect(recentWorkspaceTab(state, false)).toBe(3)
+    expect(recentWorkspaceTab(state, true)).toBe(4)
+    expect(recentWorkspaceTab({ tabs: [left(0), { id: 1 }], active: 1 }, false)).toBe(0)
+    expect(recentWorkspaceTab({ tabs: [left(0), left(1, 0), { id: 2 }], active: 2 }, false)).toBe(1)
+    expect(recentWorkspaceTab({ tabs: [left(0), left(1), { id: 2 }], active: 2 }, false)).toBe(0)
+    expect(recentWorkspaceTab(tabs(3, 1), true)).toBeUndefined()
+    expect(recentWorkspaceTab(SINGLE_WORKSPACE_TAB, false)).toBeUndefined()
   })
 })
 

@@ -13,10 +13,12 @@ const date = (day: number) => formatCanonicalDate(calendarDateOf(day))
 const note = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
 const roots = [note('tree', '1970-04-11 Tree note')]
 
-async function open(agendaDays: TreeNode[]) {
+async function open(agendaDays: TreeNode[], workspaceTabs = false) {
   const save = vi.fn<EditorServices['save']>(async () => undefined)
+  let ids = 0
   const store = new EditorStore(
     {
+      workspaceTabs,
       today: () => today,
       load: async () => ({
         version: 8,
@@ -29,7 +31,7 @@ async function open(agendaDays: TreeNode[]) {
       writeAttachment: async () => undefined,
       cleanupAttachments: async () => undefined,
     },
-    () => 'unused',
+    () => `created-${ids++}`,
   )
   await store.initialize()
   return { store, save, state: () => store.getSnapshot() as ReadySnapshot }
@@ -143,5 +145,58 @@ it('keeps generated weekly folds and selection separate from notes and coalesces
       },
     ),
     { numRuns: propertyRuns(100) },
+  )
+})
+
+// @requirement PRODUCT.md §23.1
+// @requirement PRODUCT.md §27.3
+it('keeps at most one workspace tab in Agenda under generated tab, view, Search and history commands', async () => {
+  const kinds = [
+    'agenda',
+    'tree',
+    'newTab',
+    'switch',
+    'close',
+    'searchNote',
+    'searchTree',
+    'create',
+    'undo',
+    'redo',
+  ] as const
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.record({ kind: fc.constantFrom(...kinds), target: fc.nat(20) }), { minLength: 1, maxLength: 40 }),
+      async (commands) => {
+        const { store, state } = await open([note(agendaDayId(today), date(today), [note('a', 'Agenda note')])], true)
+        const showsAgenda = (): boolean[] => {
+          const { tabs, active } = store.getWorkspaceTabs()
+          return tabs.map(({ place }, index) =>
+            index === active ? state().agendaNotebook !== undefined : place?.agendaNotebook !== undefined,
+          )
+        }
+
+        for (const { kind, target } of commands) {
+          const count = store.getWorkspaceTabs().tabs.length
+          if (kind === 'agenda') store.showAgendaTab(0)
+          else if (kind === 'tree') store.showTreeTab(0)
+          else if (kind === 'newTab') store.openWorkspaceTab(0)
+          else if (kind === 'switch') store.switchWorkspaceTab(target % count, 0)
+          else if (kind === 'close') store.closeWorkspaceTab(target % count)
+          else if (kind === 'searchNote') store.openSearchResult('a', { cursor: 0 })
+          else if (kind === 'searchTree') store.openSearchResult('tree', { cursor: 0 })
+          else if (kind === 'create' && state().agendaNotebook !== undefined) {
+            store.selectNotebookDay(today + (target % 7) - 3)
+            store.createNotebookChild()
+          } else if (kind === 'undo') store.undo()
+          else if (kind === 'redo') store.redo()
+
+          expect(showsAgenda().filter(Boolean).length).toBeLessThanOrEqual(1)
+          if (kind === 'agenda' || kind === 'searchNote') expect(state().agendaNotebook).toBeDefined()
+          if (kind === 'tree' || kind === 'newTab' || kind === 'searchTree')
+            expect(state().agendaNotebook).toBeUndefined()
+        }
+      },
+    ),
+    { numRuns: propertyRuns(200) },
   )
 })

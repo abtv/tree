@@ -239,7 +239,7 @@ export function createEditorKeyDownHandler({
     ) {
       event.preventDefault()
       if (discardUnfinishedCommand(vim.commandState)) return
-      store.redo()
+      store.redo(cursor)
       vim.syncImageCaretToFocus()
       return
     }
@@ -399,8 +399,8 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       prepareVimCommand(vim, 'history', event.currentTarget)
-      if (event.shiftKey) store.redo()
-      else store.undo()
+      if (event.shiftKey) store.redo(cursor)
+      else store.undo(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key.toLowerCase() === 'q') {
       event.preventDefault()

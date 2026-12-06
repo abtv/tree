@@ -10,6 +10,8 @@ export interface WorkspaceTabPlace {
   /** The selected row's distance from the top of the window when the tab was left. */
   readonly rowTop?: number
   readonly returnPositions: ReturnPositions
+  /** Grows each time a tab is left, so the largest value marks the most recently active inactive tab. */
+  readonly leftOrder?: number
 }
 
 /** The active tab has no stored place; every inactive tab has one. */
@@ -77,6 +79,21 @@ export function moveWorkspaceTab(state: WorkspaceTabs, from: number, to: number)
   const [moved] = tabs.splice(from, 1)
   tabs.splice(to, 0, moved!)
   return { tabs, active: tabs.findIndex(({ id }) => id === activeId) }
+}
+
+/**
+ * The most recently active inactive tab that shows Agenda, or Tree when `agenda` is false
+ * (`docs/PRODUCT.md` §23.1); undefined when no inactive tab shows that view. A place without `leftOrder`
+ * counts as older than every stamped place, and the first of equally old places wins.
+ */
+export function recentWorkspaceTab(state: WorkspaceTabs, agenda: boolean): number | undefined {
+  let found: { readonly index: number; readonly order: number } | undefined
+  state.tabs.forEach(({ place }, index) => {
+    if (place === undefined || (place.agendaNotebook !== undefined) !== agenda) return
+    const order = place.leftOrder ?? -1
+    if (found === undefined || order > found.order) found = { index, order }
+  })
+  return found?.index
 }
 
 /** The next or previous tab, wrapping at both ends. */

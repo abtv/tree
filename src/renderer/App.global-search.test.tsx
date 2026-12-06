@@ -163,7 +163,8 @@ it.each([false, true])('opens a Search result from Agenda in its Tree editor (Vi
   expect(ready(f).location).toEqual({ currentParentId: null, selectedNodeId: 'b' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="b"] .node-input'))
 
-  await f.press(document.activeElement as HTMLElement, '1', { metaKey: true, code: 'Digit1' })
+  // Agenda opened in its own tab, the second (§23.1); the result opened in a third.
+  await f.press(document.activeElement as HTMLElement, '2', { metaKey: true, code: 'Digit2' })
 
   expect(ready(f).agendaNotebook).toMatchObject({ day: week!.day, mode: 'week' })
 })

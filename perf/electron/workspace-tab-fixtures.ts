@@ -26,7 +26,7 @@ export async function openPlaceTabs(app: ElectronApplication, window: Page): Pro
   await window.keyboard.press('Meta+t')
   await window.keyboard.press('Meta+.')
   await expect(window.locator('.node-row[data-node-id="branch-0"]')).toBeVisible()
-  await window.keyboard.press('Meta+t')
+  // View > Agenda opens Agenda in its own tab after the branch tab (PRODUCT §23.1).
   await app.evaluate(({ Menu }) => {
     const view = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'View')?.submenu
     view?.items.find((entry) => entry.label === 'Agenda')?.click()

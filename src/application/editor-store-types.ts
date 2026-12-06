@@ -14,6 +14,8 @@ export class NotesRecoveryRequiredError extends Error {}
 export interface EditorServices {
   /** A transient reference document supports navigation and search but never saves or edits notes. */
   readOnly?: boolean
+  /** The host shows workspace tabs (`docs/PRODUCT.md` §27), so Agenda has a tab of its own (§23.1). */
+  workspaceTabs?: boolean
   /** A cut or paste can still change the document after its platform I/O finishes. */
   onPendingEditsChanged?(pending: boolean): void
   imageToText?(attachmentId: AttachmentId): Promise<string[]>

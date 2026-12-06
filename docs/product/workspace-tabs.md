@@ -8,8 +8,9 @@ The tab commands are available while the notes are open. They do nothing while a
 
 ### 27.1 Opening and Closing Tabs
 
-* `Cmd+T` and **File > New Tab** open a tab right after the active tab and make it active. The new tab starts at the place of the tab it was opened from (§27.3), with the same view, current parent, selected node and caret.
-* Opening a node or group heading from global Search opens a new active tab at the result instead (§20.14).
+* `Cmd+T` and **File > New Tab** open a tab right after the active tab and make it active. The new tab starts at the place of the tab it was opened from (§27.3), with the same view, current parent, selected node and caret. Opened from the Agenda tab, the new tab shows Tree at Agenda's original Tree location with its selection and caret, because only one tab shows Agenda (§23.1).
+* View > Agenda opens Agenda in its own tab, or makes the tab that shows Agenda active (§23.1).
+* Opening a node or group heading from global Search opens a new active tab at the result instead (§20.14). An Agenda result opens in the tab that shows Agenda.
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application.
 * A tab's close button and a middle click close that tab. Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
@@ -27,7 +28,7 @@ The tab commands are available while the notes are open. They do nothing while a
 
 Each tab keeps its own place: the Tree or Agenda view, the current parent, the selected node, the caret offset, in Tree the selected row's position in the window, and the return positions of Back (§7.1). Agenda also keeps its shown day and mode (§23).
 
-All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; it moves the current tab to the change as Undo does. Agenda's folded days belong to the tab's Agenda place.
+All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; it moves the current tab to the change as Undo does. A change in Agenda is shown in the Agenda tab instead: Undo or Redo in a Tree tab makes the tab that shows Agenda active, or opens it as View > Agenda does (§23.1), and reveals the change there. A keyword view stays open (§23.8). Agenda's folded days belong to the tab's Agenda place.
 
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, a current parent that no longer exists leaves the tab at the top level, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
 * A tab left in Agenda returns to Agenda at its shown day and marks the current Today, which can differ from the Today of when the tab was left.

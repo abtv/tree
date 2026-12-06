@@ -236,6 +236,43 @@ test(
   },
 )
 
+// @requirement PRODUCT.md §23.1
+// @requirement PRODUCT.md §27.1
+test(
+  'opens Agenda in its own tab from the View menu and returns to the Tree tab',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, seed)
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    await node(window, 1).click()
+    await window.keyboard.press('Meta+.')
+    await node(window, 2).click()
+
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
+
+    await expect(window.locator('.agenda-notebook')).toHaveCount(1)
+    expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
+    expect(await activeIndex(window)).toBe(1)
+
+    await clickApplicationMenuItem(app, 'View', 'Tree')
+
+    await expect.poll(() => activeIndex(window)).toBe(0)
+    await expect(node(window, 2)).toBeFocused()
+    expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
+
+    await clickApplicationMenuItem(app, 'View', 'Agenda')
+
+    await expect.poll(() => activeIndex(window)).toBe(1)
+    await expect(tabs(window)).toHaveCount(2)
+
+    // A tab opened from Agenda shows Tree at the place Agenda was opened from.
+    await window.keyboard.press('Meta+t')
+
+    await expect.poll(() => titles(window)).toEqual(['Alpha', 'Agenda', 'Alpha'])
+    await expect(node(window, 2)).toBeFocused()
+  },
+)
+
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.4
 test('selects, closes, opens and reorders tabs with the pointer', { tag: '@input' }, async ({ userDataDir }) => {
@@ -422,8 +459,8 @@ test('draws the tab strip in the light and dark appearance', { tag: '@render' },
   await node(window, 1).click()
   await window.keyboard.press('Meta+t')
   await window.keyboard.press('Meta+.')
-  await window.keyboard.press('Meta+t')
   await clickApplicationMenuItem(app, 'View', 'Agenda')
+  await expect(tabs(window)).toHaveCount(3)
   await window.keyboard.press('Meta+Shift+BracketLeft')
   await window.mouse.move(300, 300)
   const locationBar = (await window.locator('.location-bar').boundingBox())!

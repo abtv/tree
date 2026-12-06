@@ -6,6 +6,14 @@
 
 View > Agenda opens Agenda at Today in the Monday–Sunday week captured from the local calendar. It selects the heading for Today. View > Tree returns to the original Tree location and selection. When a fold closed meanwhile, as in another workspace tab (§27.3), hides that selection, it goes to its nearest displayed ancestor with the caret at the start (§2.4). Pending editing finishes under the shared editing rules. The command panel and `<Leader>p` (§20.2.32) use the same view commands.
 
+On desktop, Agenda always opens in its own workspace tab (§27), and at most one tab shows Agenda:
+
+* View > Agenda opens a new tab right after the active tab and shows Agenda there. The tab it was opened from keeps its place, which is Agenda's original Tree location.
+* When a tab already shows Agenda, View > Agenda makes that tab active instead. Agenda shows the day and selection the user left (§27.3).
+* View > Tree in the Agenda tab makes the most recently active other tab active, and the Agenda tab stays open. When the Agenda tab is the only tab, View > Tree returns it to the original Tree location as described above.
+
+The browser version has no workspace tabs (§1.4), so View > Agenda and View > Tree switch the one view in place.
+
 Opening centers the complete Today section when it fits. A taller section starts at its heading. The viewport uses natural scroll limits without padding added for centering. The initial alignment follows layout changes until the user interacts.
 
 Agenda uses the same document as Tree. Its location bar uses a calendar glyph. Inside a day, it shows the date and the path to any entered node. Restart opens Tree.
