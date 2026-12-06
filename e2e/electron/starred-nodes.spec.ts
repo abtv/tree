@@ -9,6 +9,7 @@ import {
   setMainWindowBounds,
   clickApplicationMenuItem,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 // The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
 test.describe('Star presentation', { tag: '@render' }, () => {
@@ -95,7 +96,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       for (const key of ['Space', 't', 's']) await window.keyboard.press(key)
       await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-starred', 'true')
       await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(window).toHaveScreenshot(`star-agenda-${appearance}.png`)
+      await expect(window).toHaveScreenshot(macOSSnapshot(`star-agenda-${appearance}.png`))
     })
   }
 })

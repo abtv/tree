@@ -13,6 +13,7 @@ import {
   setMainWindowBounds,
   clickApplicationMenuItem,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -144,7 +145,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
 
       await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
       await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
-      await expect(window).toHaveScreenshot(`mark-agenda-${appearance}.png`)
+      await expect(window).toHaveScreenshot(macOSSnapshot(`mark-agenda-${appearance}.png`))
     })
   }
 })

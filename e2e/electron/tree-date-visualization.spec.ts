@@ -14,6 +14,7 @@ import {
   setAgendaToday,
   test,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const date = '2026-10-08'
 const calendarRoot = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
@@ -96,7 +97,9 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
 
             await window.mouse.move(600, 20)
 
-            await expect(window).toHaveScreenshot(screenshotName(`temporal-dates-${view}-${appearance}.png`))
+            await expect(window).toHaveScreenshot(
+              macOSSnapshot(screenshotName(`temporal-dates-${view}-${appearance}.png`)),
+            )
           }
         }
       },

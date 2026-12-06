@@ -10,6 +10,7 @@ import {
   describeForEachEditingMode,
   readPersisted,
   setMainWindowBounds,
+  titleStripHeight,
   setAgendaToday,
   setCursor,
   pressShifted,
@@ -59,7 +60,8 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
     const first = await launchTree(userDataDir, { initialMode: 'normal' })
     const { window } = first
-    await setMainWindowBounds(first.app, { width: 700, height: 500 })
+    const bounds = { width: 700, height: 500 }
+    await setMainWindowBounds(first.app, bounds)
     const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
 
     await setCursor(meet, 6)
@@ -130,7 +132,10 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     await expect(window.getByRole('heading', { name: 'Alex' })).toBeFocused()
     await expect(window.locator('.node-focus-marker')).toHaveCount(0)
     expect(await window.evaluate(() => globalThis.getSelection()?.rangeCount ?? 0)).toBe(0)
-    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-heading-normal.png'))
+    // The full-view screenshot above already covers the tab strip. This one covers heading focus.
+    await expect(window).toHaveScreenshot(macOSSnapshot('keywords-heading-normal.png'), {
+      clip: { x: 0, y: titleStripHeight, width: bounds.width, height: bounds.height - titleStripHeight },
+    })
     await window.keyboard.press('o')
     await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
     await window.keyboard.type('called')

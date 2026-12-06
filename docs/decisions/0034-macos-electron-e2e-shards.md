@@ -11,7 +11,9 @@ On November 30, all four machines started within three seconds. Their Electron t
 
 ## Decision
 
-Run the macOS Electron E2E suite in two Playwright shards of three workers each. Keep the 12-minute limit per job. This resolves TD-005.
+Run the macOS Electron E2E suite in two Playwright shards of three workers each. This resolves TD-005.
+
+The initial limit was 12 minutes per job. On December 6, the second macOS shard reached that limit before finishing. Increase the macOS limit to 20 minutes so setup, slower hosts, and retries have room without requesting more runners. Keep the Linux limit at 12 minutes. [Timed-out run](https://github.com/abtv/tree/actions/runs/47663340502/job/146125809224)
 
 ## Consequences
 

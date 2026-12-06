@@ -25,7 +25,7 @@ jobs:
     if: ${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}
     name: Run macOS Electron E2E tests (shard ${{ matrix.shard }}/2)
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

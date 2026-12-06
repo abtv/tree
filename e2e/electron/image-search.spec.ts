@@ -359,6 +359,11 @@ test.describe('image thumbnails in Search', () => {
       await expect
         .poll(() => window.evaluate(() => [innerWidth, innerHeight]))
         .toEqual([contentSize.width, contentSize.height + titleStripHeight])
+      // The dimensions can be visible before the renderer has delivered the resize event.
+      // Wait for it before opening Search so a late resize cannot recenter the filtered results.
+      await window.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
       await window.keyboard.press('Meta+;')
       const popup = window.getByRole('dialog', { name: 'Search' })
       await popup.getByRole('searchbox').fill('release Version')

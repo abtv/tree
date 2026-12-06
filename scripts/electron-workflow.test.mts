@@ -73,6 +73,7 @@ it('runs complementary Electron configurations without adding automatic suite ex
   const linux = workflow.jobs.linux!
 
   expect(macos['runs-on']).toBe('macos-15')
+  expect(macos['timeout-minutes']).toBe(20)
   expect(macos.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
   expect(macos.steps).toContainEqual(
     expect.objectContaining({
@@ -80,6 +81,7 @@ it('runs complementary Electron configurations without adding automatic suite ex
     }),
   )
   expect(linux['runs-on']).toBe('ubuntu-24.04')
+  expect(linux['timeout-minutes']).toBe(12)
   expect(linux.strategy).toBeUndefined()
   expect(linux.steps).toContainEqual(expect.objectContaining({ run: 'npx playwright install-deps chromium' }))
   expect(linux.steps).toContainEqual(
@@ -94,7 +96,6 @@ it('runs complementary Electron configurations without adding automatic suite ex
   ] as const) {
     expect(job.needs).toBe('audit')
     expect(job.if).toBe("${{ !cancelled() && (needs.audit.result == 'success' || needs.audit.result == 'skipped') }}")
-    expect(job['timeout-minutes']).toBe(12)
     expect(job.steps).toContainEqual(expect.objectContaining({ run: 'npm ci' }))
     expect(job.steps).toContainEqual(expect.objectContaining({ run: 'npm run build' }))
     const artifact = job.steps.find((step) => step.with?.name?.toString().startsWith('playwright-report-'))!

@@ -637,6 +637,7 @@ test(
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setAgendaToday(window)
     await clickApplicationMenuItem(app, 'View', 'Agenda')
+    await expect(window.locator('.agenda-notebook-heading[data-selected="true"]')).toBeFocused()
     await keys(window, 'j')
     const editor = window.locator('[data-node-id="agenda-note"] .node-input')
     await expect(editor).toBeFocused()
