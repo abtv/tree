@@ -159,7 +159,8 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 #### 20.14.3 Query Terms and Ancestor Context
 
-* Search lists matching marked nodes, matching starred nodes, matching keywords, then other matching nodes. Each node appears once, in document order within its part. Keywords keep their own order (§20.16.3).
+* On desktop, Search lists the matching destinations `Top level` and `Agenda` first, in that order, then matching marked nodes, matching starred nodes, matching keywords, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes. Matching destinations count in the result total and use the destination icon of §20.14.5, with matches highlighted like node text. A thin divider separates them from the following results, and no extra heading appears between them. The browser lists no destinations. Choosing one follows §20.14.7.
+* Each node appears once, in document order within its part. Keywords keep their own order (§20.16.3).
 * Every nonempty query starts search, including one- and two-character terms. Whitespace separates required terms; repeated and leading/trailing whitespace is ignored. A whitespace-only query has no results. Term order is irrelevant, and repeating a term does not require multiple occurrences. Quotes and regular-expression syntax have no special meaning.
 * Every term must match somewhere in the result node or its complete ancestor chain up to the root, regardless of depth or the displayed parent-path cutoff. At least one term must match the result node itself. Intermediate ancestors need not match; siblings and other branches never contribute. A matching ancestor and its matching descendant may both appear.
 * Terms match literal substrings of node text, including hyperlink text. `#`, `@` and `&` have no special meaning: `#work` also matches `#worker` and `x#work`. Different terms may match different ancestors. For example, `alex k8s opensearch` can find a node containing `opensearch-dashboards` under ancestors containing `Alex` and `K8s`.
@@ -174,7 +175,7 @@ Query preparation and matching retain only the current terms, result list and an
 * On desktop, `Top level` and `Agenda` appear first under `Destinations`. The marked, starred and keyword rows, when present, follow under their own heading. The browser does not show the destination group.
 * Each node category keeps document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the consecutive-parent grouping of §20.14.2.
 * The heading for marked, starred and keyword rows names the categories present, for example `Marked, starred and keywords` or `Keywords`. In the browser an empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
-* Typing replaces the initial list with matching results and changes the main heading to `Results` in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.
+* Typing replaces the initial list with matching results, including matching destinations (§20.14.3), and changes the main heading to `Results` in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.
 
 #### 20.14.7 Opening and Dismissing Results
 

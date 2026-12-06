@@ -41,6 +41,24 @@ export function* mergeSearchMatches(
   return merged
 }
 
+/** Whether every whitespace-separated query term matches the text literally, with per-term smart case. */
+export function* matchesEverySearchTerm(text: string, query: string): Generator<undefined, boolean> {
+  const terms = yield* prepareNodeSearch(query)
+  if (terms.length === 0) return false
+  for (const term of terms) {
+    let found = false
+    for (const match of searchText(text, term)) {
+      if (match !== undefined) {
+        found = true
+        break
+      }
+      yield undefined
+    }
+    if (!found) return false
+  }
+  return true
+}
+
 /** Each query term highlights its own matches in the displayed text. */
 export function* nodeSearchHighlights(text: string, query: string): Generator<undefined, readonly TextMatch[]> {
   const terms = yield* prepareNodeSearch(query)

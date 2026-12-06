@@ -116,6 +116,38 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await expect(node(window, 1)).toHaveValue('Alpha')
     await expect(window.locator('[data-node-id="child"] .node-input')).toHaveCount(0)
   })
+
+  // @requirement PRODUCT.md §20.14.3
+  test('filters the Top level and Agenda destinations by name and opens the match', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'a', text: 'Agenda planning', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'a' },
+    })
+    const { window } = await launchTree(userDataDir)
+    await window.keyboard.press('Meta+;')
+    const popup = window.getByRole('dialog', { name: 'Search' })
+    const input = popup.getByRole('searchbox')
+
+    await input.fill('agen')
+
+    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Results')
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda', 'Agenda planning'])
+    await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
+
+    await input.fill('top lev')
+
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level'])
+
+    await input.fill('zzz')
+
+    await expect(popup.getByText('No results')).toBeVisible()
+
+    await input.fill('agen')
+    await window.keyboard.press('Enter')
+
+    await expect(popup).toHaveCount(0)
+    await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Agenda')
+  })
 })
 
 test.describe('Search buffered editing', { tag: '@linux' }, () => {

@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { nodeSearchHighlights, prepareNodeSearch } from './node-search-query'
+import { matchesEverySearchTerm, nodeSearchHighlights, prepareNodeSearch } from './node-search-query'
+
+function matchesEvery(text: string, query: string): boolean {
+  const work = matchesEverySearchTerm(text, query)
+  let step = work.next()
+  while (!step.done) step = work.next()
+  return step.value
+}
 
 function highlights(text: string, query: string) {
   const work = nodeSearchHighlights(text, query)
@@ -52,6 +59,20 @@ it.each([
   ],
 ])('merges overlapping but not adjacent literal highlights (%s)', (query, expected) => {
   expect(highlights('abcdef', query)).toEqual(expected)
+})
+
+// @requirement PRODUCT.md §20.14.3
+it.each([
+  ['Top level', 'top', true],
+  ['Top level', 'lev top', true],
+  ['Top level', 'Top', true],
+  ['Top level', 'TOP', false],
+  ['Top level', 'top agenda', false],
+  ['Agenda', 'gen', true],
+  ['Agenda', '   ', false],
+  ['Agenda', '', false],
+])('requires every term to match the text literally (%s, %s)', (text, query, expected) => {
+  expect(matchesEvery(text, query)).toBe(expected)
 })
 
 // @requirement PRODUCT.md §20.14.3

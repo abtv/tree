@@ -189,6 +189,76 @@ it('opens a keyword result with its captured editor caret, even when a node shar
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
+function setupDestinations(workspaceTabsAvailable: boolean) {
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  vi.mocked(store.initialSearchResults).mockReturnValue([])
+  vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
+    publish([{ id: 'found', text: 'Agenda notes', path: null }])
+    return vi.fn()
+  })
+  const visitDestination = vi.fn()
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={vi.fn()}
+        beforeVisit={vi.fn()}
+        visitDestination={visitDestination}
+        workspaceTabsAvailable={workspaceTabsAvailable}
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  return { visitDestination }
+}
+
+// @requirement PRODUCT.md §20.14.3
+it('lists destinations that match every term before node results and opens one', () => {
+  const { visitDestination } = setupDestinations(true)
+  const input = screen.getByRole('searchbox')
+
+  fireEvent.change(input, { target: { value: 'agen' } })
+
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda', 'Agenda notes'])
+  expect(screen.getByLabelText('Result position')).toHaveTextContent('1 / 2')
+  expect(screen.queryByText('No marked or starred nodes')).toBeNull()
+
+  fireEvent.change(input, { target: { value: 'top lev' } })
+
+  expect(screen.getAllByRole('option')[0]).toHaveTextContent('Top level')
+
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(visitDestination).toHaveBeenCalledWith('root')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('omits destinations that miss a term or case, and in the browser', () => {
+  setupDestinations(true)
+  const input = screen.getByRole('searchbox')
+
+  fireEvent.change(input, { target: { value: 'agenda zzz' } })
+
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+
+  fireEvent.change(input, { target: { value: 'AGENDA' } })
+
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+
+  cleanup()
+  setupDestinations(false)
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'agen' } })
+
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+})
+
 function setup(empty = false) {
   HTMLElement.prototype.scrollIntoView = vi.fn()
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })

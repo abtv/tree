@@ -2,11 +2,15 @@ import type { SearchResult } from '../application/keyword-search'
 import { moveSuggestionIndex } from './completion-controller'
 
 export type SearchDestination = 'root' | 'agenda'
-export type GlobalSearchItem = SearchResult & { readonly destination?: SearchDestination }
+export type GlobalSearchItem = SearchResult & {
+  readonly destination?: SearchDestination
+  /** A destination listed because it matches the query; the initial list's destinations omit this. */
+  readonly matched?: true
+}
 
 interface SearchSource {
   initial(): readonly GlobalSearchItem[]
-  search(query: string, publish: (results: readonly SearchResult[]) => void): () => void
+  search(query: string, publish: (results: readonly GlobalSearchItem[]) => void): () => void
 }
 
 interface GlobalSearchSnapshot {
@@ -29,18 +33,24 @@ const closed: GlobalSearchSnapshot = {
   ...firstResult,
 }
 
-export function startsSearchGroup(items: readonly SearchResult[], index: number): boolean {
+export function startsSearchGroup(items: readonly GlobalSearchItem[], index: number): boolean {
   const item = items[index]!
   const previous = items[index - 1]
-  return item.path !== previous?.path || item.parentId !== previous?.parentId || item.keyword !== previous?.keyword
+  return (
+    item.path !== previous?.path ||
+    item.parentId !== previous?.parentId ||
+    item.keyword !== previous?.keyword ||
+    (previous?.matched === true && item.matched !== true)
+  )
 }
 
-export function hasGroupHeading(items: readonly SearchResult[], index: number): boolean {
+export function hasGroupHeading(items: readonly GlobalSearchItem[], index: number): boolean {
   return items[index]!.path !== null && startsSearchGroup(items, index)
 }
 
 export function hasSavedResultsHeading(items: readonly GlobalSearchItem[], index: number): boolean {
-  return items[index - 1]?.destination !== undefined && items[index]?.destination === undefined
+  const previous = items[index - 1]
+  return previous?.destination !== undefined && previous.matched !== true && items[index]?.destination === undefined
 }
 
 /** Repeated terms and whitespace change neither results nor highlights, so they start no new work. */

@@ -24,12 +24,12 @@ import {
   hasGroupHeading,
   hasSavedResultsHeading,
   startsSearchGroup,
-  type GlobalSearchItem,
   type SearchDestination,
 } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
 import { AgendaIcon } from './AgendaLocationBar'
 import { SearchPendingLabel } from './SearchPendingLabel'
+import { matchingSearchDestinations, SEARCH_DESTINATIONS } from './search-destinations'
 import { useSearchDecorations } from './search-decorations'
 import { ResultTextPieces } from './search-result-pieces'
 import { computeListWindow, ROW_HEIGHT_ESTIMATE } from './list-window'
@@ -43,10 +43,7 @@ import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
 const RESULT_KEYS = '↑↓ Select   ↵ Open   Esc Close'
-const DESTINATIONS: readonly GlobalSearchItem[] = [
-  { id: 'root', destination: 'root', text: 'Top level', path: null },
-  { id: 'agenda', destination: 'agenda', text: 'Agenda', path: null },
-]
+const DESTINATIONS = SEARCH_DESTINATIONS
 
 function updateResultEdges(element: HTMLElement): void {
   element.toggleAttribute('data-scroll-before', element.scrollTop > 1)
@@ -233,7 +230,13 @@ export function GlobalSearchPopup({
           const results = store.initialSearchResults()
           return workspaceTabsAvailable ? [...DESTINATIONS, ...results] : results
         },
-        search: (query, publish) => store.searchAll(query, publish),
+        search: (query, publish) => {
+          if (!workspaceTabsAvailable) return store.searchAll(query, publish)
+          const destinations = matchingSearchDestinations(query)
+          return store.searchAll(query, (results) => {
+            publish(destinations.length === 0 ? results : [...destinations, ...results])
+          })
+        },
       }),
     [store, workspaceTabsAvailable],
   )
@@ -647,7 +650,7 @@ export function GlobalSearchPopup({
         className="node-search-results"
         style={{
           flexBasis: items.length > 0 ? layout.total : undefined,
-          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS - Number(items.length > DESTINATIONS.length && items[0]?.destination !== undefined)} * var(--node-row-min-height))`,
+          maxHeight: `calc(${SEARCH_RESULT_VIEWPORT_ROWS - Number(items.length > DESTINATIONS.length && items[0]?.destination !== undefined && items[0].matched !== true)} * var(--node-row-min-height))`,
         }}
         onScroll={(event) => {
           updateResultEdges(event.currentTarget)
