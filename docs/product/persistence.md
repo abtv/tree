@@ -69,11 +69,13 @@ The following state must be persisted:
 * the scroll position, as where the selected node's row sits in the window;
 * on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's Tree place with its row position, or whether it showed Agenda (§27.1).
 
-On launch, the application scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.
+When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.
+
+If the active tab reopens in Agenda, Agenda uses its own starting position (§23.1, §27.1).
 
 Scrolling by the user is a pending change like a selection change, but it does not reset an idle timer that is already running, so continuous scrolling cannot postpone the idle save of an earlier change. If attachment cleanup is waiting for a retry, scrolling still starts the idle save. Every save, including the quit flush, records the position shown at that moment.
 
-The scroll position is restored only at launch; the restore does not apply to navigation within a running session.
+This launch scroll restoration is separate from the position restored when going Back (§7.1) or choosing a workspace tab (§27.3).
 
 The exact caret position does not need to be persisted.
 

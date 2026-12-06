@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-03
 
+[ADR 0038](0038-workspace-tabs-in-the-document-view.md) changes the desktop restart behavior below: the saved location still stores the Tree origin, and a saved Agenda tab reopens at the week of Today.
+
 ## Context
 
 Agenda needs editable notes under each date, including in the week view. The owner chose independent content in the same notes document, no automatic transfer of dated or marked Tree nodes, shared history, and global search across both views.

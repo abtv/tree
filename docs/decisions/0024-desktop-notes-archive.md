@@ -8,7 +8,7 @@ The original "changes no files" statement below applies to rejection of an unrea
 or invalid journal, not to a later failure during valid recovery. Completed moves
 remain in place and loading stays blocked until recovery completes. Current guarantees
 are in [PRODUCT §25.4](../product/desktop-data.md#254-replaced-notes) and
-[Desktop notes replacement](../ARCHITECTURE.md#desktop-notes-replacement).
+[Desktop notes replacement](../architecture/desktop-data.md#1312-desktop-notes-replacement).
 
 The export snapshot in decision 4 has one exception. The next save can overwrite `document.json.tmp` in place, so export copies that file and preserves its timestamps. See [File-service integration](../architecture/desktop-data.md#13122-file-service-integration).
 

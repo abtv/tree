@@ -24,8 +24,8 @@ synthetic data. Do not include secrets or personal document content.
 ## Security model
 
 Both versions keep documents and attachments locally and share editor and domain
-logic. Neither has a cloud document service or sends telemetry. Their security
-boundaries and update mechanisms differ:
+logic. Neither has a cloud document service. [User-invoked features](#network-egress-and-content-disclosure)
+can disclose selected content. The security boundaries and update mechanisms differ:
 
 | Boundary | macOS desktop | Website |
 | --- | --- | --- |
@@ -100,8 +100,9 @@ and upload run on separate fresh GitHub-hosted runners. Only signing receives
 Apple credentials; it never launches Tree and has no repository write permission.
 Verification extracts and runs the DMG and ZIP applications without signing secrets or
 write permissions. Its subprocess environment is allowlisted and it publishes no
-artifact or shared cache consumed by privileged jobs. All macOS release and web-publication
-jobs explicitly disable setup-node automatic npm caching. Upload independently fetches
+artifact or shared cache consumed by privileged jobs. The macOS release and web publication
+workflows disable automatic npm caching in their setup-node steps. The separate
+source validation workflow can use an npm download cache. Upload independently fetches
 the immutable signer artifact and checks the signer-provided SHA-256 of each file after the
 verification job succeeds; files from the test runner never become release assets.
 These boundaries still trust source maintainers, signing tools and GitHub.
@@ -273,8 +274,8 @@ The website downloads its application resources over HTTPS from GitHub Pages.
 The desktop application runs from local resources and does not run a network
 service. Its [updater](#desktop-distribution) contacts the configured GitHub repository.
 The [browser updater](#browser-runtime-and-storage) downloads application files from its own origin.
-Neither version uploads documents or attachments or sends telemetry.
-Local storage still permits disclosure through user-invoked features:
+Tree does not upload notes or attachments in the background and sends no
+telemetry of its own. User-invoked features can disclose content:
 
 * **Open an external hyperlink.** The website opens the destination in another
   browser context with `noopener,noreferrer`, for both primary-modifier click and
@@ -358,6 +359,7 @@ local tests do not establish those controls.
 | Restricted navigation and external links | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
 | Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
 | Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |
+| Claude answers process and tool controls | `src/electron/main/agent-runner.test.ts` | `e2e/electron/claude-answers.spec.ts` checks the IPC and process path using a fake CLI. The [owner-run check](DEVELOPMENT.md#agent-processes-in-tests) verifies selected behavior of the installed CLI separately. |
 | Renderer origin and local-file reads | `src/electron/main/renderer-protocol.test.ts`, `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` |
 | Trusted IPC callers and payload validation | `src/electron/main/ipc-security.test.ts`, `src/electron/main/ipc-handlers.test.ts` | `e2e/electron/attachment-validation.spec.ts` |
 | Desktop notes export and import paths and hostile archives | `src/electron/main/ipc-handlers.test.ts` (argument-free notes requests), `src/electron/main/notes-archive-controller.test.ts`, `src/infrastructure/main/notes-archive/desktop-import-job.test.ts` | `e2e/electron/notes-archive-boundary.spec.ts`, `notes-import.spec.ts`, `notes-import-dialog.spec.ts` |
@@ -371,8 +373,9 @@ the generated static package, and source publication runs that suite in Chromium
 The release gate and real deployment acceptance checks are described in
 [Browser publication](../deployment/github-pages/README.md#failures-and-ordering).
 
-`npm run check:full` runs the shared checks, focused performance guards, and
-Electron end-to-end and performance suites, followed by `npm run audit`. It does
-not include the browser suite. A registry connectivity failure must be reported
+`npm run check:full` includes the browser component tests through `npm run check`,
+but not browser E2E, cross-platform smoke checks or the Linux Electron container subset.
+See the [full validation scope](DEVELOPMENT.md#9-full-validation).
+The final step runs `npm run audit`. A registry connectivity failure must be reported
 rather than treated as a clean audit. Between runs, a workflow audits dependencies every eight hours at high severity
 or above and Dependabot proposes updates; `docs/DEVELOPMENT.md` describes both.

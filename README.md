@@ -24,7 +24,7 @@ The same outline, focused on “Plan the first meetup”: the node text and expa
 
 <img src="https://abtv.github.io/tree/agenda-light.png" width="860" alt="Agenda in the light appearance, showing editable notes under the days of a week.">
 
-Agenda keeps its own notes by day, separate from the Tree outline. Select a day and press `Enter` to add a note. Edit notes in the week or open a day with `Cmd+.` to focus on it. Use Up or Down at the edges of the week to reach the previous or next week. Dates typed into Tree do not add notes to Agenda. Global Search finds notes in both views and opens them in place.
+Agenda keeps its own notes by day, separate from the Tree outline. Select a day and press `Enter` to add a note. Edit notes in the week or open a day with `Cmd+.` to focus on it. Use Up or Down at the edges of the week to reach the previous or next week. Dates typed into Tree do not add notes to Agenda. Global Search finds notes in both views. On desktop, it reuses a matching workspace tab or opens a new one. In the browser, it opens results in the same browser tab.
 
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree search in the dark appearance, with two matches for book highlighted in the meetup branch.">
 

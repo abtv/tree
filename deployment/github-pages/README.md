@@ -166,8 +166,8 @@ checks. This is not an HTML sanitizer or a check of every
 network access that trusted JavaScript or CSS can initiate.
 Signing, transfer and target verification install the trusted source lockfile with
 `npm ci --ignore-scripts`; candidate files never supply dependencies or install scripts.
-Before deploying this verifier change, copy the updated `deploy-web-app.yml`
-template to the hosting repository so its verification jobs install these dependencies.
+If the installed hosting workflow does not install those dependencies, update it
+to the current `deploy-web-app.yml` template.
 Schema 2 manifests record up to three asset sets, newest first: the current build
 and two previous distinct builds transferred to the target repository. Repeating
 the same set does not consume a slot; returning to a retained set moves it to the
@@ -277,10 +277,10 @@ cannot be canceled by standalone manual or scheduled checks, or by another suite
 inside the release. Existing standalone cancellation and PR/branch separation
 remain in place. The release workflow itself preserves in-flight publication.
 
-The target also checks public source run metadata over GitHub's API, including its
-current attempt and successful gate. Public API rate limits or unavailable GitHub
-services after bounded retries stop the deployment. The target token is used only within its own scope
-and by detached-proof verification. No new source-reading credential is introduced.
+The public source run metadata includes the current attempt and successful gate.
+If those reads fail after bounded retries, the deployment stops. The verifier uses
+the hosting job's token with the public-read fallback described above. It needs no
+separate source-reading credential.
 
 A stolen target-only publisher token cannot sign arbitrary bytes or change the
 protected workflow/source tools. It can still delete files, replay an old signed
