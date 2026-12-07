@@ -1,4 +1,5 @@
 // @editing-modes: vim
+import type { ElectronApplication } from '@playwright/test'
 import { SAVE_LOCKED_MESSAGE } from '../../src/domain/product-messages'
 import {
   allowRendererError,
@@ -18,6 +19,19 @@ import {
 } from './fixtures'
 
 test.use({ editingMode: 'vim' })
+
+async function createNativeFocusSwitch(app: ElectronApplication): Promise<() => Promise<void>> {
+  // Both windows belong to the fixture's Electron process. Let its normal quit close them:
+  // closing the companion mid-test has stalled renderer calls after focus already returned.
+  const other = await app.evaluateHandle(
+    ({ BrowserWindow }) => new BrowserWindow({ width: 200, height: 100, show: false }),
+  )
+  return () =>
+    other.evaluate((browserWindow) => {
+      browserWindow.show()
+      browserWindow.focus()
+    })
+}
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §20.2.20
@@ -59,11 +73,7 @@ test('continues a rich Visual selection after native window blur', { tag: '@inpu
 
   // Focusing another native window preserves Chromium's active editor on return. Calling
   // BrowserWindow.blur() directly instead resets native focus to the first focusable control.
-  const other = await app.evaluateHandle(({ BrowserWindow }) => {
-    const window = new BrowserWindow({ width: 200, height: 100, show: true })
-    window.focus()
-    return window
-  })
+  const focusOtherWindow = await createNativeFocusSwitch(app)
 
   const expectInactiveBand = async (mode: string): Promise<void> => {
     await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
@@ -76,24 +86,16 @@ test('continues a rich Visual selection after native window blur', { tag: '@inpu
     await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
     await expect(editor).toBeFocused()
   }
+  await focusOtherWindow()
   await expectInactiveBand('normal')
   await refocus()
   await window.keyboard.press('v')
   await window.keyboard.press('h')
   await expect.poll(() => band(row)).toEqual(activeBand)
-  await other.evaluate((browserWindow) => browserWindow.focus())
+  await focusOtherWindow()
   await expectInactiveBand('visual')
   await refocus()
 
-  // Close the test-owned window through the ordinary close path; the application never destroys a second window.
-  await other.evaluate(
-    (browserWindow) =>
-      new Promise<void>((resolve) => {
-        browserWindow.once('closed', () => resolve())
-        browserWindow.close()
-      }),
-  )
-  await other.dispose()
   await window.keyboard.press('h')
 
   expect(await window.evaluate(() => getSelection()?.toString())).toBe('eta')
@@ -132,24 +134,13 @@ test(
     await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
     const editor = node(window, 1)
     await editor.focus()
+    const focusOtherWindow = await createNativeFocusSwitch(app)
     const leaveAndReturn = async (): Promise<void> => {
-      const other = await app.evaluateHandle(({ BrowserWindow }) => {
-        const window = new BrowserWindow({ width: 200, height: 100, show: true })
-        window.focus()
-        return window
-      })
+      await focusOtherWindow()
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
       await expect(window.locator('.global-search-popup, .command-panel')).toHaveCount(1)
       await main.evaluate((browserWindow) => browserWindow.focus())
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
-      await other.evaluate(
-        (browserWindow) =>
-          new Promise<void>((resolve) => {
-            browserWindow.once('closed', () => resolve())
-            browserWindow.close()
-          }),
-      )
-      await other.dispose()
     }
 
     await window.keyboard.press('Meta+;')
