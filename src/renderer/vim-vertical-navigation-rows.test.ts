@@ -416,7 +416,34 @@ describe('Normal-mode vertical motion through Agenda date headings', () => {
     })
 
     expect(f.snapshot().agendaNotebook).toMatchObject({ day: today + 1, headingSelected: true })
+    expect(f.snapshot().focus.cursor).toBe(0)
     expect(withCaret.commandState.verticalGoal).toMatchObject({ agendaKey: String(today + 1), left: dateLeft })
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('keeps the desired date column on an upward return from an image-only note', async () => {
+    const picture = { ...node('picture', ''), attachment: IMAGE }
+    const { f, heading, vim } = await weekFixture([day(0, [picture])])
+    const imageInput = boxed(document.createElement('textarea'), 200)
+    document.body.append(imageInput)
+
+    navigateNormalRows({ store: f.store, input: heading, cursor: 4, direction: 'down', count: 1, vim })
+    expect(f.snapshot().location.selectedNodeId).toBe('picture')
+    expect(vim.applyCaretState).toHaveBeenLastCalledWith('picture', { cursor: 0, imageActive: true }, true)
+    const onImage = { ...vim, getCaretState: vi.fn(() => ({ cursor: 0, imageActive: true })) }
+    navigateNormalRows({
+      store: f.store,
+      input: imageInput,
+      node: picture,
+      cursor: 0,
+      direction: 'up',
+      count: 1,
+      vim: onImage,
+    })
+
+    expect(f.snapshot().agendaNotebook).toMatchObject({ day: today, headingSelected: true })
+    expect(f.snapshot().focus.cursor).toBe(4)
+    expect(vim.commandState.verticalGoal?.left).toBeCloseTo(dateLeft + 4 * dateCell)
   })
 
   it('does not record a calendar goal when the motion ends away from a date heading', async () => {
@@ -530,7 +557,23 @@ describe('Normal-mode vertical motion through Agenda date headings', () => {
     navigateNormalRows({ store: f.store, input, node: last, cursor: 3, direction: 'down', count: 1, vim })
 
     expect(f.snapshot().agendaNotebook).toMatchObject({ day: today + 1, headingSelected: true })
+    expect(f.snapshot().focus.cursor).toBe(3)
     expect(vim.commandState.verticalGoal).toMatchObject({ agendaKey: String(today + 1), left: 3 * CELL })
+  })
+
+  // @requirement PRODUCT.md §23.4
+  it('keeps a valid heading cursor when the source note has no measured column', async () => {
+    const last = node('last', 'abcdefgh')
+    const { f, vim } = await weekFixture([day(0, [last])])
+    const input = boxed(document.createElement('textarea'), 0)
+    document.body.append(input)
+    f.store.selectNode('last', 3)
+
+    navigateNormalRows({ store: f.store, input, node: last, cursor: 3, direction: 'down', count: 1, vim })
+
+    expect(f.snapshot().agendaNotebook).toMatchObject({ day: today + 1, headingSelected: true })
+    expect(f.snapshot().focus.cursor).toBe(3)
+    expect(visualLineCursor).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §23.4

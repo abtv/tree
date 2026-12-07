@@ -260,9 +260,10 @@ describe('return positions when leaving a node', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
-  it('records no Tree position when entering a root node from a keyword view', async () => {
+  it('does not reuse an earlier Tree position when reentering that root node from a keyword view', async () => {
     const { store, measure } = await open()
     store.toggleKeywordPhrase('Other')
+    enter(store, measure, 'other', 300)
     expect(store.openKeyword('other')).toBe(true)
     expect(snapshot(store).location.selectedNodeId).toBe('other')
     measure(200)

@@ -653,13 +653,18 @@ describe('calendar day headings', () => {
     expect(() => replaceSiblingRange(document, first, 1, [replacement])).toThrow('calendar day heading')
   })
 
-  it('leaves an empty Tree root and keeps both dates when the last Tree note is deleted', () => {
-    const withoutTreeNote = deleteNode(document, 'tree')
+  // @requirement PRODUCT.md §22.1
+  it('leaves an empty Tree root and keeps both dates and their attachment summary after deleting the last Tree note', () => {
+    const withImage = attachImage(document, `${first}-note`, attachment)
+    const withoutTreeNote = deleteNode(withImage, 'tree')
+    const summary = attachmentSummary(withoutTreeNote)
 
     const next = ensureRoot(withoutTreeNote, 'empty')
 
     expect(next.roots).toEqual([{ id: 'empty', text: '', children: [] }])
-    expect(next.agendaDays).toBe(document.agendaDays)
+    expect(next.agendaDays).toBe(withImage.agendaDays)
+    expect(summary.get(attachment.id)).toBe(1)
+    expect(attachmentSummary(next)).toBe(summary)
   })
 
   it('does not make a calendar note reachable from the Tree root location', () => {

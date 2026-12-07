@@ -1318,6 +1318,7 @@ describe('desktop entry wiring', () => {
     mocks.menu.mockClear()
 
     actions.findCommand('find')
+    actions.tabCommand('next-tab')
     actions.showAbout()
     actions.notesCommand('export')
     actions.notesCommand('import')
@@ -1374,8 +1375,9 @@ describe('desktop entry wiring', () => {
     expect(f.electron.nativeTheme.themeSource).toBe('dark')
     expect(f.window.setAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
     expect(f.ipc.getVimEnabled!()).toBe(true)
+    expect(f.ipc.getAgentEnabled!()).toBe(true)
     expect(f.ipc.getAppearance!()).toBe('dark')
-    expect(f.state()).toMatchObject({ vimEnabled: true, alwaysOnTop: true, appearance: 'dark' })
+    expect(f.state()).toMatchObject({ vimEnabled: true, agentEnabled: true, alwaysOnTop: true, appearance: 'dark' })
   })
 
   it('restores Gray as a light native scheme and caches subsequent choices without rereading disk', async () => {
@@ -1543,6 +1545,7 @@ describe('desktop entry wiring', () => {
     vi.mocked(window.webContents.send).mockClear()
 
     actions().findCommand('all')
+    actions().tabCommand('next-tab')
     actions().showAbout()
     actions().notesCommand('export')
     actions().notesCommand('import')
@@ -1601,15 +1604,39 @@ describe('desktop entry wiring', () => {
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.aboutRequested)
   })
 
+  // @requirement PRODUCT.md §27
+  it('publishes tab availability and resets it when the renderer reloads', async () => {
+    const { ipc, window, state, actions } = await setup()
+    expect(state().tabs).toBe('unavailable')
+
+    ipc.setTabMenuState!('multiple')
+
+    expect(state().tabs).toBe('multiple')
+    const rebuilds = mocks.menu.mock.calls.length
+    ipc.setTabMenuState!('multiple')
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
+    vi.mocked(window.webContents.send).mockClear()
+
+    actions().tabCommand('next-tab')
+
+    expect(window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, 'next-tab')
+
+    window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+
+    expect(state().tabs).toBe('unavailable')
+  })
+
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
+    ipc.setTabMenuState!('multiple')
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()
     const rebuilds = mocks.menu.mock.calls.length
 
     actions().findCommand('find')
+    actions().tabCommand('next-tab')
     actions().notesCommand('export')
     actions().setVimEnabled(true)
     actions().setAlwaysOnTop(true)

@@ -149,6 +149,21 @@ it('puts full matches first inside each of the marked, starred and ordinary grou
 })
 
 // @requirement PRODUCT.md §20.14.3
+it.each([
+  { flags: { marked: true as const }, text: 'Alpha' },
+  { flags: { marked: true as const }, text: 'Plan alpha' },
+  { flags: { starred: true as const }, text: 'Alpha' },
+  { flags: { starred: true as const }, text: 'Plan alpha' },
+])('keeps an isolated flagged match ahead of ordinary matches ($flags, $text)', ({ flags, text }) => {
+  const roots: Document['roots'] = [
+    { id: 'ordinary', text: 'Another alpha note', children: [] },
+    { id: 'flagged', text, ...flags, children: [] },
+  ]
+
+  expect(ids(roots, 'alpha')).toEqual(['flagged', 'ordinary'])
+})
+
+// @requirement PRODUCT.md §20.14.3
 it('treats a full match as the whole node text with smart case, collapsed whitespace and trimmed ends', () => {
   const roots: Document['roots'] = [
     { id: 'longer', text: 'Open the plan now', children: [] },
@@ -160,6 +175,16 @@ it('treats a full match as the whole node text with smart case, collapsed whites
   expect(ids(roots, 'open the plan')).toEqual(['spaced', 'lower', 'title', 'longer'])
   expect(ids(roots, 'Open the plan')).toEqual(['title', 'longer'])
   expect(ids(roots, 'plan open')).toEqual(['longer', 'spaced', 'lower', 'title'])
+})
+
+// @requirement PRODUCT.md §20.14.3
+it('normalizes query whitespace and applies whole-query smart case when ranking full matches', () => {
+  const roots: Document['roots'] = [
+    { id: 'partial', text: 'Open THE PLAN', children: [] },
+    { id: 'full', text: 'Open the plan', children: [] },
+  ]
+
+  expect(ids(roots, ' \tOpen  the\nplan ')).toEqual(['full', 'partial'])
 })
 
 // @requirement PRODUCT.md §20.14.3

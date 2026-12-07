@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { dayNumberOf } from './calendar-date'
-import { agendaDayOfNode, dayFromAgendaId } from './document-agenda'
+import { agendaDayOfNode, agendaParentId, dayFromAgendaId } from './document-agenda'
 import type { Document } from './document-types'
 
 const firstDay = dayNumberOf({ year: 0, month: 1, day: 1 })
@@ -22,6 +22,23 @@ it.each([
   `agenda-day:${lastDay + 1}`,
 ])('rejects the invalid stored day ID %s', (id) => {
   expect(dayFromAgendaId(id)).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §22.1
+it('resolves an empty Agenda day without traversing unrelated Tree notes', () => {
+  const roots = [{ id: 'tree', text: 'Tree note', children: [] }]
+  let treeReads = 0
+  const document: Document = {
+    get roots() {
+      treeReads++
+      return roots
+    },
+  }
+
+  const parentId = agendaParentId(document, 0)
+
+  expect(parentId).toBe('agenda-day:0')
+  expect(treeReads).toBe(0)
 })
 
 // @requirement PRODUCT.md §23.2

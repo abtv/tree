@@ -90,6 +90,20 @@ describe('Claude answer outline', () => {
   })
 
   // @requirement PRODUCT.md §28.2
+  it('attaches a continuation to a less-indented list item, not the equally indented item above it', () => {
+    const answer = ['Steps', '- Parent', '  - Nested item', '  More about the parent.'].join('\n')
+
+    const outline = agentAnswerOutline(answer)
+
+    expect(shape(outline)).toEqual([
+      {
+        text: 'Steps',
+        children: [{ text: 'Parent', children: [{ text: 'Nested item' }, { text: 'More about the parent.' }] }],
+      },
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.2
   it('keeps an indented line that follows no list item as its own top-level node', () => {
     expect(shape(agentAnswerOutline('Intro\n  indented text'))).toEqual([
       { text: 'Intro' },
@@ -289,6 +303,8 @@ describe('allowed answer link', () => {
   // @requirement PRODUCT.md §28.2
   it.each([
     'https://example.atlassian.net',
+    'https://example.atlassian.net?view=summary',
+    'https://example.atlassian.net#overview',
     'https://example.atlassian.net/browse/EX-1',
     'https://example.atlassian.net/wiki/spaces/EX/pages/1/Title?focusedCommentId=2#comment',
     'https://team.example.atlassian.net/wiki',
@@ -307,6 +323,7 @@ describe('allowed answer link', () => {
   // @requirement PRODUCT.md §28.2
   it.each([
     ['another site', 'https://example.com/?d=data'],
+    ['a document-shaped path on another site', 'https://example.com/document/d/example/edit'],
     ['an address without encryption', 'http://example.atlassian.net/browse/EX-1'],
     ['the Atlassian domain without a site name', 'https://atlassian.net/'],
     ['a name that only ends like the Atlassian domain', 'https://exampleatlassian.net/'],

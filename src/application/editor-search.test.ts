@@ -40,6 +40,36 @@ it('starts Find before the selected day heading or at the note caret', async () 
   ).toEqual({ nodeId: 'note', day: 100, offset: 4 })
 })
 
+// @requirement PRODUCT.md §20.2.31
+// @requirement PRODUCT.md §23.5
+it('keeps a day open when the user takes over a temporary Find reveal', async () => {
+  const { store, state } = await setup()
+  store.openAgenda()
+  const day = state().agendaNotebook!.day
+  store.createNotebookChild()
+  const note = state().location.selectedNodeId
+  store.editText(note, 'Agenda needle')
+  store.toggleNotebookDay(day)
+
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('needle')
+  store.search.confirm()
+  await vi.advanceTimersByTimeAsync(20)
+
+  expect(state().location.selectedNodeId).toBe(note)
+  expect(state().agendaNotebook?.collapsedDays.has(day)).toBe(false)
+
+  store.toggleNotebookDay(day)
+  expect(state().agendaNotebook?.headingSelected).toBe(true)
+  store.toggleNotebookDay(day)
+  store.hideSearch()
+
+  expect(store.getNotebookSections().find((section) => section.day === day)).toMatchObject({
+    collapsed: false,
+    nodes: [{ id: note, text: 'Agenda needle' }],
+  })
+})
+
 it.each(['confirm', 'navigate'])('keeps a newer jump started by a subscriber during %s', async (action) => {
   const { state } = await setup()
   const apply = vi.fn(() => true)
@@ -467,6 +497,25 @@ it('advances from the actual match when its caret snaps to the start of a combin
   await vi.runAllTimersAsync()
 
   expect(store.search.getResult()?.destination).toMatchObject({ nodeId: 'a', start: 3, caret: 2 })
+})
+
+// @requirement PRODUCT.md §20.2.26
+it('repeats from the live caret when it differs from the last Find arrival', async () => {
+  const { store, state } = await setup()
+  store.search.begin(store.searchOrigin(0))
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  expect(state().focus).toMatchObject({ nodeId: 'a', cursor: 6 })
+
+  const onJump = vi.fn()
+  store.search.onJump(onJump)
+
+  store.search.navigate(store.searchOrigin(2), 1, 1)
+  await vi.runAllTimersAsync()
+
+  expect(state().focus).toMatchObject({ nodeId: 'a', cursor: 6 })
+  expect(onJump).toHaveBeenCalledOnce()
 })
 
 it('applies every identical queued repeat and then accepts another jump', async () => {

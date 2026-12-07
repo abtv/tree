@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   attachmentSummary,
   editNodeText,
+  locateNode,
   type AttachmentSummary,
   type Document,
   type Location,
@@ -396,6 +397,25 @@ describe('EditorHistory view owners', () => {
     history.begin(root('x present'), root('removed'))
 
     history.undo(root('removed'), location)
+
+    expect(history.takeReleasedViewOwners()).toEqual(['x'])
+  })
+
+  it('does not release an owner that became restorable again before releases were read', () => {
+    const deleted = root('kept')
+    const present: Document = { roots: [...deleted.roots, { id: 'x', text: '', children: [] }] }
+    const history = new EditorHistory(attachmentSummary, (recorded, replacement) =>
+      locateNode(recorded, 'x') !== undefined && locateNode(replacement, 'x') === undefined ? ['x'] : [],
+    )
+    history.begin(present, deleted)
+
+    const restored = history.undo(deleted, location)!
+    const removedAgain = history.redo(restored.document, restored.location)!
+
+    expect(history.hasRestorableViewOwner('x')).toBe(true)
+    expect(history.takeReleasedViewOwners()).toEqual([])
+
+    history.undo(removedAgain.document, removedAgain.location)
 
     expect(history.takeReleasedViewOwners()).toEqual(['x'])
   })

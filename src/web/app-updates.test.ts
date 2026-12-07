@@ -1179,13 +1179,18 @@ describe('update save boundary', () => {
     expect(f.releaseOperation).toHaveBeenCalledOnce()
   })
 
-  it('keeps a mismatched page editable when an earlier active worker cannot count windows', async () => {
+  // @requirement PRODUCT.md §24.7
+  it.each([
+    { reply: { ready: false }, description: 'omits the window count' },
+    { reply: null, description: 'returns no status' },
+  ])('keeps a mismatched page editable when an earlier active worker $description', async ({ reply }) => {
     const active = new Worker()
     active.state = 'activated'
-    active.postMessage.mockImplementation((_, ports) => ports[0]!.postMessage({ ready: false }))
+    active.postMessage.mockImplementationOnce((_, [port]) => port!.postMessage({ ready: false }))
     const f = await controller(async () => undefined, { active, waiting: null })
     f.container.controller = active
     await vi.waitFor(() => expect(f.button.hidden).toBe(false))
+    active.postMessage.mockImplementationOnce((_, [port]) => port!.postMessage(reply))
 
     f.button.click()
 

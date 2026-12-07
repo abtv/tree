@@ -188,6 +188,7 @@ describe('folder backup controller', () => {
     await vi.waitFor(() => expect(f.button('data-backup').disabled).toBe(false))
 
     expect(BackupWorker.instances).toEqual([])
+    expect(f.button('data-backup').textContent).toBe('Resume Backing Up…')
     expect(f.isConfiguring()).toBe(false)
     expect(f.unsubscribe).toHaveBeenCalledOnce()
   })

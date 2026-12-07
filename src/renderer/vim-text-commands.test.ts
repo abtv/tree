@@ -534,6 +534,13 @@ describe('Vim operator ranges', () => {
     expect(calculateTextChange('one two', 0, { kind: 'change', motion, count: 1 })).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §20.2.16
+  it('includes the final character in de even when e cannot move the caret', () => {
+    const result = calculateTextChange('go 👩‍💻', 3, { kind: 'delete', motion: 'e', count: 1 })
+
+    expect(result).toMatchObject({ kind: 'edit', nextText: 'go ', registerText: '👩‍💻' })
+  })
+
   it('makes no change for ge at the first character', () => {
     expect(calculateTextChange('foo', 0, { kind: 'delete', motion: 'ge', count: 1 })).toBeUndefined()
     expect(calculateTextChange('foo', 0, { kind: 'case', mode: 'upper', motion: 'ge', count: 1 })).toBeUndefined()

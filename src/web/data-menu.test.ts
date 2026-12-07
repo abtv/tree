@@ -248,7 +248,8 @@ describe('browser data operations', () => {
     expect(f.isRunning()).toBe(false)
   })
 
-  it.each(['onerror', 'onmessageerror'] as const)(
+  // @requirement PRODUCT.md §24.6
+  it.each(['onerror', 'onmessageerror', 'error reply'] as const)(
     'keeps a restore worker failure through %s until OK',
     async (kind) => {
       backup.supported = true
@@ -262,11 +263,19 @@ describe('browser data operations', () => {
       const worker = ArchiveWorker.instances[0]!
 
       if (kind === 'onerror') worker.onerror!(new Event('error', { cancelable: true }))
-      else worker.onmessageerror!()
+      else if (kind === 'onmessageerror') worker.onmessageerror!()
+      else worker.send({ type: 'error', message: 'The folder could not be read: access was lost.' })
 
-      expect(f.status()).toBe('Restore failed. The restore stopped unexpectedly.')
+      expect(f.status()).toBe(
+        kind === 'error reply'
+          ? 'Restore failed. The folder could not be read: access was lost.'
+          : 'Restore failed. The restore stopped unexpectedly.',
+      )
       expect(f.button('data-activity-action').textContent).toBe('OK')
       expect(f.isRunning()).toBe(false)
+      expect(f.dialog.open).toBe(false)
+      expect(worker.terminate).toHaveBeenCalledOnce()
+      expect(f.session.suspendWrites).not.toHaveBeenCalled()
       expect(f.session.discardStagedImages).toHaveBeenCalledOnce()
       f.button('data-activity-action').click()
       expect(document.getElementById('data-activity')!.hidden).toBe(true)

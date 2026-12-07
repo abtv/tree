@@ -134,6 +134,7 @@ describe('renderer Electron services', () => {
       vi.setSystemTime(new Date(2026, 9, 9, 0, 1))
 
       expect(services.today!()).toBe(dayNumberOf({ year: 2026, month: 10, day: 9 }))
+      expect(services.now!()).toBe(new Date(2026, 9, 9, 0, 1).getTime())
     } finally {
       vi.useRealTimers()
     }
@@ -171,6 +172,65 @@ describe('renderer Electron services', () => {
     Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: async () => undefined })
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:attachment' })
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+  })
+
+  // @requirement PRODUCT.md §28
+  it('starts with Claude answers off, then follows the saved setting and menu changes', async () => {
+    let announce!: (enabled: boolean) => void
+    const saved = Promise.resolve(true)
+    const onAgentEnabledChanged: NonNullable<TreeApi['onAgentEnabledChanged']> = (listener) => {
+      announce = listener
+      return () => undefined
+    }
+    window.treeApi = { ...api, getAgentEnabled: () => saved, onAgentEnabledChanged }
+
+    const services = createElectronEditorServices()
+    expect(services.isAgentEnabled!()).toBe(false)
+    await saved
+
+    expect(services.isAgentEnabled!()).toBe(true)
+    announce(false)
+    expect(services.isAgentEnabled!()).toBe(false)
+    announce(true)
+    expect(services.isAgentEnabled!()).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §28.1
+  it('forwards Claude answer requests and shows the reason without the Electron error prefix', async () => {
+    const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
+    const askAgent = vi.fn<NonNullable<TreeApi['askAgent']>>(async () => answer)
+    window.treeApi = { ...api, askAgent }
+    const services = createElectronEditorServices()
+
+    await expect(services.askAgent!('Question', 'parent-1')).resolves.toBe(answer)
+
+    expect(askAgent).toHaveBeenCalledExactlyOnceWith('Question', 'parent-1')
+    askAgent.mockRejectedValueOnce(new Error("Error invoking remote method 'tree:ask-agent': Error: Not logged in."))
+    await expect(services.askAgent!('Question', 'parent-1')).rejects.toThrow(/^Not logged in\.$/)
+    askAgent.mockRejectedValueOnce(new Error("Error invoking remote method 'tree:ask-agent': Not logged in."))
+    await expect(services.askAgent!('Question', 'parent-1')).rejects.toThrow(/^Not logged in\.$/)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  // @requirement PRODUCT.md §28.5
+  it('forwards Claude cancellation, progress and listener disposal for the same conversation', async () => {
+    const cancelAgent = vi.fn<NonNullable<TreeApi['cancelAgent']>>(async () => undefined)
+    const dispose = vi.fn()
+    const onAgentProgress: NonNullable<TreeApi['onAgentProgress']> = (listener) => {
+      listener('parent-1', 'Thinking')
+      return dispose
+    }
+    window.treeApi = { ...api, cancelAgent, onAgentProgress }
+    const services = createElectronEditorServices()
+    const progress = vi.fn()
+
+    await services.cancelAgent!('parent-1')
+    const stop = services.onAgentProgress!(progress)
+    stop()
+
+    expect(cancelAgent).toHaveBeenCalledExactlyOnceWith('parent-1')
+    expect(progress).toHaveBeenCalledExactlyOnceWith('parent-1', 'Thinking')
+    expect(dispose).toHaveBeenCalledOnce()
   })
 
   it('does not ask about recovery after a successful load', async () => {
@@ -235,6 +295,7 @@ describe('renderer Electron services', () => {
 
     await expect(readAttachment('attachment-1')).resolves.toEqual(bytes)
 
+    expect(services.workspaceTabs).toBe(true)
     expect(api.load).toHaveBeenCalledWith()
     expect(api.save).toHaveBeenCalledWith(JSON.stringify(state))
     expect(api.readClipboard).toHaveBeenCalledWith()

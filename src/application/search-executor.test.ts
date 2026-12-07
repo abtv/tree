@@ -524,6 +524,37 @@ describe('incremental executor', () => {
     expect(Object.keys((result as { destination: object }).destination)).not.toContain('day')
   })
 
+  // @requirement PRODUCT.md §20.2.26
+  it('reuses exact match positions after moving the caret to another matching row', () => {
+    const harness = searchHarness(8)
+    const roots = [
+      { id: 'first', text: 'aa', children: [] },
+      ...Array.from({ length: 64 }, (_, index) => ({ id: `other-${index}`, text: 'note', children: [] })),
+      { id: 'last', text: 'aa', children: [] },
+    ]
+    const request = { ...base, document: { roots } }
+    const counted = harness.run({
+      ...request,
+      operation: { kind: 'count', collect: { origin: { nodeId: 'first', offset: 0 } } },
+    })
+    if (counted.kind !== 'count' || counted.exact === undefined) throw new Error('Missing exact count')
+    const slicesBeforeRepeat = harness.slices()
+
+    const repeated = harness.run({
+      ...request,
+      operation: {
+        kind: 'navigate',
+        origin: { nodeId: 'last', offset: 0 },
+        direction: -1,
+        count: 1,
+        exact: counted.exact,
+      },
+    })
+
+    expect(repeated).toMatchObject({ ordinal: 1, total: 2, destination: { nodeId: 'first', start: 0 } })
+    expect(harness.slices() - slicesBeforeRepeat).toBe(1)
+  })
+
   it('refuses precomputed navigation from a node that is no longer in the scope', () => {
     const occurrence = { nodeId: 'a', text: 'aa aa aa' }
 

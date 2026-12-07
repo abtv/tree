@@ -2,6 +2,18 @@ import { expect, it, vi } from 'vitest'
 import * as tree from '../domain/document'
 import { ReturnPositions } from './return-positions'
 
+// @requirement PRODUCT.md §7.1
+it('consumes a return position even when the return destination is in a different list', () => {
+  const positions = new ReturnPositions()
+  positions.remember('child', 'parent', 300)
+
+  const wrongList = positions.take('child', null)
+  const originalList = positions.take('child', 'parent')
+
+  expect(wrongList).toBeUndefined()
+  expect(originalList).toBeUndefined()
+})
+
 it.each(['tree', 'keyword'])('does not resolve %s ancestry again for a text-only publication', (view) => {
   const original = { roots: [{ id: 'a', text: 'Parent', children: [{ id: 'b', text: 'Child', children: [] }] }] }
   const edited = tree.editNodeText(original, 'b', 'Edited')

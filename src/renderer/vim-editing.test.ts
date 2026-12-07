@@ -373,6 +373,24 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange('"a\\"b"', 2, 'i', '"')).toEqual({ start: 1, end: 5 })
   })
 
+  // @requirement PRODUCT.md §20.2.17
+  it('uses the nearest quote preceded by an even backslash run, not an earlier pair', () => {
+    const text = String.raw`"old" \\"new"`
+
+    const range = textObjectRange(text, 9, 'i', '"')
+
+    expect(range).toEqual({ start: 9, end: 12 })
+  })
+
+  // @requirement PRODUCT.md §20.2.17
+  it('counts an escaped opening quote under the caret as Vim does', () => {
+    const text = String.raw`before \"new"`
+
+    const range = textObjectRange(text, 8, 'i', '"')
+
+    expect(range).toEqual({ start: 9, end: 12 })
+  })
+
   it('treats the opening and closing bracket positions as inside the pair', () => {
     expect(textObjectRange('a(b)c', 1, 'i', '(')).toEqual({ start: 2, end: 3 })
     expect(textObjectRange('a(b)c', 3, 'i', '(')).toEqual({ start: 2, end: 3 })

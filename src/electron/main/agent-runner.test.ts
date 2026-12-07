@@ -4,6 +4,7 @@ import { accessSync, constants, mkdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ALLOWED_MCP_TOOLS,
+  KILL_DELAY_MS,
   agentActivity,
   agentUsage,
   createAgentRunner,
@@ -394,6 +395,19 @@ describe('agentActivity', () => {
       'reading tool results',
     ],
     [
+      'tool results alongside ordinary text',
+      {
+        type: 'user',
+        message: {
+          content: [
+            { type: 'text', text: 'Context' },
+            { type: 'tool_result', content: 'Found' },
+          ],
+        },
+      },
+      'reading tool results',
+    ],
+    [
       'no activity for a user message without tool results',
       { type: 'user', message: { content: [{ type: 'text', text: 'Question' }] } },
       undefined,
@@ -414,6 +428,15 @@ describe('agentActivity', () => {
     const event = assistantBlocks({ type: 'tool_use', name: 'WebSearch', input: { query: 'word '.repeat(20) } })
 
     expect(agentActivity(event)).toBe(`WebSearch: ${'word '.repeat(9)}wor…`)
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('keeps the whole activity when it reaches the limit after trimming trailing spaces', () => {
+    const label = 'Atlassian: searchConfluence: '
+    const query = 'x'.repeat(60 - label.length)
+    const event = assistantBlocks({ type: 'tool_use', name: CONFLUENCE_SEARCH, input: { query: `${query}  ` } })
+
+    expect(agentActivity(event)).toBe(`${label}${query}`)
   })
 })
 
@@ -834,6 +857,28 @@ describe('createAgentRunner', () => {
 
   // @requirement PRODUCT.md §28.5
   it.each([
+    [false, 200_000],
+    [true, 0],
+    [true, '200000'],
+  ])('omits context left with an observed call of %j and window %j', async (hasCall, contextWindow) => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    const history = hasCall ? [assistant({ input_tokens: 100 })] : []
+
+    await answer(
+      1,
+      ...history,
+      result({ usage: { input_tokens: 300 }, modelUsage: { 'claude-haiku-example': { contextWindow } } }),
+    )
+
+    await expect(pending).resolves.toStrictEqual({
+      text: 'Answer',
+      usage: { model: 'claude-haiku-example', inputTokens: 300, outputTokens: 0, deniedTools: 0, effort: 'medium' },
+    })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it.each([
     [{ is_error: true, result: 'Usage limit reached.' }, 'Usage limit reached.'],
     [
       { is_error: true, result: '', errors: ['First problem.', 42, 'Second problem.'] },
@@ -860,6 +905,22 @@ describe('createAgentRunner', () => {
     running.emit('close', 1, null)
 
     await rejected
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('rejects a process start error and releases the failed process from quit cleanup', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const runner = createRunner()
+    const outcome = runner.ask('Question', 'parent-1').catch((error: unknown) => error)
+    await discover()
+    const running = await child(1)
+    const failure = new Error('The process could not start.')
+
+    running.emit('error', failure)
+
+    expect(await Promise.race([outcome, settle()])).toBe(failure)
+    runner.cancelAll()
+    expect(running.kill).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §28.3
@@ -949,10 +1010,19 @@ describe('createAgentRunner', () => {
 
     firstProcess.emit('close', 1, null)
     await firstRejected
-    const secondProcess = await answer(2, result({ result: 'Second answer' }))
+    const secondProcess = await child(2)
+    const third = runner.ask('Third question', 'parent-1')
+    await settle()
+
+    expect(children).toHaveLength(3)
+
+    secondProcess.emitEvents(init(), result({ result: 'Second answer' }))
+    const thirdProcess = await answer(3, result({ result: 'Third answer' }))
 
     await expect(second).resolves.toMatchObject({ text: 'Second answer' })
+    await expect(third).resolves.toMatchObject({ text: 'Third answer' })
     expect(secondProcess.stdin.end).toHaveBeenCalledExactlyOnceWith('Second question')
+    expect(thirdProcess.stdin.end).toHaveBeenCalledExactlyOnceWith('Third question')
   })
 
   // @requirement PRODUCT.md §28.3
@@ -996,6 +1066,26 @@ describe('createAgentRunner', () => {
 
     await rejected
     expect(stubborn.kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']])
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it.each([
+    { exitCode: 0, signalCode: null },
+    { exitCode: null, signalCode: 'SIGTERM' },
+  ])('does not send SIGKILL after a canceled process has exited (%j)', async (exitStatus) => {
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
+    await discover()
+    const running = await child(1)
+
+    controller.abort()
+    Object.assign(running, exitStatus)
+    await rejected
+    await vi.advanceTimersByTimeAsync(KILL_DELAY_MS)
+
+    expect(running.kill.mock.calls).toEqual([['SIGTERM']])
   })
 
   it('stops a request whose output exceeds 16 MiB', async () => {

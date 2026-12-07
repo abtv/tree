@@ -1292,10 +1292,12 @@ describe('Claude answer handlers', () => {
 
   // @requirement PRODUCT.md §28.5
   it('forwards a request and sends its progress with the conversation key while the renderer exists', async () => {
-    const { askAgent, ask } = agentHarness()
+    const { askAgent, ask, cancel } = agentHarness()
     const sender = agentSender()
     const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
-    askAgent.mockImplementation(async (_prompt, _conversation, _signal, onProgress) => {
+    let signal: AbortSignal | undefined
+    askAgent.mockImplementation(async (_prompt, _conversation, requestSignal, onProgress) => {
+      signal = requestSignal
       onProgress('WebSearch: example query')
       sender.isDestroyed.mockReturnValue(true)
       onProgress('thinking')
@@ -1312,6 +1314,10 @@ describe('Claude answer handlers', () => {
     )
     expect(sender.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.agentProgress, 'parent-1', 'WebSearch: example query')
     expect(sender.eventNames()).toEqual([])
+
+    cancel(trusted, 'parent-1')
+
+    expect(signal?.aborted).toBe(false)
   })
 
   it('propagates a Claude failure and releases the renderer listeners', async () => {
@@ -1353,6 +1359,33 @@ describe('Claude answer handlers', () => {
 
     expect(() => cancel(trusted, 42)).toThrow('Invalid agent conversation.')
     expect(() => cancel(trusted, 'parent-1', 'extra')).toThrow('This request takes no arguments.')
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('keeps the new request cancelable when a request from before reload finishes', async () => {
+    const { askAgent, ask, cancel } = agentHarness()
+    const sender = agentSender()
+    const requests: { signal: AbortSignal; finish: (answer: AgentAnswer) => void }[] = []
+    askAgent.mockImplementation(
+      (_prompt, _conversation, signal) =>
+        new Promise((finish) => {
+          requests.push({ signal, finish })
+        }),
+    )
+    const beforeReload = ask(senderEvent(sender), 'First question', 'parent-1')
+    sender.emit('did-start-loading')
+    const afterReload = ask(senderEvent(sender), 'New question', 'parent-1')
+    expect(requests[0]!.signal.aborted).toBe(true)
+    expect(requests[1]!.signal.aborted).toBe(false)
+
+    requests[0]!.finish({ text: 'Old answer' })
+    await beforeReload
+    cancel(senderEvent(sender), 'parent-1')
+
+    expect(requests[1]!.signal.aborted).toBe(true)
+    requests[1]!.finish({ text: 'New answer' })
+    await afterReload
+    expect(sender.eventNames()).toEqual([])
   })
 
   // @requirement PRODUCT.md §28.3

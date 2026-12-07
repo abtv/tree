@@ -95,6 +95,22 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14.7
+  it('chooses the existing Top level tab instead of a more recent keyword tab with a root origin', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.selectNode('other', 4)
+    store.openKeywordSearchResult('alex', 4)
+    store.showAgendaTab(0)
+
+    store.showRootTab(0)
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }, { id: 2 }] })
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).agendaNotebook).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus.cursor).toBe(4)
+  })
+
+  // @requirement PRODUCT.md §20.14.7
   it('opens Top level when an open keyword view lost the branch it was opened from', async () => {
     const { store, measure } = await open({
       workspaceTabs: true,
@@ -162,7 +178,7 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  it('keeps the active tab and caret when Search finds its selected node', async () => {
+  it('keeps the active tab and preserves the caret only when Search selects the same node', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 200)
     store.selectNode('x', 3)
@@ -177,6 +193,12 @@ describe('workspace tabs in the editor', () => {
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3 })
+
+    store.openSearchResult('b', { cursor: 3 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 0 })
   })
 
   // @requirement PRODUCT.md §20.14
@@ -196,6 +218,39 @@ describe('workspace tabs in the editor', () => {
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('restores the viewport of a reused Tree tab before revealing a different result', async () => {
+    const rows = Array.from({ length: 60 }, (_, index) => node(`row-${index}`))
+    const { store, measure } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 8,
+        document: { roots: [node('a', [node('b', [node('child')]), ...rows]), node('other')] },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      },
+    })
+    enter(store, measure, 'a', 180)
+    store.selectNode('row-20', 3)
+    store.registerSelectedRowTopReader(
+      () => 140,
+      () => 480,
+    )
+    store.openWorkspaceTab(3)
+    store.leave()
+
+    store.openSearchResult('b', { cursor: 1 })
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
+    expect(ready(store).focus).toMatchObject({
+      nodeId: 'b',
+      cursor: 0,
+      revealOnlyIfNeeded: true,
+      restoreViewportTop: 480,
+    })
   })
 
   // @requirement PRODUCT.md §20.14
@@ -1029,7 +1084,7 @@ describe('workspace tabs across a restart', () => {
 
     store.showAgendaTab(0)
 
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1 })
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: true })
     expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: agendaDayId(day) })
 
@@ -1133,6 +1188,28 @@ describe('workspace tabs across a restart', () => {
     store.openKeyword('alex')
 
     expect(ready(store).keywordView?.keepInWorkspaceTab).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §27.1
+  // @requirement PRODUCT.md §27.3
+  it('saves a view chosen from Search while its heading is selected and stops restoring it after closing it', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.openKeyword('alex')
+    store.selectKeywordHeading()
+    await store.flushPersistence()
+
+    store.openKeywordSearchResult('alex')
+    await store.flushPersistence()
+
+    expect(ready(store).keywordView).toMatchObject({ headingSelected: true, keepInWorkspaceTab: true })
+    expect(savedTabs(saves)).toEqual({ active: 0, list: [{ keyword: 'Alex' }] })
+
+    store.leave()
+    await store.flushPersistence()
+
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(saves).toHaveLength(2)
+    expect(savedTabs(saves)).toBeUndefined()
   })
 
   it('forgets a kept view that another keyword opened in place replaces', async () => {
