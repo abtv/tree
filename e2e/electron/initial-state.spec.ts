@@ -15,7 +15,7 @@ describeForEachEditingMode('initial state', ({ mode }) => {
       const { window } = await launchTree(userDataDir, mode === 'standard' ? { vimPreference: 'saved' } : {})
 
       await expect(window.getByLabel('Vim mode')).toHaveCount(mode === 'vim' ? 1 : 0)
-      await expect(window.locator('body')).toHaveCSS('font-family', '"JetBrains Mono"')
+      await expect(node(window, 1)).toHaveCSS('font-family', /system-ui/)
       await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
       await expect(node(window, 1)).toHaveValue('')
       await expect(node(window, 1)).toBeFocused()

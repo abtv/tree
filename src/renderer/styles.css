@@ -248,7 +248,11 @@ textarea {
   z-index: 1;
   height: min(
     20px,
-    calc((100vh - var(--title-bar-height) - var(--location-bar-height) - var(--status-bar-height)) / 4)
+    round(
+      down,
+      calc((100vh - var(--title-bar-height) - var(--location-bar-height) - var(--status-bar-height)) / 4),
+      1px
+    )
   );
   pointer-events: none;
   content: '';
@@ -678,11 +682,13 @@ body:not(.node-drag-active) .location-link:hover {
 .node-list,
 .agenda-notebook-heading-frame {
   --row-gutter: 16px;
+  --number-column: max(var(--number-column-min, 0px), var(--line-number-digits) * 1ch);
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
 }
 
 .line-number-sizer {
+  min-width: var(--number-column-min, 0px);
   grid-column: 1;
   grid-row: 1;
   height: 0;
@@ -703,9 +709,9 @@ body:not(.node-drag-active) .location-link:hover {
   top: 0;
   left: calc(
     0px - var(--row-gutter) - var(--row-base-indent, 0px) - var(--row-depth, 0) * var(--row-indent) -
-      var(--line-number-digits) * 1ch
+      var(--number-column)
   );
-  width: calc(var(--line-number-digits) * 1ch);
+  width: var(--number-column);
   color: var(--color-secondary);
   font-size: 11px;
   line-height: 20px;
@@ -809,7 +815,7 @@ body:not(.node-drag-active) .location-link:hover {
   --line-number-digits: var(--agenda-line-number-digits);
 }
 .agenda-notebook-heading-row {
-  --active-line-left: calc(-4px - var(--row-gutter) - var(--line-number-digits) * 1ch);
+  --active-line-left: calc(-4px - var(--row-gutter) - var(--number-column));
   --active-line-height: 20px;
 }
 .agenda-notebook-day > .node-list {
@@ -1165,7 +1171,7 @@ body:not(.node-drag-active)
       var(
         --active-line-left,
         calc(
-          0px - var(--row-leading-space, 20px) - var(--line-number-digits) * 1ch - var(--row-base-indent, 0px) -
+          0px - var(--row-leading-space, 20px) - var(--number-column) - var(--row-base-indent, 0px) -
             var(--row-depth, 0) * var(--row-indent)
         )
       );
@@ -2151,6 +2157,10 @@ body.node-drag-invalid * {
     --search-edge: 16px;
     max-height: min(88vh, calc(100vh - var(--search-top) - var(--search-edge)));
   }
+}
+
+.node-search-query-line {
+  display: contents;
 }
 
 .node-search-input {

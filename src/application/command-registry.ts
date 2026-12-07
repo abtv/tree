@@ -69,6 +69,7 @@ export interface CommandShortcut {
 }
 
 export interface ApplicationCommand {
+  label?: string
   name: string
   aliases: readonly string[]
   description: string
@@ -256,11 +257,14 @@ export function matchCommands(
   commands: readonly ApplicationCommand[] = alphabeticalCommands,
 ): readonly ApplicationCommand[] {
   const query = input.trim()
-  if (/\s/.test(query)) return []
-  const exact = (command: ApplicationCommand): boolean => command.name === query || command.aliases.includes(query)
+  const words = /\s/.test(query)
+  const lowerQuery = query.toLowerCase()
+  const exact = (command: ApplicationCommand): boolean =>
+    !words && (command.name === query || command.aliases.includes(query))
   const matches = commands.filter(
     (command) =>
       exact(command) ||
+      (command.label !== undefined && command.label.toLowerCase().includes(lowerQuery)) ||
       command.name.split('-').some((_segment, index, segments) => segments.slice(index).join('-').startsWith(query)),
   )
   const remaining = new Map(matches.map((command) => [command.name, command]))
@@ -271,5 +275,35 @@ export function matchCommands(
   }
   for (const command of matches) if (exact(command)) take(command)
   for (const name of history) take(remaining.get(name))
+  if (query === '') {
+    for (const command of remaining.values()) if (command.label && isNodeAction(command.name)) take(command)
+  }
   return [...ordered, ...remaining.values()]
+}
+
+export function isNodeAction(name: string | undefined): boolean {
+  return name === 'toggle-mark-node' || name === 'toggle-star-node'
+}
+
+export function actionLabel(command: ApplicationCommand, context: CommandContext): string {
+  switch (command.name) {
+    case 'toggle-mark-node':
+      return context.marked ? 'Remove mark' : 'Mark node'
+    case 'toggle-star-node':
+      return context.starred ? 'Remove star' : 'Star node'
+    case 'toggle-vim-editing':
+      return context.vimEnabled ? 'Turn off Vim editing' : 'Turn on Vim editing'
+    case 'toggle-line-numbers':
+      return context.lineNumbers ? 'Hide line numbers' : 'Show line numbers'
+    case 'toggle-pin-tab':
+      return context.tabPinned ? 'Unpin tab' : 'Pin tab'
+    case 'toggle-always-on-top':
+      return context.alwaysOnTop ? 'Stop floating window' : 'Float window on top'
+    case 'show-agenda':
+      return 'Open Agenda'
+    case 'show-tree':
+      return 'Open Tree'
+    default:
+      return command.description
+  }
 }

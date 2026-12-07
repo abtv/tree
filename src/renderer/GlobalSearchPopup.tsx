@@ -14,6 +14,7 @@ import type { SearchImageExcerpt } from '../application/node-result'
 import { keywordQueryMatches } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 import type { KeywordRange } from '../domain/keywords'
+import { resultExcerpt } from './search-result-excerpt'
 import { underlinedKeywords } from './keyword-decoration'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -43,7 +44,6 @@ import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
 
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
-const RESULT_KEYS = '↑↓ Select   ↵ Open   Esc Close'
 const DESTINATIONS = SEARCH_DESTINATIONS
 
 function updateResultEdges(element: HTMLElement): void {
@@ -134,6 +134,7 @@ function SearchResultText({
   onReveal,
   struckMatches = NO_MATCHES,
   keywordMatches = NO_MATCHES,
+  excerpt = false,
 }: {
   text: string
   query: string
@@ -144,6 +145,7 @@ function SearchResultText({
   struckMatches?: readonly TextMatch[] | undefined
   /** Keyword occurrences in a node's text or path (`docs/PRODUCT.md` §20.16.2). */
   keywordMatches?: readonly KeywordRange[] | undefined
+  excerpt?: boolean
 }): React.JSX.Element {
   const searched = useSearchDecorations(text, queryMatcher === undefined ? query : '', true)
   const found = useMemo(() => queryMatcher?.(text, query), [queryMatcher, text, query])
@@ -186,17 +188,23 @@ function SearchResultText({
     })
   }
 
+  const first = matches[0]
+  const clipped = excerpt && text.length > 180
+  const { from, to } = clipped ? resultExcerpt(text, first) : { from: 0, to: text.length }
+  const visible = clipped ? matches.filter((match) => match.start >= from && match.start < to) : matches
   return (
     <>
-      {matches.map((match, index) => (
+      {from > 0 && '…'}
+      {visible.map((match, index) => (
         <Fragment key={match.start}>
-          {renderText(matches[index - 1]?.end ?? 0, match.start)}
+          {renderText(visible[index - 1]?.end ?? from, match.start)}
           <strong ref={index === 0 ? firstMatch : undefined} className="node-search-match">
-            {renderText(match.start, match.end)}
+            {renderText(match.start, Math.min(to, match.end))}
           </strong>
         </Fragment>
       ))}
-      {renderText(matches.at(-1)?.end ?? 0, text.length)}
+      {renderText(visible.at(-1)?.end ?? from, to)}
+      {to < text.length && '…'}
     </>
   )
 }
@@ -263,14 +271,16 @@ export function GlobalSearchPopup({
     () =>
       SearchResultLayout.estimate(items?.length ?? 0, (index) => {
         const item = items![index]!
-        const heading = hasGroupHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
-        const savedHeading = hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
+        const hasPath = workspaceTabsAvailable ? item.path !== null : hasGroupHeading(items!, index)
+        const heading = hasPath ? ROW_HEIGHT_ESTIMATE : 0
+        const sectionHeading =
+          (workspaceTabsAvailable && index === 0) || hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
         // The first window should load images for the rows that actually fit in it.
         const thumbnailHeight = estimateSearchThumbnailBlockHeight(item.attachment?.width, item.attachment?.height)
         const excerptHeight = item.imageExcerpt && !item.imageExcerpt.replacesTitle ? IMAGE_EXCERPT_LINE_HEIGHT : 0
-        return ROW_HEIGHT_ESTIMATE + heading + savedHeading + thumbnailHeight + excerptHeight
+        return ROW_HEIGHT_ESTIMATE + heading + sectionHeading + thumbnailHeight + excerptHeight
       }),
-    [items],
+    [items, workspaceTabsAvailable],
   )
   const layout = currentMeasurement?.layout ?? estimatedLayout
   // The heading depends only on the listed items, so selection moves and scrolling do not rescan them.
@@ -285,7 +295,9 @@ export function GlobalSearchPopup({
   const popup = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelSize = useRef({ width: 0, height: 0 })
-  const scrollAnchor = useRef<{ index: number; inset: number; measurement: SearchMeasurement } | undefined>(undefined)
+  const scrollAnchor = useRef<
+    { index: number; inset: number; atEnd: boolean; measurement: SearchMeasurement } | undefined
+  >(undefined)
   const revealPending = useRef(false)
   const [revealRevision, setRevealRevision] = useState(0)
   const resultRevealKey = useMemo(
@@ -299,7 +311,14 @@ export function GlobalSearchPopup({
   const restore = useRef<() => void>(() => undefined)
   const openingCaret = useRef<number | undefined>(undefined)
 
-  const resultWindow = computeSearchResultWindow(items ?? [], layout.offsetAt, windowTop, viewportHeight, selected)
+  const resultWindow = computeSearchResultWindow(
+    items ?? [],
+    layout.offsetAt,
+    windowTop,
+    viewportHeight,
+    selected,
+    workspaceTabsAvailable,
+  )
   const renderedIndices = Array.from(
     { length: resultWindow.end - resultWindow.start },
     (_, offset) => resultWindow.start + offset,
@@ -396,7 +415,7 @@ export function GlobalSearchPopup({
         } else if (event.key === 'Enter') {
           visit()
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-          session.moveResult(event.key === 'ArrowDown' ? 1 : -1)
+          session.moveResult(event.key === 'ArrowDown' ? 1 : -1, !workspaceTabsAvailable)
         } else if (event.key !== 'Tab') return
         event.preventDefault()
         event.stopImmediatePropagation()
@@ -459,7 +478,7 @@ export function GlobalSearchPopup({
   }, [items])
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || workspaceTabsAvailable) return
     const element = popup.current
     if (element === null) return
     const center = (): void => {
@@ -470,7 +489,7 @@ export function GlobalSearchPopup({
     center()
     window.addEventListener('resize', center)
     return () => window.removeEventListener('resize', center)
-  }, [open])
+  }, [open, workspaceTabsAvailable])
 
   useLayoutEffect(() => {
     const element = panel.current
@@ -529,6 +548,7 @@ export function GlobalSearchPopup({
           ? undefined
           : {
               index: anchor,
+              atEnd: element.scrollTop > 0 && element.scrollHeight - size.height - element.scrollTop <= 1,
               inset: element.scrollTop - layout.offsetAt(anchor),
               measurement: next,
             }
@@ -563,7 +583,7 @@ export function GlobalSearchPopup({
     if (anchor?.measurement !== measurement) return
     scrollAnchor.current = undefined
     if (anchor !== undefined && element !== null) {
-      element.scrollTop = layout.offsetAt(anchor.index) + anchor.inset
+      element.scrollTop = anchor.atEnd ? element.scrollHeight : layout.offsetAt(anchor.index) + anchor.inset
       setWindowTop(element.scrollTop)
     }
   }, [layout, measurement, setWindowTop])
@@ -599,52 +619,61 @@ export function GlobalSearchPopup({
   if (items === undefined) return null
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
-  const heading = items[0]?.destination ? 'Destinations' : query === '' ? initialHeading : 'Results'
+  const heading = items[0]?.destination ? 'Destinations' : completedQuery === '' ? initialHeading : 'Results'
   // The list after the destinations names what it holds: marked, starred and keywords, or search results.
   const afterDestinationsHeading = completedQuery === '' ? initialHeading : 'Results'
   const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
+  const resultKeys = '↑↓ Select   ↵ Open   Esc Close'
+  const position = (items.length > 0 || workspaceTabsAvailable) && (
+    <output
+      className="node-search-position"
+      style={items.length ? undefined : { visibility: 'hidden' }}
+      aria-label={items.length ? 'Result position' : undefined}
+      title={`Result ${selected + 1} of ${resultTotal}`}
+    >
+      <span className="node-search-position-index" style={{ inlineSize: counterWidth }}>
+        {selected + 1}
+      </span>
+      {' / '}
+      <span className="node-search-position-total" style={{ inlineSize: counterWidth }}>
+        {resultTotal}
+      </span>
+    </output>
+  )
+  const resultsHeading = (
+    <div className="node-search-section-title node-search-results-heading">
+      <span>{heading}</span>
+      {!workspaceTabsAvailable && position}
+    </div>
+  )
 
   return (
     <div ref={popup} className="global-search-popup" role="dialog" aria-modal="true" aria-label="Search">
-      <input
-        ref={input}
-        type="search"
-        className="node-search-input"
-        aria-label="Search query"
-        placeholder="Search text"
-        value={query}
-        data-editor-focus-borrow=""
-        onChange={(event) => {
-          const { value } = event.currentTarget
-          if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent)) session.endComposition(value)
-          else session.edit(value)
-        }}
-        onCompositionStart={() => {
-          session.beginComposition()
-        }}
-        onCompositionEnd={(event) => {
-          if (!session.isComposing()) return
-          session.endComposition(event.currentTarget.value)
-        }}
-      />
-      <div className="node-search-section-title node-search-results-heading">
-        <span>{heading}</span>
-        {items.length > 0 && (
-          <output
-            className="node-search-position"
-            aria-label="Result position"
-            title={`Result ${selected + 1} of ${resultTotal}`}
-          >
-            <span className="node-search-position-index" style={{ inlineSize: counterWidth }}>
-              {selected + 1}
-            </span>
-            {' / '}
-            <span className="node-search-position-total" style={{ inlineSize: counterWidth }}>
-              {resultTotal}
-            </span>
-          </output>
-        )}
+      <div className="node-search-query-line">
+        <input
+          ref={input}
+          type="search"
+          className="node-search-input"
+          aria-label="Search query"
+          placeholder="Search text"
+          value={query}
+          data-editor-focus-borrow=""
+          onChange={(event) => {
+            const { value } = event.currentTarget
+            if (session.isComposing() && isCommittedCompositionInput(event.nativeEvent)) session.endComposition(value)
+            else session.edit(value)
+          }}
+          onCompositionStart={() => {
+            session.beginComposition()
+          }}
+          onCompositionEnd={(event) => {
+            if (!session.isComposing()) return
+            session.endComposition(event.currentTarget.value)
+          }}
+        />
+        {workspaceTabsAvailable && position}
       </div>
+      {(!workspaceTabsAvailable || items.length === 0) && resultsHeading}
       <div
         ref={panel}
         role="listbox"
@@ -681,9 +710,36 @@ export function GlobalSearchPopup({
                 const headingSelected = active && selectedPart === 'heading'
                 const nodeSelected = active && selectedPart === 'node'
                 const kind = item.destination !== undefined ? 'destination' : item.keyword ? 'keyword' : 'node'
+                const thumbnail = item.attachment && (
+                  <AttachmentThumbnail
+                    attachmentId={item.attachment.id}
+                    width={item.attachment.width}
+                    height={item.attachment.height}
+                    originalImages={attachmentImages}
+                  />
+                )
+                const groupPath = !workspaceTabsAvailable && startsGroup && item.path !== null && (
+                  <div
+                    id={`recent-heading-${index}`}
+                    role="option"
+                    aria-selected={headingSelected}
+                    className={`recent-node-group-path recent-node-path${headingSelected ? ' command-row-selected' : ''}`}
+                    onClick={() => visit(index, 'heading')}
+                  >
+                    <SearchResultText
+                      text={item.path}
+                      query={highlightQuery}
+                      struckMatches={item.pathStruckMatches}
+                      keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
+                      revealKey={headingSelected && !pending ? resultRevealKey : undefined}
+                      onReveal={requestReveal}
+                    />
+                  </div>
+                )
                 const title = item.imageExcerpt?.replacesTitle ? null : (
                   <SearchResultText
                     text={item.text}
+                    excerpt={workspaceTabsAvailable === true && !item.keyword}
                     query={highlightQuery}
                     queryMatcher={item.keyword ? keywordQueryMatches : undefined}
                     keywordMatches={
@@ -708,28 +764,16 @@ export function GlobalSearchPopup({
                       boxSizing: 'border-box',
                     }}
                   >
-                    {startsGroup && index > 0 && <div className="recent-node-group-divider" aria-hidden="true" />}
+                    {startsGroup &&
+                      index > 0 &&
+                      (!workspaceTabsAvailable || (index !== selected && index !== selected + 1)) && (
+                        <div className="recent-node-group-divider" aria-hidden="true" />
+                      )}
+                    {workspaceTabsAvailable && index === 0 && resultsHeading}
                     {hasSavedResultsHeading(items, index) && (
                       <div className="node-search-section-title">{afterDestinationsHeading}</div>
                     )}
-                    {startsGroup && item.path !== null && (
-                      <div
-                        id={`recent-heading-${index}`}
-                        role="option"
-                        aria-selected={headingSelected}
-                        className={`recent-node-group-path recent-node-path${headingSelected ? ' command-row-selected' : ''}`}
-                        onClick={() => visit(index, 'heading')}
-                      >
-                        <SearchResultText
-                          text={item.path}
-                          query={highlightQuery}
-                          struckMatches={item.pathStruckMatches}
-                          keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
-                          revealKey={headingSelected && !pending ? resultRevealKey : undefined}
-                          onReveal={requestReveal}
-                        />
-                      </div>
-                    )}
+                    {groupPath}
                     <div
                       id={`recent-node-${index}`}
                       role="option"
@@ -774,14 +818,7 @@ export function GlobalSearchPopup({
                               struck={item.struckThrough === true && item.imageExcerpt.replacesTitle === true}
                             />
                           )}
-                          {item.attachment !== undefined && (
-                            <AttachmentThumbnail
-                              attachmentId={item.attachment.id}
-                              width={item.attachment.width}
-                              height={item.attachment.height}
-                              originalImages={attachmentImages}
-                            />
-                          )}
+                          {!workspaceTabsAvailable && thumbnail}
                         </span>
                         {item.destination === undefined && !item.keyword && item.path === null ? (
                           <span
@@ -794,6 +831,19 @@ export function GlobalSearchPopup({
                           </span>
                         ) : null}
                       </span>
+                      {workspaceTabsAvailable && item.path !== null && (
+                        <span className="recent-node-path" aria-hidden="true">
+                          <SearchResultText
+                            text={item.path}
+                            query={highlightQuery}
+                            struckMatches={item.pathStruckMatches}
+                            keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
+                            revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
+                            onReveal={requestReveal}
+                          />
+                        </span>
+                      )}
+                      {workspaceTabsAvailable && thumbnail && <span className="recent-node-preview">{thumbnail}</span>}
                     </div>
                   </div>
                 )
@@ -802,7 +852,7 @@ export function GlobalSearchPopup({
           </div>
         )}
       </div>
-      <div className="node-search-footer">{pending ? <SearchPendingLabel previous={RESULT_KEYS} /> : RESULT_KEYS}</div>
+      <div className="node-search-footer">{pending ? <SearchPendingLabel previous={resultKeys} /> : resultKeys}</div>
     </div>
   )
 }

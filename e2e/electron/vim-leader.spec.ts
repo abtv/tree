@@ -292,7 +292,7 @@ test(
 
     await keys(window, ':')
     await window.getByRole('combobox', { name: 'Command' }).fill('toggle-always-on-top')
-    await expect(window.getByRole('option', { selected: true })).toContainText('Float the window above other windows')
+    await expect(window.getByRole('option', { selected: true })).toContainText('Stop floating window')
     await keys(window, 'Escape')
 
     await keys(window, 'Space', 't', 'f')
@@ -517,7 +517,7 @@ test(
     await ime.send('Input.imeSetComposition', { text: '語', selectionStart: 1, selectionEnd: 1 })
     await expect(search).toHaveValue('日本語')
     const field = (await search.boundingBox())!
-    await window.mouse.click(field.x + field.width - 14, field.y + field.height / 2)
+    await window.mouse.click(field.x + field.width - 22, field.y + field.height / 2)
     await expect(search).toHaveValue('')
     await search.fill('#work')
     await expect(search).toHaveValue('#work')

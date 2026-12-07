@@ -17,6 +17,10 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 `Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the previous editor focus, node, mode and selection, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
 
+Desktop opens a compact action palette centered above the status bar. Standard editing also offers an `Actions…` button. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
+
+The browser uses the following docked presentation:
+
 * The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty, as the standard Find panel shows `Find` (§20.2.26). The prompt follows the editing mode, not the opening key.
 * At narrow widths, status messages wrap above the command controls as needed to keep the input visible and editable alongside the count and mode indicator.
 * Its right end shows `<matching> of <total>`, then the persistent mode indicator and pin toggle.
@@ -29,7 +33,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 * When history changes the result order, a command selected with the navigation keys stays selected if it is still listed.
 * Opening and closing have no animation (§20.4).
 
-Input is case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Text after an internal space matches nothing. Ordering is: exact name or alias match, matching history entries most recent first, then remaining matches alphabetically. Empty input lists every command in that order.
+Command identifiers are case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Desktop also matches substrings of the displayed action name, including spaces, ignoring case. In the browser, text after an internal space matches nothing. Ordering is: exact name or alias match, matching history entries most recent first, then remaining matches alphabetically within each group. With an empty query, desktop lists node actions first among remaining matches. Empty input lists every command in that order.
 
 Both opening keys use the same command list. Only platform-supported commands appear or count. `toggle-always-on-top` and the workspace tab commands are desktop-only and never appear in the browser, including when their names are typed or stored in history. The browser retains `quit` with its save-and-close behavior (§1.4). When the browser's device editing policy disables Vim (§1.4), the panel also omits `toggle-vim-editing`. Unavailable history entries cannot restore hidden commands; filtering does not erase saved history.
 

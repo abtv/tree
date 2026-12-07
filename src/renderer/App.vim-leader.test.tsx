@@ -259,7 +259,7 @@ it('keeps the menu appearance check after an earlier Leader write finishes', asy
   const f = await createAppHarness({ vimEnabled: true })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   const checkedAppearance = (value: string) =>
-    screen.getByRole('option', { name: new RegExp(`set-appearance-${value}`) }).querySelector('.command-state')
+    screen.getByRole('option', { name: new RegExp(`use the ${value} appearance`, 'i') }).querySelector('.command-state')
 
   await f.press(input, ' ')
   await f.press(input, 't')
@@ -298,8 +298,10 @@ it('keeps a newer appearance notification if the startup read is delayed', async
   await f.press(input, ':', { shiftKey: true })
   fireEvent.change(screen.getByRole('combobox', { name: 'Command' }), { target: { value: 'set-appearance' } })
 
-  const gray = screen.getByRole('option', { name: /set-appearance-gray/ }).querySelector('.command-state')
-  const automatic = screen.getByRole('option', { name: /set-appearance-auto/ }).querySelector('.command-state')
+  const gray = screen.getByRole('option', { name: /use the gray appearance/i }).querySelector('.command-state')
+  const automatic = screen
+    .getByRole('option', { name: /follow the system appearance/i })
+    .querySelector('.command-state')
   expect(gray).toHaveTextContent('✓')
   expect(automatic).toBeEmptyDOMElement()
 })
@@ -329,7 +331,7 @@ it('shows a completed appearance write after the startup read when notifications
 
   await f.press(editor, ':', { shiftKey: true })
   fireEvent.change(screen.getByRole('combobox', { name: 'Command' }), { target: { value: 'set-appearance' } })
-  const white = screen.getByRole('option', { name: /set-appearance-white/ }).querySelector('.command-state')
+  const white = screen.getByRole('option', { name: /use the white appearance/i }).querySelector('.command-state')
   expect(white).toHaveTextContent('✓')
 })
 

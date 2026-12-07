@@ -261,9 +261,8 @@ function createMainWindow(quitWithoutSave: () => void): void {
     minHeight: 480,
     title: 'Tree',
     titleBarStyle: 'hidden',
-    // Centers the window controls, 60x14 on current macOS, in the title strip's 78px left inset and 28px height
-    // (`.title-bar-tabs` in `src/renderer/styles.css`), so the space before them equals the space after them.
-    trafficLightPosition: { x: 9, y: 7 },
+    // Equal leading and top insets center the 14-point controls in the 46-point desktop title bar.
+    trafficLightPosition: { x: 16, y: 16 },
     disableAutoHideCursor: true,
     backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors, currentAppearance()),
     webPreferences: createWindowWebPreferences(join(__dirname, '../preload/index.js')),

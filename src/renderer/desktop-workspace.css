@@ -1,0 +1,443 @@
+/* Desktop workspace. Keep calendar caret columns and literal key labels in the bundled face. */
+:root[data-desktop] {
+  --workspace-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--workspace-font);
+  --workspace-surface: color-mix(in srgb, white 68%, var(--color-background));
+  --workspace-selection: color-mix(in srgb, var(--color-text) 10%, var(--workspace-surface));
+  --workspace-hairline: color-mix(in srgb, var(--color-text) 13%, transparent);
+  --workspace-tab-shadow: #0002;
+  --workspace-panel-shadow: #0003;
+  --workspace-match: #ffe49b;
+  --workspace-match-ink: #31291c;
+  --color-grid-dot: transparent;
+  --workspace-row-gap: 5px;
+  --chrome-inset: 9px;
+  --window-button-inset: 16px;
+  --window-button-size: 14px;
+  --breadcrumb-divider-width: 18px;
+  --workspace-heading-start: calc(
+    var(--window-button-inset) + var(--window-button-size) + var(--breadcrumb-divider-width)
+  );
+  /* Heading starts one tree level (20px) past the number rail, which starts at 4px. */
+  --number-column-min: calc(var(--workspace-heading-start) - 20px - 4px);
+  --today-ink: var(--color-mode-normal-background);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-desktop] {
+    --workspace-surface: color-mix(in srgb, white 6%, var(--color-background));
+    --workspace-match: #84662e;
+    --workspace-match-ink: #fff4dc;
+    --today-ink: color-mix(in srgb, var(--color-mode-normal-foreground) 65%, white);
+  }
+}
+
+.tree-app {
+  --title-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
+}
+.title-bar-tabs {
+  /* The side insets reserve room for the window controls and for dragging the window. */
+  padding: var(--chrome-inset) calc(var(--window-button-inset) + 60px + var(--chrome-inset));
+  box-sizing: border-box;
+  background: var(--color-background);
+  box-shadow: none;
+}
+.workspace-tabs {
+  container-type: inline-size;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+  scroll-padding-inline: 2px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--workspace-tab-recess);
+}
+.workspace-tab {
+  /* Fit a whole number of tabs before scrolling. Keep room for the title, pin and shortcut. */
+  --visible-tab-count: max(1, round(down, calc(100cqi / 104px), 1));
+  flex: 1 0 calc(100% / var(--visible-tab-count));
+  border: 0;
+  border-radius: inherit;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 20px;
+}
+.workspace-tab[aria-selected='false'] + .workspace-tab[aria-selected='false']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 14px;
+  background: color-mix(in srgb, var(--color-shell-text) 28%, var(--workspace-tab-recess));
+  pointer-events: none;
+}
+.workspace-tab-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.workspace-tab-caption,
+.location-bar {
+  /* Leave room for accents and descenders inside labels that truncate horizontally. */
+  line-height: 1.4;
+}
+.workspace-tab-caption:has(.workspace-tab-root) {
+  align-items: center;
+}
+.workspace-tab-title {
+  flex: 0 1 auto;
+}
+.workspace-tab-title:has(.workspace-tab-root),
+.workspace-tab-root {
+  display: flex;
+}
+.workspace-tab-shortcut:empty {
+  display: none;
+}
+.workspace-tab:has(.workspace-tab-pin) {
+  padding-inline: 8px;
+}
+.workspace-tab-shortcut {
+  min-width: 0;
+}
+.workspace-tab-close {
+  position: absolute;
+  left: 4px;
+}
+.workspace-tab-active,
+.workspace-tab-active:hover {
+  background: var(--workspace-surface);
+  box-shadow: 0 1px 3px var(--workspace-tab-shadow);
+}
+.workspace-tab-active::after {
+  content: none;
+}
+.workspace-tab-pin,
+.always-on-top-toggle:not(.always-on-top-toggle-active) {
+  color: var(--color-shell-text);
+}
+.workspace-tab-shortcut,
+.command-shortcut,
+.agenda-notebook-date-label,
+.command-input-line > span,
+.vim-search-line,
+.line-number,
+.line-number-sizer,
+.node-row[data-active-line]::after,
+.agenda-notebook-heading-row::after {
+  font-family: 'JetBrains Mono', monospace;
+}
+.workspace-tab-shortcut {
+  opacity: 1;
+}
+.location-bar {
+  padding-inline: var(--workspace-heading-start);
+}
+/* Center the path between the bottom of the tab track and its divider. */
+.title-bar-tabs + .location-bar {
+  height: calc(var(--location-bar-height) + var(--chrome-inset));
+  margin-block-start: calc(-1 * var(--chrome-inset));
+}
+.location-bar:has(> .location-icon) {
+  padding-inline-start: 0;
+}
+.location-bar > .location-icon {
+  width: calc(var(--window-button-inset) + var(--window-button-size));
+  padding-inline-start: var(--window-button-inset);
+}
+.location-icon svg {
+  flex: none;
+}
+.location-root svg,
+.agenda-location-bar > .location-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.agenda-location-bar > .location-icon {
+  display: grid;
+  place-items: center;
+  width: calc(2 * var(--window-button-inset) + var(--window-button-size));
+  padding: 0;
+}
+.location-separator {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--breadcrumb-divider-width);
+  margin: 0;
+  font-size: 0;
+  color: color-mix(in srgb, var(--color-secondary) 60%, var(--color-location-separator));
+}
+.location-separator::before {
+  content: '';
+  width: 5px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(0 10%, 20% 0, 100% 50%, 20% 100%, 0 90%, 64% 50%);
+}
+.editor-shell > .current-parent {
+  margin-inline-start: calc(var(--workspace-heading-start) - 4px - 6px);
+  margin-block-end: var(--workspace-row-gap);
+  --active-line-left: calc(6px - var(--workspace-heading-start));
+}
+.current-parent-input:not(.node-input-image-only) {
+  padding-bottom: 0;
+}
+.editor-shell-top-level {
+  /* Keep root rows level with children below a one-line focused heading. */
+  padding-top: calc(10px + 30px + var(--workspace-row-gap));
+}
+.node-input,
+.node-text {
+  font-kerning: none;
+}
+.agenda-notebook-date-label,
+.agenda-notebook-heading {
+  font-weight: 600;
+}
+.agenda-notebook-day .node-row:has(.node-enter-control-has-children) .node-input:not(:focus) {
+  color: var(--color-shell-text);
+}
+.agenda-today-badge {
+  font-family: system-ui, sans-serif;
+  color: var(--today-ink);
+  background: color-mix(in srgb, var(--today-ink) 12%, var(--color-background));
+}
+.node-rule-tail,
+.node-rule-text {
+  opacity: 0.7;
+}
+.workspace-tab:focus-visible,
+.open-actions:focus-visible {
+  outline: 2px solid var(--color-node-mark-focus);
+  outline-offset: -2px;
+}
+.global-search-popup,
+.action-palette {
+  --panel-inset: 12px;
+  --row-inset: 12px;
+  --icon-width: 16px;
+  --column-gap: 8px;
+  --text-inset: calc(var(--row-inset) + var(--icon-width) + var(--column-gap));
+  box-sizing: border-box;
+  color: var(--color-text);
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-hairline);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 42px var(--workspace-panel-shadow),
+    0 0 0 100vmax var(--color-search-backdrop);
+}
+.global-search-popup {
+  width: min(690px, calc(100vw - 32px));
+  top: max(12px, 8vh);
+  max-height: calc(92vh - var(--status-bar-height) - 12px);
+  padding: var(--panel-inset) var(--panel-inset) 0;
+}
+.node-search-query-line {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: var(--row-inset);
+  align-items: center;
+}
+.node-search-input {
+  padding: 9px var(--row-inset) 9px calc(var(--text-inset) - 1px);
+  flex: 1;
+  width: auto;
+  background: var(--workspace-surface);
+  border-radius: 9px;
+  font-size: 17px;
+}
+.node-search-query-line::before,
+.action-palette .command-input-line::before {
+  content: '';
+  width: var(--icon-width);
+  height: 18px;
+  flex: none;
+  color: var(--color-shell-text);
+  background:
+    radial-gradient(circle at 7px 7px, transparent 5px, currentColor 5.7px 6.7px, transparent 7.4px),
+    linear-gradient(45deg, transparent 39%, currentColor 41% 59%, transparent 61%) 11px 11px / 5px 5px no-repeat;
+}
+.node-search-query-line::before {
+  position: absolute;
+  z-index: 1;
+  left: var(--row-inset);
+  translate: 0 1px;
+  pointer-events: none;
+}
+.node-search-position {
+  margin-right: var(--row-inset);
+  color: var(--color-text);
+}
+.node-search-input:focus {
+  outline: 1px solid var(--color-shell-text);
+  outline-offset: -1px;
+}
+.node-search-section-title {
+  min-height: 24px;
+  padding-inline: var(--text-inset) var(--row-inset);
+  opacity: 1;
+  color: var(--color-shell-text);
+}
+.recent-node-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0;
+  margin-block: 2px;
+  padding: 4px var(--row-inset);
+}
+.recent-node-group-divider {
+  inset-inline: var(--row-inset);
+  border-color: var(--workspace-hairline);
+}
+.recent-node-path {
+  color: var(--color-shell-text);
+}
+.recent-node-row > .recent-node-path {
+  grid-column: 1;
+  margin-inline-start: calc(var(--icon-width) + var(--column-gap));
+  margin-top: 2px;
+}
+.recent-node-title-line {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: var(--icon-width) minmax(0, 1fr) auto;
+  column-gap: var(--column-gap);
+}
+.recent-node-title-line > :is(.node-mark, .node-star, .recent-node-leading-icon) {
+  grid-area: 1 / 1;
+  justify-self: center;
+  margin-inline: 0;
+}
+.recent-node-title-line .recent-node-text {
+  grid-area: 1 / 2;
+}
+.recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
+  grid-area: 1 / 3;
+}
+.recent-node-preview {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  margin-inline-start: var(--column-gap);
+}
+.recent-node-preview .search-thumbnail-slot {
+  margin: 0;
+}
+.action-palette .command-row-selected,
+.global-search-popup .recent-node-row.command-row-selected {
+  background: var(--workspace-selection);
+  color: var(--color-text);
+  box-shadow: none;
+}
+.global-search-popup .recent-node-row.command-row-selected {
+  border-radius: 8px;
+}
+.recent-node-entry .node-search-match {
+  background: var(--workspace-match);
+  color: var(--workspace-match-ink);
+  text-decoration: none;
+  font-weight: inherit;
+}
+.global-search-popup .recent-node-entry .node-search-match {
+  text-decoration: none;
+}
+.node-search-footer,
+.action-palette footer {
+  justify-content: center;
+  font-size: 12px;
+  padding-block: 8px;
+  color: var(--color-shell-text);
+  opacity: 1;
+}
+.action-palette {
+  --action-header-height: 44px;
+  --action-footer-height: 32px;
+  --action-list-height: min(380px, 55vh);
+  --action-open-height: calc(
+    var(--panel-inset) + var(--action-header-height) + var(--action-list-height) + var(--action-footer-height) + 2px
+  );
+  position: absolute;
+  left: 50%;
+  top: max(16px, calc((100% - var(--status-bar-height) - var(--action-open-height)) / 2));
+  transform: translateX(-50%);
+  z-index: 21;
+  width: min(470px, calc(100vw - 28px));
+  max-height: calc(100% - var(--status-bar-height) - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--panel-inset) var(--panel-inset) 0;
+}
+.action-palette .command-input-line {
+  box-sizing: border-box;
+  height: var(--action-header-height);
+  flex: none;
+  align-items: center;
+  gap: var(--column-gap);
+  padding: 8px var(--row-inset) 12px;
+  border-bottom: 1px solid var(--workspace-hairline);
+  font-size: 17px;
+}
+.action-palette .command-panel {
+  position: static;
+  background: transparent;
+  border: 0;
+  max-height: var(--action-list-height);
+  min-height: 0;
+}
+.action-group,
+.action-empty {
+  padding: 8px var(--row-inset) 4px var(--text-inset);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-shell-text);
+  font-size: 12px;
+}
+.action-palette .command-row {
+  border-radius: 7px;
+  gap: var(--column-gap);
+  padding-inline: var(--row-inset);
+  height: 32px;
+}
+.action-palette .command-description {
+  color: inherit;
+  font-size: 14px;
+  min-width: 0;
+}
+.action-symbol {
+  flex: 0 0 var(--icon-width);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.action-symbol .node-mark {
+  margin: 0;
+}
+.action-palette footer {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--action-footer-height);
+  gap: var(--row-inset);
+  flex: none;
+  padding-inline: var(--row-inset);
+  align-items: center;
+  border-top: 1px solid var(--workspace-hairline);
+}
+.action-palette .command-count {
+  margin: 0 auto 0 0;
+}
+.open-actions {
+  margin-right: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-shell-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

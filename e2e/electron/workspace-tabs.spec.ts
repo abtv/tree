@@ -10,9 +10,53 @@ import {
   parent,
   readPersisted,
   seedDocument,
+  setMainWindowBounds,
   showView,
   test,
 } from './fixtures'
+
+// @requirement PRODUCT.md §27.4
+test('shows all four tab shortcuts beside the window drag area', { tag: '@render' }, async ({ userDataDir }) => {
+  const projects = ['Tree project', 'AI', 'Telegram project'].map((text, index) => ({
+    id: 'project-' + index,
+    text,
+    children: [{ id: 'note-' + index, text: 'Review proof', children: [] }],
+  }))
+  const places = projects.map((project) => ({ currentParentId: project.id, selectedNodeId: project.children[0]!.id }))
+  seedDocument(userDataDir, {
+    version: 8,
+    document: { roots: projects },
+    location: places[1]!,
+    view: {
+      expandedIds: [],
+      workspaceTabs: {
+        active: 2,
+        list: [
+          { agenda: true, pinned: true, location: places[0]! },
+          { pinned: true, location: places[0]! },
+          {},
+          { pinned: true, location: places[2]! },
+        ],
+      },
+    },
+  })
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  await setMainWindowBounds(app, { width: 640, height: 480 })
+  const tabs = window.getByRole('tab')
+  const strip = window.getByRole('tablist')
+
+  expect(await strip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  const track = (await strip.boundingBox())!
+  for (const shortcut of await strip.locator('.workspace-tab-shortcut').all()) {
+    const bounds = (await shortcut.boundingBox())!
+    expect(bounds.x).toBeGreaterThan(track.x)
+    expect(bounds.x + bounds.width).toBeLessThan(track.x + track.width)
+  }
+  await tabs.last().click()
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true')
+  await window.keyboard.press('Meta+3')
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+})
 
 // Workspace tabs are application commands with the same dispatch in both editing modes; only Vim `gt`/`gT` depends
 // on the mode. The list rules, places and fallbacks are covered in `src/application/workspace-tabs.test.ts` and
@@ -542,12 +586,12 @@ test(
 
     await window.keyboard.press('Meta+;')
     await window.getByRole('searchbox').fill('Beta one')
-    await results.getByRole('option', { name: 'Beta', exact: true }).click()
+    await results.getByRole('option', { name: 'Beta one', exact: true }).locator('.recent-node-path').click()
 
     await expect(tabs(window)).toHaveCount(2)
     expect(await titles(window)).toEqual(['Alpha', 'Beta'])
     expect(await activeIndex(window)).toBe(1)
-    await expect(parent(window)).toBeFocused()
+    await expect(node(window, 1)).toBeFocused()
     expect(await caret(window)).toBe(0)
   },
 )
@@ -814,7 +858,7 @@ test('draws the tab strip and its window areas in light and dark', { tag: '@rend
   expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Agenda'])
   expect(width - (strip.x + strip.width)).toBe(strip.x)
   expect(rightArea).toEqual({ inTab: false, region: 'drag' })
-  expect(controls).toEqual({ x: 9, y: 7 })
+  expect(controls).toEqual({ x: 16, y: 16 })
   await expect(window).toHaveScreenshot('workspace-tabs-light.png', { clip })
 
   await window.emulateMedia({ colorScheme: 'dark' })

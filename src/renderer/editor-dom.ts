@@ -74,6 +74,35 @@ export function visualTextGeometry(element: HTMLElement): {
   return { position, dispose }
 }
 
+export function copyEditorMetrics(style: CSSStyleDeclaration, mirror: HTMLElement): void {
+  // A computed font shorthand can be empty when the editor disables ligatures.
+  // Copy the longhands so the mirror never falls back to the body's text metrics.
+  for (const property of [
+    'font-family',
+    'font-size',
+    'font-weight',
+    'font-style',
+    'font-variant',
+    'font-stretch',
+    'font-kerning',
+    'font-feature-settings',
+    'line-height',
+    'letter-spacing',
+    'word-spacing',
+    'padding',
+    'border',
+    'box-sizing',
+    'word-break',
+    'overflow-wrap',
+    'tab-size',
+    'text-indent',
+    'direction',
+    'unicode-bidi',
+    'text-align',
+  ])
+    mirror.style.setProperty(property, style.getPropertyValue(property))
+}
+
 function measureTextGeometry(element: HTMLElement): {
   position: (offset: number) => { top: number; left: number }
   /** The box of the character that starts at a grapheme offset, relative to the editor's border box. */
@@ -84,24 +113,7 @@ function measureTextGeometry(element: HTMLElement): {
   if (element instanceof HTMLTextAreaElement) {
     measured = document.createElement('div')
     const style = getComputedStyle(element)
-    for (const property of [
-      'font-family',
-      'font-size',
-      'font-weight',
-      'font-style',
-      'font-variant',
-      'font-stretch',
-      'line-height',
-      'letter-spacing',
-      'padding',
-      'border',
-      'box-sizing',
-      'word-break',
-      'overflow-wrap',
-      'tab-size',
-      'text-indent',
-    ])
-      measured.style.setProperty(property, style.getPropertyValue(property))
+    copyEditorMetrics(style, measured)
     Object.assign(measured.style, {
       position: 'fixed',
       visibility: 'hidden',
@@ -240,22 +252,7 @@ export function expressionPosition(
   if (element instanceof HTMLTextAreaElement) {
     const mirror = document.createElement('div')
     const style = getComputedStyle(element)
-    for (const property of [
-      'font-family',
-      'font-size',
-      'font-weight',
-      'font-style',
-      'font-variant',
-      'font-stretch',
-      'line-height',
-      'letter-spacing',
-      'padding',
-      'border',
-      'box-sizing',
-      'word-break',
-      'overflow-wrap',
-    ])
-      mirror.style.setProperty(property, style.getPropertyValue(property))
+    copyEditorMetrics(style, mirror)
     Object.assign(mirror.style, {
       position: 'fixed',
       visibility: 'hidden',

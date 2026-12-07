@@ -543,7 +543,8 @@ it('draws keywords bold in Search titles and paths and in Agenda rows', async ()
   await settleApp()
   const results = screen.getByRole('listbox', { name: 'Search results' })
 
-  expect([...results.querySelectorAll('.keyword-text')].map((span) => span.textContent)).toEqual(['Carol', 'carol'])
+  expect(results.querySelector('.recent-node-text .keyword-text')).toHaveTextContent('carol')
+  expect(results.querySelector('.recent-node-path .keyword-text')).toHaveTextContent('Carol')
 
   await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Escape')
   await f.toggleAgenda()

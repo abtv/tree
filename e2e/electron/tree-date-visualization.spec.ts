@@ -73,7 +73,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
           if (view === 'agenda') {
             await showView(app, 'agenda')
             const todayHeading = window.locator('.agenda-notebook-heading[aria-current="date"]')
-            await expect(todayHeading).toHaveCSS('font-weight', '400')
+            await expect(todayHeading).toHaveCSS('font-weight', '600')
           }
           for (const appearance of ['light', 'dark'] as const) {
             await window.emulateMedia({ colorScheme: appearance })

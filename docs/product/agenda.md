@@ -28,7 +28,7 @@ Date recognition for text decoration and completion uses valid canonical `YYYY-M
 
 ### 23.3 Week View
 
-Show every valid day of one Monday–Sunday week in order, even when no notes exist. There is no Overdue group. Each day displays its own notes beneath a non-editable heading. Today has a neutral badge and an accessible current-date indication. Heading labels append the year when it differs from Today's year. The heading cannot be renamed, moved or removed.
+Show every valid day of one Monday–Sunday week in order, even when no notes exist. There is no Overdue group. Each day displays its own notes beneath a non-editable heading. Today has a badge and an accessible current-date indication. On desktop the badge uses a green accent independently of keyboard selection. Day headings use a heavier weight, and intermediate ancestors use quieter text than the dated notes. Heading labels append the year when it differs from Today's year. The heading cannot be renamed, moved or removed.
 
 The date and disclosure chevron use Tree's root-row columns. Notes under a date start one ordinary outline level deeper. The fold control looks and behaves like the Tree disclosure control, and empty dates show no control. The focused date uses the same full-width active-line tint as an ordinary Tree row (§2.1), with normal text color and no separate outline around the date.
 

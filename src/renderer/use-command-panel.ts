@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { emptyMenuCommands, type MenuCommandSource } from '../application/menu-commands'
 import {
   availableCommands,
+  actionLabel,
   matchCommands,
   nextAppearance,
   normalizeCommandHistory,
@@ -15,7 +16,7 @@ import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
-import { captureFocusRestoration, getSelectionRange } from './editor-dom'
+import { captureFocusRestoration, getSelectionRange, nodeText } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
@@ -77,6 +78,7 @@ export function useCommandPanel(options: {
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
+  const [targetTitle, setTargetTitle] = useState<string>()
   const [input, setInput] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
   const [message, setMessage] = useState<string>()
@@ -132,7 +134,32 @@ export function useCommandPanel(options: {
       activeTabPinned,
     ],
   )
-  const matches = useMemo(() => matchCommands(input, history, commands), [input, history, commands])
+  const paletteCommands = useMemo(() => {
+    if (workspaceTabs === undefined) return commands
+    const context = {
+      alwaysOnTop,
+      appearance,
+      vimEnabled,
+      lineNumbers,
+      view,
+      starred,
+      marked,
+      tabPinned: activeTabPinned,
+    }
+    return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
+  }, [
+    workspaceTabs,
+    commands,
+    alwaysOnTop,
+    appearance,
+    vimEnabled,
+    lineNumbers,
+    view,
+    starred,
+    marked,
+    activeTabPinned,
+  ])
+  const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
     if (message === undefined) return
@@ -214,7 +241,7 @@ export function useCommandPanel(options: {
       const fromPanel = source === 'panel'
       if (fromPanel && panelAccepted.current) return
       if (command?.enabled === false) return
-      if (command !== undefined && menuEntries.includes(command)) {
+      if (command !== undefined && menuEntries.some((entry) => entry.name === command?.name)) {
         const current = menuCommands.getSnapshot().find((entry) => entry.name === command?.name)
         if (current === undefined || current.enabled === false || current.description !== command?.description) return
         command = current
@@ -311,6 +338,29 @@ export function useCommandPanel(options: {
     ],
   )
 
+  const openPanel = useCallback(() => {
+    if (blocked || open || store.getSnapshot().status === 'loading') return
+    clearPending(commandState)
+    beforeOpen?.()
+    const active = document.activeElement
+    const target = store.starTarget
+    const current = store.getSnapshot()
+    const targetEditor =
+      active instanceof HTMLElement &&
+      active.matches('.node-input') &&
+      target !== undefined &&
+      (active.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId === target.id ||
+        (active.matches('.current-parent-input') &&
+          current.status === 'ready' &&
+          current.location.currentParentId === target.id))
+    setTargetTitle(targetEditor ? nodeText(active) : target?.text)
+    restore.current = captureFocusRestoration(active, 'native')
+    setInput('')
+    setSelectedName(undefined)
+    panelAccepted.current = false
+    setOpen(true)
+  }, [blocked, open, store, commandState, beforeOpen])
+
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
       if (blocked) return
@@ -368,13 +418,7 @@ export function useCommandPanel(options: {
         return
       event.preventDefault()
       event.stopImmediatePropagation()
-      clearPending(commandState)
-      beforeOpen?.()
-      restore.current = captureFocusRestoration(document.activeElement, 'native')
-      setInput('')
-      setSelectedName(undefined)
-      panelAccepted.current = false
-      setOpen(true)
+      openPanel()
     }
     document.addEventListener('keydown', keydown, true)
     return () => document.removeEventListener('keydown', keydown, true)
@@ -394,13 +438,18 @@ export function useCommandPanel(options: {
     store,
     shortcuts,
     beforeOpen,
+    openPanel,
   ])
 
   useEffect(() => {
     if (!open) return
     inputRef.current?.focus({ preventScroll: true })
     const outside = (event: PointerEvent): void => {
-      if (event.target instanceof Element && event.target.closest('.command-panel, .command-input-line')) return
+      if (
+        event.target instanceof Element &&
+        event.target.closest('.action-palette, .command-panel, .command-input-line')
+      )
+        return
       event.preventDefault()
       event.stopImmediatePropagation()
       if (event.button === 0) {
@@ -439,6 +488,8 @@ export function useCommandPanel(options: {
   }, [open, close])
 
   return {
+    targetTitle,
+    openPanel,
     cycleAppearance,
     menuViewCommands,
     showAgenda,

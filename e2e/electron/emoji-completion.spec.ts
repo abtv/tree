@@ -8,6 +8,7 @@ import {
   setAgendaToday,
   setCursor,
   setMainWindowContentSize,
+  titleStripHeight,
   showView,
   test,
   closeApp,
@@ -521,7 +522,7 @@ test.describe('Emoji completion in a small window', { tag: '@render' }, () => {
 
     await setMainWindowContentSize(app, { width: 800, height: 460 })
 
-    await expect.poll(() => window.evaluate(() => innerHeight)).toBeLessThan(500)
+    await expect.poll(() => window.evaluate(() => innerHeight)).toBe(460 + titleStripHeight)
     expect(initial!.y + initial!.height).toBeGreaterThan(await window.evaluate(() => innerHeight))
     await expect
       .poll(() =>

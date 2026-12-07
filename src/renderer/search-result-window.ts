@@ -15,6 +15,7 @@ export function computeSearchResultWindow(
   viewportStart: number,
   viewportHeight: number,
   selected: number,
+  desktopSections = false,
 ): ListWindow {
   const visible = computeListWindow({
     count: items.length,
@@ -25,7 +26,9 @@ export function computeSearchResultWindow(
     focusedIndex: selected,
   })
   const rowCount = (index: number): number =>
-    1 + Number(hasGroupHeading(items, index)) + Number(hasSavedResultsHeading(items, index))
+    1 +
+    Number(desktopSections ? index === 0 : hasGroupHeading(items, index)) +
+    Number(hasSavedResultsHeading(items, index))
   const pin = visible.pinnedIndex
   let remaining = MOUNTED_ROW_LIMIT - (pin === undefined ? 0 : rowCount(pin))
   let hasVisibleThumbnails = false

@@ -67,7 +67,20 @@ test(
       getComputedStyle(element).backgroundSize.split(' ').map(parseFloat),
     )
 
-    expect(block[0]).toBeCloseTo(14.4, 1)
+    const zeroWidth = await heading.evaluate((element) => {
+      const probe = document.createElement('span')
+      probe.style.font = getComputedStyle(element).font
+      probe.style.fontFamily = getComputedStyle(element).fontFamily
+      probe.style.fontSize = getComputedStyle(element).fontSize
+      probe.style.fontWeight = getComputedStyle(element).fontWeight
+      probe.style.display = 'inline-block'
+      probe.style.width = '1ch'
+      document.body.append(probe)
+      const width = probe.getBoundingClientRect().width
+      probe.remove()
+      return width
+    })
+    expect(block[0]).toBeCloseTo(zeroWidth, 1)
     expect(block[1]).toBe(30)
     await expect(heading).toHaveScreenshot('empty-parent-normal-dark.png')
 

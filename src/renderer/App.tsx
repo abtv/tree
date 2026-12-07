@@ -425,7 +425,7 @@ export function App({
       const findFocused = active instanceof Element && active.closest('.local-search-panel') !== null
       const drafting = store.search.session.getSnapshot().draft !== undefined
       if (drafting) store.search.cancelDraft()
-      if (drafting || findFocused) restoreSearchFocus()
+      if (drafting || findFocused || active?.matches('.open-actions')) restoreSearchFocus()
     },
     showView: panelShowView,
   })
@@ -676,14 +676,15 @@ export function App({
       context={commandPanel.context}
       run={commandPanel.run}
       shortcuts={shortcuts}
+      targetTitle={workspaceTabsAvailable ? commandPanel.targetTitle : undefined}
     />
   ) : null
   const commandInput = (
     <label className="command-input-line">
-      {vimEnabled ? <span>:</span> : null}
+      {vimEnabled && !workspaceTabsAvailable ? <span aria-hidden="true">:</span> : null}
       <input
         ref={bindCommandInput}
-        placeholder={vimEnabled ? undefined : 'Run Command'}
+        placeholder={workspaceTabsAvailable ? 'Find an action…' : vimEnabled ? undefined : 'Run Command'}
         value={commandPanel.input}
         onChange={(event) => commandPanel.changeInput(event.target.value)}
         aria-label="Command"
@@ -700,6 +701,33 @@ export function App({
         }
       />
     </label>
+  )
+
+  const desktopPalette = workspaceTabsAvailable && commandPanel.open
+  const commandOverlay = desktopPalette ? (
+    <div
+      className="action-palette"
+      role="dialog"
+      aria-label="Actions"
+      onMouseDown={(event) => {
+        if (event.target instanceof Element && !event.target.closest('.command-input-line, .command-panel'))
+          event.preventDefault()
+      }}
+    >
+      {commandInput}
+      {commandList}
+      {commandPanel.matches.length === 0 && <div className="action-empty">No matching actions</div>}
+      <footer>
+        <span className="command-count">
+          {commandPanel.matches.length} of {commandPanel.total}
+        </span>
+        <span>↑ ↓ Navigate</span>
+        <span>↵ Run</span>
+        <span>Esc Close</span>
+      </footer>
+    </div>
+  ) : (
+    commandList
   )
 
   if (state.status === 'loading')
@@ -726,7 +754,7 @@ export function App({
               : 'The existing data was left unchanged.'}
           </p>
         </main>
-        {commandList}
+        {commandOverlay}
         <StatusBar>
           <div className="status-notifications">
             {operationError}
@@ -734,8 +762,8 @@ export function App({
             {platformStatus}
           </div>
           <div className="status-controls">
-            {commandPanel.open ? commandInput : commandPanel.message}
-            {commandPanel.open ? (
+            {commandPanel.open && !desktopPalette ? commandInput : commandPanel.message}
+            {commandPanel.open && !desktopPalette ? (
               <span className="command-count">
                 {commandPanel.matches.length} of {commandPanel.total}
               </span>
@@ -1133,7 +1161,7 @@ export function App({
         </section>
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />
-      {commandList}
+      {commandOverlay}
       {!vimHelpOpen && search.visible && !commandPanel.open && !vimEnabled ? (
         <section className="local-search-panel" aria-label="Find in current view" data-editor-focus-borrow>
           <SearchPrompt
@@ -1246,19 +1274,31 @@ export function App({
               />
             </div>
           ) : null}
-          {commandPanel.open ? (
+          {workspaceTabsAvailable && !vimEnabled && !vimHelpOpen && !commandPanel.open && (
+            <button
+              className="open-actions"
+              data-editor-focus-borrow=""
+              type="button"
+              title={`Find an action (${shortcuts.format({ key: 'P', shift: true })})`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={commandPanel.openPanel}
+            >
+              Actions…
+            </button>
+          )}
+          {commandPanel.open && !desktopPalette ? (
             commandInput
           ) : commandPanel.message !== undefined ? (
             <span className="command-error" role="status">
               {commandPanel.message}
             </span>
           ) : null}
-          {commandPanel.open ? (
+          {commandPanel.open && !desktopPalette ? (
             <span className="command-count">
               {commandPanel.matches.length} of {commandPanel.total}
             </span>
           ) : (
-            <UpdateStatus hidden={commandPanel.message !== undefined} />
+            <UpdateStatus hidden={commandPanel.open || commandPanel.message !== undefined} />
           )}
           {vimEnabled && !vimHelpOpen ? (
             <div className={`vim-mode vim-mode-${vimMode}`} aria-label="Vim mode">

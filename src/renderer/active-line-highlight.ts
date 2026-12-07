@@ -1,4 +1,4 @@
-import { getSelectionEndpoints, hasMultiCharacterSelection } from './editor-dom'
+import { copyEditorMetrics, getSelectionEndpoints, hasMultiCharacterSelection } from './editor-dom'
 
 /** Paint-only projection of the current caret. Never changes selection, focus or document state. */
 export function createActiveLineHighlight() {
@@ -236,30 +236,7 @@ function textareaCaretRect(input: HTMLTextAreaElement, normal: boolean): DOMRect
   const bounds = input.getBoundingClientRect()
   const style = getComputedStyle(input)
   const mirror = input.ownerDocument.createElement('div')
-  // A computed font shorthand can be empty when the editor disables ligatures.
-  // Copy the longhands so the mirror never falls back to the body's text metrics.
-  for (const property of [
-    'font-family',
-    'font-size',
-    'font-weight',
-    'font-style',
-    'font-variant',
-    'font-stretch',
-    'line-height',
-    'letter-spacing',
-    'word-spacing',
-    'padding',
-    'border',
-    'box-sizing',
-    'word-break',
-    'overflow-wrap',
-    'tab-size',
-    'text-indent',
-    'direction',
-    'unicode-bidi',
-    'text-align',
-  ])
-    mirror.style.setProperty(property, style.getPropertyValue(property))
+  copyEditorMetrics(style, mirror)
   Object.assign(mirror.style, {
     position: 'fixed',
     visibility: 'hidden',
@@ -270,13 +247,14 @@ function textareaCaretRect(input: HTMLTextAreaElement, normal: boolean): DOMRect
     width: `${bounds.width}px`,
   })
   const cursor = normal || input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd
-  mirror.append(input.ownerDocument.createTextNode(input.value.slice(0, cursor)))
-  const marker = input.ownerDocument.createElement('span')
-  marker.textContent = input.value.slice(cursor, cursor + 1) || '\u200b'
-  mirror.append(marker, input.ownerDocument.createTextNode(input.value.slice(cursor + 1)))
+  const text = input.ownerDocument.createTextNode(input.value + '\u200b')
+  mirror.append(text)
+  const range = input.ownerDocument.createRange()
+  range.setStart(text, cursor)
+  range.setEnd(text, cursor + (input.value.codePointAt(cursor)! > 0xffff ? 2 : 1))
   input.ownerDocument.body.append(mirror)
   try {
-    return marker.getBoundingClientRect()
+    return range.getBoundingClientRect()
   } finally {
     mirror.remove()
   }

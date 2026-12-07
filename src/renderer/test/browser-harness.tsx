@@ -29,14 +29,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean }) {
+export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean; workspaceTabsAvailable?: boolean }) {
   await document.fonts.load('15px "JetBrains Mono"')
   const harness = await createRealStoreHarness(options)
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   mounted = { root, container }
-  root.render(<App store={harness.store} initialVimEnabled={options.vimEnabled} />)
+  root.render(
+    <App
+      store={harness.store}
+      initialVimEnabled={options.vimEnabled}
+      workspaceTabsAvailable={options.workspaceTabsAvailable ?? true}
+    />,
+  )
   return { ...harness, container }
 }
 

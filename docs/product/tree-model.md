@@ -53,7 +53,7 @@ Node text is always edited inline. A node must not have a persistent input borde
 
 Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
 
-Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 character cells of the editor's monospace font, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree and in Agenda notes (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
+Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree and in Agenda notes (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, and the text editor has its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same character-cell limit.
 
@@ -124,7 +124,7 @@ A thin location bar at the top of the application displays the current location.
 
 At the root level, the location bar displays only an outline-root glyph representing the implicit document container. The document container itself has no visible text label.
 
-Tree and Agenda use the same location bar insets and vertically centered 18px location icons. The root glyph has a `Top level` tooltip; the calendar glyph has an `Agenda` tooltip and accessible name. Text path segments use the same `›` separator in both views.
+Tree and Agenda use the same location bar insets and vertically centered location icons of the same size. The root glyph has a `Top level` tooltip; the calendar glyph has an `Agenda` tooltip and accessible name. Text path segments use the same `›` separator in both views.
 
 Below the root level, the bar displays the location path, beginning with the outline-root glyph and continuing through every ancestor to the current parent. The current parent is the final segment.
 

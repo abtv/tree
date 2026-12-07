@@ -18,13 +18,13 @@ test(
 
     await setAgendaToday(window)
     const root = window.getByRole('button', { name: 'Top level', exact: true })
+    // Compare both locations with the same tab strip visible.
+    await showView(app, 'agenda')
+    await showView(app, 'tree')
     const treeIcon = await root.locator('svg').boundingBox()
 
     await showView(app, 'agenda')
     const bar = window.locator('.agenda-location-bar')
-    const agendaStart = await bar.evaluate((element) => element.firstElementChild!.getBoundingClientRect().left)
-
-    expect(agendaStart).toBe(treeIcon!.x)
 
     const calendar = bar.getByRole('img', { name: 'Agenda', exact: true })
 

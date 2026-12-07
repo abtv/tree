@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   availableCommands,
+  actionLabel,
   type ApplicationCommand,
   commandRegistry,
   matchCommands,
@@ -60,6 +61,26 @@ describe('command registry', () => {
 
     expect(matchCommands('find', ['find-more'], [prefix, exact, alias])).toEqual([exact, alias, prefix])
     expect(matchCommands('two words', [], [command('lookup', ['two words'])])).toEqual([])
+  })
+
+  it('matches readable labels with spaces and keeps command identifiers and aliases available', () => {
+    const context = {
+      alwaysOnTop: false,
+      appearance: 'system',
+      vimEnabled: true,
+      lineNumbers: false,
+      view: 'tree',
+      marked: true,
+      starred: false,
+    } as const
+    const commands = commandRegistry.map((command) => ({ ...command, label: actionLabel(command, context) }))
+    const find = (query: string) => matchCommands(query, [], commands).map((command) => command.name)
+
+    expect(find('REMOVE MARK')).toEqual(['toggle-mark-node'])
+    expect(find('Star node')).toEqual(['toggle-star-node'])
+    expect(find('turn off vim')).toEqual(['toggle-vim-editing'])
+    expect(find('toggle-mark-node')).toEqual(['toggle-mark-node'])
+    expect(find('q')[0]).toBe('quit')
   })
 
   it('keeps quit unchecked in every context', () => {

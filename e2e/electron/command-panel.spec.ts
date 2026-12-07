@@ -120,12 +120,12 @@ test.describe('Normal command panel', () => {
 
       await window.keyboard.press('Control+n')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('about-tree')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Mark node')
 
       await window.keyboard.press('ArrowDown')
       await window.keyboard.press('Control+p')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('about-tree')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Mark node')
 
       await window.getByRole('combobox').pressSequentially('appearance')
 
@@ -178,7 +178,7 @@ test.describe('Normal command panel', () => {
           options?.callback?.()
         }
       })
-      await node(window, 2).click({ button: 'right' })
+      await node(window, 2).click({ button: 'right', position: { x: 8, y: 8 } })
 
       await expect(window.locator('.command-panel')).toHaveCount(0)
 
@@ -256,6 +256,8 @@ test.describe('Normal command panel', () => {
         'set-appearance-auto',
         'set-appearance-light',
         'set-appearance-dark',
+        'toggle-mark-node',
+        'toggle-star-node',
         'about-tree',
         'check-for-updates',
         'close-tab',
@@ -275,9 +277,7 @@ test.describe('Normal command panel', () => {
         'show-tree',
         'toggle-keyword',
         'toggle-line-numbers',
-        'toggle-mark-node',
         'toggle-pin-tab',
-        'toggle-star-node',
         'toggle-vim-editing',
         'update-app',
       ])
@@ -560,7 +560,7 @@ test.describe('Normal command panel', () => {
         const before = await editor.boundingBox()
 
         await open(window)
-        const panel = await window.locator('.command-panel').boundingBox()
+        const panel = await window.getByRole('dialog', { name: 'Actions' }).boundingBox()
 
         const status = await window.locator('.status-bar').boundingBox()
         const mode = await window.getByLabel('Vim mode').boundingBox()
@@ -568,9 +568,10 @@ test.describe('Normal command panel', () => {
 
         expect(mode!.x + mode!.width + 12).toBe(pin!.x)
         await expect(window.locator('.vim-toggle')).toHaveCount(0)
-        expect(panel!.y + panel!.height).toBe(status!.y)
-        expect(panel!.x).toBe(0)
-        expect(panel!.width).toBe(status!.width)
+        expect(panel!.y + panel!.height).toBeLessThan(status!.y)
+        expect(panel!.x + panel!.width / 2).toBeCloseTo(status!.width / 2, 0)
+        expect(panel!.y + panel!.height / 2).toBeCloseTo(status!.y / 2, 0)
+        await expect(window.locator('.action-group', { hasText: 'Command panel review' })).toBeVisible()
         expect(await editor.boundingBox()).toEqual(before)
 
         await expect(window).toHaveScreenshot(macOSSnapshot(`command-panel-${appearance}.png`))
@@ -606,10 +607,44 @@ test.describe('Normal command panel', () => {
 })
 
 test.describe('Command panel application shortcut', () => {
+  // @requirement PRODUCT.md §20.2.28
+  test(
+    'returns typing to the editor after keyboard activation of Actions',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'one', text: 'draft proof', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'one' },
+      })
+      const { window } = await launchTree(userDataDir, { vimPreference: false })
+      const editor = node(window, 1)
+      await editor.focus()
+      await setCursor(editor, 6)
+      const actions = window.getByRole('button', { name: 'Actions…' })
+
+      await actions.focus()
+      await window.keyboard.press('Space')
+      const palette = window.getByRole('dialog', { name: 'Actions' })
+      await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
+      await palette.getByRole('combobox').fill('Mark node')
+      await expect(palette.getByRole('option', { selected: true })).toContainText('Mark node')
+      await window.keyboard.press('Enter')
+      await actions.click()
+      await palette.getByRole('combobox').fill('Remove mark')
+      await expect(palette.getByRole('option')).toContainText('Remove mark')
+      await window.keyboard.press('Escape')
+
+      await expect(palette).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await window.keyboard.type('a ')
+      await expect(editor).toHaveValue('draft a proof')
+    },
+  )
+
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.2.28
     test(
-      `shows the Run Command placeholder without a prefix in standard editing in ${appearance}`,
+      `shows the action search placeholder without a prefix in standard editing in ${appearance}`,
       {
         tag: '@render',
       },
@@ -627,9 +662,9 @@ test.describe('Command panel application shortcut', () => {
         const line = window.locator('.command-input-line')
         const input = window.getByRole('combobox', { name: 'Command' })
         await expect(input).toBeFocused()
-        await expect(input).toHaveAttribute('placeholder', 'Run Command')
+        await expect(input).toHaveAttribute('placeholder', 'Find an action…')
         await expect(line).toHaveText('')
-        expect((await input.boundingBox())!.x).toBe((await line.boundingBox())!.x)
+        expect((await input.boundingBox())!.x).toBeGreaterThan((await line.boundingBox())!.x)
 
         await expect(window).toHaveScreenshot(macOSSnapshot(`command-panel-standard-${appearance}.png`))
 
@@ -729,6 +764,7 @@ test.describe('Command panel application shortcut', () => {
         await window.keyboard.press(key)
         if (mode === 'REPLACE') await window.keyboard.type('X')
         if (mode === 'VISUAL') await window.keyboard.press('l')
+        const visibleTitle = await editor.inputValue()
         const selection = () =>
           editor.evaluate((element) => {
             const input = element as HTMLTextAreaElement
@@ -739,6 +775,7 @@ test.describe('Command panel application shortcut', () => {
         await window.keyboard.press('Meta+Shift+p')
 
         await expect(window.getByRole('combobox')).toBeFocused()
+        await expect(window.locator('.action-group').first()).toHaveText(visibleTitle)
 
         await window.keyboard.press('Escape')
 

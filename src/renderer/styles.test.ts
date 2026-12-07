@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest'
 import styles from './styles.css?raw'
+import desktopStyles from './desktop-workspace.css?raw'
 import grayStyles from './gray.css?raw'
 import browserStyles from '../web/styles.css?raw'
 
@@ -129,6 +130,7 @@ function colorLiterals(source: string): string[] {
 
 it.each([
   ['shared', styles],
+  ['desktop', desktopStyles],
   ['Gray', grayStyles],
   ['browser', browserStyles],
 ])('declares %s color values only as custom properties', (_, source) => {

@@ -29,8 +29,7 @@ for (const appearance of ['dark', 'light'] as const) {
         .locator('.scroll-viewport')
         .evaluate((element) => getComputedStyle(element).backgroundImage)
 
-      if (appearance === 'light') expect(gridImage).toContain('rgb(230, 223, 208)')
-      else expect(gridImage).not.toContain('rgb(230, 223, 208)')
+      expect(gridImage).not.toContain('rgb(230, 223, 208)')
 
       const opposite = appearance === 'dark' ? 'light' : 'dark'
 

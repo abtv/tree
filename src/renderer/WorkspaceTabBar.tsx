@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Document, NodeId } from '../domain/document'
 import {
   workspaceTabShortcutDigit,
@@ -9,6 +9,7 @@ import {
 import { PinIcon } from './AlwaysOnTopToggle'
 import { OutlineRootIcon } from './LocationBar'
 import { workspaceTabDragStep } from './workspace-tab-drag'
+import { autoScrollStep } from './list-window'
 import type { ShortcutProfile } from './shortcut-profile'
 
 export interface ActiveWorkspacePlace {
@@ -49,11 +50,33 @@ export function WorkspaceTabBar({
 }): React.JSX.Element {
   // The strip, not the tab, captures the pointer: reordering moves the tab's DOM node, which would
   // release a capture held by the tab itself.
-  const drag = useRef<{ id: number; pointerId: number; originX: number; width: number; dragging: boolean } | undefined>(
-    undefined,
-  )
+  const drag = useRef<
+    { id: number; pointerId: number; originX: number; clientX: number; width: number; dragging: boolean } | undefined
+  >(undefined)
   const [dragOffset, setDragOffset] = useState<{ id: number; x: number }>()
   const strip = useRef<HTMLDivElement>(null)
+  const [scrollStep, setScrollStep] = useState(0)
+  useEffect(() => {
+    const list = strip.current
+    if (!list || scrollStep === 0) return
+    const timer = window.setInterval(() => {
+      if (drag.current?.dragging) list.scrollLeft += scrollStep
+    }, 16)
+    return () => window.clearInterval(timer)
+  }, [scrollStep])
+  useLayoutEffect(() => {
+    const list = strip.current
+    if (!list) return
+    const revealActive = (): void => {
+      if (list.scrollWidth <= list.clientWidth || drag.current?.dragging) return
+      const activeTab = list.querySelector<HTMLElement>('[aria-selected="true"]')
+      activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    revealActive()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(revealActive)
+    observer?.observe(list)
+    return () => observer?.disconnect()
+  }, [tabs.active, tabs.tabs.length])
 
   const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number, pinned: boolean): void => {
     if (!canChange()) return
@@ -66,13 +89,20 @@ export function WorkspaceTabBar({
     onSelect(index)
     strip.current?.setPointerCapture(event.pointerId)
     const width = event.currentTarget.getBoundingClientRect().width
-    drag.current = { id, pointerId: event.pointerId, originX: event.clientX, width, dragging: false }
+    drag.current = {
+      id,
+      pointerId: event.pointerId,
+      originX: event.clientX + (strip.current?.scrollLeft ?? 0),
+      clientX: event.clientX,
+      width,
+      dragging: false,
+    }
   }
 
-  const moveDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+  const positionDrag = (): void => {
     const current = drag.current
-    if (current === undefined || current.pointerId !== event.pointerId) return
-    const offset = event.clientX - current.originX
+    if (!current) return
+    const offset = current.clientX + (strip.current?.scrollLeft ?? 0) - current.originX
     if (!current.dragging && Math.abs(offset) < DRAG_THRESHOLD) return
     current.dragging = true
     const live = getTabs().tabs
@@ -84,9 +114,21 @@ export function WorkspaceTabBar({
     setDragOffset({ id: current.id, x: step.offset })
   }
 
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const current = drag.current
+    if (!current || current.pointerId !== event.pointerId) return
+    current.clientX = event.clientX
+    positionDrag()
+    const list = event.currentTarget
+    if (current.dragging && list.scrollWidth > list.clientWidth) {
+      setScrollStep(autoScrollStep(event.clientX - list.getBoundingClientRect().left, list.clientWidth))
+    }
+  }
+
   const endDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (drag.current?.pointerId !== event.pointerId) return
     drag.current = undefined
+    setScrollStep(0)
     setDragOffset(undefined)
   }
 
@@ -97,6 +139,9 @@ export function WorkspaceTabBar({
       role="tablist"
       aria-label="Workspace tabs"
       onPointerMove={moveDrag}
+      onScroll={() => {
+        if (drag.current?.dragging) positionDrag()
+      }}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
@@ -150,17 +195,19 @@ export function WorkspaceTabBar({
                 </svg>
               </button>
             )}
-            <span className="workspace-tab-title">
-              {title.kind === 'root' ? (
-                <span className="workspace-tab-root">
-                  <OutlineRootIcon />
-                </span>
-              ) : (
-                titleLabel(title)
-              )}
-            </span>
-            <span className="workspace-tab-shortcut" aria-hidden="true">
-              {digit === undefined ? '' : shortcuts.format({ key: String(digit) })}
+            <span className="workspace-tab-caption">
+              <span className="workspace-tab-title">
+                {title.kind === 'root' ? (
+                  <span className="workspace-tab-root">
+                    <OutlineRootIcon />
+                  </span>
+                ) : (
+                  titleLabel(title)
+                )}
+              </span>
+              <span className="workspace-tab-shortcut" aria-hidden="true">
+                {digit === undefined ? '' : shortcuts.format({ key: String(digit) })}
+              </span>
             </span>
           </div>
         )

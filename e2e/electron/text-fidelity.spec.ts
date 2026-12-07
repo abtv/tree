@@ -162,6 +162,7 @@ async function expectLigaturesDetected(window: Page, source: Locator, name: stri
   try {
     await source.evaluate((element) => {
       const styled = element as HTMLElement
+      styled.style.fontFamily = 'JetBrains Mono'
       styled.style.fontVariantLigatures = 'normal'
       styled.style.fontFeatureSettings = '"liga" 1, "clig" 1, "calt" 1, "dlig" 1, "hlig" 1'
     })

@@ -383,7 +383,7 @@ test.describe('active row (one editing mode)', () => {
       await input.focus()
       await setCursor(input, 0)
 
-      const prefix = 'abcdefghij'.repeat(10)
+      const prefix = 'abcdefghij'.repeat(14)
       await input.pressSequentially(prefix)
 
       await expect(input).toHaveText(`${prefix}Wordtag`)
@@ -407,7 +407,7 @@ test.describe('active row (one editing mode)', () => {
     const entries = ['😀', '👩‍💻'].flatMap((emoji, group) =>
       Array.from({ length: 41 }, (_, index) => ({
         id: `emoji-${group}-${index}`,
-        text: `${'A'.repeat(90 + index)}${emoji}${'B'.repeat(150)}`,
+        text: `${'A'.repeat(61 + index)}${emoji}${'B'.repeat(150)}`,
         children: [],
       })),
     )

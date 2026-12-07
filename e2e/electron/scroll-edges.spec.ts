@@ -67,7 +67,7 @@ test.describe('scroll edges', { tag: '@render' }, () => {
       const size = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })))
 
       await expect(page).toHaveScreenshot(`scroll-edge-top-${appearance}.png`, {
-        clip: { x: 0, y: 0, width: 320, height: 80 },
+        clip: { x: 0, y: (await page.locator('.scroll-viewport').boundingBox())!.y - 8, width: 320, height: 80 },
       })
       await expect(page).toHaveScreenshot(`scroll-edge-bottom-${appearance}.png`, {
         clip: { x: 0, y: size.height - 80, width: 320, height: 80 },

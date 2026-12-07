@@ -497,7 +497,7 @@ export const screenshotContentSize = { width: 1000, height: 600 } as const
 // The window title strip (PRODUCT.md §20.5) is part of the content view because the system title bar is
 // hidden. The requested height is the area below the strip, so layout tests keep the same room for the
 // toolbar, the list, and the status bar.
-export const titleStripHeight = 28
+export const titleStripHeight = 46
 
 export async function setMainWindowContentSize(
   app: ElectronApplication,

@@ -44,7 +44,7 @@ At or below 100 visible rows, the list renders every row, including inline desce
 
 ### 20.3 Typography
 
-The application uses the bundled JetBrains Mono typeface for all user-interface text. The bundled
+Desktop uses the proportional system font for notes, paths, and action names. Keyboard shortcuts, line numbers, and Vim indicators use JetBrains Mono. The browser uses JetBrains Mono throughout. The bundled
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
@@ -74,11 +74,11 @@ Save-error and inline image-error messages remain legible against the document s
 
 The application must not show unintended flashes of a contrasting background during startup, renderer loading or reloading, closing, or system appearance changes. In dark appearance, even a brief white or light-background flash is a visual defect. This applies to the whole application window, including the native surface before the renderer paints and while it is torn down. The native window background matches the document surface from window creation through closing, including after a system appearance change.
 
-On desktop, the document first appears with the bundled editor font, so late font loading does not hide text or move visible rows. If the font cannot load, the editor opens with the available fallback.
+Desktop note text uses the system font from first paint. Vim's block covers the character under the caret, including narrow and wide glyphs and soft-wrapped text.
 
 The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance while one workspace tab is open. With two or more tabs, the tabs replace the title and the strip takes the shade of §27.4. The system title bar is not shown, so with one tab the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
 
-The window controls are centered vertically in the strip and horizontally in the inset at its left end that the workspace tabs leave clear (§27.4), so the space before the close button equals the space after the zoom button. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the two spaces differ slightly.
+The window controls are centered vertically in the strip with clearance between the controls and the rounded tab track (§27.4). The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the two spaces differ slightly.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 
@@ -90,7 +90,7 @@ The dark appearance uses a palette adapted from the Emacs port of the Zenburn co
 * The gutter dots of node rows are light warm gray, so they stay quiet beside the text.
 * The outer ring of a node with children is a darker warm beige than the surface and its disclosure chevron is a mid warm gray, so both stay visible on the cream surface.
 * Links are a muted blue.
-* The content area of the light appearance carries a faint dot grid with a 20px pitch, like dotted notebook paper; the grid scrolls with the content, stays beneath the toolbar and status bar, and is absent from the dark appearance.
+* The browser content area of the light appearance carries a faint dot grid with a 20px pitch, like dotted notebook paper; the grid scrolls with the content, stays beneath the toolbar and status bar, and is absent from the dark appearance.
 
 The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/nightfox.nvim), via its [Ghostty palette](https://github.com/mbadolato/iTerm2-Color-Schemes/blob/master/ghostty/Dayfox), with a custom `#dddddd` background, dark violet text, muted gray-violet controls and no dot grid or depth coloring.
 

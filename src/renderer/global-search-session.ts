@@ -109,14 +109,14 @@ export class GlobalSearchSession {
     this.edit(query)
   }
 
-  public moveResult(direction: -1 | 1): void {
+  public moveResult(direction: -1 | 1, includeHeadings = true): void {
     const { items, selected, selectedPart, pending } = this.snapshot
     if (pending || !items?.length) return
-    if (direction === 1 && selectedPart === 'heading') {
+    if (includeHeadings && direction === 1 && selectedPart === 'heading') {
       this.set({ ...this.snapshot, selectedPart: 'node' })
       return
     }
-    if (direction === -1 && selectedPart === 'node' && hasGroupHeading(items, selected)) {
+    if (includeHeadings && direction === -1 && selectedPart === 'node' && hasGroupHeading(items, selected)) {
       this.set({ ...this.snapshot, selectedPart: 'heading' })
       return
     }
@@ -124,7 +124,7 @@ export class GlobalSearchSession {
     this.set({
       ...this.snapshot,
       selected: next,
-      selectedPart: direction === 1 && hasGroupHeading(items, next) ? 'heading' : 'node',
+      selectedPart: includeHeadings && direction === 1 && hasGroupHeading(items, next) ? 'heading' : 'node',
     })
   }
 

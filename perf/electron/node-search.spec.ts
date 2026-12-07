@@ -76,10 +76,7 @@ test('complete-document search keeps rendered results bounded and accepts fresh 
   const completeMs = performance.now() - start
   expect(await window.getByRole('option').count()).toBeLessThanOrEqual(40)
   await window.keyboard.press('ArrowUp')
-  await expect(window.locator('.recent-node-group-path[aria-selected="true"]')).toHaveText('Parent')
-  await window.keyboard.press('ArrowUp')
   await expect(window.locator('[role="option"][aria-selected="true"]')).toContainText('Needle 9999')
-  await window.keyboard.press('ArrowDown')
   await window.keyboard.press('ArrowDown')
   const arrowPaint = await input.evaluate(async (element) => {
     const samples: number[] = []

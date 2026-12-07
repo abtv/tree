@@ -25,7 +25,7 @@ async function openSearch(f: Awaited<ReturnType<typeof createAppHarness>>) {
 
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.3
-it('combines literal terms through ancestors and highlights them in the grouped path and titles', async () => {
+it('combines literal terms through ancestors and highlights them in each result path and title', async () => {
   const document_: Document = {
     roots: [
       {
@@ -79,7 +79,7 @@ it('combines literal terms through ancestors and highlights them in the grouped 
   await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
   const { input, query, results } = await openSearch(f)
   const rows = () => results().querySelectorAll('.recent-node-row')
-  const rowMatches = (index: number) => texts(rows()[index]!.querySelectorAll('.node-search-match'))
+  const rowMatches = (index: number) => texts(rows()[index]!.querySelectorAll('.recent-node-text .node-search-match'))
 
   await query('@alex   #k8s &meeting infrastructure opensearch')
 
@@ -88,7 +88,7 @@ it('combines literal terms through ancestors and highlights them in the grouped 
     '@Alex #K8s &Meeting Infrastructure opensearch',
     'opensearch-dashboards',
   ])
-  expect(texts(results().querySelectorAll('.recent-node-group-path .node-search-match'))).toEqual([
+  expect(texts(results().querySelectorAll('.recent-node-path .node-search-match'))).toEqual([
     '@Alex',
     'Infrastructure',
     '#K8s',
@@ -98,7 +98,7 @@ it('combines literal terms through ancestors and highlights them in the grouped 
 
   await query('tect image')
 
-  expect(texts(results().querySelectorAll('.recent-node-group-path .node-search-match'))).toEqual(['Image'])
+  expect(texts(results().querySelectorAll('.recent-node-path .node-search-match'))).toEqual(['Image', 'Image'])
   expect(rowMatches(0)).toEqual(['image', 'tect', 'image'])
   expect(rowMatches(1)).toEqual(['tect'])
 

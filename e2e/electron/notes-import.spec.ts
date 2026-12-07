@@ -295,13 +295,13 @@ test.describe('desktop Import Notes', { tag: '@boundary' }, () => {
     await expect
       .poll(() =>
         window.evaluate(() => {
-          const command = document.querySelector('.command-panel')!.getBoundingClientRect()
+          const command = document.querySelector('.action-palette')!.getBoundingClientRect()
           const footer = document.querySelector('.status-bar')!.getBoundingClientRect()
 
-          return { panelGap: footer.top - command.bottom, viewportGap: innerHeight - footer.bottom }
+          return { aboveStatus: command.bottom < footer.top, viewportGap: innerHeight - footer.bottom }
         }),
       )
-      .toEqual({ panelGap: 0, viewportGap: 0 })
+      .toEqual({ aboveStatus: true, viewportGap: 0 })
 
     await window.keyboard.press('Enter')
     const dialog = window.getByRole('dialog')

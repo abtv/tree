@@ -71,7 +71,7 @@ test.describe('compact layout density', () => {
 
     expect(bar.height).toBeCloseTo(30, 0)
     expect(first.height).toBeCloseTo(25, 0)
-    expect(first.top - bar.bottom).toBeCloseTo(48, 0)
+    expect(first.top - bar.bottom).toBeCloseTo(45, 0)
 
     // The 27px status bar at the bottom takes the space of one row.
     await expect(node(window, 13)).toBeInViewport({ ratio: 1 })
@@ -115,8 +115,8 @@ test.describe('compact layout density', () => {
       const firstBefore = await rowRect(window, 0)
 
       expect(heading.top - bar.bottom).toBeCloseTo(10, 0)
-      expect(firstBefore.top - heading.bottom).toBeCloseTo(6, 0)
-      expect(firstBefore.top - bar.bottom).toBeCloseTo(48, 0)
+      expect(firstBefore.top - heading.bottom).toBeCloseTo(5, 0)
+      expect(firstBefore.top - bar.bottom).toBeCloseTo(45, 0)
       expect((await selectorRect(window, '.drop-zone-start')).height).toBe(0)
       expect((await selectorRect(window, '.drop-zone-end')).height).toBe(0)
 
@@ -129,7 +129,7 @@ test.describe('compact layout density', () => {
       const firstDuring = await rowRect(window, 0)
 
       expect(firstDuring.top).toBeCloseTo(firstBefore.top, 0)
-      expect(firstDuring.top - heading.bottom).toBeCloseTo(6, 0)
+      expect(firstDuring.top - heading.bottom).toBeCloseTo(5, 0)
 
       const firstBox = await window.locator('.node-row').first().boundingBox()
       if (firstBox === null) throw new Error('The first row was not rendered.')

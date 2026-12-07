@@ -26,6 +26,36 @@ import {
 
 const launchTree = (userDataDir: string) => launchTreeBase(userDataDir, { initialMode: 'normal' })
 
+// Compare horizontal positions in the two actual fonts, relative to the start of each text line.
+async function nearestLetter(
+  from: import('@playwright/test').Locator,
+  offset: number,
+  to: import('@playwright/test').Locator,
+  lineStart: number,
+) {
+  function advances(input: Element) {
+    const text = (input as HTMLInputElement).value
+    const metrics = getComputedStyle(input)
+    const context = document.createElement('canvas').getContext('2d')!
+    context.font = metrics.fontWeight + ' ' + metrics.fontSize + ' ' + metrics.fontFamily
+    context.fontKerning = 'none'
+    return [...text].map((char) => context.measureText(char).width)
+  }
+  const origin = (await from.evaluate(advances)).slice(0, offset).reduce((a, b) => a + b, 0)
+  const widths = (await to.evaluate(advances)).slice(lineStart)
+  let x = 0
+  let nearest = 0
+  let distance = Infinity
+  for (const [index, width] of widths.entries()) {
+    if (Math.abs(origin - x) < distance) {
+      distance = Math.abs(origin - x)
+      nearest = index
+    }
+    x += width
+  }
+  return lineStart + nearest
+}
+
 const attachmentImageBytes = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAMgAAACWCAYAAACb3McZAAABmklEQVR4nO3TMRHAIADAQOSgqYpxBQZ6WWH44fcsGfNbG/g3bgfAywwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAOQJHaVsxH0sYAAAAASUVORK5CYII=',
   'base64',
@@ -80,7 +110,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await window.keyboard.press('k')
 
     await expect(note).not.toHaveClass(/node-input-image-caret/)
-    await expect(note).toHaveJSProperty('selectionStart', 13)
+    await expect(note).toHaveJSProperty('selectionStart', await nearestLetter(heading, 4, note, 9))
   })
 
   // @requirement PRODUCT.md §4.3
@@ -1143,7 +1173,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     const first = node(window, 1)
 
     await expect(first).toBeFocused()
-    await expect(first).toHaveJSProperty('selectionStart', 2)
+    await expect(first).toHaveJSProperty('selectionStart', await nearestLetter(last, 2, first, 0))
     await expect(first).not.toHaveClass(/node-input-image-caret/)
   })
 

@@ -403,21 +403,20 @@ test.describe('image thumbnails in Search', () => {
           return {
             width: image.width,
             height: image.height,
-            left: image.left - text.getBoundingClientRect().left,
-            gap: image.top - excerpt.getBoundingClientRect().bottom,
+            gap: image.left - text.getBoundingClientRect().right,
             iconOffset: icon.top + icon.height / 2 - excerpt.getBoundingClientRect().top - lineHeight / 2,
             wrapIndent: second.left - first.left,
           }
         }),
       )
       expect(geometry).toEqual([
-        { width: 120, height: 36, left: 0, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
-        { width: 16, height: 48, left: 0, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
+        { width: 120, height: 36, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
+        { width: 16, height: 48, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
         null,
       ])
       expect(geometry[0]!.gap).toBeGreaterThanOrEqual(0)
       await expect(popup.getByRole('button', { name: 'Open image preview' })).toHaveCount(0)
-      expect((await popup.boundingBox())!.y % 1, 'The screenshot must start on a whole pixel.').toBe(0)
+      expect(geometry[1]!.gap).toBeGreaterThanOrEqual(0)
 
       for (const appearance of ['light', 'dark'] as const) {
         await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)

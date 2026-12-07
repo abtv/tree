@@ -2,6 +2,69 @@
 import { expect, launchTree, seedDocument, setMainWindowContentSize, test } from './fixtures'
 import { caretGeometry } from './caret-line-geometry'
 
+// @requirement PRODUCT.md §20.2.4
+test(
+  'paints the Normal block at the width and position of each glyph across a wrap',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'draft', text: 'Wide initials and fine lines. '.repeat(16), children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'draft' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowContentSize(app, { width: 640, height: 520 })
+    const editor = window.locator('[data-node-id="draft"] .node-input')
+    await expect(editor).toBeFocused()
+    await window.keyboard.press('0')
+    const caret = async () => {
+      const shot = await editor.screenshot({ scale: 'css' })
+      return editor.evaluate(async (el, png) => {
+        const img = new Image()
+        img.src = 'data:image/png;base64,' + png
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = img.width
+        canvas.height = img.height
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = getComputedStyle(el, '::selection').backgroundColor
+        ctx.fillRect(0, 0, 1, 1)
+        const color = ctx.getImageData(0, 0, 1, 1).data
+        ctx.drawImage(img, 0, 0)
+        const pixels = ctx.getImageData(0, 0, img.width, img.height).data
+        let x = img.width
+        let y = img.height
+        let right = -1
+        for (let row = 0; row < img.height; row++) {
+          for (let col = 0; col < img.width; col++) {
+            const pixel = (row * img.width + col) * 4
+            if ([0, 1, 2].every((c) => pixels[pixel + c] === color[c])) {
+              x = Math.min(col, x)
+              y = Math.min(row, y)
+              right = Math.max(col, right)
+            }
+          }
+        }
+        return { text: document.getSelection()?.toString(), x, y, width: right - x + 1 }
+      }, shot.toString('base64'))
+    }
+    const wide = await caret()
+    expect(wide.text).toBe('W')
+    expect(wide.width).toBeGreaterThan(8)
+    await window.keyboard.press('l')
+    const narrow = await caret()
+    expect(narrow.text).toBe('i')
+    expect(narrow.width).toBeLessThan(wide.width / 2)
+    expect(Math.abs(narrow.x - wide.x - wide.width)).toBeLessThanOrEqual(1)
+    await window.keyboard.press('h')
+    await window.keyboard.press('j')
+    const wrapped = await caret()
+    expect(wrapped.x).toBeCloseTo(wide.x, 0)
+    expect(wrapped.y - wide.y).toBeCloseTo(20, 0)
+    await window.keyboard.press('k')
+    expect(await caret()).toEqual(wide)
+  },
+)
+
 for (const rich of [false, true]) {
   // @requirement PRODUCT.md §20.2.9
   // @requirement PRODUCT.md §20.8
