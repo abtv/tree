@@ -54,7 +54,7 @@ Performance assessment (PRODUCT.md §22.1): the correction costs a binary search
 
 #### 8.4.5 Row Grid and Number Column
 
-Tree and Agenda use the same two-column grid: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width. CSS caps editable text at 120 cells without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
+Tree and Agenda use the same two-column grid: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width; on desktop the column also has a minimum width (`--number-column-min`). CSS caps editable text at `120ch` of the editor font without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
 
 ---
 

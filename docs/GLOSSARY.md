@@ -44,7 +44,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Claude answers** (product) — The experimental desktop feature that asks the locally installed Claude Code about the selected node and inserts the answer into the notes. `PRODUCT.md §28`, `ARCHITECTURE.md §17.2`, ADR 0036, ADR 0037. *UI:* `Claude Answers (Experimental)`. *In code:* `createAgentRunner`, `EditorStore.evaluateWithAgent`.
 
-**Command panel** (product) — The input at the bottom of the window that lists and runs application commands. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
+**Command panel** (product) — The surface that lists and runs application commands: the action palette above the status bar on desktop, and an input in the status bar in the browser. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 
 **Completion** (product) — A popup suggestion that replaces the text the user is typing: a date, an emoji or a keyword. `PRODUCT.md §20.9`, `PRODUCT.md §20.12`, `PRODUCT.md §20.16.5`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
 

@@ -76,9 +76,9 @@ The application must not show unintended flashes of a contrasting background dur
 
 Desktop note text uses the system font from first paint. Vim's block covers the character under the caret, including narrow and wide glyphs and soft-wrapped text.
 
-The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance while one workspace tab is open. With two or more tabs, the tabs replace the title and the strip takes the shade of §27.4. The system title bar is not shown, so with one tab the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
+The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance while one workspace tab is open. With two or more tabs, the rounded tab track of §27.4 replaces the title. The system title bar is not shown, so with one tab the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
 
-The window controls are centered vertically in the strip with clearance between the controls and the rounded tab track (§27.4). The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the two spaces differ slightly.
+The window controls are centered vertically in the strip with clearance between the controls and the rounded tab track (§27.4). The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering and the clearance differ slightly.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 
