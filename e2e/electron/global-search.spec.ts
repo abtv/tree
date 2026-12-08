@@ -148,6 +148,7 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await expect(popup.getByText('No results')).toBeVisible()
 
     await input.fill('agen')
+    await expect(popup.getByRole('option', { selected: true })).toHaveText('Agenda')
     await window.keyboard.press('Enter')
 
     await expect(popup).toHaveCount(0)
