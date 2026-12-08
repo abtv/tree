@@ -17,8 +17,9 @@ import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
-import { captureFocusRestoration, getSelectionRange, nodeText } from './editor-dom'
+import { captureFocusRestoration, nodeText } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
+import { quitTree } from './application-commands'
 
 function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
   if (name === undefined) return 0
@@ -42,9 +43,13 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  /** Show Tree and Show Agenda (`docs/PRODUCT.md` §23.1), which do nothing for the view already shown. */
+  /**
+   * Show Tree and Show Agenda (`docs/PRODUCT.md` §23.1), which leave the shortcut reference and do nothing else for
+   * the view already shown.
+   */
   showView(view: 'tree' | 'agenda'): void
-  beforeMenuViewChange?: () => void
+  /** `toggle-keyword` (§20.16.1), run after the panel has restored the editor and its selection. */
+  toggleKeyword(): void
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
@@ -58,9 +63,8 @@ export function useCommandPanel(options: {
     options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const blocked = options.blocked ?? false
-  const { lineNumbers, applyLineNumbers } = options
+  const { lineNumbers, applyLineNumbers, toggleKeyword } = options
   const beforeOpen = options.beforeOpen
-  const beforeMenuViewChange = options.beforeMenuViewChange
   const { isEditorComposing } = options
   const searchCommand = options.searchCommand
   const showAbout = options.showAbout
@@ -231,14 +235,13 @@ export function useCommandPanel(options: {
     const runViewCommand = async (command: () => Promise<void>): Promise<void> => {
       if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null) return
       if (open) close()
-      beforeMenuViewChange?.()
       await command()
     }
     return {
       showAgenda: () => runViewCommand(showAgenda),
       showTree: () => runViewCommand(showTree),
     }
-  }, [open, close, beforeMenuViewChange, showAgenda, showTree])
+  }, [open, close, showAgenda, showTree])
 
   const run = useCallback(
     async (command: ApplicationCommand | undefined, source: 'panel' | 'leader' = 'panel') => {
@@ -269,17 +272,7 @@ export function useCommandPanel(options: {
             },
             toggleKeyword: async () => {
               // Closing the panel has already restored the editor and its selection.
-              const active = document.activeElement
-              const snapshot = store.getSnapshot()
-              if (snapshot.status !== 'ready') return
-              // On the selected keyword heading the command removes that keyword (§20.16.4).
-              if (snapshot.keywordView?.headingSelected === true) {
-                store.toggleKeywordPhrase(snapshot.keywordView.label)
-                return
-              }
-              if (!(active instanceof HTMLElement) || !active.matches('.node-input')) return
-              const { start, end } = getSelectionRange(active)
-              store.toggleKeyword(snapshot.focus.nodeId, start, end)
+              toggleKeyword()
             },
             reindexAllImages: async () => store.reindexAllImages(),
             showAbout: async () => {
@@ -293,7 +286,7 @@ export function useCommandPanel(options: {
               // Closing the panel has already restored the editor, whose caret the tab being left keeps.
               workspaceTabs?.run(tabCommand)
             },
-            quit: () => window.treeApi.quit(),
+            quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,
             setLineNumbers: applyLineNumbers,
             showAgenda,
@@ -336,6 +329,7 @@ export function useCommandPanel(options: {
       view,
       showAgenda,
       showTree,
+      toggleKeyword,
       menuCommands,
       menuEntries,
       workspaceTabs,

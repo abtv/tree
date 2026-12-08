@@ -35,6 +35,8 @@ When leaving the window closes the focused surface, as it cancels unconfirmed se
 
 `Cmd+Q` quits the application, including when focus is in an editable node.
 
+If the application rejects the quit request, the application stays open and the reason appears as an operation error (§20.15). This applies to `Cmd+Q` in an editor, the `quit` command (§20.2.30) and `<Leader>q` (§20.2.32).
+
 ### 9.2 Window Close
 
 Closing the main window quits the application on macOS, including when the application is inactive. It follows the same save-before-quit behavior as `Cmd+Q`: §16.1 defines that behavior, §16.2 defines quitting in the locked save-failure state, and §21 defines the exception for a terminated renderer process.

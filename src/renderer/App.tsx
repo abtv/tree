@@ -15,7 +15,15 @@ import { LocationBar } from './LocationBar'
 import { AgendaLocationBar } from './AgendaLocationBar'
 import { KeywordLocationBar } from './KeywordLocationBar'
 import { KeywordHeading } from './KeywordHeading'
-import { handleKeywordHeadingKey, toggleKeywordAtCaret } from './keyword-heading-keys'
+import { handleKeywordHeadingKey } from './keyword-heading-keys'
+import {
+  quitTree,
+  showView,
+  toggleKeywordAtCaret,
+  toggleSelectedFold,
+  toggleView,
+  type ViewChange,
+} from './application-commands'
 import { AgendaNotebookView } from './AgendaNotebookView'
 import { navigateNormalRows } from './vim-vertical-navigation'
 import { agendaParentId } from '../domain/document-agenda'
@@ -348,36 +356,23 @@ export function App({
   }
   // Show Agenda and Show Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
   // view change is a tab change; the browser switches its one view in place.
-  const showView = (view: 'tree' | 'agenda'): void => {
-    const current = store.getSnapshot()
-    if (current.status !== 'ready' || (current.agendaNotebook !== undefined) === (view === 'agenda')) return
-    if (workspaceTabsAvailable) {
-      const cursor = prepareWorkspaceTabChange(current)
-      if (view === 'agenda') store.showAgendaTab(cursor)
-      else store.showTreeTab(cursor)
-      return
-    }
-
-    beforeViewChange()
-    store.search.interruptNavigation()
-    if (view === 'tree') store.closeAgenda()
-    else {
-      const active = document.activeElement
-      store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
-    }
-  }
-  // The command panel and the native menu keep one view command, so their registration stays stable.
-  const latestShowView = useRef(showView)
-  useLayoutEffect(() => {
-    latestShowView.current = showView
+  const viewChange = (): ViewChange => ({
+    store,
+    blocked: updateBlocked,
+    leaveHelp: restoreNotesBeforeViewChange,
+    prepareTabChange: workspaceTabsAvailable ? prepareWorkspaceTabChange : undefined,
+    beforeViewChange,
   })
-  const panelShowView = useCallback((view: 'tree' | 'agenda') => latestShowView.current(view), [])
-  const switchAgendaView = (): void => {
-    const current = store.getSnapshot()
-    if (current.status !== 'ready' || updateBlocked) return
-    restoreNotesBeforeViewChange()
-    showView(current.agendaNotebook === undefined ? 'agenda' : 'tree')
-  }
+  // The command panel and the browser menu keep one view command, so their registration stays stable.
+  const latestViewChange = useRef(viewChange)
+  useLayoutEffect(() => {
+    latestViewChange.current = viewChange
+  })
+  const panelShowView = useCallback((view: 'tree' | 'agenda') => showView(view, latestViewChange.current()), [])
+  const panelToggleKeyword = useCallback(
+    () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined, 'selection'),
+    [store, vimEnabled, vimTextCommandState],
+  )
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
   // Tab commands need no open dialog, Vim help, update block or command panel (`docs/PRODUCT.md` §27). The panel
   // runs its tab commands after it closes, so it checks the rest.
@@ -396,7 +391,6 @@ export function App({
     ...commandPanel
   } = useCommandPanel({
     blocked: vimHelpOpen,
-    beforeMenuViewChange: restoreNotesBeforeViewChange,
     showAbout,
     searchCommand: (command) => {
       window.setTimeout(() => searchAction.current(command), 0)
@@ -429,6 +423,7 @@ export function App({
       if (drafting || findFocused || active?.matches('.open-actions')) restoreSearchFocus()
     },
     showView: panelShowView,
+    toggleKeyword: panelToggleKeyword,
   })
   const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
@@ -805,7 +800,7 @@ export function App({
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
     if (command === 'toggle-agenda') {
-      switchAgendaView()
+      toggleView(viewChange())
       return
     }
     if (fromHelp) {
@@ -826,9 +821,9 @@ export function App({
       restoreNotesBeforeViewChange()
       beforeViewChange()
       store.navigateToRoot()
-    } else if (command === 'quit') void window.treeApi.quit()
+    } else if (command === 'quit') void quitTree(store)
     else if (command === 'toggle-mark') store.toggleMarkNode()
-    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState)
+    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState, 'caret')
     else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()
     else if (command === 'show-vim-help') {
@@ -842,14 +837,8 @@ export function App({
       if (!updateBlocked) void commandPanel.runFileCommand(command)
     } else if (command === 'toggle-always-on-top') {
       if (alwaysOnTopAvailable && !updateBlocked) toggleAlwaysOnTop()
-    } else if (command === 'toggle-fold') {
-      prepareVimCommand(vimTextCommandState, 'command')
-      const current = store.getSnapshot()
-      if (current.status === 'ready' && current.keywordView?.headingSelected !== true) {
-        if (current.agendaNotebook?.headingSelected) store.toggleNotebookDay(current.agendaNotebook.day)
-        else store.applyFold('toggle', current.location.selectedNodeId)
-      }
-    } else if (command === 'cycle-appearance') cycleAppearance()
+    } else if (command === 'toggle-fold') toggleSelectedFold(store, vimTextCommandState)
+    else if (command === 'cycle-appearance') cycleAppearance()
   }
 
   return (
@@ -968,7 +957,7 @@ export function App({
         visitDestination={(destination) => {
           if (vimHelpOpen) restoreNotesBeforeViewChange()
           if (destination === 'agenda') {
-            showView('agenda')
+            showView('agenda', viewChange())
             return
           }
           const current = store.getSnapshot()

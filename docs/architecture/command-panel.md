@@ -46,6 +46,10 @@ The pre-open callback dismisses current transient feedback through its owners be
 
 The panel retains one focus/selection restoration closure and one current match list; dismissal releases the rendered list.
 
+`application-commands.ts` holds the renderer body of each application command that several input paths reach, with the preparation it needs: quitting, toggling a keyword, Show Agenda and Show Tree, and toggling the selected fold. The panel, `App.tsx`'s Leader dispatch, the node editor shortcuts, the browser menu and Search's Agenda destination call these functions (PRODUCT §20.7). A rejected quit request is reported through the operation-error surface. The view commands receive their tab and view-change preparation from `App.tsx`. The module keeps no state.
+
+Two related paths keep their own handlers. `Cmd+E` and `za` on an Agenda date heading run the view's day toggle, which the heading's fold button shares. Vim help's `<Leader>e` folds the help outline. In Vim Normal mode, `<Leader>tk` acts on the word at the caret and the `toggle-keyword` command on the editor's selection. The two give one result for the block caret.
+
 #### 8.6.2 Popup Navigation
 
 `use-popup-navigation.ts` installs scoped DOM keyboard handling from `App` while its Vim preference is enabled. Explicit `data-popup-navigation` markers identify horizontal action rows and the vertical browser menu in shared React components and browser markup. The handler skips text input, composition and modified keys; it moves focus only among visible enabled buttons and delegates activity dismissal through the marked action. A captured popover toggle focuses the first available menu action on opening. Each dialog's own controls handle its cancellation and activation. The handler keeps no selection state and performs no document traversal, persistence writes or syncs; DOM work is bounded by the popup's controls.

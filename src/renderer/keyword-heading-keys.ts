@@ -1,13 +1,11 @@
 import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { locateNode } from '../domain/document'
-import { getCaret } from './editor-dom'
-import { appendVimCount, clearPending, removeVimCountDigit, visualTextRange } from './vim-command-state'
+import { appendVimCount, clearPending, removeVimCountDigit } from './vim-command-state'
 import { isNeutralKeydown } from './vim-key-aliases'
 import { firstNonWhitespace } from './vim-editing'
 import { parseCount } from './vim-text-commands'
 import type { ShortcutProfile } from './shortcut-profile'
-import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
+import type { VimTextCommandState } from './vim-session-finish'
 
 interface HeadingDependencies {
   store: EditorStore
@@ -120,29 +118,4 @@ export function handleKeywordHeadingKey(
     // The heading is read-only: ordinary Normal keys neither edit nor reach the outline.
     event.preventDefault()
   }
-}
-
-/** `<Leader>tk`: the keyword heading, the character Visual range, or the word under the Normal caret. */
-export function toggleKeywordAtCaret(store: EditorStore, vim: VimTextCommandState): void {
-  const current = store.getSnapshot()
-  if (current.status !== 'ready') return
-  if (current.keywordView?.headingSelected === true) {
-    store.toggleKeywordPhrase(current.keywordView.label)
-    return
-  }
-  const { visualNodeId } = vim.commandState
-  if (vim.mode === 'visual' && visualNodeId !== undefined) {
-    const node = locateNode(current.document, visualNodeId)?.node
-    const range = node === undefined ? undefined : visualTextRange(vim.commandState, node.text)
-    if (range === undefined) return
-    const input = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
-    prepareVimCommand(vim, 'text-edit', input)
-    store.toggleKeyword(visualNodeId, range.start, range.end)
-    return
-  }
-  // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.
-  const input = document.activeElement
-  if (!(input instanceof HTMLElement) || input.closest('.node-input') === null) return
-  const cursor = getCaret(input)
-  store.toggleKeyword(current.focus.nodeId, cursor, cursor + 1)
 }

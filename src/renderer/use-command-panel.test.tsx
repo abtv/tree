@@ -77,6 +77,7 @@ async function setup(
       lineNumbers: false,
       applyLineNumbers: async () => undefined,
       showView: (view) => (view === 'agenda' ? store.openAgenda() : store.closeAgenda()),
+      toggleKeyword: () => undefined,
       shortcuts,
       menuCommands,
       workspaceTabs,

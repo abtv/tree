@@ -162,6 +162,29 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     const second = await launchTree(userDataDir, { initialMode: 'normal' })
     await expect(second.window.locator('.node-row[data-node-id="meet"] .keyword-text')).toHaveText(['Alex', 'Top  Bob'])
   })
+
+  // The panel takes focus from the editor and restores it before the command reads the Visual range.
+  // App.application-commands.test.tsx compares the panel with Leader in each mode.
+  // @requirement PRODUCT.md §20.16.1
+  // @requirement PRODUCT.md §20.2.28
+  test('marks the character Visual selection from the command panel and returns to Normal mode', async ({
+    userDataDir,
+  }) => {
+    seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
+    await setCursor(meet, 16)
+    await window.keyboard.press('v')
+    for (let step = 0; step < 5; step += 1) await window.keyboard.press('l')
+
+    await window.keyboard.press('Meta+Shift+p')
+    await window.getByRole('combobox', { name: 'Command' }).fill('toggle-keyword')
+    await window.keyboard.press('Enter')
+
+    await expect(meet.locator('.keyword-text')).toHaveText(['Top  Bob'])
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect(meet).toBeFocused()
+  })
 })
 
 test.describe('Vim editing only: keyword heading history', () => {

@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import type { TreeNode } from '../domain/document'
 import type { EditorContextMenuCommand } from '../shared/ipc'
+import { quitTree, toggleSelectedFold } from './application-commands'
 import { editCaretTransition } from './vim-caret-transition'
 import { clearCommandAssembly, clearPending, discardUnfinishedCommand, setVisualRange } from './vim-command-state'
 import {
@@ -363,11 +364,9 @@ export function createEditorKeyDownHandler({
       store.enter()
       vim?.syncImageCaretToFocus()
     } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
-      // Toggles the selected node's own fold like `za`. The caret and the Insert session are
-      // untouched, so only the unfinished command assembly clears.
+      // Toggles the selected node's own fold like `za`; this editor's node is the selected node.
       event.preventDefault()
-      prepareVimCommand(vim, 'command')
-      store.applyFold('toggle', node.id)
+      toggleSelectedFold(store, vim)
     } else if (primary && event.key === 'Enter') {
       // Every Cmd-modified Enter is claimed so it can never fall through to node creation; only the
       // plain Cmd+Enter toggles the strikethrough (PRODUCT §2.5) of the whole-node Visual range, or
@@ -404,7 +403,7 @@ export function createEditorKeyDownHandler({
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key.toLowerCase() === 'q') {
       event.preventDefault()
-      void window.treeApi.quit().catch((error: unknown) => store.reportError(error))
+      void quitTree(store)
     } else if (primary && event.key === '0') event.preventDefault()
     else if (event.key === 'Backspace' && node.text === '') {
       event.preventDefault()

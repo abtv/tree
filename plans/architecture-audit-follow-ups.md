@@ -226,7 +226,7 @@ The task order is the execution order.
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Done               |
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Done               |
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Done               |
-| F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Ready              |
+| F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Done               |
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Ready              |
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Ready              |
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Ready              |
@@ -491,6 +491,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - separate product verifier (cross-state);
   - HIG check;
   - owner real-keyboard check.
+- Result (2026-12-08): `src/renderer/application-commands.ts` holds `quitTree`, `toggleKeywordAtCaret`, `toggleSelectedFold`, `showView` and `toggleView`. The command panel, Leader, the node editor's `Cmd+E` and `Cmd+Q`, the browser menu and Search's Agenda destination call them; `showView` checks the update block and leaves Vim help first for every path. Both minor gaps are closed and recorded in PRODUCT §20.16.1 and §9.1: the command in character Visual uses the Visual range and returns to Normal, and `<Leader>q` reports a rejected quit request. `App.application-commands.test.tsx` runs each command through each path; with the old source it failed exactly on these two gaps. A third difference, the keyword toggle with a selection kept in Normal mode, has two reasonable readings: it is left as it was and recorded as Owner Question 1. Paths left on their own handlers, with the same result: the Agenda date heading's `Cmd+E` and `za` (the view's day toggle), Vim `za`, and Vim help's `<Leader>e` on the help outline. The reviewer found no regression; the product verifier and the reviewer both classified the kept-selection case as material. The owner real-keyboard check is in the morning round.
 
 ### F2c: One place-change preparation
 
@@ -628,9 +629,19 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 
 Empty until F6a runs.
 
+## Owner Questions
+
+Questions found during the run. Each blocks only the change it names; the tasks continue.
+
+1. F2b, keyword toggle with a selection kept in Normal mode (material: two reasonable readings).
+   - State: Vim editing is turned on while text is selected, so Normal mode keeps that selection with the Visual highlight and no block caret (PRODUCT §20.2.3, §20.2.20). Example: `call Carol` selected in `call Carol now`.
+   - Current results, unchanged by F2b: `<Leader>tk` marks the word at the selection start (`call`); the `toggle-keyword` command marks the selection extended to words (`call Carol`). The same split applies to a collapsed Normal caret just after an occurrence, for example on an attached image after text that ends in a keyword: the command removes that keyword and `<Leader>tk` does nothing.
+   - Question: should both paths act on the shown selection (recommended: it matches what the user sees, and the command already does it; only the Leader Normal branch changes), or both on the word at the selection start, as `<Leader>tk` does now?
+   - Change after the answer: one branch in `toggleKeywordAtCaret` (`src/renderer/application-commands.ts`), its tests, and PRODUCT §20.16.1. Whole-node Visual mode, where only the command reaches the toggle and it reads the focused editor's text selection, is unspecified too and can be settled in the same answer.
+
 ## Next Task
 
-F2b.
+F2c.
 
 ## Not Scheduled
 
