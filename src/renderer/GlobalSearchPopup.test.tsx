@@ -184,10 +184,53 @@ it('opens a keyword result with its captured editor caret, even when a node shar
 
   fireEvent.click(keyword)
 
-  expect(store.openKeyword).toHaveBeenCalledWith('alpha', 2)
+  expect(store.openKeywordSearchResult).toHaveBeenCalledWith('alpha', 2)
   expect(store.openSearchResult).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+// @requirement PRODUCT.md §20.14.7
+// @requirement PRODUCT.md §20.16.3
+it.each([true, false])(
+  'opens a keyword with the caret from opening Search and a node with the live caret (tabs available: %s)',
+  (workspaceTabsAvailable) => {
+    const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+    vi.mocked(store.initialSearchResults).mockReturnValue([
+      { id: 'note', text: 'Note', path: null },
+      { id: 'alex', text: 'Alex', path: null, keyword: true },
+    ])
+    render(
+      <>
+        <textarea className="node-input" defaultValue="alpha beta" aria-label="Editor" />
+        <GlobalSearchPopup
+          store={store}
+          shortcuts={APPLE_SHORTCUTS}
+          blocked={false}
+          isEditorComposing={() => false}
+          beforeOpen={vi.fn()}
+          // Leaving Help, for example, can move the live caret after Search opened.
+          beforeVisit={() => editor.setSelectionRange(4, 4)}
+          workspaceTabsAvailable={workspaceTabsAvailable}
+        />
+      </>,
+    )
+    const editor = screen.getByLabelText<HTMLTextAreaElement>('Editor')
+    const openAndChoose = (name: RegExp): void => {
+      editor.focus()
+      editor.setSelectionRange(2, 2)
+      fireEvent.keyDown(editor, { key: ';', metaKey: true })
+      fireEvent.click(screen.getByRole('option', { name }))
+    }
+
+    openAndChoose(/Alex$/)
+    openAndChoose(/^Note/)
+
+    // The store decides whether workspace tabs apply, so the popup sends the same commands either way.
+    expect(store.openKeywordSearchResult).toHaveBeenCalledExactlyOnceWith('alex', 2)
+    expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4)
+    expect(store.openKeyword).not.toHaveBeenCalled()
+  },
+)
 
 // @requirement PRODUCT.md §20.14.2
 // @requirement PRODUCT.md §20.16.3
@@ -366,7 +409,7 @@ it('navigates group headings in display order and visits the selected parent by 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
   fireEvent.keyDown(input, { key: 'Enter' })
 
-  expect(store.openSearchResult).toHaveBeenCalledWith('other')
+  expect(store.openSearchResult).toHaveBeenCalledWith('other', 2)
 })
 
 // @requirement PRODUCT.md §20.14
@@ -554,7 +597,7 @@ it('visits only on confirmation and permits dismissing an empty history', () => 
   fireEvent.keyDown(document, { key: 'Enter' })
 
   expect(beforeVisit).toHaveBeenCalledOnce()
-  expect(store.openSearchResult).toHaveBeenCalledWith('1')
+  expect(store.openSearchResult).toHaveBeenCalledWith('1', 2)
   expect(screen.queryByRole('dialog')).toBeNull()
 
   cleanup()
@@ -676,6 +719,6 @@ it.each(['keyboard', 'pointer'])(
     else fireEvent.click(screen.getAllByRole('option')[0]!)
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(store.openSearchResult).toHaveBeenCalledWith('0')
+    expect(store.openSearchResult).toHaveBeenCalledWith('0', 2)
   },
 )

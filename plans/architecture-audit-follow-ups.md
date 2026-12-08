@@ -221,7 +221,7 @@ The task order is the execution order.
 | F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Done               |
 | F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Done               |
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Done               |
-| F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Ready              |
+| F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Done               |
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Ready              |
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Ready              |
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Ready              |
@@ -365,6 +365,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - The specs above.
   - `npm run test:web:chromium`
 - Roles: independent reviewer.
+- Result (2026-12-08): `openSearchResult(nodeId, cursor?)` and `openKeywordSearchResult(key, cursor?)` choose the tab path from `services.workspaceTabs`; without tabs the keyword command opens the view in place through `openKeyword`. The popup always calls these two commands. A characterization test fixed the caret orders first (keyword: caret from opening Search, then live caret; node: live caret, then opening caret), and the orders are unchanged. The new store test failed when the rule was replaced by the old argument-driven choice. The App and browser test harnesses rendered the desktop App over a store without the flag; four App tests failed on that mix, so both harnesses now give the store the flag that matches the rendered App. No production build has that mix.
 
 ### F8b: Tab menu state object and one close rule
 
@@ -625,7 +626,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F8a.
+F8b.
 
 ## Not Scheduled
 

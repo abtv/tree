@@ -51,7 +51,8 @@ export async function settleApp(): Promise<void> {
 export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean }) {
   const harness = await createRealStoreHarness({
     ...options,
-    services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
+    // App renders the desktop editor by default, so the store has workspace tabs as the Electron services do.
+    services: { workspaceTabs: true, today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
   })
   // The view commands the browser menu registers through `registerViewCommands`.
   let viewCommands: Pick<CommandServices, 'showAgenda' | 'showTree'> | undefined

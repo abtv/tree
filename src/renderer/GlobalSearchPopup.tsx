@@ -337,15 +337,10 @@ export function GlobalSearchPopup({
     // From Help the notes editor takes focus back only in `beforeVisit`.
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
-    if (target.kind === 'keyword') {
-      const cursor = openingCaret.current ?? caret
-      if (workspaceTabsAvailable) store.openKeywordSearchResult(target.id, cursor)
-      else store.openKeyword(target.id, cursor)
-    } else if (workspaceTabsAvailable) {
-      store.openSearchResult(target.id, { cursor: caret ?? openingCaret.current })
-    } else {
-      store.openSearchResult(target.id)
-    }
+    // The store decides whether workspace tabs apply. A keyword view records the caret from when Search
+    // opened; a node result records the live caret, which leaving Help may have restored.
+    if (target.kind === 'keyword') store.openKeywordSearchResult(target.id, openingCaret.current ?? caret)
+    else store.openSearchResult(target.id, caret ?? openingCaret.current)
   }
 
   useEffect(

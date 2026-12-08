@@ -182,8 +182,8 @@ it('keeps at most one workspace tab in Agenda under generated tab, view, Search 
           else if (kind === 'newTab') store.openWorkspaceTab(0)
           else if (kind === 'switch') store.switchWorkspaceTab(target % count, 0)
           else if (kind === 'close') store.closeWorkspaceTab(target % count)
-          else if (kind === 'searchNote') store.openSearchResult('a', { cursor: 0 })
-          else if (kind === 'searchTree') store.openSearchResult('tree', { cursor: 0 })
+          else if (kind === 'searchNote') store.openSearchResult('a', 0)
+          else if (kind === 'searchTree') store.openSearchResult('tree', 0)
           else if (kind === 'create' && state().agendaNotebook !== undefined) {
             store.selectNotebookDay(today + (target % 7) - 3)
             store.createNotebookChild()

@@ -178,23 +178,58 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14
+  // @requirement PRODUCT.md §20.16.3
+  // @requirement PRODUCT.md §27.3
+  describe.each([true, false])('the Search result commands with workspace tabs %s', (workspaceTabs) => {
+    it.each([3, undefined])('open a node result with the caret %s', async (cursor) => {
+      const { store } = await open({ workspaceTabs })
+      store.selectNode('other', 1)
+
+      store.openSearchResult('x', cursor)
+
+      expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+      expect(store.getWorkspaceTabs().tabs).toHaveLength(workspaceTabs ? 2 : 1)
+      if (!workspaceTabs) return
+
+      store.switchWorkspaceTab(0, 0)
+
+      // The tab that Search left records the caret the renderer supplied, or else the last focus caret.
+      expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: cursor ?? 1 })
+    })
+
+    it.each([3, undefined])('open a keyword result with the caret %s', async (cursor) => {
+      const { store } = await open({ workspaceTabs })
+      store.selectNode('other', 1)
+
+      store.openKeywordSearchResult('alex', cursor)
+
+      expect(ready(store).keywordView).toMatchObject({
+        key: 'alex',
+        origin: { location: { currentParentId: null, selectedNodeId: 'other' }, cursor: cursor ?? 1 },
+      })
+      expect(ready(store).keywordView?.keepInWorkspaceTab === true).toBe(workspaceTabs)
+      expect(store.getWorkspaceTabs().tabs).toHaveLength(workspaceTabs ? 2 : 1)
+    })
+  })
+
+  // @requirement PRODUCT.md §20.14
   it('keeps the active tab and preserves the caret only when Search selects the same node', async () => {
-    const { store, measure } = await open()
+    const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 200)
     store.selectNode('x', 3)
     measure(140)
 
-    store.openSearchResult('missing', { cursor: 3 })
+    store.openSearchResult('missing', 3)
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
 
-    store.openSearchResult('x', { cursor: 3 })
+    store.openSearchResult('x', 3)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3 })
 
-    store.openSearchResult('b', { cursor: 3 })
+    store.openSearchResult('b', 3)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
@@ -203,18 +238,18 @@ describe('workspace tabs in the editor', () => {
 
   // @requirement PRODUCT.md §20.14
   it('selects a branch in its already open parent tab without entering the branch', async () => {
-    const { store, measure } = await open()
+    const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 200)
     store.openWorkspaceTab(0)
     store.navigateToRoot()
 
-    store.openSearchResult('b', { cursor: 0 })
+    store.openSearchResult('b', 0)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 0 })
 
-    store.openSearchResult('other', { cursor: 0 })
+    store.openSearchResult('other', 0)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
@@ -241,7 +276,7 @@ describe('workspace tabs in the editor', () => {
     store.openWorkspaceTab(3)
     store.leave()
 
-    store.openSearchResult('b', { cursor: 1 })
+    store.openSearchResult('b', 1)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
@@ -788,7 +823,7 @@ describe('Agenda in its own workspace tab', () => {
     const { store } = await open({ workspaceTabs: true })
     const observations = observeWorkspace(store)
 
-    store.openSearchResult('note', { cursor: 0 })
+    store.openSearchResult('note', 0)
 
     expect(observations).toEqual([
       { active: 1, agenda: [1], selected: 'note' },
@@ -813,7 +848,7 @@ describe('Agenda in its own workspace tab', () => {
         store.switchWorkspaceTab(0, 0)
       })
 
-      if (action === 'Search') store.openSearchResult('note', { cursor: 0 })
+      if (action === 'Search') store.openSearchResult('note', 0)
       else store.undo(0)
 
       expect(store.getWorkspaceTabs().active).toBe(0)
@@ -936,23 +971,23 @@ describe('Agenda in its own workspace tab', () => {
   it('opens an Agenda Search result in the tab that shows Agenda and a Tree result in a new tab', async () => {
     const { store } = await open({ workspaceTabs: true })
 
-    store.openSearchResult('note', { cursor: 0 })
+    store.openSearchResult('note', 0)
 
     expect(store.getWorkspaceTabs().active).toBe(1)
     expect(agendaTabs(store)).toEqual([1])
 
-    store.openSearchResult('note', { cursor: 2 })
+    store.openSearchResult('note', 2)
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
     expect(ready(store).focus).toMatchObject({ nodeId: 'note', cursor: 2 })
 
-    store.openSearchResult('x', { cursor: 0 })
+    store.openSearchResult('x', 0)
 
     expect(store.getWorkspaceTabs().active).toBe(2)
     expect(ready(store).agendaNotebook).toBeUndefined()
     expect(ready(store).location.selectedNodeId).toBe('x')
 
-    store.openSearchResult('note', { cursor: 0 })
+    store.openSearchResult('note', 0)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
     expect(agendaTabs(store)).toEqual([1])
@@ -992,7 +1027,7 @@ describe('Agenda in its own workspace tab', () => {
     const weekReturn = ready(store).agendaNotebook?.returnToWeek
     expect(weekReturn).toBeDefined()
 
-    store.openSearchResult('branch', { cursor: 0 })
+    store.openSearchResult('branch', 0)
 
     expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'branch' })
     expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
@@ -1005,7 +1040,7 @@ describe('Agenda in its own workspace tab', () => {
     store.showTreeTab(0)
     store.selectNode('other', 0)
 
-    store.openSearchResult('x', { cursor: 5 })
+    store.openSearchResult('x', 5)
 
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
     expect(agendaTabs(store)).toEqual([2])

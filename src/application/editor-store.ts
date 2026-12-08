@@ -515,8 +515,16 @@ export class EditorStore {
     if (savedActiveView(previous).keyword !== savedActiveView(this.runtime.ready()).keyword) this.markPersistedChange()
   }
 
-  /** Opens a keyword from desktop Search, reusing its tab if it is still open. */
+  /**
+   * Opens a keyword from Search. With workspace tabs its open tab is reused and Search keeps the view in its tab
+   * (`docs/PRODUCT.md` §27.3); without them the keyword opens in place, as `openKeyword` does.
+   */
   public openKeywordSearchResult(key: string, cursor?: number): void {
+    if (this.services.workspaceTabs !== true) {
+      this.openKeyword(key, cursor)
+      return
+    }
+
     this.finishPendingEdits()
     const state = this.runtime.ready()
     const label = findKeyword(state.document, key)
@@ -2299,11 +2307,13 @@ export class EditorStore {
 
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
-   * selected as the editable parent heading; a leaf is selected within its parent. On desktop an open
-   * tab at the target or its parent is reused before opening a new tab. Agenda reuses its own tab.
+   * selected as the editable parent heading; a leaf is selected within its parent. With workspace tabs an
+   * open tab at the target or its parent is reused before opening a new tab, and Agenda reuses its own tab;
+   * `cursor` is the live caret that the place being left records. Without tabs `cursor` is unused.
    */
-  public openSearchResult(nodeId: NodeId, desktop?: { cursor: number | undefined }): void {
-    if (desktop !== undefined) this.finishPendingEdits()
+  public openSearchResult(nodeId: NodeId, cursor?: number): void {
+    const tabs = this.services.workspaceTabs === true
+    if (tabs) this.finishPendingEdits()
     const state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
@@ -2315,15 +2325,15 @@ export class EditorStore {
     this.endTextSession()
     this.hideSearch()
     const current = this.runtime.ready()
-    if (desktop !== undefined) {
-      const cursor = desktop.cursor ?? current.focus.cursor
+    if (tabs) {
+      const leavingCursor = cursor ?? current.focus.cursor
       const parentId = found.parent?.id ?? null
       const showsTarget = (location: Location): boolean =>
         location.currentParentId === parentId || location.currentParentId === nodeId
       if (agendaDay === undefined) {
         if (showsTreeRows(current) && showsTarget(current.location)) {
           const destination = { ...current.location, selectedNodeId: nodeId }
-          this.runtime.replaceReady(this.revealSearchSelection(current, destination, cursor))
+          this.runtime.replaceReady(this.revealSearchSelection(current, destination, leavingCursor))
           if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
           return
         }
@@ -2336,7 +2346,7 @@ export class EditorStore {
           const switched = switchWorkspaceTab(
             this.workspaceTabs,
             existing,
-            this.captureWorkspacePlace(current, cursor),
+            this.captureWorkspacePlace(current, leavingCursor),
           )!
           this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) => {
             if (shown.location.selectedNodeId === nodeId) return shown
@@ -2368,14 +2378,18 @@ export class EditorStore {
         return this.searchResultState(shown, shown, location, agendaDay, dayHeading)
       }
       if (agendaTab !== undefined) {
-        const switched = switchWorkspaceTab(this.workspaceTabs, agendaTab, this.captureWorkspacePlace(current, cursor))!
+        const switched = switchWorkspaceTab(
+          this.workspaceTabs,
+          agendaTab,
+          this.captureWorkspacePlace(current, leavingCursor),
+        )!
         this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) =>
           revealAgenda(shown, shown.focus.cursor),
         )
         return
       }
       if (agendaDay === undefined || current.agendaNotebook === undefined) {
-        this.openWorkspaceTabFrom(current, cursor, {
+        this.openWorkspaceTabFrom(current, leavingCursor, {
           state: this.searchResultState(current, state, location, agendaDay, dayHeading),
           changedStructure: true,
           ...(agendaDay === undefined ? { persistLocation: true } : {}),
@@ -2383,7 +2397,7 @@ export class EditorStore {
         return
       }
 
-      this.runtime.replaceReady(revealAgenda(current, cursor), true)
+      this.runtime.replaceReady(revealAgenda(current, leavingCursor), true)
       return
     }
     const shown = this.searchResultState(current, state, location, agendaDay, dayHeading)

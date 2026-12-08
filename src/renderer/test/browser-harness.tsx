@@ -31,17 +31,15 @@ afterEach(() => {
 
 export async function renderApp(options: RealStoreOptions & { vimEnabled: boolean; workspaceTabsAvailable?: boolean }) {
   await document.fonts.load('15px "JetBrains Mono"')
-  const harness = await createRealStoreHarness(options)
+  const workspaceTabs = options.workspaceTabsAvailable ?? true
+  // The store has workspace tabs exactly when App renders the desktop editor, as in the shipped builds.
+  const harness = await createRealStoreHarness({ ...options, services: { workspaceTabs, ...options.services } })
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   mounted = { root, container }
   root.render(
-    <App
-      store={harness.store}
-      initialVimEnabled={options.vimEnabled}
-      workspaceTabsAvailable={options.workspaceTabsAvailable ?? true}
-    />,
+    <App store={harness.store} initialVimEnabled={options.vimEnabled} workspaceTabsAvailable={workspaceTabs} />,
   )
   return { ...harness, container }
 }
