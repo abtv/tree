@@ -218,8 +218,8 @@ export type EditorContextMenuCommand = 'cut' | 'copy' | 'paste' | 'selectAll' | 
 export interface TreeApi {
   imageToText?: (attachmentId: string) => Promise<string[]>
   /**
-   * Sends a prompt to the local Claude Code CLI and resolves with its answer. Prompts with the
-   * same conversation key continue one Claude session.
+   * Sends a prompt to the local Claude Code CLI and resolves with its answer. Every prompt starts a
+   * new Claude session; prompts with the same conversation key run one after another.
    */
   askAgent?: (prompt: string, conversation: string) => Promise<AgentAnswer>
   /** Stops the conversation's pending request; it then fails as canceled. */

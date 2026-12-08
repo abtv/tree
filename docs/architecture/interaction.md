@@ -27,7 +27,17 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 
 ### 8.7 Shortcut Profile
 
-`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Two constant profiles, `apple` (Cmd) and `other` (Ctrl), also supply the bare-modifier key name, the left-modifier key code, the macOS-only context-menu click test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` takes an optional `shortcutPlatform` prop (default `apple`, like `vimAvailable`), resolves the constant profile and passes it as an optional dependency, defaulting to `apple`, to the input bindings, the Agenda key handlers, the completion and command-panel hooks and the pointer handlers. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
+`shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Two constant profiles, `apple` (Cmd) and `other` (Ctrl), also supply the bare-modifier key name, the left-modifier key code, the macOS-only context-menu click test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` takes an optional `shortcutPlatform` prop (default `apple`, like `vimAvailable`), resolves the constant profile and passes it down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
+
+* the input bindings with the Vim keyboard handler, the standard shortcut handlers, the pointer handlers and the left Command key hook;
+* the Agenda notebook view with its heading and row text keys, and the keyword heading keys;
+* the completion and command-panel hooks and the command panel;
+* local search, the search prompt and the global search popup;
+* the image preview and its transform hook;
+* the workspace tabs hook, tab keys and tab bar;
+* the Vim help view and its navigation.
+
+A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
 
 Performance assessment (PRODUCT.md §22.1): each primary-modifier test is one constant-time predicate call on a constant profile. The profile causes no state, writes, syncs or retained memory.
 

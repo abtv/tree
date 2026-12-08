@@ -198,7 +198,7 @@ function hasView(version: unknown): boolean {
 }
 
 /**
- * Checks the view shape of a version 3–6 state. An expanded id or a starred view that names no node is
+ * Checks the view shape of a state of version 3 or later. An expanded id or a starred view that names no node is
  * tolerated, since it cannot display anything; a malformed view is rejected like any other malformed
  * field.
  */

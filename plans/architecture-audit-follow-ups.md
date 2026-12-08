@@ -1,6 +1,6 @@
 # Architecture Audit Follow-ups
 
-Status: In progress. The owner approved the whole batch on 2026-12-08 (see Authorization and Budget).
+Status: Awaiting owner acceptance. The owner approved the whole batch on 2026-12-08 (see Authorization and Budget). All 18 tasks are done and committed; the owner round in Owner Involvement remains.
 
 This is a review follow-up batch. It comes from an architecture audit delivered in conversation on 2026-12-08 at `edfa680b`, using the `improve-architecture` skill. The audit covered history since 2026-11-01. It executed nothing: every claim comes from reading code and Git history. The report is not in Git, so this plan carries the facts later sessions need. The task list below is the complete list supplied on 2026-12-08, so the plan has no unverified remainder.
 
@@ -233,7 +233,7 @@ The task order is the execution order.
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Done               |
 | F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Done               |
 | F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Done               |
-| DOC | Documentation drift corrected                                                               | F2a                      | Low      | Ready              |
+| DOC | Documentation drift corrected                                                               | F2a                      | Low      | Done               |
 
 Statuses mean the following. `Ready` means authorized by the batch approval of 2026-12-08. F6b is authorized in advance; it becomes `Blocked` instead if F6a finds a material requirement gap about what may be deleted. Run `npm run fix:history` before each fixing task (F3, F1a, F2b, F6b) and report its result.
 
@@ -651,6 +651,13 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run check`
   - `npm run format:check:changed`
 - Roles: primary review.
+- Result (2026-12-08). Every REPORTED item was checked against the code first.
+  - **`ipc.ts`.** The `askAgent` comment now says every prompt starts a new Claude session, and prompts with one conversation key run one after another.
+  - **`document-serialization.ts`.** The comment now says "version 3 or later". `hasView` accepts 3 through `currentVersion` (8).
+  - **search.md §4.2.5.** Confirmed: `revealView` returns no notebook state, although `SearchView` allows one; only `hideView` returns one. The text now says the reveal records the collapsed day, and `settleAgendaNotebook` opens it when the store installs the new focus.
+  - **vim.md §21.1.1.** It now names `keyword-heading-keys.ts`, `agenda-row-text-keys.ts` and `vim-help-navigation.ts`.
+  - **interaction.md §8.7.** Confirmed. It now lists all 22 non-test modules that import `shortcut-profile.ts`. Four modules read `metaKey` only to ignore any modified key, and the text states that they need no profile.
+  - **electron.md §17.2.** Confirmed with `git show c991bf30`: the list held 7 tools when the owner's checks were recorded; `f8797796` (2026-12-06) extended it. The dated record is unchanged. One sentence now says that it predates the later entries.
 
 ## F6a Result
 
@@ -724,7 +731,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-DOC: documentation drift corrected.
+None for the agent. The owner round of Owner Involvement holds the real-keyboard checks, final acceptance, confirmation that no tasks remain, and Owner Questions 1 and 2. A rejection is repaired within the closure allowance.
 
 ## Not Scheduled
 
@@ -760,7 +767,4 @@ Working tasks: 18. The owner chose one round after the run: it holds the real-ke
 
 Why automation is insufficient for the keyboard checks: Playwright key dispatch is not native macOS input (DEVELOPMENT §9). They are post-commit checks by the owner's choice. A failed check adds a round.
 
-Unresolved capabilities that may add owner actions:
-
-- `npm run test:web:chromium` needs a current container image that only the owner prepares (`make setup`).
-- Full local E2E for the 10 High Risk tasks needs an unlocked macOS display session. Focus-dependent specs have failed while the machine was idle.
+Capabilities resolved during the run: the container image for `npm run test:web:chromium` was current, and full local E2E ran for every High Risk task. Neither needed an owner action.
