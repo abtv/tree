@@ -150,30 +150,34 @@ export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
 export type TabMenuCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
 
 /**
- * Which tab menu commands apply: none while the editor cannot change tabs, Pin Tab with one
- * tab, and every command with two or more tabs. A `-pinned` state means the active tab is pinned
- * (`docs/PRODUCT.md` §27.5): the menu offers Unpin Tab, and Close Tab is disabled. The unavailable state
- * keeps the pin too, so the disabled item still reads Unpin Tab.
+ * What the renderer reports for the tab menu commands. `available` is false while the editor cannot change
+ * tabs, which disables every tab command. `multiple` means two or more tabs are open, which the Close,
+ * previous and next commands need. `pinned` means the active tab is pinned (`docs/PRODUCT.md` §27.5): the menu
+ * offers Unpin Tab, and Close Tab is disabled. An unavailable state keeps the pin, so the disabled item still
+ * reads Unpin Tab.
  */
-export type TabMenuState =
-  'unavailable' | 'unavailable-pinned' | 'single' | 'single-pinned' | 'multiple' | 'multiple-pinned'
+export interface TabMenuState {
+  readonly available: boolean
+  readonly multiple: boolean
+  readonly pinned: boolean
+}
 
 const TAB_MENU_COMMANDS: readonly unknown[] = ['close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab']
-const TAB_MENU_STATES: readonly unknown[] = [
-  'unavailable',
-  'unavailable-pinned',
-  'single',
-  'single-pinned',
-  'multiple',
-  'multiple-pinned',
-]
+const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'pinned'] as const
 
 export function isTabMenuCommand(value: unknown): value is TabMenuCommand {
   return TAB_MENU_COMMANDS.includes(value)
 }
 
+/** Whether `value` is a tab menu state with exactly its three boolean fields as its own properties. */
 export function isTabMenuState(value: unknown): value is TabMenuState {
-  return TAB_MENU_STATES.includes(value)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  return (
+    Object.keys(value).length === TAB_MENU_STATE_FIELDS.length &&
+    TAB_MENU_STATE_FIELDS.every(
+      (field) => Object.hasOwn(value, field) && typeof (value as Record<string, unknown>)[field] === 'boolean',
+    )
+  )
 }
 
 export type { AgentAnswer, AgentUsage }

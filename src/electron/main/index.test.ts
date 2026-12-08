@@ -1607,14 +1607,17 @@ describe('desktop entry wiring', () => {
   // @requirement PRODUCT.md §27
   it('publishes tab availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()
-    expect(state().tabs).toBe('unavailable')
+    expect(state().tabs).toEqual({ available: false, multiple: false, pinned: false })
 
-    ipc.setTabMenuState!('multiple')
+    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
 
-    expect(state().tabs).toBe('multiple')
+    expect(state().tabs).toEqual({ available: true, multiple: true, pinned: false })
     const rebuilds = mocks.menu.mock.calls.length
-    ipc.setTabMenuState!('multiple')
+    // An equal state in a new object, as every IPC message delivers, does not rebuild the menu.
+    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
+    ipc.setTabMenuState!({ available: true, multiple: true, pinned: true })
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
     vi.mocked(window.webContents.send).mockClear()
 
     actions().tabCommand('next-tab')
@@ -1623,13 +1626,13 @@ describe('desktop entry wiring', () => {
 
     window.webContents.emit('did-start-navigation', {}, 'url', false, true)
 
-    expect(state().tabs).toBe('unavailable')
+    expect(state().tabs).toEqual({ available: false, multiple: false, pinned: false })
   })
 
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setTabMenuState!('multiple')
+    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()

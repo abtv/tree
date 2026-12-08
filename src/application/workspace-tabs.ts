@@ -82,16 +82,23 @@ export function switchWorkspaceTab(
 }
 
 /**
+ * Whether the tab at `index`, by default the active one, can close: it exists, another tab stays open, and it
+ * is not pinned (`docs/PRODUCT.md` §27.1, §27.5). `Cmd+W`, Close Tab and the close commands all use this rule.
+ */
+export function canCloseWorkspaceTab(state: WorkspaceTabs, index = state.active): boolean {
+  if (state.tabs.length < 2 || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return false
+  return state.tabs[index]!.pinned !== true
+}
+
+/**
  * Closes the tab at `index`. Closing the active tab activates its right neighbor, or its left one at
- * the end, and returns that tab's place to show. The last tab never closes, and neither does a pinned
- * tab (`docs/PRODUCT.md` §27.5).
+ * the end, and returns that tab's place to show. A tab that `canCloseWorkspaceTab` refuses stays open.
  */
 export function closeWorkspaceTab(
   state: WorkspaceTabs,
   index: number,
 ): { readonly tabs: WorkspaceTabs; readonly show?: WorkspaceTabPlace } | undefined {
-  if (state.tabs.length < 2 || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
-  if (state.tabs[index]!.pinned === true) return undefined
+  if (!canCloseWorkspaceTab(state, index)) return undefined
   const tabs = state.tabs.filter((_, position) => position !== index)
   if (index !== state.active) return { tabs: { tabs, active: index < state.active ? state.active - 1 : state.active } }
 

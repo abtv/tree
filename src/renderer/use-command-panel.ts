@@ -12,6 +12,7 @@ import {
   type WorkspaceTabCommand,
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
+import { canCloseWorkspaceTab } from '../application/workspace-tabs'
 import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
@@ -75,6 +76,9 @@ export function useCommandPanel(options: {
     const { tabs, active } = store.getWorkspaceTabs()
     return tabs[active]?.pinned === true
   })
+  const activeTabClosable = useSyncExternalStore(store.subscribeWorkspaceTabs, () =>
+    canCloseWorkspaceTab(store.getWorkspaceTabs()),
+  )
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
@@ -115,7 +119,7 @@ export function useCommandPanel(options: {
             : command.name === 'toggle-pin-tab'
               ? { ...command, enabled: workspaceTabsReady }
               : command.name === 'close-tab'
-                ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 && !activeTabPinned }
+                ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
                 : command.requires === 'workspaceTabs'
                   ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
                   : command,
@@ -131,7 +135,7 @@ export function useCommandPanel(options: {
       workspaceTabs,
       workspaceTabsReady,
       workspaceTabCount,
-      activeTabPinned,
+      activeTabClosable,
     ],
   )
   const paletteCommands = useMemo(() => {

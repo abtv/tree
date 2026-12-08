@@ -124,6 +124,7 @@ import {
   type AgendaNotebookSection,
 } from './agenda-notebook'
 import {
+  canCloseWorkspaceTab,
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
@@ -859,7 +860,7 @@ export class EditorStore {
    * tab stay (§27.5); a refused close leaves pending edits and the text session untouched.
    */
   public closeWorkspaceTab(index = this.workspaceTabs.active): boolean {
-    if (this.workspaceTabs.tabs.length < 2 || this.workspaceTabs.tabs[index]?.pinned === true) return false
+    if (!canCloseWorkspaceTab(this.workspaceTabs, index)) return false
     if (index === this.workspaceTabs.active) {
       this.finishPendingEdits()
       this.endTextSession()

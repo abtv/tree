@@ -3,7 +3,7 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReturnPositions } from '../application/return-positions'
 import type { WorkspaceTabs } from '../application/workspace-tabs'
-import type { TabMenuCommand } from '../shared/ipc'
+import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { useWorkspaceTabs } from './use-workspace-tabs'
 import type { VimCommandState } from './vim-command-state'
@@ -253,15 +253,17 @@ describe('workspace tab menu', () => {
     menu('close-tab')
 
     expect(run.mock.calls).toEqual([['pin']])
-    expect(onMenuStateChange.mock.calls).toEqual([['single']])
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ multiple: false })]])
 
     hook.rerender({ state: tabs(3, 0) })
     menu('previous-tab')
     menu('next-tab')
     menu('close-tab')
+    hook.rerender({ state: tabs(4, 1) })
 
     expect(run.mock.calls.slice(1)).toEqual([[{ select: 2 }], [{ select: 1 }], ['close']])
-    expect(onMenuStateChange.mock.calls).toEqual([['single'], ['multiple']])
+    // Another state with the same fields is not reported again.
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ multiple: false })], [menuState({})]])
 
     hook.unmount()
 
@@ -272,9 +274,14 @@ describe('workspace tab menu', () => {
   it('reports the commands as unavailable while the editor cannot change tabs', () => {
     const { onMenuStateChange } = setup({ canChange: false })
 
-    expect(onMenuStateChange.mock.calls).toEqual([['unavailable']])
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ available: false })]])
   })
 })
+
+/** A reported tab menu state: by default two or more tabs that can change, with an unpinned active tab. */
+function menuState(fields: Partial<TabMenuState>): TabMenuState {
+  return { available: true, multiple: true, pinned: false, ...fields }
+}
 
 /** The tabs with the active tab pinned. */
 function pinnedActive(state: WorkspaceTabs): WorkspaceTabs {
@@ -304,12 +311,17 @@ describe('pinned workspace tab', () => {
     hook.rerender({ state: pinnedActive(tabs(3, 1)) })
     hook.rerender({ state: tabs(3, 1) })
 
-    expect(onMenuStateChange.mock.calls).toEqual([['single'], ['single-pinned'], ['multiple-pinned'], ['multiple']])
+    expect(onMenuStateChange.mock.calls).toEqual([
+      [menuState({ multiple: false })],
+      [menuState({ multiple: false, pinned: true })],
+      [menuState({ pinned: true })],
+      [menuState({})],
+    ])
   })
 
   it('keeps the pin in the menu state while the editor cannot change tabs', () => {
     const { onMenuStateChange } = setup({ state: pinnedActive(tabs(3, 1)), canChange: false })
 
-    expect(onMenuStateChange.mock.calls).toEqual([['unavailable-pinned']])
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ available: false, pinned: true })]])
   })
 })

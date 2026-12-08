@@ -74,7 +74,8 @@ let selectedAppearance: AppearancePreference = 'system'
 let requestQuitFromMenu: () => void = () => undefined
 let notesArchive: NotesArchiveController | null = null
 let notesMenuState: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-let tabMenuState: TabMenuState = 'unavailable'
+const UNAVAILABLE_TAB_MENU: TabMenuState = { available: false, multiple: false, pinned: false }
+let tabMenuState = UNAVAILABLE_TAB_MENU
 const packagedRendererDirectory = join(__dirname, '../renderer')
 let renderer: ReturnType<typeof resolveRendererUrl> | null = null
 let rendererModalOpen = false
@@ -278,7 +279,7 @@ function createMainWindow(quitWithoutSave: () => void): void {
     appUpdateBlocked = false
     appUpdates?.cancelBeforeNativeQuit()
     notesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-    tabMenuState = 'unavailable'
+    tabMenuState = UNAVAILABLE_TAB_MENU
     rebuildApplicationMenu()
     void notesArchive
       ?.cancel()
@@ -583,7 +584,12 @@ bootstrapApplication({
         rebuildApplicationMenu()
       },
       setTabMenuState: (value) => {
-        if (tabMenuState === value) return
+        if (
+          tabMenuState.available === value.available &&
+          tabMenuState.multiple === value.multiple &&
+          tabMenuState.pinned === value.pinned
+        )
+          return
         tabMenuState = value
         rebuildApplicationMenu()
       },

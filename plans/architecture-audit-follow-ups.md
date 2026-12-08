@@ -222,7 +222,7 @@ The task order is the execution order.
 | F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Done               |
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Done               |
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Done               |
-| F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Ready              |
+| F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Done               |
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Ready              |
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Ready              |
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Ready              |
@@ -388,6 +388,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run test:e2e`
   - `npm run audit`
 - Roles: independent reviewer.
+- Result (2026-12-08): `TabMenuState` is `{ available, multiple, pinned }`; `isTabMenuState` accepts only an object with exactly these three own boolean fields. `canCloseWorkspaceTab` in `workspace-tabs.ts` is the one close rule, used by the domain close, `EditorStore.closeWorkspaceTab`, the shortcut and menu command paths, and the command panel's Close Tab availability (a fifth copy the review found). The menu test covers all 8 states with and without a modal; for the six states the old renderer could send, enabling is unchanged. The renderer now also reports `multiple` while tabs are unavailable, which can add one menu rebuild when the tab count crosses one while unavailable. `npm run audit` was reused from F3 (package files unchanged): 10 moderate development-only findings, 0 with `--omit=dev`.
 
 ### F8c: Main-process owner for renderer-reported state
 
@@ -626,7 +627,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F8b.
+F8c.
 
 ## Not Scheduled
 

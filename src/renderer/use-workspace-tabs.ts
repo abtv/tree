@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { steppedWorkspaceTab, type WorkspaceTabs } from '../application/workspace-tabs'
+import { canCloseWorkspaceTab, steppedWorkspaceTab, type WorkspaceTabs } from '../application/workspace-tabs'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import { createRepeatPacer } from './repeat-pacer'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { VimMode } from './vim-editing'
 import type { ShortcutProfile } from './shortcut-profile'
 import {
-  canCloseActiveWorkspaceTab,
   workspaceTabCommandAction,
   workspaceTabShortcut,
   workspaceTabStep,
@@ -102,7 +101,7 @@ export function useWorkspaceTabs({
       event.stopPropagation()
       // `Cmd+W` on the last or a pinned tab does nothing at all: it neither closes the window nor ends Find
       // or Visual.
-      if (action === 'close' && !canCloseActiveWorkspaceTab(current)) return
+      if (action === 'close' && !canCloseWorkspaceTab(current)) return
       if (typeof action === 'object' && action.select === current.active) return
       perform(action)
     }
@@ -134,21 +133,14 @@ export function useWorkspaceTabs({
     })
   }, [available, registerMenuCommands, store])
 
+  const multiple = tabs.tabs.length > 1
   const pinned = tabs.tabs[tabs.active]?.pinned === true
-  const menuState: TabMenuState = !canChange
-    ? pinned
-      ? 'unavailable-pinned'
-      : 'unavailable'
-    : tabs.tabs.length > 1
-      ? pinned
-        ? 'multiple-pinned'
-        : 'multiple'
-      : pinned
-        ? 'single-pinned'
-        : 'single'
+  // The effect depends on the three fields, so an unchanged state is reported once, as a string state was.
   useEffect(() => {
-    if (available) onMenuStateChange?.(menuState)
-  }, [available, menuState, onMenuStateChange])
+    if (!available) return
+    const menuState: TabMenuState = { available: canChange, multiple, pinned }
+    onMenuStateChange?.(menuState)
+  }, [available, canChange, multiple, pinned, onMenuStateChange])
 
   return tabs
 }

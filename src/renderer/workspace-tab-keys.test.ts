@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ReturnPositions } from '../application/return-positions'
-import type { WorkspaceTabs } from '../application/workspace-tabs'
+import { canCloseWorkspaceTab, type WorkspaceTabs } from '../application/workspace-tabs'
 import { APPLE_SHORTCUTS, OTHER_SHORTCUTS } from './shortcut-profile'
 import type { VimPendingCommand } from './vim-keyboard-types'
 import {
-  canCloseActiveWorkspaceTab,
   workspaceTabCommandAction,
   workspaceTabShortcut,
   workspaceTabVimCommand,
@@ -86,7 +85,7 @@ describe('tab commands with a pinned tab', () => {
     ['a pinned active tab', pinnedActive(three), false],
     ['a pinned inactive tab', pinnedInactive(three), true],
   ])('closes the active tab only with two tabs and no pin: %s', (_, state, closable) => {
-    expect(canCloseActiveWorkspaceTab(state)).toBe(closable)
+    expect(canCloseWorkspaceTab(state)).toBe(closable)
     expect(workspaceTabCommandAction('close-tab', state)).toBe(closable ? 'close' : undefined)
   })
 

@@ -5,6 +5,7 @@ import type { Document, TreeNode } from '../domain/document'
 import type { AgendaNotebook } from './agenda-notebook'
 import { ReturnPositions } from './return-positions'
 import {
+  canCloseWorkspaceTab,
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
@@ -75,6 +76,7 @@ describe('opening and closing workspace tabs', () => {
     [tabs(2, 0), -1],
     [tabs(2, 0), 0.5],
   ] as const)('never closes the last tab or a missing one (%#)', (state, index) => {
+    expect(canCloseWorkspaceTab(state, index)).toBe(false)
     expect(closeWorkspaceTab(state, index)).toBeUndefined()
   })
 })
@@ -341,6 +343,10 @@ describe('pinned workspace tabs', () => {
     expect(closeWorkspaceTab(state, 1)).toBeUndefined()
     expect(closeWorkspaceTab(state, 2)).toBeDefined()
     expect(closeWorkspaceTab(toggleWorkspaceTabPin(state, 1), 1)).toBeDefined()
+    // The active tab is the default, as `Cmd+W` and Close Tab ask.
+    expect([0, 1, 2].map((index) => canCloseWorkspaceTab(state, index))).toEqual([false, false, true])
+    expect(canCloseWorkspaceTab(state)).toBe(false)
+    expect(canCloseWorkspaceTab(toggleWorkspaceTabPin(state, 1))).toBe(true)
   })
 
   it('keeps the pin when its tab is left, chosen, or a neighbor closes', () => {

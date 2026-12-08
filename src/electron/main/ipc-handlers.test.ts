@@ -1191,15 +1191,36 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
   const invoke = handlers.get(ipcChannels.setTabMenuState)!
   const event = { senderFrame: { url: rendererUrl } }
 
-  const states = ['unavailable', 'unavailable-pinned', 'single', 'single-pinned', 'multiple', 'multiple-pinned']
+  const states = [false, true].flatMap((available) =>
+    [false, true].flatMap((multiple) => [false, true].map((pinned) => ({ available, multiple, pinned }))),
+  )
   for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
   expect(setTabMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  for (const value of [undefined, null, true, 2, 'many', '', 'pinned', { tabs: 'single' }, ['single']]) {
+  const valid = { available: true, multiple: false, pinned: false }
+  const missing = { available: true, multiple: false }
+  for (const value of [
+    undefined,
+    null,
+    true,
+    2,
+    'single',
+    '',
+    [true, false, false],
+    {},
+    missing,
+    { ...valid, extra: true },
+    { available: true, multiple: false, extra: false },
+    { ...valid, pinned: 'false' },
+    { ...valid, multiple: 1 },
+    { ...valid, available: null },
+    // Three own keys with the fields inherited.
+    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true }),
+  ]) {
     expect(() => invoke(event, value)).toThrow('Invalid tab menu state.')
   }
-  expect(() => invoke(event, 'single', 'extra')).toThrow('This request takes no arguments.')
-  expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, 'single')).toThrow(
+  expect(() => invoke(event, valid, 'extra')).toThrow('This request takes no arguments.')
+  expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, valid)).toThrow(
     'Untrusted renderer IPC call.',
   )
   expect(setTabMenuState).toHaveBeenCalledTimes(states.length)

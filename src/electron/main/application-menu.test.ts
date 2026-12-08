@@ -53,7 +53,7 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
-    tabs: 'multiple' as TabMenuState,
+    tabs: { available: true, multiple: true, pinned: false } as TabMenuState,
     ...overrides,
   }
 }
@@ -121,46 +121,43 @@ describe('application menu template', () => {
     ).toEqual([canExport && !modalOpen, canImport && !modalOpen])
   })
 
+  // Every reported state with and without a modal. The expected values are the menu of the former six
+  // string states: an unavailable state disables every tab command whatever its tab count.
+  const TAB_MENU_CASES = [false, true].flatMap((available) =>
+    [false, true].flatMap((multiple) =>
+      [false, true].flatMap((pinned) => [false, true].map((modalOpen) => ({ available, multiple, pinned, modalOpen }))),
+    ),
+  )
+
   // @requirement PRODUCT.md §27.1
   // @requirement PRODUCT.md §27.2
-  it.each([
-    ['unavailable', false, [false, false, false]],
-    ['single', false, [false, false, false]],
-    ['multiple', false, [true, true, true]],
-    ['multiple', true, [false, false, false]],
-  ] as const)('enables the tab commands for %s tabs (modal %s)', (tabs, modalOpen, enabled) => {
-    const template = applicationMenuTemplate(state({ tabs, modalOpen }), createActions())
-
-    expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual(enabled)
-  })
-
   // @requirement PRODUCT.md §27.5
-  it.each([
-    ['unavailable', false, 'Pin Tab', false, false],
-    ['unavailable-pinned', false, 'Unpin Tab', false, false],
-    ['single', false, 'Pin Tab', true, false],
-    ['single-pinned', false, 'Unpin Tab', true, false],
-    ['multiple', false, 'Pin Tab', true, true],
-    ['multiple-pinned', false, 'Unpin Tab', true, false],
-    ['multiple', true, 'Pin Tab', false, false],
-  ] as const)(
-    'offers Pin Tab or Unpin Tab and disables Close Tab for pinned tabs (%s, modal %s)',
-    (tabs, modalOpen, label, pinEnabled, closeEnabled) => {
+  it.each(TAB_MENU_CASES)(
+    'enables the tab commands for available $available, multiple $multiple, pinned $pinned, modal $modalOpen',
+    ({ available, multiple, pinned, modalOpen }) => {
       const actions = createActions()
-      const template = applicationMenuTemplate(state({ tabs, modalOpen }), actions)
-      const pin = menuItem(template, 'File', label)
+      const template = applicationMenuTemplate(state({ tabs: { available, multiple, pinned }, modalOpen }), actions)
+      const pin = menuItem(template, 'File', pinned ? 'Unpin Tab' : 'Pin Tab')
+      const usable = available && !modalOpen
 
       clickWithChecked(pin, false)
 
-      expect([pin.enabled, pin.accelerator]).toEqual([pinEnabled, undefined])
-      expect(menuItem(template, 'File', 'Close Tab').enabled).toBe(closeEnabled)
+      expect([pin.enabled, pin.accelerator]).toEqual([usable, undefined])
+      expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual([
+        usable && multiple && !pinned,
+        usable && multiple,
+        usable && multiple,
+      ])
       expect(actions.tabCommand.mock.calls).toEqual([['toggle-pin-tab']])
     },
   )
 
   // @requirement PRODUCT.md §27.2
   it('keeps the Window tab commands enabled while the active tab is pinned', () => {
-    const template = applicationMenuTemplate(state({ tabs: 'multiple-pinned' }), createActions())
+    const template = applicationMenuTemplate(
+      state({ tabs: { available: true, multiple: true, pinned: true } }),
+      createActions(),
+    )
 
     expect(['Show Previous Tab', 'Show Next Tab'].map((label) => menuItem(template, 'Window', label).enabled)).toEqual([
       true,
