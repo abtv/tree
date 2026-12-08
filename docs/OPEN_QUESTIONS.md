@@ -190,6 +190,45 @@ Leader commands started from character Visual mode where keeping the selection a
 
 The Product Owner's choice. Keeping the current rule needs no change. Agent inference: ending Visual mode for every Leader command would make Leader sequences differ from strikethrough, fold, Find and the command panel, which follow §20.2.6, unless §20.2.6 changes for all of them.
 
+## PD-017: A colon after f, F, t, T or r in Vim Normal mode
+
+Kind: product
+Status: Idea
+
+### Question
+
+Repository fact: the `:` handler in `src/renderer/use-command-panel.ts` opens the command panel in Vim Normal mode without checking whether `f`, `F`, `t`, `T` or `r` awaits a character (`pending.awaiting` in `src/renderer/vim-command-state.ts`). No test covers that sequence. PRODUCT §20.2.28 says `:` opens the panel in Normal mode and that opening discards an unfinished command. In Vim, `f:` moves to the next colon and `r:` replaces a character with a colon. Agent inference, from reading only: `f:` opens the panel here. Should a command that awaits a character take `:` as Vim does?
+
+### What we are watching
+
+Notes with colons, such as times and labels, where `f:` or `r:` is the natural motion or edit.
+
+### What would settle it
+
+First, a focused test of `f:` in Normal mode confirms or refutes the inference. If it is confirmed, the Product Owner chooses: following Vim makes the awaited character take `:`, and §20.2.28 then names that exception. Keeping the current behavior records it as a Vim divergence in `docs/VIM_CONFORMANCE.md`.
+
+## PD-018: Window menu tab commands while an update save locks input
+
+Kind: product
+Status: Idea
+
+### Question
+
+Repository fact, found in a review on 2026-12-08 and not reproduced:
+- While an update save holds the renderer input lock, the native Window menu's tab commands stay enabled. `canPinTab` in `src/electron/main/application-menu.ts` does not read `updateApplying`.
+- `runWorkspaceTabAction` does not check the lock, so a tab change from the menu may still run.
+- Quit is not affected, because `confirmingQuit` disables the menu.
+
+PRODUCT §26 does not say whether input stays closed while Tree prepares to restart. Should the menu's tab commands be unavailable then, as the keyboard shortcuts are?
+
+### What we are watching
+
+A tab change from the Window menu during Restart and Install.
+
+### What would settle it
+
+The Product Owner's choice. If tab commands should be unavailable, §26 then says so, and the menu state and the tab action both read the lock. Otherwise, the current behavior is recorded in §26.
+
 ## TD-006: Search reveals as a runtime overlay over expansion
 
 Kind: technical

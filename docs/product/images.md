@@ -93,7 +93,7 @@ Deleting a node must also delete its attachment when that attachment is no longe
 
 Deleting a subtree must clean up attachments belonging to deleted nodes when they are no longer referenced.
 
-An attachment is no longer referenced only after every live document reference, every retained runtime (undo/redo) reference, and every valid retained recovery document reference is gone. A temporary or backup document that still references an attachment keeps that file available for recovery until a later save rotation removes the reference and a subsequent cleanup runs. Cleanup must not remove an attachment that a valid recovery document still references.
+An attachment is no longer referenced only after every live document reference, every retained runtime (undo/redo) reference, and every valid retained recovery document reference is gone. A temporary or backup document that still references an attachment keeps that file available for recovery until a later save rotation removes the reference and a subsequent cleanup runs. Cleanup must not remove an attachment that a valid recovery document still references. The local Vim register is not a reference: after a node with an image is cut, once undo history no longer holds that node, cleanup removes the image, and pasting the node later shows `Image could not be loaded.` (§17.1).
 
 A failed attachment cleanup does not lock the editor and does not trigger document saves. It is surfaced to the user, retried at the idle interval for at most three consecutive failed attempts, and attempted again on the next document save or quit.
 
