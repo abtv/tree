@@ -58,6 +58,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Desktop application** (product) — Tree as the macOS application. `PRODUCT.md §1`. *Avoid:* desktop app, Electron app. *In code:* `src/electron/`.
 
+**Displayed place** (architecture) — What the editor shows: Tree, Agenda or a keyword view. Agenda and a keyword view keep the Tree origin they were opened from, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
+
 **Document** (domain) — The ordered collection of root nodes. It is an implicit container, not a node. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
 
 **Document generation** (domain) — An earlier saved document that the desktop application keeps as a recovery copy. `PRODUCT.md §16.1`, `ARCHITECTURE.md §13.11`. *Avoid:* backup, version. *In code:* `DocumentGeneration`.

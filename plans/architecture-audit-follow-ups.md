@@ -218,7 +218,7 @@ The task order is the execution order.
 | --- | ------------------------------------------------------------------------------------------- | ------------------------ | -------- | ------------------ |
 | F3  | History eviction requests cleanup only when it releases an attachment                       | —                        | High     | Done               |
 | F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Done               |
-| F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Ready              |
+| F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Done               |
 | F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Ready              |
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Ready              |
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Ready              |
@@ -316,6 +316,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run test:web:chromium`
   - Performance: no Electron run. The predicates are constant-time or perform the same lookups as before, and the call counts do not change. State this in the evidence.
 - Roles: independent reviewer.
+- Result (2026-12-08): `src/application/displayed-place.ts` (ARCHITECTURE §7.9, glossary term "Displayed place"). It exports the four answers as `savedTreeLocation` with `agendaReturnLocation`, `savedActiveView`, `selectionChangesSave` with `showsTreeRows`, and `showsTreeRows`/`showsTreeRoot`, plus `validKeywordOrigin`, `recordedTreeOrigin` and `backPathParentId`. Every listed store site calls it. `showRootTab` keeps its first-root fallback for a keyword view whose origin is gone; no characterization test shows whether this difference from `navigateToRoot` is intended, so it was preserved, not unified. `keywordState`, outside the F1 list, still derives a new view's origin inline; it equals `recordedTreeOrigin` because its callers close Agenda first.
 
 ### F1c: Renderer uses the exported predicates
 
@@ -622,7 +623,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F1b.
+F1c.
 
 ## Not Scheduled
 

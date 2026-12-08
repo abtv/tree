@@ -145,6 +145,17 @@ import {
   withAgendaDay,
 } from '../domain/document-agenda'
 import { ReturnPositions } from './return-positions'
+import {
+  agendaReturnLocation,
+  backPathParentId,
+  recordedTreeOrigin,
+  savedActiveView,
+  savedTreeLocation,
+  selectionChangesSave,
+  showsTreeRoot,
+  showsTreeRows,
+  validKeywordOrigin,
+} from './displayed-place'
 import { adjacentAgendaDay, agendaWeekStart } from './agenda-state'
 import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
 import { moveCharacterOffset } from '../domain/text-characters'
@@ -254,10 +265,9 @@ export class EditorStore {
   private readonly runtime = new EditorRuntimeState(
     (state) => {
       this.imageToTextQueue.reconcile(state.document)
-      const treeLocation = state.agendaNotebook?.origin.location ?? state.location
       this.returnPositions.retainPath(
         state.document,
-        treeLocation.currentParentId,
+        backPathParentId(state),
         state.structuralVersion,
         state.keywordView?.origin.location,
       )
@@ -339,7 +349,7 @@ export class EditorStore {
           const workspaceTabs =
             this.services.workspaceTabs === true
               ? persistedWorkspaceTabs(this.workspaceTabs, savedActiveView(state), (notebook) =>
-                  this.notebookOrigin(state, notebook),
+                  agendaReturnLocation(state.document, notebook),
                 )
               : undefined
           const view = {
@@ -349,14 +359,7 @@ export class EditorStore {
             ...(agendaFolds === undefined ? {} : { agendaFolds }),
             ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
           }
-          const keywordOrigin = state.keywordView?.origin.location
-          const location =
-            keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin)
-              ? keywordOrigin
-              : state.agendaNotebook !== undefined
-                ? this.notebookOrigin(state, state.agendaNotebook)
-                : state.location
-          return { document: state.document, location, view }
+          return { document: state.document, location: savedTreeLocation(state), view }
         },
         referencedAttachmentIds: () => this.referencedAttachmentIds(),
         isPersistenceLocked: () => this.isPersistenceLocked(),
@@ -666,13 +669,13 @@ export class EditorStore {
     this.endTextSession()
     const tree = { ...state }
     delete tree.keywordView
-    const valid = isValidLocation(state.document, view.origin.location)
-    const location = valid ? view.origin.location : state.location
+    const origin = validKeywordOrigin(state)
+    const location = origin?.location ?? state.location
     this.runtime.replaceReady(
       {
         ...tree,
         location,
-        focus: this.runtime.newFocus(location.selectedNodeId, valid ? view.origin.cursor : 0),
+        focus: this.runtime.newFocus(location.selectedNodeId, origin?.cursor ?? 0),
       },
       true,
     )
@@ -697,9 +700,7 @@ export class EditorStore {
   private openingAgendaState(state: ReadySnapshot, cursor?: number): ReadySnapshot {
     // Agenda opened in a keyword view returns to where the view was opened, as leaving the view does
     // (§20.16.4). The view's rows are not the origin's, so their position is not measured.
-    const keywordOrigin = state.keywordView?.origin
-    const origin =
-      keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location) ? keywordOrigin : undefined
+    const origin = validKeywordOrigin(state)
     this.captureTreeRowTop(state)
     this.endTextSession()
     return this.notebookDayState(
@@ -734,7 +735,7 @@ export class EditorStore {
   private treeStateFromAgenda(state: ReadySnapshot, notebook: AgendaNotebook): ReadySnapshot {
     const tree = { ...state }
     delete tree.agendaNotebook
-    const location = this.notebookOrigin(state, notebook)
+    const location = agendaReturnLocation(state.document, notebook)
     return {
       ...tree,
       location,
@@ -793,13 +794,16 @@ export class EditorStore {
 
   public showRootTab(cursor: number): void {
     const state = this.runtime.ready()
-    const isRoot = (place: Pick<ReadySnapshot, 'location' | 'agendaNotebook'>) =>
-      place.agendaNotebook === undefined &&
-      (place.location.currentParentId === null ||
-        locateNode(state.document, place.location.currentParentId) === undefined)
-    if (state.keywordView === undefined && isRoot(state)) return
+    if (showsTreeRoot(state)) return
 
-    const existing = recentWorkspacePlace(this.workspaceTabs, (place) => place.keyword === undefined && isRoot(place))
+    const existing = recentWorkspacePlace(this.workspaceTabs, (place) =>
+      showsTreeRoot({
+        document: state.document,
+        location: place.location,
+        ...(place.agendaNotebook === undefined ? {} : { agendaNotebook: place.agendaNotebook }),
+        ...(place.keyword === undefined ? {} : { keywordView: place.keyword.view }),
+      }),
+    )
     if (existing !== undefined) {
       this.switchWorkspaceTab(existing, cursor)
       return
@@ -810,10 +814,11 @@ export class EditorStore {
     const current = this.runtime.ready()
     const root = current.document.roots[0]
     if (root === undefined) return
+    // Unlike a save, a keyword view whose origin is gone falls back to the first root here.
     const origin =
       current.agendaNotebook === undefined
-        ? (current.keywordView?.origin.location ?? current.location)
-        : this.notebookOrigin(current, current.agendaNotebook)
+        ? recordedTreeOrigin(current, current.focus.cursor).location
+        : agendaReturnLocation(current.document, current.agendaNotebook)
     const location = isValidLocation(current.document, origin)
       ? (ancestorNavigationTransition(current.document, origin, null)?.location ?? origin)
       : { currentParentId: null, selectedNodeId: root.id }
@@ -909,17 +914,13 @@ export class EditorStore {
   }
 
   private captureWorkspacePlace(state: ReadySnapshot, cursor: number): WorkspaceTabPlace {
-    const keywordOrigin = state.keywordView?.origin
-    const fromKeywordView = keywordOrigin !== undefined && isValidLocation(state.document, keywordOrigin.location)
+    const keywordOrigin = validKeywordOrigin(state)
     const rowTop = this.treeRowTop(state)
-    const viewportTop =
-      state.agendaNotebook === undefined && state.keywordView === undefined
-        ? this.readWorkspaceViewportTop?.()
-        : undefined
+    const viewportTop = showsTreeRows(state) ? this.readWorkspaceViewportTop?.() : undefined
     const keyword = this.captureWorkspaceKeyword(state, cursor)
     return {
-      location: fromKeywordView ? keywordOrigin.location : state.location,
-      cursor: fromKeywordView ? keywordOrigin.cursor : cursor,
+      location: keywordOrigin?.location ?? state.location,
+      cursor: keywordOrigin?.cursor ?? cursor,
       ...(state.agendaNotebook === undefined ? {} : { agendaNotebook: state.agendaNotebook }),
       ...(keyword === undefined ? {} : { keyword }),
       ...(rowTop === undefined || !Number.isFinite(rowTop) ? {} : { rowTop }),
@@ -1042,13 +1043,6 @@ export class EditorStore {
     return [...departed]
   }
 
-  private notebookOrigin(state: Pick<ReadySnapshot, 'document'>, notebook: AgendaNotebook): Location {
-    return isValidLocation(state.document, notebook.origin.location) &&
-      agendaDayOfNode(state.document, notebook.origin.location.selectedNodeId) === undefined
-      ? notebook.origin.location
-      : { currentParentId: null, selectedNodeId: state.document.roots[0]!.id }
-  }
-
   private agendaToday(): DayNumber {
     const date = new Date()
     return (
@@ -1070,7 +1064,7 @@ export class EditorStore {
     const found = locateNode(state.document, agendaParentId(state.document, notebook.day))
     const root = found?.siblings === state.document.agendaDays ? found?.node : undefined
     return root === undefined
-      ? this.notebookOrigin(state, notebook)
+      ? agendaReturnLocation(state.document, notebook)
       : { currentParentId: root.id, selectedNodeId: root.id }
   }
 
@@ -1301,9 +1295,7 @@ export class EditorStore {
 
   /** Only a row displayed in Tree can supply a position for that Tree location. */
   private treeRowTop(state: ReadySnapshot): number | undefined {
-    return state.agendaNotebook === undefined && state.keywordView === undefined
-      ? this.readSelectedRowTop?.()
-      : undefined
+    return showsTreeRows(state) ? this.readSelectedRowTop?.() : undefined
   }
 
   private captureTreeRowTop(state: ReadySnapshot): void {
@@ -1335,7 +1327,7 @@ export class EditorStore {
    */
   public noteViewportChange(): void {
     const state = this.runtime.snapshot
-    if (state.status !== 'ready' || state.agendaNotebook !== undefined || state.keywordView !== undefined) return
+    if (state.status !== 'ready' || !showsTreeRows(state)) return
     this.saveScheduler.markPersistedChangeWithoutDelay()
   }
 
@@ -1902,7 +1894,7 @@ export class EditorStore {
       })
       // Saved folds already match (persistentExpansion), but closing rows moves the selected Tree row,
       // whose measured position each save records. Agenda and a keyword view are not measured.
-      if (state.agendaNotebook === undefined && state.keywordView === undefined) this.markPersistedChange()
+      if (showsTreeRows(state)) this.markPersistedChange()
     }
   }
 
@@ -1918,7 +1910,7 @@ export class EditorStore {
       location: view.location,
       focus,
     })
-    if (this.selectionChangesSave(state)) this.markPersistedChange()
+    if (selectionChangesSave(state)) this.markPersistedChange()
     return this.runtime.ready().focus.token === focus.token
   }
 
@@ -1943,17 +1935,7 @@ export class EditorStore {
       location,
       focus: this.runtime.newFocus(nodeId, cursor),
     })
-    if (this.selectionChangesSave(state)) this.markPersistedChange()
-  }
-
-  /**
-   * Whether selecting another row changes the location a save records (`docs/PRODUCT.md` §16.1, §20.16.4):
-   * in Tree, and in a keyword view whose origin no longer exists, where a save records the view's selection.
-   * Agenda and a keyword view with a valid origin save that origin, which their selection leaves unchanged.
-   */
-  private selectionChangesSave(state: ReadySnapshot): boolean {
-    if (state.agendaNotebook !== undefined) return false
-    return state.keywordView === undefined || !isValidLocation(state.document, state.keywordView.origin.location)
+    if (selectionChangesSave(state)) this.markPersistedChange()
   }
 
   public editText(nodeId: NodeId, text: string): void {
@@ -2296,6 +2278,8 @@ export class EditorStore {
     else this.returnPositions.forget(location.selectedNodeId)
     this.endTextSession()
     const tree = { ...state }
+    // Entering a node leaves a keyword view (`docs/PRODUCT.md` §20.16.4), as the runtime would on publication.
+    delete tree.keywordView
     if (tree.agendaNotebook?.mode === 'week')
       tree.agendaNotebook = {
         ...tree.agendaNotebook,
@@ -2310,7 +2294,7 @@ export class EditorStore {
       },
       true,
     )
-    if (state.agendaNotebook === undefined) this.markPersistedChange()
+    if (showsTreeRows(tree)) this.markPersistedChange()
   }
 
   /**
@@ -2337,11 +2321,7 @@ export class EditorStore {
       const showsTarget = (location: Location): boolean =>
         location.currentParentId === parentId || location.currentParentId === nodeId
       if (agendaDay === undefined) {
-        if (
-          current.agendaNotebook === undefined &&
-          current.keywordView === undefined &&
-          showsTarget(current.location)
-        ) {
+        if (showsTreeRows(current) && showsTarget(current.location)) {
           const destination = { ...current.location, selectedNodeId: nodeId }
           this.runtime.replaceReady(this.revealSearchSelection(current, destination, cursor))
           if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
@@ -2406,8 +2386,9 @@ export class EditorStore {
       this.runtime.replaceReady(revealAgenda(current, cursor), true)
       return
     }
-    this.runtime.replaceReady(this.searchResultState(current, state, location, agendaDay, dayHeading), true)
-    if (agendaDay === undefined) this.markPersistedChange()
+    const shown = this.searchResultState(current, state, location, agendaDay, dayHeading)
+    this.runtime.replaceReady(shown, true)
+    if (showsTreeRows(shown)) this.markPersistedChange()
   }
 
   private revealSearchSelection(
@@ -2439,11 +2420,7 @@ export class EditorStore {
     // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
     delete tree.keywordView
     if (agendaDay !== undefined) {
-      const origin = state.agendaNotebook?.origin ??
-        state.keywordView?.origin ?? {
-          location: state.location,
-          cursor: state.focus.cursor,
-        }
+      const origin = recordedTreeOrigin(state, state.focus.cursor)
       tree.agendaNotebook = {
         today: this.agendaToday(),
         day: agendaDay,
@@ -2483,7 +2460,8 @@ export class EditorStore {
       },
       true,
     )
-    if (notebook === undefined) this.markPersistedChange()
+    // A keyword view was closed above, so only Agenda can cover Tree rows here.
+    if (showsTreeRows(state)) this.markPersistedChange()
   }
 
   /** Going back returns the entered node's row to where it stood (`docs/PRODUCT.md` §7.1). */
@@ -2523,22 +2501,19 @@ export class EditorStore {
       return
     }
 
-    const origin = state.keywordView?.origin
-    const validOrigin = origin !== undefined && isValidLocation(state.document, origin.location)
-    const location = validOrigin ? origin.location : state.location
+    const origin = validKeywordOrigin(state)
+    const location = origin?.location ?? state.location
     const transition = ancestorNavigationTransition(state.document, location, null)
     const focus =
       transition === undefined
-        ? this.runtime.newFocus(
-            location.selectedNodeId,
-            validOrigin && origin.location.selectedNodeId === location.selectedNodeId ? origin.cursor : 0,
-          )
+        ? this.runtime.newFocus(location.selectedNodeId, origin?.cursor ?? 0)
         : this.returnFocus(transition)
     this.endTextSession()
     const tree = { ...state }
     delete tree.keywordView
     this.runtime.replaceReady({ ...tree, location: transition?.location ?? location, focus }, true)
-    if (transition !== undefined || state.keywordView !== undefined) this.markPersistedChange()
+    // Leaving the view marks a change, as `leave` does; this point is reached only with a view open.
+    this.markPersistedChange()
   }
 
   public createSiblingOrFirstChild(cursor: number): boolean {
@@ -3465,13 +3440,4 @@ export class EditorStore {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : GENERIC_OPERATION_ERROR
-}
-
-/**
- * What the active tab shows beyond the saved location: Agenda, or a keyword view that Search opened and that
- * therefore stays in its tab (`docs/PRODUCT.md` §27.1). A view opened in place closes with its tab and is not kept.
- */
-function savedActiveView(state: ReadySnapshot): { readonly agenda?: true; readonly keyword?: string } {
-  if (state.agendaNotebook !== undefined) return { agenda: true }
-  return state.keywordView?.keepInWorkspaceTab === true ? { keyword: state.keywordView.label } : {}
 }
