@@ -30,6 +30,7 @@ import { useVimLeaderRouting } from './vim-leader-keys'
 import { VimHelpView, type VimHelpSearchCommand } from './VimHelpView'
 import { prepareVimCommand } from './vim-session-finish'
 import { breadcrumbDropTargets } from '../application/drop-targets'
+import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
 import { AgentStatus } from './AgentStatus'
 import { SearchPrompt } from './SearchPrompt'
@@ -784,7 +785,7 @@ export function App({
       ? displayedNodes(state.document, state.location.currentParentId)
       : store.getKeywordViewNodes()
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
-  const topLevel = state.location.currentParentId === null && keywordView === undefined
+  const topLevel = showsTreeRoot(state)
   const notebookAtDayRoot =
     agendaNotebook !== undefined &&
     (agendaNotebook.mode === 'week' ||
@@ -820,15 +821,8 @@ export function App({
     if (command === 'global-search') openGlobalSearch.current?.()
     else if (command === 'go-to-root') {
       const current = store.getSnapshot()
-      if (
-        updateBlocked ||
-        current.status !== 'ready' ||
-        (!fromHelp &&
-          current.agendaNotebook === undefined &&
-          current.keywordView === undefined &&
-          current.location.currentParentId === null)
-      )
-        return
+      // At the Tree root the command does nothing; from Help it still leaves the reference (§20.2.32).
+      if (updateBlocked || current.status !== 'ready' || (!fromHelp && showsTreeRoot(current))) return
       restoreNotesBeforeViewChange()
       beforeViewChange()
       store.navigateToRoot()
@@ -978,13 +972,7 @@ export function App({
             return
           }
           const current = store.getSnapshot()
-          if (
-            current.status !== 'ready' ||
-            (current.agendaNotebook === undefined &&
-              current.keywordView === undefined &&
-              current.location.currentParentId === null)
-          )
-            return
+          if (current.status !== 'ready' || showsTreeRoot(current)) return
           store.showRootTab(prepareWorkspaceTabChange(current))
         }}
       />

@@ -219,7 +219,7 @@ The task order is the execution order.
 | F3  | History eviction requests cleanup only when it releases an attachment                       | —                        | High     | Done               |
 | F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Done               |
 | F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Done               |
-| F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Ready              |
+| F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Done               |
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Ready              |
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Ready              |
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Ready              |
@@ -333,6 +333,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - The affected E2E specs above.
   - `npm run test:web:chromium`
 - Roles: independent reviewer (shared interaction state).
+- Result (2026-12-08): `App.tsx` calls `showsTreeRoot` for the `go-to-root` guard, the `visitDestination` guard and the `topLevel` style flag. No behavior change: a rendered location always has an existing current parent (`App.tsx` resolves it with `requireNode` on every render; loading, undo and redo, and returning to a tab validate the location; `assertInvariants` in `editor-store.property.test.ts` checks `isValidLocation` after every generated command), so the missing-parent difference was unreachable. Focused tests: `App.vim-leader.test.tsx` (Leader r from the root list, a nested location, a keyword view and Agenda) and `App.global-search.test.tsx` (Top level from the root list, a nested location and a keyword view); both fail with the guard removed. The other renderer references to `agendaNotebook` and `keywordView` choose presentation, not the displayed place, so no other module changed.
 
 ### F9: Typed desktop preload
 
@@ -623,7 +624,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F1c.
+F9.
 
 ## Not Scheduled
 
