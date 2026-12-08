@@ -61,6 +61,35 @@ History itself is never walked. Documents that share a node index hold the same 
 
 `EditorStore` retains expansion across location changes, marks changes pending for persistence, and memoizes one visible-row list by document, current parent, and expansion identity. `NodeList.tsx` consumes that list for rendering, windowing, and measurement. A collapsed subtree costs one row regardless of its size. `NodeRow.tsx` renders the disclosure chevron separately from the circular enter control and focus marker; its `depth` prop drives row indentation. When a collapse hides the selected descendant, the store reselects the collapsing node. The renderer finishes pending edits before that collapse and clears whole-node Visual mode when either endpoint becomes hidden. Fold keys dispatch commands to the store; `zM` closes folds under the displayed rows and normalizes selection, and `zR` opens them. At the root level, `zM` clears every choice of the root view without walking the document.
 
+### 8.12 Key Precedence
+
+No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Twenty modules register `keydown` listeners on `window`, `document` or `globalThis`, four of them through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (the Leader router of `vim-leader-keys.ts` and Escape in Vim help), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`, or `installAppUpdates` in `src/web/app-updates.ts`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
+
+* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Find, Ctrl+L, the tab actions and the browser view commands do nothing while it is true; Vim help does not take focus. The tab shortcut listener still claims its keys (`preventDefault`) before `runWorkspaceTabAction` refuses the action.
+* The command panel and Vim help are not blocking surfaces. Global Search, Find and the command panel receive them through `blocked` props; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, Vim help, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
+* An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`, `VimHelpView.tsx`, `vim-leader-keys.ts`).
+
+| Module | Target | Keys it owns |
+| --- | --- | --- |
+| `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
+| `use-workspace-tabs.ts` | window capture | tab shortcuts, `Cmd+W`, Vim `gt`/`gT` (desktop only) |
+| `vim-leader-keys.ts` | window capture | repeats of a consumed Leader key; a modifier cancels the Leader |
+| `use-node-list-drag.ts` | window capture, during a drag | Escape |
+| `GlobalSearchPopup.tsx` | document capture | `Cmd+;`, `Cmd+T`; while open, its navigation keys and Escape |
+| `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
+| `use-local-search.ts` | document capture | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G`; Escape for standard Find |
+| `use-line-numbers.ts` | document capture | `Ctrl+L` |
+| `QuitWithoutSavingPrompt.tsx` | document capture, while shown | Escape, Tab wrap |
+| `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan |
+| `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
+| `src/web/menu-focus.ts` | document capture, browser only | Escape in the open menu |
+
+`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts`, `use-scroll-restoration.ts`, the Agenda alignment in `App.tsx` and the save status in `src/web/services.ts` observe keys and never consume them.
+
+`key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F`, `Cmd+1` and `<Leader>s` in Vim editing against the notes, the command panel, Search, Find, the image preview, the quit prompt, About and Vim help with real key events. The other owned keys (Ctrl+L, `Cmd+W`, standard Find's Escape, a drag's Escape, popup navigation, preview zoom and pan, the browser menu, Leader repeats, the input lock) are tested in their own module tests and specs. A focused button keeps its native Space activation: in the image preview, the quit prompt and About, the Leader key activates the focused Close or Cancel button, and the next key reaches the note.
+
+The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. The image preview, the quit prompt, the command panel and Vim help also disable the tab menu items through the tab menu state (`canChange` of `useWorkspaceTabs`); Global Search disables no menu item. Changing either list changes the menu, which is user-visible.
+
 ---
 
 ## 9. UI State vs Document State

@@ -19,6 +19,7 @@ import { underlinedKeywords } from './keyword-decoration'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
+import { blockingSurfaceOpen } from './blocking-surface'
 import {
   effectiveQuery,
   GlobalSearchSession,
@@ -367,7 +368,7 @@ export function GlobalSearchPopup({
         blocked ||
         isEditorComposing(document.activeElement) ||
         store.getSnapshot().status !== 'ready' ||
-        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
+        blockingSurfaceOpen()
       )
         return
       const active = document.activeElement
@@ -416,12 +417,7 @@ export function GlobalSearchPopup({
         event.stopImmediatePropagation()
         return
       }
-      if (
-        !searchShortcut ||
-        store.getSnapshot().status !== 'ready' ||
-        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
-      )
-        return
+      if (!searchShortcut || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       event.preventDefault()
       event.stopImmediatePropagation()
       show()

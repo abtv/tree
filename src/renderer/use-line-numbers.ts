@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { EditorStore } from '../application/editor-store'
+import { blockingSurfaceOpen } from './blocking-surface'
 
 /** One presentation preference shared by the keyboard and command panel. */
 export function useLineNumbers(initialValue: boolean, store: EditorStore) {
@@ -23,7 +24,7 @@ export function useLineNumbers(initialValue: boolean, store: EditorStore) {
         !(event.target instanceof Element) ||
         !event.target.closest('.tree-app') ||
         event.target.closest('.command-input-line, .search-controls, [role="dialog"]') ||
-        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')
+        blockingSurfaceOpen()
       )
         return
 

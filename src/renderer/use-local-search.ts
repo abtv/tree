@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import type { ShortcutProfile } from './shortcut-profile'
 import { getCaret } from './editor-dom'
+import { blockingSurfaceOpen } from './blocking-surface'
 
 /** Shared keyboard and pointer entry points; search state remains application-owned. */
 export function useLocalSearch({
@@ -34,8 +35,7 @@ export function useLocalSearch({
 
   const open = useCallback(
     (selectQuery = true) => {
-      if (blocked || store.getSnapshot().status !== 'ready') return
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
+      if (blocked || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       const input = document.querySelector<HTMLInputElement>('.search-input-line input')
       if (input && store.search.session.getSnapshot().draft !== undefined) {
         input.focus({ preventScroll: true })
@@ -53,8 +53,7 @@ export function useLocalSearch({
 
   const navigate = useCallback(
     (direction: -1 | 1, count = 1) => {
-      if (blocked || store.getSnapshot().status !== 'ready') return
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
+      if (blocked || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       const snapshot = store.search.session.getSnapshot()
       if (snapshot.draft !== undefined) {
         if (!snapshot.draft && !snapshot.confirmed) {
@@ -76,7 +75,7 @@ export function useLocalSearch({
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
       if (event.isComposing || blocked || event.altKey || shortcuts.hasNonPrimaryCtrl(event)) return
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
+      if (blockingSurfaceOpen()) return
       if (
         event.key === 'Escape' &&
         !vimEnabled &&

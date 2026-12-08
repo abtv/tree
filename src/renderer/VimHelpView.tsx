@@ -6,6 +6,7 @@ import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, serializeState, type TreeNode } from '../domain/document'
 import type { EditorFindCommand } from './App'
 import { caretMarks, clampCaret, type RowCaret } from './agenda-row-caret'
+import { blockingSurfaceOpen } from './blocking-surface'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
 import { NodeList } from './NodeList'
@@ -245,7 +246,7 @@ function ReadyVimHelpView({
       lastParentId.current = currentParentId
       scroller.scrollTop = 0
     }
-    if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null) return
+    if (blockingSurfaceOpen()) return
     row.focus({ preventScroll: true })
     const line = caretLineRect(row, caret.focus)
     const viewport = scroller.getBoundingClientRect()

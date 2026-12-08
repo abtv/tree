@@ -55,6 +55,7 @@ import { useScrollRestoration } from './use-scroll-restoration'
 import { useLeftCommandKey } from './use-left-command-key'
 import type { VimMode } from './vim-editing'
 import type { EditorServices } from '../application/editor-store-types'
+import { blockingSurfaceOpen } from './blocking-surface'
 import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
@@ -431,8 +432,7 @@ export function App({
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   // Dialogs are not React state here, so each tab command also checks for an open one.
   const workspaceTabsChangeable = (fromPanel = false): boolean =>
-    (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) &&
-    document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') === null
+    (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) && !blockingSurfaceOpen()
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return

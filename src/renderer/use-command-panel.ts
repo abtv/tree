@@ -20,6 +20,7 @@ import { moveSuggestionIndex } from './completion-controller'
 import { captureFocusRestoration, nodeText } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { quitTree } from './application-commands'
+import { blockingSurfaceOpen } from './blocking-surface'
 
 function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
   if (name === undefined) return 0
@@ -233,7 +234,7 @@ export function useCommandPanel(options: {
 
   const menuViewCommands = useMemo(() => {
     const runViewCommand = async (command: () => Promise<void>): Promise<void> => {
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null) return
+      if (blockingSurfaceOpen()) return
       if (open) close()
       await command()
     }

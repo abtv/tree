@@ -228,7 +228,7 @@ The task order is the execution order.
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Done               |
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Done               |
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Done               |
-| F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Ready              |
+| F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Done               |
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Ready              |
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Ready (after F6a)  |
 | F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Ready              |
@@ -530,6 +530,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 - Roles:
   - independent reviewer;
   - owner real-keyboard check.
+- Result (2026-12-08): `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` replaces the 9 copies; `syncModal`, `inline-modal-dialog.ts`, the command panel's `closest('dialog[open]')` and `window-focus-return.ts` keep their own selectors on purpose. `docs/architecture/interaction.md` §8.12 records the dispatch order, the guards and the owners. `key-precedence.browser.test.tsx` declares all 20 modules that register `keydown` (22 registrations, four through event-name arrays) and runs Escape, `Cmd+F`, `Cmd+1` and `<Leader>s` against the notes and 7 surfaces in Vim editing; the other owned keys are tested in their own modules. The table showed no `syncModal` defect. The review found a pre-existing defect through the inventory: the renderer input lock registered after the tab listener, so tab shortcuts still changed tabs while quit or an update sealed input; fixed separately in 7f228ac9 with a regression test. Observation, not changed: with the image preview or About open, Space activates the focused Close button and the following `s` reaches the note as Vim `s`. The owner real-keyboard check is in the morning round.
 
 ### F6a: Browser keep-set investigation
 
@@ -642,7 +643,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-F7.
+F6a.
 
 ## Not Scheduled
 
@@ -656,6 +657,7 @@ These items are speculative. Each needs evidence before it becomes a task, and n
 - `visible-rows.ts` uses `rows.push(...)` spread.
 - `assertDocumentIds` runs synchronously before a save.
 - `imageToTextQueue.reconcile` runs on every publication.
+- While an update save holds the renderer input lock, the native Window menu's tab commands stay enabled (`canPinTab` in `application-menu.ts` does not read `updateApplying`), and `runWorkspaceTabAction` does not check the lock, so a menu tab change may still run. Found in the F7 review, not reproduced; PRODUCT §26 does not say whether input stays closed while preparing to restart. Quit is not affected: `confirmingQuit` disables the menu.
 
 Handed to other skills, not part of this batch:
 
