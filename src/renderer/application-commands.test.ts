@@ -79,18 +79,19 @@ describe('quitTree', () => {
 describe('toggleKeywordAtCaret', () => {
   // @requirement PRODUCT.md §20.16.1
   it.each([
-    { name: 'standard editing', vim: undefined, normalTarget: 'caret', expected: [6, 12] },
-    { name: 'Vim Insert', vim: 'insert', normalTarget: 'caret', expected: [6, 12] },
-    { name: 'Vim Replace', vim: 'replace', normalTarget: 'caret', expected: [6, 12] },
-    { name: 'Vim Normal for Leader', vim: 'normal', normalTarget: 'caret', expected: [6, 7] },
-    { name: 'Vim Normal for the command', vim: 'normal', normalTarget: 'selection', expected: [6, 12] },
-  ] as const)('reads the editor selection in $name', ({ vim, normalTarget, expected }) => {
+    { name: 'standard editing', vim: undefined, selection: [6, 12] },
+    { name: 'Vim Insert', vim: 'insert', selection: [6, 12] },
+    { name: 'Vim Replace', vim: 'replace', selection: [6, 12] },
+    { name: 'Vim Normal with a kept selection', vim: 'normal', selection: [6, 12] },
+    { name: 'Vim Normal with the block caret', vim: 'normal', selection: [6, 7] },
+    { name: 'Vim Normal with a collapsed caret', vim: 'normal', selection: [10, 10] },
+  ] as const)('reads the editor selection in $name', ({ vim, selection: [start, end] }) => {
     const store = createEditorStoreDouble({ snapshot: treeSnapshot })
-    focusedEditor(6, 12)
+    focusedEditor(start, end)
 
-    toggleKeywordAtCaret(store, vim === undefined ? undefined : vimSession(vim), normalTarget)
+    toggleKeywordAtCaret(store, vim === undefined ? undefined : vimSession(vim))
 
-    expect(store.toggleKeyword).toHaveBeenCalledExactlyOnceWith('meet', ...expected)
+    expect(store.toggleKeyword).toHaveBeenCalledExactlyOnceWith('meet', start, end)
   })
 
   // @requirement PRODUCT.md §20.16.1
@@ -102,7 +103,7 @@ describe('toggleKeywordAtCaret', () => {
     vim.commandState.visualAnchor = 5
     vim.commandState.visualFocus = 9
 
-    toggleKeywordAtCaret(store, vim, 'selection')
+    toggleKeywordAtCaret(store, vim)
 
     expect(store.toggleKeyword).toHaveBeenCalledExactlyOnceWith('meet', 5, 10)
     expect(vim.mode).toBe('normal')
@@ -112,7 +113,7 @@ describe('toggleKeywordAtCaret', () => {
   it('does nothing without a focused node editor', () => {
     const store = createEditorStoreDouble({ snapshot: treeSnapshot })
 
-    toggleKeywordAtCaret(store, vimSession('normal'), 'caret')
+    toggleKeywordAtCaret(store, vimSession('normal'))
 
     expect(store.toggleKeyword).not.toHaveBeenCalled()
   })

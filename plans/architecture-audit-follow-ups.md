@@ -22,6 +22,7 @@ Sources: `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/DEVELOPMENT.md` §
   - The owner was shown the F1a gap classification (selection and scrolling in a keyword view mark no pending change, classified minor) and did not object.
   - The real-keyboard checks for F2a, F2b, F2c and F7 are post-commit checks in one owner round together with final acceptance. Those tasks are committed after their automated validation and reviews.
   - When a task is blocked by something only the owner can decide or do, the blocker and the exact question are recorded in this plan, and the tasks that do not depend on it continue.
+- Owner round, 2026-12-08 (owner statement in Claude Code, translated from Russian): "The checks passed. Q1: the selection, do it. Q2: keep the rule. I accept; no tasks remain." The real-keyboard checks passed, the batch is accepted, and no tasks remain. Q1 is answered with the shown selection and its change is authorized; Q2 keeps the rule.
 - Coding tool: Claude Code.
 - Budgets:
   - Execution budget: 18 tasks, which are the tasks below. Adding a task needs owner approval.
@@ -729,9 +730,14 @@ Questions found during the run. Each blocks only the change it names; the tasks 
    - Question: keep the rule (recommended: the case needs more than 200 changes between cut and paste, and the rule stays the same on both platforms), or make the register a reference on both platforms?
    - Change after "make it a reference": a renderer-to-store port for the register's attachment ids, `referencedAttachmentIds` in `editor-store.ts`, PRODUCT §17, tests on both platforms. After "keep": add the register to the §17 sentence as not a reference.
 
+Answers, 2026-12-08:
+
+1. Both paths act on the shown selection. `toggleKeywordAtCaret` lost its `normalTarget` parameter, so `<Leader>tk` in Normal mode reads the editor's selection as the command does; PRODUCT §20.16.1 and `docs/architecture/command-panel.md` say so. Whole-node Visual mode stays as it was: the answer names the shown text selection, and there Leader does not reach the toggle.
+2. Keep the rule. The closure commit adds the register to PRODUCT §17 as not a reference.
+
 ## Next Task
 
-None for the agent. The owner round of Owner Involvement holds the real-keyboard checks, final acceptance, confirmation that no tasks remain, and Owner Questions 1 and 2. A rejection is repaired within the closure allowance.
+Close the plan: add the Q2 sentence to PRODUCT §17, move lasting knowledge to its owners, and remove this plan and its index entry.
 
 ## Not Scheduled
 

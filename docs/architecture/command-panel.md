@@ -48,7 +48,7 @@ The panel retains one focus/selection restoration closure and one current match 
 
 `application-commands.ts` holds the renderer body of each application command that several input paths reach, with the preparation it needs: quitting, toggling a keyword, Show Agenda and Show Tree, and toggling the selected fold. The panel, `App.tsx`'s Leader dispatch, the node editor shortcuts, the browser menu and Search's Agenda destination call these functions (PRODUCT §20.7). A rejected quit request is reported through the operation-error surface. The view commands receive their tab and view-change preparation from `App.tsx`. The module keeps no state.
 
-Two related paths keep their own handlers. `Cmd+E` and `za` on an Agenda date heading run the view's day toggle, which the heading's fold button shares. Vim help's `<Leader>e` folds the help outline. In Vim Normal mode, `<Leader>tk` acts on the word at the caret and the `toggle-keyword` command on the editor's selection. The two give one result for the block caret.
+Two related paths keep their own handlers. `Cmd+E` and `za` on an Agenda date heading run the view's day toggle, which the heading's fold button shares. Vim help's `<Leader>e` folds the help outline. `<Leader>tk` and the `toggle-keyword` command, in contrast, share `toggleKeywordAtCaret`. Outside a selected keyword heading and character Visual mode it reads the editor's selection, so the two give one result in Vim Normal mode too.
 
 #### 8.6.2 Popup Navigation
 

@@ -373,7 +373,7 @@ export function App({
   })
   const panelShowView = useCallback((view: 'tree' | 'agenda') => showView(view, latestViewChange.current()), [])
   const panelToggleKeyword = useCallback(
-    () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined, 'selection'),
+    () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined),
     [store, vimEnabled, vimTextCommandState],
   )
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
@@ -830,7 +830,7 @@ export function App({
       store.navigateToRoot()
     } else if (command === 'quit') void quitTree(store)
     else if (command === 'toggle-mark') store.toggleMarkNode()
-    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState, 'caret')
+    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState)
     else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()
     else if (command === 'show-vim-help') {

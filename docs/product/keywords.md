@@ -8,11 +8,11 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 
 #### 20.16.1 Marking
 
-* In Vim Normal mode, `<Leader>tk` (§20.2.32) marks the word under the caret as a keyword.
+* In Vim Normal mode, `<Leader>tk` (§20.2.32) marks the word under the block caret as a keyword. Like the `toggle-keyword` command, it acts on the selection the editor shows, so a selection kept when Vim editing is turned on (§20.2.3) is marked extended to whole words.
 * In character Visual mode, `<Leader>tk` marks the selected text, extended at both ends to whole words, and returns to Normal mode.
 * On an existing occurrence, `<Leader>tk` removes that keyword instead, so every occurrence loses its bold weight.
 * In standard editing, the `toggle-keyword` command (§20.2.30) does the same with the editor's caret or selection. A caret directly after a word or an occurrence acts on that word or occurrence, and a selection of one character, also one outside the Basic Multilingual Plane or with combining marks, acts as a caret on that character.
-* In character Visual mode, the `toggle-keyword` command acts as `<Leader>tk` does: it marks the selection extended to whole words and returns to Normal mode. In Normal, Insert and Replace mode it uses the editor's caret or selection, as in standard editing. The Normal-mode block caret is a one-character selection, so it acts on the word under that caret.
+* In character Visual mode, the `toggle-keyword` command acts as `<Leader>tk` does: it marks the selection extended to whole words and returns to Normal mode. In Normal, Insert and Replace mode it uses the editor's caret or selection, as in standard editing; `<Leader>tk` in Normal mode gives the same result. The Normal-mode block caret is a one-character selection, so it acts on the word under that caret.
 * A word is a run of Unicode letters with their combining marks, digits and underscores, counted by whole characters, so a decomposed `é` or a letter outside the Basic Multilingual Plane is part of its word. A mark after anything else, such as the variation selector of an emoji in `⚠️Deadline` or the keycap mark in `1️⃣Deadline`, is no part of a word. A hyphen (`-` or U+2010) between two such characters joins them into one word, so `Non-Vim` and `e-mail` are each one word; a hyphen next to a space or another hyphen does not. Marking text without a letter or digit does nothing.
 * A character is what the caret moves over as one: a letter with its combining marks, such as `कि`, or a character outside the Basic Multilingual Plane counts once wherever keywords compare lengths or count characters.
 

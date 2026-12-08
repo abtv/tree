@@ -91,28 +91,26 @@ it.each(['Leader', 'command panel'] as const)('marks the word under the Normal c
   expect(vimMode()).toBe('NORMAL')
 })
 
-// A multi-character selection kept when Vim editing is turned on stays in Normal mode (§20.2.3). Leader acts on the
-// word at its start and the command on the whole selection. Which result both paths should give is an open owner
-// question, so this records the current results.
+// A multi-character selection kept when Vim editing is turned on stays in Normal mode (§20.2.3).
 // @requirement PRODUCT.md §20.16.1
-it.each([
-  ['Leader', ['call']],
-  ['command panel', ['call Carol']],
-] as const)('keeps the current result for a selection kept in Normal mode from the %s', async (path, expected) => {
-  const f = await createAppHarness({ vimEnabled: false, document: document_ })
-  const input = () => screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input(), 0)
-  act(() => setSelectionRange(input(), 0, 10))
-  await runPanelCommand(f, input(), 'toggle-vim-editing')
+it.each(['Leader', 'command panel'] as const)(
+  'marks a selection kept in Normal mode extended to whole words from the %s',
+  async (path) => {
+    const f = await createAppHarness({ vimEnabled: false, document: document_ })
+    const input = () => screen.getByRole('textbox', { name: 'Node 1' })
+    await f.focus(input(), 0)
+    act(() => setSelectionRange(input(), 0, 10))
+    await runPanelCommand(f, input(), 'toggle-vim-editing')
 
-  expect(vimMode()).toBe('NORMAL')
-  expect(f.selection(input())).toEqual({ start: 0, end: 10 })
+    expect(vimMode()).toBe('NORMAL')
+    expect(f.selection(input())).toEqual({ start: 0, end: 10 })
 
-  if (path === 'Leader') await pressLeader(f, input(), 't', 'k')
-  else await runPanelCommand(f, input(), 'toggle-keyword')
+    if (path === 'Leader') await pressLeader(f, input(), 't', 'k')
+    else await runPanelCommand(f, input(), 'toggle-keyword')
 
-  expect(keywords(f)).toEqual(expected)
-})
+    expect(keywords(f)).toEqual(['call Carol'])
+  },
+)
 
 // @requirement PRODUCT.md §20.16.1
 it('marks the selection extended to whole words from the command panel in standard editing', async () => {

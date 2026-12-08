@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | Awaiting owner acceptance (review batch approved 2026-12-08; 18 of 18 tasks done) | Owner round: keyboard checks, acceptance, Owner Questions 1–2 |
+| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | Awaiting owner acceptance (review batch approved 2026-12-08; 18 of 18 tasks done) | Close the plan (accepted 2026-12-08) |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

@@ -1,6 +1,6 @@
 import type { EditorStore } from '../application/editor-store'
 import { locateNode } from '../domain/document'
-import { getCaret, getSelectionRange } from './editor-dom'
+import { getSelectionRange } from './editor-dom'
 import { visualTextRange } from './vim-command-state'
 import { prepareVimCommand, type VimTextCommandState } from './vim-session-finish'
 
@@ -19,17 +19,10 @@ export function quitTree(store: Pick<EditorStore, 'reportError'>): Promise<void>
 /**
  * `toggle-keyword` and `<Leader>tk` (`docs/PRODUCT.md` §20.16.1, §20.16.4): the selected keyword heading, the
  * character Visual range, or the editor's caret or selection. `vim` is the session while Vim editing is enabled.
- *
- * In Vim Normal mode `<Leader>tk` passes `normalTarget: 'caret'` and acts on the word at the caret; the command
- * passes `'selection'` and acts on the editor's selection. They agree on the one-character block caret. They differ
- * on a multi-character selection kept from standard editing (§20.2.3) and on a collapsed caret just after an
- * occurrence, where the requirements do not yet choose one result.
+ * Both paths act on the selection the editor shows, including in Normal mode: the block caret, a selection kept
+ * from standard editing (§20.2.3), or a collapsed caret.
  */
-export function toggleKeywordAtCaret(
-  store: EditorStore,
-  vim: VimTextCommandState | undefined,
-  normalTarget: 'caret' | 'selection',
-): void {
+export function toggleKeywordAtCaret(store: EditorStore, vim: VimTextCommandState | undefined): void {
   const current = store.getSnapshot()
   if (current.status !== 'ready') return
   if (current.keywordView?.headingSelected === true) {
@@ -51,11 +44,6 @@ export function toggleKeywordAtCaret(
   // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.
   const input = document.activeElement
   if (!(input instanceof HTMLElement) || input.closest('.node-input') === null) return
-  if (vim?.mode === 'normal' && normalTarget === 'caret') {
-    const cursor = getCaret(input)
-    store.toggleKeyword(current.focus.nodeId, cursor, cursor + 1)
-    return
-  }
   const { start, end } = getSelectionRange(input)
   store.toggleKeyword(current.focus.nodeId, start, end)
 }
