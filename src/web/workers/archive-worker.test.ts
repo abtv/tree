@@ -13,11 +13,14 @@ const mocks = vi.hoisted(() => ({
   validate: vi.fn(),
   folderSource: vi.fn(),
   blobFile: vi.fn(),
+  hold: vi.fn(),
+  release: vi.fn(),
 }))
 vi.mock('../storage-schema', () => ({
   BLOB_STORE: 'blobs',
   DOCUMENT_STORE: 'document',
   HEAD_KEY: 'head',
+  holdStoredImages: mocks.hold,
   openDatabase: mocks.open,
   readValue: mocks.read,
   commitImportedHead: mocks.commit,
@@ -33,6 +36,7 @@ vi.mock('../attachment-validation', () => ({ validatePngAttachment: mocks.valida
 async function fixture() {
   const db = { close: vi.fn() }
   mocks.open.mockResolvedValue(db)
+  mocks.hold.mockResolvedValue(mocks.release)
   mocks.createImport.mockReturnValue({ prepare: mocks.prepare, commit: mocks.importCommit })
   const scope = {
     onmessage: undefined as undefined | ((event: { data: unknown }) => Promise<void>),
@@ -105,6 +109,32 @@ describe('browser archive worker wiring', () => {
     const [message, transfer] = f.scope.postMessage.mock.calls[0]!
     expect(transfer).toEqual([message.chunk])
     expect(f.db.close).toHaveBeenCalledOnce()
+    expect(mocks.hold.mock.invocationCallOrder[0]).toBeLessThan(mocks.read.mock.invocationCallOrder[0]!)
+    expect(mocks.release).toHaveBeenCalledOnce()
+    expect(mocks.release.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.read.mock.invocationCallOrder[1]!)
+  })
+
+  it.each(['export', 'import', 'restore'])('reports a failed image hold for %s without reading', async (type) => {
+    const f = await fixture()
+    mocks.hold.mockRejectedValueOnce(new Error('locks unavailable'))
+
+    await f.send({ type })
+
+    expect(f.scope.postMessage).toHaveBeenCalledExactlyOnceWith(
+      {
+        type: 'error',
+        message:
+          type === 'export'
+            ? 'The notes could not be read: locks unavailable'
+            : type === 'restore'
+              ? 'The notes could not be restored: locks unavailable'
+              : 'The archive could not be imported: locks unavailable',
+      },
+      [],
+    )
+    expect(f.db.close).toHaveBeenCalledOnce()
+    expect(mocks.export).not.toHaveBeenCalled()
+    expect(mocks.createImport).not.toHaveBeenCalled()
   })
 
   it.each(['import', 'restore'] as const)('wires %s staging and commits without reopening storage', async (type) => {
@@ -144,5 +174,8 @@ describe('browser archive worker wiring', () => {
     expect(mocks.importCommit).toHaveBeenCalledOnce()
     expect(mocks.open).toHaveBeenCalledOnce()
     expect(f.db.close).not.toHaveBeenCalled()
+    // Reused stored images are not journaled, so the hold lasts until the page ends the worker.
+    expect(mocks.hold.mock.invocationCallOrder[0]).toBeLessThan(mocks.prepare.mock.invocationCallOrder[0]!)
+    expect(mocks.release).not.toHaveBeenCalled()
   })
 })

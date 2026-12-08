@@ -10,6 +10,7 @@ import {
   HEAD_KEY,
   commitImportedHead,
   discardStagedImages,
+  holdStoredImages,
   openDatabase,
   readValue,
   stageImage,
@@ -34,10 +35,7 @@ scope.onmessage = async (event) => {
     return
   }
   if (request?.type !== 'export' && request?.type !== 'import' && request?.type !== 'restore') return
-  let db: IDBDatabase
-  try {
-    db = await openDatabase()
-  } catch (error) {
+  const fail = (error: unknown) =>
     post({
       type: 'error',
       message:
@@ -45,6 +43,21 @@ scope.onmessage = async (event) => {
           ? exportFailureMessage(error)
           : importFailureMessage(error, request.type === 'restore'),
     })
+  let db: IDBDatabase
+  try {
+    db = await openDatabase()
+  } catch (error) {
+    fail(error)
+    return
+  }
+  let releaseImages: () => Promise<void>
+  try {
+    // An import reuses stored images without journaling them, so cleanup must not run until the worker ends: the page
+    // terminates it after a failure or a cancel and reloads after the commit. An export releases the lock when it ends.
+    releaseImages = await holdStoredImages()
+  } catch (error) {
+    db.close()
+    fail(error)
     return
   }
   if (request.type === 'import' || request.type === 'restore') {
@@ -73,6 +86,7 @@ scope.onmessage = async (event) => {
       post,
     )
   } finally {
+    void releaseImages()
     db.close()
   }
 }

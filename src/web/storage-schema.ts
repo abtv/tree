@@ -72,6 +72,69 @@ export async function sweepStagedImages(db: IDBDatabase): Promise<void> {
   if (count > 0) await discardStagedImages(db)
 }
 
+// Export, folder backup, import and restore read the head and then each image in separate transactions. They hold
+// this Web Lock in shared mode while they read; image cleanup takes it exclusively and does not wait for it
+// (`docs/architecture/browser.md` §13.18).
+export const IMAGE_READERS_LOCK = 'tree-browser-image-readers'
+
+/**
+ * Holds the image-reader lock in shared mode until the returned function runs or the context ends. The function
+ * resolves once the lock is released.
+ */
+export async function holdStoredImages(): Promise<() => Promise<void>> {
+  let granted!: () => void
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    granted = resolve
+  })
+  const released = navigator.locks.request(IMAGE_READERS_LOCK, { mode: 'shared' }, () => {
+    granted()
+    return new Promise<void>((resolve) => {
+      release = resolve
+    })
+  })
+  await Promise.race([held, released])
+  return () => {
+    release()
+    return released
+  }
+}
+
+/**
+ * Deletes the stored images outside `keep`, the images the stored head references and the images an unfinished
+ * import journaled, in one transaction, so no head write or import step falls between the decision and the deletion.
+ * `keep` is read when the transaction decides, so ids the caller adds while the cleanup waits are kept.
+ * Resolves `false` without deleting when another context reads images or the head cannot be read.
+ */
+export function deleteUnreferencedImages(
+  db: IDBDatabase,
+  keep: ReadonlySet<string>,
+  headImageIds: (head: unknown) => Iterable<string>,
+): Promise<boolean> {
+  return navigator.locks.request(IMAGE_READERS_LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
+    if (lock === null) return false
+    const tx = db.transaction([DOCUMENT_STORE, BLOB_STORE, PREFERENCE_STORE], 'readwrite')
+    const head = tx.objectStore(DOCUMENT_STORE).get(HEAD_KEY)
+    const journal = tx.objectStore(PREFERENCE_STORE).getAllKeys(stagedImageKeys())
+    const images = tx.objectStore(BLOB_STORE).getAllKeys()
+    let decided = false
+    // Requests in one transaction complete in order, so the head and the journal are read by now.
+    images.onsuccess = () => {
+      const kept = new Set(keep)
+      try {
+        if (head.result !== undefined) for (const id of headImageIds(head.result)) kept.add(id)
+      } catch {
+        return
+      }
+      for (const key of journal.result) kept.add(String(key).slice(STAGED_IMAGE_PREFIX.length))
+      for (const key of images.result) if (!kept.has(String(key))) tx.objectStore(BLOB_STORE).delete(key)
+      decided = true
+    }
+    await complete(tx, 'Local storage could not be changed.')
+    return decided
+  })
+}
+
 export function readValue<T>(db: IDBDatabase, store: string, key: string): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store)

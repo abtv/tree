@@ -1,6 +1,6 @@
 import { startFolderBackup, type FolderBackup } from '../../application/folder-backup'
 import { folderDestination } from '../backup/folder-destination'
-import { BLOB_STORE, DOCUMENT_STORE, HEAD_KEY, openDatabase, readValue } from '../storage-schema'
+import { BLOB_STORE, DOCUMENT_STORE, HEAD_KEY, holdStoredImages, openDatabase, readValue } from '../storage-schema'
 import { backupFailure, type BackupWorkerMessage, type BackupWorkerRequest } from './backup-protocol'
 
 const scope = self as unknown as {
@@ -27,6 +27,7 @@ scope.onmessage = async ({ data }) => {
     }
     backup = startFolderBackup(
       {
+        holdImages: holdStoredImages,
         readHead: () => readValue(db, DOCUMENT_STORE, HEAD_KEY),
         readImage: (id) => readValue(db, BLOB_STORE, id),
       },

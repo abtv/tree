@@ -13,7 +13,14 @@ export function setup() {
   let value: unknown = head()
   const events: string[] = []
   const states: BackupState[] = []
+  const release = vi.fn(() => {
+    events.push('release')
+  })
   const source = {
+    holdImages: vi.fn(async () => {
+      events.push('hold')
+      return release
+    }),
     readHead: vi.fn(async () => value),
     readImage: vi.fn(async (): Promise<unknown> => new Uint8Array([1])),
   }
@@ -42,6 +49,7 @@ export function setup() {
   )
   return {
     source,
+    release,
     destination,
     events,
     states,
@@ -150,11 +158,40 @@ describe('folder backup', () => {
     },
   )
 
+  it.each(['an image read fails', 'the backup stops during an image read'])(
+    'releases the image hold when %s',
+    async (ending) => {
+      const run = setup()
+      let finish!: (bytes: unknown) => void
+      if (ending === 'an image read fails') run.source.readImage.mockRejectedValueOnce(new Error('read failed'))
+      else
+        run.source.readImage.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve
+            }),
+        )
+
+      await vi.advanceTimersByTimeAsync(0)
+      if (ending !== 'an image read fails') {
+        run.backup.stop()
+        finish(new Uint8Array([1]))
+        await vi.advanceTimersByTimeAsync(0)
+      }
+
+      expect(run.release).toHaveBeenCalledOnce()
+      expect(run.destination.writeDocument).not.toHaveBeenCalled()
+    },
+  )
+
   it('scans once, closes images before the document, and never rewrites known images', async () => {
     const run = setup()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(run.events).toEqual(['image.png', JSON.stringify(head())])
+    expect(run.events).toEqual(['hold', 'image.png', 'release', JSON.stringify(head())])
+    expect(run.source.holdImages.mock.invocationCallOrder[0]).toBeLessThan(
+      run.source.readHead.mock.invocationCallOrder[0]!,
+    )
 
     run.backup.saved()
     await vi.advanceTimersByTimeAsync(10_000)

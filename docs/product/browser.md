@@ -176,7 +176,7 @@ Tree accepts only an archive as export writes it (§24.2):
 * `document.json` must be a saved document, without a byte-order mark, that opens as described in §16.1.
 * Each image that the document references must be a PNG within the attachment limits of §17 that the browser can decode.
 
-Entries that the document does not reference are ignored and not stored. A referenced image that the archive does not contain does not reject it; its node shows the image error of §17.1. An image that is already stored under the same ID with equal bytes is kept; different bytes reject the archive. Import never replaces or deletes a stored image.
+Entries that the document does not reference are ignored and not stored. A referenced image that the archive does not contain does not reject it; its node shows the image error of §17.1. An image that is already stored under the same ID with equal bytes is kept; different bytes reject the archive. Import never replaces or deletes a stored image. After Replace Notes, images that only the replaced notes used are deleted by the image cleanup of §17.
 
 Before anything is replaced, a dialog **Replace Current Notes?** compares the archive with the current notes:
 

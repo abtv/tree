@@ -230,7 +230,7 @@ The task order is the execution order.
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Done               |
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Done               |
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Done               |
-| F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Ready (after F6a)  |
+| F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Done               |
 | F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Ready              |
 | F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Ready              |
 | DOC | Documentation drift corrected                                                               | F2a                      | Low      | Ready              |
@@ -573,6 +573,15 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 - Roles:
   - independent reviewer;
   - separate product verifier.
+- Result (2026-12-08):
+  - **Mechanism.** `cleanupAttachments` in `src/web/services.ts` calls `deleteUnreferencedImages` in `src/web/storage-schema.ts`. Under the Web Lock `tree-browser-image-readers`, taken in exclusive mode with `ifAvailable`, one transaction keeps the union of three sets: the session keep-set, the stored head's ids and the import journal. A busy lock skips the cleanup, and the next trigger retries it.
+  - **Readers.** Export, folder backup runs, and import or restore hold the lock in shared mode. Import holds it until its worker ends, because it reuses stored images without journaling them.
+  - **Paste race.** Both review passes found the same race: a pasted image written after the caller took the keep-set and before the cleanup transaction was deleted. The fix adds every image whose write starts during a cleanup to that cleanup's keep-set. It was done defect-first: the services test failed before the fix. A Chrome test fails without the addition.
+  - **Coverage.** `e2e/web/image-cleanup.spec.mts` covers four cases: deletion after a reload; an import reuse that survives a cleanup at the confirmation and shows after Replace; a cancel that releases the lock; and an export and a backup run that wait for a held lock and then complete with the image.
+  - **Performance.** `perf/web/image-cleanup.spec.mts` measured 36 ms to delete 300 orphans from the 100,000-node profile, with 0 long tasks.
+  - **Docs.** The design is in `docs/architecture/browser.md` §13.18. PRODUCT §24.4 now says that the images only the replaced notes used are deleted after Replace.
+  - **Owner question.** The Vim register is not a reference under PRODUCT §17, which matches desktop. This is Owner Question 2; it does not block F6b.
+  - **Audit.** `npm run audit` was reused; the package files are unchanged.
 
 ### F5: Scope-change predicate and open question
 
@@ -691,10 +700,15 @@ Questions found during the run. Each blocks only the change it names; the tasks 
    - Current results, unchanged by F2b: `<Leader>tk` marks the word at the selection start (`call`); the `toggle-keyword` command marks the selection extended to words (`call Carol`). The same split applies to a collapsed Normal caret just after an occurrence, for example on an attached image after text that ends in a keyword: the command removes that keyword and `<Leader>tk` does nothing.
    - Question: should both paths act on the shown selection (recommended: it matches what the user sees, and the command already does it; only the Leader Normal branch changes), or both on the word at the selection start, as `<Leader>tk` does now?
    - Change after the answer: one branch in `toggleKeywordAtCaret` (`src/renderer/application-commands.ts`), its tests, and PRODUCT §20.16.1. Whole-node Visual mode, where only the command reaches the toggle and it reads the focused editor's text selection, is unspecified too and can be settled in the same answer.
+2. F6b, an image that only the Vim register holds (material: deletion rule; does not block F6b).
+   - State: `dd` on an image node, then more than 200 further changes, so undo no longer holds that node. The next cleanup deletes the image, and `p` then pastes a node that shows "Image could not be loaded." (PRODUCT §17.1).
+   - PRODUCT §17 lists every reference that keeps an image: the live document, undo/redo history and recovery documents. The register is not one, so the browser now matches the written rule and the desktop, which has always behaved this way. Before F6b the browser deleted no image, so the loss is new there.
+   - Question: keep the rule (recommended: the case needs more than 200 changes between cut and paste, and the rule stays the same on both platforms), or make the register a reference on both platforms?
+   - Change after "make it a reference": a renderer-to-store port for the register's attachment ids, `referencedAttachmentIds` in `editor-store.ts`, PRODUCT §17, tests on both platforms. After "keep": add the register to the §17 sentence as not a reference.
 
 ## Next Task
 
-F6b, from the design and file list in "F6a Result".
+F5: one scope-change predicate in `editor-search.ts`, and the technical open question recorded.
 
 ## Not Scheduled
 

@@ -27,6 +27,11 @@ export interface FolderBackup {
   stop(): void
 }
 
+/** The saved notes, and a hold that keeps image cleanup from deleting what one run reads. */
+export interface FolderBackupSource extends NotesArchiveSource {
+  holdImages(): Promise<() => void>
+}
+
 /**
  * One startup copy, then coalesced saved versions, with one run in flight. A fixed deadline from
  * the first pending save prevents continuous editing from postponing the backup indefinitely.
@@ -34,7 +39,7 @@ export interface FolderBackup {
  * interval even without another edit. Only successfully closed image files enter the cache.
  */
 export function startFolderBackup(
-  source: NotesArchiveSource,
+  source: FolderBackupSource,
   destination: BackupDestination,
   clock: BackupClock,
   update: (state: BackupState) => void,
@@ -68,28 +73,36 @@ export function startFolderBackup(
         names = new Set(await destination.listImages())
         for (const name of names) foldedNames.add(name.toLowerCase())
       }
-      const head = await source.readHead()
-      const ids = [...collectAttachmentIds(validatePersistedState(head).document)].sort()
-      const text = JSON.stringify(head)
+      let text: string
       let missingImages = 0
-      for (const id of ids) {
-        if (stopped) return
-        const name = attachmentEntryName(id).slice('attachments/'.length)
-        if (names.has(name)) continue
-        if (foldedNames.has(name.toLowerCase())) {
-          throw new Error(
-            `“attachments/${name}” conflicts with an image name that differs only in letter case. Choose a different backup folder.`,
-          )
+      // Held from the head read until the last missing image is written, so cleanup keeps the images this head
+      // references.
+      const release = await source.holdImages()
+      try {
+        const head = await source.readHead()
+        const ids = [...collectAttachmentIds(validatePersistedState(head).document)].sort()
+        text = JSON.stringify(head)
+        for (const id of ids) {
+          if (stopped) return
+          const name = attachmentEntryName(id).slice('attachments/'.length)
+          if (names.has(name)) continue
+          if (foldedNames.has(name.toLowerCase())) {
+            throw new Error(
+              `“attachments/${name}” conflicts with an image name that differs only in letter case. Choose a different backup folder.`,
+            )
+          }
+          const bytes = await source.readImage(id)
+          if (stopped) return
+          if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
+            missingImages += 1
+            continue
+          }
+          await destination.writeImage(name, bytes)
+          names.add(name)
+          foldedNames.add(name.toLowerCase())
         }
-        const bytes = await source.readImage(id)
-        if (stopped) return
-        if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
-          missingImages += 1
-          continue
-        }
-        await destination.writeImage(name, bytes)
-        names.add(name)
-        foldedNames.add(name.toLowerCase())
+      } finally {
+        release()
       }
       if (stopped) return
       await destination.writeDocument(text)

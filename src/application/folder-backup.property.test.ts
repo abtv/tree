@@ -14,6 +14,7 @@ it('coalesces arbitrary saved versions and eventually writes the last one withou
       let maximumInFlight = 0
       const backup = startFolderBackup(
         {
+          holdImages: async () => () => undefined,
           readHead: async () => ({
             version: 4,
             document: { roots: [{ id: 'a', text: String(version), children: [] }] },

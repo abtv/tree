@@ -7,11 +7,13 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   saved: vi.fn(),
   stop: vi.fn(),
+  hold: vi.fn(),
 }))
 vi.mock('../storage-schema', () => ({
   BLOB_STORE: 'blobs',
   DOCUMENT_STORE: 'document',
   HEAD_KEY: 'head',
+  holdStoredImages: mocks.hold,
   openDatabase: mocks.open,
   readValue: mocks.read,
 }))
@@ -68,6 +70,7 @@ describe('browser backup worker wiring', () => {
     expect(mocks.destination).toHaveBeenCalledExactlyOnceWith(folder)
     const [source, target, , notify] = mocks.start.mock.calls[0]!
     expect(target).toBe(destination)
+    expect(source.holdImages).toBe(mocks.hold)
     await source.readHead()
     await source.readImage('image')
     expect(mocks.read.mock.calls).toEqual([

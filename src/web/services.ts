@@ -3,6 +3,7 @@ import type { EditorStore } from '../application/editor-store'
 import type { TreeApi } from '../shared/ipc'
 import { isAppearancePreference, type AppearancePreference } from '../shared/appearance'
 import {
+  collectAttachmentIds,
   requireNode,
   serializeState,
   validatePersistedState,
@@ -18,7 +19,13 @@ import { sameDocumentExceptAttachmentSizes } from '../domain/attachment-size-enr
 import { applyAppearance } from './appearance'
 import { validatePngAttachment } from './attachment-validation'
 import { isAndroid, isIPhoneOrIPad } from './device'
-import { discardStagedImages, openDatabase, readValue, sweepStagedImages } from './storage-schema'
+import {
+  deleteUnreferencedImages,
+  discardStagedImages,
+  openDatabase,
+  readValue,
+  sweepStagedImages,
+} from './storage-schema'
 
 const status = (text: string) => {
   document.getElementById('prototype-save-status')!.textContent = text
@@ -75,6 +82,8 @@ export async function installBrowserPrototype(): Promise<{
   await sweepStagedImages(db).catch(() => {})
   // While an import replaces the stored notes, this session must not write them (PRODUCT §24.4).
   let suspended = false
+  // The keep-set of each running cleanup; see `cleanupAttachments`.
+  const runningCleanups = new Set<Set<string>>()
   const savedListeners = new Set<() => void>()
   const guard = () => {
     if (!active || suspended) throw new Error('This editing session is no longer active. Reload the page.')
@@ -257,6 +266,7 @@ export async function installBrowserPrototype(): Promise<{
       }
     },
     async writeAttachment(id, bytes) {
+      for (const keep of runningCleanups) keep.add(id)
       await validatePngAttachment(bytes)
       await write('blobs', id, bytes)
     },
@@ -269,8 +279,20 @@ export async function installBrowserPrototype(): Promise<{
       }
       return sizes
     },
-    async cleanupAttachments() {
-      /* Prototype retains image bytes; no production GC policy. */
+    async cleanupAttachments(referencedIds) {
+      // While an import replaces the notes, the session's references describe the old notes, not the imported images.
+      if (!active || suspended) return
+      // A running export, backup, import or restore keeps every image: the next cleanup trigger, at the latest the
+      // next launch, retries (`docs/architecture/browser.md` §13.18).
+      // The deletion decides inside its own transaction, later than the caller took `referencedIds`. A paste that
+      // writes its image in between is not referenced yet, so every write that starts during the cleanup is kept.
+      const keep = new Set(referencedIds)
+      runningCleanups.add(keep)
+      try {
+        await deleteUnreferencedImages(db, keep, (head) => collectAttachmentIds(validatePersistedState(head).document))
+      } finally {
+        runningCleanups.delete(keep)
+      }
     },
   }
   const noSubscription = () => () => {}

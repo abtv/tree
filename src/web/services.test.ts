@@ -8,12 +8,19 @@ import { validatePngAttachment } from './attachment-validation'
 import { MAX_ATTACHMENT_BYTES } from '../shared/attachment-limits'
 import { transparentPng } from '../shared/png-test-utils'
 
-const storage = vi.hoisted(() => ({ open: vi.fn(), read: vi.fn(), sweep: vi.fn(), discard: vi.fn() }))
+const storage = vi.hoisted(() => ({
+  open: vi.fn(),
+  read: vi.fn(),
+  sweep: vi.fn(),
+  discard: vi.fn(),
+  deleteUnreferenced: vi.fn(),
+}))
 vi.mock('./storage-schema', () => ({
   openDatabase: storage.open,
   readValue: storage.read,
   sweepStagedImages: storage.sweep,
   discardStagedImages: storage.discard,
+  deleteUnreferencedImages: storage.deleteUnreferenced,
 }))
 vi.mock('./appearance', () => ({ applyAppearance: vi.fn() }))
 vi.mock('./attachment-validation', () => ({ validatePngAttachment: vi.fn(async () => undefined) }))
@@ -989,6 +996,71 @@ describe('browser editing service contracts', () => {
     expect(f.db.close).toHaveBeenCalledOnce()
     expect(f.lockReleased).toHaveBeenCalledOnce()
     expect(f.db.transaction).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §17
+  it('deletes stored images outside the keep-set and keeps those the stored head references', async () => {
+    const f = fixture()
+    storage.deleteUnreferenced.mockResolvedValue(true)
+    const { services } = await installBrowserPrototype()
+
+    await services.cleanupAttachments(['live', 'history'])
+
+    expect(storage.deleteUnreferenced).toHaveBeenCalledOnce()
+    const [db, keep, headImageIds] = storage.deleteUnreferenced.mock.calls[0]!
+    expect(db).toBe(f.db)
+    expect(keep).toEqual(new Set(['live', 'history']))
+    const stored = serializeState(
+      {
+        roots: [
+          { id: 'one', text: '', attachment: { id: 'saved-image', mimeType: 'image/png' }, children: [] },
+          { id: 'two', text: 'text', children: [] },
+        ],
+      },
+      { currentParentId: null, selectedNodeId: 'one' },
+      { expandedIds: [] },
+    )
+    expect([...headImageIds(stored)]).toEqual(['saved-image'])
+    expect(() => headImageIds({ unreadable: true })).toThrow()
+  })
+
+  // @requirement PRODUCT.md §17
+  it('keeps an image whose write starts while a cleanup is running', async () => {
+    const f = fixture()
+    let finish!: (deleted: boolean) => void
+    storage.deleteUnreferenced.mockReturnValueOnce(new Promise<boolean>((resolve) => (finish = resolve)))
+    storage.deleteUnreferenced.mockResolvedValue(true)
+    const { services } = await installBrowserPrototype()
+    const bytes = new Uint8Array([1, 2])
+
+    // The cleanup decides inside its own transaction, after the caller took the keep-set: a pasted image written
+    // before that transaction starts is not yet in the keep-set.
+    const cleanup = services.cleanupAttachments(['live'])
+    const written = services.writeAttachment!('pasted', bytes)
+    await vi.waitFor(() => expect(f.put).toHaveBeenCalledOnce())
+    f.transactions.at(-1)!.oncomplete!()
+    await written
+    const [, keep] = storage.deleteUnreferenced.mock.calls[0]!
+    const keptDuringCleanup = new Set(keep)
+    finish(true)
+    await cleanup
+    await services.cleanupAttachments(['live'])
+
+    expect(keptDuringCleanup).toEqual(new Set(['live', 'pasted']))
+    expect(storage.deleteUnreferenced.mock.calls[1]![1]).toEqual(new Set(['live']))
+  })
+
+  it('deletes no image while an import replaces the notes or after the page is hidden', async () => {
+    fixture()
+    const { services, data } = await installBrowserPrototype()
+    const resume = data.suspendWrites()
+
+    await services.cleanupAttachments([])
+    resume()
+    window.dispatchEvent(new Event('pagehide'))
+    await services.cleanupAttachments([])
+
+    expect(storage.deleteUnreferenced).not.toHaveBeenCalled()
   })
 
   it('preserves history defaults and writes each history to its own preference key', async () => {

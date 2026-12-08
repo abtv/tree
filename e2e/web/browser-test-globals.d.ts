@@ -23,6 +23,7 @@ declare global {
     nativePastes: number
     finishPastedFileRead: () => void
     finishHeadWrite?: () => void
+    releaseImageLock: () => void
     persistCalls: number
     restoreQuitFlush: () => void
     quitCloseCalls: number

@@ -98,3 +98,23 @@ Restore from Folder (PRODUCT.md §24.6) and the nonempty-folder Restore choice b
 #### 13.17.4 Costs and Guards
 
 Performance assessment (PRODUCT.md §22.1): each successful save adds one constant-size worker message; the editor never serializes or traverses content for backup. A run costs O(document bytes) and O(new image bytes), with one document write per interval and one write per missing image. Memory is the startup image-name set, one document, and one image, with no per-edit growth. Handle persistence writes once on enable and deletes one preference on stop. `perf/web/backup.spec.mts` compares alternating backup-off/on typing in a large profile and records paint latency, long tasks, save time, backup lag, bytes per minute and heap growth. OPFS tests establish API wiring and main-thread cost, not physical disk speed or native permission persistence.
+
+---
+
+### 13.18 Browser image cleanup
+
+The browser deletes stored images that nothing references (PRODUCT.md §17) through the shared cleanup scheduling of persistence §13.10.1, which calls `cleanupAttachments` in `src/web/services.ts`. Only the tab that holds the `tree-browser-prototype-writer` Web Lock (`installBrowserPrototype` in `src/web/services.ts`) loads the notes, so its own workers are the only other readers of `blobs`. Export, a folder backup run, and an import or restore read the head and then each image in separate transactions; an import also reuses a stored image with the same bytes without journaling it (PRODUCT.md §24.4).
+
+`src/web/storage-schema.ts` owns the Web Lock `tree-browser-image-readers`:
+
+* The archive worker holds it in shared mode for an export, from before the head read until the export ends.
+* For an import or restore, the archive worker holds it until the worker ends. The page terminates the worker after a failure or a cancel and reloads after the commit.
+* The backup worker holds it for each run, from before the head read until the last missing image is written to the folder (`holdImages` on the `startFolderBackup` source).
+
+Cleanup requests the lock in exclusive mode with `ifAvailable`, so it never waits. Waiting would deadlock an import: the replacement save awaits a pending cleanup while the import worker holds the lock. When the lock is busy, cleanup deletes nothing and is not a failure; the next cleanup trigger, at the latest the next launch, retries. It also deletes nothing while the session is inactive or has suspended its writes for an import commit or an update (§13.15).
+
+Within the lock, one readwrite transaction over `document`, `blobs` and `preferences` reads the head, the `import-staged:` journal keys and the image keys, then deletes each image outside the union of the session's keep-set (live document, history, pending writes), the head's attachment ids and the journaled ids. The keep-set is read when the transaction decides, not when cleanup is called. The desktop orders image writes and cleanup in one queue; in the browser, a pasted image can be written after the caller took the keep-set and before the cleanup transaction starts, so `services.ts` adds every image whose write starts during a cleanup to that cleanup's keep-set. Reading the head in the same transaction matches the desktop keep set (persistence §13.10.2) and covers a head written after the session's references were taken. A head that cannot be parsed stops the cleanup without deletions. The backup folder is never touched (PRODUCT.md §24.5).
+
+Performance assessment (PRODUCT.md §22.1): a cleanup adds one transaction per cleanup trigger, never per keystroke. It reads keys rather than image bytes, parses the head once, and holds the key list and one id set. Lock operations are constant-size. `perf/web/image-cleanup.spec.mts` guards main-thread long tasks while one cleanup removes 300 orphan images from the 100,000-node profile and records its duration and heap growth.
+
+`src/web/storage-schema.browser.test.ts` runs the deletion, the lock and a write that starts while the cleanup waits against real IndexedDB and Web Locks in Chrome. `e2e/web/image-cleanup.spec.mts` checks deletion after a reload and a cleanup while a real import worker holds the lock: the reused image survives and shows after Replace, and a cancel releases the lock so the next cleanup deletes it. It also holds the lock exclusively, as a cleanup does, and checks that a backup run and an export wait for it before they read and then complete with the image. The worker and `folder-backup` unit tests cover the order of hold, reads and release.
