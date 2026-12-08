@@ -225,7 +225,7 @@ The task order is the execution order.
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Done               |
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Done               |
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Done               |
-| F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Ready              |
+| F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Done               |
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Ready              |
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Ready              |
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Ready              |
@@ -461,6 +461,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 - Roles:
   - independent reviewer;
   - owner real-keyboard check (see Owner Involvement).
+- Result (2026-12-08): `src/renderer/agenda-heading-keys.ts` holds the handler (`handleAgendaHeadingKey`) and its helpers, moved line for line; `AgendaNotebookView.tsx` keeps the `dateVisual`, `dateArrivalColumn` and `heading` refs and passes its render-time Vim Normal flag as `normal`, as the inline handler read it. The §8 inventory is the handler's branch list; the reviewer traced every branch against the old code and found no difference. `agenda-heading-keys.test.ts` covers each branch group, including the arrival-column and shared-goal rule, which failed when its key list was narrowed. The owner real-keyboard check of the date heading is in the morning round.
 
 ### F2b: One definition per application command
 
@@ -629,7 +630,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F2a.
+F2b.
 
 ## Not Scheduled
 

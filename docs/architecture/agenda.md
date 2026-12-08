@@ -26,7 +26,7 @@ Agenda note commands reuse the shared editor and clipboard transitions. The day 
 
 #### 8.1.1 View, Rows, Keys and Editing
 
-`AgendaNotebookView.tsx` renders a read-only text control for a date. The control owns its character range and projects the caret for renderers that hide a native read-only caret. Vim vertical motion shares the editor's text-relative goal across date and note focus intents. The heading uses the shared plain-text clipboard command without creating a note or sending a document edit. Notes share `NodeList`, `NodeInput` and the Tree editing bindings. The store handles day and note selection, nesting, history and search routing. Stable note IDs remain the rendering keys across edits.
+`AgendaNotebookView.tsx` renders a read-only text control for a date. The control owns its character range and projects the caret for renderers that hide a native read-only caret. `agenda-heading-keys.ts` handles the control's keys: caret and character Visual motion within the date, copying, the shared unfinished Vim command, and the application commands it maps to the store. The view keeps the Visual-selection and arrival-column refs and passes them in. Vim vertical motion shares the editor's text-relative goal across date and note focus intents. The heading uses the shared plain-text clipboard command without creating a note or sending a document edit. Notes share `NodeList`, `NodeInput` and the Tree editing bindings. The store handles day and note selection, nesting, history and search routing. Stable note IDs remain the rendering keys across edits.
 
 #### 8.1.2 Timeline Layout and Windowing
 
