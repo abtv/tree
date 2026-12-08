@@ -229,7 +229,7 @@ The task order is the execution order.
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Done               |
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Done               |
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Done               |
-| F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Ready              |
+| F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Done               |
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Ready (after F6a)  |
 | F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Ready              |
 | F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Ready              |
@@ -629,7 +629,58 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 
 ## F6a Result
 
-Empty until F6a runs.
+Recorded 2026-12-08. No material requirement gap about what may be deleted was found, so F6b stays Ready.
+
+Answers, with the code that decides each:
+
+1. Saved state besides the store's keep-set (`referencedAttachmentIds` in `editor-store.ts`: live document, history, pending writes):
+   - The browser keeps one persisted document, the `head` key of the `document` store (`storage-schema.ts`). It has no temporary file and no generations, so PRODUCT §17's "valid retained recovery document" has no browser counterpart besides the head.
+   - The head is normally covered already: `PersistenceCoordinator.runCleanup` runs cleanup only after a successful save in the same cycle or when no document change is pending, and an edit after the save keeps the saved state in history.
+   - Recommended anyway, as parity with desktop (architecture persistence §13.10.2 reads the primary document): add the head's attachment ids, read in the cleanup transaction. Measure it on the 100,000-node profile; if the read makes a long task over `LONG_TASK_CEILING_MS` (200 ms, `perf/web/large-profile.mts`), rely on the coordinator rule instead and guard it with a property test (the saved head's ids are a subset of the keep-set whenever cleanup runs).
+   - Also keep every id journaled as `import-staged:<id>`. Reading that key range is cheap.
+2. Export: `archive.worker.ts` reads the head, then each image in its own transaction (`exportNotesArchive`), and counts a missing image as skipped (PRODUCT §24.3). Nothing pins the images today.
+3. Folder backup: each run of `startFolderBackup` (`application/folder-backup.ts`) reads the latest head, then each image not yet in the folder, in separate transactions. The page learns of a run only through `writing` and `saved` messages, which arrive late, so page-side state cannot pin a run.
+4. Import and restore (`import-notes.ts`, `import-job.ts`):
+   - Staged images are journaled as `import-staged:<id>` in the image's transaction.
+   - An image already stored with the same bytes is reused and not journaled (PRODUCT §24.4), so the page cannot name it.
+   - The worker keeps the prepared import open through `preparing`, `confirming` and `flushing` (`data-menu.ts`). `flushing` calls `store.flushPersistence()`, which can run a pending cleanup. A cleanup then would delete staged and reused images that the imported head references.
+   - During `committing` the session is suspended (`suspendWrites`), so cleanup must not write then.
+5. Tabs: only the holder of the `tree-browser-prototype-writer` Web Lock loads the notes (`installBrowserPrototype`). Another tab shows "Tree is already open in another tab" and reads no images. Only the writer tab may delete, and its own workers are the only concurrent readers.
+6. Cost:
+   - The keep-set needs no new scan (persistence §13.10.1).
+   - Enumerating `blobs` with `getAllKeys` reads keys only: 300 images in the large profile.
+   - Deletions fit in one readwrite transaction.
+   - Frequency follows the store's cleanup triggers: deletes, undo and redo, history eviction that releases an id, and startup. F3 bounded these.
+
+Recommended design:
+
+- **One Web Lock name for image readers.**
+  - The export worker holds it in `shared` mode from the head read to the last image read.
+  - The backup worker holds it for each run.
+  - The import worker holds it from `prepare` until commit or failure. Termination releases a worker's locks.
+- **Cleanup in the writer tab.** It requests the lock in `exclusive` mode with `ifAvailable: true`.
+  - When the lock is busy, or the session is inactive or suspended, it returns without deleting.
+  - That is not a failure. The next cleanup trigger retries it, at the latest the next launch: the rule persistence §13.10.1 already states for desktop.
+  - Waiting for the lock instead would deadlock the import, because `flushing` awaits the cleanup while the worker holds the shared lock.
+- **Keep-set.** It is the store's ids plus the journaled ids plus the head's ids (point 1). Cleanup deletes only `blobs` keys outside it. The backup folder is never touched (PRODUCT §24.5).
+- **Existing orphans.** The first cleanup after F6b removes images that earlier versions kept without references. PRODUCT §17 requires this, and no UI can reach those images.
+
+F6b file list:
+
+- **Production code.**
+  - `src/web/services.ts`: `cleanupAttachments`.
+  - `src/web/storage-schema.ts`: the lock name, and one function that reads the head and journal ids and deletes in one transaction.
+  - `src/web/workers/archive.worker.ts`: export and import holds.
+  - `src/web/workers/backup.worker.ts`, plus a hold port on `startFolderBackup` if the run must hold the lock itself.
+- **Unit tests.**
+  - `services.test.ts`: deletes unreferenced images; keeps referenced, journaled and head images; skips while the lock is held or the session is suspended. The deletion test fails on the current empty method.
+  - `storage-schema.test.ts`.
+  - `archive-worker.test.ts` and `backup-worker.test.ts`: the hold spans the reads.
+- **Browser E2E in `e2e/web/`.**
+  - Deleting an image node and reloading removes its blob.
+  - An export, a backup run and an import interleaved with a cleanup keep their images.
+- **Documentation.** `docs/architecture/browser.md` §13.18 and the Section Map. No browser-specific product rule is needed.
+- **Performance.** A browser scenario on the large profile with stored orphan images. It measures the cleanup transaction and the head read against the long-task ceiling while typing.
 
 ## Owner Questions
 
@@ -643,7 +694,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-F6a.
+F6b, from the design and file list in "F6a Result".
 
 ## Not Scheduled
 
