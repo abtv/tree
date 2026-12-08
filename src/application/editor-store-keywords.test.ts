@@ -445,6 +445,26 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  // @requirement PRODUCT.md §16.1
+  it('requests no save when its selection changes or it scrolls', async () => {
+    const { store, saves } = await setup()
+    store.openKeyword('alex')
+    await store.flushPersistence()
+    const before = saves.length
+
+    store.selectNode('reviews', 2)
+    store.moveSelection('down', 0)
+    store.noteViewportChange()
+    store.selectKeywordHeading()
+    store.selectFirstKeywordRow()
+    await store.flushPersistence()
+
+    // A save records the Tree origin and the last Tree row position, neither of which changed.
+    expect(ready(store).location.selectedNodeId).toBe('vim')
+    expect(saves).toHaveLength(before)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('applies global and row fold commands only to the keyword view', async () => {
     const { store } = await setup({
       roots: [node('other', 'Alex here'), node('root', 'Alex', [node('branch', 'Branch', [node('leaf', 'Leaf')])])],

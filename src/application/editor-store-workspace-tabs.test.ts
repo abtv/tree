@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import type { Document, PersistedEditorState, PersistedWorkspaceTabs, TreeNode } from '../domain/document'
@@ -581,6 +581,154 @@ describe('workspace tabs in the editor', () => {
     expect(created).not.toBe(agendaDayId(day + 1))
     expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1, headingSelected: true })
     expect(ready(store).location.selectedNodeId).not.toBe(created)
+  })
+})
+
+// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §27.3
+describe('the Tree place recorded from each presentation', () => {
+  const presentations = ['Tree', 'Agenda', 'keyword view'] as const
+  const origin = { currentParentId: null, selectedNodeId: 'other' }
+
+  // 'other' mentions Alex, so a keyword view opened there lists it first and selects it.
+  async function showFrom(presentation: (typeof presentations)[number]) {
+    const opened = await open({ workspaceTabs: true })
+    opened.store.selectNode('other', 3)
+    opened.measure(40)
+    if (presentation === 'Agenda') opened.store.openAgenda()
+    if (presentation === 'keyword view') opened.store.openKeyword('alex', 3)
+    opened.measure(90)
+    return opened
+  }
+
+  it.each(presentations)('saves the Tree location and row position shown before %s', async (presentation) => {
+    const { store, saves } = await showFrom(presentation)
+
+    store.toggleWorkspaceTabPin()
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.location).toEqual(origin)
+    expect(saves.at(-1)?.view?.selectedRowTop).toBe(presentation === 'Tree' ? 90 : 40)
+    expect(saves.at(-1)?.view?.workspaceTabs?.list).toEqual([
+      { pinned: true, ...(presentation === 'Agenda' ? { agenda: true } : {}) },
+    ])
+  })
+
+  it.each(presentations)('stores the Tree origin of %s in a tab that is left', async (presentation) => {
+    const { store, saves } = await showFrom(presentation)
+
+    store.openWorkspaceTab(3)
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.view?.workspaceTabs?.list[0]).toEqual({
+      location: origin,
+      ...(presentation === 'Tree' ? { selectedRowTop: 90 } : {}),
+      ...(presentation === 'Agenda' ? { agenda: true } : {}),
+    })
+  })
+
+  it('records the keyword view location once its origin is gone', async () => {
+    const { store, saves } = await showFrom('keyword view')
+    expect(store.deleteSelected()).toBe(true)
+    const shown = ready(store).location
+
+    store.openWorkspaceTab(0)
+    await store.flushPersistence()
+
+    expect(shown).not.toEqual(origin)
+    expect(saves.at(-1)?.location).toEqual(shown)
+    expect(saves.at(-1)?.view?.workspaceTabs?.list[0]).toEqual({ location: shown })
+  })
+})
+
+// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §20.16.4
+// @requirement PRODUCT.md §23.1
+describe('the actions that mark a pending change in each presentation', () => {
+  // The view of Alex lists origin, next and third. Find for "third" has a match in every presentation.
+  const places: Document = {
+    roots: [
+      node('origin', [], 'Alex origin'),
+      node('next', [], 'Alex next'),
+      node('third', [], 'Alex third'),
+      node('folder', [node('inner', [], 'inner text')]),
+    ],
+    agendaDays: [node(agendaDayId(day), [node('note', [], 'third note')], '2026-12-03')],
+    keywords: ['Alex'],
+  }
+  const presentations = ['Tree', 'Agenda', 'keyword view', 'keyword view without its origin'] as const
+
+  async function show(presentation: (typeof presentations)[number]) {
+    const opened = await open({
+      loaded: {
+        version: 8,
+        document: places,
+        location: { currentParentId: null, selectedNodeId: 'origin' },
+        view: { expandedIds: [] },
+      },
+    })
+    if (presentation === 'Agenda') opened.store.openAgenda()
+    if (presentation !== 'Tree' && presentation !== 'Agenda') opened.store.openKeyword('alex', 0)
+    // Deleting the selected origin row leaves the view on the next listed row.
+    if (presentation === 'keyword view without its origin') expect(opened.store.deleteSelected()).toBe(true)
+    return opened
+  }
+
+  async function find(store: EditorStore, query: string): Promise<void> {
+    store.search.begin(store.searchOrigin(ready(store).focus.cursor))
+    store.search.edit(query)
+    store.search.confirm()
+    await vi.waitFor(() => expect(store.search.getResult()?.destination).toBeDefined())
+  }
+
+  // Saves after each action, in the order of `presentations`. A save records a keyword view's own
+  // selection only once its origin is gone; the row position is measured only in Tree.
+  const actions = [
+    { name: 'select another row', act: (store: EditorStore) => store.moveSelection('down', 0), saves: [1, 0, 0, 1] },
+    { name: 'scroll', act: (store: EditorStore) => store.noteViewportChange(), saves: [1, 0, 0, 0] },
+    { name: 'reveal a Find result', act: (store: EditorStore) => find(store, 'third'), saves: [1, 0, 0, 1] },
+    {
+      name: 'close the folds Find opened',
+      // Find opens the Tree fold around "inner" and the folded Agenda day; a keyword view has no folds to
+      // open. Find keeps a fold that shows the selection open, so the selection moves away first.
+      prepare: async (store: EditorStore, presentation: string) => {
+        if (presentation === 'Agenda') store.toggleNotebookDay(day)
+        await find(store, presentation === 'Tree' ? 'inner' : 'third')
+        if (presentation === 'Tree') store.selectNode('third', 0)
+        if (presentation === 'Agenda') store.moveSelection('up', 0)
+      },
+      act: (store: EditorStore) => store.hideSearch(),
+      saves: [1, 0, 0, 0],
+    },
+    {
+      name: 'open a Tree Search result',
+      act: (store: EditorStore) => store.openSearchResult('inner'),
+      saves: [1, 1, 1, 1],
+    },
+    {
+      name: 'open an Agenda Search result',
+      act: (store: EditorStore) => store.openSearchResult('note'),
+      saves: [0, 0, 0, 0],
+    },
+  ]
+
+  it.each(actions)('saves after "$name" only where it changes the saved place', async (action) => {
+    const saved: number[] = []
+
+    for (const presentation of presentations) {
+      const { store, saves } = await show(presentation)
+      await action.prepare?.(store, presentation)
+      await store.flushPersistence()
+      const before = saves.length
+
+      await action.act(store)
+      await store.flushPersistence()
+
+      saved.push(saves.length - before)
+    }
+
+    expect(saved).toEqual(action.saves)
   })
 })
 

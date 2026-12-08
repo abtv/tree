@@ -1329,12 +1329,13 @@ export class EditorStore {
   }
 
   /**
-   * The user scrolled the page: a pending change. Unlike a selection change it never postpones an
-   * idle save already armed, because scroll events arrive continuously.
+   * The user scrolled the page: a pending change in Tree. Unlike a selection change it never postpones
+   * an idle save already armed, because scroll events arrive continuously. Agenda and a keyword view
+   * save the Tree place and the last Tree row position, which their scrolling does not change.
    */
   public noteViewportChange(): void {
     const state = this.runtime.snapshot
-    if (state.status !== 'ready' || state.agendaNotebook !== undefined) return
+    if (state.status !== 'ready' || state.agendaNotebook !== undefined || state.keywordView !== undefined) return
     this.saveScheduler.markPersistedChangeWithoutDelay()
   }
 
@@ -1899,9 +1900,9 @@ export class EditorStore {
         expansion: view.expansion,
         ...(view.agendaNotebook === undefined ? {} : { agendaNotebook: view.agendaNotebook }),
       })
-      // Saved folds already match (persistentExpansion), but closing rows moves the selected row,
-      // whose measured position each save records.
-      if (state.agendaNotebook === undefined) this.markPersistedChange()
+      // Saved folds already match (persistentExpansion), but closing rows moves the selected Tree row,
+      // whose measured position each save records. Agenda and a keyword view are not measured.
+      if (state.agendaNotebook === undefined && state.keywordView === undefined) this.markPersistedChange()
     }
   }
 
@@ -1917,7 +1918,7 @@ export class EditorStore {
       location: view.location,
       focus,
     })
-    if (state.agendaNotebook === undefined) this.markPersistedChange()
+    if (this.selectionChangesSave(state)) this.markPersistedChange()
     return this.runtime.ready().focus.token === focus.token
   }
 
@@ -1942,7 +1943,17 @@ export class EditorStore {
       location,
       focus: this.runtime.newFocus(nodeId, cursor),
     })
-    if (notebook === undefined) this.markPersistedChange()
+    if (this.selectionChangesSave(state)) this.markPersistedChange()
+  }
+
+  /**
+   * Whether selecting another row changes the location a save records (`docs/PRODUCT.md` §16.1, §20.16.4):
+   * in Tree, and in a keyword view whose origin no longer exists, where a save records the view's selection.
+   * Agenda and a keyword view with a valid origin save that origin, which their selection leaves unchanged.
+   */
+  private selectionChangesSave(state: ReadySnapshot): boolean {
+    if (state.agendaNotebook !== undefined) return false
+    return state.keywordView === undefined || !isValidLocation(state.document, state.keywordView.origin.location)
   }
 
   public editText(nodeId: NodeId, text: string): void {

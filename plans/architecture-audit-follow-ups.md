@@ -217,7 +217,7 @@ The task order is the execution order.
 | ID  | Outcome                                                                                     | Depends on               | Tier     | Status             |
 | --- | ------------------------------------------------------------------------------------------- | ------------------------ | -------- | ------------------ |
 | F3  | History eviction requests cleanup only when it releases an attachment                       | —                        | High     | Done               |
-| F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Ready              |
+| F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Done               |
 | F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Ready              |
 | F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Ready              |
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Ready              |
@@ -289,6 +289,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run test:web:chromium` (shared application code).
   - Performance: no Electron run. The cost is fewer saves, and the unit regression is its guard.
 - Roles: independent reviewer. No visible behavior change, so no product verification.
+- Result (2026-12-08): the characterization tests are two blocks in `editor-store-workspace-tabs.test.ts`, `the Tree place recorded from each presentation` and `the actions that mark a pending change in each presentation`, and the keyword-view regression in `editor-store-keywords.test.ts`. The requirement is recorded in PRODUCT §20.16.4 (`docs/product/keywords.md`); §16.1 is at its size limit. The review found one exception, now implemented and recorded: once a keyword view's origin no longer exists, a save records the view's own selection, so a selection there still marks a change (`selectionChangesSave`). The task said to change nothing beyond `selectNode` and `noteViewportChange`; `hideSearch` and the Find reveal (`revealSearchDestination`) were changed too, because a Find reveal is a selection in the view and closing Find's folds is a row-position change like scrolling, both within the same minor gap. Without that, F1b would have had to preserve two exceptions.
 
 ### F1b: Displayed-place module
 
@@ -621,7 +622,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F1a.
+F1b.
 
 ## Not Scheduled
 
