@@ -434,7 +434,7 @@ test(
 
       await expect(row.locator('.node-input')).toBeFocused()
       await expect(row.locator('.search-match-current')).toHaveText('apple')
-      await expect(window).toHaveScreenshot(`search-current-${appearance}.png`)
+      await expect(window).toHaveScreenshot(macOSSnapshot(`search-current-${appearance}.png`))
 
       await window.keyboard.press('Escape')
       await window.keyboard.press('0')
