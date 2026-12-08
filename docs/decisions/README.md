@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Architecture Decision Records (ADRs) capture important technical or architectural decisions and the rationale at the time they were made. They are historical records and are not edited to follow later implementation changes, but a fact that remains live and is owned elsewhere is referenced rather than restated. The conventions are defined in [Agent Workflow Procedures §8](../AGENT_WORKFLOW.md#8-plans-and-architecture-decisions).
+Architecture Decision Records (ADRs) capture important technical or architectural decisions and the rationale at the time they were made. They are historical records and are not edited to follow later implementation changes, but a fact that remains live and is owned elsewhere is referenced rather than restated. Two additions keep a record usable without rewriting it. A note under the `Date` line links the later ADR or commit that replaces part of the decision. A later Product Owner decision on the same subject may be added to the Decision section as a dated sentence that keeps the earlier value. The conventions are defined in [Agent Workflow Procedures §8](../AGENT_WORKFLOW.md#8-plans-and-architecture-decisions).
 
 | ADR | Title | Status | Date |
 | --- | --- | --- | --- |
