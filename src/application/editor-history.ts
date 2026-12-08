@@ -41,15 +41,19 @@ export class EditorHistory {
     private readonly departedViewOwners: DepartedViewOwners = () => NO_VIEW_OWNERS,
   ) {}
 
-  /** Records `document` as an undo entry; `replacement` replaces it, and by default holds the same nodes. */
+  /**
+   * Records `document` as an undo entry; `replacement` replaces it, and by default holds the same nodes.
+   * Returns whether attachment reachability may have changed: an eviction released the last retained
+   * reference to an attachment, or the redo branch was discarded.
+   */
   public begin(document: Document, replacement: Document = document): boolean {
     this.past.push(this.retain(document, replacement))
-    const evicted = this.past.length > HISTORY_LIMIT
-    if (evicted) this.release(this.past.shift()!)
+    // Once history is full, every entry evicts one; most evictions release no attachment.
+    const evictionReleased = this.past.length > HISTORY_LIMIT && this.release(this.past.shift()!)
     const discardedRedo = this.future.length > 0
     for (const entry of this.future) this.release(entry)
     this.future.length = 0
-    return evicted || discardedRedo
+    return evictionReleased || discardedRedo
   }
 
   public undo(document: Document, location: Location): { document: Document; location: Location } | undefined {
@@ -121,7 +125,8 @@ export class EditorHistory {
     return { document, summary, departedViewOwners }
   }
 
-  private release(entry: HistoryEntry): void {
+  /** Returns whether an attachment id left the history's retained union. */
+  private release(entry: HistoryEntry): boolean {
     for (const ownerId of entry.departedViewOwners) {
       const remaining = (this.departureCounts.get(ownerId) ?? 0) - 1
       if (remaining > 0) {
@@ -134,14 +139,20 @@ export class EditorHistory {
     const refs = (this.summaryRefCounts.get(entry.summary) ?? 0) - 1
     if (refs > 0) {
       this.summaryRefCounts.set(entry.summary, refs)
-      return
+      return false
     }
     this.summaryRefCounts.delete(entry.summary)
+    let released = false
     for (const id of entry.summary.keys()) {
       const remaining = (this.attachmentCounts.get(id) ?? 0) - 1
-      if (remaining > 0) this.attachmentCounts.set(id, remaining)
-      else this.attachmentCounts.delete(id)
+      if (remaining > 0) {
+        this.attachmentCounts.set(id, remaining)
+      } else {
+        this.attachmentCounts.delete(id)
+        released = true
+      }
     }
+    return released
   }
 }
 

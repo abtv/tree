@@ -5,6 +5,16 @@ import { EditorHistory, HISTORY_LIMIT } from './editor-history'
 
 const location: Location = { currentParentId: null, selectedNodeId: 'root' }
 const root = (text: string): Document => ({ roots: [{ id: 'root', text, children: [] }] })
+const documentWith = (attachmentId: string): Document => ({
+  roots: [
+    {
+      id: 'root',
+      text: 'live',
+      ...(attachmentId === '' ? {} : { attachment: { id: attachmentId, mimeType: 'image/png' as const } }),
+      children: [],
+    },
+  ],
+})
 
 describe('EditorHistory invariants under the history cap', () => {
   it('undoes exactly the retained entries and redoes them back', () => {
@@ -42,17 +52,6 @@ describe('EditorHistory invariants under the history cap', () => {
   })
 
   it('keeps tracked attachment ids equal to the retained snapshots', () => {
-    const documentWith = (attachmentId: string): Document => ({
-      roots: [
-        {
-          id: 'root',
-          text: 'live',
-          ...(attachmentId === '' ? {} : { attachment: { id: attachmentId, mimeType: 'image/png' as const } }),
-          children: [],
-        },
-      ],
-    })
-
     fc.assert(
       fc.property(
         fc.array(
@@ -83,6 +82,54 @@ describe('EditorHistory invariants under the history cap', () => {
             }
 
             expect(new Set(history.attachmentIds())).toEqual(expected)
+          }
+        },
+      ),
+    )
+  })
+
+  it('reports a reachability change exactly when an attachment leaves history or the redo branch is discarded', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            action: fc.constantFrom('begin' as const, 'undo' as const, 'redo' as const),
+            attachment: fc.constantFrom('', 'a', 'b'),
+            // Long runs of edits fill history, so later edits evict the oldest snapshots.
+            repeat: fc.constantFrom(1, 1, 1, HISTORY_LIMIT),
+          }),
+          { minLength: 1, maxLength: 40 },
+        ),
+        (steps) => {
+          const history = new EditorHistory()
+          let current = documentWith('')
+          let redoDepth = 0
+          for (const step of steps) {
+            if (step.action === 'begin') {
+              for (let index = 0; index < step.repeat; index += 1) {
+                const before = new Set(history.attachmentIds())
+                const discardsRedo = redoDepth > 0
+
+                const changed = history.begin(current)
+                current = documentWith(step.attachment)
+                redoDepth = 0
+
+                const after = new Set(history.attachmentIds())
+                expect(changed).toBe(discardsRedo || [...before].some((id) => !after.has(id)))
+              }
+            } else if (step.action === 'undo') {
+              const result = history.undo(current, location)
+              if (result !== undefined) {
+                current = result.document
+                redoDepth += 1
+              }
+            } else {
+              const result = history.redo(current, location)
+              if (result !== undefined) {
+                current = result.document
+                redoDepth -= 1
+              }
+            }
           }
         },
       ),

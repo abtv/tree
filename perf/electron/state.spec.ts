@@ -10,6 +10,8 @@ import {
   test,
   writeClipboardImageSized,
 } from './fixtures'
+import { HISTORY_LIMIT } from '../../src/application/editor-history'
+import { SAVE_IDLE_MILLISECONDS } from '../../src/application/save-policy'
 import { recordPerfResult } from '../results'
 import { MemoryProbe } from './memory-probe'
 
@@ -225,6 +227,65 @@ test.describe('state and persistence work', () => {
     expect(historyMs).toBeLessThan(3_000)
     expect(cleanupScanMs).toBeGreaterThan(0)
     expect(cleanupScanMs).toBeLessThan(100)
+  })
+
+  test('large-10000 text edits past the history limit request bounded cleanup', async ({ userDataDir }) => {
+    seedDocument(userDataDir, largeAttachmentSeed(100, 100))
+    seedAttachmentFiles(
+      userDataDir,
+      Array.from({ length: 100 }, (_, index) => `child-image-${index}`),
+    )
+    const { app, window } = await launchTree(userDataDir)
+
+    await installPersistenceProbes(app)
+    const baseline = await readProbe(app)
+    await window.getByRole('textbox', { name: 'Node 1', exact: true }).focus()
+
+    // Each Insert session is one undo step, so these edits fill the history and then evict from it.
+    // The evicted snapshots hold only images that newer snapshots also hold, so no image leaves history.
+    const edits = HISTORY_LIMIT + 100
+    const editStart = performance.now()
+    for (let index = 0; index < edits; index += 1) {
+      await window.keyboard.type('w ')
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('a')
+    }
+    const editMs = performance.now() - editStart
+
+    // The idle save writes the last words; a cleanup deferred while changes were pending runs with it.
+    const idleSaveDue = Date.now() + SAVE_IDLE_MILLISECONDS
+    const deadline = idleSaveDue + 10_000
+    let previous = await readProbe(app)
+    while (Date.now() < deadline) {
+      await window.waitForTimeout(1_000)
+      const current = await readProbe(app)
+      const settled =
+        Date.now() > idleSaveDue &&
+        current.saves === previous.saves &&
+        current.cleanupDurations.length === previous.cleanupDurations.length
+      previous = current
+      if (settled) break
+    }
+
+    const probe = await readProbe(app)
+    const saveCount = probe.saves - baseline.saves
+    const cleanupCount = probe.cleanupDurations.length - baseline.cleanupDurations.length
+
+    recordPerfResult({
+      kind: 'state',
+      scenario: 'large-10000-history-eviction',
+      metrics: {
+        edits,
+        editMs: round(editMs),
+        saveCount,
+        cleanupCount,
+      },
+    })
+
+    expect(saveCount).toBeGreaterThan(0)
+    // The edits request no cleanup. The allowance is the startup cleanup, which may still be queued or
+    // deferred when the probe is installed and then runs with a later save.
+    expect(cleanupCount).toBeLessThanOrEqual(1)
   })
 
   test('sustained-10000 structural edits keep renderer memory bounded', { tag: '@memory' }, async ({ userDataDir }) => {

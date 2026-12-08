@@ -95,6 +95,36 @@ describe('EditorHistory', () => {
     expect(history.begin(root('v2'))).toBe(false)
   })
 
+  it('reports no reachability change when a full history evicts an entry without attachments', () => {
+    const history = new EditorHistory()
+    for (let index = 0; index < HISTORY_LIMIT; index += 1) history.begin(root(`v${index}`))
+
+    expect(history.begin(root('next'))).toBe(false)
+    expect(history.begin(root('after'))).toBe(false)
+  })
+
+  it('reports a reachability change when eviction releases the last entry that references an image', () => {
+    const history = new EditorHistory()
+    history.begin(attached('image'))
+    for (let index = 1; index < HISTORY_LIMIT; index += 1) history.begin(root(`v${index}`))
+
+    expect(history.begin(root('next'))).toBe(true)
+    expect([...history.attachmentIds()]).toEqual([])
+  })
+
+  it('reports no reachability change when an evicted image is still referenced by a retained entry', () => {
+    const history = new EditorHistory()
+    history.begin(attached('image'))
+    history.begin(attached('image'))
+    for (let index = 2; index < HISTORY_LIMIT; index += 1) history.begin(root(`v${index}`))
+
+    expect(history.begin(root('next'))).toBe(false)
+    expect([...history.attachmentIds()]).toEqual(['image'])
+
+    expect(history.begin(root('after'))).toBe(true)
+    expect([...history.attachmentIds()]).toEqual([])
+  })
+
   it('tracks attachment references across undo and redo', () => {
     const history = new EditorHistory()
 
@@ -181,14 +211,17 @@ describe('EditorHistory', () => {
     })
 
     let document = attached('a')
+    const changes: boolean[] = []
     for (let index = 0; index < HISTORY_LIMIT + 25; index += 1) {
-      history.begin(document)
+      changes.push(history.begin(document))
       document = editNodeText(document, 'root', `edit-${index}`)
     }
 
     expect(wrappers.size).toBe(1)
     expect([...wrappers.values()][0]!.reads()).toBe(1)
     expect([...history.attachmentIds()]).toEqual(['a'])
+    // Evicting an entry whose summary later entries share releases no attachment.
+    expect(changes.slice(HISTORY_LIMIT)).toEqual(Array.from({ length: 25 }, () => false))
   })
 
   it('does not enumerate a 10,000-id summary per retained entry', () => {

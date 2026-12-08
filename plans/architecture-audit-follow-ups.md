@@ -1,6 +1,6 @@
 # Architecture Audit Follow-ups
 
-Status: Awaiting implementation approval. No task is authorized.
+Status: In progress. The owner approved the whole batch on 2026-12-08 (see Authorization and Budget).
 
 This is a review follow-up batch. It comes from an architecture audit delivered in conversation on 2026-12-08 at `edfa680b`, using the `improve-architecture` skill. The audit covered history since 2026-11-01. It executed nothing: every claim comes from reading code and Git history. The report is not in Git, so this plan carries the facts later sessions need. The task list below is the complete list supplied on 2026-12-08, so the plan has no unverified remainder.
 
@@ -14,13 +14,16 @@ Sources: `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, and `docs/DEVELOPMENT.md` §
 
 ## Authorization and Budget
 
-- 2026-12-08: the Product Owner authorized recording this plan. The owner has not authorized implementation of any task.
-- On 2026-12-08 the owner accepted the decisions D-F4, D-F5, D-F6 and D-F8 below. Accepting a decision does not authorize its task.
-- The primary role recommended approving the whole batch except F6b. The owner has not answered.
-- Until the owner approves the batch or named tasks, a generic "continue" selects no task from this plan. A status label is not approval.
-- F6b needs its own owner authorization after F6a reports, even if the owner approves the whole batch.
-- Coding tool: the plan was recorded in Claude Code. The owner has not selected the tool for implementation.
-- Proposed budgets, which take effect on approval:
+- 2026-12-08: the Product Owner authorized recording this plan.
+- On 2026-12-08 the owner accepted the decisions D-F4, D-F5, D-F6 and D-F8 below.
+- Approval, 2026-12-08, given after the plan was committed (owner statement in Claude Code):
+  - The owner approved the whole batch: all 18 tasks, in the plan's order, with the budgets below.
+  - The approval includes F6b, authorized in advance; it needs no further answer after F6a. Exception: if F6a finds a material requirement gap about what may be deleted, F6b stays blocked and the question is recorded in this plan.
+  - The owner was shown the F1a gap classification (selection and scrolling in a keyword view mark no pending change, classified minor) and did not object.
+  - The real-keyboard checks for F2a, F2b, F2c and F7 are post-commit checks in one owner round together with final acceptance. Those tasks are committed after their automated validation and reviews.
+  - When a task is blocked by something only the owner can decide or do, the blocker and the exact question are recorded in this plan, and the tasks that do not depend on it continue.
+- Coding tool: Claude Code.
+- Budgets:
   - Execution budget: 18 tasks, which are the tasks below. Adding a task needs owner approval.
   - Recovery budget: 18 fix cycles across the batch. Escalate after two unsuccessful cycles on the same blocker (procedure §12).
   - Closure allowance: 1 task and 3 fix cycles for repairs after a rejected acceptance.
@@ -213,26 +216,26 @@ The task order is the execution order.
 
 | ID  | Outcome                                                                                     | Depends on               | Tier     | Status             |
 | --- | ------------------------------------------------------------------------------------------- | ------------------------ | -------- | ------------------ |
-| F3  | History eviction requests cleanup only when it releases an attachment                       | —                        | High     | Planned            |
-| F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Planned            |
-| F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Planned            |
-| F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Planned            |
-| F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Planned            |
-| F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Planned            |
-| F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Planned            |
-| F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Planned            |
-| F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Planned            |
-| F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Planned            |
-| F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Planned            |
-| F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Planned            |
-| F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Planned            |
-| F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Planned            |
-| F6b | The browser deletes unreferenced images                                                     | F6a, owner authorization | High     | Blocked (reserved) |
-| F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Planned            |
-| F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Planned            |
-| DOC | Documentation drift corrected                                                               | F2a                      | Low      | Planned            |
+| F3  | History eviction requests cleanup only when it releases an attachment                       | —                        | High     | Done               |
+| F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Ready              |
+| F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Ready              |
+| F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Ready              |
+| F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Ready              |
+| F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Ready              |
+| F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Ready              |
+| F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Ready              |
+| F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Ready              |
+| F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Ready              |
+| F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Ready              |
+| F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Ready              |
+| F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Ready              |
+| F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Ready              |
+| F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Ready (after F6a)  |
+| F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Ready              |
+| F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Ready              |
+| DOC | Documentation drift corrected                                                               | F2a                      | Low      | Ready              |
 
-Statuses mean the following. `Planned` means not authorized. `Ready` is set only after owner approval. F6b stays `Blocked` until the owner authorizes it after F6a. Run `npm run fix:history` before each fixing task (F3, F1a, F2b, F6b) and report its result.
+Statuses mean the following. `Ready` means authorized by the batch approval of 2026-12-08. F6b is authorized in advance; it becomes `Blocked` instead if F6a finds a material requirement gap about what may be deleted. Run `npm run fix:history` before each fixing task (F3, F1a, F2b, F6b) and report its result.
 
 ## Task Details
 
@@ -259,6 +262,7 @@ Statuses mean the following. `Planned` means not authorized. `Ready` is set only
   - Adds a constant-time check per release.
   - Adds no memory.
 - Roles: independent reviewer. No user-visible change.
+- Result (2026-12-08): the new scenario `large-10000 text edits past the history limit request bounded cleanup` measured 300 edits with 44 saves and 13 cleanups before the fix, and 44 saves with 0 cleanups after it. A file kept only by a pruned generation now waits for the next cleanup trigger, at the latest the next launch (persistence §13.10.1).
 
 ### F1a: Keyword view marks no pending change; characterization tests
 
@@ -534,9 +538,9 @@ Statuses mean the following. `Planned` means not authorized. `Ready` is set only
   - the F6b file list, tests and performance scenarios.
 - Validation: Minimal. `npm run format:check:changed`, `npm run check:docs`.
 
-### F6b: Browser attachment cleanup (reserved)
+### F6b: Browser attachment cleanup
 
-- Not authorized. The owner decides after reading F6a.
+- Authorized in advance on 2026-12-08, unless F6a finds a material requirement gap about what may be deleted. In that case F6b stays blocked and the question is recorded in this plan.
 - Expected files:
   - `src/web/services.ts` (`cleanupAttachments` and pins);
   - the archive and backup owners that F6a names;
@@ -617,7 +621,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-No task can proceed, because the owner has not authorized implementation. After approval, the first task is F3. F6a is read-only and depends on nothing, so it may run earlier to give the owner time to decide on F6b.
+F1a.
 
 ## Not Scheduled
 
@@ -642,19 +646,15 @@ Declined, do not propose: extracting the Vim Replace pointer gesture from `use-n
 
 ## Owner Involvement
 
-Working tasks: 18. There is one final acceptance round, which also confirms that no tasks remain. No task changes rendering scale, so no Retina check is planned.
+Working tasks: 18. The owner chose one round after the run: it holds the real-keyboard checks and final acceptance, which also confirms that no tasks remain. No task changes rendering scale, so no Retina check is planned.
 
-| When                      | Task          | Owner action                                                                                                                                                                                                                                                                                                                                                                                       | Expected result                                                                |
-| ------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Before any implementation | All           | Approve the batch except F6b, or approve named tasks. Optionally confirm the F1a gap classification.                                                                                                                                                                                                                                                                                               | The plan records the approval scope.                                           |
-| After F2c (round 1)       | F2a, F2b, F2c | In `npm run dev`, with the real keyboard, try both editing modes. On an Agenda date heading: `j`/`k` with counts, `gd`, `gv`, `v`/`y`, Leader. Run quit, toggle keyword (also in character Visual), Show Agenda/Tree and fold toggle through the command panel, Leader and shortcuts. Change place (tab, Search result, go to root) during Insert, Replace and Visual.                              | Every path gives the same result. Sessions finish and carets land as before.   |
-| After F7 (round 2)        | F7            | With each surface open (command panel, Search, Find, image preview, quit prompt, About, Vim help), press `Escape`, `Cmd+F`, the tab shortcuts and Leader.                                                                                                                                                                                                                                          | The surface named in the F7 table handles each key.                            |
-| After F6a                 | F6b           | Read the F6a result. Authorize F6b or not, and answer any material gap.                                                                                                                                                                                                                                                                                                                            | The plan records the decision.                                                 |
-| End                       | All           | Final acceptance of the delivered commit, and confirmation that no tasks remain.                                                                                                                                                                                                                                                                                                                   | The batch closes or records repairs.                                           |
+| When                  | Task          | Owner action                                                                                                                                                                                                                                                                                                                                                          | Expected result                                                              |
+| --------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| End (one round)       | F2a, F2b, F2c | In `npm run dev`, with the real keyboard, try both editing modes. On an Agenda date heading: `j`/`k` with counts, `gd`, `gv`, `v`/`y`, Leader. Run quit, toggle keyword (also in character Visual), Show Agenda/Tree and fold toggle through the command panel, Leader and shortcuts. Change place (tab, Search result, go to root) during Insert, Replace and Visual. | Every path gives the same result. Sessions finish and carets land as before. |
+| End (same round)      | F7            | With each surface open (command panel, Search, Find, image preview, quit prompt, About, Vim help), press `Escape`, `Cmd+F`, the tab shortcuts and Leader.                                                                                                                                                                                                             | The surface named in the F7 table handles each key.                          |
+| End (same round)      | All           | Final acceptance of the delivered commits, and confirmation that no tasks remain.                                                                                                                                                                                                                                                                                     | The batch closes or records repairs.                                         |
 
-Why automation is insufficient for rounds 1 and 2: Playwright key dispatch is not native macOS input (DEVELOPMENT §9).
-
-Rounds 1 and 2 are milestone checks after commit. If the owner requires a pre-commit check per input task, the number of rounds becomes four. A failed check adds a round.
+Why automation is insufficient for the keyboard checks: Playwright key dispatch is not native macOS input (DEVELOPMENT §9). They are post-commit checks by the owner's choice. A failed check adds a round.
 
 Unresolved capabilities that may add owner actions:
 
