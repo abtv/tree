@@ -1309,6 +1309,21 @@ describe('desktop entry wiring', () => {
     expect(f.window.setAlwaysOnTop).toHaveBeenLastCalledWith(true)
   })
 
+  it('sends no menu preference change or notes command to a destroyed window, which would throw', async () => {
+    const f = await setup()
+    f.ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: false })
+    vi.mocked(f.window.isDestroyed).mockReturnValue(true)
+    vi.mocked(f.window.webContents.send).mockClear()
+
+    f.actions().setVimEnabled(true)
+    f.actions().setAlwaysOnTop(true)
+    f.actions().setAgentEnabled!(true)
+    f.actions().setAppearance('dark')
+    f.actions().notesCommand('export')
+
+    expect(f.window.webContents.send).not.toHaveBeenCalled()
+  })
+
   it('keeps menu commands safe when no main window exists and restores appearance through IPC', async () => {
     const f = await setup()
     const actions = f.actions()
@@ -1539,7 +1554,8 @@ describe('desktop entry wiring', () => {
   })
 
   it.each(['destroyed', 'loading'] as const)('suppresses commands when the renderer is %s', async (reason) => {
-    const { window, actions } = await setup()
+    const { window, actions, ipc } = await setup()
+    ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: false })
     if (reason === 'destroyed') vi.mocked(window.isDestroyed).mockReturnValue(true)
     else vi.mocked(window.webContents.isLoadingMainFrame).mockReturnValue(true)
     vi.mocked(window.webContents.send).mockClear()
@@ -1550,7 +1566,16 @@ describe('desktop entry wiring', () => {
     actions().notesCommand('export')
     actions().notesCommand('import')
 
-    expect(window.webContents.send).not.toHaveBeenCalled()
+    // A notes command needs only a live window: the renderer that reported it can run it reaches the
+    // main process before its main frame finishes loading (docs/architecture/electron.md §16.4).
+    expect(vi.mocked(window.webContents.send).mock.calls).toEqual(
+      reason === 'loading'
+        ? [
+            [ipcEvents.notesMenuCommand, 'export'],
+            [ipcEvents.notesMenuCommand, 'import'],
+          ]
+        : [],
+    )
   })
 
   it('reports startup failure and prevents any later window creation', async () => {

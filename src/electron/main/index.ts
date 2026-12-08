@@ -33,7 +33,8 @@ import {
   type BooleanPreferenceStore,
   type WindowBounds,
 } from '../../infrastructure/main/window-state'
-import { type AgentToolAccess, ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
+import { type AgentToolAccess, ipcEvents } from '../../shared/ipc'
+import { RendererState } from './renderer-state'
 import { appearanceThemeSource, type AppearancePreference } from '../../shared/appearance'
 import { applicationMenuTemplate } from './application-menu'
 import { createMenuIcons, type MenuIcons } from './menu-icons'
@@ -73,15 +74,11 @@ let appearanceStore: AppearancePreferenceStore | null = null
 let selectedAppearance: AppearancePreference = 'system'
 let requestQuitFromMenu: () => void = () => undefined
 let notesArchive: NotesArchiveController | null = null
-let notesMenuState: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-const UNAVAILABLE_TAB_MENU: TabMenuState = { available: false, multiple: false, pinned: false }
-let tabMenuState = UNAVAILABLE_TAB_MENU
+const rendererState = new RendererState(() => mainWindow)
 const packagedRendererDirectory = join(__dirname, '../renderer')
 let renderer: ReturnType<typeof resolveRendererUrl> | null = null
-let rendererModalOpen = false
 let appUpdates: AppUpdates | undefined
 let updateRecovery: { window: BrowserWindow; message: string } | undefined
-let appUpdateBlocked = false
 /** Shows the tools Claude may use from Tree; set once the agent runner exists. */
 let showAgentTools: (() => void) | undefined
 
@@ -124,7 +121,7 @@ function setAppearance(value: AppearancePreference): void {
   selectedAppearance = value
   nativeTheme.themeSource = appearanceThemeSource(value)
   mainWindow?.setBackgroundColor(windowBackgroundColor(nativeTheme.shouldUseDarkColors, value))
-  mainWindow?.webContents.send(ipcEvents.appearanceChanged, value)
+  rendererState.send(ipcEvents.appearanceChanged, value)
   rebuildApplicationMenu()
 }
 
@@ -154,16 +151,17 @@ function rebuildApplicationMenu(): void {
           agentEnabled: isAgentEnabled(),
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
-          notes: notesMenuState,
-          tabs: tabMenuState,
-          modalOpen: rendererModalOpen || (appUpdates?.isApplying() ?? false) || (appUpdates?.isNotifying() ?? false),
+          notes: rendererState.notesMenu,
+          tabs: rendererState.tabMenu,
+          modalOpen:
+            rendererState.modalOpen || (appUpdates?.isApplying() ?? false) || (appUpdates?.isNotifying() ?? false),
           updatesSupported: appUpdates !== undefined,
           updateChecking: appUpdates?.isChecking() ?? false,
           updateReady: appUpdates?.canRequest() ?? false,
           updateVersion: appUpdates?.getVersion(),
           updateDownloadVersion: appUpdates?.getDownloadVersion(),
           updateDownloading: appUpdates?.isDownloading() ?? false,
-          updateBlocked: appUpdateBlocked,
+          updateBlocked: rendererState.appUpdateBlocked,
           updateApplying: appUpdates?.isApplying() ?? false,
         },
         {
@@ -176,75 +174,66 @@ function rebuildApplicationMenu(): void {
           },
           downloadUpdate: (version) => {
             if (
-              !rendererModalOpen &&
-              !appUpdateBlocked &&
+              !rendererState.modalOpen &&
+              !rendererState.appUpdateBlocked &&
               (version === undefined || version === appUpdates?.getDownloadVersion())
             )
               void appUpdates?.requestDownload()
           },
           checkForUpdates: () => {
-            if (rendererModalOpen || appUpdateBlocked) return
+            if (rendererState.modalOpen || rendererState.appUpdateBlocked) return
             void appUpdates
               ?.checkManually()
               .catch((error: unknown) => reportMainProcessError('Could not show update status', error))
           },
           findCommand: (command) => {
-            if (rendererModalOpen) return
-            if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
-              mainWindow.webContents.send(ipcEvents.findMenuCommand, command)
-            }
+            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.findMenuCommand, command)
           },
           tabCommand: (command) => {
-            if (rendererModalOpen) return
-            if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
-              mainWindow.webContents.send(ipcEvents.tabMenuCommand, command)
-            }
+            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.tabMenuCommand, command)
           },
           notesCommand: (command) => {
-            if (rendererModalOpen) return
-            if (command === 'export' ? notesMenuState.canExport : notesMenuState.canImport) {
-              mainWindow?.webContents.send(ipcEvents.notesMenuCommand, command)
+            if (rendererState.modalOpen) return
+            const notes = rendererState.notesMenu
+            if (command === 'export' ? notes.canExport : notes.canImport) {
+              rendererState.send(ipcEvents.notesMenuCommand, command)
             }
           },
           setAppearance,
           showAgentTools: () => showAgentTools?.(),
           showAbout: () => {
-            if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
-              mainWindow.webContents.send(ipcEvents.aboutRequested)
-            }
+            rendererState.sendToLoaded(ipcEvents.aboutRequested)
           },
           setVimEnabled: (value) => {
-            if (rendererModalOpen) {
+            if (rendererState.modalOpen) {
               rebuildApplicationMenu()
               return
             }
             vimEnabledStore?.save(value)
-            mainWindow?.webContents.send(ipcEvents.vimEnabledChanged, value)
+            rendererState.send(ipcEvents.vimEnabledChanged, value)
           },
           setAgentEnabled: (value) => {
-            if (!rendererModalOpen) {
+            if (!rendererState.modalOpen) {
               agentEnabledStore?.save(value)
-              mainWindow?.webContents.send(ipcEvents.agentEnabledChanged, value)
+              rendererState.send(ipcEvents.agentEnabledChanged, value)
             }
             rebuildApplicationMenu()
           },
           setAlwaysOnTop: (value) => {
-            if (rendererModalOpen) {
+            if (rendererState.modalOpen) {
               rebuildApplicationMenu()
               return
             }
             mainWindow?.setAlwaysOnTop(value)
             alwaysOnTopStore?.save(value)
-            mainWindow?.webContents.send(ipcEvents.alwaysOnTopChanged, value)
+            rendererState.send(ipcEvents.alwaysOnTopChanged, value)
           },
         },
         menuIcons,
       ),
     ),
   )
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(ipcEvents.updateCommandsChanged, getUpdateCommands())
-  }
+  rendererState.send(ipcEvents.updateCommandsChanged, getUpdateCommands())
 }
 
 function createMainWindow(quitWithoutSave: () => void): void {
@@ -274,12 +263,9 @@ function createMainWindow(quitWithoutSave: () => void): void {
   const refreshUpdateMenu = (): void => {
     if (window === mainWindow && appUpdates?.isReady()) rebuildApplicationMenu()
   }
-  const resetNotesMenu = (): void => {
-    rendererModalOpen = false
-    appUpdateBlocked = false
+  const resetRendererState = (): void => {
+    rendererState.reset()
     appUpdates?.cancelBeforeNativeQuit()
-    notesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-    tabMenuState = UNAVAILABLE_TAB_MENU
     rebuildApplicationMenu()
     void notesArchive
       ?.cancel()
@@ -288,13 +274,13 @@ function createMainWindow(quitWithoutSave: () => void): void {
   }
   window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if (!isMainFrame || isInPlace) return
-    resetNotesMenu()
+    resetRendererState()
     quitControl.rendererReplaced(window)
   })
   window.webContents.on('did-navigate', () => quitControl.rendererLoaded(window))
   window.webContents.on('render-process-gone', () => {
     // Reset first: completing a waiting quit must not race the update and notes cancellation.
-    resetNotesMenu()
+    resetRendererState()
     quitControl.rendererGone(window)
   })
   window.webContents.on('did-stop-loading', refreshUpdateMenu)
@@ -318,7 +304,7 @@ function createMainWindow(quitWithoutSave: () => void): void {
     window.destroy()
   }
   window.on('closed', () => {
-    rendererModalOpen = false
+    rendererState.setModalOpen(false)
     if (updateRecovery?.window === window) updateRecovery = undefined
     if (mainWindow === window) {
       mainWindow = null
@@ -359,27 +345,23 @@ bootstrapApplication({
           !!mainWindow &&
           !mainWindow.isDestroyed() &&
           !mainWindow.webContents.isLoadingMainFrame() &&
-          !rendererModalOpen &&
-          !appUpdateBlocked &&
+          !rendererState.modalOpen &&
+          !rendererState.appUpdateBlocked &&
           notesArchive?.isIdle?.() === true &&
-          notesMenuState.canInstallUpdate,
+          rendererState.notesMenu.canInstallUpdate,
         prepareQuit: () => quitControl.prepareUpdateQuit(),
         closeForInstall: (whenClosed) => quitControl.closeForUpdate(whenClosed),
-        requestSave: (id) => mainWindow?.webContents.send(ipcEvents.appUpdateRequested, id),
+        requestSave: (id) => {
+          rendererState.send(ipcEvents.appUpdateRequested, id)
+        },
         finished: (message) => {
-          const window = mainWindow
-          if (window && !window.isDestroyed()) {
-            window.webContents.send(ipcEvents.appUpdateFinished, message)
-          } else if (message !== null) {
-            quitControl.restoreMainWindow()
-            if (mainWindow) updateRecovery = { window: mainWindow, message }
-          }
+          if (rendererState.send(ipcEvents.appUpdateFinished, message) || message === null) return
+          quitControl.restoreMainWindow()
+          if (mainWindow) updateRecovery = { window: mainWindow, message }
         },
         changed: rebuildApplicationMenu,
         progressChanged: () => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send(ipcEvents.updateCommandsChanged, getUpdateCommands())
-          }
+          rendererState.send(ipcEvents.updateCommandsChanged, getUpdateCommands())
         },
         notifyCheck: async (result) => {
           if (!mainWindow || mainWindow.isDestroyed() || quitControl.isQuitting()) return
@@ -473,9 +455,7 @@ bootstrapApplication({
         )
         .then((access) => {
           // The renderer shows the lists in a scrollable window, like About.
-          if (mainWindow !== null && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame()) {
-            mainWindow.webContents.send(ipcEvents.agentToolsRequested, access)
-          }
+          rendererState.sendToLoaded(ipcEvents.agentToolsRequested, access)
         })
     }
     notesArchive = createNotesArchiveController({
@@ -490,7 +470,9 @@ bootstrapApplication({
       },
       startWorker: (task) => new Worker(join(__dirname, 'notes-archive-worker.js'), { workerData: task }),
       decodePng,
-      sendProgress: (progress) => mainWindow?.webContents.send(ipcEvents.notesProgress, progress),
+      sendProgress: (progress) => {
+        rendererState.send(ipcEvents.notesProgress, progress)
+      },
       showItemInFolder: (path) => shell.showItemInFolder(path),
       homeDirectory: app.getPath('home'),
       onCanceledChoiceSettled: () => {
@@ -520,11 +502,11 @@ bootstrapApplication({
         if (item?.enabled) item.click(item, mainWindow ?? undefined, { triggeredByAccelerator: false })
       },
       setRendererModalOpen: (open) => {
-        rendererModalOpen = open
+        rendererState.setModalOpen(open)
         rebuildApplicationMenu()
       },
       setAppUpdateBlocked: (blocked) => {
-        appUpdateBlocked = blocked
+        rendererState.setAppUpdateBlocked(blocked)
         rebuildApplicationMenu()
       },
       ...(appUpdates ? { appUpdates } : {}),
@@ -572,26 +554,12 @@ bootstrapApplication({
         const recovery = updateRecovery
         if (value.canInstallUpdate && recovery !== undefined && recovery.window === mainWindow) {
           updateRecovery = undefined
-          recovery.window.webContents.send(ipcEvents.appUpdateFinished, recovery.message)
+          rendererState.send(ipcEvents.appUpdateFinished, recovery.message)
         }
-        if (
-          notesMenuState.canExport === value.canExport &&
-          notesMenuState.canImport === value.canImport &&
-          notesMenuState.canInstallUpdate === value.canInstallUpdate
-        )
-          return
-        notesMenuState = value
-        rebuildApplicationMenu()
+        if (rendererState.setNotesMenu(value)) rebuildApplicationMenu()
       },
       setTabMenuState: (value) => {
-        if (
-          tabMenuState.available === value.available &&
-          tabMenuState.multiple === value.multiple &&
-          tabMenuState.pinned === value.pinned
-        )
-          return
-        tabMenuState = value
-        rebuildApplicationMenu()
+        if (rendererState.setTabMenu(value)) rebuildApplicationMenu()
       },
     })
   },

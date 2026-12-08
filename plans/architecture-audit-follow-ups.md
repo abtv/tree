@@ -223,7 +223,7 @@ The task order is the execution order.
 | F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Done               |
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Done               |
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Done               |
-| F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Ready              |
+| F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Done               |
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Ready              |
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Ready              |
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Ready              |
@@ -406,6 +406,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run test:e2e`
   - `npm run audit`
 - Roles: independent reviewer.
+- Result (2026-12-08): `RendererState` in `src/electron/main/renderer-state.ts` owns the four values, `reset()`, and the sends of `index.ts`. Preconditions before the change, for the 15 sends: window present only for appearance, Vim, Claude answers and always-on-top changes, the notes menu command, the update save request and notes progress (7); present and not destroyed for both update-command refreshes, the update result and its recovery send (4); present, not destroyed and loaded for Find, tab, About and Claude tool access (4). Now `sendToLoaded` keeps the loaded check for the last four, which the main-process tests require; every other send uses `send`, which adds the not-destroyed check to the first seven, since sending to a destroyed window throws. Two unobservable differences: `getUpdateCommands()` is evaluated without a window, and the intermediate menu rebuild during reset sees the reset notes and tab state. The quit handshake in `bootstrap.ts` sends separately, outside this task. `npm run audit` was reused (package files unchanged).
 
 ### F4: Plain IPC errors and an explicit replaced result
 
@@ -627,7 +628,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F8c.
+F4.
 
 ## Not Scheduled
 
