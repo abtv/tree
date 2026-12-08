@@ -42,9 +42,9 @@ async function setup(
     onQuitRequested: () => () => undefined,
     onQuitFailed: () => () => undefined,
     load: async () => null,
-    save: async () => undefined,
+    save: async () => 'written',
     readClipboard: async () => ({ kind: 'text', text: '' }),
-    writeAttachment: async () => undefined,
+    writeAttachment: async () => 'written',
     readAttachment: async () => null,
     cleanupAttachments: async () => undefined,
   }

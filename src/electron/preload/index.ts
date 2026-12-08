@@ -11,12 +11,26 @@ import {
   type NotesMenuCommand,
 } from '../../shared/ipc'
 
+// Electron rejects an invoke with its own text around the main-process error:
+// "Error invoking remote method '<channel>': Error: <reason>". The renderer shows only the reason.
+const REMOTE_ERROR_PREFIX = /^Error invoking remote method '[^']+': (?:Error: )?/
+
+/** Calls a main-process handler; a rejection carries the main-process message without Electron's prefix. */
+async function invoke(channel: string, ...args: unknown[]): ReturnType<typeof ipcRenderer.invoke> {
+  try {
+    return await ipcRenderer.invoke(channel, ...args)
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+    throw new Error(error.message.replace(REMOTE_ERROR_PREFIX, ''), { cause: error })
+  }
+}
+
 export const treeApi: DesktopTreeApi = {
   ...(process.platform === 'darwin' && process.arch === 'arm64'
-    ? { imageToText: (id: string) => ipcRenderer.invoke(ipcChannels.imageToText, id) }
+    ? { imageToText: (id: string) => invoke(ipcChannels.imageToText, id) }
     : {}),
-  askAgent: (prompt: string, conversation: string) => ipcRenderer.invoke(ipcChannels.askAgent, prompt, conversation),
-  cancelAgent: (conversation: string) => ipcRenderer.invoke(ipcChannels.cancelAgent, conversation),
+  askAgent: (prompt: string, conversation: string) => invoke(ipcChannels.askAgent, prompt, conversation),
+  cancelAgent: (conversation: string) => invoke(ipcChannels.cancelAgent, conversation),
   onAgentProgress: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, conversation: unknown, activity: unknown): void => {
       if (typeof conversation === 'string' && typeof activity === 'string') listener(conversation, activity)
@@ -24,11 +38,11 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.agentProgress, handler)
     return () => ipcRenderer.removeListener(ipcEvents.agentProgress, handler)
   },
-  getUpdateCommands: () => ipcRenderer.invoke(ipcChannels.getUpdateCommands),
+  getUpdateCommands: () => invoke(ipcChannels.getUpdateCommands),
   runUpdateCommand: (command, version) =>
     version === undefined
-      ? ipcRenderer.invoke(ipcChannels.runUpdateCommand, command)
-      : ipcRenderer.invoke(ipcChannels.runUpdateCommand, command, version),
+      ? invoke(ipcChannels.runUpdateCommand, command)
+      : invoke(ipcChannels.runUpdateCommand, command, version),
   onUpdateCommandsChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: unknown): void => {
       if (
@@ -67,9 +81,9 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.updateCommandsChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.updateCommandsChanged, handler)
   },
-  setAppUpdateBlocked: (blocked) => ipcRenderer.invoke(ipcChannels.setAppUpdateBlocked, blocked),
-  checkAppUpdate: () => ipcRenderer.invoke(ipcChannels.checkAppUpdate),
-  confirmAppUpdate: (id, saved) => ipcRenderer.invoke(ipcChannels.confirmAppUpdate, id, saved),
+  setAppUpdateBlocked: (blocked) => invoke(ipcChannels.setAppUpdateBlocked, blocked),
+  checkAppUpdate: () => invoke(ipcChannels.checkAppUpdate),
+  confirmAppUpdate: (id, saved) => invoke(ipcChannels.confirmAppUpdate, id, saved),
   onAppUpdateRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, id: unknown): void => {
       if (typeof id === 'string') listener(id)
@@ -98,19 +112,19 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.tabMenuCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.tabMenuCommand, handler)
   },
-  setTabMenuState: (state) => ipcRenderer.invoke(ipcChannels.setTabMenuState, state),
-  getAppearance: () => ipcRenderer.invoke(ipcChannels.getAppearance),
-  setAppearance: (value) => ipcRenderer.invoke(ipcChannels.setAppearance, value),
-  getCommandHistory: () => ipcRenderer.invoke(ipcChannels.getCommandHistory),
-  getEmojiHistory: () => ipcRenderer.invoke(ipcChannels.getEmojiHistory),
-  setEmojiHistory: (value) => ipcRenderer.invoke(ipcChannels.setEmojiHistory, value),
-  setCommandHistory: (value) => ipcRenderer.invoke(ipcChannels.setCommandHistory, value),
+  setTabMenuState: (state) => invoke(ipcChannels.setTabMenuState, state),
+  getAppearance: () => invoke(ipcChannels.getAppearance),
+  setAppearance: (value) => invoke(ipcChannels.setAppearance, value),
+  getCommandHistory: () => invoke(ipcChannels.getCommandHistory),
+  getEmojiHistory: () => invoke(ipcChannels.getEmojiHistory),
+  setEmojiHistory: (value) => invoke(ipcChannels.setEmojiHistory, value),
+  setCommandHistory: (value) => invoke(ipcChannels.setCommandHistory, value),
   onAppearanceChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, value: AppearancePreference): void => listener(value)
     ipcRenderer.on(ipcEvents.appearanceChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.appearanceChanged, handler)
   },
-  setRendererModalOpen: (open) => ipcRenderer.invoke(ipcChannels.setRendererModalOpen, open),
+  setRendererModalOpen: (open) => invoke(ipcChannels.setRendererModalOpen, open),
   onAboutRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, ...args: unknown[]): void => {
       if (args.length === 0) listener()
@@ -123,9 +137,9 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.agentToolsRequested, handler)
     return () => ipcRenderer.removeListener(ipcEvents.agentToolsRequested, handler)
   },
-  quit: (requestId) => ipcRenderer.invoke(ipcChannels.quit, requestId),
-  quitWithoutSaving: () => ipcRenderer.invoke(ipcChannels.quitWithoutSaving),
-  cancelQuit: (requestId) => ipcRenderer.invoke(ipcChannels.cancelQuit, requestId),
+  quit: (requestId) => invoke(ipcChannels.quit, requestId),
+  quitWithoutSaving: () => invoke(ipcChannels.quitWithoutSaving),
+  cancelQuit: (requestId) => invoke(ipcChannels.cancelQuit, requestId),
   onQuitRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, requestId: string): void => listener(requestId)
     ipcRenderer.on('tree:quit-requested', handler)
@@ -137,23 +151,23 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on('tree:quit-failed', handler)
     return () => ipcRenderer.removeListener('tree:quit-failed', handler)
   },
-  load: () => ipcRenderer.invoke(ipcChannels.load),
-  isNotesRecoveryRequired: () => ipcRenderer.invoke(ipcChannels.isNotesRecoveryRequired),
-  save: (state) => ipcRenderer.invoke(ipcChannels.save, state),
-  readClipboard: () => ipcRenderer.invoke(ipcChannels.readClipboard),
-  writeClipboard: (payload) => ipcRenderer.invoke(ipcChannels.writeClipboard, payload),
-  writeClipboardContent: (payload) => ipcRenderer.invoke(ipcChannels.writeClipboardContent, payload),
-  writeAttachment: (id, png) => ipcRenderer.invoke(ipcChannels.writeAttachment, id, png),
-  readAttachment: (id) => ipcRenderer.invoke(ipcChannels.readAttachment, id),
-  readAttachmentDimensions: (ids) => ipcRenderer.invoke(ipcChannels.readAttachmentDimensions, ids),
-  cleanupAttachments: (referencedIds) => ipcRenderer.invoke(ipcChannels.cleanupAttachments, referencedIds),
-  showEditorContextMenu: (request) => ipcRenderer.invoke(ipcChannels.showEditorContextMenu, request),
-  getAlwaysOnTop: () => ipcRenderer.invoke(ipcChannels.getAlwaysOnTop),
-  setAlwaysOnTop: (alwaysOnTop) => ipcRenderer.invoke(ipcChannels.setAlwaysOnTop, alwaysOnTop),
-  getVimEnabled: () => ipcRenderer.invoke(ipcChannels.getVimEnabled),
-  setVimEnabled: (vimEnabled) => ipcRenderer.invoke(ipcChannels.setVimEnabled, vimEnabled),
-  getLineNumbers: () => ipcRenderer.invoke(ipcChannels.getLineNumbers),
-  setLineNumbers: (value) => ipcRenderer.invoke(ipcChannels.setLineNumbers, value),
+  load: () => invoke(ipcChannels.load),
+  isNotesRecoveryRequired: () => invoke(ipcChannels.isNotesRecoveryRequired),
+  save: (state) => invoke(ipcChannels.save, state),
+  readClipboard: () => invoke(ipcChannels.readClipboard),
+  writeClipboard: (payload) => invoke(ipcChannels.writeClipboard, payload),
+  writeClipboardContent: (payload) => invoke(ipcChannels.writeClipboardContent, payload),
+  writeAttachment: (id, png) => invoke(ipcChannels.writeAttachment, id, png),
+  readAttachment: (id) => invoke(ipcChannels.readAttachment, id),
+  readAttachmentDimensions: (ids) => invoke(ipcChannels.readAttachmentDimensions, ids),
+  cleanupAttachments: (referencedIds) => invoke(ipcChannels.cleanupAttachments, referencedIds),
+  showEditorContextMenu: (request) => invoke(ipcChannels.showEditorContextMenu, request),
+  getAlwaysOnTop: () => invoke(ipcChannels.getAlwaysOnTop),
+  setAlwaysOnTop: (alwaysOnTop) => invoke(ipcChannels.setAlwaysOnTop, alwaysOnTop),
+  getVimEnabled: () => invoke(ipcChannels.getVimEnabled),
+  setVimEnabled: (vimEnabled) => invoke(ipcChannels.setVimEnabled, vimEnabled),
+  getLineNumbers: () => invoke(ipcChannels.getLineNumbers),
+  setLineNumbers: (value) => invoke(ipcChannels.setLineNumbers, value),
   onAlwaysOnTopChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, value: boolean): void => listener(value)
     ipcRenderer.on(ipcEvents.alwaysOnTopChanged, handler)
@@ -164,7 +178,7 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.vimEnabledChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.vimEnabledChanged, handler)
   },
-  getAgentEnabled: () => ipcRenderer.invoke(ipcChannels.getAgentEnabled),
+  getAgentEnabled: () => invoke(ipcChannels.getAgentEnabled),
   onAgentEnabledChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, value: unknown): void => {
       if (typeof value === 'boolean') listener(value)
@@ -172,15 +186,15 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.agentEnabledChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.agentEnabledChanged, handler)
   },
-  chooseNotesExportDestination: () => ipcRenderer.invoke(ipcChannels.chooseNotesExportDestination),
-  startNotesExport: () => ipcRenderer.invoke(ipcChannels.startNotesExport),
-  chooseNotesImportArchive: () => ipcRenderer.invoke(ipcChannels.chooseNotesImportArchive),
-  prepareNotesImport: () => ipcRenderer.invoke(ipcChannels.prepareNotesImport),
-  commitNotesImport: () => ipcRenderer.invoke(ipcChannels.commitNotesImport),
-  cancelNotesOperation: () => ipcRenderer.invoke(ipcChannels.cancelNotesOperation),
-  takeNotesImportNotice: () => ipcRenderer.invoke(ipcChannels.takeNotesImportNotice),
-  showReplacedNotesFolder: () => ipcRenderer.invoke(ipcChannels.showReplacedNotesFolder),
-  setNotesMenuState: (state) => ipcRenderer.invoke(ipcChannels.setNotesMenuState, state),
+  chooseNotesExportDestination: () => invoke(ipcChannels.chooseNotesExportDestination),
+  startNotesExport: () => invoke(ipcChannels.startNotesExport),
+  chooseNotesImportArchive: () => invoke(ipcChannels.chooseNotesImportArchive),
+  prepareNotesImport: () => invoke(ipcChannels.prepareNotesImport),
+  commitNotesImport: () => invoke(ipcChannels.commitNotesImport),
+  cancelNotesOperation: () => invoke(ipcChannels.cancelNotesOperation),
+  takeNotesImportNotice: () => invoke(ipcChannels.takeNotesImportNotice),
+  showReplacedNotesFolder: () => invoke(ipcChannels.showReplacedNotesFolder),
+  setNotesMenuState: (state) => invoke(ipcChannels.setNotesMenuState, state),
   onNotesMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: NotesMenuCommand): void => listener(command)
     ipcRenderer.on(ipcEvents.notesMenuCommand, handler)

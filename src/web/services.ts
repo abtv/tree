@@ -2,7 +2,13 @@ import type { EditorServices } from '../application/editor-store-types'
 import type { EditorStore } from '../application/editor-store'
 import type { TreeApi } from '../shared/ipc'
 import { isAppearancePreference, type AppearancePreference } from '../shared/appearance'
-import { requireNode, serializeState, validatePersistedState, type Document } from '../domain/document'
+import {
+  requireNode,
+  serializeState,
+  validatePersistedState,
+  type Document,
+  type PersistedEditorState,
+} from '../domain/document'
 import { readEditableContent } from '../renderer/editor-dom'
 import { extractClipboardLinks } from '../shared/clipboard-links'
 import { MAX_ATTACHMENT_BYTES } from '../shared/attachment-limits'
@@ -270,6 +276,15 @@ export async function installBrowserPrototype(): Promise<{
   const noSubscription = () => () => {}
   const api: TreeApi = {
     ...services,
+    // The browser suspends its own writes while an import replaces the notes, so a write here is never `replaced`.
+    save: async (state: PersistedEditorState) => {
+      await services.save(state)
+      return 'written'
+    },
+    writeAttachment: async (id, png) => {
+      await services.writeAttachment(id, png)
+      return 'written'
+    },
     readAttachment: async (id) => (await read<Uint8Array>('blobs', id)) ?? null,
     async getAlwaysOnTop() {
       return false

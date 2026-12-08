@@ -355,7 +355,7 @@ describe('file services', () => {
     await services.save(stateWithoutImage('First'))
     mocks.readdir.mockRejectedValueOnce(new Error('pruning unavailable'))
 
-    await expect(services.save(stateWithoutImage('Second'))).resolves.toBeUndefined()
+    await expect(services.save(stateWithoutImage('Second'))).resolves.toBe('written')
 
     expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(stateWithoutImage('Second'))
     expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(stateWithoutImage('First'))
@@ -402,7 +402,7 @@ describe('file services', () => {
 
     const save = services.save(next)
 
-    await expect(save).resolves.toBeUndefined()
+    await expect(save).resolves.toBe('written')
     await expect(load).resolves.toEqual(next)
     await expect(readFile(join(directory, 'document.json.tmp'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -1172,7 +1172,7 @@ describe('document save durability', () => {
 
     const retry = stateWithoutImage('Retry')
 
-    await expect(services.save(retry)).resolves.toBeUndefined()
+    await expect(services.save(retry)).resolves.toBe('written')
     expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(next)
     await expect(services.load()).resolves.toEqual(retry)
   })
@@ -1368,10 +1368,8 @@ describe('notes export and import support', () => {
 
     expect(folder).toBe(join(userData, 'Replaced Notes', '2026-10-23 14-05-09'))
     expect((await readdir(folder!)).sort()).toEqual(['attachments', 'document.1.json', 'document.json'])
-    await expect(services.save(stateWithoutImage('stale'))).rejects.toThrow(
-      'The notes were replaced. Reload the window to continue.',
-    )
-    await expect(services.writeAttachment('stale', new Uint8Array([1]))).rejects.toThrow('The notes were replaced.')
+    await expect(services.save(stateWithoutImage('stale'))).resolves.toBe('replaced')
+    await expect(services.writeAttachment('stale', new Uint8Array([1]))).resolves.toBe('replaced')
 
     await services.cleanupAttachments([])
 
@@ -1466,8 +1464,9 @@ describe('notes export and import support', () => {
       const second = await stageImport(restarted, stateWithImage('second'), 'second')
 
       if (first === 'replace') await expect(restarted.replaceNotes(second)).rejects.toThrow('Restart Tree')
-      if (first === 'save') await expect(restarted.save(stateWithoutImage('Stale'))).rejects.toThrow()
-      if (first === 'image write') await expect(restarted.writeAttachment('new', new Uint8Array())).rejects.toThrow()
+      if (first === 'save') await expect(restarted.save(stateWithoutImage('Stale'))).resolves.toBe('replaced')
+      if (first === 'image write')
+        await expect(restarted.writeAttachment('new', new Uint8Array())).resolves.toBe('replaced')
       await restarted.cleanupAttachments([])
 
       expect(await readFile(join(directory, 'attachments', 'new.png'), 'utf8')).toBe('imported image')
@@ -1494,7 +1493,7 @@ describe('notes export and import support', () => {
 
     expect(stat).toHaveBeenLastCalledWith(journalPath)
     expect(restarted.isNotesRecoveryRequired()).toBe(true)
-    await expect(restarted.save(next)).rejects.toThrow('The notes were replaced.')
+    await expect(restarted.save(next)).resolves.toBe('replaced')
     expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(original)
 
     await expect(restarted.load()).resolves.toEqual(original)
@@ -1583,8 +1582,8 @@ describe('notes export and import support', () => {
     })
     await expect(replace).rejects.toThrow('Restart Tree')
     expect(restarted.isNotesRecoveryRequired()).toBe(true)
-    await expect(restarted.save(stateWithoutImage('Stale'))).rejects.toThrow()
-    await expect(restarted.writeAttachment('keep', new Uint8Array())).rejects.toThrow()
+    await expect(restarted.save(stateWithoutImage('Stale'))).resolves.toBe('replaced')
+    await expect(restarted.writeAttachment('keep', new Uint8Array())).resolves.toBe('replaced')
     await restarted.cleanupAttachments([])
 
     expect(await readFile(join(userData, '.notes-import', 'commit.json'), 'utf8')).toBe('{')
@@ -1676,8 +1675,8 @@ describe('notes export and import support', () => {
 
     vi.mocked(rename).mockImplementation(real.rename)
 
-    await expect(services.save(stateWithoutImage('Stale'))).rejects.toThrow('The notes were replaced.')
-    await expect(services.writeAttachment('stale', new Uint8Array([1]))).rejects.toThrow('The notes were replaced.')
+    await expect(services.save(stateWithoutImage('Stale'))).resolves.toBe('replaced')
+    await expect(services.writeAttachment('stale', new Uint8Array([1]))).resolves.toBe('replaced')
 
     await services.cleanupAttachments([])
 

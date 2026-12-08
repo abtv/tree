@@ -224,7 +224,7 @@ The task order is the execution order.
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Done               |
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Done               |
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Done               |
-| F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Ready              |
+| F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Done               |
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Ready              |
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Ready              |
 | F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Ready              |
@@ -440,6 +440,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - independent reviewer;
   - separate product verifier (High Risk, user-visible text);
   - HIG check (PRODUCT §1.3).
+- Result (2026-12-08): one `invoke` helper in the preload removes `Error invoking remote method '<channel>': ` and a following `Error: ` for every channel; another error class keeps its name (`SyntaxError: …`), which `docs/architecture/electron.md` §17 records. `save` and `writeAttachment` resolve with `NotesWriteResult` (`written` or `replaced`); every non-idle replacement state, including `recovery-required`, gives `replaced`, which suspends renderer writes; `replaceNotes` still rejects a second replacement with `NOTES_REPLACED_MESSAGE`. The product verifier found no text issue and found five visual baselines with the old text that the plan inventory missed: `error-appearance` `save-error-{light,dark,gray}` and `notes-export` `export-failed-{light,dark}`. They were regenerated and inspected character by character. ADR 0024 received a clarification note. HIG: the text loses internal request names; raw Node codes such as `ENOSPC: …` remain, as D-F4 accepted. `npm run audit` was reused (package files unchanged).
 
 ### F2a: Pure Agenda date-heading keys
 
@@ -628,7 +629,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F4.
+F2a.
 
 ## Not Scheduled
 

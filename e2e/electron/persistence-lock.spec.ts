@@ -41,9 +41,7 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
     const { app, window } = await launchTree(userDataDir)
     const scrollTop = (): Promise<number> =>
       window.evaluate(() => document.querySelector('.scroll-viewport')?.scrollTop ?? 0)
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await window.clock.install()
     await blockSaves(app, { countAttempts: true })
@@ -87,9 +85,7 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     // Install before editing so any incorrectly retained retry uses the controlled clock too.
     await window.clock.install()
@@ -163,9 +159,7 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
       location: { currentParentId: null, selectedNodeId: 'root' },
     })
     const { app, window } = await launchTree(userDataDir)
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await window.clock.install()
     await blockSaves(app, { countAttempts: true })
@@ -243,10 +237,8 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
-    allowRendererError(exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"))
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+    allowRendererError(exactMessage('Operation failed: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await blockSaves(app)
 

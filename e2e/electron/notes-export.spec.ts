@@ -183,9 +183,7 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
     await expect(panel).toHaveCount(0)
 
     await blockSaves(app)
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
     await node(window, 1).fill('A pending edit cannot be saved')
     await startExport(app)
 

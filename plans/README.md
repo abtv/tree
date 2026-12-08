@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | In progress (review batch approved 2026-12-08; 8 of 18 tasks done) | F4 |
+| [Architecture audit follow-ups](architecture-audit-follow-ups.md) | In progress (review batch approved 2026-12-08; 9 of 18 tasks done) | F2a |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

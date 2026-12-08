@@ -35,7 +35,7 @@ test('keeps save and inline image errors readable in every appearance', { tag: '
   })
   const { app, window } = await launchTree(userDataDir)
   await expect(window.locator('.attachment-error')).toHaveText('Image could not be loaded.')
-  allowRendererError(/^Changes could not be saved: .*Synthetic appearance failure$/)
+  allowRendererError(/^Changes could not be saved: Synthetic appearance failure$/)
   await app.evaluate(() => {
     let fail = true
     globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {

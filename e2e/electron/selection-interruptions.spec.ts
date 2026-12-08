@@ -296,8 +296,8 @@ test(
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    allowRendererError(/^Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked$/)
-    allowRendererError(/^Operation failed: Error invoking remote method 'tree:save': Error: save blocked$/)
+    allowRendererError(/^Changes could not be saved: save blocked$/)
+    allowRendererError(/^Operation failed: save blocked$/)
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await window.clock.install()
     await blockSaves(app, { countAttempts: true })

@@ -32,7 +32,7 @@ After the final save, the desktop editor stops accepting edits before confirming
 
 If a save for quit or an app update times out, the user can start a new editing session. That session keeps its Vim mode and pending edits when the earlier save finishes.
 
-If a save fails, the pending changes are retained and the failure is surfaced. The application retries at the next idle interval. After three consecutive failed save attempts, the application enters the locked save-failure state defined in §16.2. A later successful save clears the error.
+If a save fails, the pending changes are retained and the failure is surfaced (§20.15). The application retries at the next idle interval. After three consecutive failed save attempts, the application enters the locked save-failure state defined in §16.2. A later successful save clears the error.
 
 The document must persist between application restarts.
 

@@ -172,9 +172,9 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
 
     await expect(() => expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('')).toPass({ timeout: 10_000 })
 
-    allowRendererError(/^Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked$/)
-    allowRendererError(/^Operation failed: Error invoking remote method 'tree:write-attachment': Error: image blocked$/)
-    allowRendererError(/^Operation failed: Error invoking remote method 'tree:save': Error: save blocked$/)
+    allowRendererError(/^Changes could not be saved: save blocked$/)
+    allowRendererError(/^Operation failed: image blocked$/)
+    allowRendererError(/^Operation failed: save blocked$/)
     await app.evaluate(({ ipcMain }) => {
       const control = globalThis as typeof globalThis & { restoreSave?: () => void; cleanupCount?: number }
       const save = globalThis.__treeIpc.get('tree:save')
@@ -413,9 +413,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   }) => {
     const { app, window } = await launchTree(userDataDir)
 
-    allowRendererError(
-      /^Operation failed: Error invoking remote method 'tree:write-attachment': Error: attachment failed$/,
-    )
+    allowRendererError(/^Operation failed: attachment failed$/)
     await holdAttachmentWrite(app, true)
     await writeClipboardImage(app)
     await firePaste(node(window, 1))
@@ -480,7 +478,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
         timeout: 10_000,
       })
 
-      allowRendererError(/^Changes could not be saved: .*second save failed$/)
+      allowRendererError(/^Changes could not be saved: second save failed$/)
 
       await app.evaluate(() => {
         const control = globalThis as typeof globalThis & {
@@ -519,7 +517,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
         (globalThis as typeof globalThis & { releaseFirstSave?: () => void }).releaseFirstSave?.(),
       )
 
-      await expect(window.getByText(/Changes could not be saved: .*second save failed/)).toBeVisible()
+      await expect(window.getByText(/^Changes could not be saved: second save failed$/)).toBeVisible()
 
       await typeInto(node(window, 1), 'eleven ')
 

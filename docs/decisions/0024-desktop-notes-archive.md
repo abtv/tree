@@ -10,6 +10,8 @@ remain in place and loading stays blocked until recovery completes. Current guar
 are in [PRODUCT §25.4](../product/desktop-data.md#254-replaced-notes) and
 [Desktop notes replacement](../architecture/desktop-data.md#1312-desktop-notes-replacement).
 
+Clarification (2026-12-08): after a commit the main process no longer rejects saves and attachment writes as decision 3 states; they write nothing and resolve with an explicit `replaced` result, which suspends the renderer's writes. See [Renderer write suspension](../architecture/desktop-data.md#13133-renderer-write-suspension).
+
 The export snapshot in decision 4 has one exception. The next save can overwrite `document.json.tmp` in place, so export copies that file and preserves its timestamps. See [File-service integration](../architecture/desktop-data.md#13122-file-service-integration).
 
 ## Context

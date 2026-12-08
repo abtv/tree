@@ -317,11 +317,7 @@ test.describe('Normal command panel', () => {
           return original(...args)
         })
       })
-      allowRendererError(
-        exactMessage(
-          "Operation failed: Error invoking remote method 'tree:set-command-history': Error: history blocked",
-        ),
-      )
+      allowRendererError(exactMessage('Operation failed: history blocked'))
       await node(window, 1).focus()
 
       await run(window, 'dark')
@@ -453,12 +449,8 @@ test.describe('Normal command panel', () => {
 
       await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-      allowRendererError(
-        exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-      )
-      allowRendererError(
-        exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"),
-      )
+      allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+      allowRendererError(exactMessage('Operation failed: save blocked'))
       allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
       await window.clock.install()
       await blockSaves(app)

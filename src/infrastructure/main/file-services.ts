@@ -10,7 +10,7 @@ import {
   type AttachmentId,
   type PersistedEditorState,
 } from '../../domain/document'
-import { NOTES_RECOVERY_REQUIRED_MESSAGE, NOTES_REPLACED_MESSAGE } from '../../shared/ipc'
+import { NOTES_RECOVERY_REQUIRED_MESSAGE, NOTES_REPLACED_MESSAGE, type NotesWriteResult } from '../../shared/ipc'
 import { PNG_DIMENSIONS_HEADER_BYTES, readPngDimensions } from '../../shared/png-validation'
 import type { AttachmentDimensions } from '../../domain/attachment-dimensions'
 import {
@@ -27,8 +27,10 @@ import {
 export interface FileServices {
   isNotesRecoveryRequired(): boolean
   load(): Promise<unknown | null>
-  save(state: PersistedEditorState): Promise<void>
-  writeAttachment(id: string, png: Uint8Array): Promise<void>
+  /** Gives `replaced`, writing nothing, once the notes were replaced or a replacement awaits recovery. */
+  save(state: PersistedEditorState): Promise<NotesWriteResult>
+  /** Gives `replaced`, writing nothing, once the notes were replaced or a replacement awaits recovery. */
+  writeAttachment(id: string, png: Uint8Array): Promise<NotesWriteResult>
   readAttachment(id: string): Promise<Uint8Array | null>
   /** Reads only each attachment's PNG header; a missing file or unreadable header yields null. */
   readAttachmentDimensions(ids: readonly string[]): Promise<Array<AttachmentDimensions | null>>
@@ -121,9 +123,8 @@ export function createFileServices(
     if (layout === undefined) throw new Error('Notes export and import are not configured.')
     return layout
   }
-  const rejectAfterReplacement = () => {
-    if (replacementState !== 'idle') throw new Error(NOTES_REPLACED_MESSAGE)
-  }
+  // The old session must not write over replaced notes, nor over notes whose replacement awaits recovery.
+  const replaced = (): boolean => replacementState !== 'idle'
 
   return {
     isNotesRecoveryRequired: () => replacementState === 'recovery-required',
@@ -156,18 +157,20 @@ export function createFileServices(
     },
     save(state) {
       return enqueueNotesMutation('save', [dataDirectory, documentPath, temporaryDocumentPath], async () => {
-        rejectAfterReplacement()
+        if (replaced()) return 'replaced'
         await saveDocument(state)
+        return 'written'
       })
     },
     writeAttachment(id, png) {
       const logPath = join(attachmentsDirectory, `${id}.png`)
       return enqueueNotesMutation('writeAttachment', [logPath], async () => {
-        rejectAfterReplacement()
+        if (replaced()) return 'replaced'
         const path = attachmentPath(attachmentsDirectory, id)
         await prepare()
         await writeDurableFile(path, png)
         await syncFile(attachmentsDirectory)
+        return 'written'
       })
     },
     readAttachment(id) {
@@ -244,7 +247,7 @@ export function createFileServices(
         const archive = archiveLayout()
         const staging = ownedName(archive.importDirectory, stagingPath)
         if (replacementState === 'recovery-required') throw new Error(NOTES_RECOVERY_REQUIRED_MESSAGE)
-        rejectAfterReplacement()
+        if (replaced()) throw new Error(NOTES_REPLACED_MESSAGE)
         try {
           const folder = await commitReplacement(nodeReplacementFileSystem, archive, staging, now(), archiveName)
           // Set inside the queued operation, so no save queued behind it can write the old notes.

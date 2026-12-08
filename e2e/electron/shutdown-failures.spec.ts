@@ -64,12 +64,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
   for (const surface of ['About', 'Search', 'Find'] as const) {
     test(`keeps the failed-save alert above ${surface} and returns focus on Cancel`, async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir, surface === 'Find' ? { vimPreference: false } : {})
-      allowRendererError(
-        exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-      )
-      allowRendererError(
-        exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"),
-      )
+      allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+      allowRendererError(exactMessage('Operation failed: save blocked'))
       allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
       await window.clock.install()
       await blockSaves(app, { countAttempts: true })
@@ -141,12 +137,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(
-      /^Changes could not be saved: Error invoking remote method 'tree:(?:save|cleanup-attachments)': Error: (?:EEXIST|EISDIR|ENOTDIR): /,
-    )
-    allowRendererError(
-      /^Operation failed: Error invoking remote method 'tree:(?:save|cleanup-attachments)': Error: (?:EEXIST|EISDIR|ENOTDIR): /,
-    )
+    allowRendererError(/^Changes could not be saved: (?:EEXIST|EISDIR|ENOTDIR): /)
+    allowRendererError(/^Operation failed: (?:EEXIST|EISDIR|ENOTDIR): /)
 
     const dataDirectory = join(userDataDir, 'data')
     const temporaryDocumentPath = join(dataDirectory, 'document.json.tmp')
@@ -388,10 +380,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
-    allowRendererError(exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"))
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+    allowRendererError(exactMessage('Operation failed: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await window.clock.install()
     await blockSaves(app, { countAttempts: true })
@@ -453,10 +443,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
-    allowRendererError(exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"))
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+    allowRendererError(exactMessage('Operation failed: save blocked'))
     await blockSaves(app)
 
     // Exactly ten words trigger one volume save attempt before the window close.
@@ -493,10 +481,8 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(
-      exactMessage("Changes could not be saved: Error invoking remote method 'tree:save': Error: save blocked"),
-    )
-    allowRendererError(exactMessage("Operation failed: Error invoking remote method 'tree:save': Error: save blocked"))
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+    allowRendererError(exactMessage('Operation failed: save blocked'))
     allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
     await blockSaves(app)
 

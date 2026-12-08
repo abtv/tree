@@ -195,9 +195,7 @@ test.describe('clipboard (mode-independent)', () => {
 
       await typeInto(editor, 'original')
       await writeClipboardImageAndText(app)
-      allowRendererError(
-        /^Operation failed: Error invoking remote method 'tree:read-clipboard': Error: Clipboard image is too large \(maximum 25 MiB\)\.$/,
-      )
+      allowRendererError(/^Operation failed: Clipboard image is too large \(maximum 25 MiB\)\.$/)
       // Keep the native clipboard read and production IPC handler. Override only the returned
       // image's metadata so the regression does not allocate an oversized image on the host.
       await app.evaluate(({ clipboard }) => {

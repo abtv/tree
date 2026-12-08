@@ -78,6 +78,8 @@ Electron-specific capabilities must cross the process boundary through explicit 
 
 The renderer should not gain unrestricted access to Node.js or filesystem APIs.
 
+Electron rejects a failed `ipcRenderer.invoke` with its own text around the main-process error: `Error invoking remote method '<channel>': Error: <reason>`. The preload calls every handler through one `invoke` helper in `src/electron/preload/index.ts`, which removes `Error invoking remote method '<channel>': ` and a following `Error: `, so a desktop request that fails with a plain `Error` rejects with the main-process message alone, and the renderer shows it as the reason of a save error or operation error. Another error class keeps its name, for example `SyntaxError: <reason>`. The channel is not part of the message, and there are no per-channel error codes. A rejection that is not an `Error` passes unchanged. contextBridge passes only the message to the renderer.
+
 The shared bottom status bar renders operation messages independently of document changes; browser controllers keep their own status owners and DOM nodes.
 
 ### 17.1 Image Recognition

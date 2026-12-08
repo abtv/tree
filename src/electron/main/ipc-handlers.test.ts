@@ -26,8 +26,8 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   const fileServices: FileServices = {
     isNotesRecoveryRequired: vi.fn(() => false),
     load: vi.fn(async () => null),
-    save: vi.fn(async () => undefined),
-    writeAttachment: vi.fn(async () => undefined),
+    save: vi.fn(async () => 'written' as const),
+    writeAttachment: vi.fn(async () => 'written' as const),
     readAttachment: vi.fn(async () => null),
     readAttachmentDimensions: vi.fn(async () => []),
     cleanupAttachments: vi.fn(async () => undefined),
@@ -999,10 +999,16 @@ describe('main IPC handlers', () => {
     const event = { senderFrame: { url: rendererUrl } }
     const bytes = onePixelPng
 
-    await handlers.get(ipcChannels.save)!(event, validState)
-    await handlers.get(ipcChannels.writeAttachment)!(event, 'image-1', bytes)
+    vi.mocked(fileServices.writeAttachment).mockResolvedValueOnce('replaced')
+
+    const results = [
+      await handlers.get(ipcChannels.save)!(event, validState),
+      await handlers.get(ipcChannels.writeAttachment)!(event, 'image-1', bytes),
+    ]
     await handlers.get(ipcChannels.cleanupAttachments)!(event, ['image-1'])
 
+    // The renderer stops writing on a `replaced` result, so the handlers return the file service result.
+    expect(results).toEqual(['written', 'replaced'])
     expect(fileServices.save).toHaveBeenCalledWith(validState)
     expect(vi.mocked(fileServices.save).mock.calls[0]![0]).toBe(validState)
     expect(fileServices.writeAttachment).toHaveBeenCalledWith('image-1', bytes)

@@ -18,7 +18,7 @@ describe('renderer Electron services', () => {
   it('forwards document writes immediately in a fresh renderer session', async () => {
     vi.resetModules()
     const fresh = await import('./electron-services')
-    const save = vi.fn(async () => undefined)
+    const save = vi.fn(async () => 'written' as const)
     window.treeApi = { ...window.treeApi, save }
     const state = {
       version: 2 as const,
@@ -37,7 +37,7 @@ describe('renderer Electron services', () => {
       release = resolve
     })
     const encode = vi.spyOn(jsonEncoding, 'encodeJson').mockReturnValueOnce(gate)
-    const save = vi.fn(async () => undefined)
+    const save = vi.fn(async () => 'written' as const)
     window.treeApi = { ...window.treeApi, save }
     const state = {
       version: 4 as const,
@@ -149,11 +149,11 @@ describe('renderer Electron services', () => {
     onQuitRequested: vi.fn(() => () => undefined),
     onQuitFailed: vi.fn(() => () => undefined),
     load: vi.fn(async () => null),
-    save: vi.fn(async () => undefined),
+    save: vi.fn(async () => 'written' as const),
     readClipboard: vi.fn(async (): Promise<ClipboardPayload> => ({ kind: 'text', text: '' })),
     writeClipboard: vi.fn(async () => undefined),
     writeClipboardContent: vi.fn(async () => undefined),
-    writeAttachment: vi.fn(async () => undefined),
+    writeAttachment: vi.fn(async () => 'written' as const),
     readAttachment: vi.fn(async () => new Uint8Array([1, 2, 3])),
     cleanupAttachments: vi.fn(async () => undefined),
     getAlwaysOnTop: vi.fn(async () => false),
@@ -196,8 +196,9 @@ describe('renderer Electron services', () => {
   })
 
   // @requirement PRODUCT.md §28.1
-  it('forwards Claude answer requests and shows the reason without the Electron error prefix', async () => {
+  it('forwards Claude answer requests and their failures', async () => {
     const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }
+    const failure = new Error('Not logged in.')
     const askAgent = vi.fn<NonNullable<TreeApi['askAgent']>>(async () => answer)
     window.treeApi = { ...api, askAgent }
     const services = createElectronEditorServices()
@@ -205,10 +206,9 @@ describe('renderer Electron services', () => {
     await expect(services.askAgent!('Question', 'parent-1')).resolves.toBe(answer)
 
     expect(askAgent).toHaveBeenCalledExactlyOnceWith('Question', 'parent-1')
-    askAgent.mockRejectedValueOnce(new Error("Error invoking remote method 'tree:ask-agent': Error: Not logged in."))
-    await expect(services.askAgent!('Question', 'parent-1')).rejects.toThrow(/^Not logged in\.$/)
-    askAgent.mockRejectedValueOnce(new Error("Error invoking remote method 'tree:ask-agent': Not logged in."))
-    await expect(services.askAgent!('Question', 'parent-1')).rejects.toThrow(/^Not logged in\.$/)
+    // The preload already removed Electron's IPC prefix (docs/architecture/electron.md §17).
+    askAgent.mockRejectedValueOnce(failure)
+    await expect(services.askAgent!('Question', 'parent-1')).rejects.toBe(failure)
   })
 
   // @requirement PRODUCT.md §28.3
@@ -362,32 +362,62 @@ describe('renderer Electron services', () => {
     expect(api.save).toHaveBeenCalledExactlyOnceWith(JSON.stringify(state))
   })
 
-  it('suspends writes when the main process reports that the notes were replaced', async () => {
+  it.each(['save', 'writeAttachment'] as const)(
+    'suspends writes without an error when %s reports that the notes were replaced',
+    async (reporter) => {
+      const services = createElectronEditorServices()
+      const state = {
+        version: 2 as const,
+        document: { roots: [{ id: 'root', text: '', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'root' },
+      }
+      const other = new Error('disk full')
+      api.save = vi.fn(async () => (reporter === 'save' ? 'replaced' : 'written'))
+      api.writeAttachment = vi
+        .fn<TreeApi['writeAttachment']>()
+        .mockRejectedValueOnce(other)
+        .mockResolvedValue(reporter === 'writeAttachment' ? 'replaced' : 'written')
+      api.cleanupAttachments = vi.fn(async () => undefined)
+      window.treeApi = api
+      try {
+        await expect(services.writeAttachment('attachment-1', new Uint8Array([1]))).rejects.toBe(other)
+
+        if (reporter === 'save') await expect(services.save(state)).resolves.toBeUndefined()
+        else await expect(services.writeAttachment('attachment-1', new Uint8Array([1]))).resolves.toBeUndefined()
+        await services.save(state)
+        await services.writeAttachment('attachment-1', new Uint8Array([1]))
+        await services.cleanupAttachments([])
+
+        expect(api.save).toHaveBeenCalledTimes(reporter === 'save' ? 1 : 0)
+        expect(api.writeAttachment).toHaveBeenCalledTimes(reporter === 'save' ? 1 : 2)
+        expect(api.cleanupAttachments).not.toHaveBeenCalled()
+      } finally {
+        resumeNotesWrites()
+        api.save = vi.fn(async () => 'written' as const)
+        api.writeAttachment = vi.fn(async () => 'written' as const)
+      }
+    },
+  )
+
+  it('keeps a failed write as a failure even when its message names a replacement', async () => {
+    const failure = new Error(NOTES_REPLACED_MESSAGE)
+    api.save = vi.fn(async () => {
+      throw failure
+    })
+    window.treeApi = api
     const services = createElectronEditorServices()
     const state = {
       version: 2 as const,
       document: { roots: [{ id: 'root', text: '', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'root' },
     }
-    const replaced = new Error(`Error invoking remote method 'tree:save': Error: ${NOTES_REPLACED_MESSAGE}`)
-    const other = new Error('disk full')
-    api.save = vi.fn(async () => {
-      throw replaced
-    })
-    api.writeAttachment = vi.fn(async () => {
-      throw other
-    })
-    window.treeApi = api
     try {
-      await expect(services.writeAttachment('attachment-1', new Uint8Array([1]))).rejects.toBe(other)
-      await expect(services.save(state)).resolves.toBeUndefined()
-      await expect(services.writeAttachment('attachment-1', new Uint8Array([1]))).resolves.toBeUndefined()
-      expect(api.save).toHaveBeenCalledOnce()
-      expect(api.writeAttachment).toHaveBeenCalledOnce()
+      await expect(services.save(state)).rejects.toBe(failure)
+
+      await expect(services.save(state)).rejects.toBe(failure)
+      expect(api.save).toHaveBeenCalledTimes(2)
     } finally {
-      resumeNotesWrites()
-      api.save = vi.fn(async () => undefined)
-      api.writeAttachment = vi.fn(async () => undefined)
+      api.save = vi.fn(async () => 'written' as const)
     }
   })
 

@@ -94,7 +94,51 @@ describe('preload bridge', () => {
     const failure = new Error('disk unavailable')
     mocks.invoke.mockRejectedValueOnce(failure)
 
-    await expect(treeApi.save(encoded)).rejects.toBe(failure)
+    await expect(treeApi.save(encoded)).rejects.toThrow(/^disk unavailable$/)
+  })
+
+  it.each([
+    ['a save', (api: DesktopTreeApi) => api.save('{}'), ipcChannels.save, 'Error: save blocked', 'save blocked'],
+    [
+      'a Claude answer',
+      (api: DesktopTreeApi) => api.askAgent('Question', 'parent-1'),
+      ipcChannels.askAgent,
+      'Not logged in.',
+      'Not logged in.',
+    ],
+    [
+      'a preference write',
+      (api: DesktopTreeApi) => api.setCommandHistory(['find']),
+      ipcChannels.setCommandHistory,
+      'Error: history blocked',
+      'history blocked',
+    ],
+    [
+      'a typed error',
+      (api: DesktopTreeApi) => api.readClipboard(),
+      ipcChannels.readClipboard,
+      'TypeError: bad payload',
+      'TypeError: bad payload',
+    ],
+  ] as const)(
+    'rejects %s with the main-process message, without the Electron IPC prefix',
+    async (_, call, channel, remote, shown) => {
+      const { treeApi } = await import('./index')
+      const wrapped = new Error(`Error invoking remote method '${channel}': ${remote}`)
+      mocks.invoke.mockRejectedValueOnce(wrapped)
+
+      const result = call(treeApi)
+
+      await expect(result).rejects.toThrow(new RegExp(`^${shown.replace(/[.()]/g, '\\$&')}$`))
+      await expect(result).rejects.toMatchObject({ cause: wrapped })
+    },
+  )
+
+  it('keeps a rejection that is not an Error unchanged', async () => {
+    const { treeApi } = await import('./index')
+    mocks.invoke.mockRejectedValueOnce('closed')
+
+    await expect(treeApi.load()).rejects.toBe('closed')
   })
 
   it.each([
@@ -223,7 +267,7 @@ describe('preload bridge', () => {
     expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith(ipcChannels.showEditorContextMenu, request)
     const failure = new Error('Native menu unavailable')
     mocks.invoke.mockRejectedValueOnce(failure)
-    await expect(treeApi.showEditorContextMenu!(request)).rejects.toBe(failure)
+    await expect(treeApi.showEditorContextMenu!(request)).rejects.toThrow(/^Native menu unavailable$/)
   })
 
   it('validates update lifecycle notifications and removes both listeners', async () => {

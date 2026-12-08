@@ -163,3 +163,5 @@ A click or press that selects a node does not move a node that is fully visible,
 An operation error is the message that reports a command or a platform operation that the application rejected or could not complete. The requirement that reports an operation error states its reason text and what happens to the document.
 
 The message appears in the bottom status bar as `Operation failed:` followed by the reason. It uses the error colors of §20.5 and is announced as an alert. It stays until the next successful command. A save error (§16.1) is a separate message, and both can be visible together.
+
+A save error appears as `Changes could not be saved:` followed by the reason. When the desktop application's main process reports the failure of an operation or a save, the reason is that process's error text, for example `Operation failed: Clipboard image is too large (maximum 25 MiB).` or `Changes could not be saved: ENOSPC: no space left on device, write`. It does not include text that the platform adds around the message, such as the name of an internal request.

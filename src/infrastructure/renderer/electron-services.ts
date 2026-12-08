@@ -2,7 +2,7 @@ import type { EditorServices } from '../../application/editor-store'
 import { NotesRecoveryRequiredError } from '../../application/editor-store-types'
 import { createAttachmentImageCache, decodeAttachmentImage } from './attachment-image-cache'
 import { dayNumberOf } from '../../domain/calendar-date'
-import { NOTES_REPLACED_MESSAGE } from '../../shared/ipc'
+import type { NotesWriteResult } from '../../shared/ipc'
 import { encodeJson } from './encode-json'
 
 export const ATTACHMENT_IMAGE_CACHE_LIMIT = 512 * 1024 * 1024
@@ -25,20 +25,14 @@ export function resumeNotesWrites(): void {
 }
 
 /**
- * Runs a write unless writes are suspended. A rejection because the notes were already replaced
- * also suspends writes, since the window is about to reload the imported notes.
+ * Runs a write unless writes are suspended. A `replaced` result, which the main process gives once the
+ * notes were replaced or a replacement awaits recovery, also suspends writes, since the window is about
+ * to reload the imported notes.
  */
-async function notesWrite(write: () => Promise<void>): Promise<void> {
+async function notesWrite(write: () => Promise<NotesWriteResult | void>): Promise<void> {
   if (notesWritesSuspended) return
-  try {
-    await write()
-  } catch (error) {
-    if (error instanceof Error && error.message.includes(NOTES_REPLACED_MESSAGE)) {
-      notesWritesSuspended = true
-      return
-    }
-    throw error
-  }
+
+  if ((await write()) === 'replaced') notesWritesSuspended = true
 }
 
 export function createElectronEditorServices(): EditorServices {
@@ -52,16 +46,7 @@ export function createElectronEditorServices(): EditorServices {
   window.treeApi.onAgentEnabledChanged?.((enabled) => (agentEnabled = enabled))
   return {
     ...(window.treeApi.imageToText === undefined ? {} : { imageToText: window.treeApi.imageToText }),
-    ...(window.treeApi.askAgent === undefined
-      ? {}
-      : {
-          askAgent: (prompt: string, conversation: string) =>
-            window.treeApi.askAgent!(prompt, conversation).catch((error: unknown) => {
-              // Electron wraps main-process errors in its own IPC prefix; show only the reason.
-              const message = error instanceof Error ? error.message : String(error)
-              throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''))
-            }),
-        }),
+    ...(window.treeApi.askAgent === undefined ? {} : { askAgent: window.treeApi.askAgent }),
     isAgentEnabled: () => agentEnabled,
     now: () => Date.now(),
     workspaceTabs: true,

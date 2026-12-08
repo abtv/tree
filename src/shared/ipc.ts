@@ -6,9 +6,16 @@ import type { IncomingNotes, NotesCounts } from '../application/notes-archive/im
 import type { AgentAnswer, AgentUsage } from './agent-types'
 import type { AppearancePreference } from './appearance'
 
-/** Rejects saves and image writes after the notes were replaced, until the window reloads them. */
+/** Rejects a second notes replacement after the notes were replaced, until the window reloads them. */
 export const NOTES_REPLACED_MESSAGE = 'The notes were replaced. Reload the window to continue.'
 export const NOTES_RECOVERY_REQUIRED_MESSAGE = 'Restart Tree to complete the notes import.'
+
+/**
+ * The result of a save or image write. `replaced` means the write did nothing because the notes were replaced, or
+ * because a replacement must be completed at the next start; the renderer then stops writing until the window
+ * reloads (`docs/architecture/desktop-data.md` §13.13.3). A failed write rejects instead.
+ */
+export type NotesWriteResult = 'written' | 'replaced'
 
 export const ipcChannels = {
   imageToText: 'tree:image-to-text',
@@ -246,11 +253,11 @@ export interface TreeApi {
   load(): Promise<unknown | null>
   isNotesRecoveryRequired?: () => Promise<boolean>
   /** Electron services send encoded JSON to avoid copying a large object graph through contextBridge. */
-  save(state: PersistedEditorState | string): Promise<void>
+  save(state: PersistedEditorState | string): Promise<NotesWriteResult>
   readClipboard(): Promise<ClipboardPayload>
   writeClipboard?: (payload: ClipboardWritePayload) => Promise<void>
   writeClipboardContent?: (payload: ClipboardContent) => Promise<void>
-  writeAttachment(id: string, png: Uint8Array): Promise<void>
+  writeAttachment(id: string, png: Uint8Array): Promise<NotesWriteResult>
   readAttachment(id: string): Promise<Uint8Array | null>
   /**
    * Reads only the PNG header of each attachment, at most `MAX_ATTACHMENT_SIZE_BATCH` per request. A
