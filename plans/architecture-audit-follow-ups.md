@@ -231,7 +231,7 @@ The task order is the execution order.
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Done               |
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Done               |
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Done               |
-| F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Ready              |
+| F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Done               |
 | F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Ready              |
 | DOC | Documentation drift corrected                                                               | F2a                      | Low      | Ready              |
 
@@ -604,6 +604,15 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - `npm run audit`
   - `npm run test:web:chromium`
 - Roles: independent reviewer.
+- Result (2026-12-08):
+  - **Change.** `changesScope` (`scopeKeyOf(next) !== scopeKeyOf(previous)`) now decides a scope change for `update` and for both parts of `closeFoldsLeavingScope`. The stored `scopeKey` field is gone.
+  - **Equivalence.** Outside Agenda, the old fold rule compared the parent, or checked that a keyword view opened. It differed from `scopeKeyOf` only when the previous view was a keyword view. Search there opens no Tree fold (`revealView`), and entering a keyword view clears `opened`, so those cases had nothing to close. No observable result changed.
+  - **Tests.** The characterization tests passed on the old code and pass unchanged:
+    - a store test for a keyword view that opens, replaces another, and closes at the root;
+    - a `keyword` step in the Tree search-fold property.
+  - **Review.** The reviewer confirmed the equivalence, including installs without a publication (`publishWorkspaceTabs`). Its test and wording findings are fixed.
+  - **Docs.** TD-006 records the overlay question, citing `609d3067` and the owner statement of 2026-12-08. `docs/architecture/search.md` §4.2.5 names the predicate.
+  - **Audit.** `npm run audit` was reused; the package files are unchanged.
 
 ### F10: Shared archive wording; divergence recorded
 
@@ -708,7 +717,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-F5: one scope-change predicate in `editor-search.ts`, and the technical open question recorded.
+F10: shared archive wording and delay; the desktop/browser divergence recorded.
 
 ## Not Scheduled
 

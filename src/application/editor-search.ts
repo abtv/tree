@@ -29,7 +29,10 @@ function notebookSearchParent(state: ReadySnapshot): string | undefined {
     : undefined
 }
 
-/** Search closes whenever this key changes. */
+/**
+ * The displayed rows search works in. A keyword view opened at the root keeps the root location, yet its key differs
+ * from the Tree's, because the Tree rows are left.
+ */
 function scopeKeyOf(state: ReadySnapshot): string {
   const notebook = state.agendaNotebook
   if (notebook !== undefined) {
@@ -39,6 +42,11 @@ function scopeKeyOf(state: ReadySnapshot): string {
   }
   if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
   return `tree:${state.location.currentParentId ?? ''}`
+}
+
+/** Search closes, and the folds it opened end, when a publication changes the scope (`docs/PRODUCT.md` §20.2.31). */
+function changesScope(next: ReadySnapshot, previous: ReadySnapshot | undefined): boolean {
+  return previous === undefined || scopeKeyOf(next) !== scopeKeyOf(previous)
 }
 
 /**
@@ -93,7 +101,6 @@ export class EditorSearch {
   private state: ReadySnapshot | undefined
   private revision = 0
   private scope: SearchScope = { kind: 'tree', parentId: null }
-  private scopeKey = ''
   private navigation: NavigationQueue | undefined
   private applying = false
   private anchor: SearchDestination | undefined
@@ -119,13 +126,12 @@ export class EditorSearch {
   public update(state: ReadySnapshot): void {
     const previous = this.state
     this.state = state
-    const key = scopeKeyOf(state)
     // A keyword view's rows change with its own folds and listed members, not only with the document.
     const changedProjection =
       state.keywordView !== undefined &&
       (previous?.keywordView?.members !== state.keywordView.members ||
         previous.keywordView.expansion !== state.keywordView.expansion)
-    const changedScope = key !== this.scopeKey
+    const changedScope = changesScope(state, previous)
     const changedDocument = previous?.document !== state.document
     // A fold belongs to the expansion view it opened in.
     if (previous !== undefined && previous.expansion.viewOwnerId !== state.expansion.viewOwnerId) this.opened.clear()
@@ -134,17 +140,19 @@ export class EditorSearch {
     if (!changedScope && !changedDocument && !changedProjection) return
     this.cancelNavigation()
     if (changedDocument) this.revision++
-    if (changedScope) {
-      this.scopeKey = key
-      this.opened.clear()
-    }
+    if (changedScope) this.opened.clear()
     this.scope =
       state.agendaNotebook !== undefined
         ? lazyNotebookScope(state)
         : state.keywordView !== undefined
           ? lazyRowScope(state, state.keywordView)
           : { kind: 'tree', parentId: state.location.currentParentId }
-    this.session.replaceContext({ document: state.document, revision: this.revision, scopeKey: key, scope: this.scope })
+    this.session.replaceContext({
+      document: state.document,
+      revision: this.revision,
+      scopeKey: scopeKeyOf(state),
+      scope: this.scope,
+    })
   }
 
   public begin(origin: SearchPosition): void {
@@ -327,22 +335,15 @@ export class EditorSearch {
    * them. Closing Agenda discards its folds, and the Tree view kept none of search's.
    */
   public closeFoldsLeavingScope(next: ReadySnapshot, previous: EditorSnapshot): void {
-    if (
-      previous.status === 'ready' &&
-      previous.agendaNotebook !== undefined &&
-      scopeKeyOf(next) !== scopeKeyOf(previous)
-    ) {
+    if (previous.status !== 'ready') return
+    const leaves = changesScope(next, previous)
+    if (leaves && previous.agendaNotebook !== undefined) {
       const notebook = this.closeNotebookDays(next.agendaNotebook, previous.agendaNotebook)
       if (notebook !== undefined) next.agendaNotebook = notebook
     }
-    if (this.opened.size === 0 || previous.status !== 'ready') return
+    // Search in a keyword view opens no Tree fold (`revealView`), so a scope left from a keyword view has none here.
+    if (this.opened.size === 0) return
     if (next.expansion.viewOwnerId !== previous.expansion.viewOwnerId) return
-    // A keyword view opened at the root level keeps the root location, yet Tree's rows are left.
-    const leaves =
-      next.agendaNotebook !== undefined || previous.agendaNotebook !== undefined
-        ? scopeKeyOf(next) !== scopeKeyOf(previous)
-        : next.location.currentParentId !== previous.location.currentParentId ||
-          (next.keywordView !== undefined && previous.keywordView === undefined)
     // Only a document change, such as a star, can change the view that governs an unchanged location.
     const switchesView =
       !leaves &&

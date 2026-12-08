@@ -49,7 +49,8 @@ function treeDocument(shapes: readonly Shape[]): Document {
       children: source.children.map(build),
     }
   }
-  return { roots: shapes.map(build) }
+  // Keyword views list the nodes that mention a keyword; `leave` closes one.
+  return { roots: shapes.map(build), keywords: ['needle', 'plain'] }
 }
 
 const FOLDS = ['close', 'open', 'toggle', 'close-recursive', 'open-recursive', 'close-all', 'open-all'] as const
@@ -67,6 +68,7 @@ const treeStep = fc.record({
     'root' as const,
     'star' as const,
     'agenda' as const,
+    'keyword' as const,
     'chevron' as const,
     'fold' as const,
     'fold' as const,
@@ -116,13 +118,24 @@ function foldsOf(view: PersistedView): Record<string, readonly NodeId[]> {
   return folds
 }
 
-/** Makes the store save now and returns the saved view. */
-async function saveView(store: EditorStore, saves: readonly unknown[]): Promise<PersistedView> {
+/**
+ * Makes the store save now and returns the saved view. Scrolling a keyword view marks no change (PRODUCT §20.16.4), so
+ * there it returns the last save since `stepStart`, the save count before the step, or `undefined` without one.
+ */
+async function saveView(
+  store: EditorStore,
+  saves: readonly unknown[],
+  stepStart: number,
+): Promise<PersistedView | undefined> {
   const count = saves.length
+  const inKeywordView = (store.getSnapshot() as ReadySnapshot).keywordView !== undefined
   store.noteViewportChange()
   await store.flushPersistence()
-
-  expect(saves.length).toBeGreaterThan(count)
+  if (inKeywordView) {
+    if (saves.length === stepStart) return undefined
+  } else {
+    expect(saves.length).toBeGreaterThan(count)
+  }
 
   return (saves.at(-1) as { view: PersistedView }).view
 }
@@ -164,6 +177,7 @@ async function checkTreeSearchFolds(
 
   for (const step of steps) {
     const before = state()
+    const stepStart = services.saves.length
     const rows = store.getVisibleRows()
     const selected = locateNode(before.document, before.location.selectedNodeId)!.node
 
@@ -267,6 +281,17 @@ async function checkTreeSearchFolds(
         expect(state().expansion).toEqual(left)
         break
       }
+      case 'keyword': {
+        // Opening a keyword view leaves the Tree rows even at the root, where the location stays the same. Search in a
+        // keyword view opens no Tree fold, so switching keywords or returning to Tree changes no Tree fold.
+        store.openKeyword(step.a % 2 === 0 ? 'needle' : 'plain')
+
+        expect(state().keywordView).toBeDefined()
+        expectScopeLeft(before, state(), owned)
+
+        owned.clear()
+        break
+      }
       default: {
         if (step.kind === 'enter') store.enter()
         else if (step.kind === 'leave') store.leave()
@@ -286,7 +311,7 @@ async function checkTreeSearchFolds(
 
     await vi.runAllTimersAsync()
     const after = state()
-    const saved = await saveView(store, services.saves)
+    const saved = await saveView(store, services.saves, stepStart)
     const expected = serializeState(
       after.document,
       after.location,
@@ -295,7 +320,7 @@ async function checkTreeSearchFolds(
 
     expect(isDisplayed(store)).toBe(true)
     // Every save stores the folds Escape would leave, while the branches stay open on screen.
-    expect(foldsOf(saved)).toEqual(foldsOf(expected))
+    if (saved !== undefined) expect(foldsOf(saved)).toEqual(foldsOf(expected))
     expect(state().expansion).toBe(after.expansion)
   }
 }
