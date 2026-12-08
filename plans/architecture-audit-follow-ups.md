@@ -232,7 +232,7 @@ The task order is the execution order.
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Done               |
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Done               |
 | F5  | One scope-change predicate in `editor-search.ts`; technical open question recorded          | —                        | High     | Done               |
-| F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Ready              |
+| F10 | Shared archive wording and delay; desktop/browser divergence recorded                       | F4                       | Moderate | Done               |
 | DOC | Documentation drift corrected                                                               | F2a                      | Low      | Ready              |
 
 Statuses mean the following. `Ready` means authorized by the batch approval of 2026-12-08. F6b is authorized in advance; it becomes `Blocked` instead if F6a finds a material requirement gap about what may be deleted. Run `npm run fix:history` before each fixing task (F3, F1a, F2b, F6b) and report its result.
@@ -629,6 +629,13 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - Notes import and export E2E specs.
   - `npm run test:web:chromium`
 - Roles: primary review.
+- Result (2026-12-08):
+  - **Same rule.** Both 5-second delays implement PRODUCT §24.3: a complete export's result closes after five seconds. Desktop export follows §24.3 by §25.2. Both timers run only when no image is missing.
+  - **Shared values.** `REPLACING_NOTES_TEXT` and `EXPORT_RESULT_DISMISS_MILLISECONDS` live in `archive-messages.ts`, and both coordinators use them. The tests keep the literal wording, so they still check the text the user sees.
+  - **Divergence recorded.** `docs/architecture/browser.md` §13.16.2 and `docs/architecture/desktop-data.md` §13.13.3 now record it:
+    - The browser rejects a suspended write. A rejected save counts toward the §16.2 lock.
+    - The desktop resolves it silently.
+  - **Owner question.** None was asked. A save can start only during the commit, after the flush has left nothing pending, while the dialog blocks input; a successful commit reloads. No product document changed, so no owner question arose. The final report lists it as an observation.
 
 ### DOC: Documentation drift
 
@@ -717,7 +724,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-F10: shared archive wording and delay; the desktop/browser divergence recorded.
+DOC: documentation drift corrected.
 
 ## Not Scheduled
 

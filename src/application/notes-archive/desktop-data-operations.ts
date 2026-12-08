@@ -8,7 +8,13 @@ import type {
   NotesImportCommit,
   NotesImportNotice,
 } from '../../shared/ipc'
-import { exportProgressText, exportResultText, importProgressText } from './archive-messages'
+import {
+  EXPORT_RESULT_DISMISS_MILLISECONDS,
+  REPLACING_NOTES_TEXT,
+  exportProgressText,
+  exportResultText,
+  importProgressText,
+} from './archive-messages'
 import { MenuCommands } from '../menu-commands'
 
 export interface DesktopNotesApi {
@@ -73,7 +79,7 @@ function activityOf(operation: OperationState): DataActivity {
     case 'running':
       return { phase: 'running', text: operation.text }
     case 'replacing':
-      return { phase: 'replacing', text: 'Replacing Notes…' }
+      return { phase: 'replacing', text: REPLACING_NOTES_TEXT }
     default:
       return operation
   }
@@ -250,7 +256,7 @@ export class DesktopDataOperations {
       if (result.summary.missingImageCount === 0)
         this.timer = setTimeout(() => {
           if (current()) this.dismiss()
-        }, 5_000)
+        }, EXPORT_RESULT_DISMISS_MILLISECONDS)
     } catch {
       if (!current()) return
       // A failed pre-export flush still owns the dialog-chosen destination in main.

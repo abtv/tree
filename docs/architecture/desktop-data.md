@@ -30,7 +30,7 @@ When cancellation invalidates an open native sheet, the controller keeps its cho
 
 #### 13.13.3 Renderer Write Suspension
 
-In the renderer, `src/infrastructure/renderer/electron-services.ts` suspends saves, image writes and attachment cleanup while a replacement runs; they resolve without reaching the main process. The main process also refuses writes from the old session: once the notes were replaced, or while a replacement awaits recovery at the next start, `save` and `writeAttachment` in `src/infrastructure/main/file-services.ts` write nothing and resolve with the `NotesWriteResult` value `replaced`, and attachment cleanup does nothing. A `replaced` result suspends the renderer's writes as well, so the replaced session shows no save error before its window reloads. A failed write still rejects, whatever its message.
+In the renderer, `src/infrastructure/renderer/electron-services.ts` suspends saves, image writes and attachment cleanup while a replacement runs; they resolve without reaching the main process. The main process also refuses writes from the old session: once the notes were replaced, or while a replacement awaits recovery at the next start, `save` and `writeAttachment` in `src/infrastructure/main/file-services.ts` write nothing and resolve with the `NotesWriteResult` value `replaced`, and attachment cleanup does nothing. A `replaced` result suspends the renderer's writes as well, so the replaced session shows no save error before its window reloads. A failed write still rejects, whatever its message. The browser rejects its suspended writes instead (browser.md §13.16.2).
 
 #### 13.13.4 Desktop Data Coordinator
 

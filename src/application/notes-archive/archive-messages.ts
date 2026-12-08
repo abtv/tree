@@ -41,6 +41,12 @@ export const importProgressText = (imagesDone: number, imageCount: number) =>
 export const restoreProgressText = (imagesDone: number, imageCount: number) =>
   progressText('Restoring', imagesDone, imageCount)
 
+/** The import confirmation's status while the current notes are replaced (PRODUCT §24.4). */
+export const REPLACING_NOTES_TEXT = 'Replacing Notes…'
+
+/** A complete export's result closes after this delay (PRODUCT §24.3, which the desktop follows by §25.2). */
+export const EXPORT_RESULT_DISMISS_MILLISECONDS = 5_000
+
 export function exportResultText(fileName: string, summary: NotesArchiveSummary): string {
   const exported = `Exported “${fileName}”.`
   if (summary.missingImageCount === 0) return exported

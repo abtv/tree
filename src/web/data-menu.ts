@@ -1,5 +1,7 @@
 import type { EditorStore } from '../application/editor-store'
 import {
+  EXPORT_RESULT_DISMISS_MILLISECONDS,
+  REPLACING_NOTES_TEXT,
   archiveFileName,
   exportProgressText,
   exportResultText,
@@ -16,7 +18,6 @@ import { BrowserMenuCommands } from './menu-commands'
 
 // Keep the object URL until the browser has taken the download.
 const DOWNLOAD_URL_LIFETIME_MILLISECONDS = 60_000
-const SUCCESS_MESSAGE_MILLISECONDS = 5_000
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -212,7 +213,7 @@ export function installDataMenu(
       setRunning(false)
       panel.show(update.text, update.state === 'done' && update.complete ? undefined : 'OK', () => panel.hide())
       if (update.state === 'done' && update.complete) {
-        hideTimer = setTimeout(() => panel.hide(), SUCCESS_MESSAGE_MILLISECONDS)
+        hideTimer = setTimeout(() => panel.hide(), EXPORT_RESULT_DISMISS_MILLISECONDS)
       }
     })
   })
@@ -328,7 +329,7 @@ export function installDataMenu(
       operation = attempt
       cancelExport?.()
       for (const button of [dialogExport, dialogReplace, dialogCancel]) button.disabled = true
-      dialogStatus.textContent = 'Replacing Notes…'
+      dialogStatus.textContent = REPLACING_NOTES_TEXT
       try {
         await store.flushPersistence()
       } catch (error) {
