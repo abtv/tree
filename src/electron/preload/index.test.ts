@@ -129,8 +129,7 @@ describe('preload bridge', () => {
 
       const result = call(treeApi)
 
-      await expect(result).rejects.toThrow(new RegExp(`^${shown.replace(/[.()]/g, '\\$&')}$`))
-      await expect(result).rejects.toMatchObject({ cause: wrapped })
+      await expect(result).rejects.toMatchObject({ message: shown, cause: wrapped })
     },
   )
 
