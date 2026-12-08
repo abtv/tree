@@ -23,6 +23,7 @@ import {
   startRowDrag,
   test,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const launchTree = (userDataDir: string) => launchTreeBase(userDataDir, { initialMode: 'normal' })
 
@@ -283,7 +284,9 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
         if (imageActive) {
           await expect(editor).toHaveClass(/node-input-image-caret/)
           if (boundary === 'first')
-            await expect(window.locator('.node-list')).toHaveScreenshot('vim-clamped-visual-node-image.png')
+            await expect(window.locator('.node-list')).toHaveScreenshot(
+              macOSSnapshot('vim-clamped-visual-node-image.png'),
+            )
 
           await editor.press('k')
 

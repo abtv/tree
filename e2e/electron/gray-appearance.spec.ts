@@ -13,6 +13,7 @@ import {
   showView,
   test,
 } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 test.use({ editingMode: 'vim' })
 const appearanceMenu = { menu: 'View', submenu: 'Appearance' }
@@ -167,7 +168,7 @@ test(
     await expect(window.locator('.title-bar')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     expect(await checkedApplicationSubmenuItems(app, appearanceMenu)).toEqual(['White'])
     expect(await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
-    await expect(window).toHaveScreenshot('white-tree.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('white-tree.png'))
 
     await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'Gray' })
     await expect(html).toHaveCSS('background-color', 'rgb(221, 221, 221)')

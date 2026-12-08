@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, launchTree, seedDocument, setMainWindowContentSize, test } from './fixtures'
+import { macOSSnapshot } from './macos-snapshot'
 
 const geometry = (window: Page) =>
   window.evaluate(() => {
@@ -157,7 +158,9 @@ test(
     // The overlay scrollbar fades out a moment after scrolling, so whether its thumb is in the capture
     // depends on timing, and page styles do not hide it. This test checks the row geometry, so the
     // capture stops short of the window's right edge, where the thumb is drawn.
-    await expect(window).toHaveScreenshot('loaded-last-row.png', { clip: { x: 0, y: 0, width: 628, height: 528 } })
+    await expect(window).toHaveScreenshot(macOSSnapshot('loaded-last-row.png'), {
+      clip: { x: 0, y: 0, width: 628, height: 528 },
+    })
 
     await window.keyboard.type('gg')
     await window.keyboard.press('G')
@@ -294,7 +297,7 @@ test(
     // the scrollbar thumb may or may not be drawn during the capture.
     const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
 
-    await expect(window).toHaveScreenshot('near-fit-start.png', { clip })
+    await expect(window).toHaveScreenshot(macOSSnapshot('near-fit-start.png'), { clip })
 
     await window.keyboard.press('G')
     await painted(window)
@@ -333,6 +336,6 @@ for (const appearance of ['light', 'dark'] as const) {
     // in the capture, excluding only the right edge where the scrollbar thumb is drawn.
     const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
 
-    await expect(window).toHaveScreenshot(`short-viewport-${appearance}.png`, { clip })
+    await expect(window).toHaveScreenshot(macOSSnapshot(`short-viewport-${appearance}.png`), { clip })
   })
 }

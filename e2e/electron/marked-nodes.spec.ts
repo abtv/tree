@@ -90,7 +90,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       expect(await bulletColor('report')).toBe(markColor)
       expect(await bulletColor('budget')).toBe(markColor)
       expect(await bulletColor('plain')).not.toBe(markColor)
-      await expect(window).toHaveScreenshot(`mark-tree-${appearance}.png`)
+      await expect(window).toHaveScreenshot(macOSSnapshot(`mark-tree-${appearance}.png`))
 
       await row('budget').locator('.node-input').focus()
       await expect(row('budget').locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
@@ -132,7 +132,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
         }),
       )
       expect(alignment.every((difference) => difference <= 3)).toBe(true)
-      await expect(popup).toHaveScreenshot(`mark-search-${appearance}.png`)
+      await expect(popup).toHaveScreenshot(macOSSnapshot(`mark-search-${appearance}.png`))
       await window.keyboard.press('Escape')
 
       await showView(app, 'agenda')

@@ -239,7 +239,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
             'color',
             await second.evaluate((el) => getComputedStyle(el).color),
           )
-          await expect(window).toHaveScreenshot(screenshotName(`tree-dates-selected-${appearance}.png`))
+          await expect(window).toHaveScreenshot(macOSSnapshot(screenshotName(`tree-dates-selected-${appearance}.png`)))
 
           await window.keyboard.press('Escape')
         }

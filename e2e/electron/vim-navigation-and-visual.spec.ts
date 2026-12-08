@@ -2309,7 +2309,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
       await expect(editor).toHaveJSProperty('selectionStart', 7)
       await expect(editor).toHaveJSProperty('selectionEnd', 8)
-      await expect(window.locator('.node-list')).toHaveScreenshot('vim-paste-ends-visual-light.png')
+      await expect(window.locator('.node-list')).toHaveScreenshot(macOSSnapshot('vim-paste-ends-visual-light.png'))
     },
   )
 

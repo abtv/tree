@@ -53,7 +53,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       const focusedColor = await markerColor()
 
       await expect(parent.locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(window).toHaveScreenshot(`star-tree-${appearance}.png`)
+      await expect(window).toHaveScreenshot(macOSSnapshot(`star-tree-${appearance}.png`))
       await leaf.locator('.node-input').focus()
       await expect(leaf.locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       expect(await markerColor()).not.toBe(focusedColor)
@@ -86,7 +86,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
         await starredRows.evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
       ).toEqual(['none', 'none', 'none'])
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
-      await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
+      await expect(popup).toHaveScreenshot(macOSSnapshot(`star-search-${appearance}.png`))
       await window.keyboard.press('Escape')
 
       await showView(app, 'agenda')

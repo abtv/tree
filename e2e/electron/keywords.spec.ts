@@ -379,7 +379,7 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
     expect((await row('wrapped').boundingBox())!.height).toBeGreaterThan((await row('dated').boundingBox())!.height)
     await setCursor(row('wrapped'), wrapped.indexOf('Alex'))
     await expect.poll(() => caretOffset(row('wrapped'))).toBe(wrapped.indexOf('Alex'))
-    await expect(window).toHaveScreenshot('keyword-adjacent-tree.png')
+    await expect(window).toHaveScreenshot(macOSSnapshot('keyword-adjacent-tree.png'))
 
     await setAgendaToday(window)
     await showView(app, 'agenda')

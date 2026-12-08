@@ -11,6 +11,7 @@ import {
   setMainWindowBounds,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
+import { macOSSnapshot } from './macos-snapshot'
 
 // node-search-context.test.ts, node-search-query.test.ts and GlobalSearchPopup.test.tsx own the literal smart-case
 // matching, highlight and first-Escape rules; App.global-search.test.tsx draws ancestor and title highlights through
@@ -274,7 +275,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
             .evaluate((element) => getComputedStyle(element).color),
         )
         await expect(popup).toHaveCSS('width', '668px')
-        await expect(window).toHaveScreenshot(`search-results-presentation-${appearance}.png`)
+        await expect(window).toHaveScreenshot(macOSSnapshot(`search-results-presentation-${appearance}.png`))
 
         await input.fill('tes')
         await expect(results.locator('.recent-node-row')).toHaveCount(1)
