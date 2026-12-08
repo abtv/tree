@@ -1,4 +1,3 @@
-import type { ReadySnapshot } from '../application/editor-runtime-state'
 import type { EditorStore } from '../application/editor-store'
 import { locateNode } from '../domain/document'
 import { getCaret, getSelectionRange } from './editor-dom'
@@ -81,13 +80,13 @@ export interface ViewChange {
   blocked: boolean
   /** Leaves the Vim shortcut reference first, so Agenda captures the Tree caret that leaving restores. */
   leaveHelp: () => void
+  /** The shell's one preparation for a change of place. Returns the caret of the focused editor, if any. */
+  prepare: () => number | undefined
   /**
-   * On desktop, where Agenda has its own workspace tab, prepares the tab change and returns the caret of the tab
-   * being left. The browser has none and switches its one view in place.
+   * On desktop Agenda has its own workspace tab, so a view change is a tab change. The browser has no tabs and
+   * switches its one view in place.
    */
-  prepareTabChange: ((current: ReadySnapshot) => number) | undefined
-  /** Prepares the editor for the browser's in-place view change. */
-  beforeViewChange: () => void
+  tabs: boolean
 }
 
 /**
@@ -102,20 +101,13 @@ export function showView(view: 'tree' | 'agenda', change: ViewChange): void {
   const current = store.getSnapshot()
   if (current.status !== 'ready' || (current.agendaNotebook !== undefined) === (view === 'agenda')) return
 
-  if (change.prepareTabChange !== undefined) {
-    const cursor = change.prepareTabChange(current)
-    if (view === 'agenda') store.showAgendaTab(cursor)
-    else store.showTreeTab(cursor)
-    return
-  }
-
-  change.beforeViewChange()
-  store.search.interruptNavigation()
-  if (view === 'tree') store.closeAgenda()
-  else {
-    const active = document.activeElement
-    store.openAgenda(active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined)
-  }
+  const cursor = change.prepare()
+  if (change.tabs) {
+    // The tab being left keeps its caret (§27.3).
+    if (view === 'agenda') store.showAgendaTab(cursor ?? current.focus.cursor)
+    else store.showTreeTab(cursor ?? current.focus.cursor)
+  } else if (view === 'tree') store.closeAgenda()
+  else store.openAgenda(cursor)
 }
 
 /** `<Leader>p` (`docs/PRODUCT.md` §20.2.32): Show Agenda from Tree and Show Tree from Agenda. */

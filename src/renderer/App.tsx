@@ -54,7 +54,7 @@ import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
 import { useScrollRestoration } from './use-scroll-restoration'
 import { useLeftCommandKey } from './use-left-command-key'
 import type { VimMode } from './vim-editing'
-import type { EditorServices, EditorSnapshot } from '../application/editor-store-types'
+import type { EditorServices } from '../application/editor-store-types'
 import { shortcutProfile, type ShortcutPlatform } from './shortcut-profile'
 import type { DesktopDataOperations } from '../application/notes-archive/desktop-data-operations'
 import { DesktopDataActivity } from './DataActivityPanel'
@@ -338,9 +338,11 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
-  // A tab change prepares the editor as a view change does, and closes Find, which belongs to the place
-  // it searched (`docs/PRODUCT.md` §27.3). Returns the caret of the tab being left, read from the live editor.
-  const prepareWorkspaceTabChange = (current: Extract<EditorSnapshot, { status: 'ready' }>): number => {
+  // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, Show Agenda and
+  // Show Tree, going to the root, and a Search result or destination. It leaves the shortcut reference, prepares the
+  // editor as a view change does, and closes Find, which belongs to the place it searched (§27.3), with focus back
+  // in the editor. Returns the caret of the place being left, read from the live editor, when one has focus.
+  const prepareForPlaceChange = (): number | undefined => {
     restoreNotesBeforeViewChange()
     beforeViewChange()
     store.search.interruptNavigation()
@@ -352,7 +354,7 @@ export function App({
     if (drafting || findFocused) restoreSearchFocus()
     if (store.search.session.getSnapshot().visible) store.hideSearch()
     const focused = document.activeElement
-    return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : current.focus.cursor
+    return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
   // Show Agenda and Show Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
   // view change is a tab change; the browser switches its one view in place.
@@ -360,8 +362,8 @@ export function App({
     store,
     blocked: updateBlocked,
     leaveHelp: restoreNotesBeforeViewChange,
-    prepareTabChange: workspaceTabsAvailable ? prepareWorkspaceTabChange : undefined,
-    beforeViewChange,
+    prepare: prepareForPlaceChange,
+    tabs: workspaceTabsAvailable,
   })
   // The command panel and the browser menu keep one view command, so their registration stays stable.
   const latestViewChange = useRef(viewChange)
@@ -439,7 +441,7 @@ export function App({
       store.toggleWorkspaceTabPin()
       return
     }
-    const cursor = prepareWorkspaceTabChange(current)
+    const cursor = prepareForPlaceChange() ?? current.focus.cursor
     if (action === 'close') store.closeWorkspaceTab()
     else store.switchWorkspaceTab(action.select, cursor)
   }
@@ -818,8 +820,13 @@ export function App({
       const current = store.getSnapshot()
       // At the Tree root the command does nothing; from Help it still leaves the reference (§20.2.32).
       if (updateBlocked || current.status !== 'ready' || (!fromHelp && showsTreeRoot(current))) return
-      restoreNotesBeforeViewChange()
-      beforeViewChange()
+      if (showsTreeRoot(current)) {
+        // No place changes, so Find stays. Leaving the reference ends character Visual as a view change does.
+        restoreNotesBeforeViewChange()
+        beforeViewChange()
+        return
+      }
+      prepareForPlaceChange()
       store.navigateToRoot()
     } else if (command === 'quit') void quitTree(store)
     else if (command === 'toggle-mark') store.toggleMarkNode()
@@ -950,19 +957,17 @@ export function App({
             restoreSearchFocus()
           }
         }}
-        beforeVisit={() => {
-          restoreNotesBeforeViewChange()
-          beforeViewChange()
-        }}
+        beforeVisit={prepareForPlaceChange}
         visitDestination={(destination) => {
-          if (vimHelpOpen) restoreNotesBeforeViewChange()
+          // A destination leaves the shortcut reference even when its view is already shown.
+          restoreNotesBeforeViewChange()
           if (destination === 'agenda') {
             showView('agenda', viewChange())
             return
           }
           const current = store.getSnapshot()
           if (current.status !== 'ready' || showsTreeRoot(current)) return
-          store.showRootTab(prepareWorkspaceTabChange(current))
+          store.showRootTab(prepareForPlaceChange() ?? current.focus.cursor)
         }}
       />
       <div

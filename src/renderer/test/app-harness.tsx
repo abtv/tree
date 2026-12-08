@@ -48,11 +48,13 @@ export async function settleApp(): Promise<void> {
   await act(async () => vi.advanceTimersByTimeAsync(32))
 }
 
-export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean }) {
+export async function createAppHarness(options: RealStoreOptions & { vimEnabled: boolean; browser?: boolean }) {
+  // App renders the desktop editor by default, so the store has workspace tabs as the Electron services do. The
+  // browser editor has none.
+  const workspaceTabs = options.browser !== true
   const harness = await createRealStoreHarness({
     ...options,
-    // App renders the desktop editor by default, so the store has workspace tabs as the Electron services do.
-    services: { workspaceTabs: true, today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
+    services: { workspaceTabs, today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
   })
   // The view commands the browser menu registers through `registerViewCommands`.
   let viewCommands: Pick<CommandServices, 'showAgenda' | 'showTree'> | undefined
@@ -60,6 +62,7 @@ export async function createAppHarness(options: RealStoreOptions & { vimEnabled:
     <App
       store={harness.store}
       initialVimEnabled={options.vimEnabled}
+      workspaceTabsAvailable={workspaceTabs}
       registerViewCommands={(commands) => {
         viewCommands = commands
         return () => (viewCommands = undefined)

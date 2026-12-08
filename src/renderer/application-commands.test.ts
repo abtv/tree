@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ReadySnapshot } from '../application/editor-runtime-state'
 import type { AgendaNotebook } from '../application/agenda-notebook'
 import {
   quitTree,
@@ -155,8 +154,11 @@ describe('showView', () => {
       store,
       blocked: false,
       leaveHelp: vi.fn(() => calls.push('leave help')),
-      prepareTabChange: undefined,
-      beforeViewChange: vi.fn(() => calls.push('before view change')),
+      prepare: vi.fn(() => {
+        calls.push('prepare')
+        return undefined
+      }),
+      tabs: false,
       ...overrides,
     }
     return { store, change, calls }
@@ -179,31 +181,54 @@ describe('showView', () => {
     showView('tree', change)
 
     expect(change.leaveHelp).toHaveBeenCalledOnce()
-    expect(change.beforeViewChange).not.toHaveBeenCalled()
+    expect(change.prepare).not.toHaveBeenCalled()
     expect(store.closeAgenda).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §27.3
-  it('changes the workspace tab on desktop with the caret of the tab being left', () => {
-    const prepareTabChange = vi.fn<(current: ReadySnapshot) => number>(() => 4)
-    const { store, change } = viewChange(treeSnapshot, { prepareTabChange })
+  it.each([
+    { caret: 4, left: 4 },
+    { caret: undefined, left: 0 },
+  ])('changes the workspace tab on desktop and leaves the tab at caret $left', ({ caret, left }) => {
+    const { store, change, calls } = viewChange(treeSnapshot, {
+      tabs: true,
+      prepare: () => {
+        calls.push('prepare')
+        return caret
+      },
+    })
 
     showView('agenda', change)
 
-    expect(prepareTabChange).toHaveBeenCalledOnce()
-    expect(store.showAgendaTab).toHaveBeenCalledExactlyOnceWith(4)
+    expect(calls).toEqual(['leave help', 'prepare'])
+    expect(store.showAgendaTab).toHaveBeenCalledExactlyOnceWith(left)
     expect(store.openAgenda).not.toHaveBeenCalled()
   })
 
   // @requirement PRODUCT.md §23.1
-  it('opens Agenda in place in the browser at the caret of the focused editor', () => {
-    const { store, change, calls } = viewChange(treeSnapshot)
-    focusedEditor(3)
+  it('opens Agenda in place in the browser at the caret that the preparation read', () => {
+    const { store, change, calls } = viewChange(treeSnapshot, {
+      prepare: () => {
+        calls.push('prepare')
+        return 3
+      },
+    })
 
     showView('agenda', change)
 
-    expect(calls).toEqual(['leave help', 'before view change'])
+    expect(calls).toEqual(['leave help', 'prepare'])
     expect(store.openAgenda).toHaveBeenCalledExactlyOnceWith(3)
+    expect(store.showAgendaTab).not.toHaveBeenCalled()
+  })
+
+  // @requirement PRODUCT.md §23.1
+  it('closes Agenda in place in the browser', () => {
+    const { store, change, calls } = viewChange(agendaSnapshot(false))
+
+    showView('tree', change)
+
+    expect(calls).toEqual(['leave help', 'prepare'])
+    expect(store.closeAgenda).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §20.2.32
@@ -211,7 +236,7 @@ describe('showView', () => {
     { from: 'Tree', snapshot: treeSnapshot, opens: 'showAgendaTab' },
     { from: 'Agenda', snapshot: agendaSnapshot(true), opens: 'showTreeTab' },
   ] as const)('switches from $from to the other view', ({ snapshot, opens }) => {
-    const { store, change } = viewChange(snapshot, { prepareTabChange: () => 0 })
+    const { store, change } = viewChange(snapshot, { tabs: true })
 
     toggleView(change)
 

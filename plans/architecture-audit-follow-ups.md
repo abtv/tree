@@ -227,7 +227,7 @@ The task order is the execution order.
 | F4  | IPC errors show the plain message; the notes writes return an explicit replaced result      | F9                       | High     | Done               |
 | F2a | The Agenda date-heading key handler becomes a pure module with tests                        | F1c                      | Moderate | Done               |
 | F2b | One renderer definition each for quit, toggle keyword, show view and toggle fold            | F2a                      | High     | Done               |
-| F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Ready              |
+| F2c | One place-change preparation in the renderer                                                | F2b                      | Moderate | Done               |
 | F7  | Key-precedence table test, one blocking-surface predicate, precedence documented            | F2c                      | Moderate | Ready              |
 | F6a | Investigation: the browser keep-set and the races                                           | —                        | Minimal  | Ready              |
 | F6b | The browser deletes unreferenced images                                                     | F6a                      | High     | Ready (after F6a)  |
@@ -510,6 +510,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
 - Roles:
   - independent reviewer;
   - owner real-keyboard check.
+- Result (2026-12-08): `prepareForPlaceChange` in `App.tsx` leaves Vim help, prepares the editor as a view change does, interrupts Find navigation, closes Find with focus back in the editor, and returns the live caret. Workspace tab actions, `showView` (desktop and browser), `<Leader>r`, a Search result and the Search `Top level` destination call it; `ViewChange` now carries `prepare` and `tabs`. Before, the browser view change, `<Leader>r` and a Search result skipped the Find step and relied on the store hiding Find on the scope change. `<Leader>r` from Vim help over the root list changes no place, so it keeps its old steps (leave help, end character Visual) and leaves Find alone. `App.place-change.test.tsx` covers 8 entry points with focused Find, the caret recorded for the place being left, Insert, Replace and Visual, Find folds and the help case; it passes on the old and the new code, so no observed result changed. One write-count difference: when Find had opened Tree folds, the browser view change and a Search result now mark one persisted change through `hideSearch`, as the desktop tab path already did; the saved content is unchanged. Pre-existing and unchanged: the browser keeps Insert through an in-place view change, by analogy with PRODUCT §20.2.5, which names entering or leaving a node, not a view switch. The reviewer found no regression. The owner real-keyboard check is in the morning round.
 
 ### F7: Key precedence
 
@@ -641,7 +642,7 @@ Questions found during the run. Each blocks only the change it names; the tasks 
 
 ## Next Task
 
-F2c.
+F7.
 
 ## Not Scheduled
 
