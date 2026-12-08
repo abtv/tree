@@ -418,9 +418,7 @@ export function createFileServices(
   async function pruneGenerations(): Promise<void> {
     let generations: DocumentGeneration[]
     try {
-      generations = (await listDocumentGenerations(dataDirectory)).sort(
-        (left, right) => right.modifiedMs - left.modifiedMs,
-      )
+      generations = (await listDocumentGenerations(dataDirectory)).sort(compareGenerationsNewestFirst)
     } catch {
       return
     }
@@ -591,19 +589,31 @@ async function listLoadCandidates(
     }
   }
   return candidates.sort((left, right) => {
+    const leftRank = candidateRank(left.path, documentPath, temporaryDocumentPath)
+    const rightRank = candidateRank(right.path, documentPath, temporaryDocumentPath)
+    // Every save preserves the primary it replaces, and an interrupted save is the latest attempt, so a
+    // preserved copy never holds newer work than either. Write times cannot decide that: after the system
+    // clock is set back, a preserved copy carries a later time than the saves that follow it.
+    const preserved = Number(leftRank === PRESERVED_RANK) - Number(rightRank === PRESERVED_RANK)
+    if (preserved !== 0) return preserved
+    if (leftRank === PRESERVED_RANK) return compareGenerationsNewestFirst(left, right)
     if (right.modifiedMs !== left.modifiedMs) return right.modifiedMs - left.modifiedMs
-    const rank =
-      candidateRank(left.path, documentPath, temporaryDocumentPath) -
-      candidateRank(right.path, documentPath, temporaryDocumentPath)
-    if (rank !== 0) return rank
-    return (right.sequence ?? -1) - (left.sequence ?? -1)
+    return leftRank - rightRank
   })
+}
+
+const PRESERVED_RANK = 2
+
+// Generation numbers follow save order, which write times stop doing once the system clock is set back.
+// The legacy backup has no number and predates every numbered generation.
+function compareGenerationsNewestFirst(left: DocumentGeneration, right: DocumentGeneration): number {
+  return (right.sequence ?? -1) - (left.sequence ?? -1)
 }
 
 function candidateRank(path: string, documentPath: string, temporaryDocumentPath: string): number {
   if (path === documentPath) return 0
   if (path === temporaryDocumentPath) return 1
-  return 2
+  return PRESERVED_RANK
 }
 
 async function readRecoveryAttachmentIds(path: string): Promise<ReadonlySet<AttachmentId>> {

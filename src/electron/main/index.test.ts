@@ -1511,6 +1511,44 @@ describe('desktop entry wiring', () => {
     expect(f.lifecycle.getMainWindow()).toBe(replacement)
   })
 
+  it('leaves the native menu unchanged when a window closes without an update to withdraw', async () => {
+    const f = await setup()
+    mocks.menu.mockClear()
+
+    f.window.emit('closed')
+
+    expect(f.lifecycle.getMainWindow()).toBeNull()
+    expect(mocks.menu).not.toHaveBeenCalled()
+  })
+
+  it('does not save the bounds of or destroy a window that is already destroyed', async () => {
+    const f = await setup()
+    vi.mocked(f.window.isDestroyed).mockReturnValue(true)
+
+    f.lifecycle.closeSavedMainWindow()
+
+    expect(f.window.getBounds).not.toHaveBeenCalled()
+    expect(mocks.boundsSaver.flush).not.toHaveBeenCalled()
+    expect(f.window.destroy).not.toHaveBeenCalled()
+  })
+
+  it('keeps update menu commands safe in an unpackaged build, which has no updater', async () => {
+    const f = await setup()
+    const actions = f.actions()
+
+    expect(() => {
+      actions.updateApp!()
+      actions.updateApp!('1.2.4')
+      actions.downloadUpdate!()
+      actions.downloadUpdate!('1.2.4')
+      actions.checkForUpdates!()
+      actions.requestQuit()
+    }).not.toThrow()
+
+    expect(f.quit).toHaveBeenCalledOnce()
+    expect(mocks.report).not.toHaveBeenCalled()
+  })
+
   it('surfaces the current window when a second instance is launched', async () => {
     const f = await setup()
     const [, surfaceCurrent] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]

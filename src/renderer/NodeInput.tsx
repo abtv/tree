@@ -27,7 +27,7 @@ export interface NodeInputBindings {
   onCompositionStart: (event: CompositionEvent<HTMLElement>) => void
   onCompositionEnd: (event: CompositionEvent<HTMLElement>) => void
   onCompositionProjectionChange?: () => void
-  onCut: () => void
+  onCut: (event: ClipboardEvent<HTMLElement>) => void
   onContextMenu: (event: MouseEvent<HTMLElement>) => void
   onClick: (event: MouseEvent<HTMLElement>) => void
   onFocus: (event: FocusEvent<HTMLElement>) => void

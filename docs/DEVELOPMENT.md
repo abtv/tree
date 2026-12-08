@@ -530,7 +530,8 @@ does not run smoke or E2E tests; `check:full` adds local Electron E2E but not th
 browser E2E suite, smoke checks, or the Linux Electron container subset. For a
 changed shared UI flow, select its smoke scenarios and Electron coverage under
 procedure §9, and run the full browser suite as required under
-[Local affected-spec E2E validation](#local-affected-spec-e2e-validation). Use `make test-smoke` for all smoke targets,
+[Local affected-spec E2E validation](#local-affected-spec-e2e-validation). For all smoke targets, the owner uses `make test-smoke` and an agent runs the
+npm workflows that this target lists in §4, one command at a time. Use
 `npm run test:web:chromium` for browser E2E and `npm run test:e2e:linux` for the
 Linux Electron subset when those targets are required. Record the source revision,
 uncommitted changes and actual targets checked; a green aggregate command alone

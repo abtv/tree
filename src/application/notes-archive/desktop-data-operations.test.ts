@@ -614,6 +614,31 @@ describe('desktop notes operations', () => {
     operations.dispose()
   })
 
+  // @requirement PRODUCT.md §25.3
+  it('keeps a late notice with its folder when the timer of an earlier export result would expire', async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    await Promise.resolve()
+    h.operations.dispose()
+    const notice = deferred<import('../../shared/ipc').NotesImportNotice | null>()
+    h.api.takeNotesImportNotice.mockReturnValueOnce(notice.promise)
+    const operations = new DesktopDataOperations(h.api, h.store)
+    operations.start()
+    operations.presentStartupImportNotice()
+    await operations.exportNotes()
+
+    notice.resolve({ fileName: 'Old.zip', replacedFolder: 'Notes before import' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(operations.getSnapshot()).toMatchObject({ phase: 'done', showFolder: true })
+    expect(vi.getTimerCount()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(operations.getSnapshot()).toMatchObject({ phase: 'done', showFolder: true })
+    operations.dispose()
+  })
+
   it('clears success timers on dismissal and disposal', async () => {
     vi.useFakeTimers()
     const h = harness()

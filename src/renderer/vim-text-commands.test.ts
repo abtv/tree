@@ -151,11 +151,15 @@ describe('Vim text command calculations', () => {
     const url = 'https://a.test'
     const change = { kind: 'substitute', count: 1, insertedText: '', insertOffset: 2 } as const
 
-    expect(calculateTextChange(`h${url}`, 0, change, true)).toMatchObject({
+    // No `edits`: an empty typing splice inside the following link would touch that link.
+    expect(calculateTextChange(`h${url}`, 0, change, true)).toEqual({
+      kind: 'edit',
       start: 0,
       end: 1,
       inserted: '',
       nextText: url,
+      nextCursor: 1,
+      registerText: 'h',
     })
   })
 
@@ -351,6 +355,16 @@ describe('Vim motion ranges', () => {
     expect(textMotion('one two', 0, 'W', 1)).toEqual({ target: 4, start: 0, end: 4 })
     expect(textMotion('one two', 4, 'b', 1)).toEqual({ target: 0, start: 0, end: 4 })
     expect(textMotion('one two', 4, 'b', 1, true)).toEqual({ target: 0, start: 0, end: 4 })
+  })
+
+  it('ends a w range at the last word of its line only for an operator', () => {
+    expect(textMotion('one\ntwo', 0, 'w', 1)).toEqual({ target: 4, start: 0, end: 4 })
+    expect(textMotion('one\ntwo', 0, 'w', 1, false, true)).toEqual({ target: 4, start: 0, end: 3 })
+  })
+
+  it('finds backward from the position after the last text character, where the image caret stands', () => {
+    expect(textMotion('a.b', 3, 'F.', 1)).toEqual({ target: 1, start: 1, end: 3 })
+    expect(textMotion('a.b', 3, 'T.', 1)).toEqual({ target: 2, start: 2, end: 3 })
   })
 
   it('covers character-find motions and stops when the motion repeats in place', () => {
@@ -792,6 +806,18 @@ describe('Vim text changes beyond deletion', () => {
     expect(calculateTextChange('', 0, { kind: 'case', mode: 'upper', motion: 'all', count: 1 })).toBeUndefined()
   })
 
+  it('ends a case change with w at the last word of its line, as an operator range', () => {
+    expect(calculateTextChange('one\ntwo', 0, { kind: 'case', mode: 'upper', motion: 'w', count: 1 })).toEqual({
+      kind: 'edit',
+      start: 0,
+      end: 3,
+      inserted: 'ONE',
+      nextText: 'ONE\ntwo',
+      nextCursor: 0,
+      edits: [{ start: 0, end: 3, inserted: 'ONE' }],
+    })
+  })
+
   it('rewrites case around hyperlinks and across a length change', () => {
     const url = 'https://Example.test'
     const links = [{ start: 2, end: 2 + url.length, url }]
@@ -858,7 +884,8 @@ describe('Vim text changes beyond deletion', () => {
         { kind: 'change', motion: 'x', count: 1, insertedText: 'XY', insertOffset: 0, deleteCount: 1 },
         true,
       ),
-    ).toMatchObject({ nextText: 'aXY', nextCursor: 2 })
+      // Typing at the removal site and the removal are one range, not two edits.
+    ).toEqual({ kind: 'edit', start: 1, end: 3, inserted: 'XY', nextText: 'aXY', nextCursor: 2, registerText: 'b' })
     expect(
       calculateTextChange(
         'abc',

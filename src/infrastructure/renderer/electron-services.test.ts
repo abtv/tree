@@ -195,6 +195,27 @@ describe('renderer Electron services', () => {
     expect(services.isAgentEnabled!()).toBe(true)
   })
 
+  // @requirement PRODUCT.md §28
+  it('keeps a menu change that arrives before the saved Claude answers setting', async () => {
+    let announce!: (enabled: boolean) => void
+    let resolveSaved!: (enabled: boolean) => void
+    const saved = new Promise<boolean>((resolve) => {
+      resolveSaved = resolve
+    })
+    const onAgentEnabledChanged: NonNullable<TreeApi['onAgentEnabledChanged']> = (listener) => {
+      announce = listener
+      return () => undefined
+    }
+    window.treeApi = { ...api, getAgentEnabled: () => saved, onAgentEnabledChanged }
+    const services = createElectronEditorServices()
+
+    announce(true)
+    resolveSaved(false)
+    await saved
+
+    expect(services.isAgentEnabled!()).toBe(true)
+  })
+
   // @requirement PRODUCT.md §28.1
   it('forwards Claude answer requests and their failures', async () => {
     const answer = { text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } }

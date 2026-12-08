@@ -1309,6 +1309,32 @@ describe('NodeList drag interaction', () => {
 
     expect(onClick).toHaveBeenCalledTimes(2)
   })
+
+  // @requirement PRODUCT.md §11
+  it('delivers the click of a later press on a row control when the drag release produced no click', () => {
+    vi.useFakeTimers()
+    mockRowRects()
+    const onEnter = vi.fn()
+    const { container, getByRole } = render(
+      <NodeList
+        dragFreeze={stubDragFreeze()}
+        nodes={nodes}
+        renderInput={(node, label) => <textarea aria-label={label} readOnly value={node.text} />}
+        onEnter={onEnter}
+        onDrop={() => undefined}
+      />,
+    )
+    const row = rowElements(container)[0]!
+    const control = getByRole('button', { name: 'Enter node 2' })
+
+    activate(row, 13)
+    pointerMoveAt(row, 47)
+    pointerUpAt(row, 47)
+    pointerDownAt(control, 47, { pointerId: 2 })
+    fireEvent.click(control)
+
+    expect(onEnter).toHaveBeenCalledTimes(1)
+  })
 })
 
 // @requirement PRODUCT.md §20.1

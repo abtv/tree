@@ -181,7 +181,8 @@ describe('file services', () => {
     for (let index = 1; index <= 22; index += 1) {
       const path = join(directory, `document.${index}.json`)
       await writeFile(path, JSON.stringify(stateWithoutImage(`Generation ${index}`)))
-      const age = index <= 20 ? index * 1000 : index === 21 ? 30_000 : 31_000
+      // Generation numbers follow save order: 1 is the oldest, and only it is older than 30 seconds.
+      const age = index >= 3 ? (23 - index) * 1000 : index === 2 ? 30_000 : 31_000
       await utimes(path, (now - age) / 1000, (now - age) / 1000)
     }
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -189,7 +190,7 @@ describe('file services', () => {
     try {
       await services.save(stateWithoutImage('New'))
 
-      expect(await generationFiles(directory)).toContain('document.22.json')
+      expect(await generationFiles(directory)).toContain('document.1.json')
     } finally {
       clock.mockRestore()
     }
@@ -521,6 +522,72 @@ describe('file services', () => {
     await expect(services.load()).resolves.toEqual(interrupted)
     expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(interrupted)
     await expect(readFile(join(directory, 'document.json.tmp'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('keeps the primary when a clock set back gives a retained generation a later write time', async () => {
+    const { directory, services } = await servicesForTest()
+    const before = stateWithoutImage('Saved before the clock change')
+    const after = stateWithoutImage('Saved after the clock change')
+    await services.save(before)
+    await services.save(after)
+    const generation = await stat(join(directory, 'document.1.json'))
+    const behind = new Date(generation.mtimeMs - 3_600_000)
+    await utimes(join(directory, 'document.json'), behind, behind)
+
+    const loaded = await createFileServices(directory).load()
+
+    expect(loaded).toEqual(after)
+    expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(after)
+    expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(before)
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('recovers an interrupted save whose write time is earlier than a retained generation', async () => {
+    const { directory, services } = await servicesForTest()
+    const previous = stateWithoutImage('Previous')
+    const interrupted = stateWithoutImage('Interrupted')
+
+    await writeFile(join(directory, 'document.1.json'), JSON.stringify(previous), 'utf8')
+    await writeFile(join(directory, 'document.json.tmp'), JSON.stringify(interrupted), 'utf8')
+    await ageFile(join(directory, 'document.json.tmp'), 3600)
+
+    await expect(services.load()).resolves.toEqual(interrupted)
+    expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(interrupted)
+    expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(previous)
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('recovers the latest generation when a clock set back gives an earlier one a later write time', async () => {
+    const { directory, services } = await servicesForTest()
+    const earlier = stateWithoutImage('Earlier')
+    const later = stateWithoutImage('Later')
+
+    await writeFile(join(directory, 'document.1.json'), JSON.stringify(earlier), 'utf8')
+    await writeFile(join(directory, 'document.2.json'), JSON.stringify(later), 'utf8')
+    await ageFile(join(directory, 'document.2.json'), 3600)
+    await writeFile(join(directory, 'document.json'), '{ damaged', 'utf8')
+
+    await expect(services.load()).resolves.toEqual(later)
+    expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(earlier)
+  })
+
+  // @requirement PRODUCT.md §16.1
+  it('retains the generation saved after a clock set back instead of pruning it first', async () => {
+    const { directory, services } = await servicesForTest()
+    for (let index = 1; index <= 20; index += 1) {
+      const path = join(directory, `document.${index}.json`)
+      await writeFile(path, JSON.stringify(stateWithoutImage(`State ${index}`)), 'utf8')
+      // Written before the clock went back one hour, so these write times are ahead of the clock.
+      await ageFile(path, 20 - index - 3600)
+    }
+
+    await services.save(stateWithoutImage('First after the change'))
+    await services.save(stateWithoutImage('Second after the change'))
+
+    expect(await generationFiles(directory)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `document.${index + 2}.json`),
+    )
   })
 
   it.each([0, 60])('preserves a future interrupted save when the primary is %s seconds older', async (age) => {

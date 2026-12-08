@@ -197,6 +197,67 @@ it('does not apply keyword offsets to stale or substitute text in a Search resul
   expect(store.keywordRanges('vanished', 'Alex needs Vim')).toEqual([])
 })
 
+it('finds no keyword before the notes are loaded, for a missing node or at a caret outside an occurrence', async () => {
+  const services: EditorServices = {
+    load: async () => ({
+      version: 7,
+      document,
+      location: { currentParentId: null, selectedNodeId: 'tree' },
+      view: { expandedIds: [] },
+    }),
+    save: async () => undefined,
+    readClipboard: async () => ({ kind: 'text', text: '' }),
+    writeAttachment: async () => undefined,
+    cleanupAttachments: async () => undefined,
+  }
+  const store = new EditorStore(services, () => 'new')
+
+  expect(store.keywordRanges('vim', 'Alex needs Vim')).toEqual([])
+  expect(store.pathKeywordRanges('vim', 'Tree project › Alex needs Vim')).toEqual([])
+  expect(store.keywordOccurrence('vim', 0)).toBeUndefined()
+
+  await store.initialize()
+
+  expect(store.pathKeywordRanges('vim', 'Tree project › Alex needs Vim')).toEqual([{ start: 15, end: 19, key: 'alex' }])
+  expect(store.keywordOccurrence('vim', 0)).toBe('alex')
+  expect(store.keywordOccurrence('vim', 8)).toBeUndefined()
+  expect(store.keywordOccurrence('missing', 0)).toBeUndefined()
+  const loaded = ready(store).document
+
+  expect(store.toggleKeywordPhrase('   ')).toBe(false)
+  expect(ready(store).document).toBe(loaded)
+})
+
+// @requirement PRODUCT.md §2.4
+it('reports that a Tree fold hides a row only for a displayed row inside the open fold', async () => {
+  const { store } = await setup({ roots: [node('top', 'top', [node('child', 'child')]), node('side', 'side')] })
+
+  expect(store.foldHidesRow('top', 'child')).toBe(false)
+
+  store.toggleExpansion('top')
+
+  expect(store.foldHidesRow('top', 'child')).toBe(true)
+  expect(store.foldHidesRow('top', 'side')).toBe(false)
+  expect(store.foldHidesRow('top', 'missing')).toBe(false)
+})
+
+// @requirement PRODUCT.md §20.16.4
+it('moves the selection to a keyword row whose fold hides the selected child', async () => {
+  const { store } = await setup({
+    roots: [node('top', 'Alex top', [node('plain', 'plain')]), node('side', 'side')],
+    keywords: ['Alex'],
+  })
+  store.openKeyword('alex')
+  store.toggleExpansion('top')
+  store.selectNode('plain', 3)
+
+  store.toggleExpansion('top')
+
+  expect(rows(store).map(([id]) => id)).toEqual(['top'])
+  expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'top' })
+  expect(ready(store).focus).toMatchObject({ nodeId: 'top', cursor: 0 })
+})
+
 describe('the keyword view', () => {
   // @requirement PRODUCT.md §20.2.32
   it.each(['keyword', 'agenda'] as const)(
@@ -490,6 +551,12 @@ describe('the keyword view', () => {
     expect(visible()).toEqual(['other', 'root'])
     expect(ready(store).focus).toMatchObject({ nodeId: 'root', cursor: 0 })
     expect(ready(store).expansion).toBe(treeExpansion)
+
+    // A row fold command without a row changes nothing.
+    const settled = store.getSnapshot()
+    store.applyFold('open')
+
+    expect(store.getSnapshot()).toBe(settled)
   })
 
   // @requirement PRODUCT.md §20.16.4
@@ -541,6 +608,12 @@ describe('the keyword view', () => {
     store.moveSelectionBoundary('first', 0)
 
     expect(ready(store).keywordView?.headingSelected).toBe(true)
+
+    // Nothing stands above the heading.
+    const atHeading = store.getSnapshot()
+    store.moveSelection('up', 0)
+
+    expect(store.getSnapshot()).toBe(atHeading)
 
     store.moveSelectionBoundary('last', 0)
     expect(ready(store).location.selectedNodeId).toBe('later')
@@ -849,6 +922,44 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
+  it('selects the next listed row after deleting a row, or the nearest previous row after the last', async () => {
+    const middle = (await setup()).store
+    middle.openKeyword('alex')
+    middle.selectNode('reviews', 0)
+
+    middle.deleteSelected()
+
+    expect(rows(middle).map(([id]) => id)).toEqual(['vim', 'later'])
+    expect(ready(middle).location.selectedNodeId).toBe('later')
+
+    const last = (await setup()).store
+    last.openKeyword('alex')
+    last.selectNode('later', 0)
+
+    last.deleteSelected()
+
+    expect(rows(last).map(([id]) => id)).toEqual(['vim', 'reviews'])
+    expect(ready(last).location.selectedNodeId).toBe('reviews')
+    expect(ready(last).keywordView?.headingSelected).toBe(false)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('lists only the matching nodes themselves, not the rows of their opened children', async () => {
+    const { store } = await setup({
+      roots: [node('parent', 'Alex parent', [node('child', 'child')]), node('plain', 'plain')],
+      keywords: ['Alex'],
+    })
+
+    expect(store.getKeywordViewNodes()).toEqual([])
+
+    store.openKeyword('alex')
+    store.toggleExpansion('parent')
+
+    expect(rows(store).map(([id]) => id)).toEqual(['parent', 'child'])
+    expect(store.getKeywordViewNodes().map(({ id }) => id)).toEqual(['parent'])
+  })
+
+  // @requirement PRODUCT.md §20.16.4
   it('keeps the selected row when Undo changes an unlisted node', async () => {
     const { store } = await setup()
     store.openKeyword('alex')
@@ -860,6 +971,76 @@ describe('the keyword view', () => {
 
     expect(textOf(store, 'other')).toBe('other')
     expect(ready(store).location.selectedNodeId).toBe('reviews')
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('moves from the heading to the first row at the caret column, within the row text', async () => {
+    const { store } = await setup()
+    expect(store.selectKeywordHeading()).toBe(false)
+    expect(store.selectFirstKeywordRow(2)).toBe(false)
+    store.openKeyword('alex')
+
+    expect(store.selectKeywordHeading()).toBe(true)
+    expect(store.selectFirstKeywordRow(2)).toBe(true)
+
+    expect(ready(store).keywordView?.headingSelected).toBe(false)
+    expect(ready(store).focus).toMatchObject({ nodeId: 'vim', cursor: 2 })
+
+    store.selectKeywordHeading()
+    expect(store.selectFirstKeywordRow(99)).toBe(true)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'vim', cursor: 'Alex needs Vim'.length })
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('has no first row for a keyword that no node mentions, and creates nothing from a heading outside a view', async () => {
+    const { store } = await setup()
+    const loaded = ready(store).document
+
+    expect(store.createFromKeywordHeading()).toBe(false)
+    expect(ready(store).document).toBe(loaded)
+
+    store.openKeyword('bob')
+
+    expect(store.selectFirstKeywordRow()).toBe(false)
+    expect(ready(store).keywordView?.headingSelected).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('publishes a changed list structure when a keyword view opens and when it closes', async () => {
+    const { store } = await setup()
+    const before = ready(store).structuralVersion
+
+    store.openKeyword('alex')
+    const opened = ready(store).structuralVersion
+    store.leave()
+
+    expect(opened).not.toBe(before)
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).structuralVersion).not.toBe(opened)
+  })
+
+  // @requirement PRODUCT.md §20.16.4
+  it('selects a listed row that Undo or Redo changes, with the caret at the change', async () => {
+    const { store } = await setup()
+    store.openKeyword('alex')
+    store.selectNode('reviews', 0)
+    store.editText('reviews', 'alex XX reviews')
+    store.endTextSession()
+    store.selectNode('vim', 3)
+
+    store.undo()
+
+    expect(textOf(store, 'reviews')).toBe('alex reviews')
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'reviews' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'reviews', cursor: 5, revealLine: 'history' })
+
+    store.selectNode('vim', 3)
+    store.redo()
+
+    expect(textOf(store, 'reviews')).toBe('alex XX reviews')
+    expect(ready(store).location.selectedNodeId).toBe('reviews')
+    expect(ready(store).focus).toMatchObject({ nodeId: 'reviews', cursor: 5, revealLine: 'history' })
   })
 
   // @requirement PRODUCT.md §20.16.4

@@ -90,6 +90,14 @@ test('drags from empty row space while preserving touch editing and controls', a
   await expect.poll(roots).toEqual([before[1], before[0], ...before.slice(2)])
   await expect(page.locator('body')).not.toHaveClass(/node-drag-active/)
 
+  // The release of a touch drag produces no click, so the next tap on a row control still acts.
+  const fold = row('project').locator('.node-disclosure-triangle')
+  const expandedBefore = await fold.getAttribute('aria-expanded')
+
+  await fold.tap()
+
+  await expect(fold).toHaveAttribute('aria-expanded', expandedBefore === 'true' ? 'false' : 'true')
+
   const input = row('welcome').locator('.node-input')
 
   await expect(input).toHaveCSS('touch-action', 'auto')

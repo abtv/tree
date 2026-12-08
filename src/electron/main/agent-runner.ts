@@ -408,6 +408,31 @@ function mergeMcpRules(first: McpToolRules, second: McpToolRules): McpToolRules 
   }
 }
 
+const CANCELED_MESSAGE = 'The request was canceled.'
+
+/**
+ * Runs one preparation step of a request, which starts no step once the request is canceled and
+ * stops waiting for a running one at once. The abandoned step ends by itself: the login check is
+ * bounded, and the discovery run belongs to the runner and serves the next request.
+ */
+function untilCanceled<T>(step: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return step()
+  return new Promise<T>((resolve, reject) => {
+    const cancel = (): void => reject(new Error(CANCELED_MESSAGE))
+    if (signal.aborted) {
+      cancel()
+      return
+    }
+
+    signal.addEventListener('abort', cancel, { once: true })
+    const release = (): void => signal.removeEventListener('abort', cancel)
+    const running = step()
+    // Settling a promise that the cancel already rejected does nothing, so the step's own failure is handled.
+    void running.then(resolve, reject)
+    void running.then(release, release)
+  })
+}
+
 function parseEvent(line: string): StreamEvent | undefined {
   try {
     const value: unknown = JSON.parse(line)
@@ -510,7 +535,7 @@ function runClaude(
       const last =
         settled || signal?.aborted === true || buffered.trim() === '' ? undefined : parseEvent(buffered.trim())
       if (last !== undefined && onEvent(last)) finish()
-      else if (stopped && signal?.aborted) finish(new Error('The request was canceled.'))
+      else if (stopped && signal?.aborted) finish(new Error(CANCELED_MESSAGE))
       else if (stopped) finish(new Error('Claude did not answer in time.'))
       else finish(new Error(stderr.trim().split('\n').at(-1) || 'Claude stopped without an answer.'))
     })
@@ -606,16 +631,23 @@ export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverr
   /**
    * Answers one question in a Claude session of its own. No session is resumed, so the text that a
    * tool returned for one question is not sent again with a later one, and nothing has to be stored.
+   *
+   * A request passes three steps in order: the login check, the tool rules and the run of the
+   * question. Canceling it ends either of the first two steps at once, so the request settles and
+   * frees its slot without waiting for the login check or the discovery run, and no later step
+   * starts. During the run, `runClaude` stops the process.
    */
   const askOnce = async (
     prompt: string,
     signal?: AbortSignal,
     onProgress?: (activity: string) => void,
   ): Promise<AgentAnswer> => {
-    onProgress?.('starting')
-    const current = await resolveEnvironment()
-    const rules = await discoverMcpRules(current)
-    if (signal?.aborted === true) throw new Error('The request was canceled.')
+    const current = await untilCanceled(() => {
+      onProgress?.('starting')
+      return resolveEnvironment()
+    }, signal)
+    const rules = await untilCanceled(() => discoverMcpRules(current), signal)
+    if (signal?.aborted === true) throw new Error(CANCELED_MESSAGE)
     onProgress?.('waiting for the model')
     const received: { result?: StreamEvent; context?: number; problem?: string } = {}
     let toolsChecked = false

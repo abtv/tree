@@ -255,6 +255,46 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
   })
 
+  // @requirement PRODUCT.md §20.14
+  it('saves the selection that Search changes in the active tab, and nothing when it selects the same node', async () => {
+    const { store, saves, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 200)
+    store.selectNode('b', 0)
+    await store.flushPersistence()
+    const saved = saves.length
+
+    store.openSearchResult('b', 0)
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(saved)
+
+    store.openSearchResult('x', 0)
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(saved + 1)
+    expect(saves.at(-1)?.location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+  })
+
+  // @requirement PRODUCT.md §20.14
+  it('finishes pending edits and opens a Tree result in a new tab, not in a keyword tab whose origin shows it', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex', 0)
+    store.switchWorkspaceTab(0, 0)
+    enter(store, measure, 'a', 100)
+    let finished = 0
+    store.registerPendingEditFinisher(() => {
+      finished++
+      return false
+    })
+
+    store.openSearchResult('other', 0)
+
+    expect(finished).toBe(1)
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 2 }, { id: 1 }] })
+    expect(ready(store).keywordView).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+  })
+
   // @requirement PRODUCT.md §20.14.7
   it('restores the viewport of a reused Tree tab before revealing a different result', async () => {
     const rows = Array.from({ length: 60 }, (_, index) => node(`row-${index}`))
@@ -286,6 +326,24 @@ describe('workspace tabs in the editor', () => {
       revealOnlyIfNeeded: true,
       restoreViewportTop: 480,
     })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('restores no viewport for a reused Tree tab whose scroll position was not a finite number', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.selectNode('other', 0)
+    store.registerSelectedRowTopReader(
+      () => 140,
+      () => Number.NaN,
+    )
+    store.openWorkspaceTab(0)
+    store.enter()
+
+    store.openSearchResult('a', 0)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(ready(store).focus).not.toHaveProperty('restoreViewportTop')
   })
 
   // @requirement PRODUCT.md §20.14
@@ -381,6 +439,46 @@ describe('workspace tabs in the editor', () => {
     expect(store.getVisibleRows().map(({ node }) => node.id)).toEqual(['a', 'other'])
   })
 
+  // @requirement PRODUCT.md §27.1
+  it('returns to a keyword tab at its row, with the caret inside the text and the row position it had', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    store.openKeywordSearchResult('alex')
+    measure(140)
+
+    store.switchWorkspaceTab(0, 9)
+    store.editText('other', 'Alex')
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).keywordView).toMatchObject({ label: 'Alex', headingSelected: false })
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 4, returnRowTop: 140 })
+  })
+
+  // @requirement PRODUCT.md §27.1
+  it.each([
+    { rows: 'another row', headingSelected: false },
+    { rows: 'no row', headingSelected: true },
+  ])(
+    'returns to a keyword tab whose selected row another tab deleted, with $rows left',
+    async ({ rows, headingSelected }) => {
+      const { store, measure } = await open({ workspaceTabs: true })
+      if (rows === 'another row') store.editText('a', 'Alex branch')
+      store.openKeywordSearchResult('alex')
+      store.selectNode('other', 5)
+      measure(140)
+      store.switchWorkspaceTab(0, 5)
+      store.selectNode('other', 0)
+      store.deleteSelected()
+
+      store.switchWorkspaceTab(1, 0)
+
+      expect(ready(store).keywordView).toMatchObject({ label: 'Alex', headingSelected })
+      expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+      expect(ready(store).focus).toMatchObject({ nodeId: 'a', cursor: 0 })
+      expect(ready(store).focus.returnRowTop).toBeUndefined()
+    },
+  )
+
   it('copies Back row positions into a new tab and keeps them for each tab', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 300)
@@ -455,6 +553,33 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus.returnRowTop).toBeUndefined()
   })
 
+  it('records no row position for a measurement that is not a finite number', async () => {
+    const { store, measure } = await open()
+    store.selectNode('other', 2)
+    measure(Number.NaN)
+    store.openWorkspaceTab(2)
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
+    expect(ready(store).focus.returnRowTop).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §27.1
+  it('returns to a row shown through an open fold, with its caret and row position', async () => {
+    const { store, measure } = await open()
+    store.toggleExpansion('a')
+    store.selectNode('x', 3)
+    measure(90)
+    store.openWorkspaceTab(3)
+    store.selectNode('other', 0)
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3, returnRowTop: 90 })
+  })
+
   // @requirement PRODUCT.md §2.4
   it('closes Agenda to the nearest displayed ancestor when a fold made in another tab hides its Tree origin', async () => {
     const { store } = await open()
@@ -511,11 +636,15 @@ describe('workspace tabs in the editor', () => {
     store.openWorkspaceTab(0)
     let notified = 0
     store.subscribeWorkspaceTabs(() => notified++)
+    const editorPublished = vi.fn()
+    store.subscribe(editorPublished)
 
     store.toggleWorkspaceTabPin(0)
     store.toggleWorkspaceTabPin()
 
     expect(notified).toBe(2)
+    // A change of the list alone keeps the editor snapshot.
+    expect(editorPublished).not.toHaveBeenCalled()
     expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false, true])
     expect(store.closeWorkspaceTab()).toBe(false)
     expect(store.closeWorkspaceTab(0)).toBe(false)
@@ -541,6 +670,76 @@ describe('workspace tabs in the editor', () => {
     store.toggleWorkspaceTabPin(5)
 
     expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
+  })
+
+  // @requirement PRODUCT.md §27.2
+  // @requirement PRODUCT.md §27.5
+  it('finishes pending edits only for a tab change that leaves the active tab', async () => {
+    const { store } = await open()
+    store.openWorkspaceTab(0)
+    store.openWorkspaceTab(0)
+    let finished = 0
+    store.registerPendingEditFinisher(() => {
+      finished++
+      return false
+    })
+
+    store.switchWorkspaceTab(2, 0)
+    store.switchWorkspaceTab(-1, 0)
+    store.switchWorkspaceTab(3, 0)
+    store.toggleWorkspaceTabPin()
+    expect(store.closeWorkspaceTab()).toBe(false)
+    store.toggleWorkspaceTabPin()
+    expect(store.closeWorkspaceTab(0)).toBe(true)
+
+    expect(finished).toBe(0)
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(finished).toBe(1)
+
+    expect(store.closeWorkspaceTab()).toBe(true)
+
+    expect(finished).toBe(2)
+  })
+
+  it('ends the typing session when the active tab is left, so later typing is another undo step', async () => {
+    const { store } = await open()
+    store.openWorkspaceTab(0)
+    store.editText('a', 'a1')
+
+    store.switchWorkspaceTab(0, 0)
+    store.editText('a', 'a12')
+    store.closeWorkspaceTab()
+    store.editText('a', 'a123')
+
+    store.undo()
+    expect(ready(store).document.roots[0]!.text).toBe('a12')
+    store.undo()
+    expect(ready(store).document.roots[0]!.text).toBe('a1')
+  })
+
+  it('notifies tab subscribers only of a changed list, and activation listeners only of another active tab', async () => {
+    const { store } = await open()
+    store.openWorkspaceTab(0)
+    let listed = 0
+    let activated = 0
+    store.subscribeWorkspaceTabs(() => listed++)
+    store.onWorkspaceTabActivation(() => activated++)
+
+    store.toggleWorkspaceTabPin(5)
+    store.moveWorkspaceTab(1, 1)
+
+    expect([listed, activated]).toEqual([0, 0])
+
+    store.moveWorkspaceTab(1, 0)
+    store.toggleWorkspaceTabPin()
+
+    expect([listed, activated]).toEqual([2, 0])
+
+    store.switchWorkspaceTab(1, 0)
+
+    expect([listed, activated]).toEqual([3, 1])
   })
 
   it('saves the location of the active tab', async () => {
@@ -614,7 +813,11 @@ describe('workspace tabs in the editor', () => {
 
     expect(ready(store).document.agendaDays?.some(({ id }) => id === agendaDayId(day + 1))).toBe(false)
     expect(created).not.toBe(agendaDayId(day + 1))
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1, headingSelected: true })
+    expect(ready(store).agendaNotebook).toMatchObject({
+      day: day + 1,
+      headingSelected: true,
+      focusedCollapsed: false,
+    })
     expect(ready(store).location.selectedNodeId).not.toBe(created)
   })
 })
@@ -1031,6 +1234,24 @@ describe('Agenda in its own workspace tab', () => {
 
     expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'branch' })
     expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
+  })
+
+  // @requirement PRODUCT.md §20.14
+  it.each(['the week', 'its folded day'])('opens an Agenda Search result as an open day from %s', async (from) => {
+    const { store } = await open({ workspaceTabs: true })
+    store.showAgendaTab(0)
+    if (from === 'the week') store.selectNode('note', 2)
+    else {
+      store.selectNotebookDay(day, 'day')
+      store.toggleNotebookDay(day)
+    }
+
+    store.openSearchResult('note', 0)
+
+    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'day', headingSelected: false })
+    expect(ready(store).agendaNotebook?.focusedCollapsed).not.toBe(true)
+    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'note' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'note', cursor: 0 })
   })
 
   // @requirement PRODUCT.md §20.14

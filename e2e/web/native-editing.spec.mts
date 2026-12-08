@@ -171,3 +171,30 @@ test('preserves native editing across modes and input scopes', async ({ newConte
 
   expect(errors).toEqual([])
 })
+
+// @requirement PRODUCT.md §10
+// The browser delivers the shortcut with nothing selected as a native cut event. The desktop application never
+// receives that event (docs/decisions/0003-renderer-owns-standard-editing-commands.md).
+test('keeps typing in one undo step across a cut with nothing selected', async ({ newContext, baseURL }) => {
+  const context = await newContext({ viewport: { width: 1100, height: 760 } })
+  const page = await context.newPage()
+
+  await page.goto(baseURL!)
+  await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
+  // The fake clock keeps the pause boundary from separating the typing on a slow run.
+  await page.clock.install()
+  const input = page.locator('[data-node-id="welcome"] .node-input')
+  const original = await input.inputValue()
+
+  await input.click()
+  await input.evaluate((element: HTMLTextAreaElement, end) => element.setSelectionRange(end, end), original.length)
+  await page.keyboard.type('ab')
+  await page.keyboard.press(`${primaryKey}+x`)
+  await page.keyboard.type('cd')
+
+  await expect(input).toHaveValue(original + 'abcd')
+
+  await page.keyboard.press(`${primaryKey}+z`)
+
+  await expect(input).toHaveValue(original)
+})

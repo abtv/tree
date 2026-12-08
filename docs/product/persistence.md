@@ -47,7 +47,7 @@ Pending cut and paste operations, including image attachment writes, must finish
 
 The application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
 
-On load, the newest stored document that can be parsed and validated becomes the document, whether it is the primary file, a retained generation, or an interrupted save. The application must open that document rather than start empty or refuse to start. Unreadable or invalid candidates are skipped while older candidates are considered, and the loaded candidate becomes the primary file. Retained generations count as references during attachment cleanup, so recovery remains possible after the newest document is damaged.
+On load, the last saved document that can be parsed and validated becomes the document, whether it is the primary file, a retained generation, or an interrupted save. The application must open that document rather than start empty or refuse to start. Unreadable or invalid candidates are skipped while older candidates are considered, and the loaded candidate becomes the primary file. Retained generations count as references during attachment cleanup, so recovery remains possible after the newest document is damaged.
 
 A document opens even when an attachment file it references is missing; the affected image shows the image error instead of preventing the document from opening.
 
@@ -56,7 +56,7 @@ If stored document files exist but none can be loaded, loading fails without cha
 A primary file containing JSON `null` is invalid stored data, not a first launch. Loading shows an error and preserves the stored document files.
 
 If the primary file declares a newer document format, Tree shows the load error and preserves the primary and its recovery files through an update attempt.
-Tree also preserves a newer-format interrupted save whose modification time is equal to or later than the newest readable candidate. It keeps all attachments until a compatible version can open the notes. A strictly newer readable candidate can still recover an older interrupted save.
+Tree also preserves a newer-format interrupted save whose modification time is equal to or later than the candidate that would load. It keeps all attachments until a compatible version can open the notes. A strictly newer readable candidate can still recover an older interrupted save.
 
 The following state must be persisted:
 

@@ -110,6 +110,22 @@ describe('EditorTextSession', () => {
     expect(session.isActive('a')).toBe(true)
   })
 
+  // @requirement PRODUCT.md §10
+  it('ends the session when the hold is released, and not when an unheld session is released again', () => {
+    const session = new EditorTextSession(manualClock().clock)
+    session.begin('a')
+    session.setHeld(true)
+
+    session.setHeld(false)
+
+    expect(session.isActive('a')).toBe(false)
+
+    session.begin('a')
+    session.setHeld(false)
+
+    expect(session.isActive('a')).toBe(true)
+  })
+
   it('ends the session once after the next edit is marked standalone', () => {
     const session = new EditorTextSession(manualClock().clock)
 

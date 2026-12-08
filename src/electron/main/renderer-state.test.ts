@@ -51,12 +51,13 @@ describe('renderer-reported state', () => {
       state.setTabMenu({ available: true, multiple: false, pinned: false }),
       state.setTabMenu({ available: true, multiple: false, pinned: false }),
       state.setTabMenu({ available: true, multiple: false, pinned: true }),
+      state.setTabMenu({ available: true, multiple: true, pinned: true }),
     ]
 
     expect(notes).toEqual([true, false, true])
-    expect(tabs).toEqual([true, false, true])
+    expect(tabs).toEqual([true, false, true, true])
     expect(state.notesMenu.canInstallUpdate).toBe(true)
-    expect(state.tabMenu.pinned).toBe(true)
+    expect(state.tabMenu).toEqual({ available: true, multiple: true, pinned: true })
   })
 })
 

@@ -2312,11 +2312,26 @@ describe('useNodeInputBindings', () => {
     const f = await fixture({ mode: 'insert' })
 
     f.type('helloX')
-    act(() => f.bindings().onCut())
+    f.input().setSelectionRange(5, 6)
+    act(() => f.bindings().onCut({ currentTarget: f.input() } as never))
     f.type('hello')
     act(() => f.store.undo())
 
     expect(f.node().text).toBe('helloX')
+  })
+
+  // @requirement PRODUCT.md §10
+  it('keeps typing in one undo step across a native Cut that has nothing selected', async () => {
+    const f = await fixture({ mode: 'insert' })
+    const initial = f.node().text
+
+    f.type('hello')
+    act(() => f.bindings().onCut({ currentTarget: f.input() } as never))
+    f.type('helloX')
+    f.type('helloXY')
+    act(() => f.store.undo())
+
+    expect(f.node().text).toBe(initial)
   })
 
   it.each(['normal', 'insert'] as const)(

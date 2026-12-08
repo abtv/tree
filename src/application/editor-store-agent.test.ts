@@ -42,7 +42,14 @@ async function setup({
   enabled = true,
   withAgent = true,
   location = { currentParentId: null, selectedNodeId: 'alpha' },
-}: { enabled?: boolean; withAgent?: boolean; location?: Location } = {}) {
+  only,
+}: {
+  enabled?: boolean
+  withAgent?: boolean
+  location?: Location
+  /** Keeps just these agent services, as a platform that offers only some of them does. */
+  only?: readonly ('askAgent' | 'isAgentEnabled')[]
+} = {}) {
   vi.useFakeTimers()
   let id = 0
   let progress: ((conversation: string, activity: string) => void) | undefined
@@ -55,18 +62,25 @@ async function setup({
   const cancelAgent = vi.fn(async (conversation: string) => {
     pending.get(conversation)?.reject(new Error('The request was canceled.'))
   })
-  const agent: Partial<EditorServices> = withAgent
-    ? {
-        askAgent,
-        cancelAgent,
-        isAgentEnabled: () => enabled,
-        now: () => 5000,
-        onAgentProgress: (listener) => {
-          progress = listener
-          return () => (progress = undefined)
-        },
-      }
-    : {}
+  const partial: Partial<EditorServices> = {
+    ...(only?.includes('askAgent') === true && { askAgent }),
+    ...(only?.includes('isAgentEnabled') === true && { isAgentEnabled: () => true }),
+  }
+  const agent: Partial<EditorServices> =
+    only !== undefined
+      ? partial
+      : withAgent
+        ? {
+            askAgent,
+            cancelAgent,
+            isAgentEnabled: () => enabled,
+            now: () => 5000,
+            onAgentProgress: (listener) => {
+              progress = listener
+              return () => (progress = undefined)
+            },
+          }
+        : {}
   const store = new EditorStore(
     {
       ...agent,
@@ -121,6 +135,11 @@ describe('Claude answers in the editor store', () => {
     expect(summary.children[0]!.children.map((node) => node.text)).toEqual(['Detail'])
     expect(isNodeExpanded(state.expansion, summary.id)).toBe(true)
     expect(isNodeExpanded(state.expansion, summary.children[0]!.id)).toBe(true)
+    // Only the answer's own lists open: not its leaves, nor the lists after the answer.
+    expect(state.expansion.expandedIds.has(summary.children[0]!.children[0]!.id)).toBe(false)
+    expect(state.expansion.expandedIds.has(state.document.roots[2]!.id)).toBe(false)
+    expect(isNodeExpanded(state.expansion, 'beta')).toBe(false)
+    expect(state.agentNotices).toBeUndefined()
     expect(state.location).toEqual(before.location)
     expect({ nodeId: state.focus.nodeId, cursor: state.focus.cursor }).toEqual({
       nodeId: before.focus.nodeId,
@@ -285,6 +304,18 @@ describe('Claude answers in the editor store', () => {
     expect(ready(f.store).agentNotices).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §28.5
+  it('keeps showing canceling when an activity that main sent before the cancel arrives after it', async () => {
+    const f = await setup()
+    f.cancelAgent.mockImplementation(async () => undefined)
+    void f.store.evaluateWithAgent('alpha')
+    f.store.cancelAgentRequest('alpha')
+
+    f.report('top-level', 'reading tool results')
+
+    expect(ready(f.store).agentRequests?.[0]?.activity).toBe('canceling')
+  })
+
   // @requirement PRODUCT.md §28.3
   it('inserts no answer that main sent before the cancel reached it', async () => {
     const f = await setup()
@@ -322,6 +353,56 @@ describe('Claude answers in the editor store', () => {
     expect(f.cancelAgent).not.toHaveBeenCalled()
   })
 
+  // @requirement PRODUCT.md §28
+  it.each([['askAgent'], ['isAgentEnabled']] as const)('cannot ask Claude with only %s available', async (service) => {
+    const f = await setup({ only: [service] })
+
+    expect(f.store.canAskAgent()).toBe(false)
+    await f.store.evaluateWithAgent('alpha')
+
+    expect(f.askAgent).not.toHaveBeenCalled()
+  })
+
+  it('asks without progress, clock or cancel services, and then cancels nothing', async () => {
+    const f = await setup({ only: ['askAgent', 'isAgentEnabled'] })
+
+    void f.store.evaluateWithAgent('alpha')
+    f.store.cancelAgentRequest('alpha')
+
+    expect(ready(f.store).agentRequests).toEqual([
+      { conversation: 'top-level', nodeId: 'alpha', tabId: tabId(f.store), startedAt: 0 },
+    ])
+  })
+
+  it('cancels nothing for a node that the notes do not contain', async () => {
+    const f = await setup()
+    void f.store.evaluateWithAgent('alpha')
+
+    f.store.cancelAgentRequest('missing')
+
+    expect(f.cancelAgent).not.toHaveBeenCalled()
+    expect(ready(f.store).agentRequests).toEqual([
+      { conversation: 'top-level', nodeId: 'alpha', tabId: 0, startedAt: 5000 },
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('shows a repeated notice for five seconds from its last appearance', async () => {
+    const f = await setup()
+    void f.store.evaluateWithAgent('alpha')
+    await f.store.evaluateWithAgent('beta')
+    await vi.advanceTimersByTimeAsync(3000)
+
+    await f.store.evaluateWithAgent('beta')
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §28.5
   it('shows a failure in the tab that asked, not in the active tab', async () => {
     const f = await setup()
@@ -348,5 +429,92 @@ describe('Claude answers in the editor store', () => {
     expect(afterDelete).not.toContain('  Alpha question  ')
     expect(rootTexts(f.store)).toEqual(afterDelete)
     expect(ready(f.store).agentRequests).toBeUndefined()
+    expect(ready(f.store).agentNotices).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('inserts nothing for an answer without text', async () => {
+    const f = await setup()
+    const before = ready(f.store)
+
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.answer('top-level').resolve({ text: ' \n  ' })
+    await asking
+
+    expect(ready(f.store).document).toBe(before.document)
+    expect(ready(f.store).agentRequests).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('keeps typing after an answer in an undo step of its own', async () => {
+    const f = await setup()
+    f.store.editText('alpha', 'Question')
+    const asking = f.store.evaluateWithAgent('alpha')
+    f.answer('top-level').resolve({ text: 'Answer' })
+    await asking
+
+    f.store.editText('alpha', 'Question again')
+    f.store.undo()
+
+    expect(rootTexts(f.store)).toEqual(['Question', 'Answer', 'Beta', 'Gamma', 'Delta', '   '])
+
+    f.store.undo()
+
+    expect(rootTexts(f.store)).toEqual(['Question', 'Beta', 'Gamma', 'Delta', '   '])
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('answers the next question in a list whose earlier request was canceled', async () => {
+    const f = await setup()
+    const canceled = f.store.evaluateWithAgent('alpha')
+    f.store.cancelAgentRequest('alpha')
+    await canceled
+
+    const asking = f.store.evaluateWithAgent('beta')
+    f.report('top-level', 'thinking')
+
+    expect(ready(f.store).agentRequests?.[0]).toMatchObject({ nodeId: 'beta', activity: 'thinking' })
+
+    f.answer('top-level').resolve({ text: 'Answer' })
+    await asking
+
+    expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Answer', 'Gamma', 'Delta', '   '])
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('reports a cancel that fails and keeps the notice of each tab until its own time ends', async () => {
+    const f = await setup()
+    f.cancelAgent.mockImplementation(async () => {
+      throw new Error('The cancel failed.')
+    })
+    const first = f.store.evaluateWithAgent('alpha')
+    f.store.cancelAgentRequest('alpha')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(ready(f.store).operationError).toBe('The cancel failed.')
+
+    f.answer('top-level').reject(new Error('Stopped.'))
+    await first
+    await vi.advanceTimersByTimeAsync(3000)
+    f.store.openWorkspaceTab(0)
+    void f.store.evaluateWithAgent('beta')
+    await f.store.evaluateWithAgent('gamma')
+    let published = 0
+    f.store.subscribe(() => published++)
+
+    expect(ready(f.store).agentNotices).toEqual({
+      [tabId(f.store, 0)]: 'Claude request canceled.',
+      [tabId(f.store, 1)]: 'Claude is still answering in this list.',
+    })
+
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 1)]: 'Claude is still answering in this list.' })
+    expect(published).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(published).toBe(2)
   })
 })

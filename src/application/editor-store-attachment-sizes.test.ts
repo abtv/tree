@@ -133,6 +133,17 @@ describe('attachment size backfill', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('fills the sizes that follow an image whose header cannot be read', async () => {
+    const read = vi.fn<ReadSizes>(async () => [null, { width: 4, height: 5 }])
+    const { store } = setup({ roots: [image('a', 'unreadable'), image('b', 'legacy')] }, read)
+
+    await store.initialize()
+    await vi.waitFor(() => expect(attachmentOf(store, 1)).toMatchObject({ width: 4, height: 5 }))
+
+    expect(read).toHaveBeenCalledExactlyOnceWith(['unreadable', 'legacy'])
+    expect(attachmentOf(store, 0)).toEqual({ id: 'unreadable', mimeType: 'image/png' })
+  })
+
   it('ignores invalid header results and does nothing without the service or legacy images', async () => {
     const read = vi.fn<ReadSizes>(async () => [{ width: 0, height: 3 }])
     const invalid = setup({ roots: [image('a', 'legacy')] }, read)
@@ -185,11 +196,14 @@ describe('decoded image size correction', () => {
     const { store } = setup({ roots: [image('a', 'first', { width: 10, height: 20 })] })
     await store.initialize()
     const before = ready(store).document
+    const listener = vi.fn()
+    store.subscribe(listener)
 
     store.recordAttachmentDimensions('first', 10, 20)
     await vi.advanceTimersByTimeAsync(100)
 
     expect(ready(store).document).toBe(before)
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('discards a decoded size that arrives during quit and accepts fresh reports if quit is canceled', async () => {

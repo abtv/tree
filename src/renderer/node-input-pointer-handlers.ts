@@ -164,7 +164,11 @@ export function createPointerHandlers(
       event.preventDefault()
       if (shortcuts.isPrimary(event)) window.open(link.getAttribute('href')!, '_blank', 'noopener,noreferrer')
     },
-    onCut: () => store.markNextTextEditStandalone(),
+    onCut: (event: ClipboardEvent<HTMLElement>) => {
+      // A cut with nothing selected edits nothing, so it must not leave the boundary pending for later typing.
+      const selection = getSelectionRange(event.currentTarget)
+      if (selection.start !== selection.end) store.markNextTextEditStandalone()
+    },
     onFocus: (event: FocusEvent<HTMLElement>) => {
       const snapshot = store.getSnapshot()
       // Placing a caret in a contenteditable focuses it before React re-renders this handler, so the

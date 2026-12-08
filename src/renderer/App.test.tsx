@@ -3189,6 +3189,8 @@ describe('App', () => {
     const node = screen.getByRole('textbox', { name: 'Node 1' }) as HTMLTextAreaElement
 
     fireEvent.change(node, { target: { value: 'a' } })
+    // A cut with nothing selected is no boundary, so the cut needs a selection.
+    node.setSelectionRange(0, 1)
     fireEvent.cut(node)
     fireEvent.change(node, { target: { value: 'ab' } })
     fireEvent.keyDown(node, { key: 'z', metaKey: true })

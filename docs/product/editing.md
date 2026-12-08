@@ -354,7 +354,7 @@ A continuous text-editing session ends when any of the following occurs:
 * focus switches to another node or leaves the text field;
 * the user explicitly moves the caret or changes the text selection within the node, including with the macOS `Ctrl` caret keys such as `Ctrl+B` and `Ctrl+E`;
 * Vim editing is switched on or off;
-* the user cuts or pastes content;
+* the user cuts or pastes content; a cut with nothing selected removes nothing and is not a boundary;
 * the user performs a structural command, including node creation, splitting, deletion, or reordering;
 * the user invokes undo or redo.
 

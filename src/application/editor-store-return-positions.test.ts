@@ -246,6 +246,16 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBeUndefined()
   })
 
+  it('records no position for a measurement that is not a finite number', async () => {
+    const { store, measure } = await open()
+
+    enter(store, measure, 'a', Number.NaN)
+    store.leave()
+
+    expect(snapshot(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(returnRowTop(store)).toBeUndefined()
+  })
+
   it('records no position when entering from Agenda', async () => {
     const { store, measure } = await open()
     store.openAgenda()

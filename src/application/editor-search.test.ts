@@ -253,6 +253,68 @@ it('hides confirmed feedback and recounts when moving between two focused Agenda
   expect(search.session.getSnapshot().count?.total).toBe(2)
 })
 
+// @requirement PRODUCT.md §20.2.31
+it('keeps Find open when the selection moves from the day heading to a note of the same focused day', async () => {
+  const { state } = await setup()
+  const search = new EditorSearch(vi.fn())
+  const heading: ReadySnapshot = {
+    ...state(),
+    document: {
+      roots: [{ id: 'origin', text: 'Tree', children: [] }],
+      agendaDays: [{ id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'apple', children: [] }] }],
+    },
+    location: { currentParentId: agendaDayId(100), selectedNodeId: agendaDayId(100) },
+    agendaNotebook: {
+      day: 100,
+      today: 100,
+      mode: 'day',
+      collapsedDays: new Set(),
+      headingSelected: true,
+      origin: { location: state().location, cursor: 0 },
+    },
+  }
+  search.update(heading)
+  search.begin({ beforeDay: 100, offset: 0 })
+  search.edit('apple')
+  search.confirm()
+  await vi.runAllTimersAsync()
+
+  search.update({
+    ...heading,
+    location: { currentParentId: agendaDayId(100), selectedNodeId: 'a' },
+    focus: { ...heading.focus, nodeId: 'a', token: heading.focus.token + 1 },
+    agendaNotebook: { ...heading.agendaNotebook!, headingSelected: false },
+  })
+
+  expect(search.session.getSnapshot()).toMatchObject({ visible: true, confirmed: 'apple', count: { total: 1 } })
+})
+
+// @requirement PRODUCT.md §20.2.26
+it('finds nothing in an empty focused Agenda day opened from inside a Tree branch', async () => {
+  const { state } = await setup()
+  const search = new EditorSearch(vi.fn())
+  const inBranch = { currentParentId: 'a', selectedNodeId: 'b' }
+  const emptyDay: ReadySnapshot = {
+    ...state(),
+    location: inBranch,
+    agendaNotebook: {
+      day: 100,
+      today: 100,
+      mode: 'day',
+      collapsedDays: new Set(),
+      headingSelected: true,
+      origin: { location: inBranch, cursor: 0 },
+    },
+  }
+  search.update(emptyDay)
+  search.begin(search.origin(emptyDay, 0))
+  search.edit('apple')
+  search.confirm()
+  await vi.runAllTimersAsync()
+
+  expect(search.session.getSnapshot().count?.total).toBe(0)
+})
+
 // @requirement PRODUCT.md §20.2.26
 it('searches the displayed Agenda scope without taking a Tree branch for an empty day', async () => {
   const { state } = await setup()

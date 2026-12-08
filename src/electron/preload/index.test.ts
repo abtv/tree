@@ -134,6 +134,14 @@ describe('preload bridge', () => {
     },
   )
 
+  it('keeps the wording of the Electron IPC prefix when it is not at the start of a message', async () => {
+    const { treeApi } = await import('./index')
+    const message = "Claude wrote: Error invoking remote method 'example': Error: inner"
+    mocks.invoke.mockRejectedValueOnce(new Error(message))
+
+    await expect(treeApi.askAgent('Question', 'parent-1')).rejects.toThrow(new Error(message))
+  })
+
   it('keeps a rejection that is not an Error unchanged', async () => {
     const { treeApi } = await import('./index')
     mocks.invoke.mockRejectedValueOnce('closed')

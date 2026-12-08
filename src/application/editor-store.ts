@@ -1557,7 +1557,8 @@ export class EditorStore {
 
     this.agentProgressSubscription ??= this.services.onAgentProgress?.((key, activity) => {
       const request = this.agentRequests.get(key)
-      if (request === undefined) return
+      // A canceled request keeps showing `canceling`: main may have sent an activity before the cancel reached it.
+      if (request === undefined || this.agentCanceled.has(key)) return
       this.agentRequests.set(key, { ...request, activity })
       this.publishAgentRequests()
     })

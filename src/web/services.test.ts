@@ -958,6 +958,25 @@ describe('browser editing service contracts', () => {
     expect(notified).toHaveBeenCalledOnce()
   })
 
+  it('reports a completed renderer save and image write as written', async () => {
+    const f = fixture()
+    await installBrowserPrototype()
+    const saved = head()
+    const bytes = new Uint8Array([1, 2])
+
+    const saving = window.treeApi.save(saved)
+    f.transactions[0]!.oncomplete!()
+
+    await expect(saving).resolves.toBe('written')
+    expect(f.put).toHaveBeenCalledExactlyOnceWith(saved, 'head')
+
+    const writing = window.treeApi.writeAttachment('image', bytes)
+    await vi.waitFor(() => expect(f.put).toHaveBeenLastCalledWith(bytes, 'image'))
+    f.transactions[1]!.oncomplete!()
+
+    await expect(writing).resolves.toBe('written')
+  })
+
   it('preserves transaction failures, exposes unsaved status, and does not notify backup', async () => {
     const f = fixture()
     const { services, data } = await installBrowserPrototype()
@@ -1045,9 +1064,15 @@ describe('browser editing service contracts', () => {
     finish(true)
     await cleanup
     await services.cleanupAttachments(['live'])
+    const later = services.writeAttachment!('later', bytes)
+    await vi.waitFor(() => expect(f.put).toHaveBeenCalledTimes(2))
+    f.transactions.at(-1)!.oncomplete!()
+    await later
 
     expect(keptDuringCleanup).toEqual(new Set(['live', 'pasted']))
     expect(storage.deleteUnreferenced.mock.calls[1]![1]).toEqual(new Set(['live']))
+    // A finished cleanup no longer collects the images written after it.
+    expect(keep).toEqual(new Set(['live', 'pasted']))
   })
 
   it('deletes no image while an import replaces the notes or after the page is hidden', async () => {

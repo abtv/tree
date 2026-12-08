@@ -209,6 +209,36 @@ describe('createDebouncedWindowBoundsSaver', () => {
     }
   })
 
+  it('cancels only a timer that is armed, through the timers it was given', () => {
+    const timers = {
+      setTimeout: vi.fn<(callback: () => void, milliseconds: number) => unknown>(),
+      clearTimeout: vi.fn<(handle: unknown) => void>(),
+    }
+    timers.setTimeout.mockReturnValueOnce('first').mockReturnValueOnce('second')
+    const saved: WindowBounds[] = []
+    const saver = createDebouncedWindowBoundsSaver(
+      { load: () => null, save: (value) => saved.push(value) },
+      300,
+      timers,
+    )
+
+    saver.flush()
+    saver.save(bounds)
+
+    expect(timers.clearTimeout).not.toHaveBeenCalled()
+
+    saver.save({ ...bounds, x: 3 })
+    saver.flush()
+    saver.flush()
+
+    expect(timers.clearTimeout.mock.calls).toEqual([['first'], ['second']])
+    expect(timers.setTimeout.mock.calls).toEqual([
+      [expect.any(Function), 300],
+      [expect.any(Function), 300],
+    ])
+    expect(saved).toEqual([{ ...bounds, x: 3 }])
+  })
+
   it('does nothing when flushed with no pending bounds', () => {
     const saved: WindowBounds[] = []
     const saver = createDebouncedWindowBoundsSaver({ load: () => null, save: (value) => saved.push(value) })

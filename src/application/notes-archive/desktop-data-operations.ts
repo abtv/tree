@@ -62,12 +62,7 @@ interface ReplacementAttempt {
 type OperationState =
   | { phase: 'idle' | 'canceling' }
   | { phase: 'choosing'; direction: 'import' | 'export' }
-  | {
-      phase: 'running'
-      direction: 'import' | 'export'
-      stage: 'flushing' | 'transferring'
-      text: string
-    }
+  | { phase: 'running'; direction: 'import' | 'export'; text: string }
   | { phase: 'confirming' | 'restart'; text: string }
   | { phase: 'replacing'; attempt: ReplacementAttempt }
   | { phase: 'done' | 'failed'; text: string; showFolder?: boolean; focusAction?: boolean; autoDismiss?: boolean }
@@ -193,10 +188,6 @@ export class DesktopDataOperations {
     for (const listener of this.listeners) listener()
   }
 
-  private beginTransfer(): void {
-    if (this.operation.phase === 'running') this.operation = { ...this.operation, stage: 'transferring' }
-  }
-
   private clearTimer(): void {
     if (this.timer !== undefined) clearTimeout(this.timer)
     this.timer = undefined
@@ -223,7 +214,7 @@ export class DesktopDataOperations {
         this.publish(this.preparation.phase === 'none' ? { phase: 'idle' } : { phase: 'confirming', text: '' })
         return
       }
-      this.publish({ phase: 'running', direction: 'export', stage: 'flushing', text: exportProgressText(0, 0) })
+      this.publish({ phase: 'running', direction: 'export', text: exportProgressText(0, 0) })
       try {
         await this.store.flushPersistence()
       } catch (error) {
@@ -231,7 +222,6 @@ export class DesktopDataOperations {
         throw error
       }
       if (!current()) return
-      this.beginTransfer()
       const result = await this.api.startNotesExport()
       if (!current()) return
       if (!result.ok) {
@@ -291,7 +281,7 @@ export class DesktopDataOperations {
         this.publish({ phase: 'idle' })
         return
       }
-      this.publish({ phase: 'running', direction: 'import', stage: 'flushing', text: importProgressText(0, 0) })
+      this.publish({ phase: 'running', direction: 'import', text: importProgressText(0, 0) })
       if (state.status === 'ready') {
         try {
           await this.store.flushPersistence()
@@ -300,7 +290,6 @@ export class DesktopDataOperations {
         }
       }
       if (!current()) return
-      this.beginTransfer()
       const result = await this.api.prepareNotesImport()
       if (!current()) return
       if (!result.ok) {
@@ -370,6 +359,8 @@ export class DesktopDataOperations {
       const notice = await this.api.takeNotesImportNotice()
       if (this.lifecycle === 'disposed' || notice === null || this.busy()) return
       const text = notice.fileName === undefined ? 'Imported notes.' : `Imported “${notice.fileName}”.`
+      // The notice replaces a result that an operation left meanwhile, so that result's timer must not dismiss it.
+      this.clearTimer()
       this.publish({
         phase: 'done',
         text: notice.replacedFolder === null ? text : `${text} Your previous notes are in “${notice.replacedFolder}”.`,

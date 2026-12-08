@@ -39,11 +39,18 @@ export function createElectronEditorServices(): EditorServices {
   // The experimental Claude answers setting, kept current from the main process. It reads as off
   // until the main process replies, so an early Cmd+P does nothing rather than asking.
   let agentEnabled = false
+  // A menu change is newer than the reply to the initial read, whichever arrives first.
+  let agentEnabledChanged = false
   void window.treeApi.getAgentEnabled?.().then(
-    (enabled) => (agentEnabled = enabled),
+    (enabled) => {
+      if (!agentEnabledChanged) agentEnabled = enabled
+    },
     () => undefined,
   )
-  window.treeApi.onAgentEnabledChanged?.((enabled) => (agentEnabled = enabled))
+  window.treeApi.onAgentEnabledChanged?.((enabled) => {
+    agentEnabledChanged = true
+    agentEnabled = enabled
+  })
   return {
     ...(window.treeApi.imageToText === undefined ? {} : { imageToText: window.treeApi.imageToText }),
     ...(window.treeApi.askAgent === undefined ? {} : { askAgent: window.treeApi.askAgent }),

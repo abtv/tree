@@ -792,10 +792,22 @@ describe('cut', () => {
   it('marks the next text edit standalone', async () => {
     const f = await fixture()
     const mark = vi.spyOn(f.store, 'markNextTextEditStandalone')
+    const input = textarea('hello')
+    input.setSelectionRange(1, 3)
 
-    f.handlers().onCut()
+    f.handlers().onCut({ currentTarget: input } as never)
 
     expect(mark).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §10
+  it('marks nothing when the cut has nothing selected', async () => {
+    const f = await fixture()
+    const mark = vi.spyOn(f.store, 'markNextTextEditStandalone')
+
+    f.handlers().onCut({ currentTarget: textarea('hello') } as never)
+
+    expect(mark).not.toHaveBeenCalled()
   })
 })
 

@@ -4,6 +4,7 @@ import {
   wordMotionTarget,
   firstNonWhitespace,
   imageTextReturnCursor,
+  isWordMotion,
   lineFirstNonBlank,
   lineLastCharacter,
   normalLineCursor,
@@ -276,6 +277,11 @@ describe('Vim image text return cursor', () => {
 })
 
 describe('Vim word motions at boundaries', () => {
+  it('recognizes each word motion key and no other key', () => {
+    expect(['w', 'W', 'b', 'B', 'e', 'E', 'ge'].every(isWordMotion)).toBe(true)
+    expect(['', 'g', 'x', 'eE', 'Enter'].some(isWordMotion)).toBe(false)
+  })
+
   it('moves across whitespace runs and stops at the next word start', () => {
     expect(wordMotionTarget('one  two', 0, 'w')).toBe(5)
     expect(wordMotionTarget('one  two', 3, 'w')).toBe(5)
@@ -328,6 +334,16 @@ describe('Vim text-object boundaries', () => {
     expect(textObjectRange(text, 7, 'a', 'W')).toEqual({ start: 6, end: 15 })
     expect(textObjectRange(text, 16, 'i', 'w')).toEqual({ start: 15, end: 20 })
     expect(textObjectRange(text, 1, 'i', 'w', 2)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.2.17
+  // Expected range verified with Vim using yaw on the same two-line text: the line break is not
+  // trailing whitespace, so the object takes the whitespace before the word.
+  it('includes preceding whitespace for an around-word object that ends its line before another line', () => {
+    const text = 'x first\nnext'
+
+    expect(textObjectRange(text, 3, 'a', 'w')).toEqual({ start: 1, end: 7 })
+    expect(textObjectRange(text, 3, 'a', 'W')).toEqual({ start: 1, end: 7 })
   })
 
   // @requirement PRODUCT.md §20.2.17

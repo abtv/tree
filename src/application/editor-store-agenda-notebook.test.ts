@@ -127,6 +127,188 @@ it('saves a week fold without folding the opened day', async () => {
   expect(restarted.getNotebookSections().find(({ day }) => day === today)).toMatchObject({ collapsed: true, rows: [] })
 })
 
+// @requirement PRODUCT.md §23.5
+it('folds the opened day only from that day and keeps the fold until another day or mode is chosen', async () => {
+  const tomorrow = dayNumberOf({ year: 2026, month: 10, day: 9 })
+  const { store } = await initialize()
+  store.openAgenda()
+  store.createNotebookChild()
+  store.selectNotebookDay(tomorrow)
+  store.createNotebookChild()
+  store.selectNotebookDay(today, 'day')
+  const folded = () => ready(store).agendaNotebook?.focusedCollapsed
+
+  store.selectNotebookDay(today)
+  expect(folded()).toBe(false)
+
+  store.toggleNotebookDay(tomorrow)
+  expect(folded()).toBe(false)
+
+  store.toggleNotebookDay(today)
+  store.selectNotebookDay(today)
+  expect(folded()).toBe(true)
+
+  store.selectNotebookDay(today, 'day')
+  expect(folded()).toBe(false)
+
+  store.toggleNotebookDay(today)
+  store.selectNotebookDay(tomorrow)
+  expect(folded()).toBe(false)
+})
+
+// @requirement PRODUCT.md §23.6
+it('selects a note of another day under that day, and a note of the entered branch inside the branch', async () => {
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        {
+          id: agendaDayId(today),
+          text: '2026-10-08',
+          children: [{ id: 'parent', text: 'Parent', children: [{ id: 'child', text: 'Child', children: [] }] }],
+        },
+        { id: agendaDayId(today + 1), text: '2026-10-09', children: [{ id: 'next', text: 'Next', children: [] }] },
+      ],
+    },
+  })
+  store.openAgenda()
+  store.selectNode('parent', 0)
+
+  store.selectNode('next', 1)
+
+  expect(ready(store).location).toEqual({ currentParentId: agendaDayId(today + 1), selectedNodeId: 'next' })
+  expect(ready(store).agendaNotebook).toMatchObject({ day: today + 1, headingSelected: false })
+
+  store.selectNode('parent', 0)
+  store.enter()
+  store.selectNode('child', 1)
+
+  expect(ready(store).location).toEqual({ currentParentId: 'parent', selectedNodeId: 'child' })
+  expect(ready(store).focus).toMatchObject({ nodeId: 'child', cursor: 1 })
+
+  // Above the first row of an entered note stands the note, not the date.
+  store.moveSelection('up', 0)
+
+  expect(ready(store).location).toEqual({ currentParentId: 'parent', selectedNodeId: 'parent' })
+  expect(ready(store).agendaNotebook?.headingSelected).toBe(false)
+})
+
+// @requirement PRODUCT.md §23.7
+it('does not strike through a date heading', async () => {
+  const day = agendaDayId(today)
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [{ id: day, text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] }],
+    },
+  })
+  store.openAgenda()
+  const before = ready(store).document
+
+  expect(ready(store).location).toEqual({ currentParentId: day, selectedNodeId: day })
+  expect(store.toggleStrikethrough(day, day)).toBe(false)
+  expect(ready(store).document).toBe(before)
+})
+
+// @requirement PRODUCT.md §23.1
+it('keeps the shown day and the Tree origin when Agenda is opened while it is open', async () => {
+  const { store } = await initialize()
+  store.openAgenda(4)
+  store.selectNotebookDay(today + 1)
+
+  store.openAgenda(9)
+
+  expect(ready(store).agendaNotebook).toMatchObject({
+    day: today + 1,
+    origin: { location: treeLocation, cursor: 4 },
+  })
+})
+
+// @requirement PRODUCT.md §23.5
+it('lists no day sections outside Agenda, and selecting a day changes no list structure', async () => {
+  const { store } = await initialize()
+  const nextDay = dayNumberOf({ year: 2026, month: 10, day: 9 })
+
+  expect(store.getNotebookSections()).toEqual([])
+
+  store.openAgenda()
+  const version = ready(store).structuralVersion
+  store.selectNotebookDay(nextDay)
+
+  expect(ready(store).agendaNotebook).toMatchObject({ day: nextDay, mode: 'week', headingSelected: true })
+  expect(ready(store).structuralVersion).toBe(version)
+})
+
+// @requirement PRODUCT.md §23.1
+it('takes Today from the local calendar date when the platform supplies no date', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(2026, 0, 31, 12))
+    const store = new EditorStore(
+      {
+        load: async () => oldState,
+        save: async () => undefined,
+        readClipboard: async () => ({ kind: 'text', text: '' }),
+        writeAttachment: async () => undefined,
+        cleanupAttachments: async () => undefined,
+      },
+      () => 'unused',
+    )
+    await store.initialize()
+
+    store.openAgenda()
+
+    expect(ready(store).agendaNotebook?.today).toBe(dayNumberOf({ year: 2026, month: 1, day: 31 }))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('folds no day outside Agenda or from inside a note, and selects the date when its fold hides the selection', async () => {
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        {
+          id: agendaDayId(today),
+          text: '2026-10-08',
+          children: [{ id: 'parent', text: 'Parent', children: [{ id: 'child', text: 'Child', children: [] }] }],
+        },
+      ],
+    },
+  })
+  store.toggleNotebookDay(today)
+
+  expect(store.createNotebookChild()).toBe(false)
+  expect(ready(store).agendaNotebook).toBeUndefined()
+
+  store.openAgenda()
+  store.selectNode('parent', 2)
+
+  expect(store.createNotebookChild()).toBe(false)
+
+  store.toggleNotebookDay(today)
+
+  expect(ready(store).agendaNotebook).toMatchObject({ mode: 'week', headingSelected: true })
+  expect(ready(store).location).toEqual({ currentParentId: agendaDayId(today), selectedNodeId: agendaDayId(today) })
+
+  store.toggleNotebookDay(today)
+  store.selectNode('parent', 2)
+  store.selectNotebookDay(today, 'day')
+  store.selectNode('parent', 2)
+  store.enter()
+  store.toggleNotebookDay(today)
+
+  expect(ready(store).location.currentParentId).toBe('parent')
+  expect(ready(store).agendaNotebook?.focusedCollapsed).not.toBe(true)
+})
+
 // @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §23.15
 it('restores the same week and note and does not save when only browsing', async () => {
@@ -234,6 +416,33 @@ it('returns to the date heading when the note selected in the week was deleted',
   await store.flushPersistence()
 })
 
+// @requirement PRODUCT.md §23.15
+it('returns from another opened day to the week note that the first opened day left', async () => {
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'original', text: 'Original', children: [] }] },
+      ],
+    },
+  })
+  store.selectNotebookDay(today, 'day')
+
+  expect(ready(store).agendaNotebook).toBeUndefined()
+
+  store.openAgenda()
+  store.selectNode('original', 3)
+  store.selectNotebookDay(today, 'day')
+  store.selectNotebookDay(today + 1, 'day')
+
+  store.leave()
+
+  expect(ready(store).agendaNotebook).toMatchObject({ mode: 'week', day: today, headingSelected: false })
+  expect(ready(store).focus).toMatchObject({ nodeId: 'original', cursor: 3 })
+})
+
 // @requirement PRODUCT.md §23.5
 // @requirement PRODUCT.md §23.15
 it.each([
@@ -297,6 +506,84 @@ it.each(['Tree', 'another week'])('reveals the date when its first note is undon
   expect(store.getNotebookSections().find(({ day }) => day === editedDay)?.rows).toEqual([])
   store.redo()
   expect(ready(store).focus.nodeId).toBe('note-1')
+})
+
+// @requirement PRODUCT.md §23.8
+it.each(['removes its only note', 'changes one of its notes'])(
+  'opens the day with the Tree place as its origin when Undo from Tree %s',
+  async (change) => {
+    const { store } = await initialize()
+    store.openAgenda()
+    store.createNotebookChild()
+    if (change === 'changes one of its notes') store.createSibling('after')
+    store.closeAgenda()
+    store.selectNode('tree', 3)
+
+    store.undo()
+
+    expect(ready(store).agendaNotebook).toEqual({
+      today,
+      day: today,
+      mode: 'day',
+      headingSelected: change === 'removes its only note',
+      focusedCollapsed: false,
+      origin: { location: treeLocation, cursor: 3 },
+      collapsedDays: new Set(),
+    })
+
+    store.closeAgenda()
+
+    expect(ready(store).location).toEqual(treeLocation)
+    expect(ready(store).focus).toMatchObject({ nodeId: 'tree', cursor: 3 })
+  },
+)
+
+// @requirement PRODUCT.md §23.8
+// @requirement PRODUCT.md §23.15
+it('shows a nested note that Undo restores in the week under its day, with its folded parent opened', async () => {
+  const day = agendaDayId(today)
+  const { store } = await initialize({
+    ...oldState,
+    version: 8,
+    document: {
+      ...oldState.document,
+      agendaDays: [
+        {
+          id: day,
+          text: '2026-10-08',
+          children: [
+            {
+              id: 'parent',
+              text: 'Parent',
+              children: [
+                { id: 'first', text: 'First', children: [] },
+                { id: 'second', text: 'Second', children: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    view: { expandedIds: ['parent'] },
+  })
+  store.openAgenda()
+  store.selectNode('first', 0)
+  store.deleteSelected()
+  store.selectNode('parent', 0)
+  store.toggleExpansion('parent')
+
+  store.undo()
+
+  expect(ready(store).agendaNotebook).toMatchObject({ day: today, mode: 'week', headingSelected: false })
+  expect(ready(store).location).toEqual({ currentParentId: day, selectedNodeId: 'first' })
+  expect(ready(store).focus.nodeId).toBe('first')
+  expect(ready(store).expansion.expandedIds.has('parent')).toBe(true)
+  expect(
+    store
+      .getNotebookSections()
+      .find((section) => section.day === today)
+      ?.rows.map((row) => row.node.id),
+  ).toEqual(['parent', 'first', 'second'])
 })
 
 // @requirement PRODUCT.md §23.2

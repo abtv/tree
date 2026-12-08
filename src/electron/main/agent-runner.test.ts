@@ -323,6 +323,11 @@ describe('toolListProblem', () => {
       ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch'],
       'tools that Tree does not allow: Bash, Read, Write, Edit, Glob and 2 more.',
     ],
+    [
+      'exactly as many tools as a message can name',
+      ['Bash', 'Read', 'Write', 'Edit', 'Glob'],
+      'tools that Tree does not allow: Bash, Read, Write, Edit, Glob.',
+    ],
   ])('reports %s', (_name, tools, problem) => {
     expect(toolListProblem(tools)).toBe(`Claude Code offers ${problem}`)
   })
@@ -419,6 +424,31 @@ describe('agentActivity', () => {
       assistantBlocks({ type: 'tool_use', input: { query: 'example' } }),
       undefined,
     ],
+    [
+      'a directory by its path',
+      assistantBlocks({ type: 'tool_use', name: 'Glob', input: { path: '/example/notes' } }),
+      'Glob: /example/notes',
+    ],
+    [
+      'no activity for a named block that is not a tool call',
+      assistantBlocks({ type: 'server_tool_use', name: 'web_search' }),
+      undefined,
+    ],
+    [
+      'no activity for content outside a model or user message',
+      { type: 'system', message: { content: [{ type: 'text', text: 'Note' }] } },
+      undefined,
+    ],
+    [
+      'the latest readable block when a later item is not an object',
+      assistantBlocks({ type: 'thinking', thinking: 'A plan' }, 'unreadable'),
+      'thinking',
+    ],
+    [
+      'tool results beside an item that is not an object',
+      { type: 'user', message: { content: ['unreadable', { type: 'tool_result', content: 'Found' }] } },
+      'reading tool results',
+    ],
   ])('describes %s', (_case, event, activity) => {
     expect(agentActivity(event)).toBe(activity)
   })
@@ -479,6 +509,20 @@ describe('agentUsage', () => {
     })
 
     expect(usage).toStrictEqual({ model: 'claude-haiku-example', inputTokens: 0, outputTokens: 0, deniedTools: 0 })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('ignores model usage entries that are not objects', () => {
+    const usage = agentUsage({
+      usage: { input_tokens: 12, output_tokens: 3 },
+      modelUsage: {
+        'claude-first-example': 5,
+        'claude-haiku-example': { outputTokens: 3 },
+        'claude-last-example': null,
+      },
+    })
+
+    expect(usage).toStrictEqual({ model: 'claude-haiku-example', inputTokens: 12, outputTokens: 3, deniedTools: 0 })
   })
 
   // @requirement PRODUCT.md §28.5
@@ -885,6 +929,7 @@ describe('createAgentRunner', () => {
       'First problem. Second problem.',
     ],
     [{ subtype: 'error_max_turns', result: undefined }, 'error_max_turns'],
+    [{ is_error: true, subtype: undefined, result: undefined }, 'Claude failed.'],
   ])('rejects with the reason of the error result %j', async (fields, message) => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
@@ -901,7 +946,7 @@ describe('createAgentRunner', () => {
     await discover()
     const running = await child(1)
 
-    running.stderr.emit('data', 'Loading\nThe connection failed.\n')
+    running.stderr.emit('data', 'Loading\nRetrying\nThe connection failed.\n')
     running.emit('close', 1, null)
 
     await rejected
@@ -964,15 +1009,78 @@ describe('createAgentRunner', () => {
   // @requirement PRODUCT.md §28.3
   it('starts no process for a request canceled before it runs', async () => {
     const controller = new AbortController()
+    const progress = vi.fn()
     controller.abort()
 
-    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
-    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
-    await discover()
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal, progress)
 
-    await rejected
+    await expect(pending).rejects.toThrow('The request was canceled.')
     await settle()
-    expect(children).toHaveLength(1)
+    expect(progress).not.toHaveBeenCalled()
+    expect(execFile).not.toHaveBeenCalled()
+    expect(children).toHaveLength(0)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('starts no process for a request canceled while Tree checks the login', async () => {
+    let reportLogin: () => void = () => undefined
+    vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+      const callback = args[3] as (error: Error | null, stdout: string) => void
+      reportLogin = () => callback(null, SUBSCRIPTION_LOGIN)
+      return { stdin: { end: vi.fn() } } as unknown as ReturnType<typeof execFile>
+    })
+    const controller = new AbortController()
+    const outcome = createRunner()
+      .ask('Question', 'parent-1', controller.signal)
+      .catch((error: unknown) => error)
+    await vi.waitFor(() => expect(execFile).toHaveBeenCalled())
+
+    controller.abort()
+
+    expect(await Promise.race([outcome, settle()])).toEqual(new Error('The request was canceled.'))
+    reportLogin()
+    await settle()
+    expect(children).toHaveLength(0)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('cancels a request at once while Tree reads the connected tools, and keeps that run for the next request', async () => {
+    const runner = createRunner()
+    const controller = new AbortController()
+    const outcome = runner.ask('First question', 'parent-1', controller.signal).catch((error: unknown) => error)
+    const discovery = await child(0)
+
+    controller.abort()
+
+    expect(await Promise.race([outcome, settle()])).toEqual(new Error('The request was canceled.'))
+    // The discovery run belongs to the runner, not to the request that waited for it.
+    expect(discovery.kill).not.toHaveBeenCalled()
+    const next = runner.ask('Second question', 'parent-1')
+    await discover([GOOGLE_DOCUMENT])
+    const nextProcess = await answer(1, result())
+    await expect(next).resolves.toMatchObject({ text: 'Answer' })
+    expect(argument(nextProcess, '--allowedTools')).toBe(`ToolSearch,${GOOGLE_DOCUMENT}`)
+    expect(children).toHaveLength(2)
+  })
+
+  // @requirement PRODUCT.md §28.3
+  it('leaves no cancel listener on the signal of an answered request', async () => {
+    const controller = new AbortController()
+    const added = vi.spyOn(controller.signal, 'addEventListener')
+    const removed = vi.spyOn(controller.signal, 'removeEventListener')
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    await discover()
+    await answer(1, result())
+
+    await pending
+    await settle()
+
+    const listeners = added.mock.calls.map(([type, listener]) => [type, listener])
+    expect(listeners).not.toHaveLength(0)
+    expect(listeners.every(([type]) => type === 'abort')).toBe(true)
+    const removals = removed.mock.calls.map(([type, listener]) => [type, listener])
+    expect(removals).toHaveLength(listeners.length)
+    expect(removals).toEqual(expect.arrayContaining(listeners))
   })
 
   // @requirement PRODUCT.md §28.3
@@ -1099,6 +1207,58 @@ describe('createAgentRunner', () => {
     expect(running.kill).toHaveBeenCalledWith('SIGTERM')
   })
 
+  it('answers a request whose output is exactly 16 MiB', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    const running = await child(1)
+    const events = `${JSON.stringify(init())}\n\n${JSON.stringify(result())}\n`
+    const padding = ' '.repeat(16 * 1024 * 1024 - events.length)
+
+    running.stdout.emit('data', events.replace('\n\n', `\n${padding}\n`))
+
+    await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it('keeps only the first 64 KiB that a failing process wrote to its error output', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    const kept = 'x'.repeat(64 * 1024 - 'Loading\n'.length)
+    const rejected = expect(pending).rejects.toThrow(kept)
+    await discover()
+    const running = await child(1)
+
+    running.stderr.emit('data', 'Loading\n')
+    running.stderr.emit('data', kept)
+    running.stderr.emit('data', '\nLate problem.')
+    running.emit('close', 1, null)
+
+    await rejected
+  })
+
+  it('answers a request whose process fails to take the question on its input', async () => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+    const running = await child(1)
+
+    expect(() => running.stdin.emit('error', new Error('write EPIPE'))).not.toThrow()
+    running.emitEvents(init(), result())
+
+    await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  it('does not signal an answered process that has exited when the application quits', async () => {
+    const runner = createRunner()
+    const pending = runner.ask('Question', 'parent-1')
+    await discover()
+    const running = await answer(1, result())
+    await pending
+    await settle()
+
+    runner.cancelAll()
+
+    expect(running.kill.mock.calls).toEqual([['SIGTERM']])
+  })
+
   // @requirement PRODUCT.md §28.4
   it('lists the tools Claude may use now and the listed tools that no service offers', async () => {
     const runner = createRunner()
@@ -1196,6 +1356,20 @@ describe('createAgentRunner', () => {
     await respond(1, { type: 'system', subtype: 'hook_started' }, { type: 'rate_limit_event' }, init(), result())
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.4
+  it('waits for the tool list of the discovery run through events that no model wrote', async () => {
+    const policy = createRunner().toolPolicy()
+
+    await respond(
+      0,
+      { type: 'system', subtype: 'hook_started' },
+      { type: 'rate_limit_event' },
+      init(['ToolSearch', JIRA_ISSUE]),
+    )
+
+    await expect(policy).resolves.toMatchObject({ allowed: ['ToolSearch', JIRA_ISSUE] })
   })
 
   // @requirement PRODUCT.md §28.4

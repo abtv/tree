@@ -46,6 +46,15 @@ function searchText(store: EditorStore, rootIndex: number): string | undefined {
   return ready(store).document.roots[rootIndex]!.attachment?.searchText
 }
 
+it('stores the recognized paragraphs of an image as lines of its search text', async () => {
+  const store = await setup(vi.fn(async () => ['First line', 'Second line']))
+
+  store.reindexAllImages()
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(searchText(store, 0)).toBe('First line\nSecond line')
+})
+
 // @requirement PRODUCT.md §15.1
 it('retires pending recognition before a shutdown flush and allows a later reindex', async () => {
   let finish!: (text: string[]) => void

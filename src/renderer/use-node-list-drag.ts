@@ -192,7 +192,6 @@ export function useNodeListDrag({
       )
         return
       dragFreeze.end()
-      suppressClickRef.current = false
       pressPointRef.current = { x: event.clientX, y: event.clientY }
       pointerYRef.current = event.clientY
       pointerXRef.current = event.clientX
@@ -333,6 +332,16 @@ export function useNodeListDrag({
   const onLostPointerCapture = (event: ReactPointerEvent<HTMLElement>): void => {
     if (event.pointerId === freeze?.pointerId) cancelDrag()
   }
+
+  // The suppression belongs to the drag's own release. A release that produces no click, as a touch drag does,
+  // must not swallow the click of a later press, wherever that press lands.
+  useEffect(() => {
+    const expire = (): void => {
+      suppressClickRef.current = false
+    }
+    document.addEventListener('pointerdown', expire, true)
+    return () => document.removeEventListener('pointerdown', expire, true)
+  }, [])
 
   const onListClick = useCallback((event: ReactMouseEvent<HTMLElement>): void => {
     if (!suppressClickRef.current) return

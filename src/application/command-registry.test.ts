@@ -83,6 +83,60 @@ describe('command registry', () => {
     expect(find('q')[0]).toBe('quit')
   })
 
+  it('labels each toggle by what it does in the current state and other commands by their description', () => {
+    const off = {
+      alwaysOnTop: false,
+      appearance: 'system',
+      vimEnabled: false,
+      lineNumbers: false,
+      view: 'tree',
+    } as const
+    const on = {
+      ...off,
+      alwaysOnTop: true,
+      vimEnabled: true,
+      lineNumbers: true,
+      marked: true,
+      starred: true,
+      tabPinned: true,
+    }
+    const names = [
+      'toggle-mark-node',
+      'toggle-star-node',
+      'toggle-vim-editing',
+      'toggle-line-numbers',
+      'toggle-pin-tab',
+      'toggle-always-on-top',
+      'show-agenda',
+      'show-tree',
+      'quit',
+    ]
+    const commands = names.map((name) => commandRegistry.find((command) => command.name === name)!)
+
+    expect(commands.map((command) => actionLabel(command, off))).toEqual([
+      'Mark node',
+      'Star node',
+      'Turn on Vim editing',
+      'Show line numbers',
+      'Pin tab',
+      'Float window on top',
+      'Open Agenda',
+      'Open Tree',
+      commands.at(-1)!.description,
+    ])
+    expect(commands.map((command) => actionLabel(command, on))).toEqual([
+      'Remove mark',
+      'Remove star',
+      'Turn off Vim editing',
+      'Hide line numbers',
+      'Unpin tab',
+      'Stop floating window',
+      'Open Agenda',
+      'Open Tree',
+      commands.at(-1)!.description,
+    ])
+  })
+
   it('keeps quit unchecked in every context', () => {
     const quit = commandRegistry.find((command) => command.name === 'quit')!
 
