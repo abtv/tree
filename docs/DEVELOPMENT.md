@@ -564,7 +564,7 @@ The selector does not infer test coverage through the Electron production build,
 
 Browser E2E has no affected-spec selection. A change to `src/web/`, `e2e/web/`, or shared interface code that the browser build displays requires the full browser suite before the commit: run `npm run test:web:chromium`. When it is unclear whether the browser build is affected, run the suite. The suite is short enough that selection saves little, and a selected subset cannot detect a stale expectation in a spec that the change did not edit.
 
-Shared fixture or interaction infrastructure, startup/shutdown, process/IPC, filesystem/persistence, clipboard/attachments, native shortcuts, security, dependencies/toolchain and scale-sensitive changes still require full local functional validation under the High Risk row. Unbounded functional impact also requires broader coverage. Electron performance scope is selected separately. Weekly/manual CI covers every regression case through the Linux/macOS union; this command does not filter CI or the serial visible performance suite. Regressions outside the locally exercised scope may first appear in the next weekly or manual run.
+Shared fixture or interaction infrastructure, startup/shutdown, process/IPC, filesystem/persistence, clipboard/attachments, native shortcuts, security, dependencies/toolchain and scale-sensitive changes still require full local functional validation under the High Risk row. Unbounded functional impact also requires broader coverage. Electron performance scope is selected separately. Weekly/manual CI covers every regression case through the Linux/macOS union; this command does not filter CI or the serial visible performance suite. Regressions outside the locally exercised scope may first appear in the next weekly or manual run. Screenshot comparisons are the exception: the hosted macOS job skips them ([Screenshot Rendering Scale](#screenshot-rendering-scale)), so a pixel regression outside the locally exercised specs appears only in the next full local run. Run the full local suite when a pixel-affecting change cannot be bounded to selected specs.
 
 For a contained change, use a concise conversation plan, a focused development loop, the tier's required validation, and a primary-agent diff review. Add a working plan, independent reviewer, or separate product verifier only under the triggers in `AGENTS.md` §§8 and 13. A user-visible change still needs product verification by the primary agent when no separate verifier is required. Keep defect-first regressions, boundary tests, and visual evidence whenever their specific triggers in `AGENTS.md` §9 apply.
 
@@ -598,11 +598,14 @@ npm run test:e2e -- e2e/electron/screenshot-stability.spec.ts --repeat-each=12 -
 
 Also repeat an existing `toHaveScreenshot` test, such as `e2e/electron/typed-input.spec.ts --grep 'operator-like punctuation'`, under both worker counts. Do not regenerate baselines merely because a comparison failed: first verify the canonical scale and inspect actual, expected, and diff images. Regenerate only baselines that disagree with confirmed stable rendering, and inspect every changed baseline under the visual workflow below. The scale decision is recorded in [ADR 0019](decisions/0019-canonical-e2e-rendering-scale.md). These checks cover canonical screenshot rendering. The Product Owner verifies native Retina presentation through the regular application (`npm run dev`) on a Retina display.
 
-The macOS 15 CI runner and newer macOS hosts can rasterize the same glyphs differently at the
-canonical scale. When that difference is confirmed, keep the ordinary baseline and give the affected
-assertion a `macOSSnapshot()` name with a companion `-macos15-darwin.png` baseline. The helper selects
-the companion by host version before comparing any pixels. Use the same comparison settings on
-both hosts, and inspect both variants when a UI change affects the captured state.
+Screenshot baselines are compared only on the local macOS host that captured them
+([ADR 0039](decisions/0039-screenshot-baselines-compared-on-the-capturing-host.md)). Another macOS
+release or the hosted runner can rasterize the same glyphs differently at the canonical scale, so
+the hosted macOS E2E job passes `--ignore-snapshots`: it runs every case with its other assertions
+and skips `toHaveScreenshot` and `toMatchSnapshot`. Do not add per-host baseline variants or widen
+comparison settings to make another host pass. Hosted CI therefore does not detect a pixel
+regression. A local run does: the affected specs for a contained change, and the full local suite
+for High Risk changes, including every dependency update (§15).
 
 ### Validation Evidence and Reuse
 

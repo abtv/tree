@@ -119,7 +119,9 @@ publication is serialized without canceling in-flight work. Required checks and 
 must remain available; an expired artifact or changed validation attempt fails closed.
 
 Full Electron CI runs weekly on Sunday at 02:00 UTC, manually, and for release
-candidates. Two `macos-15` shards run `playwright.macos.config.ts`. One
+candidates. Two `macos-15` shards run `playwright.macos.config.ts` with
+`--ignore-snapshots`; screenshot baselines are compared only locally
+([Development Guide §9](DEVELOPMENT.md#screenshot-rendering-scale)). One
 `ubuntu-24.04` job runs `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
 three workers; Linux uses four. macOS has a 20-minute job limit; Linux has a
 12-minute limit. Linux retains zero retries; macOS retains the regression
@@ -132,7 +134,9 @@ limitations are described under [What the memory suite can detect](DEVELOPMENT.m
 
 The initial platform split replaced six macOS preparations with four plus one Linux
 preparation. Independent functional tests moved to Linux. macOS retained native
-integration and screenshot checks. The initial allocation had 219 Linux cases,
+integration and screenshot checks; the hosted job later stopped comparing screenshots
+([ADR 0039](decisions/0039-screenshot-baselines-compared-on-the-capturing-host.md)).
+The initial allocation had 219 Linux cases,
 782 macOS cases and 22 shared boundary cases, covering all 979 original cases.
 These counts describe the migration, not quotas. Keep long functional/visual
 sequences together on macOS when splitting would duplicate their interactions.

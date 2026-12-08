@@ -14,7 +14,6 @@ import {
   showView,
   test,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 const date = '2026-10-08'
 const calendarRoot = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
@@ -97,9 +96,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
 
             await window.mouse.move(600, 20)
 
-            await expect(window).toHaveScreenshot(
-              macOSSnapshot(screenshotName(`temporal-dates-${view}-${appearance}.png`)),
-            )
+            await expect(window).toHaveScreenshot(screenshotName(`temporal-dates-${view}-${appearance}.png`))
           }
         }
       },
@@ -239,7 +236,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
             'color',
             await second.evaluate((el) => getComputedStyle(el).color),
           )
-          await expect(window).toHaveScreenshot(macOSSnapshot(screenshotName(`tree-dates-selected-${appearance}.png`)))
+          await expect(window).toHaveScreenshot(screenshotName(`tree-dates-selected-${appearance}.png`))
 
           await window.keyboard.press('Escape')
         }

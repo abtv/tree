@@ -13,7 +13,6 @@ import {
   setMainWindowBounds,
   showView,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -90,7 +89,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       expect(await bulletColor('report')).toBe(markColor)
       expect(await bulletColor('budget')).toBe(markColor)
       expect(await bulletColor('plain')).not.toBe(markColor)
-      await expect(window).toHaveScreenshot(macOSSnapshot(`mark-tree-${appearance}.png`))
+      await expect(window).toHaveScreenshot(`mark-tree-${appearance}.png`)
 
       await row('budget').locator('.node-input').focus()
       await expect(row('budget').locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
@@ -132,7 +131,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
         }),
       )
       expect(alignment.every((difference) => difference <= 3)).toBe(true)
-      await expect(popup).toHaveScreenshot(macOSSnapshot(`mark-search-${appearance}.png`))
+      await expect(popup).toHaveScreenshot(`mark-search-${appearance}.png`)
       await window.keyboard.press('Escape')
 
       await showView(app, 'agenda')
@@ -145,7 +144,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
 
       await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
       await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
-      await expect(window).toHaveScreenshot(macOSSnapshot(`mark-agenda-${appearance}.png`))
+      await expect(window).toHaveScreenshot(`mark-agenda-${appearance}.png`)
     })
   }
 })

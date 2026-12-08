@@ -23,7 +23,6 @@ import {
   typeInto,
   writeClipboardText,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 const launchTree = (userDataDir: string) => launchTreeBase(userDataDir, { initialMode: 'normal' })
 
@@ -164,11 +163,11 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
     // The pale highlight differs from the tint by less than the default per-pixel threshold.
     await expect(row).toHaveAttribute('style', /--active-line-top: 20px/)
-    await expect(row).toHaveScreenshot(macOSSnapshot('vim-visual-active-line-selection-light.png'), { threshold: 0.02 })
+    await expect(row).toHaveScreenshot('vim-visual-active-line-selection-light.png', { threshold: 0.02 })
 
     await window.emulateMedia({ colorScheme: 'dark' })
 
-    await expect(row).toHaveScreenshot(macOSSnapshot('vim-visual-active-line-selection-dark.png'), { threshold: 0.02 })
+    await expect(row).toHaveScreenshot('vim-visual-active-line-selection-dark.png', { threshold: 0.02 })
   })
 
   test.describe('wrapped Normal navigation', { tag: '@render' }, () => {
@@ -2309,7 +2308,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
       await expect(editor).toHaveJSProperty('selectionStart', 7)
       await expect(editor).toHaveJSProperty('selectionEnd', 8)
-      await expect(window.locator('.node-list')).toHaveScreenshot(macOSSnapshot('vim-paste-ends-visual-light.png'))
+      await expect(window.locator('.node-list')).toHaveScreenshot('vim-paste-ends-visual-light.png')
     },
   )
 

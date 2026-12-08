@@ -42,5 +42,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Accepted | 2026-12-05 |
 | [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Accepted | 2026-12-05 |
 | [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Accepted | 2026-12-06 |
+| [0039](0039-screenshot-baselines-compared-on-the-capturing-host.md) | Screenshot Baselines Compared on the Capturing Host | Accepted | 2026-12-08 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

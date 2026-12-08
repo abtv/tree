@@ -12,7 +12,6 @@ import {
   startRowDrag,
   test,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 function row(window: Page, index: number): ReturnType<Page['getByRole']> {
   return window.getByRole('textbox', { name: `Node ${index}`, exact: true })
@@ -138,7 +137,7 @@ test.describe('windowed node list', () => {
       const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
 
       // The mode-toggle suite owns the Vim status label in this image.
-      await expect(window).toHaveScreenshot(macOSSnapshot('windowed-unfocused-drag-scrolled-vim.png'), { clip })
+      await expect(window).toHaveScreenshot('windowed-unfocused-drag-scrolled-vim.png', { clip })
 
       await window.keyboard.press('Escape')
       await window.mouse.up()

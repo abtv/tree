@@ -20,7 +20,6 @@ import {
   seedDocument,
   test,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 function seed(userDataDir: string): void {
   seedDocument(userDataDir, {
@@ -144,7 +143,7 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
           'background-color',
           appearance === 'dark' ? 'rgb(63, 63, 63)' : 'rgb(251, 248, 241)',
         )
-        await expect(panel).toHaveScreenshot(macOSSnapshot(`export-${state}-${appearance}.png`))
+        await expect(panel).toHaveScreenshot(`export-${state}-${appearance}.png`)
       }
     }
 

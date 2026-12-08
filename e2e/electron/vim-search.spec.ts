@@ -17,7 +17,6 @@ import {
   test,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
-import { macOSSnapshot } from './macos-snapshot'
 
 test('keeps a long confirmed query inside the bottom status bar', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
@@ -428,13 +427,13 @@ test(
       await expect(window.locator('.search-count')).toHaveText('5')
       await expect(row.locator('a .search-match')).toHaveText('apple')
       expect(await row.boundingBox()).toEqual(before)
-      await expect(window).toHaveScreenshot(macOSSnapshot(`search-prompt-${appearance}.png`))
+      await expect(window).toHaveScreenshot(`search-prompt-${appearance}.png`)
 
       await window.keyboard.press('Enter')
 
       await expect(row.locator('.node-input')).toBeFocused()
       await expect(row.locator('.search-match-current')).toHaveText('apple')
-      await expect(window).toHaveScreenshot(macOSSnapshot(`search-current-${appearance}.png`))
+      await expect(window).toHaveScreenshot(`search-current-${appearance}.png`)
 
       await window.keyboard.press('Escape')
       await window.keyboard.press('0')

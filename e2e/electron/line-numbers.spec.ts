@@ -17,7 +17,6 @@ import {
   showView,
   test,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 // The gutter geometry and baselines, the saved preference and the command-panel toggle do not depend on the editing
 // mode, so Standard runs them; 'windowed line numbers' below presses Control+L in Vim Normal.
@@ -83,9 +82,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await expect(window.locator('.line-number')).toHaveText(['1', '2', '3'])
       await expectCompactNumbering(window.locator('.node-row'))
 
-      await expect(window.locator('.node-list')).toHaveScreenshot(
-        macOSSnapshot(screenshotName('line-numbers-tree-light.png')),
-      )
+      await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-light.png'))
       await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
       await window.emulateMedia({ colorScheme: 'dark' })
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))

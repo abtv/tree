@@ -49,8 +49,10 @@ jobs:
 
       # Each shard runs on its own machine, so the machine-global clipboard lock and the stubbed
       # global shortcut never contend across shards.
+      # Screenshot baselines are compared only on the machine that captured them: the hosted runner
+      # rasterizes glyphs differently, so it runs every case without its pixel comparisons.
       - name: Run Electron end-to-end tests
-        run: npx playwright test -c config/testing/playwright.macos.config.ts --shard=${{ matrix.shard }}/2 --workers=3
+        run: npx playwright test -c config/testing/playwright.macos.config.ts --shard=${{ matrix.shard }}/2 --workers=3 --ignore-snapshots
 
       - name: Upload Playwright report
         if: always()

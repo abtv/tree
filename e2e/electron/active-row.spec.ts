@@ -14,7 +14,6 @@ import {
   unlockSystemClipboard,
   writeClipboardImageSized,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 
 async function highlight(row: Locator) {
   return row.evaluate((element) => {
@@ -206,7 +205,7 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
         await window.emulateMedia({ colorScheme: appearance })
 
         await expect(window.locator('.node-list')).toHaveScreenshot(
-          macOSSnapshot(screenshotName(`active-single-line-${appearance}.png`)),
+          screenshotName(`active-single-line-${appearance}.png`),
           { threshold: 0.02 },
         )
       }
@@ -234,12 +233,9 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
       for (const appearance of ['light', 'dark'] as const) {
         await window.emulateMedia({ colorScheme: appearance })
 
-        await expect(window.locator('.node-list')).toHaveScreenshot(
-          macOSSnapshot(screenshotName(`active-row-${appearance}.png`)),
-          {
-            threshold: 0.02,
-          },
-        )
+        await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName(`active-row-${appearance}.png`), {
+          threshold: 0.02,
+        })
       }
       await window.keyboard.press('Meta+a')
       await expectTextLine(child)
@@ -552,7 +548,7 @@ test.describe('Active visual line in Vim', () => {
 
         await expectImageFrame(item)
         await expect(window.locator('.agenda-notebook')).toHaveScreenshot(
-          macOSSnapshot(`active-image-frame-agenda-${appearance}.png`),
+          `active-image-frame-agenda-${appearance}.png`,
           {
             threshold: 0.02,
           },
@@ -621,7 +617,7 @@ describeForEachEditingMode('image-only active row', ({ mode, screenshotName }) =
       for (const appearance of ['light', 'dark'] as const) {
         await window.emulateMedia({ colorScheme: appearance })
         await expect(window.locator('.scroll-viewport')).toHaveScreenshot(
-          macOSSnapshot(screenshotName(`image-only-frame-${appearance}.png`)),
+          screenshotName(`image-only-frame-${appearance}.png`),
           {
             threshold: 0.02,
           },

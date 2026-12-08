@@ -12,7 +12,6 @@ import {
   showView,
   test,
 } from './fixtures'
-import { macOSSnapshot } from './macos-snapshot'
 import type { Locator } from '@playwright/test'
 
 /** The drawn underline of every date-like span in an editor: its computed line, style and caret flag. */
@@ -128,9 +127,7 @@ test.describe('Date-like text indicator (standard editing)', { tag: '@render' },
         await window.emulateMedia({ colorScheme: appearance })
         await window.mouse.move(600, 20)
 
-        await expect(window).toHaveScreenshot(
-          macOSSnapshot(`date-like-${view.toLowerCase()}-${appearance}-standard.png`),
-        )
+        await expect(window).toHaveScreenshot(`date-like-${view.toLowerCase()}-${appearance}-standard.png`)
       }
 
       // A node that is no longer being edited shows the underline whatever the caret was doing.
