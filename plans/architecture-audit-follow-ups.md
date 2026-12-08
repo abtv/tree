@@ -220,7 +220,7 @@ The task order is the execution order.
 | F1a | Keyword-view selection and scrolling mark no pending change; characterization tests for F1  | —                        | High     | Done               |
 | F1b | One pure displayed-place module replaces the store copies                                   | F1a                      | High     | Done               |
 | F1c | The renderer uses the exported predicates instead of its own copies                         | F1b                      | Moderate | Done               |
-| F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Ready              |
+| F9  | The desktop preload is typed against a fully required desktop API, with a parity test       | —                        | Low      | Done               |
 | F8a | The Search result commands read the store's own tab flag                                    | —                        | Moderate | Ready              |
 | F8b | Tab menu state becomes `{ available, multiple, pinned }`; one tab-close rule                | F9                       | High     | Ready              |
 | F8c | One main-process owner for renderer-reported menu state                                     | F8b                      | High     | Ready              |
@@ -348,6 +348,7 @@ Statuses mean the following. `Ready` means authorized by the batch approval of 2
   - Runtime code is unchanged.
 - Validation: Low. Run `npm run check`. If runtime behavior changes, use High instead.
 - Roles: none beyond primary review.
+- Result (2026-12-08): `DesktopTreeApi` in `src/shared/ipc.ts`; the preload is typed against it. Removing `showReplacedNotesFolder` from the preload failed `npm run typecheck:node` (TS2375, member missing). The parity test lists the 62 members with `satisfies Record<keyof DesktopTreeApi, true>` and compares them with the runtime keys on Apple Silicon and Intel macOS. The optional `main.tsx` change was skipped: one stored reference would change when `window.treeApi` is read, and a shadowing declaration would be harder to follow than the 16 assertions.
 
 ### F8a: Store reads its own tab flag
 
@@ -624,7 +625,7 @@ Empty until F6a runs.
 
 ## Next Task
 
-F9.
+F8a.
 
 ## Not Scheduled
 

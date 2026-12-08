@@ -37,7 +37,7 @@ Checks continue querying the provider after download. Finding the same version k
 
 ### 7.4 Trusted IPC Boundary and External Links
 
-The main process treats the preload API as an untrusted boundary: every IPC call must originate from the configured application renderer, and IPC arguments are validated at runtime before filesystem, clipboard, or application operations run. Renderer navigation is restricted to the packaged renderer document (or the configured development renderer URL), while external links open only through the validated shell path.
+The main process treats the preload API as an untrusted boundary: every IPC call must originate from the configured application renderer, and IPC arguments are validated at runtime before filesystem, clipboard, or application operations run. Renderer navigation is restricted to the packaged renderer document (or the configured development renderer URL), while external links open only through the validated shell path. `TreeApi` (`src/shared/ipc.ts`) serves the desktop and browser contracts, so most of its members are optional. The preload object is typed as `DesktopTreeApi`, in which every member except `imageToText` (Apple Silicon macOS only) is required, so a missing member fails type checking; `src/electron/preload/index.test.ts` checks that the runtime keys match the member list.
 
 External hyperlink opening is handled by the Electron shell. The renderer renders editable link anchors and updates their destination from valid edited text, while the main process validates HTTP(S) URLs and delegates approved URLs to the operating system's default hyperlink application.
 

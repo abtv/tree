@@ -1,5 +1,71 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ipcChannels, ipcEvents, type TreeApi } from '../../shared/ipc'
+import { ipcChannels, ipcEvents, type DesktopTreeApi, type TreeApi } from '../../shared/ipc'
+
+// Every member of the desktop contract. `satisfies` makes the compiler reject a list that misses or adds one.
+const desktopMembers = {
+  imageToText: true,
+  askAgent: true,
+  cancelAgent: true,
+  onAgentProgress: true,
+  getUpdateCommands: true,
+  runUpdateCommand: true,
+  onUpdateCommandsChanged: true,
+  setRendererModalOpen: true,
+  onAboutRequested: true,
+  onAgentToolsRequested: true,
+  setAppUpdateBlocked: true,
+  checkAppUpdate: true,
+  confirmAppUpdate: true,
+  onAppUpdateRequested: true,
+  onAppUpdateFinished: true,
+  getAppearance: true,
+  setAppearance: true,
+  getCommandHistory: true,
+  getEmojiHistory: true,
+  setEmojiHistory: true,
+  setCommandHistory: true,
+  onAppearanceChanged: true,
+  quit: true,
+  quitWithoutSaving: true,
+  cancelQuit: true,
+  onQuitRequested: true,
+  onQuitFailed: true,
+  load: true,
+  isNotesRecoveryRequired: true,
+  save: true,
+  readClipboard: true,
+  writeClipboard: true,
+  writeClipboardContent: true,
+  writeAttachment: true,
+  readAttachment: true,
+  readAttachmentDimensions: true,
+  cleanupAttachments: true,
+  showEditorContextMenu: true,
+  getAlwaysOnTop: true,
+  setAlwaysOnTop: true,
+  getVimEnabled: true,
+  setVimEnabled: true,
+  getLineNumbers: true,
+  setLineNumbers: true,
+  onAlwaysOnTopChanged: true,
+  onVimEnabledChanged: true,
+  getAgentEnabled: true,
+  onAgentEnabledChanged: true,
+  onFindMenuCommand: true,
+  onTabMenuCommand: true,
+  setTabMenuState: true,
+  chooseNotesExportDestination: true,
+  startNotesExport: true,
+  chooseNotesImportArchive: true,
+  prepareNotesImport: true,
+  commitNotesImport: true,
+  cancelNotesOperation: true,
+  takeNotesImportNotice: true,
+  showReplacedNotesFolder: true,
+  onNotesProgress: true,
+  setNotesMenuState: true,
+  onNotesMenuCommand: true,
+} satisfies Record<keyof DesktopTreeApi, true>
 
 const mocks = vi.hoisted(() => ({
   exposeInMainWorld: vi.fn(),
@@ -51,6 +117,25 @@ describe('preload bridge', () => {
       vi.resetModules()
     }
   })
+
+  it.each([
+    ['darwin', 'arm64', true],
+    ['darwin', 'x64', false],
+  ] as const)('provides exactly the desktop members as functions on %s/%s', async (platform, arch, ocr) => {
+    vi.resetModules()
+    vi.stubGlobal('process', { ...process, platform, arch })
+    try {
+      const { treeApi } = await import('./index')
+
+      const expected = Object.keys(desktopMembers).filter((member) => ocr || member !== 'imageToText')
+      expect(Object.keys(treeApi).sort()).toEqual(expected.sort())
+      expect(Object.values(treeApi).every((member) => typeof member === 'function')).toBe(true)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
+
   it('exposes the bridge object under the renderer API name', async () => {
     vi.resetModules()
     mocks.exposeInMainWorld.mockClear()

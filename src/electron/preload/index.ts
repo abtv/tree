@@ -2,16 +2,16 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AppearancePreference } from '../../shared/appearance'
 import {
   type AgentToolAccess,
+  type DesktopTreeApi,
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
   isTabMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
-  type TreeApi,
 } from '../../shared/ipc'
 
-export const treeApi: TreeApi = {
+export const treeApi: DesktopTreeApi = {
   ...(process.platform === 'darwin' && process.arch === 'arm64'
     ? { imageToText: (id: string) => ipcRenderer.invoke(ipcChannels.imageToText, id) }
     : {}),

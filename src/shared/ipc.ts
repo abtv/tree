@@ -284,3 +284,10 @@ export interface TreeApi {
   setNotesMenuState?: (state: NotesMenuState) => Promise<void>
   onNotesMenuCommand?: (listener: (command: NotesMenuCommand) => void) => () => void
 }
+
+/**
+ * The desktop preload contract. `TreeApi` serves the desktop and the browser, so most members are optional;
+ * the desktop preload provides every member except `imageToText`, which exists only on Apple Silicon macOS.
+ * Typing the preload against this variant makes the compiler reject a missing member.
+ */
+export type DesktopTreeApi = Required<Omit<TreeApi, 'imageToText'>> & Pick<TreeApi, 'imageToText'>
