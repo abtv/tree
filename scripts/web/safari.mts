@@ -446,7 +446,7 @@ async function runSafariAttempt(smoke: boolean, signal: AbortSignal, ci: boolean
       text: 'Synthetic screenshot',
     })
     await waitFor(`const image = document.querySelector('canvas.search-thumbnail');
-      return image?.width === 240 && image.height === 72 && image.clientHeight === 36 &&
+      return image?.width === 320 && image.height === 96 && image.clientWidth === 160 && image.clientHeight === 48 &&
         image.getContext('2d').getImageData(0, 0, 1, 1).data[3] === 255;`)
     const searchScreenshot = await request(`/session/${session}/screenshot`, undefined, 'GET')
     await writeFile(resolve(output, 'search-thumbnail.png'), Buffer.from(searchScreenshot, 'base64'))
