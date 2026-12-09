@@ -242,6 +242,7 @@
   flex: none;
   gap: var(--row-inset);
   align-items: center;
+  margin-bottom: 8px;
 }
 .node-search-input {
   padding: 9px var(--row-inset) 9px calc(var(--text-inset) - 1px);
@@ -277,11 +278,22 @@
   outline: 1px solid var(--color-shell-text);
   outline-offset: -1px;
 }
+/* Chromium shows the clear button only while the field is focused or hovered; an inactive window has neither. */
+.node-search-input::-webkit-search-cancel-button {
+  opacity: 1;
+  pointer-events: auto;
+}
 .node-search-section-title {
   min-height: 24px;
   padding-inline: var(--text-inset) var(--row-inset);
   opacity: 1;
   color: var(--color-shell-text);
+}
+.node-search-results-heading {
+  border-bottom: 0;
+}
+.global-search-popup .recent-node-empty {
+  padding-inline: var(--text-inset) var(--row-inset);
 }
 .recent-node-row {
   display: grid;
@@ -314,11 +326,44 @@
   justify-self: center;
   margin-inline: 0;
 }
+/* Draws the tree's star shape at its size (styles.css) in place of the glyph. */
+.recent-node-title-line > .node-star {
+  width: 13px;
+  height: 13px;
+  /* The shape fills the top 94% of its box, so the box sits 1px below the line center. */
+  margin-block-start: 4px;
+  font-size: 0;
+  background: var(--color-gutter-mark);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
+  transform: translateY(0.5px);
+}
+/* Each indicator centers its drawn shape on the capital letters of the title, not its box on the line. */
+.recent-node-title-line > .node-mark {
+  transform: translateY(0.5px);
+}
+.recent-node-title-line > .recent-node-leading-icon {
+  margin-block-start: 1px;
+  transform: translateY(0.5px);
+}
+.recent-node-entry[data-search-destination] .recent-node-leading-icon {
+  transform: translateY(1px);
+}
+.recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
+  margin-block-start: 1px;
+  transform: translateY(1px);
+}
 .recent-node-title-line .recent-node-text {
   grid-area: 1 / 2;
 }
 .recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
   grid-area: 1 / 3;
+}
+/* A preview taller than the text grows both rows; the title and path stay together at their shared edge. */
+.recent-node-row > .recent-node-title-line {
+  align-self: end;
+}
+.recent-node-row > .recent-node-path {
+  align-self: start;
 }
 .recent-node-preview {
   grid-area: 1 / 2 / span 2;

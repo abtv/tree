@@ -47,9 +47,9 @@ test('shows a reduced Search thumbnail and the original image after opening the 
   await input.fill('synthetic thumbnail result')
 
   const thumbnail = page.locator('.node-search-results canvas.search-thumbnail')
-  await expect(thumbnail).toHaveJSProperty('width', 240)
-  await expect(thumbnail).toHaveJSProperty('height', 72)
-  expect(await thumbnail.boundingBox()).toMatchObject({ width: 120, height: 36 })
+  await expect(thumbnail).toHaveJSProperty('width', 320)
+  await expect(thumbnail).toHaveJSProperty('height', 96)
+  expect(await thumbnail.boundingBox()).toMatchObject({ width: 160, height: 48 })
   const alpha = await thumbnail.evaluate((canvas: HTMLCanvasElement) => {
     const context = canvas.getContext('2d')!
     return [context.getImageData(60, 30, 1, 1).data[3], context.getImageData(180, 30, 1, 1).data[3]]

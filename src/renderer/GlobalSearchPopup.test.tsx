@@ -268,6 +268,52 @@ it('leads keyword and destination rows with their icon, before the title', () =>
   expect(screen.getByRole('img', { name: 'Starred' })).toBeInTheDocument()
 })
 
+// @requirement PRODUCT.md §20.14.2
+it('keeps every group divider while selection moves through the desktop list', () => {
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  vi.mocked(store.initialSearchResults).mockReturnValue([
+    { id: 'first', text: 'First', path: 'Project', parentId: 'project', starred: true },
+    { id: 'second', text: 'Second', path: 'Other', parentId: 'other', starred: true },
+  ])
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={vi.fn()}
+        beforeVisit={vi.fn()}
+        workspaceTabsAvailable
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  const input = screen.getByRole('searchbox')
+  const dividers = (): boolean[] =>
+    Array.from(screen.getByRole('dialog', { name: 'Search' }).querySelectorAll('.recent-node-entry')).map(
+      (entry) => entry.querySelector('.recent-node-group-divider') !== null,
+    )
+  const selected = (): string | null => screen.getByRole('option', { selected: true }).textContent
+
+  // Top level and Agenda share the first group; each starred node has its own parent.
+  expect(dividers()).toEqual([false, false, true, true])
+
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+
+  expect(selected()).toContain('First')
+  expect(dividers()).toEqual([false, false, true, true])
+
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+
+  expect(selected()).toContain('Second')
+  expect(dividers()).toEqual([false, false, true, true])
+})
+
 function setupDestinations(workspaceTabsAvailable: boolean) {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([])

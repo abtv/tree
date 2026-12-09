@@ -276,7 +276,7 @@ test.describe('image thumbnails in Search', () => {
       await popup.getByRole('searchbox').fill('release')
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 48')
       const thumbnail = popup.locator('canvas.search-thumbnail').first()
-      await expect(thumbnail).toHaveJSProperty('width', 128)
+      await expect(thumbnail).toHaveJSProperty('width', 171)
       const readIds = () =>
         app.evaluate(
           () => (globalThis as unknown as { searchThumbnailReads: { ids: string[] } }).searchThumbnailReads.ids,
@@ -410,8 +410,8 @@ test.describe('image thumbnails in Search', () => {
         }),
       )
       expect(geometry).toEqual([
-        { width: 120, height: 36, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
-        { width: 16, height: 48, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
+        { width: 160, height: 48, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
+        { width: 21, height: 64, gap: expect.any(Number), iconOffset: 0, wrapIndent: 0 },
         null,
       ])
       expect(geometry[0]!.gap).toBeGreaterThanOrEqual(0)

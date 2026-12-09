@@ -349,10 +349,10 @@ describe('AttachmentThumbnail', () => {
         .spyOn(HTMLCanvasElement.prototype, 'getContext')
         .mockReturnValue(failure === 'no context' ? null : unpaintable)
       const readOriginal = vi.fn(async () => attachmentBytes)
-      const bitmap = { width: 240, height: 72, close: vi.fn() }
+      const bitmap = { width: 320, height: 96, close: vi.fn() }
       const thumbnails = createAttachmentImageCache(
         async () => attachmentBytes,
-        async () => ({ bitmap, colorSpace: 'srgb' as const, width: 240, height: 72, release: bitmap.close }),
+        async () => ({ bitmap, colorSpace: 'srgb' as const, width: 320, height: 96, release: bitmap.close }),
         100_000,
       )
       const originals = createAttachmentImageCache(
@@ -375,8 +375,8 @@ describe('AttachmentThumbnail', () => {
         const original = await screen.findByAltText('Attached image')
 
         expect(original).toHaveAttribute('src', 'blob:provided-original')
-        expect(original).toHaveAttribute('width', '120')
-        expect(original).toHaveAttribute('height', '36')
+        expect(original).toHaveAttribute('width', '160')
+        expect(original).toHaveAttribute('height', '48')
         expect(readOriginal).toHaveBeenCalledExactlyOnceWith('screenshot')
         expect(bitmap.close).not.toHaveBeenCalled()
         expect(screen.queryByText('Image could not be loaded.')).toBeNull()
@@ -388,10 +388,10 @@ describe('AttachmentThumbnail', () => {
 
   // @requirement PRODUCT.md §20.14.2
   it.each([
-    [800, 240, '120', '36'],
-    [100, 300, '16', '48'],
+    [800, 240, '160', '48'],
+    [100, 300, '21', '64'],
     [40, 20, '40', '20'],
-  ])('fits a %ix%i image into 120x48 without enlarging it', async (width, height, boxWidth, boxHeight) => {
+  ])('fits a %ix%i image into 160x64 without enlarging it', async (width, height, boxWidth, boxHeight) => {
     const { container } = render(<AttachmentThumbnail attachmentId="image" width={width} height={height} />)
 
     expect(container.querySelector('span.search-thumbnail')).toHaveStyle({
@@ -423,7 +423,7 @@ describe('AttachmentThumbnail', () => {
     const image = await screen.findByAltText('Attached image')
 
     expect(image.parentElement).toBe(slot)
-    expect(image).toHaveAttribute('height', '8')
+    expect(image).toHaveAttribute('height', '11')
     expect(slot).toHaveStyle({ minHeight: '20px' })
   })
 })

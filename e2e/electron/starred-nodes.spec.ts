@@ -50,6 +50,10 @@ test.describe('Star presentation', { tag: '@render' }, () => {
           .locator('.node-enter-control')
           .evaluate((element) => getComputedStyle(element, '::before').backgroundColor)
       const focusedColor = await markerColor()
+      const treeStar = await parent.locator('.node-enter-control').evaluate((element) => {
+        const style = getComputedStyle(element, '::before')
+        return { width: Number.parseFloat(style.width), height: Number.parseFloat(style.height) }
+      })
 
       await expect(parent.locator('.node-focus-marker')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(window).toHaveScreenshot(`star-tree-${appearance}.png`)
@@ -77,10 +81,16 @@ test.describe('Star presentation', { tag: '@render' }, () => {
           const range = document.createRange()
           range.selectNodeContents(text)
           const firstLine = range.getClientRects()[0]!
-          return Math.abs(star.y + star.height / 2 - firstLine.y - firstLine.height / 2)
+          return {
+            difference: Math.abs(star.y + star.height / 2 - firstLine.y - firstLine.height / 2),
+            width: star.width,
+            height: star.height,
+          }
         }),
       )
-      expect(alignment.every((difference) => difference <= 3)).toBe(true)
+      expect(alignment.every(({ difference }) => difference <= 3)).toBe(true)
+      // A Search star has the size of the Tree row's star.
+      expect(alignment.map(({ width, height }) => ({ width, height }))).toEqual([treeStar, treeStar, treeStar])
       expect(
         await starredRows.evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
       ).toEqual(['none', 'none', 'none'])

@@ -165,7 +165,7 @@ test('reuses decoded thumbnails after crossing a list of distinct large attachme
   })
   expect(coldReads).toHaveLength(count)
   expect(warmReads).toBe(0)
-  expect(thumbnailSize).toEqual({ width: 115, height: 96 })
+  expect(thumbnailSize).toEqual({ width: 154, height: 128 })
   await input.press('Escape')
   await expect(origin).toBeFocused()
 })

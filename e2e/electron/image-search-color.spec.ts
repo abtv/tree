@@ -74,7 +74,7 @@ for (const metadata of ['ICC profile', 'chromaticities and gamma'] as const) {
       await window.keyboard.press('Meta+;')
       await input.fill('Wide gamut screenshot')
       await expect(thumbnail).toBeVisible()
-      await expect(thumbnail).toHaveJSProperty('width', 240)
+      await expect(thumbnail).toHaveJSProperty('width', 320)
 
       const sample = (source: Element): number[] => {
         const canvas = document.createElement('canvas')

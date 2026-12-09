@@ -342,9 +342,12 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(list).not.toHaveAttribute('data-scroll-before')
       const entries = list.locator('.recent-node-entry')
       await expect(entries.first().locator('.recent-node-group-divider')).toHaveCount(0)
-      await expect(entries.nth(4).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
+      // The dividers above and below the selected row stay visible.
+      for (const index of [2, 3, 4]) {
+        await expect(entries.nth(index).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
+      }
       const sectionHeading = window.getByRole('dialog', { name: 'Search' }).locator('.node-search-results-heading')
-      await expect(sectionHeading).toHaveCSS('border-bottom-width', '1px')
+      await expect(sectionHeading).toHaveCSS('border-bottom-width', '0px')
 
       await selected.locator('.recent-node-path').click()
       await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeFocused()

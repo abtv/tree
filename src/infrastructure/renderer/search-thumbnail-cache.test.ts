@@ -50,10 +50,10 @@ afterEach(() => {
 
 describe('Search thumbnail decoding', () => {
   it.each([
-    [800, 240, 240, 72],
-    [800, 96, 240, 29],
-    [540, 880, 59, 96],
-    [1, 800, 1, 96],
+    [800, 240, 320, 96],
+    [800, 96, 320, 38],
+    [540, 880, 79, 128],
+    [1, 800, 1, 128],
   ])('fits a %i × %i PNG in the thumbnail pixel bounds', async (width, height, expectedWidth, expectedHeight) => {
     const bytes = pngWith([
       ['IHDR', pngIhdr(width, height)],
@@ -89,8 +89,8 @@ describe('Search thumbnail decoding', () => {
   })
 
   it.each([
-    [1, 800, 1, 96],
-    [800, 1, 240, 1],
+    [1, 800, 1, 128],
+    [800, 1, 320, 1],
   ])(
     'resizes an unscaled %i × %i bitmap even when one of its dimensions already fits',
     async (width, height, expectedWidth, expectedHeight) => {
@@ -117,7 +117,7 @@ describe('Search thumbnail decoding', () => {
 
   it('uses the original path for an image exactly at the thumbnail bounds', async () => {
     const exactSize = pngWith([
-      ['IHDR', pngIhdr(240, 96)],
+      ['IHDR', pngIhdr(320, 128)],
       ['IDAT', [1]],
     ])
 
@@ -144,7 +144,7 @@ describe('Search thumbnail decoding', () => {
   })
 
   it('keeps a wide-gamut presentation for a reduced PNG with an embedded profile', async () => {
-    const reduced = bitmap(240, 72)
+    const reduced = bitmap(320, 96)
     createBitmap.mockResolvedValue(reduced)
 
     const result = await decodeSearchThumbnail(profiled)
@@ -154,7 +154,7 @@ describe('Search thumbnail decoding', () => {
 
   it('requests and uses a Display P3 canvas if the profile needs a second resize', async () => {
     const fullSize = bitmap(800, 240)
-    const reduced = bitmap(240, 72)
+    const reduced = bitmap(320, 96)
     getContext.mockReturnValue({ drawImage, getContextAttributes: () => ({ colorSpace: 'display-p3' }) })
     createBitmap.mockResolvedValue(fullSize)
     transfer.mockReturnValue(reduced)
@@ -162,7 +162,7 @@ describe('Search thumbnail decoding', () => {
     const result = await decodeSearchThumbnail(profiled)
 
     expect(getContext).toHaveBeenCalledWith('2d', { colorSpace: 'display-p3' })
-    expect(drawImage).toHaveBeenCalledWith(fullSize, 0, 0, 240, 72)
+    expect(drawImage).toHaveBeenCalledWith(fullSize, 0, 0, 320, 96)
     expect(result).toMatchObject({ bitmap: reduced, colorSpace: 'display-p3' })
     expect(fullSize.close).toHaveBeenCalledOnce()
     expect(decodeAttachmentImage).not.toHaveBeenCalled()
@@ -228,16 +228,16 @@ describe('Search thumbnail cache', () => {
     ])
     const readAttachment = vi.fn().mockResolvedValue(bytes)
     vi.stubGlobal('window', { treeApi: { readAttachment } })
-    createBitmap.mockImplementation(async () => bitmap(240, 96))
+    createBitmap.mockImplementation(async () => bitmap(320, 128))
     const byteLimit = 96 * 1024 * 1024
-    const capacity = Math.floor(byteLimit / (240 * 96 * 4))
+    const capacity = Math.floor(byteLimit / (320 * 128 * 4))
 
     const first = await searchThumbnailCache.get('image-0')
     const second = await searchThumbnailCache.get('image-1')
     for (let i = 2; i < capacity; i += 1) await searchThumbnailCache.get(`image-${i}`)
     const reused = await searchThumbnailCache.get('image-0')
 
-    expect(first).toMatchObject({ bitmap: { width: 240, height: 96 } })
+    expect(first).toMatchObject({ bitmap: { width: 320, height: 128 } })
     expect(reused).toBe(first)
     expect(readAttachment).toHaveBeenCalledTimes(capacity)
 

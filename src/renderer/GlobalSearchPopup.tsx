@@ -755,11 +755,7 @@ export function GlobalSearchPopup({
                       boxSizing: 'border-box',
                     }}
                   >
-                    {startsGroup &&
-                      index > 0 &&
-                      (!workspaceTabsAvailable || (index !== selected && index !== selected + 1)) && (
-                        <div className="recent-node-group-divider" aria-hidden="true" />
-                      )}
+                    {startsGroup && index > 0 && <div className="recent-node-group-divider" aria-hidden="true" />}
                     {workspaceTabsAvailable && index === 0 && resultsHeading}
                     {hasSavedResultsHeading(items, index) && (
                       <div className="node-search-section-title">{afterDestinationsHeading}</div>
