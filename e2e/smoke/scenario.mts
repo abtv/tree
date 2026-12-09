@@ -318,15 +318,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.waitFor(selectedResult(parentText))
   await restored.press(query, 'Enter')
 
-  if (desktop) {
-    // The active root tab already shows the target. Keep the tab and select its row.
-    await restored.waitFor(`return !document.querySelector('${popup}, .current-parent') &&
-      ${textAt(focused)} === ${JSON.stringify(parentText)}`)
-    await restored.click('.node-row:has(.node-input:focus) .node-enter-control')
-    await restored.click('.current-parent .node-input')
-  }
-
-  // In the browser Search enters the matching parent and selects its heading.
+  // Search enters the matching parent and selects its heading on both targets.
   await restored.waitFor(`return !document.querySelector('${popup}') &&
     !!document.querySelector('.current-parent .node-input:focus') &&
     ${textAt(focused)} === ${JSON.stringify(parentText)} &&
