@@ -101,7 +101,7 @@ If the lock arrives during Vim Replace, Tree retains the text already typed in t
 Quitting and closing the window from the locked state still attempt a final save:
 
 * if the save succeeds, the application exits with every pending change persisted;
-* if the save fails, the application asks `Quit without saving? Changes made since the last successful save will be lost.` Confirming quits without saving, and the next launch opens the newest stored version that can be parsed and validated. Cancelling keeps the application open.
+* if the save fails, the application asks `Quit without saving? Changes made since the last successful save will be lost.` Confirming quits without saving, and the next launch opens the last saved version that can be parsed and validated (§16.1). Cancelling keeps the application open.
 
 The quit confirmation takes focus above other open surfaces, including About, Search and a Find draft. Cancel restores the previous surface and its input. The user can immediately retry a reported save failure.
 
