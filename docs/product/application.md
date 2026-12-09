@@ -71,7 +71,13 @@ The dialog shows Tree's application icon, `© 2026 Andrei Butov` and `Licensed u
 with **MIT License** linking to `https://github.com/abtv/tree/blob/main/LICENSE`.
 
 The About dialog uses the main application's selected palette (§20.5),
-including its background, text and links. Automatic follows the system appearance.
+including its text and links. Automatic follows the system appearance.
+
+It is drawn as the same panel as Search (§20.14) and the action palette (§20.2.28): their surface,
+thin border, rounded corners and shadow, with the rest of the window dimmed behind it.
+The application icon appears without a backdrop. **Close** spans the panel as a row; while it
+has focus or the pointer is over it, it carries the selection fill of a selected Search row and no focus ring.
+
 It opens centered in the main window's content area and disappears as a whole when dismissed.
 It shares the main window's renderer, including on first opening, and cannot move outside the main window.
 

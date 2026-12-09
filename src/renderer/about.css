@@ -111,3 +111,105 @@
   outline: 2px solid var(--color-link);
   outline-offset: 2px;
 }
+
+/*
+ * Desktop: About Tree and Claude Tool Access use the panel, hairline and selection of Search and
+ * Actions. The --workspace-* values come from desktop-workspace.css.
+ */
+:root[data-desktop] .about-window {
+  --panel-inset: 12px;
+  width: 300px;
+  padding: 20px 0 0;
+  border: 1px solid var(--workspace-hairline);
+  border-radius: 16px;
+  font-family: var(--workspace-font);
+  background: var(--workspace-surface);
+  box-shadow: 0 12px 42px var(--workspace-panel-shadow);
+}
+
+:root[data-desktop] .about-window::backdrop {
+  background: var(--color-search-backdrop);
+}
+
+:root[data-desktop] .about-window main {
+  padding: 8px 20px var(--panel-inset);
+}
+
+/* The source image has a square backdrop around the icon; show the icon alone at 64px. */
+:root[data-desktop] #about-icon {
+  width: 78px;
+  height: 78px;
+  margin: -7px;
+  clip-path: inset(9.5% round 18%);
+}
+
+:root[data-desktop] .about-window h1 {
+  margin: 12px 0 2px;
+  font-weight: 600;
+}
+
+:root[data-desktop] .about-window p {
+  margin: 6px 0;
+}
+
+:root[data-desktop] .about-window #app-version {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--color-shell-text);
+  font-size: 12px;
+}
+
+:root[data-desktop] .about-window a:focus-visible {
+  outline: 2px solid var(--color-node-mark-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+:root[data-desktop] #about-close,
+:root[data-desktop] #agent-tools-close {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 2 * (20px - var(--panel-inset)));
+  height: 32px;
+  margin: 16px calc(var(--panel-inset) - 20px) 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+}
+
+/* Focus fills the button like the selected row of Search and Actions, so it needs no ring. */
+:root[data-desktop] #about-close:is(:hover, :focus),
+:root[data-desktop] #agent-tools-close:is(:hover, :focus) {
+  outline: none;
+  background: var(--workspace-selection);
+}
+
+:root[data-desktop] .agent-tools-window {
+  width: 520px;
+  padding-top: 8px;
+}
+
+:root[data-desktop] .agent-tools-window h1 {
+  margin: 10px 0 14px;
+}
+
+:root[data-desktop] .agent-tools-lists {
+  border-color: var(--workspace-hairline);
+  border-radius: 8px;
+}
+
+:root[data-desktop] .agent-tools-lists:focus-visible {
+  outline: 2px solid var(--color-node-mark-focus);
+  outline-offset: 2px;
+}
+
+:root[data-desktop] .agent-tools-lists h2 {
+  background: var(--workspace-surface);
+}
+
+:root[data-desktop] .agent-tools-note {
+  color: var(--color-shell-text);
+}

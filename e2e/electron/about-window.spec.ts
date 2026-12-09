@@ -54,7 +54,27 @@ test(
     await expect
       .poll(() => about.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0))
       .toBe(true)
-    await expect(about).toHaveCSS('background-color', 'rgb(251, 248, 241)')
+    // About is the same panel as Search: its surface, corners and dimmed window.
+    const panelColor = (name: string) =>
+      window.evaluate((variable) => {
+        const probe = document.createElement('div')
+        probe.style.background = `var(${variable})`
+        document.body.append(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      }, name)
+    const lightSurface = await panelColor('--workspace-surface')
+    await expect(about).toHaveCSS('background-color', lightSurface)
+    await expect(about).toHaveCSS('border-radius', '16px')
+    const close = about.getByRole('button', { name: 'Close', exact: true })
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS('background-color', await panelColor('--workspace-selection'))
+    await expect(close).toHaveCSS('outline-style', 'none')
+    expect(await close.evaluate((element) => element.getBoundingClientRect().width)).toBe(
+      await about.evaluate((element) => element.clientWidth - 24),
+    )
+    await expect(about).toHaveScreenshot('about-light.png', { mask: [about.locator('#app-version')] })
     const geometry = await about.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       return { x: bounds.x + bounds.width / 2 - innerWidth / 2, y: bounds.y + bounds.height / 2 - innerHeight / 2 }
@@ -117,7 +137,10 @@ test(
     await clickApplicationMenuItem(app, 'Tree', 'About Tree')
     await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
     await window.emulateMedia({ colorScheme: 'dark' })
-    await expect(about).toHaveCSS('background-color', 'rgb(63, 63, 63)')
+    const darkSurface = await panelColor('--workspace-surface')
+    expect(darkSurface).not.toBe(lightSurface)
+    await expect(about).toHaveCSS('background-color', darkSurface)
+    await expect(about).toHaveScreenshot('about-dark.png', { mask: [about.locator('#app-version')] })
     await window.keyboard.press('Escape')
     await expect(about).not.toBeVisible()
     expect(await selection()).toEqual(before)
