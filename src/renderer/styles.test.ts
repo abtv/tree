@@ -164,6 +164,20 @@ it('draws the date-like underline as a 1px wavy muted-red line that the caret ru
   expect(rule).toMatch(/text-decoration-thickness:\s*1px/)
 })
 
+// @requirement PRODUCT.md §22.1
+it('gives date spans a font declaration that no other text uses, so each date is its own shaping run', () => {
+  const rule = /:is\(\.agenda-date-active, \.agenda-date-secondary\)\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
+
+  expect(rule).toMatch(/font-feature-settings:\s*'kern' 0/)
+
+  // A rule that gave note text the same declaration would merge a row and its dates into one run again.
+  const declarations = [styles, desktopStyles, grayStyles, browserStyles].flatMap((source) =>
+    Array.from(source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/font-feature-settings\s*:/g)),
+  )
+
+  expect(declarations).toHaveLength(1)
+})
+
 // @requirement PRODUCT.md §20.4
 // @requirement PRODUCT.md §20.6
 it('keeps application styles free of time-based animations and transitions that delay interaction feedback', () => {

@@ -904,8 +904,11 @@ body:not(.node-drag-active) .location-link:hover {
 }
 :is(.agenda-date-active, .agenda-date-secondary) {
   font-weight: 400;
-  /* Keep date spans in separate shaping runs while typing in long monospaced rows. */
-  font-kerning: none;
+  /* Chromium shapes neighboring text of one font as one run, and shapes that whole run again for each
+     typed character. A declaration that no other text uses keeps every date in its own run, so a long
+     row with dates stays split into short runs. It moves no glyph: desktop note text has no kerning,
+     and JetBrains Mono defines none. Do not give note text the same declaration (`styles.test.ts`). */
+  font-feature-settings: 'kern' 0;
 }
 .node-input-struck .agenda-date-active,
 .node-input-struck .agenda-date-secondary {
