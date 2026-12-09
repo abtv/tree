@@ -206,7 +206,7 @@ describe('expansion views of starred nodes', () => {
       }),
     )
 
-    expect(store.shiftNodeVisual('out', 'project', 'project')).toBe(true)
+    expect(store.shiftNodeVisual('out', 'project', 'project')).toBe(1)
 
     expect(snapshot(store).location.currentParentId).toBeNull()
     expect(snapshot(store).expansion.viewOwnerId).toBeNull()

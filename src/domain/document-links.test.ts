@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  caseEdits,
+  changeCaseOutsideLinks,
   insertLinks,
   linkAtPosition,
   linksForLine,
@@ -9,6 +11,7 @@ import {
   replaceLinkedTextRanges,
   replayLinkedTextSplices,
   splitLinks,
+  transformCase,
 } from './document-links'
 
 // @requirement PRODUCT.md §5.1
@@ -811,6 +814,80 @@ describe('replayLinkedTextSplices', () => {
     expect(result.text).toBe(` ${prefix}${url}`)
     expect(result.links).toEqual([{ start: 1 + prefix.length, end: result.text.length, url }])
     expect(result.createsNewLink).toBe(false)
+  })
+})
+
+describe('Vim case change', () => {
+  it('toggles, lowers and uppers each character independently', () => {
+    expect(transformCase('aBc', 'toggle')).toBe('AbC')
+    expect(transformCase('aBc', 'lower')).toBe('abc')
+    expect(transformCase('aBc', 'upper')).toBe('ABC')
+  })
+
+  it('keeps Unicode case expansion', () => {
+    expect(transformCase('İ', 'lower')).toBe('i̇')
+    expect(transformCase('ß', 'upper')).toBe('SS')
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('rewrites case around hyperlinks and across a length change', () => {
+    const url = 'https://Example.test'
+    const links = [{ start: 2, end: 2 + url.length, url }]
+    const text = `ß ${url} ß`
+
+    expect(caseEdits(text, links, 0, text.length, 'upper')).toEqual([
+      { start: 0, end: 2, inserted: 'SS ' },
+      { start: 2 + url.length, end: text.length, inserted: ' SS' },
+    ])
+    expect(caseEdits(text, links, 3, 10, 'upper')).toEqual([])
+    expect(caseEdits('abc', [], 1, 3, 'upper')).toEqual([{ start: 1, end: 3, inserted: 'BC' }])
+    expect(caseEdits('ABC', [], 0, 3, 'upper')).toEqual([])
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('limits the edits to the selected text between hyperlinks, whatever the link order', () => {
+    const first = 'https://first.test'
+    const second = 'https://second.test'
+    const text = `${first} alpha beta ${second} tail`
+    const start = first.length + 1
+    const end = start + 'alpha'.length
+    const secondStart = text.indexOf(second)
+    const links = [
+      { start: secondStart, end: secondStart + second.length, url: second },
+      { start: 0, end: first.length, url: first },
+    ]
+
+    expect(caseEdits(text, links, start, end, 'upper')).toEqual([{ start, end, inserted: 'ALPHA' }])
+  })
+
+  // @requirement PRODUCT.md §20.2.11
+  it('changes a whole text outside its hyperlinks and moves each link with the text before it', () => {
+    const first = 'https://First.test'
+    const second = 'https://Second.test'
+    const text = `ß ${first} ß ${second} ß`
+    const firstStart = 2
+    const secondStart = text.indexOf(second)
+    const links = [
+      { start: firstStart, end: firstStart + first.length, url: first },
+      { start: secondStart, end: secondStart + second.length, url: second },
+    ]
+
+    const result = changeCaseOutsideLinks(text, links, 'upper')
+
+    expect(result.text).toBe(`SS ${first} SS ${second} SS`)
+    expect(result.links).toEqual([
+      { start: 3, end: 3 + first.length, url: first },
+      { start: secondStart + 2, end: secondStart + 2 + second.length, url: second },
+    ])
+  })
+
+  it('returns the same text and links when no case changes, and recognizes no new link', () => {
+    const url = 'https://a.test'
+    const links = [{ start: 0, end: url.length, url }]
+
+    expect(changeCaseOutsideLinks(`${url} ABC`, links, 'upper')).toEqual({ text: `${url} ABC`, links })
+    expect(changeCaseOutsideLinks('HTTPS://A.TEST', [], 'lower')).toEqual({ text: 'https://a.test', links: [] })
+    expect(changeCaseOutsideLinks('aB', [], 'toggle')).toEqual({ text: 'Ab', links: [] })
   })
 })
 

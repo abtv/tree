@@ -6,6 +6,7 @@ import {
   createVimCommandState,
   type VimCommandState,
 } from '../vim-command-state'
+import { caretStateFor } from '../caret-projection-state'
 import type { VimCaretState } from '../vim-caret-transition'
 import type { VimKeyboardState, VimRegister } from '../vim-keyboard-types'
 import type { VimMode } from '../vim-editing'
@@ -20,9 +21,10 @@ import type { VimMode } from '../vim-editing'
  * remove — so this helper is the one place the wiring is expressed, not a per-file literal.
  *
  * The caret authority and the command-state owner are real: `getCaretState`, `applyCaretState`,
- * `setImageCaret`, and `imageTextCursor` close over one shared `VimCaretState`, copying the formulas
- * in `vim-keyboard-state.ts`, and the command slots come from a real `vim-command-state.ts`
- * owner. They are still wrapped in `vi.fn` so call assertions keep working. The session and
+ * `setImageCaret`, and `imageTextCursor` close over one shared `VimCaretState`. `getCaretState`
+ * reads it through the owner's `caretStateFor`, as production does; `setImageCaret` keeps the
+ * authority's cursor, because the double has no store text to clamp it to. The command slots come
+ * from a real `vim-command-state.ts` owner. They are still wrapped in `vi.fn` so call assertions keep working. The session and
  * navigation members are bare spies, because their behavior belongs to `vim-edit-session.ts` and
  * `EditorStore`, which own their own tests.
  */
@@ -51,9 +53,7 @@ export function createVimKeyboardDouble(
     authority.caret = caret
   })
   const getCaretState = vi.fn((target: string, cursor: number, imageActive: boolean): VimCaretState =>
-    authority.nodeId === target
-      ? { ...authority.caret, cursor }
-      : { cursor, imageActive, imageTextReturnCursor: undefined },
+    caretStateFor(authority, target, cursor, imageActive),
   )
   const setImageCaret = vi.fn((target: string, active: boolean, fromFocus?: boolean): void => {
     applyCaretState(

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { createVimEditSessionState } from './vim-edit-session'
 import { canRepeatStructuralChange, repeatStructural } from './vim-structural-repeat'
@@ -44,7 +44,6 @@ describe('structural repeat replay', () => {
   it('bounds total node copies even when the outer repeat is within its limit', () => {
     const source = { nodes: [node('a')], sourceIds: ['a'] }
     const changes = [
-      { kind: 'structural-put', source: source.nodes[0]!, sourceIds: source.sourceIds, position: 'after' },
       { kind: 'structural-forest-put', source, position: 'after' },
       { kind: 'structural-visual', source, command: 'P', span: 1 },
     ] as const
@@ -164,7 +163,40 @@ describe('structural repeat replay', () => {
 
     expect(repeatStructural(deps, { kind: 'structural-delete', span }, 0)).toBe(true)
     expect(deps.snapshot().document.roots.map((root) => root.id)).toEqual(span === 1 ? ['b', 'c'] : ['c'])
-    expect(deps.session.register.kind).toBe(span === 1 ? 'node' : 'nodes')
+    expect(deps.session.register).toEqual({
+      kind: 'nodes',
+      value:
+        span === 1
+          ? { nodes: [node('a')], sourceIds: ['a'] }
+          : { nodes: [node('a'), node('b')], sourceIds: ['a', 'b'] },
+    })
+  })
+
+  // @requirement PRODUCT.md §20.2.22
+  it('copies a repeated single deletion as the dd it repeats and leaves a wider one off the clipboard', async () => {
+    const image = { id: 'png', mimeType: 'image/png' } as const
+    const deps = await setup([
+      { ...node('a', 'alpha'), attachment: image },
+      { ...node('b', ''), attachment: image },
+      node('c'),
+      node('d'),
+      node('e'),
+    ])
+    const copy = vi.spyOn(deps.store, 'copyVimContent')
+
+    // The first repetition starts from the caret it is given: here, the image of a node with text.
+    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0, true)).toBe(true)
+    // A later repetition starts at offset 0 of the selected row, which is the image of a textless row.
+    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0)).toBe(true)
+    expect(repeatStructural(deps, { kind: 'structural-delete', span: 1 }, 0)).toBe(true)
+    expect(repeatStructural(deps, { kind: 'structural-delete', span: 2 }, 0, false)).toBe(true)
+
+    expect(copy.mock.calls).toEqual([
+      [{ kind: 'image', attachmentId: 'png' }],
+      [{ kind: 'image', attachmentId: 'png' }],
+      [{ kind: 'text', text: 'c' }],
+      [undefined],
+    ])
   })
 
   it.each(['before', 'after'] as const)('opens a sibling %s with captured text', async (position) => {
@@ -183,46 +215,37 @@ describe('structural repeat replay', () => {
     expect(deps.snapshot().document.roots[0]?.children.map((child) => child.text)).toEqual(['child'])
   })
 
-  it.each(['structural-put', 'structural-forest-put'] as const)(
-    'replays %s with captured subtrees and fresh identities',
-    async (kind) => {
-      const deps = await setup()
-      const source = node('source', 'incoming', [node('nested')])
-      const change =
-        kind === 'structural-put'
-          ? { kind, position: 'after' as const, source, sourceIds: ['source', 'nested'] }
-          : { kind, position: 'after' as const, source: { nodes: [source], sourceIds: ['source', 'nested'] } }
+  it('replays a put with captured subtrees and fresh identities', async () => {
+    const deps = await setup()
+    const source = node('source', 'incoming', [node('nested')])
+    const change = {
+      kind: 'structural-forest-put',
+      position: 'after',
+      source: { nodes: [source], sourceIds: ['source', 'nested'] },
+    } as const
 
-      expect(repeatStructural(deps, change, 0)).toBe(true)
+    expect(repeatStructural(deps, change, 0)).toBe(true)
 
-      const roots = deps.snapshot().document.roots
+    const roots = deps.snapshot().document.roots
 
-      expect(roots.map((root) => root.text)).toEqual(['a', 'incoming', 'b', 'c'])
-      expect(roots[1]?.id).not.toBe('source')
-      expect(roots[1]?.children[0]?.id).not.toBe('nested')
-    },
-  )
+    expect(roots.map((root) => root.text)).toEqual(['a', 'incoming', 'b', 'c'])
+    expect(roots[1]?.id).not.toBe('source')
+    expect(roots[1]?.children[0]?.id).not.toBe('nested')
+  })
 
-  it.each(['structural-put', 'structural-forest-put'] as const)(
-    'replays counted %s past the captured destination',
-    async (kind) => {
-      const deps = await setup()
-      const source = node('source', 'incoming')
-      const change =
-        kind === 'structural-put'
-          ? { kind, position: 'before' as const, source, sourceIds: ['source'], repeat: 2, past: true }
-          : {
-              kind,
-              position: 'before' as const,
-              source: { nodes: [source], sourceIds: ['source'] },
-              repeat: 2,
-              past: true,
-            }
+  it('replays a counted put past the captured destination', async () => {
+    const deps = await setup()
+    const change = {
+      kind: 'structural-forest-put',
+      position: 'before',
+      source: { nodes: [node('source', 'incoming')], sourceIds: ['source'] },
+      repeat: 2,
+      past: true,
+    } as const
 
-      expect(repeatStructural(deps, change, 0)).toBe(true)
-      expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['incoming', 'incoming', 'a', 'b', 'c'])
-    },
-  )
+    expect(repeatStructural(deps, change, 0)).toBe(true)
+    expect(deps.snapshot().document.roots.map((root) => root.text)).toEqual(['incoming', 'incoming', 'a', 'b', 'c'])
+  })
 
   it('rejects a Visual span without an ending sibling', async () => {
     const deps = await setup()

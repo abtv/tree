@@ -346,6 +346,34 @@ describe('whole-node Visual mutations', () => {
     expect(deps.changeVimMode).toHaveBeenCalledWith('normal')
   })
 
+  // @requirement PRODUCT.md §20.2.22
+  it('copies a vertical yank as the same whole-node Visual yank and reports a clipboard failure', async () => {
+    const deps = await setup()
+    const document = deps.snapshot().document
+    const error = new Error('clipboard failure')
+    const copy = vi.spyOn(deps.store, 'copyVimForest')
+    const report = vi.spyOn(deps.store, 'reportError')
+
+    verticalOperator(deps, 'a', 'y', 'down', 1)
+    await Promise.resolve()
+
+    expect(copy).toHaveBeenCalledWith(document.roots.slice(0, 2))
+    expect(deps.clipboard.content).toEqual({ kind: 'text', text: 'a\n    child\nb' })
+    expect(deps.snapshot().document).toBe(document)
+
+    copy.mockRejectedValue(error)
+    verticalOperator(deps, 'b', 'y', 'up', 1)
+    await Promise.resolve()
+
+    expect(report).toHaveBeenCalledWith(error)
+    expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a', 'b'] } })
+
+    copy.mockClear()
+    verticalOperator(deps, 'a', 'd', 'down', 1)
+
+    expect(copy).not.toHaveBeenCalled()
+  })
+
   it('preserves mode and selection when a put has an empty register', async () => {
     const deps = await setup()
 

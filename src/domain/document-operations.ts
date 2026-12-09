@@ -352,16 +352,6 @@ export function wouldExceedMaximumDepth(document: Document, nodeId: NodeId, root
   return roots.some((root) => targetDepth + subtreeHeight(root) - 1 > MAX_DOCUMENT_DEPTH)
 }
 
-export function insertSubtreeSibling(
-  document: Document,
-  nodeId: NodeId,
-  position: 'before' | 'after',
-  source: TreeNode,
-  createId: () => NodeId,
-): Document {
-  return insertSubtreeSiblings(document, nodeId, position, [source], createId)
-}
-
 /**
  * Inserts copies of `sources`, in their order and with new ids, as siblings before or after the node.
  * One structural copy for all of them, so the cost does not grow with their count times the document.

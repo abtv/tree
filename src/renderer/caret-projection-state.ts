@@ -38,6 +38,21 @@ export function pendingCaretAfterModeChange<Input>(
   return pending !== undefined && pending.normal === (mode === 'normal') ? { ...pending, revision } : undefined
 }
 
+/**
+ * The caret a command on `nodeId` starts from. The authority's caret applies while it holds that
+ * node, at the given `cursor`; a node it does not hold starts from the caller's `imageActive` reading.
+ */
+export function caretStateFor(
+  authority: { readonly nodeId?: string; readonly caret: VimCaretState },
+  nodeId: string,
+  cursor: number,
+  imageActive: boolean,
+): VimCaretState {
+  return authority.nodeId === nodeId
+    ? { ...authority.caret, cursor }
+    : { cursor, imageActive, imageTextReturnCursor: undefined }
+}
+
 /** One owner for caret authority and the precedence of deferred placement. No DOM or store state. */
 export class CaretProjectionState<Input> {
   private currentAuthority: { nodeId?: string; caret: VimCaretState }

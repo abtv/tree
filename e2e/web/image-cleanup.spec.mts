@@ -72,11 +72,9 @@ test('deletes a removed image once no undo step can restore it and keeps the ref
     const store = window.prototypeStore
     for (const id of ['kept-image', 'removed-image']) {
       await window.treeApi.writeAttachment(id, new Uint8Array(bytes))
-      store.pasteSubtree('welcome', 'after', {
-        id: `node-${id}`,
-        text: `Synthetic ${id}`,
-        attachment: { id, mimeType: 'image/png' },
-        children: [],
+      store.pasteNodeForest('welcome', 'after', {
+        nodes: [{ id: `node-${id}`, text: `Synthetic ${id}`, attachment: { id, mimeType: 'image/png' }, children: [] }],
+        sourceIds: [],
       })
     }
     await store.flushPersistence()

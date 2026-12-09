@@ -2,7 +2,7 @@
 
 #### 20.2.26 Local Vim Register and Local Search
 
-* The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; character Visual `y`, Normal `yy` and `dd`, and whole-node Visual `y` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
+* The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; every Vim yank and Normal `dd` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands, such as text deletions and changes, `dj`, `dk` and whole-node Visual deletions, do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
 * Named registers, macros, and Vim marks are not supported.
 
 Tree and Agenda support literal text search in standard editing and Vim.

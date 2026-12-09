@@ -1,5 +1,4 @@
 import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
-import type { TreeNode } from '../domain/document'
 import type { NodeFoldCommand } from '../application/expansion-state'
 import type { VimMode } from './vim-editing'
 import type { VimCaretState } from './vim-caret-transition'
@@ -57,15 +56,13 @@ export type VimTextChange =
 export type VimStructuralChange =
   | { kind: 'structural-delete'; span: number }
   | {
-      kind: 'structural-put'
+      kind: 'structural-forest-put'
       position: 'before' | 'after'
-      source: TreeNode
-      sourceIds: readonly string[]
-      /** Set for `gp` and `gP`: the node after the inserted copy is selected. */
+      source: NodeForest
+      /** Set for `gp` and `gP`: the node after the inserted copies is selected. */
       past?: boolean
       repeat?: number
     }
-  | { kind: 'structural-forest-put'; position: 'before' | 'after'; source: NodeForest; past?: boolean; repeat?: number }
   | { kind: 'structural-shift'; direction: 'in' | 'out'; span: number; count: number }
   | { kind: 'structural-join'; span: number }
   | { kind: 'structural-open'; position: 'before' | 'after'; text: string }
@@ -226,8 +223,11 @@ export interface VimKeyboardState {
   verticalOperator: (nodeId: string, operator: 'd' | 'y' | 'c', direction: 'down' | 'up', count: number) => void
   beginStructuralOpen: (position: 'before' | 'after') => void
   beginStructuralChildOpen: () => void
-  /** Returns false at the first failed iteration, so counted dot cannot skip a failure. */
-  repeatStructural: (change: VimStructuralChange, cursor: number) => boolean
+  /**
+   * Returns false at the first failed iteration, so counted dot cannot skip a failure. `imageCaret`
+   * is the caret the first iteration starts from; a later iteration omits it.
+   */
+  repeatStructural: (change: VimStructuralChange, cursor: number, imageCaret?: boolean) => boolean
   fold: (command: VimFoldCommand, nodeId: string) => void
 }
 
@@ -236,5 +236,5 @@ export type VimViewportMotion = 'top' | 'middle' | 'bottom' | 'half-up' | 'half-
 export type VimRegister =
   | { kind: 'empty' }
   | { kind: 'text'; value: string }
-  | { kind: 'node'; value: TreeNode; sourceIds?: readonly string[] }
+  /** One or more sibling subtrees; a single yanked or deleted node is a forest of one. */
   | { kind: 'nodes'; value: NodeForest }

@@ -1,13 +1,10 @@
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
-import { canRepeatStructuralChange } from './vim-structural-repeat'
+import { canRepeatStructuralChange, copyDeletedNodes } from './vim-structural-repeat'
+import { forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
-import {
-  vimNormalClipboardContent,
-  vimSelectionClipboardContent,
-  vimYankClipboardContent,
-} from '../application/vim-clipboard-content'
-import { cloneNode, linkAtPosition, locateNode, requireNode, type TreeNode } from '../domain/document'
+import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
+import { caseEdits, cloneNode, linkAtPosition, locateNode, requireNode, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -18,7 +15,6 @@ import {
 } from './editor-dom'
 import {
   applyTextEdits,
-  caseEdits,
   calculateTextChange,
   insertPosition,
   isTextMotion,
@@ -285,22 +281,7 @@ export function handleVimKey(
   const putRegister = (key: 'p' | 'P', past: boolean): void => {
     const register = vim.register.current
     const position = key === 'p' ? 'after' : 'before'
-    if (register.kind === 'node') {
-      const sourceIds = register.sourceIds ?? []
-      const pasted =
-        count === 1 && !past
-          ? store.pasteSubtree(node.id, position, register.value, register.sourceIds)
-          : store.pasteNodeForest(node.id, position, { nodes: [register.value], sourceIds }, count, past)
-      if (pasted)
-        recordRepeatChange(commandState, {
-          kind: 'structural-put',
-          position,
-          source: cloneNode(register.value),
-          sourceIds,
-          ...(past ? { past } : {}),
-          ...(count > 1 ? { repeat: count } : {}),
-        })
-    } else if (register.kind === 'nodes') {
+    if (register.kind === 'nodes') {
       if (store.pasteNodeForest(node.id, position, register.value, count, past))
         recordRepeatChange(commandState, {
           kind: 'structural-forest-put',
@@ -322,12 +303,9 @@ export function handleVimKey(
 
   /** Normal `gJ`: join this node with the following siblings; a count joins that many. */
   const joinNodes = (): void => {
-    const state = store.getSnapshot()
-    if (state.status !== 'ready') return
-    const located = locateNode(state.document, node.id)
-    if (located === undefined) return
-    const span = Math.min(Math.max(2, count), located.siblings.length - located.index)
-    if (store.joinNodes({ count })) {
+    // The store clamps the count at the last sibling; the dot repeat replays the span it joined.
+    const span = store.joinNodes({ count })
+    if (span > 0) {
       recordRepeatChange(commandState, { kind: 'structural-join', span })
       vim.syncImageCaretToFocus()
     }
@@ -414,20 +392,15 @@ export function handleVimKey(
         // One undoable command for the whole range; the register changes only after it succeeded.
         const removed = store.deleteSiblingRange(parseCount(pending.count))
         if (removed !== undefined) {
-          vim.register.current =
-            removed.length === 1
-              ? { kind: 'node', value: cloneNode(removed[0]!), sourceIds: [removed[0]!.id] }
-              : { kind: 'nodes', value: { nodes: removed.map(cloneNode), sourceIds: removed.map((entry) => entry.id) } }
+          vim.register.current = forestRegister(removed)
           recordRepeatChange(commandState, { kind: 'structural-delete', span: removed.length })
-          void store
-            .copyVimContent(vimNormalClipboardContent(removed, imageCaret))
-            .catch((error: unknown) => store.reportError(error))
+          copyDeletedNodes(store, removed, imageCaret)
         }
       } else if (pending.operator === 'y') {
         const count = parseCount(pending.count)
         let forest: readonly TreeNode[] | undefined
         if (count === 1) {
-          vim.register.current = { kind: 'node', value: cloneNode(node), sourceIds: [node.id] }
+          vim.register.current = forestRegister([node])
           forest = [node]
         } else {
           const source = selectedSiblingForest(store, node.id, count)
@@ -790,8 +763,15 @@ export function handleVimKey(
       if (last.kind.startsWith('structural-')) {
         const structural = last as VimStructuralChange
         if (count > 1 && !canRepeatStructuralChange(structural, count)) return handled()
+        // Only the first repetition starts from this keydown's caret; each later one starts where
+        // the previous one left it.
+        const imageCaret = vim.getCaretState(
+          node.id,
+          cursor,
+          input.classList.contains('node-input-image-caret'),
+        ).imageActive
         for (let index = 0; index < count; index += 1) {
-          if (!vim.repeatStructural(structural, cursor)) break
+          if (!vim.repeatStructural(structural, cursor, index === 0 ? imageCaret : undefined)) break
         }
         return handled()
       }
@@ -894,7 +874,13 @@ function applyTextChange(
   const result = calculateTextChange(node.text, cursor, change, replay, node.links ?? [])
   if (result === undefined) return undefined
   if (result.kind === 'yank') {
-    if (result.registerText !== undefined) vim.register.current = { kind: 'text', value: result.registerText }
+    if (result.registerText !== undefined) {
+      vim.register.current = { kind: 'text', value: result.registerText }
+      // An operator yank copies its text, as character Visual `y` does (`docs/PRODUCT.md` §20.2.22).
+      void store
+        .copyVimContent({ kind: 'text', text: result.registerText })
+        .catch((error: unknown) => store.reportError(error))
+    }
     // Vim leaves the caret on the first yanked character, so `yiw` and `yb` move it back.
     if (result.start !== cursor) syncImageCaretAtCursor(vim, node, input, result.start)
     return undefined

@@ -102,11 +102,16 @@ test('setting actions restore rich selections and preserve buffered Vim Replace 
   await ready(page)
 
   await page.evaluate(() =>
-    window.prototypeStore.pasteSubtree('welcome', 'after', {
-      id: 'menu-rich',
-      text: 'alpha https://example.com omega',
-      links: [{ start: 6, end: 25, url: 'https://example.com' }],
-      children: [],
+    window.prototypeStore.pasteNodeForest('welcome', 'after', {
+      nodes: [
+        {
+          id: 'menu-rich',
+          text: 'alpha https://example.com omega',
+          links: [{ start: 6, end: 25, url: 'https://example.com' }],
+          children: [],
+        },
+      ],
+      sourceIds: [],
     }),
   )
   const editor = page.getByRole('textbox', { name: 'Node 2', exact: true })
@@ -277,11 +282,11 @@ test('menu cancellation preserves the image caret and its text return position',
   await page.evaluate(
     async (bytes) => {
       await window.treeApi.writeAttachment('menu-image', new Uint8Array(bytes))
-      window.prototypeStore.pasteSubtree('welcome', 'after', {
-        id: 'image-source',
-        text: 'abc',
-        children: [],
-        attachment: { id: 'menu-image', mimeType: 'image/png' },
+      window.prototypeStore.pasteNodeForest('welcome', 'after', {
+        nodes: [
+          { id: 'image-source', text: 'abc', children: [], attachment: { id: 'menu-image', mimeType: 'image/png' } },
+        ],
+        sourceIds: [],
       })
       await window.treeApi.setVimEnabled(true)
     },

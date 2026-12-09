@@ -128,7 +128,9 @@ test.describe('Vim editing: text editing', () => {
       await expect.poll(value).toBe(`${prefix} ${emoji}z`)
       await setCursor(editor, onEmoji)
 
-      // `p` puts after the whole emoji, not between its code units.
+      // `p` puts after the whole emoji, not between its code units. The yank also writes the system
+      // clipboard (PRODUCT.md §20.2.22).
+      await lockSystemClipboard()
       await window.keyboard.press('y')
       await window.keyboard.press('l')
       await window.keyboard.press('p')

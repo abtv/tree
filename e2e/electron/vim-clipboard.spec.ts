@@ -171,6 +171,58 @@ test(
   },
 )
 
+// @requirement PRODUCT.md §20.2.22
+test(
+  'copies operator yanks, yj and each dot repeat of dd to the system clipboard',
+  {
+    tag: '@boundary',
+  },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [textNode('a', 'one two'), textNode('b', 'Two'), pictureNode('image-only'), textNode('last', 'Last')],
+      },
+      location: { currentParentId: null, selectedNodeId: 'a' },
+    })
+    const path = attachmentPath(userDataDir, 'picture')
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, onePixelPng)
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+
+    await writeClipboardTextAndHtml(app, 'old', '<b>old</b>')
+    await node(window, 1).focus()
+
+    await window.keyboard.press('0')
+    await window.keyboard.press('y')
+    await window.keyboard.press('w')
+
+    await expect.poll(() => content(app)).toMatchObject({ text: 'one ', html: false, image: null })
+
+    await window.keyboard.press('y')
+    await window.keyboard.press('j')
+
+    await expect.poll(() => content(app)).toMatchObject({ text: 'one two\nTwo', html: false, image: null })
+
+    await window.keyboard.press('d')
+    await window.keyboard.press('d')
+
+    await expect.poll(() => content(app)).toMatchObject({ text: 'one two', html: false, image: null })
+
+    await window.keyboard.press('.')
+
+    await expect.poll(() => content(app)).toMatchObject({ text: 'Two', html: false, image: null })
+    await expect.poll(() => nodeTexts(window)).toEqual(['', 'Last'])
+
+    // The repeated deletion starts on the image of the textless row, so it copies that image.
+    await window.keyboard.press('.')
+
+    await expect
+      .poll(() => content(app))
+      .toMatchObject({ text: '', html: false, image: { size: { width: 1, height: 1 } } })
+    await expect.poll(() => nodeTexts(window)).toEqual(['Last'])
+  },
+)
+
 // Yank and dd variants of one native write path share a launch. Each export first replaces the clipboard, so
 // every assertion observes the new write.
 // @requirement PRODUCT.md §20.2.22

@@ -235,7 +235,7 @@ describe('EditorStore invariants under command sequences', () => {
         const lastId = `child-${texts.length - 1}`
 
         expect(store.canShiftNodeVisualOutWithinCurrentParent('child-0', lastId)).toBe(false)
-        expect(store.shiftNodeVisual('out', 'child-0', lastId, 1, 0, true)).toBe(false)
+        expect(store.shiftNodeVisual('out', 'child-0', lastId, 1, 0, true)).toBe(0)
         expect(store.getSnapshot()).toBe(before)
       }),
       { numRuns: propertyRuns(100) },

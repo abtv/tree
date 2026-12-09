@@ -3,6 +3,7 @@ import { countedInsertCopies, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
+import { caretStateFor } from './caret-projection-state'
 import { setCaret, setEditableText } from './editor-dom'
 import type { NodeVisualSelection, PendingCaret } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
@@ -119,10 +120,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
           )
       },
     },
-    getCaretState: (nodeId, cursor, imageActive) =>
-      readAuthority().nodeId === nodeId
-        ? { ...readAuthority().caret, cursor }
-        : { cursor, imageActive, imageTextReturnCursor: undefined },
+    getCaretState: (nodeId, cursor, imageActive) => caretStateFor(readAuthority(), nodeId, cursor, imageActive),
     applyCaretState,
     moveBoundary: (boundary, cursor, count) => {
       const state = store.getSnapshot()

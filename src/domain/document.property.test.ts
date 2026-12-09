@@ -18,7 +18,7 @@ import {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSibling,
+  insertSubtreeSiblings,
   isHttpUrl,
   isValidLocation,
   joinSiblingRange,
@@ -378,7 +378,7 @@ describe('document invariants', () => {
         const createId = (): string => `copy-${nextId++}`
 
         if (overDepth) {
-          expect(() => insertSubtreeSibling(document, deepestId, 'after', tallest, createId)).toThrow(
+          expect(() => insertSubtreeSiblings(document, deepestId, 'after', [tallest], createId)).toThrow(
             MAX_DOCUMENT_DEPTH_ERROR,
           )
           expect(() => replaceSiblingRange(document, deepestId, 1, sources)).toThrow(MAX_DOCUMENT_DEPTH_ERROR)
@@ -387,7 +387,7 @@ describe('document invariants', () => {
           return
         }
 
-        const inserted = insertSubtreeSibling(document, deepestId, 'after', tallest, createId)
+        const inserted = insertSubtreeSiblings(document, deepestId, 'after', [tallest], createId)
 
         expect(maxDepth(inserted)).toBeLessThanOrEqual(MAX_DOCUMENT_DEPTH)
 
@@ -889,7 +889,7 @@ describe('document invariants', () => {
           removeTextRange(document, node.id, cursor, cursor + 1),
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
-          insertSubtreeSibling(document, node.id, 'after', node, () => `copy-${copiedId++}`),
+          insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           replaceSiblingRange(document, node.id, 1, [cloneNodeWithNewIds(node, () => `range-${copiedId++}`)]),
           createFirstChild(document, node.id, 'new-child'),
           createLastChild(document, node.id, 'new-last-child', text),
@@ -986,7 +986,7 @@ describe('document invariants', () => {
             mimeType: 'image/png',
           }),
           insertSiblingBefore(document, node.id, 'new-before'),
-          insertSubtreeSibling(document, node.id, 'after', node, () => `copy-${copiedId++}`),
+          insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           createFirstChild(document, node.id, 'new-child'),
           createLastChild(document, node.id, 'new-last-child', text),
           createLastChild(document, null, 'new-last-root', text),

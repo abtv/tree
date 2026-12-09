@@ -141,15 +141,20 @@ export async function seedImageNodes(page: Page, images: { id: string; bytes?: n
     for (const { id, bytes } of images) {
       if (bytes) await window.treeApi.writeAttachment(id, new Uint8Array(bytes))
     }
-    window.prototypeStore.pasteSubtree('welcome', 'after', {
-      id: 'seeded-images',
-      text: 'Seeded images',
-      children: images.map(({ id }) => ({
-        id: `node-${id}`,
-        text: `Image ${id}`,
-        attachment: { id, mimeType: 'image/png' },
-        children: [],
-      })),
+    window.prototypeStore.pasteNodeForest('welcome', 'after', {
+      nodes: [
+        {
+          id: 'seeded-images',
+          text: 'Seeded images',
+          children: images.map(({ id }) => ({
+            id: `node-${id}`,
+            text: `Image ${id}`,
+            attachment: { id, mimeType: 'image/png' },
+            children: [],
+          })),
+        },
+      ],
+      sourceIds: [],
     })
     await window.prototypeStore.flushPersistence()
   }, images)

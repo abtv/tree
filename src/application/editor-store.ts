@@ -61,7 +61,6 @@ import {
   moveSelectionTransition,
   moveSelectionBoundaryTransition,
   openBelowTransition,
-  pasteSubtreeTransition,
   type LocationTransition,
   type SiblingInsertionPosition,
   type StructuralTransition,
@@ -2726,48 +2725,6 @@ export class EditorStore {
     return expandId === undefined ? expansion : expandNode(expansion, expandId)
   }
 
-  public pasteSubtree(
-    requestedId: NodeId,
-    requestedPosition: SiblingInsertionPosition,
-    source: TreeNode,
-    sourceIds: readonly NodeId[] = [],
-  ): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    if (requestedId === state.location.currentParentId) {
-      return this.pasteNodeForest(requestedId, requestedPosition, { nodes: [source], sourceIds })
-    }
-    const { nodeId, position, expandId } = this.putTarget(
-      state.document,
-      requestedId,
-      requestedPosition,
-      state.expansion,
-    )
-    if (isPasteIntoSourceDescendant(state.document, nodeId, sourceIds)) {
-      this.reportError(new Error('Cannot paste a node into one of its descendants.'))
-      return false
-    }
-    const transition = pasteSubtreeTransition(
-      state.document,
-      { ...state.location, selectedNodeId: nodeId },
-      position,
-      source,
-      this.createId,
-    )
-    if (transition.kind === 'rejected') {
-      this.reportError(new Error(transition.message))
-      return false
-    }
-    this.endTextSession()
-    this.applyStructural(
-      transition.document,
-      transition.location,
-      this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      this.expansionAfterPut(state.expansion, expandId),
-    )
-    return true
-  }
-
   public pasteNodeForest(
     requestedId: NodeId,
     requestedPosition: SiblingInsertionPosition,
@@ -2860,8 +2817,8 @@ export class EditorStore {
    * Whole-node or character Visual `>` / `<` (`docs/PRODUCT.md` §20.2.23): moves the sibling range
    * between `anchorId` and `focusId` `count` levels as one undoable command. Tab may opt into
    * keeping an outdent within the current parent; the default retains Vim `<` behavior. Returns
-   * whether it changed the document; an impossible request changes nothing and a depth failure is
-   * reported.
+   * the number of sibling nodes it moved, or 0 when it changed nothing; an impossible request
+   * changes nothing and a depth failure is reported.
    */
   public shiftNodeVisual(
     direction: 'in' | 'out',
@@ -2870,10 +2827,10 @@ export class EditorStore {
     count = 1,
     cursor?: number,
     confineOutdentToCurrentParent = false,
-  ): boolean {
+  ): number {
     const state = this.runtime.ready()
     // The real parent a shift reaches is not displayed in a keyword view (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return 0
     const result = nodeVisualShiftTransition(
       state.document,
       state.location,
@@ -2884,10 +2841,10 @@ export class EditorStore {
       cursor ?? (state.focus.nodeId === state.location.selectedNodeId ? state.focus.cursor : 0),
       confineOutdentToCurrentParent,
     )
-    if (result.kind === 'none') return false
+    if (result.kind === 'none') return 0
     if (result.kind === 'rejected') {
       this.reportError(new Error(result.message))
-      return false
+      return 0
     }
     this.endTextSession()
     const expansion = result.expandIds.reduce(expandNode, state.expansion)
@@ -2897,7 +2854,7 @@ export class EditorStore {
       this.runtime.newFocus(result.transition.focus.nodeId, result.transition.focus.cursor),
       expansion,
     )
-    return true
+    return result.span
   }
 
   /** Whether the Tab shortcut's location boundary permits shifting this range outward. */
@@ -2909,21 +2866,21 @@ export class EditorStore {
   /**
    * Normal `gJ` (`docs/PRODUCT.md` §20.2.14) joins the selected node with the following
    * siblings, and whole-node Visual `gJ` joins the range between `range.anchorId` and
-   * `range.focusId`. Either is one undoable command; returns whether it changed the document. A
-   * range with two attached nodes is reported and changes nothing.
+   * `range.focusId`. Either is one undoable command; returns the number of sibling nodes it joined,
+   * or 0 when it changed nothing. A range with two attached nodes is reported and changes nothing.
    */
-  public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }): boolean {
+  public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }): number {
     const state = this.runtime.ready()
     // The following siblings a join merges may not be listed in a keyword view (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
+    if (this.isPersistenceLocked() || state.keywordView !== undefined) return 0
     const result =
       'count' in target
         ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count)
         : nodeVisualJoinTransition(state.document, state.location, target.anchorId, target.focusId)
-    if (result.kind === 'none') return false
+    if (result.kind === 'none') return 0
     if (result.kind === 'rejected') {
       this.reportError(new Error(result.message))
-      return false
+      return 0
     }
     this.endTextSession()
     this.applyStructural(
@@ -2931,7 +2888,7 @@ export class EditorStore {
       result.transition.location,
       this.runtime.newFocus(result.transition.focus.nodeId, result.transition.focus.cursor),
     )
-    return true
+    return result.span
   }
 
   /**

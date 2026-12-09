@@ -13,7 +13,6 @@ import {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSibling,
   insertSubtreeSiblings,
   isValidLocation,
   joinSiblingRange,
@@ -161,7 +160,7 @@ describe('document operation content and retention outcomes', () => {
       attachImage(document, 'root', attachment),
       toggleMarkNode(document, 'nested'),
       toggleStarNode(document, 'nested'),
-      insertSubtreeSibling(document, 'root', 'after', { id: 'source', text: '', children: [] }, () => 'copy'),
+      insertSubtreeSiblings(document, 'root', 'after', [{ id: 'source', text: '', children: [] }], () => 'copy'),
       toggleStrikethrough(document, 'root', 'other')!,
       ...structural.map((result) => {
         if (!('document' in result)) throw new Error(`Expected a structural change, got ${result.kind}`)
@@ -571,7 +570,7 @@ describe('strikethrough across node operations', () => {
     })
     expect(cloneDocument(struck)).toEqual(struck)
     expect(
-      insertSubtreeSibling(struck, 'task', 'after', struck.roots[0]!, () => `put-${next++}`).roots[1],
+      insertSubtreeSiblings(struck, 'task', 'after', [struck.roots[0]!], () => `put-${next++}`).roots[1],
     ).toMatchObject({ struckThrough: true })
   })
 })

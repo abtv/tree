@@ -265,6 +265,77 @@ export function replayLinkedTextSplices(text: string, links: readonly LinkRange[
   }, tail)
 }
 
+export type CaseChange = 'toggle' | 'lower' | 'upper'
+
+/** Vim's case change. It does not depend on the system locale, as in Vim. */
+export function transformCase(text: string, mode: CaseChange): string {
+  if (mode === 'lower') return text.toLowerCase()
+  if (mode === 'upper') return text.toUpperCase()
+  return Array.from(text, (character) =>
+    character === character.toUpperCase() ? character.toLowerCase() : character.toUpperCase(),
+  ).join('')
+}
+
+/**
+ * The edits that change the case of `[start, end)` outside every hyperlink. A link's text is its URL,
+ * so recasing it would change the address and drop the link; the case commands leave link text as it
+ * is (`docs/PRODUCT.md` §20.2.11) and rewrite only the segments between links. Segments whose case does
+ * not change produce no edit.
+ */
+export function caseEdits(
+  text: string,
+  links: readonly LinkRange[],
+  start: number,
+  end: number,
+  mode: CaseChange,
+): LinkedTextEdit[] {
+  const edits: LinkedTextEdit[] = []
+  const addSegment = (from: number, to: number): void => {
+    if (to <= from) return
+    const original = text.slice(from, to)
+    const inserted = transformCase(original, mode)
+    if (inserted !== original) edits.push({ start: from, end: to, inserted })
+  }
+  let from = start
+  for (const link of [...links].sort((a, b) => a.start - b.start)) {
+    if (link.end <= from) continue
+    if (link.start >= end) break
+    addSegment(from, link.start)
+    from = Math.max(from, link.end)
+  }
+  addSegment(from, end)
+  return edits
+}
+
+/**
+ * Change the case of a whole text outside its hyperlinks. Each link keeps its text and address and
+ * moves by the length change of the text before it; no new link is recognized.
+ */
+export function changeCaseOutsideLinks(
+  text: string,
+  links: readonly LinkRange[],
+  mode: CaseChange,
+): { text: string; links: LinkRange[] } {
+  const edits = caseEdits(text, links, 0, text.length, mode)
+  let nextText = ''
+  let consumed = 0
+  for (const edit of edits) {
+    nextText += text.slice(consumed, edit.start) + edit.inserted
+    consumed = edit.end
+  }
+  nextText += text.slice(consumed)
+
+  // An edit never overlaps a link, so every edit lies wholly before or wholly after each link.
+  const moved = links.map((link) => {
+    const delta = edits.reduce(
+      (sum, edit) => (edit.end <= link.start ? sum + edit.inserted.length - (edit.end - edit.start) : sum),
+      0,
+    )
+    return { ...link, start: link.start + delta, end: link.end + delta }
+  })
+  return { text: nextText, links: normalizeLinks(moved, nextText) }
+}
+
 /**
  * Apply several disjoint edits as one change, remapping link offsets instead of diffing text.
  * A single before/after diff cannot express an edit that touches two places at once, such as

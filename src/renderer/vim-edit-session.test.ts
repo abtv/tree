@@ -10,7 +10,7 @@ import {
   createVimEditSessionState,
   diffTypedText,
   insertRepeatChange,
-  nodeRegister,
+  forestRegister,
   registerSource,
   resolveReplaceCommit,
   takeInsertSession,
@@ -358,14 +358,6 @@ describe('register transitions', () => {
     expect(registerSource({ kind: 'nodes', value: forest })).toBe(forest)
   })
 
-  it('wraps a node register and defaults missing source IDs', () => {
-    expect(registerSource({ kind: 'node', value: node })).toEqual({ nodes: [node], sourceIds: [] })
-    expect(registerSource({ kind: 'node', value: node, sourceIds: ['a', 'b'] })).toEqual({
-      nodes: [node],
-      sourceIds: ['a', 'b'],
-    })
-  })
-
   it('has no source for empty or text registers', () => {
     expect(registerSource({ kind: 'empty' })).toBeUndefined()
     expect(registerSource({ kind: 'text', value: 'x' })).toBeUndefined()
@@ -382,12 +374,16 @@ describe('register transitions', () => {
     }
   })
 
-  it('snapshots a structurally deleted node and keeps its ID', () => {
-    const register = nodeRegister(node)
-    if (register.kind !== 'node') throw new Error('expected a node register')
+  it('snapshots yanked or deleted sibling subtrees as one forest and keeps their IDs', () => {
+    const second: TreeNode = { id: 'b', text: 'B', children: [{ id: 'b1', text: 'B1', children: [] }] }
 
-    expect(register.sourceIds).toEqual(['a'])
-    expect(register.value).toEqual(node)
-    expect(register.value).not.toBe(node)
+    const register = forestRegister([node, second])
+    if (register.kind !== 'nodes') throw new Error('expected a nodes register')
+
+    expect(register.value.sourceIds).toEqual(['a', 'b'])
+    expect(register.value.nodes).toEqual([node, second])
+    expect(register.value.nodes[0]).not.toBe(node)
+    expect(register.value.nodes[1]).not.toBe(second)
+    expect(forestRegister([node])).toEqual({ kind: 'nodes', value: forest })
   })
 })

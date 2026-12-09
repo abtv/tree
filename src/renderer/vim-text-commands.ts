@@ -11,7 +11,7 @@ import {
   vimPastePosition,
   wordMotionTarget,
 } from './vim-editing'
-import type { LinkedTextEdit, LinkRange } from '../domain/document'
+import { caseEdits, type LinkedTextEdit, type LinkRange } from '../domain/document'
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import type { VimFindCommand, VimTextChange } from './vim-keyboard-types'
 import {
@@ -180,45 +180,6 @@ export function repeatedFindMotion(find: VimFindCommand | undefined, reverse: bo
   if (find === undefined) return undefined
   const kind = reverse ? (find.kind === 'f' ? 'F' : find.kind === 'F' ? 'f' : find.kind === 't' ? 'T' : 't') : find.kind
   return ';' + kind + find.character
-}
-
-export function transformCase(text: string, mode: 'toggle' | 'lower' | 'upper'): string {
-  if (mode === 'lower') return text.toLocaleLowerCase()
-  if (mode === 'upper') return text.toLocaleUpperCase()
-  return Array.from(text, (character) =>
-    character === character.toLocaleUpperCase() ? character.toLocaleLowerCase() : character.toLocaleUpperCase(),
-  ).join('')
-}
-
-/**
- * The edits that change the case of `[start, end)` outside every hyperlink. A link's text is its URL,
- * so recasing it would change the address and drop the link; the case commands leave link text as it
- * is (`docs/PRODUCT.md` §20.2.11) and rewrite only the segments between links. Segments whose case does
- * not change produce no edit.
- */
-export function caseEdits(
-  text: string,
-  links: readonly LinkRange[],
-  start: number,
-  end: number,
-  mode: 'toggle' | 'lower' | 'upper',
-): LinkedTextEdit[] {
-  const edits: LinkedTextEdit[] = []
-  const addSegment = (from: number, to: number): void => {
-    if (to <= from) return
-    const original = text.slice(from, to)
-    const inserted = transformCase(original, mode)
-    if (inserted !== original) edits.push({ start: from, end: to, inserted })
-  }
-  let from = start
-  for (const link of [...links].sort((a, b) => a.start - b.start)) {
-    if (link.end <= from) continue
-    if (link.start >= end) break
-    addSegment(from, link.start)
-    from = Math.max(from, link.end)
-  }
-  addSegment(from, end)
-  return edits
 }
 
 // Mutation triage: the two prefix bounds are redundant with each other, and a forced-true or

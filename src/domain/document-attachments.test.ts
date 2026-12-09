@@ -4,7 +4,7 @@ import {
   attachmentSummary,
   deleteNode,
   insertSiblingAfter,
-  insertSubtreeSibling,
+  insertSubtreeSiblings,
   replaceSiblingRange,
   createInitialDocument,
   buildNodeIndex,
@@ -140,11 +140,11 @@ describe('derived attachment accounting', () => {
       () => attachImage(document, 'target', image),
       () => insertSiblingAfter(document, 'target', 'new', '', image),
       () =>
-        insertSubtreeSibling(
+        insertSubtreeSiblings(
           document,
           'target',
           'after',
-          { id: 'source', text: '', attachment: image, children: [] },
+          [{ id: 'source', text: '', attachment: image, children: [] }],
           () => 'copy',
         ),
       () =>

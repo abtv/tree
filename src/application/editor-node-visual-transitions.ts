@@ -1,4 +1,5 @@
 import {
+  changeCaseOutsideLinks,
   cloneNode,
   cloneNodeWithNewIds,
   displayedNodes,
@@ -9,7 +10,6 @@ import {
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
   nodePath,
-  normalizeLinks,
   replaceSiblingRange,
   requireNode,
   shiftSiblingRange,
@@ -133,7 +133,7 @@ export function nodeVisualShiftIsAtCurrentParentBoundary(
 export type NodeVisualShiftTransition =
   | { kind: 'none' }
   | { kind: 'rejected'; message: string }
-  | { kind: 'shifted'; transition: StructuralTransition; expandIds: readonly NodeId[] }
+  | { kind: 'shifted'; transition: StructuralTransition; expandIds: readonly NodeId[]; span: number }
 
 /**
  * `>` and `<` over the sibling range between `anchorId` and `focusId` (a single node for character
@@ -190,11 +190,14 @@ export function nodeVisualShiftTransition(
       focus: { nodeId: location.selectedNodeId, cursor },
     },
     expandIds,
+    span,
   }
 }
 
 export type NodeJoinTransition =
-  { kind: 'none' } | { kind: 'rejected'; message: string } | { kind: 'joined'; transition: StructuralTransition }
+  | { kind: 'none' }
+  | { kind: 'rejected'; message: string }
+  | { kind: 'joined'; transition: StructuralTransition; span: number }
 
 function joinTransition(document: Document, location: Location, firstId: NodeId, span: number): NodeJoinTransition {
   const result = joinSiblingRange(document, firstId, span)
@@ -207,6 +210,7 @@ function joinTransition(document: Document, location: Location, firstId: NodeId,
       location: { ...location, selectedNodeId: firstId },
       focus: { nodeId: firstId, cursor: result.cursor },
     },
+    span,
   }
 }
 
@@ -308,29 +312,12 @@ export function nodeVisualTransition(
     ).flat()
   else if (command === 'u' || command === 'U' || command === '~') {
     // `~` toggles each character's case, as Vim's linewise Visual `~` does.
-    const toggle = (value: string): string =>
-      Array.from(value, (character) =>
-        character === character.toUpperCase() ? character.toLowerCase() : character.toUpperCase(),
-      ).join('')
-    const changeCase = (value: string): string =>
-      command === 'u' ? value.toLowerCase() : command === 'U' ? value.toUpperCase() : toggle(value)
+    const mode = command === 'u' ? 'lower' : command === 'U' ? 'upper' : 'toggle'
     let changed = false
     const transform = (node: TreeNode): TreeNode => {
-      // A hyperlink's text is its address, so it keeps its case and the link stays intact (§20.2.11);
-      // only the text between links changes, and the links shift by any change in its length.
-      let text = ''
-      let originalOffset = 0
-      // A node without links maps no ranges; a bogus fallback entry would be dropped by `normalizeLinks`.
-      const mappedLinks = (node.links ?? []).map((link) => {
-        text += changeCase(node.text.slice(originalOffset, link.start))
-        const start = text.length
-        text += node.text.slice(link.start, link.end)
-        originalOffset = link.end
-        return { start, end: text.length, url: link.url }
-      })
-      text += changeCase(node.text.slice(originalOffset))
+      // The character commands use the same rule: text inside a hyperlink keeps its case (§20.2.11).
+      const { text, links } = changeCaseOutsideLinks(node.text, node.links ?? [], mode)
       if (text !== node.text) changed = true
-      const links = normalizeLinks(mappedLinks, text)
       return {
         id: node.id,
         text,

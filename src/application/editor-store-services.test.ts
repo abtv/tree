@@ -150,7 +150,12 @@ it('puts a subtree before an expanded node as its sibling', async () => {
     }),
   })
 
-  expect(store.pasteSubtree('root', 'before', { id: 'source', text: 'Pasted', children: [] })).toBe(true)
+  expect(
+    store.pasteNodeForest('root', 'before', {
+      nodes: [{ id: 'source', text: 'Pasted', children: [] }],
+      sourceIds: [],
+    }),
+  ).toBe(true)
 
   expect(store.getSnapshot()).toMatchObject({
     document: {

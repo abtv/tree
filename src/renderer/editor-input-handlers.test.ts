@@ -45,7 +45,6 @@ function createStore(): EditorStore {
     moveHorizontal: vi.fn(() => false),
     moveSelection: vi.fn(),
     paste: vi.fn(async () => {}),
-    pasteSubtree: vi.fn(() => true),
     pasteNodeForest: vi.fn(() => true),
     redo: vi.fn(),
     reportError: vi.fn(),
@@ -1886,7 +1885,7 @@ describe('editor keyboard handler', () => {
     press('d')
 
     expect(snapshot().document.roots).toEqual([{ id: 'generated-0', text: '', children: [] }])
-    expect(vim.register.current).toMatchObject({ kind: 'node', value: { id: 'node', text: 'text' } })
+    expect(vim.register.current).toMatchObject({ kind: 'nodes', value: { nodes: [{ id: 'node', text: 'text' }] } })
 
     store.undo()
 
@@ -1993,7 +1992,7 @@ describe('editor keyboard handler', () => {
     f.press('d', 'd')
 
     expect(f.clipboard.content).toEqual({ kind: 'text', text: node.text })
-    expect(f.vim.register.current).toEqual({ kind: 'node', value: node, sourceIds: ['node'] })
+    expect(f.vim.register.current).toEqual({ kind: 'nodes', value: { nodes: [node], sourceIds: ['node'] } })
     expect(f.snapshot().document.roots.some((root) => root.id === node.id)).toBe(false)
 
     f.store.undo()
@@ -2012,7 +2011,7 @@ describe('editor keyboard handler', () => {
     f.press('l', 'l', 'd', 'd')
 
     expect(f.clipboard.content).toEqual({ kind: 'image', attachmentId: 'image' })
-    expect(f.vim.register.current.kind).toBe('node')
+    expect(f.vim.register.current.kind).toBe('nodes')
   })
 
   it('copies the image at the Normal caret without changing the Vim register or document', async () => {
@@ -2081,11 +2080,56 @@ describe('editor keyboard handler', () => {
     await vi.waitFor(() => expect(f.snapshot().operationError).toBe('native copy failed'))
 
     expect(f.snapshot().document.roots.some((root) => root.id === 'node')).toBe(false)
-    expect(f.vim.register.current.kind).toBe('node')
+    expect(f.vim.register.current.kind).toBe('nodes')
 
     f.press('p')
 
     expect(f.snapshot().document.roots.some((root) => root.text === 'text')).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §20.2.22
+  it('copies operator yanks as plain text and keeps the clipboard for an empty yank', async () => {
+    const node: TreeNode = { id: 'node', text: 'one two', children: [] }
+    const f = await textFixture(node)
+    f.input.setSelectionRange(0, 0)
+
+    f.press('y', 'w')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'one ' })
+    expect(f.vim.register.current).toEqual({ kind: 'text', value: 'one ' })
+
+    f.press('Y')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'one two' })
+
+    f.press('y', 'i', 'w')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'one' })
+    expect(f.node()).toEqual(node)
+    expect(f.commandState.lastChange).toBeUndefined()
+
+    const empty = await textFixture({ id: 'empty', text: '', children: [] })
+
+    empty.press('Y')
+
+    expect(empty.clipboard.content).toBeUndefined()
+    expect(empty.vim.register.current).toEqual({ kind: 'empty' })
+  })
+
+  it('reports an external copy failure of an operator yank and keeps the local register', async () => {
+    const f = await textFixture({ id: 'node', text: 'one two', children: [] }, 'normal', {
+      services: {
+        writeClipboardContent: async () => {
+          throw new Error('native copy failed')
+        },
+      },
+    })
+    f.input.setSelectionRange(0, 0)
+
+    f.press('y', 'w')
+    await vi.waitFor(() => expect(f.snapshot().operationError).toBe('native copy failed'))
+
+    expect(f.vim.register.current).toEqual({ kind: 'text', value: 'one ' })
   })
 
   it('copies subtree text externally with yy while preserving the subtree register', async () => {
@@ -2104,7 +2148,7 @@ describe('editor keyboard handler', () => {
     expect(f.clipboard.content).toEqual({ kind: 'text', text: `${node.text}\n    child` })
     expect(f.snapshot()).toBe(before)
     expect(f.input.selectionStart).toBe(4)
-    expect(f.vim.register.current).toEqual({ kind: 'node', value: node, sourceIds: ['node'] })
+    expect(f.vim.register.current).toEqual({ kind: 'nodes', value: { nodes: [node], sourceIds: ['node'] } })
   })
 
   it('copies a Visual character selection externally without expanding it to the node', async () => {
@@ -2162,7 +2206,7 @@ describe('editor keyboard handler', () => {
     f.press('y', 'y')
     await vi.waitFor(() => expect(f.snapshot().operationError).toBe('native copy failed'))
 
-    expect(f.vim.register.current.kind).toBe('node')
+    expect(f.vim.register.current.kind).toBe('nodes')
 
     f.press('p')
 
@@ -2183,7 +2227,7 @@ describe('editor keyboard handler', () => {
 
     press('y')
 
-    expect(vim.register.current).toEqual({ kind: 'node', value: node, sourceIds: ['node'] })
+    expect(vim.register.current).toEqual({ kind: 'nodes', value: { nodes: [node], sourceIds: ['node'] } })
     expect(vim.register.current).not.toBe(node)
 
     press('P')
@@ -2227,7 +2271,10 @@ describe('editor keyboard handler', () => {
       const { store, snapshot, press, vim } = await textFixture(parent())
 
       store.applyFold('open', 'parent')
-      vim.register.current = { kind: 'node', value: { id: 'src', text: 'copy', children: [] }, sourceIds: ['src'] }
+      vim.register.current = {
+        kind: 'nodes',
+        value: { nodes: [{ id: 'src', text: 'copy', children: [] }], sourceIds: ['src'] },
+      }
 
       press('p')
       const state = snapshot()
@@ -2247,7 +2294,10 @@ describe('editor keyboard handler', () => {
 
     it('keeps P as a sibling before', async () => {
       const { snapshot, press, vim } = await textFixture(parent())
-      vim.register.current = { kind: 'node', value: { id: 'src', text: 'copy', children: [] }, sourceIds: ['src'] }
+      vim.register.current = {
+        kind: 'nodes',
+        value: { nodes: [{ id: 'src', text: 'copy', children: [] }], sourceIds: ['src'] },
+      }
 
       press('P')
 
@@ -3490,9 +3540,8 @@ describe('editor keyboard handler', () => {
     expect(snapshot().document.roots).toEqual([roots[1]])
     expect(snapshot().location.selectedNodeId).toBe('next')
     expect(vim.register.current).toMatchObject({
-      kind: 'node',
-      value: { id: 'node', text: 'text' },
-      sourceIds: ['node'],
+      kind: 'nodes',
+      value: { nodes: [{ id: 'node', text: 'text' }], sourceIds: ['node'] },
     })
     expect(commandState.lastChange).toEqual({ kind: 'structural-delete', span: 1 })
     expect(commandState.pending).toBeUndefined()
@@ -4037,7 +4086,10 @@ describe('editor keyboard handler', () => {
       location: { currentParentId: 'root', selectedNodeId: 'first' },
     }
     const { store, snapshot, press, vim } = await textFixture(treeDocument.roots[0]!.children[0]!, 'normal', options)
-    vim.register.current = { kind: 'node', value: { id: 'src', text: 'Put', children: [] }, sourceIds: ['src'] }
+    vim.register.current = {
+      kind: 'nodes',
+      value: { nodes: [{ id: 'src', text: 'Put', children: [] }], sourceIds: ['src'] },
+    }
 
     press('g', 'p')
 
@@ -4100,7 +4152,10 @@ describe('editor keyboard handler', () => {
       document: treeDocument,
       location: { currentParentId: 'root', selectedNodeId: 'root' },
     })
-    vim.register.current = { kind: 'node', value: { id: 'src', text: 'Put', children: [] }, sourceIds: ['src'] }
+    vim.register.current = {
+      kind: 'nodes',
+      value: { nodes: [{ id: 'src', text: 'Put', children: [] }], sourceIds: ['src'] },
+    }
 
     press('g', 'p')
 
@@ -5001,7 +5056,6 @@ describe('editor keyboard handler', () => {
 
     for (const last of [
       { kind: 'overwrite', replaced: 1, text: 'x'.repeat(256) },
-      { kind: 'structural-put', source: f.node(), position: 'after', sourceIds: [], repeat: 3 },
       { kind: 'structural-forest-put', source, position: 'after', repeat: 3 },
       { kind: 'structural-visual', source, command: 'P', span: 1, repeat: 3 },
     ] as const) {

@@ -102,9 +102,11 @@ function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' 
 
 /**
  * The single owner of the renderer-local Vim register and the one pending Insert or Replace
- * session. The `begin*`/`take*` transitions are the only writers of the pending sessions, and the
- * register is only ever assigned a value produced by `visualCommandRegister` or `nodeRegister`;
- * every other export here is a pure function. This module must stay free of React, DOM, Electron,
+ * session. The `begin*`/`take*` transitions are the only writers of the pending sessions. A
+ * structural register value is a forest: `visualCommandRegister` and `forestRegister` produce it,
+ * and counted `yy` assigns the sibling forest it selected. The text commands assign the yanked or
+ * deleted text directly.
+ * Every other export here is a pure function. This module must stay free of React, DOM, Electron,
  * filesystem, and store dependencies so its behavior is unit-testable without a browser.
  */
 export interface VimEditSessionState {
@@ -223,9 +225,7 @@ export function insertRepeatChange(session: VimInsertSession, finalText: string)
 
 /** The register payload a Visual or structural command reads as its put source. */
 export function registerSource(register: VimRegister): NodeForest | undefined {
-  if (register.kind === 'nodes') return register.value
-  if (register.kind === 'node') return { nodes: [register.value], sourceIds: register.sourceIds ?? [] }
-  return undefined
+  return register.kind === 'nodes' ? register.value : undefined
 }
 
 /**
@@ -236,7 +236,7 @@ export function visualCommandRegister(command: NodeVisualCommand, result: NodeFo
   return 'ydxcsp'.includes(command) ? { kind: 'nodes', value: result } : undefined
 }
 
-/** A structural delete records the removed subtree as a single-node register entry. */
-export function nodeRegister(node: TreeNode): VimRegister {
-  return { kind: 'node', value: cloneNode(node), sourceIds: [node.id] }
+/** The register entry for yanked or deleted sibling subtrees: copies of them, with their source IDs. */
+export function forestRegister(nodes: readonly TreeNode[]): VimRegister {
+  return { kind: 'nodes', value: { nodes: nodes.map(cloneNode), sourceIds: nodes.map((node) => node.id) } }
 }

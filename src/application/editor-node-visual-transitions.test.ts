@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Document, Location, TreeNode } from '../domain/document'
-import { MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
+import { assertDocument, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
 import {
   isPasteIntoSourceDescendant,
   forwardJoinTransition,
@@ -227,6 +227,21 @@ describe('whole-node Visual transitions', () => {
       nodeVisualTransition(deepDocument, deepestLocation, 'p', deepestId, deepestId, sourceForest, '', true, createId),
     ).toEqual({ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR })
     expect(nextId).toBe(0)
+
+    // One level higher the same two-level subtree lands exactly on the limit and is accepted.
+    const higherId = `n${MAX_DOCUMENT_DEPTH - 2}`
+    const accepted = pasteNodeForestTransition(
+      deepDocument,
+      { currentParentId: null, selectedNodeId: higherId },
+      higherId,
+      'after',
+      sourceForest,
+      createId,
+    )
+    if (!('document' in accepted)) throw new Error('Expected an accepted transition.')
+
+    expect(() => assertDocument(accepted.document)).not.toThrow()
+    expect(accepted.focus).toEqual({ nodeId: 'new-1', cursor: 0 })
   })
 
   it('rejects a counted over-depth forest put before consuming any ID', () => {

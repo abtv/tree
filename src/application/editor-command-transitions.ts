@@ -4,7 +4,6 @@ import {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSibling,
   joinSiblingRange,
   locateNode,
   moveSubtree,
@@ -12,7 +11,6 @@ import {
   replaceSiblingRange,
   requireNode,
   splitNode,
-  wouldExceedMaximumDepth,
   type Document,
   type Location,
   type NodeId,
@@ -43,32 +41,6 @@ export interface RejectedTransition {
 }
 
 export type SiblingInsertionPosition = 'before' | 'after'
-
-export function pasteSubtreeTransition(
-  document: Document,
-  location: Location,
-  position: SiblingInsertionPosition,
-  source: TreeNode,
-  createId: () => NodeId,
-): StructuralTransition | RejectedTransition {
-  if (wouldExceedMaximumDepth(document, location.selectedNodeId, [source])) {
-    return { kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }
-  }
-  let insertedId: NodeId | undefined
-  const nextDocument = insertSubtreeSibling(document, location.selectedNodeId, position, source, () => {
-    const id = createId()
-    if (insertedId === undefined) insertedId = id
-    return id
-  })
-  // insertSubtreeSibling clones a nonempty subtree and calls createId for its root.
-  // This guard is defensive against a broken collaborator, not a reachable paste outcome.
-  if (insertedId === undefined) throw new Error('Subtree paste did not create a sibling.')
-  return {
-    document: nextDocument,
-    location: { ...location, selectedNodeId: insertedId },
-    focus: { nodeId: insertedId, cursor: 0 },
-  }
-}
 
 export function createSiblingTransition(
   document: Document,

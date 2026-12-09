@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { replayLinkedTextSplices } from '../domain/document-links'
 import {
   calculateTextChange,
-  caseEdits,
   insertPosition,
   isTextMotion,
   isTextObjectKey,
@@ -11,7 +10,6 @@ import {
   repeatedFindMotion,
   textDifference,
   textMotion,
-  transformCase,
 } from './vim-text-commands'
 
 describe('Vim text command calculations', () => {
@@ -278,7 +276,6 @@ describe('Vim text command calculations', () => {
   })
 
   it('keeps Unicode case expansion in the calculated edit', () => {
-    expect(transformCase('İ', 'lower')).toBe('i̇')
     expect(calculateTextChange('İA', 0, { kind: 'case', mode: 'lower', count: 1 })).toMatchObject({
       start: 0,
       end: 1,
@@ -598,14 +595,6 @@ describe('Vim character finds and whole characters', () => {
   })
 })
 
-describe('Vim case transformation', () => {
-  it('toggles, lowers and uppers each character independently', () => {
-    expect(transformCase('aBc', 'toggle')).toBe('AbC')
-    expect(transformCase('aBc', 'lower')).toBe('abc')
-    expect(transformCase('aBc', 'upper')).toBe('ABC')
-  })
-})
-
 describe('Vim text difference', () => {
   it('locates inserted, deleted and replaced spans', () => {
     expect(textDifference('abc', 'abc')).toEqual({ start: 3, end: 3, inserted: '' })
@@ -823,13 +812,6 @@ describe('Vim text changes beyond deletion', () => {
     const links = [{ start: 2, end: 2 + url.length, url }]
     const text = `ß ${url} ß`
 
-    expect(caseEdits(text, links, 0, text.length, 'upper')).toEqual([
-      { start: 0, end: 2, inserted: 'SS ' },
-      { start: 2 + url.length, end: text.length, inserted: ' SS' },
-    ])
-    expect(caseEdits(text, links, 3, 10, 'upper')).toEqual([])
-    expect(caseEdits('abc', [], 1, 3, 'upper')).toEqual([{ start: 1, end: 3, inserted: 'BC' }])
-    expect(caseEdits('ABC', [], 0, 3, 'upper')).toEqual([])
     expect(
       calculateTextChange(text, 0, { kind: 'case', mode: 'upper', motion: 'all', count: 1 }, false, links),
     ).toMatchObject({ nextText: `SS ${url} SS`, nextCursor: 0 })
@@ -848,7 +830,6 @@ describe('Vim text changes beyond deletion', () => {
       { start: secondStart, end: secondStart + second.length, url: second },
     ]
 
-    expect(caseEdits(text, links, start, end, 'upper')).toEqual([{ start, end, inserted: 'ALPHA' }])
     expect(calculateTextChange(text, start, { kind: 'case', mode: 'upper', count: 5 }, false, links)).toMatchObject({
       nextText: `${first} ALPHA beta ${second} tail`,
       edits: [{ start, end, inserted: 'ALPHA' }],

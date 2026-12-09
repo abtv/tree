@@ -1906,6 +1906,43 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['c', 'c', 'd', 'd', 'e'])
   })
 
+  // @requirement PRODUCT.md §20.2.22
+  it('copies each dot repeat of dd as the dd it repeats', async () => {
+    const picture = { id: 'image', mimeType: 'image/png' } as const
+    const f = await fixture({
+      document: {
+        roots: [
+          node('a', 'A'),
+          node('b', 'B'),
+          { ...node('c', ''), attachment: picture },
+          node('d', 'D'),
+          node('e', 'E'),
+        ],
+      },
+    })
+
+    f.press('d')
+    f.press('d')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'A' })
+
+    f.press('.')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'B' })
+
+    // The caret on a textless image row is on its image, so that repetition copies the image.
+    f.press('.')
+
+    expect(f.clipboard.content).toEqual({ kind: 'image', attachmentId: 'image' })
+
+    // Each repetition of a counted dot is one deletion; the clipboard holds the last one.
+    f.press('2')
+    f.press('.')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'E' })
+    expect(f.snapshot().document.roots.map((item) => item.text)).not.toContain('D')
+  })
+
   it('keeps a case descriptor through yank, motion, unchanged case, and a rejected join', async () => {
     const f = await fixture({ document: { roots: [node('a', 'one two'), node('b', 'THREE four')] } })
 
@@ -2577,20 +2614,27 @@ describe('useNodeInputBindings', () => {
     expect(empty.clipboard.content).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.2.26
-  it('does not export vertical-operator yanks or text deletes to the system clipboard', async () => {
-    const f = await fixture({ document: { roots: [node('a', 'ABC'), node('b', 'B')] } })
+  // @requirement PRODUCT.md §20.2.22
+  it('exports vertical-operator and operator yanks, but not text deletes, to the system clipboard', async () => {
+    const f = await fixture({ document: { roots: [node('a', 'ABC DEF'), node('b', 'B', [node('b1', 'B1')])] } })
 
     f.press('y')
     f.press('j')
 
-    expect(f.clipboard.content).toBeUndefined()
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'ABC DEF\nB\n    B1' })
+
+    f.press('0')
+    f.press('y')
+    f.press('w')
+
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'ABC ' })
 
     f.press('v')
     f.press('l')
     f.press('d')
 
-    expect(f.clipboard.content).toBeUndefined()
+    expect(f.clipboard.content).toEqual({ kind: 'text', text: 'ABC ' })
+    expect(f.node().text).toBe('C DEF')
   })
 
   it('resyncs the image caret after a whole-node Visual command keeps the same node selected', async () => {

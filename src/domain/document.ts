@@ -20,6 +20,8 @@ export type {
 export { JOIN_ATTACHMENTS_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 
 export {
+  caseEdits,
+  changeCaseOutsideLinks,
   isHttpUrl,
   linkAtPosition,
   linksAfterTextEdit,
@@ -29,9 +31,10 @@ export {
   replaceLinkedText,
   replaceLinkedTextRanges,
   replayLinkedTextSplices,
+  transformCase,
 } from './document-links'
 
-export type { LinkedTextEdit } from './document-links'
+export type { CaseChange, LinkedTextEdit } from './document-links'
 
 export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode } from './document-index'
 
@@ -53,7 +56,6 @@ export {
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSibling,
   insertSubtreeSiblings,
   isValidLocation,
   joinSiblingRange,

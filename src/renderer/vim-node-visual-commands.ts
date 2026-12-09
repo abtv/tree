@@ -131,16 +131,7 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
     changeVimMode,
     syncImageCaretToFocus,
   } = deps
-  if (nodeVisualSelection === undefined) return
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') return
-  // The anchor and focus of a whole-node Visual range always share a real parent (see
-  // `moveNodeVisual`), so the anchor's actual siblings resolve the span.
-  const anchorLocated = locateNode(state.document, nodeVisualSelection.anchorId)
-  if (anchorLocated === undefined) return
-  const focus = anchorLocated.siblings.findIndex((node) => node.id === nodeVisualSelection.focusId)
-  if (focus < 0) return
-  const span = Math.abs(anchorLocated.index - focus) + 1
+  if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const source = registerSource(session.register)
   const repeat = command === 'p' || command === 'P' ? count : 1
   const result = store.applyNodeVisual(
@@ -152,6 +143,8 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
     repeat,
   )
   if (result === undefined) return
+  // The store resolves the range between the endpoints; its result holds every selected sibling.
+  const span = result.nodes.length
   const nextRegister = visualCommandRegister(command, result)
   if (nextRegister !== undefined) session.register = nextRegister
   if (command === 'y') void store.copyVimForest(result.nodes).catch((error: unknown) => store.reportError(error))
@@ -215,6 +208,8 @@ export function verticalOperator(
   if (result === undefined) return
   const nextRegister = visualCommandRegister(operator, result)
   if (nextRegister !== undefined) session.register = nextRegister
+  // `yj` and `yk` yank whole sibling subtrees, so they copy what whole-node Visual `y` copies.
+  if (operator === 'y') void store.copyVimForest(result.nodes).catch((error: unknown) => store.reportError(error))
   if (operator === 'c') {
     beginStructuralVisual(commandState, nodeId, 'c', span)
     changeVimMode('insert')
@@ -238,16 +233,10 @@ export function shiftNodeVisual(
   confineOutdentToCurrentParent = false,
 ): void {
   const { store, commandState, nodeVisualSelection } = deps
-  if (nodeVisualSelection === undefined) return
+  if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
   const { anchorId, focusId } = nodeVisualSelection
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') return
-  const anchor = locateNode(state.document, anchorId)
-  const focus = anchor?.siblings.findIndex((node) => node.id === focusId) ?? -1
-  if (anchor === undefined || focus < 0) return
-  const span = Math.abs(anchor.index - focus) + 1
-  if (store.shiftNodeVisual(direction, anchorId, focusId, count, undefined, confineOutdentToCurrentParent))
-    recordRepeatChange(commandState, { kind: 'structural-shift', direction, span, count })
+  const span = store.shiftNodeVisual(direction, anchorId, focusId, count, undefined, confineOutdentToCurrentParent)
+  if (span > 0) recordRepeatChange(commandState, { kind: 'structural-shift', direction, span, count })
 }
 
 interface JoinNodeVisualDeps {
@@ -264,15 +253,9 @@ interface JoinNodeVisualDeps {
 export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
   const { store, commandState, nodeVisualSelection, changeVimMode, syncImageCaretToFocus, setNodeVisualSelection } =
     deps
-  if (nodeVisualSelection === undefined) return
-  const { anchorId, focusId } = nodeVisualSelection
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') return
-  const anchor = locateNode(state.document, anchorId)
-  const focus = anchor?.siblings.findIndex((node) => node.id === focusId) ?? -1
-  if (anchor === undefined || focus < 0) return
-  const span = Math.abs(anchor.index - focus) + 1
-  if (!store.joinNodes({ anchorId, focusId })) return
+  if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
+  const span = store.joinNodes(nodeVisualSelection)
+  if (span === 0) return
   recordRepeatChange(commandState, { kind: 'structural-join', span })
   changeVimMode('normal')
   syncImageCaretToFocus()

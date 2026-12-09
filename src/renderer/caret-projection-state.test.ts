@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CaretProjectionState } from './caret-projection-state'
+import { CaretProjectionState, caretStateFor } from './caret-projection-state'
 
 const focus = { nodeId: 'first', cursor: 2, token: 1 }
 const caret = { cursor: 3, imageActive: true, imageTextReturnCursor: 1 }
@@ -65,6 +65,19 @@ describe('caret projection ownership', () => {
 
     expect(owner.syncedFocusToken).toBe(8)
     expect(owner.authority.nodeId).toBe('second')
+  })
+
+  it('starts a command from the authority only on the node it holds', () => {
+    const owner = new CaretProjectionState(focus, 'normal')
+
+    // Before any placement the authority holds no node, so the caller's reading applies.
+    expect(caretStateFor(owner.authority, 'first', 4, true)).toEqual({ cursor: 4, imageActive: true })
+
+    owner.placeCaret('first', caret, { focusToken: 7, fromFocus: false, defer: false })
+
+    expect(caretStateFor(owner.authority, 'first', 4, false)).toEqual({ ...caret, cursor: 4 })
+    expect(caretStateFor(owner.authority, 'second', 4, false)).toEqual({ cursor: 4, imageActive: false })
+    expect(owner.authority.caret).toBe(caret)
   })
 
   it('keeps an event-time mode change through an unrelated commit with the previous rendered mode', () => {

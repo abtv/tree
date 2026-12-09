@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { moveSelectionTransition } from '../application/editor-command-transitions'
 import { buildVisibleRows } from '../application/visible-rows'
 import type { Document, TreeNode } from '../domain/document'
+import { caretStateFor } from './caret-projection-state'
 import { createEditorKeyDownHandler } from './editor-input-handlers'
 import { setNormalCaret } from './editor-dom'
 import type { VimKeyboardState } from './vim-keyboard-types'
@@ -269,10 +270,7 @@ function assertSiblingMotionSequence(
   const vim: VimKeyboardState = {
     ...double.vim,
     imageTextCursor,
-    getCaretState: (nodeId, cursor, imageActive) =>
-      authority.nodeId === nodeId
-        ? { ...authority.caret, cursor }
-        : { cursor, imageActive, imageTextReturnCursor: undefined },
+    getCaretState: (nodeId, cursor, imageActive) => caretStateFor(authority, nodeId, cursor, imageActive),
     applyCaretState: (nodeId, caret) => {
       authority.nodeId = nodeId
       authority.caret = caret

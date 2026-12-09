@@ -9,6 +9,7 @@ import {
   closeApp,
   expect,
   launchTree,
+  lockSystemClipboard,
   node,
   readPersisted,
   seedDocument,
@@ -436,6 +437,8 @@ test(
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
     await expect(editor).toBeFocused()
+    // The yank also writes the system clipboard (PRODUCT.md §20.2.22).
+    await lockSystemClipboard()
     await keys(window, '0', 'y', 'i', 'w', 'l', 'l')
 
     await keys(window, 'Space', 'p')

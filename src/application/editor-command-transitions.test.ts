@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Document, TreeNode } from '../domain/document'
-import { assertDocument, displayedNodes, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
+import { displayedNodes, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
 import { buildVisibleRows } from './visible-rows'
 import {
   ancestorNavigationTransition,
@@ -19,7 +19,6 @@ import {
   moveNodeTransition,
   moveSelectionBoundaryTransition,
   moveSelectionTransition,
-  pasteSubtreeTransition,
 } from './editor-command-transitions'
 
 const document: Document = {
@@ -190,44 +189,6 @@ describe('editor command transitions', () => {
     expect(createId).not.toHaveBeenCalled()
   })
 
-  it('rejects a sibling subtree paste that would pass the maximum depth before consuming an ID', () => {
-    let node: TreeNode = { id: `n${MAX_DOCUMENT_DEPTH - 1}`, text: '', children: [] }
-    for (let index = MAX_DOCUMENT_DEPTH - 2; index >= 0; index -= 1) {
-      node = { id: `n${index}`, text: '', children: [node] }
-    }
-    const deepDocument: Document = { roots: [node] }
-    const source: TreeNode = {
-      id: 'source',
-      text: 'Source',
-      children: [{ id: 'source-child', text: 'Child', children: [] }],
-    }
-    const createId = vi.fn(() => 'unused')
-
-    expect(
-      pasteSubtreeTransition(
-        deepDocument,
-        { currentParentId: `n${MAX_DOCUMENT_DEPTH - 1}`, selectedNodeId: `n${MAX_DOCUMENT_DEPTH - 1}` },
-        'after',
-        source,
-        createId,
-      ),
-    ).toEqual({ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR })
-    expect(createId).not.toHaveBeenCalled()
-
-    // One level higher the same two-level subtree lands exactly on the limit and is accepted.
-    let nextId = 0
-    const accepted = pasteSubtreeTransition(
-      deepDocument,
-      { currentParentId: `n${MAX_DOCUMENT_DEPTH - 2}`, selectedNodeId: `n${MAX_DOCUMENT_DEPTH - 2}` },
-      'after',
-      source,
-      () => `copy-${nextId++}`,
-    )
-    if (!('document' in accepted)) throw new Error('Expected an accepted transition.')
-
-    expect(() => assertDocument(accepted.document)).not.toThrow()
-  })
-
   // @requirement PRODUCT.md §4.1
   // @requirement PRODUCT.md §4.2
   // @requirement PRODUCT.md §4.3
@@ -358,42 +319,6 @@ describe('editor command transitions', () => {
     expect(transition.document.roots[0]!.children.map((node) => node.id)).toEqual(['second'])
     expect(transition.location).toEqual({ currentParentId: 'root', selectedNodeId: 'second' })
     expect(transition.focus).toEqual({ nodeId: 'second', cursor: 0 })
-  })
-
-  it('pastes a copied subtree before or after the selected sibling', () => {
-    const source: TreeNode = {
-      id: 'copied',
-      text: 'Copied',
-      children: [{ id: 'copied-child', text: 'Child', children: [] }],
-    }
-    const afterIds = ['copy', 'copy-child']
-    const beforeIds = ['before-copy', 'before-child']
-
-    const after = pasteSubtreeTransition(
-      document,
-      { currentParentId: 'root', selectedNodeId: 'first' },
-      'after',
-      source,
-      () => afterIds.shift()!,
-    )
-    const before = pasteSubtreeTransition(
-      document,
-      { currentParentId: 'root', selectedNodeId: 'first' },
-      'before',
-      source,
-      () => beforeIds.shift()!,
-    )
-
-    if (!('document' in after) || !('document' in before)) throw new Error('Expected accepted transitions.')
-
-    expect(after.document.roots[0]!.children.map((node) => node.id)).toEqual(['first', 'copy', 'second'])
-    expect(after.location).toEqual({ currentParentId: 'root', selectedNodeId: 'copy' })
-    expect(after.focus).toEqual({ nodeId: 'copy', cursor: 0 })
-    expect(after.document.roots[0]!.children[1]!.children[0]!.id).toBe('copy-child')
-    expect(before.document.roots[0]!.children.map((node) => node.id)).toEqual(['before-copy', 'first', 'second'])
-    expect(before.location).toEqual({ currentParentId: 'root', selectedNodeId: 'before-copy' })
-    expect(before.focus).toEqual({ nodeId: 'before-copy', cursor: 0 })
-    expect(before.document.roots[0]!.children[0]!.children[0]!.id).toBe('before-child')
   })
 
   it('does not delete the current parent', () => {

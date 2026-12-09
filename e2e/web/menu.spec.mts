@@ -29,11 +29,16 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
     await page.evaluate(
       async (bytes) => {
         await window.treeApi.writeAttachment('preview-menu-image', new Uint8Array(bytes))
-        window.prototypeStore.pasteSubtree('welcome', 'after', {
-          id: 'preview-source',
-          text: 'Preview menu regression',
-          attachment: { id: 'preview-menu-image', mimeType: 'image/png' },
-          children: [],
+        window.prototypeStore.pasteNodeForest('welcome', 'after', {
+          nodes: [
+            {
+              id: 'preview-source',
+              text: 'Preview menu regression',
+              attachment: { id: 'preview-menu-image', mimeType: 'image/png' },
+              children: [],
+            },
+          ],
+          sourceIds: [],
         })
       },
       [...onePixelPng],

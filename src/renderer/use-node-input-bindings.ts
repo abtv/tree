@@ -57,7 +57,7 @@ import { repeatStructural as replayStructural } from './vim-structural-repeat'
 import * as nodeVisualCommands from './vim-node-visual-commands'
 import * as sessionFinish from './vim-session-finish'
 import { currentPendingCaretInput, normalCaretIsDrawn } from './caret-projection-rules'
-import { CaretProjectionState } from './caret-projection-state'
+import { CaretProjectionState, caretStateFor } from './caret-projection-state'
 import { SearchFocusController } from './search-focus-controller'
 import { createVimKeyboardState } from './vim-keyboard-state'
 import { createPointerHandlers } from './node-input-pointer-handlers'
@@ -545,8 +545,8 @@ export function useNodeInputBindings({
   )
 
   const repeatStructural = useCallback(
-    (change: VimStructuralChange, cursor: number): boolean => {
-      return replayStructural({ store, session: vimSession.current }, change, cursor)
+    (change: VimStructuralChange, cursor: number, imageCaret?: boolean): boolean => {
+      return replayStructural({ store, session: vimSession.current }, change, cursor, imageCaret)
     },
     [store, vimSession],
   )
@@ -616,9 +616,7 @@ export function useNodeInputBindings({
       nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
       register: registerHandle,
       getCaretState: (nodeId, cursor, imageActive) =>
-        caretProjection.current.authority.nodeId === nodeId
-          ? { ...caretProjection.current.authority.caret, cursor }
-          : { cursor, imageActive },
+        caretStateFor(caretProjection.current.authority, nodeId, cursor, imageActive),
       applyCaretState,
       revealVerticalCaret,
       setMode: changeVimMode,

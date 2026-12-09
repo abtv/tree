@@ -6,6 +6,7 @@ import {
   closeApp,
   expect,
   launchTree,
+  lockSystemClipboard,
   node,
   parent,
   readPersisted,
@@ -176,6 +177,8 @@ test(
       .click({ modifiers: ['Meta'] })
     await expect(window.getByRole('heading', { name: 'Alex', exact: true })).toBeVisible()
     await editor('project').click()
+    // `dd` also writes the system clipboard (PRODUCT.md §20.2.22).
+    await lockSystemClipboard()
     await window.keyboard.type('dd')
     await expect(editor('project')).toHaveCount(0)
 

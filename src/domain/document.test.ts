@@ -11,7 +11,7 @@ import {
   createLastChild,
   insertSiblingAfter,
   insertSiblingBefore,
-  insertSubtreeSibling,
+  insertSubtreeSiblings,
   deleteLink,
   deleteNode,
   editNodeContent,
@@ -125,7 +125,7 @@ describe('document operations', () => {
 
     const ids = ['copy', 'copy-child']
 
-    const inserted = insertSubtreeSibling(document, 'target', 'after', source, () => ids.shift()!)
+    const inserted = insertSubtreeSiblings(document, 'target', 'after', [source], () => ids.shift()!)
     const copy = inserted.roots[1]!
 
     expect(copy).toEqual({
@@ -352,18 +352,18 @@ describe('document operations', () => {
 
     expect(subtreeHeight(source)).toBe(2)
 
-    expect(() => insertSubtreeSibling(document, deepestId, 'after', source, () => 'copy')).toThrow(
+    expect(() => insertSubtreeSiblings(document, deepestId, 'after', [source], () => 'copy')).toThrow(
       MAX_DOCUMENT_DEPTH_ERROR,
     )
     expect(() => replaceSiblingRange(document, deepestId, 1, [source])).toThrow(MAX_DOCUMENT_DEPTH_ERROR)
 
     let nextId = 0
 
-    const accepted = insertSubtreeSibling(
+    const accepted = insertSubtreeSiblings(
       document,
       `n${MAX_DOCUMENT_DEPTH - 2}`,
       'after',
-      source,
+      [source],
       () => `copy-${nextId++}`,
     )
 
