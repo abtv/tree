@@ -105,3 +105,17 @@
   color: var(--color-secondary);
   opacity: 1;
 }
+
+/* Mode badges use the muted selection fill and ordinary text; Visual keeps the stronger highlight and Replace the warning ink. */
+:root:is([data-appearance='gray'], [data-appearance='white']) .vim-mode:not(.vim-mode-visual, .vim-mode-visual-node) {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 10%, var(--color-background));
+}
+:root:is([data-appearance='gray'], [data-appearance='white']) .vim-mode.vim-mode-replace {
+  color: var(--color-save-error);
+}
+
+/* Tooltips use the secondary gray-violet in place of the palette's teal. */
+:root:is([data-appearance='gray'], [data-appearance='white']) :is(.status-tooltip, .search-tooltip) {
+  background: var(--color-secondary);
+}
