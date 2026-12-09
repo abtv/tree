@@ -2310,8 +2310,8 @@ export class EditorStore {
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
    * selected as the editable parent heading; a leaf is selected within its parent. With workspace tabs an
-   * open tab at the target or its parent is reused before opening a new tab, and Agenda reuses its own tab;
-   * `cursor` is the live caret that the place being left records. Without tabs `cursor` is unused.
+   * open tab that already shows that location is reused before opening a new tab, and Agenda reuses its own
+   * tab; `cursor` is the live caret that the place being left records. Without tabs `cursor` is unused.
    */
   public openSearchResult(nodeId: NodeId, cursor?: number): void {
     const tabs = this.services.workspaceTabs === true
@@ -2329,9 +2329,9 @@ export class EditorStore {
     const current = this.runtime.ready()
     if (tabs) {
       const leavingCursor = cursor ?? current.focus.cursor
-      const parentId = found.parent?.id ?? null
-      const showsTarget = (location: Location): boolean =>
-        location.currentParentId === parentId || location.currentParentId === nodeId
+      // A place shows the target only where Search would put it: at the target itself for a node with
+      // children, at its parent for a leaf.
+      const showsTarget = (shown: Location): boolean => shown.currentParentId === location.currentParentId
       if (agendaDay === undefined) {
         if (showsTreeRows(current) && showsTarget(current.location)) {
           const destination = { ...current.location, selectedNodeId: nodeId }
@@ -2365,19 +2365,16 @@ export class EditorStore {
       const agendaTab = agendaDay === undefined ? undefined : recentWorkspaceTab(this.workspaceTabs, true)
       const revealAgenda = (shown: ReadySnapshot, cursor: number): ReadySnapshot => {
         const notebook = shown.agendaNotebook
-        if (
-          !dayHeading &&
-          notebook?.mode === 'day' &&
-          !notebook.focusedCollapsed &&
-          notebook.day === agendaDay &&
-          showsTarget(shown.location)
-        )
-          return this.revealSearchSelection(
-            notebook.headingSelected ? { ...shown, agendaNotebook: { ...notebook, headingSelected: false } } : shown,
-            { ...shown.location, selectedNodeId: nodeId },
-            cursor,
-          )
-        return this.searchResultState(shown, shown, location, agendaDay, dayHeading)
+        if (dayHeading || notebook?.mode !== 'day' || notebook.focusedCollapsed || notebook.day !== agendaDay)
+          return this.searchResultState(shown, shown, location, agendaDay, dayHeading)
+
+        // The open day keeps its view state, including its return to the week.
+        const openDay = notebook.headingSelected
+          ? { ...shown, agendaNotebook: { ...notebook, headingSelected: false } }
+          : shown
+        if (showsTarget(shown.location))
+          return this.revealSearchSelection(openDay, { ...shown.location, selectedNodeId: nodeId }, cursor)
+        return { ...openDay, location, focus: this.runtime.newFocus(nodeId, 0) }
       }
       if (agendaTab !== undefined) {
         const switched = switchWorkspaceTab(

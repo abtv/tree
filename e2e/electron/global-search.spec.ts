@@ -108,9 +108,11 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await window.keyboard.press('ArrowDown')
     await window.keyboard.press('Enter')
 
-    await expect(node(window, 1)).toBeFocused()
-    await expect(node(window, 1)).toHaveValue('Alpha')
-    await expect(window.locator('[data-node-id="child"] .node-input')).toHaveCount(0)
+    // A result with children is entered and selected as the current parent.
+    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveValue('Alpha')
+    await expect(window.locator('[data-node-id="child"] .node-input')).toHaveValue('Nested')
   })
 
   // @requirement PRODUCT.md §20.14.3

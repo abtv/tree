@@ -166,7 +166,7 @@ test(
 
 // @requirement PRODUCT.md §20.14.7
 test(
-  'selects a Search result in the open Agenda day and keeps its return to the week',
+  'enters a Search result with children in the open Agenda day and keeps its return to the week',
   { tag: '@input' },
   async ({ userDataDir }) => {
     const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
@@ -197,9 +197,14 @@ test(
     await window.getByRole('searchbox').fill('Project note')
     await window.getByRole('option', { name: 'Project note', exact: true }).click()
 
-    await expect(window.locator('[data-node-id="branch"] .node-input')).toBeFocused()
-    await expect(window.locator('.location-bar')).not.toContainText('Project note')
+    // A result with children is entered inside the open day; leaving it returns to the day, then to the week.
+    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+    await expect(heading).toBeFocused()
+    await expect(heading).toHaveValue('Project note')
+    await expect(window.locator('[data-node-id="child"] .node-input')).toHaveValue('Follow-up')
     await expect(window.locator('.workspace-tab')).toHaveCount(2)
+    await window.keyboard.press('Meta+,')
+    await expect(window.locator('[data-node-id="branch"] .node-input')).toBeFocused()
     await window.keyboard.press('Meta+,')
     await expect(week.getByRole('textbox', { name: 'Thu Oct 8', exact: true })).toBeFocused()
   },

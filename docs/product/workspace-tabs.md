@@ -10,7 +10,7 @@ The tab commands are available while the notes are open. They do nothing while a
 
 * `Cmd+T` opens Search (§20.14). It creates no tab until the user chooses a destination that needs one. A new tab opens immediately after the active tab and becomes active.
 * Show Agenda opens Agenda in its own tab, or makes the tab that shows Agenda active (§23.1). Search, the command panel and `<Leader>p` run it.
-* Global Search activates a tab that already shows the target or its parent, or opens a new tab at the result (§20.14). An Agenda result opens in the tab that shows Agenda when one is open. A keyword result opens a new tab when no tab shows that keyword.
+* Global Search activates a tab that already shows the location its result opens, or opens a new tab at the result (§20.14.7). An Agenda result opens in the tab that shows Agenda when one is open. A keyword result opens a new tab when no tab shows that keyword.
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A pinned tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active, as they do before a view change.
