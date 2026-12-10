@@ -73,6 +73,8 @@
   width: min(420px, calc(100% - var(--tab-column-width) - 24px));
 }
 .workspace-tab-column {
+  --tab-list-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
+  timeline-scope: --tab-scroll;
   --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 13%, var(--color-background));
   position: absolute;
   inset: 0 auto 0 0;
@@ -82,8 +84,7 @@
   box-sizing: border-box;
   width: var(--tab-column-width);
   /* The tabs start right below the window controls. */
-  padding: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset)) var(--chrome-inset)
-    var(--chrome-inset);
+  padding: var(--tab-list-top) var(--chrome-inset) var(--chrome-inset);
   background: var(--workspace-tab-recess);
   box-shadow: inset -1px 0 var(--workspace-hairline);
   font-size: 13px;
@@ -107,6 +108,8 @@
   -webkit-app-region: no-drag;
 }
 .workspace-tabs {
+  scroll-timeline: --tab-scroll y;
+  scroll-padding-block: 16px;
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -115,6 +118,32 @@
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-app-region: no-drag;
+}
+.workspace-tab-column::before,
+.workspace-tab-column::after {
+  content: '';
+  position: absolute;
+  left: var(--chrome-inset);
+  right: calc(var(--chrome-inset) + 16px);
+  z-index: 2;
+  height: 20px;
+  pointer-events: none;
+  opacity: 0;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --tab-scroll;
+}
+.workspace-tab-column::before {
+  top: var(--tab-list-top);
+  background: linear-gradient(var(--workspace-tab-recess), transparent);
+  animation-name: scroll-edge-fade-in;
+  animation-range: 0 16px;
+}
+.workspace-tab-column::after {
+  bottom: var(--chrome-inset);
+  background: linear-gradient(transparent, var(--workspace-tab-recess));
+  animation-name: scroll-edge-fade-out;
+  animation-range: calc(100% - 16px) 100%;
 }
 .workspace-tab {
   position: relative;
@@ -171,9 +200,8 @@
   stroke-linejoin: round;
   stroke-width: 1.8;
 }
-/* The close button and the pin share the leading inset, so every title starts at the same place. */
-.workspace-tab-close,
-.workspace-tab-pin {
+/* The close button and node indicators share the leading inset, so every title starts at the same place. */
+.workspace-tab-close {
   position: absolute;
   left: 6px;
   display: inline-flex;
@@ -204,17 +232,15 @@
   stroke-linecap: round;
   stroke-width: 1.4;
 }
-/* A pinned tab shows its pin in the close button's place, always, and has no close button. */
-.workspace-tab-pin svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
+.workspace-tab > .node-star {
+  position: absolute;
+  left: 7px;
 }
-.workspace-tab-pin,
+.workspace-tab > .node-mark {
+  position: absolute;
+  left: 10px;
+  margin: 0;
+}
 .always-on-top-toggle:not(.always-on-top-toggle-active) {
   color: var(--color-shell-text);
 }
@@ -397,10 +423,12 @@
 }
 /* Draws the tree's star shape at its size (styles.css) in place of the glyph. */
 .recent-node-title-line > .node-star {
+  margin-block-start: 4px;
+}
+.workspace-tab > .node-star,
+.recent-node-title-line > .node-star {
   width: 13px;
   height: 13px;
-  /* The shape fills the top 94% of its box, so the box sits 1px below the line center. */
-  margin-block-start: 4px;
   font-size: 0;
   background: var(--color-gutter-mark);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);

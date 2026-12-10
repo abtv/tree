@@ -82,10 +82,10 @@ it('selects on press and closes on middle press or the close button', () => {
 })
 
 // @requirement PRODUCT.md §27.5
-it('shows a pin in place of the close button on a pinned tab and does not close it on a middle press', () => {
+it('shows a mark in place of the close button on a marked tab and does not close it on a middle press', () => {
   const { handlers } = renderBar({
     ...tabs,
-    tabs: tabs.tabs.map((tab) => (tab.id === 12 ? { ...tab, pinned: true } : tab)),
+    tabs: tabs.tabs.map((tab) => (tab.id === 12 ? { ...tab, flag: 'marked' } : tab)),
   })
   const [first, second, last] = screen.getAllByRole('tab')
 
@@ -94,9 +94,8 @@ it('shows a pin in place of the close button on a pinned tab and does not close 
   fireEvent.pointerUp(last!, { pointerId: 2 })
   fireEvent.pointerDown(first!, { button: 1, pointerId: 3 })
 
-  expect(last!.querySelector('.workspace-tab-pin svg')).not.toBeNull()
-  expect(last!.querySelector('.workspace-tab-pin')).toHaveAttribute('title', 'Pinned tab')
-  expect(last).toHaveAccessibleName('Launch, pinned')
+  expect(last!.querySelector('.node-mark')).toBeVisible()
+  expect(last).toHaveAccessibleName('Launch, marked')
   expect(last!.querySelector('.workspace-tab-close')).toBeNull()
   expect(first!.querySelector('.workspace-tab-pin')).toBeNull()
   expect(second!.querySelector('.workspace-tab-close')).not.toBeNull()

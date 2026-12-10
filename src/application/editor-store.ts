@@ -83,7 +83,7 @@ import {
 import { EditorSaveScheduler, type SaveSchedulerResult } from './editor-save-scheduler'
 import { changeSiteFocus } from './editor-undo-focus'
 import { EditorTextSession } from './editor-text-session'
-import { markedAndStarredNodes } from './starred-nodes'
+import { markedAndStarredNodes, workspaceNodeFlags } from './starred-nodes'
 import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
@@ -114,6 +114,7 @@ import { buildVisibleRows, type VisibleRow } from './visible-rows'
 import {
   canCloseWorkspaceTab,
   closeWorkspaceTab,
+  groupWorkspaceTabs,
   moveWorkspaceTab,
   openWorkspaceTab,
   persistedWorkspaceTabs,
@@ -121,7 +122,6 @@ import {
   restoredWorkspaceTabs,
   SINGLE_WORKSPACE_TAB,
   switchWorkspaceTab,
-  toggleWorkspaceTabPin,
   type WorkspaceTabPlace,
   type WorkspaceTabs,
 } from './workspace-tabs'
@@ -184,6 +184,8 @@ export class EditorStore {
   public readonly emojiHistory: EmojiHistory
   // Each workspace tab keeps its own return positions; the active tab's are here (`docs/PRODUCT.md` §27.3).
   private returnPositions = new ReturnPositions()
+  private groupedWorkspace?: { tabs: WorkspaceTabs; parent: NodeId | null; version: number }
+  private workspaceFlags?: { document: Document; flags: ReturnType<typeof workspaceNodeFlags> }
   private workspaceTabs: WorkspaceTabs = SINGLE_WORKSPACE_TAB
   private nextWorkspaceTabId = 1
   private workspaceTabLeaves = 0
@@ -213,6 +215,11 @@ export class EditorStore {
   > & { readonly session: Pick<EditorSearch['session'], 'getSnapshot'> } = this.searchOwner
   private readonly runtime = new EditorRuntimeState(
     (state) => {
+      const grouped = this.tabsForDocument(this.workspaceTabs, state)
+      if (grouped !== this.workspaceTabs) {
+        this.workspaceTabs = grouped
+        this.emitWorkspaceTabs()
+      }
       this.imageToTextQueue.reconcile(state.document)
       this.returnPositions.retainPath(state.document, state.location.currentParentId, state.structuralVersion)
       // Updating Find can notify a subscriber that immediately enters a different tab.
@@ -244,7 +251,7 @@ export class EditorStore {
   // captures state for a save, so every save carries the live value.
   private selectedRowTop: number | undefined
   private restoredSelectedRowTop: number | undefined
-  private readSelectedRowTop: (() => number | undefined) | undefined
+  private readSelectedRowTop: ((nodeId?: NodeId) => number | undefined) | undefined
   private readWorkspaceViewportTop: (() => number | undefined) | undefined
   private tabColumnWidth: number | undefined
   private tabColumnHidden = false
@@ -419,15 +426,19 @@ export class EditorStore {
     })
   }
 
-  private openWorkspaceTabFrom(state: ReadySnapshot, cursor: number, destination?: WorkspaceTabDestination): void {
+  private openWorkspaceTabFrom(
+    state: ReadySnapshot,
+    cursor: number,
+    destination?: WorkspaceTabDestination,
+    returnPositions = this.returnPositions.copy(),
+  ): void {
     const leaving = this.captureWorkspacePlace(state, cursor)
     const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving)
-    this.publishWorkspaceTabs(next, { returnPositions: this.returnPositions.copy(), destination })
+    this.publishWorkspaceTabs(next, { returnPositions, destination })
   }
 
   /**
-   * Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab and a pinned
-   * tab stay (§27.5); a refused close leaves pending edits and the text session untouched.
+   * Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab and tabs for starred or marked nodes stay; a refused close leaves pending edits and the text session untouched.
    */
   public closeWorkspaceTab(index = this.workspaceTabs.active): boolean {
     if (!canCloseWorkspaceTab(this.workspaceTabs, index)) return false
@@ -451,15 +462,6 @@ export class EditorStore {
     const switched = switchWorkspaceTab(this.workspaceTabs, index, this.captureWorkspacePlace(state, cursor))
     if (switched === undefined) return
     this.enterWorkspaceTab(state, switched.tabs, switched.show)
-  }
-
-  /**
-   * Pins a workspace tab, or unpins it when it is pinned (`docs/PRODUCT.md` §27.5); by default the active
-   * tab. The pin changes nothing in the document or the tab's place, so no edit is finished.
-   */
-  public toggleWorkspaceTabPin(index = this.workspaceTabs.active): void {
-    const toggled = toggleWorkspaceTabPin(this.workspaceTabs, index)
-    if (toggled !== this.workspaceTabs) this.publishWorkspaceTabs(toggled)
   }
 
   /** The width the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
@@ -514,10 +516,30 @@ export class EditorStore {
         this.runtime.installReady(destination.resolveFinalPlace(this.runtime.ready()), true)
     }
     if (activation !== undefined) this.returnPositions = activation.returnPositions
-    this.workspaceTabs = next
+    const state = this.runtime.ready()
+    this.workspaceTabs = this.tabsForDocument(next, state)
     if (this.services.workspaceTabs === true || destination?.persistLocation === true) this.markPersistedChange()
     if (destination !== undefined) this.runtime.emit()
     this.emitWorkspaceTabs()
+  }
+
+  private tabsForDocument(tabs: WorkspaceTabs, state: ReadySnapshot): WorkspaceTabs {
+    if (this.services.workspaceTabs !== true) return tabs
+    const parent = state.location.currentParentId
+    const version = state.structuralVersion
+    const cached = this.groupedWorkspace
+    if (cached?.tabs === tabs && cached.parent === parent && cached.version === version) return tabs
+    if (this.workspaceFlags?.document !== state.document)
+      this.workspaceFlags = { document: state.document, flags: workspaceNodeFlags(state.document) }
+    const grouped = groupWorkspaceTabs(
+      tabs,
+      state.document,
+      this.workspaceFlags.flags,
+      parent,
+      () => this.nextWorkspaceTabId++,
+    )
+    this.groupedWorkspace = { tabs: grouped, parent, version }
+    return grouped
   }
 
   private emitWorkspaceTabs(): void {
@@ -629,7 +651,7 @@ export class EditorStore {
    * It is read whenever state is captured for a save; `undefined` keeps the last known value.
    */
   public registerSelectedRowTopReader(
-    read: () => number | undefined,
+    read: (nodeId?: NodeId) => number | undefined,
     readViewportTop?: () => number | undefined,
   ): () => void {
     this.readSelectedRowTop = read
@@ -1052,6 +1074,7 @@ export class EditorStore {
     // Startup publishes the restored list and place together, without marking either for saving.
     this.workspaceTabs = tabs
     this.nextWorkspaceTabId = tabs.tabs.length
+    this.workspaceTabLeaves = tabs.tabs.length
   }
 
   /**
@@ -1396,31 +1419,24 @@ export class EditorStore {
     return true
   }
 
-  public enter(): void {
+  private switchToOpenPlace(parentId: NodeId | null, cursor: number): boolean {
+    if (this.services.workspaceTabs !== true) return false
+    const existing = recentWorkspacePlace(this.workspaceTabs, (place) => place.location.currentParentId === parentId)
+    if (existing === undefined) return false
+    this.hideSearch()
+    this.switchWorkspaceTab(existing, cursor)
+    return true
+  }
+
+  public enter(cursor?: number, targetId?: NodeId): void {
     const state = this.runtime.ready()
-    const location = state.location
-    const transition = enterTransition(state.document, location)
-    if (transition === undefined) return
-    const rowTop = this.treeRowTop()
-    // An entry without a measurement records nothing. No older position of the entered node remains to replace:
-    // the node stands in the current list, outside the path that `retainPath` keeps.
-    if (rowTop !== undefined && Number.isFinite(rowTop))
-      this.returnPositions.remember(location.selectedNodeId, location.currentParentId, rowTop)
-    this.endTextSession()
-    this.runtime.replaceReady(
-      {
-        ...state,
-        location: transition.location,
-        focus: this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      },
-      true,
-    )
-    this.markPersistedChange()
+    const location = targetId === undefined ? state.location : { ...state.location, selectedNodeId: targetId }
+    this.navigateLevel(enterTransition(state.document, location), 'down', cursor)
   }
 
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
-   * selected as the editable parent heading; a leaf is selected within its parent. With workspace tabs an
+   * selected as the editable parent heading; a leaf is selected within its parent unless it has a flagged desktop tab. An
    * open tab that already shows that location is reused before opening a new tab; `cursor` is the live caret
    * that the place being left records. Without tabs `cursor` is unused.
    */
@@ -1430,9 +1446,14 @@ export class EditorStore {
     const state = this.runtime.ready()
     const found = locateNode(state.document, nodeId)
     if (found === undefined) return
-    const location = found.node.children.length
-      ? { currentParentId: nodeId, selectedNodeId: nodeId }
-      : { currentParentId: found.parent?.id ?? null, selectedNodeId: nodeId }
+    const hasOwnTab =
+      tabs &&
+      (state.location.currentParentId === nodeId ||
+        this.workspaceTabs.tabs.some((tab) => tab.place?.location.currentParentId === nodeId))
+    const location =
+      found.node.children.length || hasOwnTab
+        ? { currentParentId: nodeId, selectedNodeId: nodeId }
+        : { currentParentId: found.parent?.id ?? null, selectedNodeId: nodeId }
     this.endTextSession()
     this.hideSearch()
     const current = this.runtime.ready()
@@ -1500,49 +1521,64 @@ export class EditorStore {
     return { ...current, location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }
   }
 
-  public leave(): void {
+  public leave(cursor?: number): void {
     const state = this.runtime.ready()
-    const transition = leaveTransition(state.document, state.location)
-    if (transition === undefined) return
-    this.endTextSession()
-    this.runtime.replaceReady(
-      {
-        ...state,
-        location: transition.location,
-        focus: this.returnFocus(transition),
-      },
-      true,
-    )
-    this.markPersistedChange()
+    this.navigateLevel(leaveTransition(state.document, state.location), 'up', cursor)
   }
 
   /** Going back returns the entered node's row to where it stood (`docs/PRODUCT.md` §7.1). */
-  private returnFocus(transition: LocationTransition): FocusIntent {
+  private returnFocus(transition: LocationTransition, positions = this.returnPositions): FocusIntent {
     const focus = this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor)
     const { currentParentId, selectedNodeId } = transition.location
-    const returnRowTop = this.returnPositions.take(selectedNodeId, currentParentId)
+    const returnRowTop = positions.take(selectedNodeId, currentParentId)
     return returnRowTop === undefined ? focus : { ...focus, returnRowTop }
   }
 
-  public navigateToAncestor(parentId: NodeId | null): void {
+  public navigateToAncestor(parentId: NodeId | null, cursor?: number): void {
     const state = this.runtime.ready()
-    const transition = ancestorNavigationTransition(state.document, state.location, parentId)
+    this.navigateLevel(ancestorNavigationTransition(state.document, state.location, parentId), 'up', cursor)
+  }
+
+  private navigateLevel(transition: LocationTransition | undefined, direction: 'up' | 'down', cursor?: number): void {
     if (transition === undefined) return
+    const leavingCursor = cursor ?? this.runtime.ready().focus.cursor
+    if (this.switchToOpenPlace(transition.location.currentParentId, leavingCursor)) return
+    const active = this.workspaceTabs.tabs[this.workspaceTabs.active]!
+    const keepSource = this.services.workspaceTabs === true && active.flag !== undefined
+    if (keepSource) {
+      this.finishPendingEdits()
+      this.hideSearch()
+    }
+    const state = this.runtime.ready()
     this.endTextSession()
-    this.runtime.replaceReady(
-      {
-        ...state,
-        location: transition.location,
-        focus: this.returnFocus(transition),
-      },
-      true,
-    )
+    const positions = keepSource ? this.returnPositions.copy() : this.returnPositions
+    const entered = transition.location.currentParentId
+    if (direction === 'down' && entered !== null) {
+      const rowTop = this.readSelectedRowTop?.(entered === state.location.selectedNodeId ? undefined : entered)
+      if (rowTop !== undefined && Number.isFinite(rowTop))
+        positions.remember(entered, state.location.currentParentId, rowTop)
+    }
+    const focus =
+      direction === 'up'
+        ? this.returnFocus(transition, positions)
+        : this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor)
+    const next = { ...state, location: transition.location, focus }
+    if (keepSource) {
+      this.openWorkspaceTabFrom(
+        state,
+        leavingCursor,
+        { state: next, changedStructure: true, persistLocation: true },
+        positions,
+      )
+      return
+    }
+    this.runtime.replaceReady(next, true)
     this.markPersistedChange()
   }
 
   /** Shows the Tree root, using the same destination as its breadcrumb. */
-  public navigateToRoot(): void {
-    this.navigateToAncestor(null)
+  public navigateToRoot(cursor?: number): void {
+    this.navigateToAncestor(null, cursor)
   }
 
   public createSiblingOrFirstChild(cursor: number): boolean {
@@ -2095,18 +2131,18 @@ export class EditorStore {
     }
   }
 
-  public undo(): void {
+  public undo(cursor?: number): void {
     this.endTextSession()
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
     const previous = this.history.undo(state.document, state.location)
     if (previous === undefined) return
-    this.applyHistoryState(state, previous.document, previous.location)
+    this.applyHistoryState(state, previous.document, previous.location, cursor ?? state.focus.cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
 
-  public redo(): void {
+  public redo(cursor?: number): void {
     // A redo entry exists only after an undo, which ended the session, and any edit that could
     // restart one first begins a history entry that discards the redo branch. The session is
     // therefore already closed here; the call states the boundary and removing it changes nothing.
@@ -2115,7 +2151,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return
     const next = this.history.redo(state.document, state.location)
     if (next === undefined) return
-    this.applyHistoryState(state, next.document, next.location)
+    this.applyHistoryState(state, next.document, next.location, cursor ?? state.focus.cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
@@ -2129,10 +2165,57 @@ export class EditorStore {
    * where Vim leaves it after undo and redo. `reconciled` is the reconciled prior location, used
    * only when the two snapshots hold no locatable difference.
    */
-  private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
+  private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location, cursor: number): void {
     // Retention consumes the views history released, so it runs once.
     const expansion = this.retainedExpansion(state.expansion, document)
-    this.runtime.replaceReady(this.historyState(state, document, reconciled, expansion), true)
+    this.installStructuralChange(state, this.historyState(state, document, reconciled, expansion), cursor)
+  }
+
+  /** If a structural edit removes the active tab's node, prefer the tab already showing the new location. */
+  private installStructuralChange(previous: ReadySnapshot, next: ReadySnapshot, historyCursor?: number): void {
+    const oldParent = previous.location.currentParentId
+    if (this.services.workspaceTabs === true && oldParent !== next.location.currentParentId) {
+      const sourceGone = oldParent !== null && !locateNode(next.document, oldParent)
+      if (!sourceGone && historyCursor === undefined) {
+        this.runtime.replaceReady(next, true)
+        return
+      }
+      const existing = recentWorkspacePlace(
+        this.workspaceTabs,
+        (place) => place.location.currentParentId === next.location.currentParentId,
+      )
+      if (historyCursor !== undefined && existing === undefined) {
+        this.openWorkspaceTabFrom(previous, historyCursor, {
+          state: next,
+          changedStructure: true,
+          persistLocation: true,
+        })
+        return
+      }
+      const survivor =
+        existing ??
+        recentWorkspacePlace(
+          this.workspaceTabs,
+          ({ location }) =>
+            location.currentParentId === null || locateNode(next.document, location.currentParentId) !== undefined,
+        )
+      if (survivor !== undefined) {
+        const switched = switchWorkspaceTab(
+          this.workspaceTabs,
+          survivor,
+          this.captureWorkspacePlace(previous, historyCursor ?? previous.focus.cursor),
+        )!
+        this.publishWorkspaceTabs(switched.tabs, {
+          returnPositions: switched.show.returnPositions,
+          destination: {
+            state: existing !== undefined ? next : this.workspacePlaceState(next, switched.show),
+            changedStructure: true,
+          },
+        })
+        return
+      }
+    }
+    this.runtime.replaceReady(next, true)
   }
 
   private historyState(
@@ -2168,7 +2251,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return false
     if (this.history.begin(state.document, document)) this.queueAttachmentCleanup()
     const retained = this.retainedExpansion(expansion, document)
-    this.runtime.replaceReady({ ...state, document, location, focus, expansion: retained }, true)
+    this.installStructuralChange(state, { ...state, document, location, focus, expansion: retained })
     this.markPersistedChange()
     return true
   }

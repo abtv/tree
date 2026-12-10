@@ -93,6 +93,32 @@ async function measureTyping(
 }
 
 test.describe('typing latency', () => {
+  test('types with 500 background workspace tabs', async ({ userDataDir }) => {
+    const children = Array.from({ length: 500 }, (_, index) => ({
+      id: 'c' + index,
+      text: 'Child ' + index,
+      marked: true,
+      children: [],
+    }))
+    const seed = {
+      version: 7,
+      document: { roots: [{ id: 'parent', text: 'Parent', children }] },
+      location: { currentParentId: 'parent', selectedNodeId: 'c0' },
+    }
+
+    await measureTyping(
+      userDataDir,
+      'workspace-tabs-500',
+      seed,
+      {
+        label: 'Node 1',
+        initialText: 'Child 0',
+        parentLabel: 'Current parent',
+      },
+      false,
+    )
+  })
+
   test('wide-1000', async ({ userDataDir }) => {
     await measureTyping(userDataDir, 'wide-1000', wideSeed(1_000), {
       label: 'Node 1',

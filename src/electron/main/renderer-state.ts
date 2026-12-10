@@ -12,7 +12,13 @@ export interface RendererWindow {
 }
 
 const NO_NOTES_MENU: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-const UNAVAILABLE_TAB_MENU: TabMenuState = { available: false, multiple: false, pinned: false, sidebarHidden: false }
+const UNAVAILABLE_TAB_MENU: TabMenuState = {
+  available: false,
+  multiple: false,
+  closable: false,
+  hasColumn: false,
+  sidebarHidden: false,
+}
 
 /**
  * The main process's copy of what the current renderer reports (`docs/architecture/electron.md` §16.4): the notes

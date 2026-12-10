@@ -1670,8 +1670,8 @@ describe('desktop entry wiring', () => {
   // @requirement PRODUCT.md §27
   it('publishes tab availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()
-    const unavailable = { available: false, multiple: false, pinned: false, sidebarHidden: false }
-    const shown = { available: true, multiple: true, pinned: false, sidebarHidden: false }
+    const unavailable = { available: false, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }
+    const shown = { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false }
     expect(state().tabs).toEqual(unavailable)
 
     ipc.setTabMenuState!(shown)
@@ -1681,9 +1681,9 @@ describe('desktop entry wiring', () => {
     // An equal state in a new object, as every IPC message delivers, does not rebuild the menu.
     ipc.setTabMenuState!({ ...shown })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
-    ipc.setTabMenuState!({ ...shown, pinned: true })
+    ipc.setTabMenuState!({ ...shown, closable: false })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
-    ipc.setTabMenuState!({ ...shown, pinned: true, sidebarHidden: true })
+    ipc.setTabMenuState!({ ...shown, closable: false, sidebarHidden: true })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 2)
     vi.mocked(window.webContents.send).mockClear()
 
@@ -1699,7 +1699,7 @@ describe('desktop entry wiring', () => {
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false, sidebarHidden: false })
+    ipc.setTabMenuState!({ available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()

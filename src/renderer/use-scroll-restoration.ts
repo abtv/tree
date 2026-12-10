@@ -5,11 +5,12 @@ import { alignRowAt, clampRowTop, onViewportScroll, viewportContent, viewportScr
 const USER_INPUT_EVENTS = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const
 
 /** The rendered row of the selected node, or the current-parent heading when that is selected. */
-function selectedRowElement(store: EditorStore): HTMLElement | undefined {
+function selectedRowElement(store: EditorStore, nodeId?: string): HTMLElement | undefined {
   const state = store.getSnapshot()
   if (state.status !== 'ready') return undefined
-  const { currentParentId, selectedNodeId } = state.location
-  if (selectedNodeId === currentParentId) return document.querySelector<HTMLElement>('.current-parent') ?? undefined
+  const selectedNodeId = nodeId ?? state.location.selectedNodeId
+  if (selectedNodeId === state.location.currentParentId)
+    return document.querySelector<HTMLElement>('.current-parent') ?? undefined
   for (const row of document.querySelectorAll<HTMLElement>('.node-list [data-node-id]'))
     if (row.dataset.nodeId === selectedNodeId) return row
   return undefined
@@ -81,8 +82,9 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
     const unsubscribeStore = store.subscribe(onPlaceChange)
     const unsubscribeTabs = store.subscribeWorkspaceTabs(onPlaceChange)
     const unregister = store.registerSelectedRowTopReader(
-      () => {
-        const row = selectedRowElement(store)
+      (nodeId) => {
+        const row = selectedRowElement(store, nodeId)
+        if (nodeId !== undefined) return row && clampRowTop(row, row.getBoundingClientRect().top)
         if (row === undefined) return pendingTop.current
         return clampRowTop(row, pendingTop.current ?? row.getBoundingClientRect().top)
       },

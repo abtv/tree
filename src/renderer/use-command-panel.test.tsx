@@ -51,6 +51,7 @@ async function setup(
   const save = vi.fn(async () => undefined)
   const store = new EditorStore(
     {
+      workspaceTabs: workspaceTabs !== undefined,
       load: async () => null,
       save,
       readClipboard: async () => ({ kind: 'text', text: '' }),
@@ -392,9 +393,7 @@ describe('command panel owner', () => {
     fireEvent.keyDown(editor, { key: ':' })
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
 
-    expect(screen.getByLabelText('Commands').textContent).toBe(
-      'close-tab,show-next-tab,show-previous-tab,toggle-pin-tab',
-    )
+    expect(screen.getByLabelText('Commands').textContent).toBe('close-tab,show-next-tab,show-previous-tab')
 
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
@@ -409,14 +408,14 @@ describe('command panel owner', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27.5
-  it('disables close-tab while the active tab is pinned and still runs toggle-pin-tab', async () => {
+  it('disables close-tab while the active tab is marked', async () => {
     const run = vi.fn()
     const { editor, store } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
       run,
     })
-    act(() => store.openWorkspaceTab(0))
-    act(() => store.toggleWorkspaceTabPin())
+    act(() => store.toggleMarkNode())
+    act(() => store.switchWorkspaceTab(0, 0))
 
     fireEvent.keyDown(editor, { key: ':' })
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
@@ -424,11 +423,6 @@ describe('command panel owner', () => {
 
     expect(run).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Command')).toBe(document.activeElement)
-
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-pin-tab' } })
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
-
-    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('toggle-pin-tab'))
   })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {

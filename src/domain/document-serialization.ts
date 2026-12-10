@@ -135,6 +135,7 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
       return {
         location: { currentParentId: location.currentParentId, selectedNodeId: location.selectedNodeId },
         ...(kept ? { selectedRowTop: tab.selectedRowTop } : {}),
+        ...(tab.leftOrder === undefined ? {} : { leftOrder: tab.leftOrder }),
         ...flags,
       }
     }),
@@ -218,11 +219,16 @@ function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
     if (
       !isRecord(tab) ||
       (tab.pinned !== undefined && tab.pinned !== true) ||
+      (tab.leftOrder !== undefined &&
+        (typeof tab.leftOrder !== 'number' ||
+          !Number.isInteger(tab.leftOrder) ||
+          tab.leftOrder < 0 ||
+          tab.leftOrder >= list.length)) ||
       (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
     )
       return false
     return index === active
-      ? tab.location === undefined && tab.selectedRowTop === undefined
+      ? tab.location === undefined && tab.selectedRowTop === undefined && tab.leftOrder === undefined
       : isLocationShape(tab.location)
   })
 }

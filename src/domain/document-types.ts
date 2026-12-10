@@ -73,6 +73,8 @@ export interface PersistedWorkspaceTab {
   readonly location?: Location
   /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
   readonly selectedRowTop?: number
+  /** Relative visit order among inactive tabs with the same parent. */
+  readonly leftOrder?: number
   readonly pinned?: true
 }
 

@@ -1,6 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { canCloseWorkspaceTab, steppedWorkspaceTab, type WorkspaceTabs } from '../application/workspace-tabs'
+import {
+  canCloseWorkspaceTab,
+  hasWorkspaceTabColumn,
+  steppedWorkspaceTab,
+  type WorkspaceTabs,
+} from '../application/workspace-tabs'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import { createRepeatPacer } from './repeat-pacer'
 import { clearPending, type VimCommandState } from './vim-command-state'
@@ -102,7 +107,7 @@ export function useWorkspaceTabs({
       if (action === undefined) return
       event.preventDefault()
       event.stopPropagation()
-      // `Cmd+W` on the last or a pinned tab does nothing at all: it neither closes the window nor ends Find
+      // `Cmd+W` on the last tab or a tab for a flagged node does nothing at all: it neither closes the window nor ends Find
       // or Visual.
       if (action === 'close' && !canCloseWorkspaceTab(current)) return
       if (typeof action === 'object' && action.select === current.active) return
@@ -139,13 +144,13 @@ export function useWorkspaceTabs({
   }, [available, registerMenuCommands, store])
 
   const multiple = tabs.tabs.length > 1
-  const pinned = tabs.tabs[tabs.active]?.pinned === true
-  // The effect depends on the four fields, so an unchanged state is reported once, as a string state was.
+  const closable = canCloseWorkspaceTab(tabs)
+  const hasColumn = hasWorkspaceTabColumn(tabs)
   useEffect(() => {
     if (!available) return
-    const menuState: TabMenuState = { available: canChange, multiple, pinned, sidebarHidden }
+    const menuState: TabMenuState = { available: canChange, multiple, closable, hasColumn, sidebarHidden }
     onMenuStateChange?.(menuState)
-  }, [available, canChange, multiple, pinned, sidebarHidden, onMenuStateChange])
+  }, [available, canChange, multiple, closable, hasColumn, sidebarHidden, onMenuStateChange])
 
   return tabs
 }

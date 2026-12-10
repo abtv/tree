@@ -76,11 +76,8 @@ export function applicationMenuTemplate(
 ): MenuItemConstructorOptions[] {
   // The renderer handles the tab shortcuts itself, as it does Find's, so the keys keep working while the
   // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
-  const canPinTab = state.tabs.available && !state.modalOpen
-  const canChangeTab = canPinTab && state.tabs.multiple
-  // The renderer's close rule (`canCloseWorkspaceTab`) on the reported fields.
-  const canCloseTab = canChangeTab && !state.tabs.pinned
-  const tabPinned = state.tabs.pinned
+  const available = state.tabs.available && !state.modalOpen
+  const canChangeTab = available && state.tabs.multiple
   return [
     {
       label: 'Tree',
@@ -142,15 +139,10 @@ export function applicationMenuTemplate(
       submenu: [
         {
           label: 'Close Tab',
-          enabled: canCloseTab,
+          enabled: available && state.tabs.closable,
           accelerator: commandAccelerator('close-tab'),
           registerAccelerator: false,
           click: () => actions.tabCommand('close-tab'),
-        },
-        {
-          label: tabPinned ? 'Unpin Tab' : 'Pin Tab',
-          enabled: canPinTab,
-          click: () => actions.tabCommand('toggle-pin-tab'),
         },
         { type: 'separator' },
         {
@@ -213,7 +205,7 @@ export function applicationMenuTemplate(
       submenu: [
         {
           label: state.tabs.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
-          enabled: canChangeTab,
+          enabled: available && state.tabs.hasColumn,
           accelerator: commandAccelerator('toggle-sidebar'),
           registerAccelerator: false,
           click: () => actions.tabCommand('toggle-sidebar'),

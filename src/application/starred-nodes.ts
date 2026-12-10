@@ -1,8 +1,22 @@
-import type { Document, TreeNode } from '../domain/document'
+import type { Document, NodeId, TreeNode } from '../domain/document'
 import { completionPresentation, pathText, resultText, type NodeResult } from './node-result'
 
 const containsFlag = new WeakMap<TreeNode, boolean>()
 const results = new WeakMap<Document, readonly NodeResult[]>()
+export type NodeFlag = 'starred' | 'marked'
+
+/** The desktop sidebar includes flagged descendants even in collapsed branches. */
+export function workspaceNodeFlags(document: Document): ReadonlyMap<NodeId, NodeFlag> {
+  const flags = new Map<NodeId, NodeFlag>()
+  const visit = (node: TreeNode): void => {
+    if (!hasFlag(node)) return
+    if (node.starred) flags.set(node.id, 'starred')
+    else if (node.marked) flags.set(node.id, 'marked')
+    node.children.forEach(visit)
+  }
+  document.roots.forEach(visit)
+  return flags
+}
 
 function hasFlag(node: TreeNode): boolean {
   const cached = containsFlag.get(node)

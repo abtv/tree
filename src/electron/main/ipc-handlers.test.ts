@@ -1199,16 +1199,24 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
 
   const states = [false, true].flatMap((available) =>
     [false, true].flatMap((multiple) =>
-      [false, true].flatMap((pinned) =>
-        [false, true].map((sidebarHidden) => ({ available, multiple, pinned, sidebarHidden })),
+      [false, true].flatMap((protectedTab) =>
+        [false, true].flatMap((hasColumn) =>
+          [false, true].map((sidebarHidden) => ({
+            available,
+            multiple,
+            closable: protectedTab,
+            hasColumn,
+            sidebarHidden,
+          })),
+        ),
       ),
     ),
   )
   for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
   expect(setTabMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  const valid = { available: true, multiple: false, pinned: false, sidebarHidden: false }
-  const missing = { available: true, multiple: false, pinned: false }
+  const valid = { available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }
+  const missing = { available: true, multiple: false, closable: false, hasColumn: false }
   for (const value of [
     undefined,
     null,
@@ -1220,8 +1228,9 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
     {},
     missing,
     { ...valid, extra: true },
-    { available: true, multiple: false, pinned: false, extra: false },
-    { ...valid, pinned: 'false' },
+    { available: true, multiple: false, closable: false, hasColumn: false, extra: false },
+    { ...valid, closable: 'false' },
+    { ...valid, hasColumn: 1 },
     { ...valid, multiple: 1 },
     { ...valid, available: null },
     { ...valid, sidebarHidden: 'true' },

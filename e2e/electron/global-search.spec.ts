@@ -351,7 +351,9 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(sectionHeading).toHaveCSS('border-bottom-width', '0px')
 
       await selected.locator('.recent-node-path').click()
-      await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeFocused()
+      const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+      await expect(heading).toHaveValue('Starred item 0')
+      await expect(heading).toBeFocused()
     },
   )
 
@@ -402,7 +404,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       }
 
       await list.locator('.recent-node-path').first().click()
-      const opened = window.locator('[data-node-id="p0-0"] .node-input')
+      const opened = window.getByRole('textbox', { name: 'Current parent', exact: true })
       await expect(opened).toHaveValue(/Needle 0-0/)
       await expect(opened).toBeFocused()
       await window.keyboard.press('Meta+;')

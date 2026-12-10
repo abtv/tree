@@ -345,7 +345,7 @@ export function handleVimKey(
       commandState.pending = { count: pending.count, motionCount: '' }
       return handleVimKey(event, store, node, vim, shortcuts)
     } else if (!visual && pending.operator === undefined && pending.count === '' && event.key === 'd') {
-      store.enter()
+      store.enter(cursor)
       vim.syncImageCaretToFocus()
     }
     return handled()
@@ -794,7 +794,7 @@ export function handleVimKey(
       clearPending(commandState)
       return handled()
     }
-    store.undo()
+    store.undo(cursor)
     vim.syncImageCaretToFocus()
   } else if (!visual && (event.key === 'H' || event.key === 'M' || event.key === 'L')) {
     // `3H` and `3L` count rows from the top and bottom of the viewport; `M` takes no count, as in Vim.

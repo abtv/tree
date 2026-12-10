@@ -12,7 +12,7 @@ import {
   type WorkspaceTabCommand,
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
-import { canCloseWorkspaceTab } from '../application/workspace-tabs'
+import { canCloseWorkspaceTab, hasWorkspaceTabColumn } from '../application/workspace-tabs'
 import type { VimMode } from './vim-editing'
 import type { VimCommandState } from './vim-command-state'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
@@ -69,17 +69,10 @@ export function useCommandPanel(options: {
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
   const workspaceTabs = options.workspaceTabs
   const workspaceTabsReady = workspaceTabs?.ready === true
-  const workspaceTabCount = useSyncExternalStore(
-    store.subscribeWorkspaceTabs,
-    () => store.getWorkspaceTabs().tabs.length,
-  )
-  const activeTabPinned = useSyncExternalStore(store.subscribeWorkspaceTabs, () => {
-    const { tabs, active } = store.getWorkspaceTabs()
-    return tabs[active]?.pinned === true
-  })
-  const activeTabClosable = useSyncExternalStore(store.subscribeWorkspaceTabs, () =>
-    canCloseWorkspaceTab(store.getWorkspaceTabs()),
-  )
+  const tabs = useSyncExternalStore(store.subscribeWorkspaceTabs, store.getWorkspaceTabs)
+  const workspaceTabCount = tabs.tabs.length
+  const hasTabColumn = hasWorkspaceTabColumn(tabs)
+  const activeTabClosable = canCloseWorkspaceTab(tabs)
   const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
@@ -115,10 +108,10 @@ export function useCommandPanel(options: {
         }).map((command) =>
           command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
             ? { ...command, enabled: canStar }
-            : command.name === 'toggle-pin-tab'
-              ? { ...command, enabled: workspaceTabsReady }
-              : command.name === 'close-tab'
-                ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
+            : command.name === 'close-tab'
+              ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
+              : command.name === 'toggle-sidebar'
+                ? { ...command, enabled: workspaceTabsReady && hasTabColumn }
                 : command.requires === 'workspaceTabs'
                   ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
                   : command,
@@ -134,6 +127,7 @@ export function useCommandPanel(options: {
       workspaceTabs,
       workspaceTabsReady,
       workspaceTabCount,
+      hasTabColumn,
       activeTabClosable,
     ],
   )
@@ -146,22 +140,10 @@ export function useCommandPanel(options: {
       lineNumbers,
       starred,
       marked,
-      tabPinned: activeTabPinned,
       tabColumnHidden,
     }
     return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
-  }, [
-    workspaceTabs,
-    commands,
-    alwaysOnTop,
-    appearance,
-    vimEnabled,
-    lineNumbers,
-    starred,
-    marked,
-    activeTabPinned,
-    tabColumnHidden,
-  ])
+  }, [workspaceTabs, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabColumnHidden])
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
@@ -481,7 +463,6 @@ export function useCommandPanel(options: {
       lineNumbers,
       starred,
       marked,
-      tabPinned: activeTabPinned,
       tabColumnHidden,
     },
     runFileCommand: (name: 'export-notes' | 'import-notes'): Promise<void> => {

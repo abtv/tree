@@ -343,7 +343,7 @@ export async function applyCommand(
       else if (choice === 1) store.closeWorkspaceTab(action.b % count)
       else if (choice === 2) store.switchWorkspaceTab(action.b % count, state.focus.cursor)
       else if (choice === 3) store.moveWorkspaceTab(action.b % count, (action.b + 1) % count)
-      else if (choice === 4) store.toggleWorkspaceTabPin(action.b % count)
+      else if (choice === 4) store.toggleMarkNode()
       else store.showRootTab(state.focus.cursor)
       break
     }

@@ -1420,13 +1420,15 @@ export function useNodeInputBindings({
     [beginFrozenCaret, releaseFrozenCaret],
   )
 
+  const readSearchCaret = useCallback(() => {
+    const input = selectedNodeId === undefined ? undefined : inputs.current.get(selectedNodeId)
+    return caretProjection.current.mode === 'insert' && input !== undefined && searchFocus.canReadNativeCaret()
+      ? getCaret(input)
+      : caretProjection.current.authority.caret.cursor
+  }, [selectedNodeId, searchFocus])
+
   return {
-    readSearchCaret: () => {
-      const input = selectedNodeId === undefined ? undefined : inputs.current.get(selectedNodeId)
-      return caretProjection.current.mode === 'insert' && input !== undefined && searchFocus.canReadNativeCaret()
-        ? getCaret(input)
-        : caretProjection.current.authority.caret.cursor
-    },
+    readSearchCaret,
     restoreSearchFocus: () => {
       const state = store.getSnapshot()
       if (state.status !== 'ready') return

@@ -211,6 +211,21 @@ describe('useScrollRestoration', () => {
     expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: top < 0 ? 0 : 460 } })
   })
 
+  it('measures a clicked row separately from the row selected at launch', async () => {
+    const f = await createRealStoreHarness({ selectedRowTop: 80 })
+    geometry()
+    const register = vi.spyOn(f.store, 'registerSelectedRowTopReader')
+
+    renderHook(() => useScrollRestoration(f.store, true))
+    const other = geometry({ top: 230 })
+    other.row.dataset.nodeId = 'other'
+    const read = register.mock.calls[0]![0]
+
+    expect(read('other')).toBe(230)
+    expect(read('missing')).toBeUndefined()
+    expect(read()).toBe(80)
+  })
+
   it('keeps the restore pending while the store shows no document', () => {
     let read: (() => number | undefined) | undefined
     const store = createEditorStoreDouble({

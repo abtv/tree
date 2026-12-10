@@ -452,6 +452,11 @@ const cases: PersistedStateCase[] = [
       name: 'a negative row position',
       tabs: { active: 0, list: [{}, { location: rootLocation, selectedRowTop: -1 }] },
     },
+    { name: 'a visit rank on the active tab', tabs: { active: 0, list: [{ leftOrder: 0 }] } },
+    ...[-1, 0.5, 2, '0'].map((leftOrder) => ({
+      name: 'invalid inactive visit rank ' + JSON.stringify(leftOrder),
+      tabs: { active: 0, list: [{}, { location: rootLocation, leftOrder }] },
+    })),
     { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
     { name: 'no value', tabs: null },
     { name: 'a list wrapper that is an array', tabs: [] },

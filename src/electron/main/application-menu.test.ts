@@ -55,7 +55,7 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
-    tabs: { available: true, multiple: true, pinned: false, sidebarHidden: false } as TabMenuState,
+    tabs: { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false } as TabMenuState,
     ...overrides,
   }
 }
@@ -142,7 +142,9 @@ describe('application menu template', () => {
   // string states: an unavailable state disables every tab command whatever its tab count.
   const TAB_MENU_CASES = [false, true].flatMap((available) =>
     [false, true].flatMap((multiple) =>
-      [false, true].flatMap((pinned) => [false, true].map((modalOpen) => ({ available, multiple, pinned, modalOpen }))),
+      [false, true].flatMap((protectedTab) =>
+        [false, true].map((modalOpen) => ({ available, multiple, protectedTab, modalOpen })),
+      ),
     ),
   )
 
@@ -150,33 +152,37 @@ describe('application menu template', () => {
   // @requirement PRODUCT.md §27.2
   // @requirement PRODUCT.md §27.5
   it.each(TAB_MENU_CASES)(
-    'enables the tab commands for available $available, multiple $multiple, pinned $pinned, modal $modalOpen',
-    ({ available, multiple, pinned, modalOpen }) => {
+    'enables the tab commands for available $available, multiple $multiple, protected $protectedTab, modal $modalOpen',
+    ({ available, multiple, protectedTab, modalOpen }) => {
       const actions = createActions()
       const template = applicationMenuTemplate(
-        state({ tabs: { available, multiple, pinned, sidebarHidden: false }, modalOpen }),
+        state({
+          tabs: {
+            available,
+            multiple,
+            closable: multiple && !protectedTab,
+            hasColumn: multiple || protectedTab,
+            sidebarHidden: false,
+          },
+          modalOpen,
+        }),
         actions,
       )
-      const pin = menuItem(template, 'File', pinned ? 'Unpin Tab' : 'Pin Tab')
       const usable = available && !modalOpen
 
-      clickWithChecked(pin, false)
-
-      expect([pin.enabled, pin.accelerator]).toEqual([usable, undefined])
       expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual([
-        usable && multiple && !pinned,
+        usable && multiple && !protectedTab,
         usable && multiple,
         usable && multiple,
-        usable && multiple,
+        usable && (multiple || protectedTab),
       ])
-      expect(actions.tabCommand.mock.calls).toEqual([['toggle-pin-tab']])
     },
   )
 
   // @requirement PRODUCT.md §27.2
-  it('keeps the Window tab commands enabled while the active tab is pinned', () => {
+  it('keeps the Window tab commands enabled while the active tab is marked', () => {
     const template = applicationMenuTemplate(
-      state({ tabs: { available: true, multiple: true, pinned: true, sidebarHidden: false } }),
+      state({ tabs: { available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: false } }),
       createActions(),
     )
 
@@ -190,7 +196,7 @@ describe('application menu template', () => {
   it('offers Show Sidebar while the tab column is hidden and routes it to the same command', () => {
     const actions = createActions()
     const template = applicationMenuTemplate(
-      state({ tabs: { available: true, multiple: true, pinned: false, sidebarHidden: true } }),
+      state({ tabs: { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: true } }),
       actions,
     )
     const show = menuItem(template, 'View', 'Show Sidebar')
@@ -428,7 +434,6 @@ describe('application menu template', () => {
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'View', 'Window'])
     expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([
       'Close Tab',
-      'Pin Tab',
       'separator',
       'Export Notes…',
       'Import Notes…',

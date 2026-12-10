@@ -226,7 +226,7 @@ export function createEditorKeyDownHandler({
     ) {
       event.preventDefault()
       if (discardUnfinishedCommand(vim.commandState)) return
-      store.leave()
+      store.leave(cursor)
       vim.syncImageCaretToFocus()
       return
     }
@@ -240,7 +240,7 @@ export function createEditorKeyDownHandler({
     ) {
       event.preventDefault()
       if (discardUnfinishedCommand(vim.commandState)) return
-      store.redo()
+      store.redo(cursor)
       vim.syncImageCaretToFocus()
       return
     }
@@ -361,7 +361,7 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key === '.') {
       event.preventDefault()
       prepareVimCommand(vim, 'navigation', event.currentTarget)
-      store.enter()
+      store.enter(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
       // Toggles the selected node's own fold like `za`; this editor's node is the selected node.
@@ -389,7 +389,7 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key === ',') {
       event.preventDefault()
       prepareVimCommand(vim, 'navigation', event.currentTarget)
-      store.leave()
+      store.leave(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key === 'Backspace') {
       event.preventDefault()
@@ -398,8 +398,8 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key.toLowerCase() === 'z') {
       event.preventDefault()
       prepareVimCommand(vim, 'history', event.currentTarget)
-      if (event.shiftKey) store.redo()
-      else store.undo()
+      if (event.shiftKey) store.redo(cursor)
+      else store.undo(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key.toLowerCase() === 'q') {
       event.preventDefault()

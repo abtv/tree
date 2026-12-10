@@ -157,9 +157,9 @@ export type NotesMenuCommand = 'export' | 'import'
 // The one list of the Find menu commands: the type and its runtime check both come from it.
 const FIND_MENU_COMMANDS = ['find', 'next', 'previous', 'all'] as const
 // The one list of the tab menu commands: the type and its runtime check both come from it.
-const TAB_MENU_COMMANDS = ['close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
+const TAB_MENU_COMMANDS = ['close-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
 // The one list of the tab menu state fields: the type, its runtime check and its comparison all come from it.
-const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'pinned', 'sidebarHidden'] as const
+const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'closable', 'hasColumn', 'sidebarHidden'] as const
 
 /** The Find and Search commands of the Edit menu. */
 export type FindMenuCommand = (typeof FIND_MENU_COMMANDS)[number]
@@ -171,13 +171,7 @@ export function isFindMenuCommand(value: unknown): value is FindMenuCommand {
 /** The workspace tab commands of the File, View and Window menus (`docs/PRODUCT.md` §27). */
 export type TabMenuCommand = (typeof TAB_MENU_COMMANDS)[number]
 
-/**
- * What the renderer reports for the tab menu commands. `available` is false while the editor cannot change
- * tabs, which disables every tab command. `multiple` means two or more tabs are open, which the Close,
- * previous, next and sidebar commands need. `pinned` means the active tab is pinned (`docs/PRODUCT.md` §27.5):
- * the menu offers Unpin Tab, and Close Tab is disabled. An unavailable state keeps the pin, so the disabled item
- * still reads Unpin Tab. `sidebarHidden` means the user hid the tab column (§27.4): the menu offers Show Sidebar.
- */
+/** Renderer-owned availability of the native tab and sidebar commands. */
 export type TabMenuState = Readonly<Record<(typeof TAB_MENU_STATE_FIELDS)[number], boolean>>
 
 export function isTabMenuCommand(value: unknown): value is TabMenuCommand {
@@ -189,7 +183,7 @@ export function sameTabMenuState(left: TabMenuState, right: TabMenuState): boole
   return TAB_MENU_STATE_FIELDS.every((field) => left[field] === right[field])
 }
 
-/** Whether `value` is a tab menu state with exactly its four boolean fields as its own properties. */
+/** Accept only the boolean fields for tab menu commands. */
 export function isTabMenuState(value: unknown): value is TabMenuState {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   return (

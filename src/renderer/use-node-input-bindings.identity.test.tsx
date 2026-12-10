@@ -58,6 +58,7 @@ describe('input bindings callback identity', () => {
 
     f.rerender({ ...f.options, focus: { ...focus, token: focus.token + 1, cursor: focus.cursor + 1 } })
 
+    expect(f.result.current.readSearchCaret).toBe(before.readSearchCaret)
     expect(f.result.current.bindings).toBe(before.bindings)
     expectStableControls(before, f.result.current)
   })

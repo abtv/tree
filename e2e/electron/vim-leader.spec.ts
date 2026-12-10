@@ -126,12 +126,12 @@ test(
     await search.fill('rep')
     await expect(titles).toHaveText(['report draft'])
     await keys(window, 'Enter')
-    await expect(node(window, 2)).toBeFocused()
+    await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toBeFocused()
 
     await keys(window, 'Space', 's')
     await expect(titles).toHaveText(['report draft', 'review notes', 'reading list'])
     await keys(window, 'Escape')
-    await expect(node(window, 2)).toBeFocused()
+    await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toBeFocused()
 
     await keys(window, 'A')
     await window.keyboard.type(' final')
@@ -144,7 +144,9 @@ test(
     expect(saved).toMatchObject({ marked: true })
     expect(saved).not.toHaveProperty('starred')
     const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
-    await expect(node(restarted.window, 2)).toHaveValue('report draft final')
+    await expect(restarted.window.getByRole('textbox', { name: 'Current parent', exact: true })).toHaveValue(
+      'report draft final',
+    )
   },
 )
 

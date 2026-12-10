@@ -398,7 +398,7 @@ it('opens only global Search and quits through Leader', async () => {
     await f.press(input, ' ')
     await f.press(input, key)
     expect(screen.queryByRole('searchbox')).toBeNull()
-    expect(f.store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(f.store.getWorkspaceTabs().tabs.map((tab) => tab.flag)).toEqual(['starred', 'marked', undefined])
   }
 
   await f.press(input, ' ')

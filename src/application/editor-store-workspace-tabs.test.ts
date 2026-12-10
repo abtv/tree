@@ -370,8 +370,9 @@ describe('workspace tabs in the editor', () => {
 
   it('keeps the Back position when a Find subscriber switches tabs again', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
-    store.openWorkspaceTab(0)
     enter(store, measure, 'a', 180)
+    store.openWorkspaceTab(0)
+    enter(store, measure, 'b', 180)
     const unsubscribe = store.search.subscribe(() => {
       unsubscribe()
       store.switchWorkspaceTab(1, 0)
@@ -380,8 +381,8 @@ describe('workspace tabs in the editor', () => {
     store.switchWorkspaceTab(0, 0)
     store.leave()
 
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
     expect(ready(store).focus.returnRowTop).toBe(180)
   })
 
@@ -478,47 +479,28 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §27.5
-  it('keeps a pinned tab open, active or not, until it is unpinned', async () => {
-    const { store } = await open()
-    store.openWorkspaceTab(0)
-    store.openWorkspaceTab(0)
-    let notified = 0
-    store.subscribeWorkspaceTabs(() => notified++)
-    const editorPublished = vi.fn()
-    store.subscribe(editorPublished)
+  it.each(['starred', 'marked'] as const)(
+    'opens a %s node in the background and keeps its tab when cleared',
+    async (flag) => {
+      const { store } = await open({ workspaceTabs: true })
+      const toggle = () => (flag === 'starred' ? store.toggleStarNode() : store.toggleMarkNode())
+      const location = ready(store).location
 
-    store.toggleWorkspaceTabPin(0)
-    store.toggleWorkspaceTabPin()
+      toggle()
 
-    expect(notified).toBe(2)
-    // A change of the list alone keeps the editor snapshot.
-    expect(editorPublished).not.toHaveBeenCalled()
-    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false, true])
-    expect(store.closeWorkspaceTab()).toBe(false)
-    expect(store.closeWorkspaceTab(0)).toBe(false)
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 2, tabs: [{}, {}, {}] })
+      expect(ready(store).location).toEqual(location)
+      expect(store.getWorkspaceTabs()).toMatchObject({
+        active: 1,
+        tabs: [{ flag, place: { location: { currentParentId: 'a' } } }, { id: 0 }],
+      })
+      expect(store.closeWorkspaceTab(0)).toBe(false)
 
-    store.toggleWorkspaceTabPin()
+      toggle()
 
-    expect(store.closeWorkspaceTab()).toBe(true)
-    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
-  })
-
-  // @requirement PRODUCT.md §27.5
-  it('keeps the pin of a tab through leaving and entering it, and does not pin a tab opened from it', async () => {
-    const { store } = await open()
-    store.toggleWorkspaceTabPin()
-
-    store.openWorkspaceTab(0)
-    store.switchWorkspaceTab(0, 0)
-
-    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
-    expect(store.getWorkspaceTabs().active).toBe(0)
-
-    store.toggleWorkspaceTabPin(5)
-
-    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.pinned === true)).toEqual([true, false])
-  })
+      expect(store.getWorkspaceTabs().tabs[0]?.flag).toBeUndefined()
+      expect(store.closeWorkspaceTab(0)).toBe(true)
+    },
+  )
 
   // @requirement PRODUCT.md §27.2
   // @requirement PRODUCT.md §27.5
@@ -535,9 +517,7 @@ describe('workspace tabs in the editor', () => {
     store.switchWorkspaceTab(2, 0)
     store.switchWorkspaceTab(-1, 0)
     store.switchWorkspaceTab(3, 0)
-    store.toggleWorkspaceTabPin()
-    expect(store.closeWorkspaceTab()).toBe(false)
-    store.toggleWorkspaceTabPin()
+    expect(store.closeWorkspaceTab(3)).toBe(false)
     expect(store.closeWorkspaceTab(0)).toBe(true)
 
     expect(finished).toBe(0)
@@ -575,19 +555,17 @@ describe('workspace tabs in the editor', () => {
     store.subscribeWorkspaceTabs(() => listed++)
     store.onWorkspaceTabActivation(() => activated++)
 
-    store.toggleWorkspaceTabPin(5)
     store.moveWorkspaceTab(1, 1)
 
     expect([listed, activated]).toEqual([0, 0])
 
     store.moveWorkspaceTab(1, 0)
-    store.toggleWorkspaceTabPin()
 
-    expect([listed, activated]).toEqual([2, 0])
+    expect([listed, activated]).toEqual([1, 0])
 
     store.switchWorkspaceTab(1, 0)
 
-    expect([listed, activated]).toEqual([3, 1])
+    expect([listed, activated]).toEqual([2, 1])
   })
 
   it('saves the location of the active tab', async () => {
@@ -622,12 +600,11 @@ describe('the Tree place recorded', () => {
   it('saves the Tree location and row position shown', async () => {
     const { store, saves } = await showOther()
 
-    store.toggleWorkspaceTabPin()
     await store.flushPersistence()
 
     expect(saves.at(-1)?.location).toEqual(origin)
     expect(saves.at(-1)?.view?.selectedRowTop).toBe(90)
-    expect(saves.at(-1)?.view?.workspaceTabs?.list).toEqual([{ pinned: true }])
+    expect(saves.at(-1)?.view?.workspaceTabs).toBeUndefined()
   })
 
   it('stores the Tree place in a tab that is left', async () => {
@@ -746,7 +723,35 @@ describe('the active workspace tab and its place', () => {
     ])
   })
 
-  it('opens no tab for Undo', async () => {
+  it('shows the deletion site when Redo removes the active branch and its parent has no tab', async () => {
+    const { store } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 7,
+        document: {
+          roots: [{ ...node('branch'), starred: true }, node('sibling'), { ...node('other'), starred: true }],
+        },
+        location: { currentParentId: null, selectedNodeId: 'branch' },
+        view: { expandedIds: [] },
+      },
+    })
+    store.deleteSelected()
+    store.undo()
+    store.openSearchResult('branch')
+    const rootTab = store.getWorkspaceTabs().tabs.findIndex((tab) => tab.place?.location.currentParentId === null)
+    expect(store.closeWorkspaceTab(rootTab)).toBe(true)
+
+    store.redo()
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'sibling' })
+    expect(store.getWorkspaceTabs().tabs).toMatchObject([
+      { flag: 'starred', place: { location: { currentParentId: 'other' } } },
+      {},
+    ])
+    expect(store.getWorkspaceTabs().active).toBe(1)
+  })
+
+  it('keeps the current tab when Undo reveals a change in another branch', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.selectNode('x', 0)
     store.editText('x', 'x edited')
@@ -754,7 +759,8 @@ describe('the active workspace tab and its place', () => {
 
     store.undo()
 
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+    expect(ready(store).location.currentParentId).toBe('a')
     expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text')
   })
 })
@@ -783,7 +789,7 @@ describe('workspace tabs across a restart', () => {
     expect(observations).toEqual([restored, restored])
   })
 
-  it('saves the tabs, the active tab and pins and reopens them, each tab at its own place', async () => {
+  it('saves the tabs and the active tab and reopens them, each tab at its own place', async () => {
     const first = await open({ workspaceTabs: true })
     enter(first.store, first.measure, 'a', 200)
     first.store.selectNode('x', 3)
@@ -791,7 +797,6 @@ describe('workspace tabs across a restart', () => {
     first.store.openWorkspaceTab(3)
     first.store.leave()
     first.store.selectNode('other', 2)
-    first.store.toggleWorkspaceTabPin()
 
     await first.store.flushPersistence()
 
@@ -799,7 +804,7 @@ describe('workspace tabs across a restart', () => {
     expect(saved.location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
     expect(savedTabs(first.saves)).toEqual({
       active: 1,
-      list: [{ location: { currentParentId: 'a', selectedNodeId: 'x' }, selectedRowTop: 140 }, { pinned: true }],
+      list: [{ location: { currentParentId: 'a', selectedNodeId: 'x' }, selectedRowTop: 140 }, {}],
     })
 
     const { store, saves } = await open({ workspaceTabs: true, loaded: saved })
@@ -807,7 +812,7 @@ describe('workspace tabs across a restart', () => {
     await store.flushPersistence()
 
     expect(saves).toHaveLength(0)
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1, pinned: true }] })
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 0 })
 
@@ -816,18 +821,17 @@ describe('workspace tabs across a restart', () => {
 
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0, returnRowTop: 140 })
-    expect(store.closeWorkspaceTab(1)).toBe(false)
 
     // Back positions are not saved, so going back from the restored tab finds none, and new tab ids follow
     // the restored ones.
     store.leave()
 
-    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
-    expect(ready(store).focus.returnRowTop).toBeUndefined()
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus.cursor).toBe(0)
 
     store.openWorkspaceTab(0)
 
-    expect(store.getWorkspaceTabs().tabs.map(({ id }) => id)).toEqual([0, 2, 1])
+    expect(store.getWorkspaceTabs().tabs.map(({ id }) => id)).toEqual([0, 1, 2])
   })
 
   it('saves every change of the tab list by the next ordinary save, with no write of its own', async () => {
@@ -835,19 +839,8 @@ describe('workspace tabs across a restart', () => {
     const top = { currentParentId: null, selectedNodeId: 'a' }
     const changes: Array<[string, () => void, PersistedWorkspaceTabs | undefined]> = [
       ['open', () => store.openWorkspaceTab(0), { active: 1, list: [{ location: top, selectedRowTop: 0 }, {}] }],
-      [
-        'pin an inactive tab',
-        () => store.toggleWorkspaceTabPin(0),
-        { active: 1, list: [{ location: top, selectedRowTop: 0, pinned: true }, {}] },
-      ],
-      [
-        'move',
-        () => store.moveWorkspaceTab(0, 1),
-        { active: 0, list: [{}, { location: top, selectedRowTop: 0, pinned: true }] },
-      ],
-      ['unpin', () => store.toggleWorkspaceTabPin(1), { active: 0, list: [{}, { location: top, selectedRowTop: 0 }] }],
+      ['move', () => store.moveWorkspaceTab(0, 1), { active: 0, list: [{}, { location: top, selectedRowTop: 0 }] }],
       ['close an inactive tab', () => store.closeWorkspaceTab(1), undefined],
-      ['pin the only tab', () => store.toggleWorkspaceTabPin(), { active: 0, list: [{ pinned: true }] }],
     ]
     await store.flushPersistence()
 

@@ -1,4 +1,5 @@
 import {
+  buildNodeIndex,
   locateNode,
   type Document,
   type Location,
@@ -6,6 +7,7 @@ import {
   type PersistedWorkspaceTab,
   type PersistedWorkspaceTabs,
 } from '../domain/document'
+import type { NodeFlag } from './starred-nodes'
 import { ReturnPositions } from './return-positions'
 
 /** Where an inactive workspace tab stands (`docs/PRODUCT.md` §27.3); the active tab shows the editor snapshot. */
@@ -25,8 +27,8 @@ export interface WorkspaceTabPlace {
 export interface WorkspaceTab {
   readonly id: number
   readonly place?: WorkspaceTabPlace
-  /** A pinned tab does not close until it is unpinned (`docs/PRODUCT.md` §27.5). Absent means not pinned. */
-  readonly pinned?: true
+  /** Derived from the node named by the tab, including for the active tab. */
+  readonly flag?: NodeFlag
 }
 
 export interface WorkspaceTabs {
@@ -36,22 +38,67 @@ export interface WorkspaceTabs {
 
 export const SINGLE_WORKSPACE_TAB: WorkspaceTabs = { tabs: [{ id: 0 }], active: 0 }
 
+export function workspaceTabGroup(tab: WorkspaceTab): number {
+  return tab.flag === 'starred' ? 0 : tab.flag === 'marked' ? 1 : 2
+}
+
+export function hasWorkspaceTabColumn(state: WorkspaceTabs): boolean {
+  return state.tabs.length > 1 || state.tabs[0]?.flag !== undefined
+}
+
+export function groupWorkspaceTabs(
+  state: WorkspaceTabs,
+  document: Document,
+  flags: ReadonlyMap<NodeId, NodeFlag>,
+  activeParent: NodeId | null,
+  createTabId: () => number,
+): WorkspaceTabs {
+  if (state.tabs.length === 1 && !flags.size && !state.tabs[0]?.flag) return state
+  const missing = new Map(flags)
+  let previousGroup = -1
+  let changed = false
+  const tabs: WorkspaceTab[] = []
+  const activeId = state.tabs[state.active]!.id
+  state.tabs.forEach((tab, index) => {
+    const parent = index === state.active ? activeParent : tab.place?.location.currentParentId
+    if (index !== state.active && parent != null && !buildNodeIndex(document).has(parent)) {
+      changed = true
+      return
+    }
+    const flag = parent == null ? undefined : flags.get(parent)
+    if (parent != null) missing.delete(parent)
+    let next = tab
+    if (flag !== tab.flag) {
+      const place = tab.place === undefined ? { id: tab.id } : { id: tab.id, place: tab.place }
+      next = flag ? { ...place, flag } : place
+    }
+    const group = workspaceTabGroup(next)
+    changed ||= next !== tab || group < previousGroup
+    previousGroup = group
+    tabs.push(next)
+  })
+  if (!changed && !missing.size) return state
+  for (const [id, flag] of missing) {
+    tabs.push({
+      id: createTabId(),
+      flag,
+      place: {
+        location: { currentParentId: id, selectedNodeId: id },
+        cursor: 0,
+        returnPositions: new ReturnPositions(),
+      },
+    })
+  }
+  tabs.sort((left, right) => workspaceTabGroup(left) - workspaceTabGroup(right))
+  return { tabs, active: tabs.findIndex((tab) => tab.id === activeId) }
+}
+
 /** Opens a tab right after the active one and activates it; the left tab keeps `leaving`. */
 export function openWorkspaceTab(state: WorkspaceTabs, id: number, leaving: WorkspaceTabPlace): WorkspaceTabs {
   const tabs = [...state.tabs]
-  tabs[state.active] = leftWorkspaceTab(tabs[state.active]!, leaving)
+  tabs[state.active] = { ...tabs[state.active]!, place: leaving }
   tabs.splice(state.active + 1, 0, { id })
   return { tabs, active: state.active + 1 }
-}
-
-/** The tab as an inactive tab that keeps `place`; its pin stays. */
-function leftWorkspaceTab(tab: WorkspaceTab, place: WorkspaceTabPlace): WorkspaceTab {
-  return { id: tab.id, place, ...(tab.pinned === true ? { pinned: true as const } : {}) }
-}
-
-/** The tab as the active tab, which has no stored place; its pin stays. */
-function enteredWorkspaceTab(tab: WorkspaceTab): WorkspaceTab {
-  return { id: tab.id, ...(tab.pinned === true ? { pinned: true as const } : {}) }
 }
 
 /**
@@ -66,18 +113,18 @@ export function switchWorkspaceTab(
   if (index === state.active || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return undefined
   const target = state.tabs[index]!
   const tabs = [...state.tabs]
-  tabs[state.active] = leftWorkspaceTab(tabs[state.active]!, leaving)
-  tabs[index] = enteredWorkspaceTab(target)
+  tabs[state.active] = { ...tabs[state.active]!, place: leaving }
+  tabs[index] = { id: target.id }
   return { tabs: { tabs, active: index }, show: target.place! }
 }
 
 /**
  * Whether the tab at `index`, by default the active one, can close: it exists, another tab stays open, and it
- * is not pinned (`docs/PRODUCT.md` §27.1, §27.5). `Cmd+W`, Close Tab and the close commands all use this rule.
+ * shows an ordinary place. `Cmd+W`, Close Tab and the close commands all use this rule.
  */
 export function canCloseWorkspaceTab(state: WorkspaceTabs, index = state.active): boolean {
   if (state.tabs.length < 2 || !Number.isInteger(index) || index < 0 || index >= state.tabs.length) return false
-  return state.tabs[index]!.pinned !== true
+  return workspaceTabGroup(state.tabs[index]!) === 2
 }
 
 /**
@@ -94,32 +141,34 @@ export function closeWorkspaceTab(
 
   const active = Math.min(index, tabs.length - 1)
   const show = tabs[active]!.place!
-  tabs[active] = enteredWorkspaceTab(tabs[active]!)
+  tabs[active] = { id: tabs[active]!.id }
   return { tabs: { tabs, active }, show }
 }
 
-/** Pins the tab at `index`, or unpins it when it is pinned. A missing tab gives the same state. */
-export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): WorkspaceTabs {
-  if (!Number.isInteger(index) || index < 0 || index >= state.tabs.length) return state
-  const tabs = [...state.tabs]
-  const tab = tabs[index]!
-  const place = tab.place === undefined ? {} : { place: tab.place }
-  tabs[index] = tab.pinned === true ? { id: tab.id, ...place } : { id: tab.id, ...place, pinned: true }
-  return { tabs, active: state.active }
-}
-
 /**
- * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single unpinned
+ * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single
  * tab, which the saved location alone describes.
  */
 export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspaceTabs | undefined {
-  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true) return undefined
-  const list = state.tabs.map(({ place, pinned }, index): PersistedWorkspaceTab => {
-    const pin = pinned === true ? { pinned: true as const } : {}
-    if (index === state.active || place === undefined) return pin
+  if (state.tabs.length === 1) return undefined
+  const seen = new Set<NodeId | null>()
+  const duplicates = new Set<NodeId | null>()
+  for (const { place } of state.tabs) {
+    if (!place) continue
+    const parent = place.location.currentParentId
+    if (seen.has(parent)) duplicates.add(parent)
+    seen.add(parent)
+  }
+  const ordered = state.tabs
+    .filter(({ place }) => place?.leftOrder !== undefined && duplicates.has(place.location.currentParentId))
+    .sort((a, b) => a.place!.leftOrder! - b.place!.leftOrder!)
+  const ranks = new Map(ordered.map((tab, rank) => [tab.id, rank]))
+  const list = state.tabs.map(({ id, place }, index): PersistedWorkspaceTab => {
+    if (index === state.active || place === undefined) return {}
     // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
     const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
-    return { location: place.location, ...rowTop, ...pin }
+    const leftOrder = ranks.get(id)
+    return { location: place.location, ...rowTop, ...(leftOrder === undefined ? {} : { leftOrder }) }
   })
   return { active: state.active, list }
 }
@@ -129,11 +178,18 @@ export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspace
  * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1).
  */
 export function restoredWorkspaceTabs(saved: PersistedWorkspaceTabs): WorkspaceTabs {
-  const tabs = saved.list.map(({ location, selectedRowTop, pinned }, id): WorkspaceTab => {
-    const pin = pinned === true ? { pinned: true as const } : {}
-    if (id === saved.active || location === undefined) return { id, ...pin }
+  const tabs = saved.list.map(({ location, selectedRowTop, leftOrder }, id): WorkspaceTab => {
+    if (id === saved.active || location === undefined) return { id }
     const shown = { location, ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }) }
-    return { id, place: { ...shown, cursor: 0, returnPositions: new ReturnPositions() }, ...pin }
+    return {
+      id,
+      place: {
+        ...shown,
+        ...(leftOrder === undefined ? {} : { leftOrder }),
+        cursor: 0,
+        returnPositions: new ReturnPositions(),
+      },
+    }
   })
   return { tabs, active: saved.active }
 }
@@ -142,6 +198,7 @@ export function restoredWorkspaceTabs(saved: PersistedWorkspaceTabs): WorkspaceT
 export function moveWorkspaceTab(state: WorkspaceTabs, from: number, to: number): WorkspaceTabs {
   const count = state.tabs.length
   if (from === to || ![from, to].every((index) => Number.isInteger(index) && index >= 0 && index < count)) return state
+  if (workspaceTabGroup(state.tabs[from]!) !== workspaceTabGroup(state.tabs[to]!)) return state
   const activeId = state.tabs[state.active]!.id
   const tabs = [...state.tabs]
   const [moved] = tabs.splice(from, 1)

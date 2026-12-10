@@ -96,14 +96,12 @@ describe('command registry', () => {
       lineNumbers: true,
       marked: true,
       starred: true,
-      tabPinned: true,
     }
     const names = [
       'toggle-mark-node',
       'toggle-star-node',
       'toggle-vim-editing',
       'toggle-line-numbers',
-      'toggle-pin-tab',
       'toggle-always-on-top',
       'quit',
     ]
@@ -114,7 +112,6 @@ describe('command registry', () => {
       'Star node',
       'Turn on Vim editing',
       'Show line numbers',
-      'Pin tab',
       'Float window on top',
       commands.at(-1)!.description,
     ])
@@ -123,7 +120,6 @@ describe('command registry', () => {
       'Remove star',
       'Turn off Vim editing',
       'Hide line numbers',
-      'Unpin tab',
       'Stop floating window',
       commands.at(-1)!.description,
     ])
@@ -196,7 +192,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab', 'toggle-sidebar']
+    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-sidebar']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
@@ -205,33 +201,13 @@ describe('command registry', () => {
       await desktop.find((command) => command.name === name)!.run({ workspaceTab } as never, {} as never)
     }
 
-    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames.slice(0, 4))
+    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames.slice(0, 3))
     expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
     expect(matchCommands('tab', tabNames, browser)).toEqual([])
     expect(matchCommands('sidebar', tabNames, browser)).toEqual([])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
     expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
-    expect(workspaceTab.mock.calls).toEqual([
-      ['close-tab'],
-      ['next-tab'],
-      ['previous-tab'],
-      ['toggle-pin-tab'],
-      ['toggle-sidebar'],
-    ])
-  })
-
-  // @requirement PRODUCT.md §27.5
-  it('marks toggle-pin-tab active while the active tab is pinned', () => {
-    const command = commandRegistry.find(({ name }) => name === 'toggle-pin-tab')!
-    const context = {
-      alwaysOnTop: false,
-      appearance: 'system',
-      vimEnabled: true,
-      lineNumbers: false,
-    } as const
-
-    expect(command.active(context)).toBe(false)
-    expect(command.active({ ...context, tabPinned: true })).toBe(true)
+    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['next-tab'], ['previous-tab'], ['toggle-sidebar']])
   })
 
   // @requirement PRODUCT.md §27.4
@@ -286,14 +262,13 @@ describe('command registry', () => {
         'toggle-keyword',
         'toggle-line-numbers',
         'toggle-mark-node',
-        'toggle-pin-tab',
         'toggle-sidebar',
         'toggle-star-node',
         'toggle-vim-editing',
       ],
     ],
     ['mark', ['toggle-mark-node']],
-    ['pin', ['toggle-pin-tab']],
+    ['pin', []],
     ['keyword', ['toggle-keyword']],
     ['q', ['quit']],
     ['qui', ['quit']],
@@ -329,7 +304,6 @@ describe('command registry', () => {
       'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
-      'toggle-pin-tab',
       'toggle-sidebar',
       'toggle-star-node',
       'toggle-vim-editing',

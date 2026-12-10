@@ -14,7 +14,7 @@ import {
   SINGLE_WORKSPACE_TAB,
   steppedWorkspaceTab,
   switchWorkspaceTab,
-  toggleWorkspaceTabPin,
+  groupWorkspaceTabs,
   workspaceTabForDigit,
   workspaceTabForVim,
   workspaceTabTitle,
@@ -292,7 +292,6 @@ it('reopens saved inactive places at the start of the text and stores no place f
   expect(restored.tabs[1]).toEqual({ id: 1 })
   expect(restored.tabs[0]).toMatchObject({
     id: 0,
-    pinned: true,
     place: { location: at('first'), rowTop: 40, cursor: 0 },
   })
   expect(restored.tabs[2]).toMatchObject({ id: 2, place: { location: at('third'), cursor: 0 } })
@@ -316,65 +315,25 @@ it('saves an inactive row position rounded, and no position for a row that was n
 })
 
 // @requirement PRODUCT.md §27.5
-describe('pinned workspace tabs', () => {
-  const pinnedAt = (state: WorkspaceTabs, ...indexes: number[]): WorkspaceTabs =>
-    indexes.reduce(toggleWorkspaceTabPin, state)
+describe('flagged workspace tabs', () => {
+  it('groups every flag, keeps the active place and permits moves only within a group', () => {
+    const document = { roots: ['a', 'b', 'c'].map((id) => ({ id, text: id, children: [] })) }
+    let nextId = 1
+    const flags = new Map([
+      ['a', 'marked'],
+      ['b', 'starred'],
+      ['c', 'marked'],
+    ] as const)
+    const state = groupWorkspaceTabs(tabs(1, 0), document, flags, null, () => nextId++)
 
-  it('pins a tab and unpins it again without touching its place or the others', () => {
-    const state = tabs(3, 0)
-
-    const pinned = toggleWorkspaceTabPin(state, 1)
-
-    expect(pinned.tabs.map((tab) => tab.pinned === true)).toEqual([false, true, false])
-    expect(pinned.tabs[1]!.place).toBe(state.tabs[1]!.place)
-    expect(pinned.active).toBe(0)
-    expect(toggleWorkspaceTabPin(pinned, 1)).toEqual(state)
-    expect('pinned' in toggleWorkspaceTabPin(pinned, 1).tabs[1]!).toBe(false)
-  })
-
-  it.each([-1, 3, 0.5])('leaves the tabs as they are for the missing tab %s', (index) => {
-    const state = tabs(3, 0)
-
-    expect(toggleWorkspaceTabPin(state, index)).toBe(state)
-  })
-
-  it('refuses to close a pinned tab, active or inactive, and closes it after it is unpinned', () => {
-    const state = pinnedAt(tabs(3, 1), 0, 1)
-
-    expect(closeWorkspaceTab(state, 0)).toBeUndefined()
-    expect(closeWorkspaceTab(state, 1)).toBeUndefined()
-    expect(closeWorkspaceTab(state, 2)).toBeDefined()
-    expect(closeWorkspaceTab(toggleWorkspaceTabPin(state, 1), 1)).toBeDefined()
-    // The active tab is the default, as `Cmd+W` and Close Tab ask.
-    expect([0, 1, 2].map((index) => canCloseWorkspaceTab(state, index))).toEqual([false, false, true])
-    expect(canCloseWorkspaceTab(state)).toBe(false)
-    expect(canCloseWorkspaceTab(toggleWorkspaceTabPin(state, 1))).toBe(true)
-  })
-
-  it('keeps the pin when its tab is left, chosen, or a neighbor closes', () => {
-    const left = switchWorkspaceTab(pinnedAt(tabs(3, 0), 0, 2), 2, place('here'))!.tabs
-
-    expect(left.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, true])
-    expect(left.tabs[0]!.place).toBeDefined()
-    expect(left.tabs[2]!.place).toBeUndefined()
-
-    const opened = openWorkspaceTab(pinnedAt(tabs(2, 0), 0), 9, place('here'))
-
-    expect(opened.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, false])
-
-    const closed = closeWorkspaceTab(pinnedAt(tabs(3, 0), 1, 2), 0)!
-
-    expect(closed.tabs.tabs.map((tab) => tab.pinned === true)).toEqual([true, true])
-    expect(closed.tabs.tabs[closed.tabs.active]!.place).toBeUndefined()
-  })
-
-  it('keeps the pin when a tab moves', () => {
-    const moved = moveWorkspaceTab(pinnedAt(tabs(3, 0), 0), 0, 2)
-
-    expect(moved.tabs.map((tab) => [tab.id, tab.pinned === true])).toEqual([
-      [1, false],
-      [2, false],
-      [0, true],
-    ])
+    expect(state.tabs.map((tab) => tab.flag)).toEqual(['starred', 'marked', 'marked', undefined])
+    expect(state.active).toBe(3)
+    expect(state.tabs.map((_, index) => canCloseWorkspaceTab(state, index))).toEqual([false, false, false, true])
+    expect(moveWorkspaceTab(state, 0, 1)).toBe(state)
+    const moved = moveWorkspaceTab(state, 2, 1)
+    expect(moved.tabs[1]).toBe(state.tabs[2])
+    const ordinary = groupWorkspaceTabs(moved, document, new Map(), null, () => nextId++)
+    expect(ordinary.tabs.map((tab) => tab.id)).toEqual(moved.tabs.map((tab) => tab.id))
+    expect(ordinary.tabs.every((_, index) => canCloseWorkspaceTab(ordinary, index))).toBe(true)
   })
 })

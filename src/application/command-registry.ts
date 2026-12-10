@@ -51,8 +51,6 @@ export interface CommandServices {
 export interface CommandContext {
   starred?: boolean
   marked?: boolean
-  /** The active workspace tab is pinned (`docs/PRODUCT.md` §27.5). */
-  tabPinned?: boolean
   /** The user hid the workspace tab column (`docs/PRODUCT.md` §27.4). */
   tabColumnHidden?: boolean
   alwaysOnTop: boolean
@@ -165,16 +163,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       await services.workspaceTab?.(command)
     },
   })),
-  {
-    name: 'toggle-pin-tab',
-    aliases: [],
-    description: 'Pin or unpin the active tab',
-    requires: 'workspaceTabs',
-    active: (context) => context.tabPinned === true,
-    run: async (services) => {
-      await services.workspaceTab?.('toggle-pin-tab')
-    },
-  },
   {
     name: 'toggle-sidebar',
     aliases: [],
@@ -295,8 +283,6 @@ export function actionLabel(command: ApplicationCommand, context: CommandContext
       return context.vimEnabled ? 'Turn off Vim editing' : 'Turn on Vim editing'
     case 'toggle-line-numbers':
       return context.lineNumbers ? 'Hide line numbers' : 'Show line numbers'
-    case 'toggle-pin-tab':
-      return context.tabPinned ? 'Unpin tab' : 'Pin tab'
     case 'toggle-sidebar':
       return context.tabColumnHidden ? 'Show sidebar' : 'Hide sidebar'
     case 'toggle-always-on-top':

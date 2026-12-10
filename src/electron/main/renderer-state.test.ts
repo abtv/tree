@@ -19,7 +19,7 @@ describe('renderer-reported state', () => {
       appUpdateBlocked: state.appUpdateBlocked,
     }
     state.setNotesMenu({ canExport: true, canImport: true, canInstallUpdate: true })
-    state.setTabMenu({ available: true, multiple: true, pinned: true, sidebarHidden: true })
+    state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: true })
     state.setModalOpen(true)
     state.setAppUpdateBlocked(true)
 
@@ -27,7 +27,7 @@ describe('renderer-reported state', () => {
 
     expect(initial).toEqual({
       notesMenu: { canExport: false, canImport: false, canInstallUpdate: false },
-      tabMenu: { available: false, multiple: false, pinned: false, sidebarHidden: false },
+      tabMenu: { available: false, multiple: false, closable: false, hasColumn: false, sidebarHidden: false },
       modalOpen: false,
       appUpdateBlocked: false,
     })
@@ -48,17 +48,23 @@ describe('renderer-reported state', () => {
       state.setNotesMenu({ canExport: true, canImport: false, canInstallUpdate: true }),
     ]
     const tabs = [
-      state.setTabMenu({ available: true, multiple: false, pinned: false, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: false, pinned: false, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: false, pinned: true, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: true, pinned: true, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: true, pinned: true, sidebarHidden: true }),
+      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }),
+      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }),
+      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: true, sidebarHidden: false }),
+      state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: false }),
+      state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: true }),
     ]
 
     expect(notes).toEqual([true, false, true])
     expect(tabs).toEqual([true, false, true, true, true])
     expect(state.notesMenu.canInstallUpdate).toBe(true)
-    expect(state.tabMenu).toEqual({ available: true, multiple: true, pinned: true, sidebarHidden: true })
+    expect(state.tabMenu).toEqual({
+      available: true,
+      multiple: true,
+      closable: false,
+      hasColumn: true,
+      sidebarHidden: true,
+    })
   })
 })
 

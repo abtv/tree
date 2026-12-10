@@ -53,6 +53,7 @@ import { StatusBar } from './StatusBar'
 import { TAB_COLUMN_WIDTH_PROPERTY, WorkspaceTabBar } from './WorkspaceTabBar'
 import { tabColumnWidth } from './workspace-tab-drag'
 import { useWorkspaceTabs } from './use-workspace-tabs'
+import { hasWorkspaceTabColumn } from '../application/workspace-tabs'
 import { workspaceTabCommandAction, type WorkspaceTabAction } from './workspace-tab-keys'
 import type { WorkspaceTabCommand } from '../application/command-registry'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
@@ -345,12 +346,6 @@ export function App({
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
-    // Pinning and hiding the column change neither the place nor the document, so they leave Find, Visual
-    // and pending edits alone.
-    if (action === 'pin') {
-      store.toggleWorkspaceTabPin()
-      return
-    }
     if (action === 'sidebar') {
       store.toggleTabColumn()
       return
@@ -460,15 +455,15 @@ export function App({
   }, [vimTextCommandState, setNodeVisualSelection])
   const enterNode = useCallback(
     (node: TreeNode): void => {
+      const cursor = readSearchCaret()
       // The disclosure control's own mousedown handler calls preventDefault to avoid stealing
       // focus while dragging, which also suppresses the browser's default blur on click. Blur the
       // active input explicitly so a pending Insert or Replace session finishes before navigating.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       leaveVisualModes()
-      store.selectNode(node.id, 0)
-      store.enter()
+      store.enter(cursor, node.id)
     },
-    [store, leaveVisualModes],
+    [store, leaveVisualModes, readSearchCaret],
   )
   const activateNode = useCallback(
     (node: TreeNode): void => {
@@ -518,9 +513,9 @@ export function App({
   const navigateToAncestor = useCallback(
     (parentId: string | null): void => {
       leaveVisualModes()
-      store.navigateToAncestor(parentId)
+      store.navigateToAncestor(parentId, readSearchCaret())
     },
-    [store, leaveVisualModes],
+    [store, leaveVisualModes, readSearchCaret],
   )
   const dismissQuitWithoutSaving = useCallback((): void => {
     store.dismissQuitWithoutSavingPrompt()
@@ -706,8 +701,7 @@ export function App({
         beforeViewChange()
         return
       }
-      prepareForPlaceChange()
-      store.navigateToRoot()
+      store.navigateToRoot(prepareForPlaceChange())
     } else if (command === 'quit') void quitTree(store)
     else if (command === 'toggle-mark') store.toggleMarkNode()
     else if (command === 'toggle-keyword') {
@@ -730,9 +724,8 @@ export function App({
     else if (command === 'cycle-appearance') cycleAppearance()
   }
 
-  // The tab column shows two or more tabs unless the user hid it; Vim help hides it, as it hides the location
-  // bar (`docs/PRODUCT.md` §27.4).
-  const showsTabColumn = workspaceTabs.tabs.length > 1 && !tabColumnHidden && !vimHelpOpen
+  // Help hides the tab column together with the location bar (§27.4).
+  const showsTabColumn = hasWorkspaceTabColumn(workspaceTabs) && !tabColumnHidden && !vimHelpOpen
 
   return (
     <main

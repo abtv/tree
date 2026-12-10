@@ -109,7 +109,7 @@ test.describe('Normal command panel', () => {
       await window.keyboard.press('d')
       await open(window)
 
-      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 27 : 26
+      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 26 : 25
       await expect(window.locator('.command-count')).toHaveText(`${commandCount} of ${commandCount}`)
 
       await window.keyboard.press('ArrowUp')
@@ -273,7 +273,6 @@ test.describe('Normal command panel', () => {
         'show-previous-tab',
         'toggle-keyword',
         'toggle-line-numbers',
-        'toggle-pin-tab',
         'toggle-sidebar',
         'toggle-vim-editing',
         'update-app',

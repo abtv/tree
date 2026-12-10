@@ -155,7 +155,7 @@ If Enter splits the current node and it has an image:
 
 `Cmd+.` enters the selected node.
 
-It changes the current parent.
+On desktop, entering an already open place restores its tab and selection (§27.5). Otherwise the new place opens as follows.
 
 It does not create or modify nodes.
 
@@ -215,7 +215,7 @@ This shortcut must remain exactly `Cmd+,`. It pairs with `Cmd+.` (§6.1) for ent
 
 In Vim Normal mode, `Ctrl+o` performs the same one-level navigation.
 
-When leaving, the real parent of the node being left becomes the current parent. If that node has no parent, Tree shows the root level. Tree selects and focuses the node just left. This can show a different list from the one the user entered from when entry used inline expansion.
+When leaving, the real parent of the node being left becomes the current parent. If that node has no parent, Tree shows the root level. On desktop an existing destination tab restores its selection (§27.5). Otherwise Tree selects and focuses the node just left. This can show a different list from the one the user entered from when entry used inline expansion.
 
 Example:
 

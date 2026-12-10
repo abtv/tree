@@ -86,7 +86,8 @@ test(
     await expect(node(window, 2)).toBeFocused()
     await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
     await expect(node(window, 1)).toHaveValue('original note')
-    await expect(window.locator('.workspace-tab')).toHaveCount(0)
+    await expect(window.getByRole('tab', { name: 'original note, marked' })).toBeVisible()
+    await expect(window.getByRole('tab', { name: 'Top level' })).toHaveAttribute('aria-selected', 'true')
   },
 )
 

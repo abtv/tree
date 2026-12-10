@@ -1,5 +1,6 @@
 import {
   canCloseWorkspaceTab,
+  hasWorkspaceTabColumn,
   steppedWorkspaceTab,
   workspaceTabForDigit,
   workspaceTabForVim,
@@ -13,20 +14,17 @@ import type { ShortcutProfile } from './shortcut-profile'
  * A workspace tab request from a key, a menu item or the tab column (`docs/PRODUCT.md` §27). `sidebar` hides
  * or shows the tab column (§27.4).
  */
-export type WorkspaceTabAction = 'close' | 'pin' | 'sidebar' | { readonly select: number }
+export type WorkspaceTabAction = 'close' | 'sidebar' | { readonly select: number }
 
 /**
- * The action of a menu or command panel tab command. Close, the previous/next commands and the sidebar
- * command need two tabs, as their disabled menu items do, and Close also an unpinned active tab; otherwise
- * they give undefined.
+ * Resolves a menu or command panel command against the available tabs and sidebar.
  */
 export function workspaceTabCommandAction(
   command: WorkspaceTabCommand,
   tabs: WorkspaceTabs,
 ): WorkspaceTabAction | undefined {
-  if (command === 'toggle-pin-tab') return 'pin'
+  if (command === 'toggle-sidebar') return hasWorkspaceTabColumn(tabs) ? 'sidebar' : undefined
   if (tabs.tabs.length < 2) return undefined
-  if (command === 'toggle-sidebar') return 'sidebar'
   if (command === 'close-tab') return canCloseWorkspaceTab(tabs) ? 'close' : undefined
   return { select: steppedWorkspaceTab(tabs, command === 'next-tab' ? 'next' : 'previous') }
 }
@@ -70,7 +68,7 @@ export function workspaceTabShortcut(
 ): WorkspaceTabAction | undefined {
   const step = workspaceTabStep(event, shortcuts)
   if (step !== undefined) return { select: steppedWorkspaceTab(tabs, step) }
-  if (isSidebarShortcut(event)) return tabs.tabs.length > 1 ? 'sidebar' : undefined
+  if (isSidebarShortcut(event)) return hasWorkspaceTabColumn(tabs) ? 'sidebar' : undefined
   if (event.isComposing || event.altKey || event.shiftKey || !shortcuts.isPrimary(event)) return undefined
   const key = event.key.toLowerCase()
   if (key === 'w') return 'close'

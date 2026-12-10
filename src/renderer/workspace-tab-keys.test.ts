@@ -69,30 +69,28 @@ describe('workspace tab shortcuts', () => {
 })
 
 // @requirement PRODUCT.md §27.5
-describe('tab commands with a pinned tab', () => {
-  const pinnedActive = (state: WorkspaceTabs): WorkspaceTabs => ({
+describe('tab commands with a starred tab', () => {
+  const starredActive = (state: WorkspaceTabs): WorkspaceTabs => ({
     ...state,
-    tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, pinned: true } : tab)),
+    tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, flag: 'starred' } : tab)),
   })
-  const pinnedInactive = (state: WorkspaceTabs): WorkspaceTabs => ({
+  const starredInactive = (state: WorkspaceTabs): WorkspaceTabs => ({
     ...state,
-    tabs: state.tabs.map((tab, index) => (index === 0 ? { ...tab, pinned: true } : tab)),
+    tabs: state.tabs.map((tab, index) => (index === 0 ? { ...tab, flag: 'starred' } : tab)),
   })
 
   it.each([
-    ['two unpinned tabs', tabs(2, 1), true],
+    ['two ordinary tabs', tabs(2, 1), true],
     ['one tab', tabs(1, 0), false],
-    ['a pinned active tab', pinnedActive(three), false],
-    ['a pinned inactive tab', pinnedInactive(three), true],
-  ])('closes the active tab only with two tabs and no pin: %s', (_, state, closable) => {
+    ['a starred active tab', starredActive(three), false],
+    ['a starred inactive tab', starredInactive(three), true],
+  ])('closes the active tab only with two tabs and no star: %s', (_, state, closable) => {
     expect(canCloseWorkspaceTab(state)).toBe(closable)
     expect(workspaceTabCommandAction('close-tab', state)).toBe(closable ? 'close' : undefined)
   })
 
-  it('pins from the menu or panel with any number of tabs and still steps between tabs', () => {
-    expect(workspaceTabCommandAction('toggle-pin-tab', tabs(1, 0))).toBe('pin')
-    expect(workspaceTabCommandAction('toggle-pin-tab', pinnedActive(three))).toBe('pin')
-    expect(workspaceTabCommandAction('next-tab', pinnedActive(three))).toEqual({ select: 2 })
+  it('steps between starred and ordinary tabs', () => {
+    expect(workspaceTabCommandAction('next-tab', starredActive(three))).toEqual({ select: 2 })
   })
 })
 
@@ -119,11 +117,11 @@ describe('the sidebar command', () => {
     expect(workspaceTabShortcut(event, APPLE_SHORTCUTS, three)).toBeUndefined()
   })
 
-  it('runs from the menu or panel only with two or more tabs, pinned or not', () => {
-    const pinned: WorkspaceTabs = { ...three, tabs: three.tabs.map((tab) => ({ ...tab, pinned: true as const })) }
+  it('runs from the menu or panel only with two or more tabs, starred or not', () => {
+    const starred: WorkspaceTabs = { ...three, tabs: three.tabs.map((tab) => ({ ...tab, flag: 'starred' as const })) }
 
     expect(workspaceTabCommandAction('toggle-sidebar', three)).toBe('sidebar')
-    expect(workspaceTabCommandAction('toggle-sidebar', pinned)).toBe('sidebar')
+    expect(workspaceTabCommandAction('toggle-sidebar', starred)).toBe('sidebar')
     expect(workspaceTabCommandAction('toggle-sidebar', tabs(1, 0))).toBeUndefined()
   })
 })

@@ -68,11 +68,10 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `search-all-nodes` | — | Search (browser: Search all nodes) | — | `⌘;` | Open global Search (§20.14) |
 | `quit` | `q` | Quit Tree | — | `⌘Q` (`Ctrl+Q` outside Apple platforms, §1.5) | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
-| `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab or while the active tab is pinned (§27.5) |
-| `toggle-pin-tab` | — | Pin or unpin the active tab | Active tab pinned | — | Same as File > Pin Tab and Unpin Tab (§27.5) |
+| `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab or while the active tab is starred or marked (§27.5) |
 | `show-previous-tab` | — | Show Previous Tab | — | `⌘Shift+[` | Same as Window > Show Previous Tab (§27.2); disabled with one tab |
 | `show-next-tab` | — | Show Next Tab | — | `⌘Shift+]` | Same as Window > Show Next Tab (§27.2); disabled with one tab |
-| `toggle-sidebar` | — | Hide or show the tab sidebar | Tab column hidden | `⌃⌘S` | Same as View > Hide Sidebar and Show Sidebar (§27.4); disabled with one tab |
+| `toggle-sidebar` | — | Hide or show the tab sidebar | Tab column hidden | `⌃⌘S` | Same as View > Hide Sidebar and Show Sidebar (§27.4); disabled with one ordinary tab |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3) |
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
@@ -97,7 +96,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-pin-tab` and `toggle-sidebar`, which name the one state that File > Pin Tab and Unpin Tab, or View > Hide Sidebar and Show Sidebar, switch. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

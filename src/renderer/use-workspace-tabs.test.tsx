@@ -249,12 +249,11 @@ describe('workspace tab menu', () => {
   it('runs the menu commands and reports which apply', () => {
     const { run, menu, onMenuStateChange, hook, unregister } = setup({ state: tabs(1, 0) })
 
-    menu('toggle-pin-tab')
     menu('next-tab')
     menu('close-tab')
 
-    expect(run.mock.calls).toEqual([['pin']])
-    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ multiple: false })]])
+    expect(run).not.toHaveBeenCalled()
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ multiple: false, closable: false, hasColumn: false })]])
 
     hook.rerender({ state: tabs(3, 0) })
     menu('previous-tab')
@@ -262,9 +261,12 @@ describe('workspace tab menu', () => {
     menu('close-tab')
     hook.rerender({ state: tabs(4, 1) })
 
-    expect(run.mock.calls.slice(1)).toEqual([[{ select: 2 }], [{ select: 1 }], ['close']])
+    expect(run.mock.calls).toEqual([[{ select: 2 }], [{ select: 1 }], ['close']])
     // Another state with the same fields is not reported again.
-    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ multiple: false })], [menuState({})]])
+    expect(onMenuStateChange.mock.calls).toEqual([
+      [menuState({ multiple: false, closable: false, hasColumn: false })],
+      [menuState({})],
+    ])
 
     hook.unmount()
 
@@ -336,50 +338,49 @@ describe('tab column visibility', () => {
   })
 })
 
-/** A reported tab menu state: by default two or more tabs that can change, with an unpinned active tab. */
+/** A reported tab menu state: by default two or more tabs that can change, with an ordinary active tab. */
 function menuState(fields: Partial<TabMenuState>): TabMenuState {
-  return { available: true, multiple: true, pinned: false, sidebarHidden: false, ...fields }
+  return { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false, ...fields }
 }
 
-/** The tabs with the active tab pinned. */
-function pinnedActive(state: WorkspaceTabs): WorkspaceTabs {
-  return { ...state, tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, pinned: true } : tab)) }
+/** The tabs with the active tab marked. */
+function markedActive(state: WorkspaceTabs): WorkspaceTabs {
+  return { ...state, tabs: state.tabs.map((tab, index) => (index === state.active ? { ...tab, flag: 'marked' } : tab)) }
 }
 
 // @requirement PRODUCT.md §27.5
-describe('pinned workspace tab', () => {
-  it('consumes Cmd+W on a pinned tab without closing it and still pins and unpins from the menu', () => {
-    const { run, menu } = setup({ state: pinnedActive(tabs(3, 1)) })
+describe('marked workspace tab', () => {
+  it('consumes Cmd+W on a marked tab without closing it', () => {
+    const { run, menu } = setup({ state: markedActive(tabs(3, 1)) })
     const editorKeys = vi.fn()
     document.body.addEventListener('keydown', editorKeys)
 
     const close = press({ key: 'w', code: 'KeyW', metaKey: true })
     menu('close-tab')
-    menu('toggle-pin-tab')
 
     expect(close.defaultPrevented).toBe(true)
     expect(editorKeys).not.toHaveBeenCalled()
-    expect(run.mock.calls).toEqual([['pin']])
+    expect(run).not.toHaveBeenCalled()
   })
 
-  it('reports whether the active tab is pinned with the menu state', () => {
+  it('reports whether the active tab is marked with the menu state', () => {
     const { onMenuStateChange, hook } = setup({ state: tabs(1, 0) })
 
-    hook.rerender({ state: pinnedActive(tabs(1, 0)) })
-    hook.rerender({ state: pinnedActive(tabs(3, 1)) })
+    hook.rerender({ state: markedActive(tabs(1, 0)) })
+    hook.rerender({ state: markedActive(tabs(3, 1)) })
     hook.rerender({ state: tabs(3, 1) })
 
     expect(onMenuStateChange.mock.calls).toEqual([
-      [menuState({ multiple: false })],
-      [menuState({ multiple: false, pinned: true })],
-      [menuState({ pinned: true })],
+      [menuState({ multiple: false, closable: false, hasColumn: false })],
+      [menuState({ multiple: false, closable: false })],
+      [menuState({ closable: false })],
       [menuState({})],
     ])
   })
 
-  it('keeps the pin in the menu state while the editor cannot change tabs', () => {
-    const { onMenuStateChange } = setup({ state: pinnedActive(tabs(3, 1)), canChange: false })
+  it('keeps close disabled in the menu state while the editor cannot change tabs', () => {
+    const { onMenuStateChange } = setup({ state: markedActive(tabs(3, 1)), canChange: false })
 
-    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ available: false, pinned: true })]])
+    expect(onMenuStateChange.mock.calls).toEqual([[menuState({ available: false, closable: false })]])
   })
 })

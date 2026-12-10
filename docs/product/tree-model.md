@@ -224,6 +224,8 @@ Struck-through nodes are always shown in the Tree view and in Find and Search, i
 
 A starred node also has its own expansion view for the locations below it (§2.4).
 
+On desktop, both flags also list the node in the workspace sidebar (§27.5).
+
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 
 A small star replaces the node's circular marker. For the current node, the star itself takes the focused marker's text color; no circular focus dot is drawn over it. The editable parent heading shows a larger star to the left of its text, centered vertically on the first line. Starred Search results also show the star to the left of their text. The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.

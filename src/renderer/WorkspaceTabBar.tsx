@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Document, NodeId } from '../domain/document'
-import { workspaceTabTitle, type WorkspaceTabs, type WorkspaceTabTitle } from '../application/workspace-tabs'
-import { PinIcon } from './AlwaysOnTopToggle'
+import {
+  canCloseWorkspaceTab,
+  workspaceTabGroup,
+  workspaceTabTitle,
+  type WorkspaceTabs,
+  type WorkspaceTabTitle,
+} from '../application/workspace-tabs'
 import { OutlineRootIcon } from './LocationBar'
 import { tabColumnWidth, workspaceTabDragStep } from './workspace-tab-drag'
-import { autoScrollStep } from './list-window'
+import { autoScrollStep, computeListWindow, shouldWindow, WINDOW_OVERSCAN } from './list-window'
 
 export interface ActiveWorkspacePlace {
   readonly currentParentId: NodeId | null
@@ -12,6 +17,10 @@ export interface ActiveWorkspacePlace {
 
 /** A pointer movement shorter than this is a press, not a drag. */
 const DRAG_THRESHOLD = 4
+// Geometry of the equal-height rows in desktop-workspace.css.
+const TAB_HEIGHT = 30
+const TAB_GAP = 2
+const tabOffset = (index: number): number => index * (TAB_HEIGHT + TAB_GAP)
 
 /**
  * The custom property on `.tree-app` that holds the tab column width. The stylesheet reserves the column's room
@@ -20,7 +29,7 @@ const DRAG_THRESHOLD = 4
 export const TAB_COLUMN_WIDTH_PROPERTY = '--tab-column-requested-width'
 
 /**
- * Workspace tabs in a column at the left edge of the window, shown while two or more tabs are open
+ * Workspace tabs in a column at the left edge of the window, shown for multiple tabs or a single flagged tab
  * (`docs/PRODUCT.md` §27.4). Pressing the column never takes focus from the editor.
  */
 export function WorkspaceTabBar({
@@ -54,6 +63,23 @@ export function WorkspaceTabBar({
   >(undefined)
   const [dragOffset, setDragOffset] = useState<{ id: number; y: number }>()
   const list = useRef<HTMLDivElement>(null)
+  const windowed = shouldWindow(tabs.tabs.length)
+  const [viewport, setViewport] = useState({ top: 0, height: 640 })
+  const updateViewport = (element: HTMLElement): void => {
+    const top = element.scrollTop
+    const height = element.clientHeight
+    setViewport((current) => (current.top === top && current.height === height ? current : { top, height }))
+  }
+  const { start, end } = windowed
+    ? computeListWindow({
+        count: tabs.tabs.length,
+        offsets: tabOffset,
+        viewportStart: viewport.top,
+        viewportEnd: viewport.top + viewport.height,
+        overscan: WINDOW_OVERSCAN,
+        focusedIndex: undefined,
+      })
+    : { start: 0, end: tabs.tabs.length }
   const [scrollStep, setScrollStep] = useState(0)
   useEffect(() => {
     const element = list.current
@@ -67,6 +93,17 @@ export function WorkspaceTabBar({
     const element = list.current
     if (!element) return
     const revealActive = (): void => {
+      if (windowed) {
+        if (!drag.current?.dragging) {
+          const top = tabOffset(tabs.active)
+          const padding = parseFloat(getComputedStyle(element).scrollPaddingTop) || 0
+          if (top - padding < element.scrollTop) element.scrollTop = Math.max(0, top - padding)
+          else if (top + TAB_HEIGHT + padding > element.scrollTop + element.clientHeight)
+            element.scrollTop = top + TAB_HEIGHT + padding - element.clientHeight
+        }
+        updateViewport(element)
+        return
+      }
       if (element.scrollHeight <= element.clientHeight || drag.current?.dragging) return
       const activeTab = element.querySelector<HTMLElement>('[aria-selected="true"]')
       activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -75,13 +112,12 @@ export function WorkspaceTabBar({
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(revealActive)
     observer?.observe(element)
     return () => observer?.disconnect()
-  }, [tabs.active, tabs.tabs.length])
+  }, [tabs.active, tabs.tabs.length, windowed])
 
-  const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number, pinned: boolean): void => {
+  const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number, closable: boolean): void => {
     if (!canChange()) return
     if (event.button === 1) {
-      // A pinned tab closes only after it is unpinned (`docs/PRODUCT.md` §27.5).
-      if (!pinned) onClose(index)
+      if (closable) onClose(index)
       return
     }
     if (event.button !== 0) return
@@ -108,8 +144,19 @@ export function WorkspaceTabBar({
     const live = getTabs().tabs
     const index = live.findIndex(({ id }) => id === current.id)
     if (index < 0) return
-    const step = workspaceTabDragStep(offset, current.height, index, live.length)
-    if (step.index !== index) onMove(index, step.index)
+    const group = workspaceTabGroup(live[index]!)
+    const first = live.findIndex((tab) => workspaceTabGroup(tab) === group)
+    const nextGroup = live.findIndex((tab) => workspaceTabGroup(tab) > group)
+    const end = nextGroup < 0 ? live.length : nextGroup
+    const step = workspaceTabDragStep(offset, current.height, index - first, end - first)
+    const destination = first + step.index
+    if (destination !== index) onMove(index, destination)
+    const element = list.current
+    if (element && element.scrollHeight > element.clientHeight) {
+      const speed = autoScrollStep(current.clientY - element.getBoundingClientRect().top, element.clientHeight)
+      const atBoundary = (speed < 0 && destination === first) || (speed > 0 && destination === end - 1)
+      setScrollStep(atBoundary ? 0 : speed)
+    }
     current.originY += step.originShift
     setDragOffset({ id: current.id, y: step.offset })
   }
@@ -119,10 +166,6 @@ export function WorkspaceTabBar({
     if (!current || current.pointerId !== event.pointerId) return
     current.clientY = event.clientY
     positionDrag()
-    const element = event.currentTarget
-    if (current.dragging && element.scrollHeight > element.clientHeight) {
-      setScrollStep(autoScrollStep(event.clientY - element.getBoundingClientRect().top, element.clientHeight))
-    }
   }
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -141,37 +184,38 @@ export function WorkspaceTabBar({
         aria-label="Workspace tabs"
         aria-orientation="vertical"
         onPointerMove={moveDrag}
-        onScroll={() => {
+        onScroll={(event) => {
+          if (windowed) updateViewport(event.currentTarget)
           if (drag.current?.dragging) positionDrag()
         }}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onLostPointerCapture={endDrag}
       >
-        {tabs.tabs.map((tab, index) => {
+        {start > 0 && <div aria-hidden="true" style={{ flex: `0 0 ${tabOffset(start) - TAB_GAP}px` }} />}
+        {tabs.tabs.slice(start, end).map((tab, offset) => {
+          const index = start + offset
           const selected = index === tabs.active
           const title = workspaceTabTitle(
             document,
             selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },
           )
           const dragged = dragOffset?.id === tab.id
-          const pinned = tab.pinned === true
+          const closable = canCloseWorkspaceTab(tabs, index)
           return (
             <div
               key={tab.id}
               role="tab"
+              aria-posinset={index + 1}
+              aria-setsize={tabs.tabs.length}
               aria-selected={selected}
-              aria-label={pinned ? `${titleLabel(title)}, pinned` : titleLabel(title)}
+              aria-label={[titleLabel(title), tab.flag].filter(Boolean).join(', ')}
               className={`workspace-tab${selected ? ' workspace-tab-active' : ''}${dragged ? ' workspace-tab-dragging' : ''}`}
               style={dragged ? { transform: `translateY(${dragOffset.y}px)` } : undefined}
               title={titleLabel(title)}
-              onPointerDown={(event) => pressTab(event, tab.id, index, pinned)}
+              onPointerDown={(event) => pressTab(event, tab.id, index, closable)}
             >
-              {pinned ? (
-                <span className="workspace-tab-pin" title="Pinned tab" aria-hidden="true">
-                  <PinIcon />
-                </span>
-              ) : (
+              {closable ? (
                 <button
                   className="workspace-tab-close"
                   aria-label="Close tab"
@@ -188,7 +232,13 @@ export function WorkspaceTabBar({
                     <path d="M2.5 2.5l5 5m0-5-5 5" />
                   </svg>
                 </button>
+              ) : null}
+              {tab.flag === 'starred' && (
+                <span className="node-star" aria-hidden="true">
+                  ★
+                </span>
               )}
+              {tab.flag === 'marked' && <span className="node-mark" aria-hidden="true" />}
               <span className="workspace-tab-title">
                 {title.kind === 'root' ? (
                   <span className="workspace-tab-root">
@@ -200,6 +250,9 @@ export function WorkspaceTabBar({
             </div>
           )
         })}
+        {end < tabs.tabs.length && (
+          <div aria-hidden="true" style={{ flex: `0 0 ${tabOffset(tabs.tabs.length - end) - TAB_GAP}px` }} />
+        )}
       </div>
       <TabColumnResizer onResize={onResize} />
     </div>
