@@ -107,6 +107,16 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
   })
 
+  it('gives every opened tab its own id', async () => {
+    const { store } = await open()
+
+    store.openWorkspaceTab(0)
+    store.openWorkspaceTab(0)
+
+    const ids = store.getWorkspaceTabs().tabs.map(({ id }) => id)
+    expect(new Set(ids).size).toBe(3)
+  })
+
   it('shares the document and undo history: an edit in one tab shows in the other and undoes there', async () => {
     const { store } = await open()
     store.openWorkspaceTab(0)

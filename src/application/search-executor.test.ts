@@ -502,6 +502,42 @@ describe('incremental executor', () => {
     expect(harness.slices() - slicesBeforeRepeat).toBe(1)
   })
 
+  // @requirement PRODUCT.md §20.2.26
+  it('repeats from a row without a match inside a focused parent that later nodes follow', () => {
+    const harness = searchHarness()
+    const roots = [
+      { id: 'before', text: 'aa', children: [] },
+      {
+        id: 'parent',
+        text: 'list',
+        children: [
+          { id: 'first', text: 'aa', children: [] },
+          { id: 'plain', text: 'note', children: [] },
+          { id: 'last', text: 'aa', children: [] },
+        ],
+      },
+    ]
+    const request = { ...base, scopeKey: 'parent', scope: { parentId: 'parent' }, document: { roots } }
+    const counted = harness.run({
+      ...request,
+      operation: { kind: 'count', collect: { origin: { nodeId: 'first', offset: 0 } } },
+    })
+    if (counted.kind !== 'count' || counted.exact === undefined) throw new Error('Missing exact count')
+
+    const repeated = harness.run({
+      ...request,
+      operation: {
+        kind: 'navigate',
+        origin: { nodeId: 'plain', offset: 0 },
+        direction: 1,
+        count: 1,
+        exact: counted.exact,
+      },
+    })
+
+    expect(repeated).toMatchObject({ ordinal: 2, total: 2, destination: { nodeId: 'last', start: 0 } })
+  })
+
   it('refuses precomputed navigation from a node that is no longer in the scope', () => {
     const occurrence = { nodeId: 'a', text: 'aa aa aa' }
 

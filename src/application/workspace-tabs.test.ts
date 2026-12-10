@@ -8,6 +8,7 @@ import {
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
+  persistedWorkspaceTabs,
   recentWorkspacePlace,
   restoredWorkspaceTabs,
   SINGLE_WORKSPACE_TAB,
@@ -306,6 +307,23 @@ it('reopens saved inactive places at the start of the text and stores no place f
     place: { location: at('first'), rowTop: 40, cursor: 0 },
   })
   expect(restored.tabs[2]).toMatchObject({ id: 2, place: { location: at('third'), cursor: 0 } })
+})
+
+// @requirement PRODUCT.md §27.1
+it('saves an inactive row position rounded, and no position for a row that was not measured', () => {
+  const state: WorkspaceTabs = {
+    tabs: [{ id: 0 }, { id: 1, place: { ...place('measured'), rowTop: 12.6 } }, { id: 2, place: place('unmeasured') }],
+    active: 0,
+  }
+
+  expect(persistedWorkspaceTabs(state)).toEqual({
+    active: 0,
+    list: [
+      {},
+      { location: { currentParentId: null, selectedNodeId: 'measured' }, selectedRowTop: 13 },
+      { location: { currentParentId: null, selectedNodeId: 'unmeasured' } },
+    ],
+  })
 })
 
 // @requirement PRODUCT.md §27.5

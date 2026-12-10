@@ -170,6 +170,19 @@ describe('choosing a phrase to mark', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it('treats a combining mark at the start of the text as no part of the word after it', () => {
+    const text = `${ACUTE}abc`
+
+    expect(keywordPhraseAt(text, 1, 1)).toBe('abc')
+    expect(keywordPhraseAt(text, 0, 0)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §20.16.1
+  it('marks a one-character word from the caret directly after it, between punctuation', () => {
+    expect(keywordPhraseAt('(b) x', 2, 2)).toBe('b')
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it('finds no word under a Normal caret on a space or between punctuation', () => {
     expect(keywordPhraseAt('hello wonderful', 5, 6)).toBeUndefined()
     expect(keywordPhraseAt('a -- b', 2, 3)).toBeUndefined()

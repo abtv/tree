@@ -3785,6 +3785,47 @@ describe('EditorStore', () => {
     expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: '' }] } })
   })
 
+  // @requirement PRODUCT.md §10
+  it('ends typing when a cut is invoked, so typing while its clipboard write is pending is its own undo step', async () => {
+    let release: (() => void) | undefined
+    const services = createServices()
+    services.writeClipboard = () =>
+      new Promise<void>((resolve) => {
+        release = resolve
+      })
+    const store = new EditorStore(services, ids('root'))
+    await store.initialize()
+    store.editText('root', 'hello')
+
+    const pending = store.cut('root', 0, 2)
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    store.editText('root', 'helloX')
+    release!()
+    await pending
+
+    // The cut no longer matches the text it was taken from, so it applies nothing.
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'helloX' }] } })
+
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'hello' }] } })
+  })
+
+  // @requirement PRODUCT.md §10
+  it('asks the editor to reveal the changed line after Undo and Redo', async () => {
+    const store = new EditorStore(createServices(), ids('root'))
+    await store.initialize()
+    store.editText('root', 'hello')
+
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ focus: { nodeId: 'root', revealLine: 'history' } })
+
+    store.redo()
+
+    expect(store.getSnapshot()).toMatchObject({ focus: { nodeId: 'root', revealLine: 'history' } })
+  })
+
   it('does not apply a paste after the asynchronous clipboard read changes selection', async () => {
     let release: ((value: ClipboardValue) => void) | undefined
     const services = loadedState(

@@ -144,7 +144,9 @@ describe('marking keywords', () => {
 
 // @requirement PRODUCT.md §2.4
 it('reports that a Tree fold hides a row only for a displayed row inside the open fold', async () => {
-  const store = await setup({ roots: [node('top', 'top', [node('child', 'child')]), node('side', 'side')] })
+  const store = await setup({
+    roots: [node('top', 'top', [node('child', 'child')]), node('side', 'side', [node('nested', 'nested')])],
+  })
 
   expect(store.foldHidesRow('top', 'child')).toBe(false)
 
@@ -152,5 +154,6 @@ it('reports that a Tree fold hides a row only for a displayed row inside the ope
 
   expect(store.foldHidesRow('top', 'child')).toBe(true)
   expect(store.foldHidesRow('top', 'side')).toBe(false)
+  expect(store.foldHidesRow('top', 'nested')).toBe(false)
   expect(store.foldHidesRow('top', 'missing')).toBe(false)
 })
