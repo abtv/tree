@@ -174,7 +174,7 @@ test(
     await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'White' })
     await expect(html).toHaveAttribute('data-appearance', 'white')
     await expect(html).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-    await expect(window.locator('.title-bar')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(window.locator('.location-bar')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     expect(await checkedApplicationSubmenuItems(app, appearanceMenu)).toEqual(['White'])
     expect(await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
     await expect(window).toHaveScreenshot('white-tree.png')

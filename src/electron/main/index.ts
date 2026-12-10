@@ -251,7 +251,7 @@ function createMainWindow(quitWithoutSave: () => void): void {
     minHeight: 480,
     title: 'Tree',
     titleBarStyle: 'hidden',
-    // Equal leading and top insets center the 14-point controls in the 46-point desktop title bar.
+    // Equal leading and top insets center the 14-point controls in the 46-point location bar at the window's top.
     trafficLightPosition: { x: 16, y: 16 },
     disableAutoHideCursor: true,
     backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors, currentAppearance()),

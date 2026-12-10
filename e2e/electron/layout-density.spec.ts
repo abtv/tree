@@ -69,7 +69,8 @@ test.describe('compact layout density', () => {
     const bar = await selectorRect(window, '.location-bar')
     const first = await rowRect(window, 0)
 
-    expect(bar.height).toBeCloseTo(30, 0)
+    // The location bar shares the window's top strip with the window controls.
+    expect(bar).toMatchObject({ top: 0, height: 46 })
     expect(first.height).toBeCloseTo(25, 0)
     expect(first.top - bar.bottom).toBeCloseTo(45, 0)
 

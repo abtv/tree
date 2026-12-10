@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { getSelectionRange, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 
-// The title strip, location toolbar and status bar stay in place while only the content between them scrolls. These
+// The location toolbar and status bar stay in place while only the content between them scrolls. These
 // cases moved from the Electron E2E suite: the bars are laid out by the production stylesheet in a page of the window
 // height, which needs no Electron window.
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
@@ -56,12 +56,10 @@ it('keeps the location toolbar at the top while only the content below it scroll
   // The document itself never scrolls, so no scrollbar spans the toolbar.
   expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(innerHeight)
 
-  // The toolbar sits directly below the window title strip (§20.5), and the content area directly below it.
-  const strip = container.querySelector('.title-bar')!.getBoundingClientRect()
+  // The toolbar sits at the top of the window (§20.5), and the content area directly below it.
   const box = bar.getBoundingClientRect()
 
-  expect(strip.top).toBe(0)
-  expect(box.top).toBe(strip.height)
+  expect(box.top).toBe(0)
   expect(viewport.getBoundingClientRect().top).toBe(box.top + box.height)
   // The scrollbar occupies the right edge of the content area only, never the toolbar row.
   expect(bar.clientWidth).toBe(document.documentElement.clientWidth)

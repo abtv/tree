@@ -67,27 +67,37 @@ test(
     const column = (await window.locator('.workspace-tab-column').boundingBox())!
     const height = await window.evaluate(() => document.documentElement.clientHeight)
     const boxes = await Promise.all((await shown.all()).slice(0, 4).map(async (tab) => (await tab.boundingBox())!))
-    const titleBar = (await window.locator('.title-bar').boundingBox())!
+    const bar = (await window.locator('.location-bar').boundingBox())!
 
-    // The column runs the full window height, and the title strip, path and status bar start at its right edge.
+    // The column runs the full window height; the path in the window's top strip and the status bar start at its right
+    // edge.
     expect(column).toMatchObject({ x: 0, y: 0, width: 200, height })
-    for (const part of ['.title-bar', '.location-bar', '.status-bar']) {
-      expect((await window.locator(part).boundingBox())!.x, part).toBe(200)
-    }
-    await expect(window.locator('.title-bar')).toHaveText('Tree')
+    expect(bar).toMatchObject({ x: 200, y: 0 })
+    expect((await window.locator('.status-bar').boundingBox())!.x).toBe(200)
     for (const [index, box] of boxes.entries()) {
       expect(box.x).toBe(boxes[0]!.x)
       if (index > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[index - 1]!.y + boxes[index - 1]!.height)
     }
-    expect(boxes[0]!.y).toBeGreaterThanOrEqual(titleBar.y + titleBar.height)
 
-    // The window controls sit in the column's top inset, which drags the window like the title strip.
-    const controls = await app.evaluate(({ BrowserWindow }) =>
+    // The window controls sit at the top of the column, level with the path, and the tabs start right below them. The
+    // area around the controls and the empty part of the location bar drag the window; the path keeps its clicks.
+    const controls = (await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
-    )
+    ))!
+    const root = (await window.locator('.location-root svg').boundingBox())!
+    const controlSize = 14
 
-    expect(await hitAt(window, 40, 22)).toMatchObject({ tab: false, edge: false, region: 'drag' })
     expect(controls).toEqual({ x: 16, y: 16 })
+    expect(Math.abs(root.y + root.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
+    expect(boxes[0]!.y).toBeGreaterThan(controls.y + controlSize)
+    expect(boxes[0]!.y).toBeLessThan(bar.y + bar.height)
+    expect(await hitAt(window, 40, 22)).toMatchObject({ tab: false, edge: false, region: 'drag' })
+    expect(await hitAt(window, 600, 22)).toMatchObject({ region: 'drag' })
+    expect(
+      await window
+        .locator('.location-root')
+        .evaluate((element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')),
+    ).toBe('no-drag')
 
     // Every title starts at the same place, the top level is named beside its icon, and no shortcut hints show.
     await expect(shown.nth(0).locator('.workspace-tab-text')).toHaveText('Top level')
@@ -377,7 +387,14 @@ test(
     await window.keyboard.press('Meta+w')
 
     await expect(window.locator('.workspace-tabs')).toHaveCount(0)
-    await expect(window.locator('.title-bar')).toHaveText('Tree')
+
+    // Without the column, the path starts after the window controls, which current macOS draws 60 points wide.
+    const controls = (await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
+    ))!
+
+    expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
+    expect((await window.locator('.location-root svg').boundingBox())!.x).toBeGreaterThan(controls.x + 60)
 
     await window.keyboard.press('Meta+w')
 

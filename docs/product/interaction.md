@@ -20,7 +20,7 @@ The tree hierarchy can be navigated by entering and leaving nodes or inspected a
 
 Over ordinary node text, the mouse pointer is an I-beam only when the node editor has focus and standard editing, Vim Insert, or Vim Replace is active. Vim Normal, Visual, and whole-node Visual use the system arrow, following MacVim's distinction between text entry and navigation or selection. Unfocused node editors and text the user cannot edit — the location path, the Vim mode indicator, tooltips, status and error messages, and dialog text — also use the system arrow.
 
-A primary or secondary press on an area that is not an editor, a control, a dialog or a message — the margins, the space beside and below the node text, the title bar, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.9). Status and error messages stay selectable text, and scrollbars keep their native behavior.
+A primary or secondary press on an area that is not an editor, a control, a dialog or a message — the margins, the space beside and below the node text, or the location and status bars around their controls — leaves keyboard focus, caret, selection and Vim mode in the node editor that has them, as the pin toggle does (§2.2). The next key acts on the editor. Such a press still dismisses an open suggestion popup outside it (§20.9). Status and error messages stay selectable text, and scrollbars keep their native behavior.
 
 The desktop app keeps the mouse pointer visible while typing and navigating with the keyboard, in both standard and Vim editing. This deliberately overrides automatic pointer hiding so users can locate the pointer without moving the mouse. It does not change the text caret or pointer shapes.
 
@@ -76,9 +76,13 @@ The application must not show unintended flashes of a contrasting background dur
 
 Desktop note text uses the system font from first paint. Vim's block covers the character under the caret, including narrow and wide glyphs and soft-wrapped text.
 
-The window's top strip, which holds the window controls (close, minimize, zoom) and the title `Tree`, has the same color as the document background in every appearance. With two or more workspace tabs, the tab column of §27.4 runs the full height of the window at its left edge: the window controls sit in the column's top inset, and the strip with its title starts at the column's right edge. The system title bar is not shown, so the strip never differs in tone from the content below it. The strip drags the window, the window controls keep their standard behavior, and the title uses the secondary text color of the current appearance.
+The window's top strip holds the window controls (close, minimize, zoom) and the location bar (§2.2), as a macOS toolbar shares the title bar; the window shows no title.
 
-The window controls are centered vertically in the strip, or in the tab column's top inset, which is as tall. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.
+* The strip has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it.
+* Without the tab column, the location path starts after the window controls. With two or more workspace tabs, the tab column of §27.4 runs the full height of the window at its left edge: the window controls sit at the top of the column, and the location bar starts at the column's right edge.
+* The location bar drags the window outside the location path, and the window controls keep their standard behavior.
+
+The window controls are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 

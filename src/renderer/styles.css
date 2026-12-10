@@ -194,7 +194,6 @@ textarea {
 
 /* The toolbar is a fixed row above the scrolling content area, so the scrollbar starts below it. */
 .tree-app {
-  --title-bar-height: 28px;
   --location-bar-height: 30px;
   --status-bar-height: 27px;
   position: relative;
@@ -223,7 +222,7 @@ textarea {
 
 .vim-help-view {
   position: absolute;
-  inset: calc(var(--title-bar-height) + var(--location-bar-height)) 0 var(--status-bar-height);
+  inset: var(--location-bar-height) 0 var(--status-bar-height);
   outline: none;
 }
 
@@ -246,21 +245,14 @@ textarea {
   right: 16px;
   left: 0;
   z-index: 1;
-  height: min(
-    20px,
-    round(
-      down,
-      calc((100vh - var(--title-bar-height) - var(--location-bar-height) - var(--status-bar-height)) / 4),
-      1px
-    )
-  );
+  height: min(20px, round(down, calc((100vh - var(--location-bar-height) - var(--status-bar-height)) / 4), 1px));
   pointer-events: none;
   content: '';
   opacity: 0;
 }
 
 .tree-app::before {
-  top: calc(var(--title-bar-height) + var(--location-bar-height));
+  top: var(--location-bar-height);
   background: linear-gradient(var(--color-background), transparent);
   animation-name: scroll-edge-fade-in;
   animation-timing-function: linear;
@@ -295,23 +287,6 @@ textarea {
   to {
     opacity: 0;
   }
-}
-
-/* The native title bar is hidden (docs/PRODUCT.md §20.5), so the window controls sit on this strip.
-   It has the document background in every appearance and drags the window. */
-.title-bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--title-bar-height);
-  background: var(--color-background);
-  color: var(--color-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  user-select: none;
-  -webkit-app-region: drag;
 }
 
 .location-bar {
@@ -1244,7 +1219,7 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 .local-search-panel {
   position: absolute;
   z-index: 19;
-  top: calc(var(--title-bar-height) + var(--location-bar-height) + 8px);
+  top: calc(var(--location-bar-height) + 8px);
   right: 12px;
   width: min(420px, calc(100% - 24px));
   box-sizing: border-box;
@@ -1643,7 +1618,7 @@ body.node-drag-invalid * {
 
 /* Save failures remain visible in the editor; put archive activity below the toolbar. */
 .tree-app:has(.save-error) .data-activity {
-  inset: calc(var(--title-bar-height) + var(--location-bar-height) + 12px) 16px auto auto;
+  inset: calc(var(--location-bar-height) + 12px) 16px auto auto;
 }
 
 .data-activity button,

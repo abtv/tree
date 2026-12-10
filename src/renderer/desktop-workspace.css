@@ -14,6 +14,8 @@
   --chrome-inset: 9px;
   --window-button-inset: 16px;
   --window-button-size: 14px;
+  /* Close, minimize and zoom as current macOS draws them (`docs/PRODUCT.md` §20.5). */
+  --window-buttons-width: 60px;
   --breadcrumb-divider-width: 18px;
   --workspace-heading-start: calc(
     var(--window-button-inset) + var(--window-button-size) + var(--breadcrumb-divider-width)
@@ -30,12 +32,24 @@
   }
 }
 
+/* The native title bar is hidden, and the location bar fills the window's top strip beside the window controls, as a
+   macOS toolbar does (`docs/PRODUCT.md` §20.5). Its empty space drags the window; the path keeps its clicks. */
 .tree-app {
-  --title-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
+  --location-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
+}
+.location-bar {
+  -webkit-app-region: drag;
+}
+.location-bar > * {
+  -webkit-app-region: no-drag;
+}
+/* Without the tab column, the path starts after the window controls. */
+.tree-app:not(.tree-app-tab-column) .location-bar {
+  padding-inline-start: calc(var(--window-button-inset) + var(--window-buttons-width));
 }
 /* Workspace tabs form a column at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
-   The column runs the full window height. The window controls sit in its top inset, which drags the window as the
-   title strip does. A narrow window narrows the column so the content keeps at least 360px. */
+   The column runs the full window height. The window controls sit in its top inset, which drags the window. A narrow
+   window narrows the column so the content keeps at least 360px. */
 .tree-app-tab-column {
   --tab-column-width: min(var(--tab-column-requested-width, 200px), max(120px, calc(100vw - 360px)));
   padding-inline-start: var(--tab-column-width);
@@ -67,7 +81,9 @@
   flex-direction: column;
   box-sizing: border-box;
   width: var(--tab-column-width);
-  padding: var(--title-bar-height) var(--chrome-inset) var(--chrome-inset);
+  /* The tabs start right below the window controls. */
+  padding: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset)) var(--chrome-inset)
+    var(--chrome-inset);
   background: var(--workspace-tab-recess);
   box-shadow: inset -1px 0 var(--workspace-hairline);
   font-size: 13px;

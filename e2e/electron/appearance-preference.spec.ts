@@ -69,16 +69,16 @@ test.describe('appearance preference', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §20.5
-  test('draws the window title strip in the document background in both appearances', async ({ userDataDir }) => {
+  test('draws the window top strip in the document background in every appearance', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
-    const strip = window.locator('.title-bar')
     const colors = () =>
       window.evaluate(() => ({
-        strip: getComputedStyle(document.querySelector('.title-bar')!).backgroundColor,
+        strip: getComputedStyle(document.querySelector('.location-bar')!).backgroundColor,
         document: getComputedStyle(document.documentElement).backgroundColor,
       }))
 
-    await expect(strip).toHaveText('Tree')
+    // The location bar fills the strip; the native title bar is hidden.
+    expect((await window.locator('.location-bar').boundingBox())!.y).toBe(0)
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getContentBounds().y)).toBe(
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBounds().y),
     )

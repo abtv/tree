@@ -786,9 +786,6 @@ export function App({
           }}
         />
       ) : null}
-      <div className="title-bar" aria-hidden="true">
-        Tree
-      </div>
       {vimHelpOpen ? (
         <VimHelpView
           showFloatOnTop={alwaysOnTopAvailable}
