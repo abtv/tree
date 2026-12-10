@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron'
+import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
 import type { FindMenuCommand, NotesMenuCommand, NotesMenuState, TabMenuCommand, TabMenuState } from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
@@ -46,6 +47,24 @@ const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreferenc
   { label: 'Gray', value: 'gray' },
   { label: 'White', value: 'white' },
 ]
+
+/** The Electron accelerator of a command registry shortcut, whose primary modifier is implied. */
+export function electronAccelerator(shortcut: CommandShortcut): string {
+  const modifier =
+    shortcut.control === true ? 'Control' : shortcut.withControl === true ? 'Control+Command' : 'CommandOrControl'
+
+  return `${modifier}+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
+}
+
+// A menu item shows the shortcut of the command panel command that runs the same action
+// (docs/PRODUCT.md §20.2.30). The command registry holds that shortcut once, and the menu derives its
+// accelerator from it.
+function commandAccelerator(name: string): string {
+  const shortcut = commandRegistry.find((command) => command.name === name)?.shortcut
+  if (shortcut === undefined) throw new Error(`The command ${name} has no shortcut.`)
+
+  return electronAccelerator(shortcut)
+}
 
 // Commands follow the macOS menu conventions (docs/PRODUCT.md §1.3): the window command lives in Window,
 // the text-editing command in Edit, and the display command in View. The template is rebuilt from the
@@ -115,7 +134,7 @@ export function applicationMenuTemplate(
                 : []),
             ]),
         { type: 'separator' },
-        { label: 'Quit Tree', accelerator: 'CommandOrControl+Q', click: actions.requestQuit },
+        { label: 'Quit Tree', accelerator: commandAccelerator('quit'), click: actions.requestQuit },
       ],
     },
     {
@@ -124,7 +143,7 @@ export function applicationMenuTemplate(
         {
           label: 'Close Tab',
           enabled: canCloseTab,
-          accelerator: 'CommandOrControl+W',
+          accelerator: commandAccelerator('close-tab'),
           registerAccelerator: false,
           click: () => actions.tabCommand('close-tab'),
         },
@@ -154,28 +173,28 @@ export function applicationMenuTemplate(
         {
           label: 'Find…',
           enabled: !state.modalOpen,
-          accelerator: 'CommandOrControl+F',
+          accelerator: commandAccelerator('find'),
           registerAccelerator: false,
           click: () => actions.findCommand('find'),
         },
         {
           label: 'Find Next',
           enabled: !state.modalOpen,
-          accelerator: 'CommandOrControl+G',
+          accelerator: commandAccelerator('find-next'),
           registerAccelerator: false,
           click: () => actions.findCommand('next'),
         },
         {
           label: 'Find Previous',
           enabled: !state.modalOpen,
-          accelerator: 'CommandOrControl+Shift+G',
+          accelerator: commandAccelerator('find-previous'),
           registerAccelerator: false,
           click: () => actions.findCommand('previous'),
         },
         {
           label: 'Search…',
           enabled: !state.modalOpen,
-          accelerator: 'CommandOrControl+;',
+          accelerator: commandAccelerator('search-all-nodes'),
           registerAccelerator: false,
           click: () => actions.findCommand('all'),
         },
@@ -195,7 +214,7 @@ export function applicationMenuTemplate(
         {
           label: state.tabs.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
           enabled: canChangeTab,
-          accelerator: 'Control+Command+S',
+          accelerator: commandAccelerator('toggle-sidebar'),
           registerAccelerator: false,
           click: () => actions.tabCommand('toggle-sidebar'),
         },
@@ -217,14 +236,14 @@ export function applicationMenuTemplate(
         {
           label: 'Show Previous Tab',
           enabled: canChangeTab,
-          accelerator: 'CommandOrControl+Shift+[',
+          accelerator: commandAccelerator('show-previous-tab'),
           registerAccelerator: false,
           click: () => actions.tabCommand('previous-tab'),
         },
         {
           label: 'Show Next Tab',
           enabled: canChangeTab,
-          accelerator: 'CommandOrControl+Shift+]',
+          accelerator: commandAccelerator('show-next-tab'),
           registerAccelerator: false,
           click: () => actions.tabCommand('next-tab'),
         },

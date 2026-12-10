@@ -5,6 +5,7 @@ import type { AppearancePreference } from '../../shared/appearance'
 import type { TabMenuState } from '../../shared/ipc'
 import {
   applicationMenuTemplate as createTemplate,
+  electronAccelerator,
   type ApplicationMenuActions,
   type ApplicationMenuState,
 } from './application-menu'
@@ -78,25 +79,19 @@ const TAB_ITEMS = [
   ['View', 'Hide Sidebar', 'Control+Command+S', 'toggle-sidebar'],
 ] as const
 
-// Every menu item that shows a shortcut, in menu order, with the command panel command that runs the same action.
+// Every menu item that shows a shortcut, in menu order, with the command panel command that runs the same action
+// and the accelerator the item shows.
 const SHORTCUT_ITEMS = [
-  ['Tree', 'Quit Tree', 'quit'],
-  ['File', 'Close Tab', 'close-tab'],
-  ['Edit', 'Find…', 'find'],
-  ['Edit', 'Find Next', 'find-next'],
-  ['Edit', 'Find Previous', 'find-previous'],
-  ['Edit', 'Search…', 'search-all-nodes'],
-  ['View', 'Hide Sidebar', 'toggle-sidebar'],
-  ['Window', 'Show Previous Tab', 'show-previous-tab'],
-  ['Window', 'Show Next Tab', 'show-next-tab'],
+  ['Tree', 'Quit Tree', 'quit', 'CommandOrControl+Q'],
+  ['File', 'Close Tab', 'close-tab', 'CommandOrControl+W'],
+  ['Edit', 'Find…', 'find', 'CommandOrControl+F'],
+  ['Edit', 'Find Next', 'find-next', 'CommandOrControl+G'],
+  ['Edit', 'Find Previous', 'find-previous', 'CommandOrControl+Shift+G'],
+  ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+;'],
+  ['View', 'Hide Sidebar', 'toggle-sidebar', 'Control+Command+S'],
+  ['Window', 'Show Previous Tab', 'show-previous-tab', 'CommandOrControl+Shift+['],
+  ['Window', 'Show Next Tab', 'show-next-tab', 'CommandOrControl+Shift+]'],
 ] as const
-
-/** The Electron accelerator of a registry shortcut, whose primary modifier is implied. */
-function electronAccelerator(shortcut: CommandShortcut): string {
-  if (shortcut.control === true) return `Control+${shortcut.key}`
-  const modifiers = shortcut.withControl === true ? 'Control+Command' : 'CommandOrControl'
-  return `${modifiers}+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
-}
 
 function appearanceItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   const appearance = submenuItems(template, 'View').find((item) => item.label === 'Appearance')
@@ -237,8 +232,9 @@ describe('application menu template', () => {
         .map((item) => [menu.label, item.label, item.accelerator]),
     )
 
-    expect(shown).toEqual(
-      SHORTCUT_ITEMS.map(([menu, label, name]) => [menu, label, electronAccelerator(registryShortcut(name))]),
+    expect(shown).toEqual(SHORTCUT_ITEMS.map(([menu, label, , accelerator]) => [menu, label, accelerator]))
+    expect(SHORTCUT_ITEMS.map(([, , name]) => electronAccelerator(registryShortcut(name)))).toEqual(
+      SHORTCUT_ITEMS.map(([, , , accelerator]) => accelerator),
     )
     // Line numbers have no menu item, so their shortcut appears in the command panel alone.
     expect(
@@ -247,6 +243,17 @@ describe('application menu template', () => {
         .map((command) => command.name)
         .filter((name) => !SHORTCUT_ITEMS.some(([, , item]) => item === name)),
     ).toEqual(['toggle-line-numbers'])
+  })
+
+  it.each([
+    [{ key: 'Q' }, 'CommandOrControl+Q'],
+    [{ key: 'G', shift: true }, 'CommandOrControl+Shift+G'],
+    [{ key: 'L', control: true }, 'Control+L'],
+    [{ key: 'L', control: true, shift: true }, 'Control+Shift+L'],
+    [{ key: 'S', withControl: true }, 'Control+Command+S'],
+    [{ key: 'S', withControl: true, shift: true }, 'Control+Command+Shift+S'],
+  ] as const)('writes the registry shortcut %j as the accelerator %s', (shortcut, accelerator) => {
+    expect(electronAccelerator(shortcut)).toBe(accelerator)
   })
 
   it('supports menu consumers without update actions', () => {
