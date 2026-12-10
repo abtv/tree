@@ -137,3 +137,29 @@ describe('saved workspace tabs', () => {
     )
   })
 })
+
+// @requirement PRODUCT.md §27.4
+describe('saved tab column width', () => {
+  it('saves and loads the width, also without saved tabs', () => {
+    const saved = serializeState(document, location, { expandedIds: [], tabColumnWidth: 260 })
+    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+
+    expect(saved.view).toStrictEqual({ expandedIds: [], tabColumnWidth: 260 })
+    expect(reloaded.view).toStrictEqual({ expandedIds: [], tabColumnWidth: 260 })
+  })
+
+  // A malformed width does not reject the file, which would load an older generation and lose the latest edits.
+  it.each([['wide'], [0], [-40], [Number.NaN], [Number.POSITIVE_INFINITY], [null]])(
+    'loads and saves no width for %j',
+    (tabColumnWidth) => {
+      const parsed = parsePersistedState({ version: 7, document, location, view: { expandedIds: [], tabColumnWidth } })
+      const saved = serializeState(document, location, {
+        expandedIds: [],
+        tabColumnWidth: tabColumnWidth as number,
+      })
+
+      expect(parsed.view).toStrictEqual({ expandedIds: [] })
+      expect(saved.view).toStrictEqual({ expandedIds: [] })
+    },
+  )
+})

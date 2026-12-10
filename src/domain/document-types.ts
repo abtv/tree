@@ -53,6 +53,8 @@ export interface PersistedView {
   readonly starredExpandedIds?: Readonly<Record<NodeId, readonly NodeId[]>>
   readonly selectedRowTop?: number
   readonly workspaceTabs?: PersistedWorkspaceTabs
+  /** The width in CSS pixels the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4). */
+  readonly tabColumnWidth?: number
 }
 
 /**

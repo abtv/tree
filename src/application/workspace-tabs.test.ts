@@ -17,7 +17,6 @@ import {
   toggleWorkspaceTabPin,
   workspaceTabForDigit,
   workspaceTabForVim,
-  workspaceTabShortcutDigit,
   workspaceTabTitle,
   type WorkspaceTabPlace,
   type WorkspaceTabs,
@@ -152,16 +151,6 @@ describe('choosing a workspace tab', () => {
     ['T', 6, 1, 3],
   ] as const)('Vim g%s with count %s from tab %s selects %s of four', (key, count, active, expected) => {
     expect(workspaceTabForVim(tabs(4, active), key, count)).toBe(expected)
-  })
-
-  it.each([
-    [0, 3, 1],
-    [7, 10, 8],
-    [8, 10, undefined],
-    [9, 10, 9],
-    [8, 9, 9],
-  ])('tab %s of %s shows the digit %s', (index, count, digit) => {
-    expect(workspaceTabShortcutDigit(index, count)).toBe(digit)
   })
 })
 

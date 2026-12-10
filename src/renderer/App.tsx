@@ -50,7 +50,8 @@ import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import { StatusBar } from './StatusBar'
-import { WorkspaceTabBar } from './WorkspaceTabBar'
+import { TAB_COLUMN_WIDTH_PROPERTY, WorkspaceTabBar } from './WorkspaceTabBar'
+import { tabColumnWidth } from './workspace-tab-drag'
 import { useWorkspaceTabs } from './use-workspace-tabs'
 import { workspaceTabCommandAction, type WorkspaceTabAction } from './workspace-tab-keys'
 import type { WorkspaceTabCommand } from '../application/command-registry'
@@ -88,6 +89,12 @@ interface AppProps {
   /** Decoded attachment images; the browser adapter supplies a smaller memory budget. */
   attachmentImages?: AttachmentImageCache
   dataOperations?: DesktopDataOperations
+}
+
+/** The saved tab column width as the custom property the stylesheet reads, or no style for the default width. */
+function tabColumnStyle(width: number | undefined): React.CSSProperties | undefined {
+  if (width === undefined) return undefined
+  return { [TAB_COLUMN_WIDTH_PROPERTY]: `${tabColumnWidth(width)}px` } as React.CSSProperties
 }
 
 export function App({
@@ -716,10 +723,16 @@ export function App({
     else if (command === 'cycle-appearance') cycleAppearance()
   }
 
+  // The tab column shows two or more tabs; Vim help hides it, as it hides the location bar (`docs/PRODUCT.md` §27.4).
+  const showsTabColumn = workspaceTabs.tabs.length > 1 && !vimHelpOpen
+
   return (
     <main
       ref={activeLineRoot}
-      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}`}
+      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
+        showsTabColumn ? ' tree-app-tab-column' : ''
+      }`}
+      style={tabColumnStyle(store.getTabColumnWidth())}
       onMouseDown={(event) => blankPress.press(event.nativeEvent)}
       onContextMenu={() => blankPress.contextMenu()}
       onMouseUp={() => blankPress.settle()}
@@ -747,30 +760,27 @@ export function App({
         if (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'p') event.preventDefault()
       }}
     >
-      {workspaceTabs.tabs.length > 1 && !vimHelpOpen ? (
-        <div className="title-bar title-bar-tabs">
-          <WorkspaceTabBar
-            document={state.document}
-            tabs={workspaceTabs}
-            active={{ currentParentId: state.location.currentParentId }}
-            shortcuts={shortcuts}
-            onSelect={(index) => {
-              if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
-            }}
-            onMove={(from, to) => store.moveWorkspaceTab(from, to)}
-            getTabs={store.getWorkspaceTabs}
-            canChange={workspaceTabsChangeable}
-            onClose={(index) => {
-              if (index === store.getWorkspaceTabs().active) runWorkspaceTabAction('close')
-              else store.closeWorkspaceTab(index)
-            }}
-          />
-        </div>
-      ) : (
-        <div className="title-bar" aria-hidden="true">
-          Tree
-        </div>
-      )}
+      {showsTabColumn ? (
+        <WorkspaceTabBar
+          document={state.document}
+          tabs={workspaceTabs}
+          active={{ currentParentId: state.location.currentParentId }}
+          onSelect={(index) => {
+            if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
+          }}
+          onMove={(from, to) => store.moveWorkspaceTab(from, to)}
+          onResize={(width) => store.setTabColumnWidth(width)}
+          getTabs={store.getWorkspaceTabs}
+          canChange={workspaceTabsChangeable}
+          onClose={(index) => {
+            if (index === store.getWorkspaceTabs().active) runWorkspaceTabAction('close')
+            else store.closeWorkspaceTab(index)
+          }}
+        />
+      ) : null}
+      <div className="title-bar" aria-hidden="true">
+        Tree
+      </div>
       {vimHelpOpen ? (
         <VimHelpView
           showFloatOnTop={alwaysOnTopAvailable}

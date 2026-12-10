@@ -57,7 +57,7 @@ for (const vimEnabled of [true, false]) {
         active = next
         probe.switches.push({ frame: probe.frames, active })
         if (probe.released) probe.afterRelease++
-      }).observe(document.querySelector('.title-bar-tabs')!, {
+      }).observe(document.querySelector('.workspace-tab-column')!, {
         subtree: true,
         attributes: true,
         attributeFilter: ['class'],

@@ -79,6 +79,8 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     toggleWorkspaceTabPin: vi.fn(),
     switchWorkspaceTab: vi.fn(),
     moveWorkspaceTab: vi.fn(),
+    getTabColumnWidth: vi.fn(() => undefined),
+    setTabColumnWidth: vi.fn(),
     reindexAllImages: vi.fn(),
     recordAttachmentDimensions: vi.fn(),
     emojiHistory: new EmojiHistory(undefined, () => undefined),

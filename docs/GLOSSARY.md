@@ -154,6 +154,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Subtree** (domain) — A node together with all its descendants. `PRODUCT.md §2.4`. *Avoid:* branch. *In code:* `moveSubtree`.
 
+**Tab column** (product) — The column at the left edge of the desktop window that lists the workspace tabs while two or more are open. Dragging its right edge changes its width, which is saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`. *Avoid:* tab strip, sidebar. *In code:* `WorkspaceTabBar.tsx`, `tabColumnWidth`.
+
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 
 **Today** (product) — The local calendar day at the moment a date suggestion is computed. `PRODUCT.md §20.9`. *In code:* `today` in `natural-date.ts`.

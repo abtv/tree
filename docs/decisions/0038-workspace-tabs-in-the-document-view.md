@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-06
 
-[ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag. [ADR 0041](0041-reduce-keywords-to-completion.md) removes the keyword view and replaces the keyword tab rule below in the same way: a saved tab with `keyword` reopens at its saved Tree place, and no save writes the field.
+[ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag. [ADR 0041](0041-reduce-keywords-to-completion.md) removes the keyword view and replaces the keyword tab rule below in the same way: a saved tab with `keyword` reopens at its saved Tree place, and no save writes the field. On 2026-12-10 the Product Owner asked that the width of the tab column (`docs/PRODUCT.md` §27.4) also be saved with the notes; it is the optional `view.tabColumnWidth` field under this decision and its consequences, described in `docs/ARCHITECTURE.md` §13.5.7.
 
 ## Context
 

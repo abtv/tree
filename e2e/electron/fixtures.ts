@@ -39,6 +39,7 @@ export interface PersistedState {
         pinned?: true
       }[]
     }
+    tabColumnWidth?: number
   }
 }
 

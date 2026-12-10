@@ -55,6 +55,7 @@ export interface ViewState {
   readonly selectedRowTop?: number
   /** An inactive tab's place may no longer apply to the document; it is saved as §27.3 would show it. */
   readonly workspaceTabs?: PersistedWorkspaceTabs
+  readonly tabColumnWidth?: number
 }
 
 /** Starred views as the running session keeps them, or as a parsed file holds them. */
@@ -102,8 +103,18 @@ export function serializeState(
       ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
       ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
+      ...(isTabColumnWidth(view.tabColumnWidth) ? { tabColumnWidth: view.tabColumnWidth } : {}),
     },
   }
+}
+
+/**
+ * A tab column width the file keeps (`docs/PRODUCT.md` §27.4): a finite positive number of CSS pixels. The
+ * validators accept a value of another shape and parsing drops it, because rejecting the file would load an
+ * older generation and lose the latest edits (§1.1) for a width the next drag restores.
+ */
+export function isTabColumnWidth(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
 /**
@@ -350,11 +361,13 @@ function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>,
   const selectedRowTop = value.view.selectedRowTop
   const savedTabs = value.view.workspaceTabs as PersistedWorkspaceTabs | undefined
   const workspaceTabs = savedTabs === undefined ? undefined : settledWorkspaceTabs(document, savedTabs)
+  const tabColumnWidth = value.view.tabColumnWidth
   return {
     expandedIds,
     ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
     ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
+    ...(isTabColumnWidth(tabColumnWidth) ? { tabColumnWidth } : {}),
   }
 }
 

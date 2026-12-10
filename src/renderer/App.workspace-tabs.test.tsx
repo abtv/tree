@@ -21,7 +21,7 @@ it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing t
 
   if (path === 'shortcut') await f.press(activeInput(), '1', { metaKey: true, code: 'Digit1' })
   else {
-    // jsdom does not implement pointer capture; the tab strip captures the pointer after selecting.
+    // jsdom does not implement pointer capture; the tab list captures the pointer after selecting.
     screen.getByRole('tablist').setPointerCapture = () => undefined
     fireEvent.pointerDown(screen.getAllByRole('tab')[0]!, { button: 0, pointerId: 1 })
     await settleApp()

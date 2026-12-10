@@ -78,6 +78,7 @@ export type { SiblingRangeJoin, SiblingRangeShift, SubtreeMove } from './documen
 export {
   assertDocument,
   hasNewerDocumentVersion,
+  isTabColumnWidth,
   parsePersistedState,
   serializeState,
   validatePersistedState,

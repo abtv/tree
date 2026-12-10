@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { datedSeed, expect } from './fixtures'
 
-/** The three tabs, in strip order: the top level and two branches entered from it. */
+/** The three tabs, in column order: the top level and two branches entered from it. */
 export const tabPlaces = ['root', 'branch', 'second'] as const
 
 /** 100 roots, the first two with 100 children each, all with representative wrapping text. */

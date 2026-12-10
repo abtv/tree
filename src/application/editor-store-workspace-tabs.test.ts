@@ -889,3 +889,56 @@ describe('workspace tabs across a restart', () => {
     expect(saves.at(-1)?.view).not.toHaveProperty('workspaceTabs')
   })
 })
+
+// @requirement PRODUCT.md §27.4
+describe('the tab column width across a restart', () => {
+  it('saves a dragged width by the next ordinary save, with no write of its own, and reopens with it', async () => {
+    const first = await open({ workspaceTabs: true })
+    await first.store.flushPersistence()
+    const before = first.saves.length
+
+    first.store.setTabColumnWidth(260)
+    await Promise.resolve()
+
+    expect(first.saves).toHaveLength(before)
+
+    await first.store.flushPersistence()
+
+    expect(first.saves).toHaveLength(before + 1)
+    expect(first.saves.at(-1)?.view?.tabColumnWidth).toBe(260)
+
+    // The same width again, or one of another shape, is no change.
+    first.store.setTabColumnWidth(260)
+    first.store.setTabColumnWidth(Number.NaN)
+    first.store.setTabColumnWidth(-5)
+    await first.store.flushPersistence()
+
+    expect(first.saves).toHaveLength(before + 1)
+
+    const { store, saves } = await open({ workspaceTabs: true, loaded: first.saves.at(-1)! })
+    // Reopening with the width is not a change to save.
+    await store.flushPersistence()
+
+    expect(saves).toHaveLength(0)
+    expect(store.getTabColumnWidth()).toBe(260)
+  })
+
+  it('keeps and saves no width on a host without workspace tabs', async () => {
+    const loaded: PersistedEditorState = {
+      version: 7,
+      document,
+      location: { currentParentId: null, selectedNodeId: 'a' },
+      view: { expandedIds: [], tabColumnWidth: 260 },
+    }
+
+    const { store, saves } = await open({ loaded })
+    store.setTabColumnWidth(300)
+
+    expect(store.getTabColumnWidth()).toBeUndefined()
+
+    store.selectNode('other', 0)
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.view).not.toHaveProperty('tabColumnWidth')
+  })
+})

@@ -14,9 +14,9 @@ The tab commands are available while the notes are open. They do nothing while a
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active.
 * With Vim editing enabled, choosing another tab, opening a tab or closing the active tab returns to Normal mode before the new tab becomes active. A command that leaves the active tab unchanged keeps the current mode.
-* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
+* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5), in a tab column of the saved width (§27.4). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
 * Notes saved while a tab showed a keyword view, which left the product (§20.16), reopen that tab at its saved Tree place.
-* Opening, closing, moving, pinning and unpinning a tab are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
+* Opening, closing, moving, pinning and unpinning a tab, and changing the tab column's width, are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
 ### 27.2 Choosing a Tab
 
@@ -35,15 +35,19 @@ All tabs share the document, Undo and Redo history (§10) and node folds (§2.4)
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, a current parent that no longer exists leaves the tab at the top level, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
 * Find (§20.2.26) belongs to the place it searched, so a tab change closes it and focus stays in the editor.
 
-### 27.4 Tab Strip
+### 27.4 Tab Column
 
-While two or more tabs are open, the tabs replace the title `Tree` in the window's top strip (§20.5). With one tab the strip shows the title as before.
+While two or more tabs are open, the tabs are listed one per row in a column at the left edge of the window, as in a macOS sidebar. The column runs the full height of the window, and the window's top strip (§20.5), the location bar, the content and the status bar start at its right edge. With one tab there is no column. While the Vim help is open, it hides the column as it hides the location bar.
 
-* The tab title is the text of the tab's current parent. At the top level it is the outline root icon. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
-* Tabs share a continuous rounded track and have equal widths. The active tab has an inset capsule. A thin divider separates adjacent inactive tabs. Pins use the secondary text color. The right end keeps an empty drag area as wide as the inset for window controls at the left. When tabs exceed the available width, the track scrolls horizontally and keeps the activated tab in view. Inactive tabs use the secondary text color, and the active tab uses the ordinary text color.
-* A tab shows its close button at its left edge while the pointer is over it. Its right edge shows the shortcut that chooses it in a dimmed label, `⌘1` through `⌘8`, and `⌘9` on the last tab. The strip has no add-tab control.
-* Dragging a tab moves it: it follows the pointer within the strip and changes places with a neighbor when the pointer passes half of that neighbor's width. The dragged tab is active. A short press without movement only selects it.
-* Pressing the strip never takes focus from the editor. The strip outside the tabs, including the empty area at its right end, drags the window, and the window controls keep their standard behavior.
+* The window controls sit in the column's top inset, which is as tall as the top strip. The tabs start below it.
+* The tab title is the text of the tab's current parent. At the top level it is the outline root icon followed by `Top level`. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
+* The column has a recessed shade and a thin line at its right edge. Tabs have equal heights and their titles start at the same place. The active tab has an inset capsule and the ordinary text color; inactive tabs use the secondary text color. When the tabs exceed the column's height, the column scrolls vertically and keeps the activated tab in view.
+* A tab shows its close button before its title while the pointer is over it. Tabs show no shortcut labels; the shortcuts of §27.2 still choose them. The column has no add-tab control.
+* Dragging a tab moves it: it follows the pointer within the column and changes places with a neighbor when the pointer passes half of that neighbor's height. The dragged tab is active. A short press without movement only selects it.
+* Dragging the column's right edge changes the column's width, from 120 to 480 points; the column starts 200 points wide. The edge can be taken at any height, beside the window controls too, and it never drags the window. The content always keeps at least 360 points: a narrower window shows the column narrower, down to 120 points, and gives it its chosen width back when the window widens. A drag chooses the width it shows when the pointer is released, so a drag that a narrow window keeps from changing the column leaves the chosen width as it was. A drag that the column's closing interrupts changes nothing.
+* The width is saved with the notes and kept after a restart, also while one tab is open. Like a tab move, a width change waits for the next save (§27.1).
+* Pressing the column never takes focus from the editor. The column outside the tabs and its right edge, including its top inset and the empty area below the last tab, drags the window, and the window controls keep their standard behavior. A popup or dialog drawn over the column takes its own clicks there; the column under it does not drag the window.
+* Search (§20.14) and the command panel (§20.2.28) open centered over the whole window, column included. Find (§20.2.26) opens over the content and never covers the column.
 
 ### 27.5 Pinned Tabs
 
@@ -51,6 +55,6 @@ A pinned tab is protected from being closed by mistake.
 
 * **File > Pin Tab** and the `toggle-pin-tab` command (§20.2.30) pin the active tab. The menu item reads **Unpin Tab**, and the command panel shows the command as active, while the active tab is pinned. Pin Tab is available whenever tab commands are (§27), including with one tab; it has no shortcut.
 * While a tab is pinned, `Cmd+W`, **File > Close Tab**, the `close-tab` command and a middle click on the tab do nothing, and the tab has no close button. `Cmd+W` on a pinned tab does nothing at all: like `Cmd+W` on the last tab, it does not end Find or Visual and does not close the window. Close Tab and `close-tab` are disabled while the active tab is pinned. To close the tab, unpin it first.
-* A pinned tab shows a pin in the place of its close button, always, not only under the pointer. The pin's tooltip reads `Pinned tab`, and assistive technology announces the tab as pinned. With one tab the strip is not shown (§27.4), so a pin is not visible until a second tab opens.
+* A pinned tab shows a pin in the place of its close button, always, not only under the pointer. The pin's tooltip reads `Pinned tab`, and assistive technology announces the tab as pinned. With one tab the column is not shown (§27.4), so a pin is not visible until a second tab opens.
 * A pinned tab otherwise behaves as any tab: it keeps its position, can be chosen and dragged, and receives no special shortcut. A tab opened from it is not pinned. Pinning and unpinning change nothing in the document or the tab's place, finish no edit, and are not undoable.
 * The pin lasts while the tab exists and is saved with the tabs, so a pinned tab is still pinned after a restart (§27.1).

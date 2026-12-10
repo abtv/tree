@@ -33,91 +33,175 @@
 .tree-app {
   --title-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
 }
-.title-bar-tabs {
-  /* The side insets reserve room for the window controls and for dragging the window. */
-  padding: var(--chrome-inset) calc(var(--window-button-inset) + 60px + var(--chrome-inset));
+/* Workspace tabs form a column at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
+   The column runs the full window height. The window controls sit in its top inset, which drags the window as the
+   title strip does. A narrow window narrows the column so the content keeps at least 360px. */
+.tree-app-tab-column {
+  --tab-column-width: min(var(--tab-column-requested-width, 200px), max(120px, calc(100vw - 360px)));
+  padding-inline-start: var(--tab-column-width);
+}
+.tree-app-tab-column::before,
+.tree-app-tab-column::after {
+  left: var(--tab-column-width);
+}
+/* Electron starts a window drag from a drag region even under an element drawn above it, so every overlay that can
+   cover the tab column takes its own area out of the column's drag region and keeps its clicks. */
+.global-search-popup,
+.action-palette,
+.image-preview-overlay,
+.quit-without-saving-overlay,
+.data-activity,
+.date-popup {
+  -webkit-app-region: no-drag;
+}
+/* Find sits over the content, clear of the column, in a narrow window too. */
+.tree-app-tab-column .local-search-panel {
+  width: min(420px, calc(100% - var(--tab-column-width) - 24px));
+}
+.workspace-tab-column {
+  --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 13%, var(--color-background));
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  background: var(--color-background);
-  box-shadow: none;
+  width: var(--tab-column-width);
+  padding: var(--title-bar-height) var(--chrome-inset) var(--chrome-inset);
+  background: var(--workspace-tab-recess);
+  box-shadow: inset -1px 0 var(--workspace-hairline);
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+/* Mixing in the light secondary color would raise the column on a dark surface, so dark recesses toward black. */
+@media (prefers-color-scheme: dark) {
+  .workspace-tab-column {
+    --workspace-tab-recess: color-mix(in srgb, black 22%, var(--color-background));
+  }
+}
+/* The right edge straddles the column's border, so the pointer finds it from either side. */
+.workspace-tab-column-resizer {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  -webkit-app-region: no-drag;
 }
 .workspace-tabs {
-  container-type: inline-size;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 2px;
-  scroll-padding-inline: 2px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--workspace-tab-recess);
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-app-region: no-drag;
 }
 .workspace-tab {
-  /* Fit a whole number of tabs before scrolling. Keep room for the title, pin and shortcut. */
-  --visible-tab-count: max(1, round(down, calc(100cqi / 104px), 1));
-  flex: 1 0 calc(100% / var(--visible-tab-count));
-  border: 0;
-  border-radius: inherit;
-  justify-content: center;
-  gap: 5px;
-  padding-inline: 20px;
-}
-.workspace-tab[aria-selected='false'] + .workspace-tab[aria-selected='false']::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1px;
-  height: 14px;
-  background: color-mix(in srgb, var(--color-shell-text) 28%, var(--workspace-tab-recess));
-  pointer-events: none;
-}
-.workspace-tab-caption {
+  position: relative;
   display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-}
-.workspace-tab-caption,
-.location-bar {
-  /* Leave room for accents and descenders inside labels that truncate horizontally. */
-  line-height: 1.4;
-}
-.workspace-tab-caption:has(.workspace-tab-root) {
+  flex: 0 0 auto;
   align-items: center;
-}
-.workspace-tab-title {
-  flex: 0 1 auto;
-}
-.workspace-tab-title:has(.workspace-tab-root),
-.workspace-tab-root {
-  display: flex;
-}
-.workspace-tab-shortcut:empty {
-  display: none;
-}
-.workspace-tab:has(.workspace-tab-pin) {
-  padding-inline: 8px;
-}
-.workspace-tab-shortcut {
+  height: 30px;
   min-width: 0;
+  padding-inline: 26px 8px;
+  border-radius: 8px;
+  color: var(--color-secondary);
+  font-weight: 500;
 }
-.workspace-tab-close {
-  position: absolute;
-  left: 4px;
+.workspace-tab:hover {
+  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess));
 }
 .workspace-tab-active,
 .workspace-tab-active:hover {
   background: var(--workspace-surface);
   box-shadow: 0 1px 3px var(--workspace-tab-shadow);
+  color: var(--color-text);
 }
-.workspace-tab-active::after {
-  content: none;
+/* The dragged tab rides above its neighbors. */
+.workspace-tab-dragging {
+  z-index: 1;
+}
+.workspace-tab-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.workspace-tab-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-tab-text,
+.location-bar {
+  /* Leave room for accents and descenders inside labels that truncate horizontally. */
+  line-height: 1.4;
+}
+.workspace-tab-root {
+  display: flex;
+  flex: none;
+}
+.workspace-tab-root svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+/* The close button and the pin share the leading inset, so every title starts at the same place. */
+.workspace-tab-close,
+.workspace-tab-pin {
+  position: absolute;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+/* As in native tabs, the close button appears only under the pointer. */
+.workspace-tab-close {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  visibility: hidden;
+}
+.workspace-tab:hover .workspace-tab-close {
+  visibility: visible;
+}
+.workspace-tab-close:hover {
+  background: color-mix(in srgb, var(--color-secondary) 22%, transparent);
+}
+.workspace-tab-close svg {
+  width: 9px;
+  height: 9px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+/* A pinned tab shows its pin in the close button's place, always, and has no close button. */
+.workspace-tab-pin svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 .workspace-tab-pin,
 .always-on-top-toggle:not(.always-on-top-toggle-active) {
   color: var(--color-shell-text);
 }
-.workspace-tab-shortcut,
 .command-shortcut,
 .command-input-line > span,
 .vim-search-line,
@@ -126,16 +210,8 @@
 .node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
-.workspace-tab-shortcut {
-  opacity: 1;
-}
 .location-bar {
   padding-inline: var(--workspace-heading-start);
-}
-/* Center the path between the bottom of the tab track and its divider. */
-.title-bar-tabs + .location-bar {
-  height: calc(var(--location-bar-height) + var(--chrome-inset));
-  margin-block-start: calc(-1 * var(--chrome-inset));
 }
 .location-bar:has(> .location-icon) {
   padding-inline-start: 0;

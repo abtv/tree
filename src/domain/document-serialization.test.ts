@@ -484,6 +484,12 @@ const cases: PersistedStateCase[] = [
   })),
   ...removedAgendaCases(),
   ...removedKeywordViewCases(),
+  // Parsing drops a tab column width of another shape instead of rejecting the file (ARCHITECTURE.md §13.5.7).
+  ...[260, 'wide', -1, null, { width: 260 }].map((tabColumnWidth): PersistedStateCase => ({
+    name: `accepts the tab column width ${JSON.stringify(tabColumnWidth)}`,
+    state: { ...validState, version: 7, view: { expandedIds: [], tabColumnWidth } },
+    decision: 'accept',
+  })),
 ]
 
 function workspaceTabsState(workspaceTabs: unknown): unknown {

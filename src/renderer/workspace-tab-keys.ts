@@ -9,7 +9,7 @@ import type { WorkspaceTabCommand } from '../application/command-registry'
 import type { VimPendingCommand } from './vim-keyboard-types'
 import type { ShortcutProfile } from './shortcut-profile'
 
-/** A workspace tab request from a key, a menu item or the tab strip (`docs/PRODUCT.md` §27). */
+/** A workspace tab request from a key, a menu item or the tab column (`docs/PRODUCT.md` §27). */
 export type WorkspaceTabAction = 'close' | 'pin' | { readonly select: number }
 
 /**

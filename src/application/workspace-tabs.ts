@@ -190,12 +190,6 @@ export function workspaceTabForVim(state: WorkspaceTabs, key: 't' | 'T', count?:
   return count >= 1 && count <= tabs ? count - 1 : undefined
 }
 
-/** The digit of the shortcut hint a tab shows: 1…8 by position and 9 for the last tab; other tabs show none. */
-export function workspaceTabShortcutDigit(index: number, count: number): number | undefined {
-  if (index < 8) return index + 1
-  return index === count - 1 ? 9 : undefined
-}
-
 export type WorkspaceTabTitle = { readonly kind: 'root' } | { readonly kind: 'text'; readonly text: string }
 
 /** What a tab shows as its title (`docs/PRODUCT.md` §27.4). */

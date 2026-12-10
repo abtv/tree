@@ -14,48 +14,196 @@ import {
   test,
 } from './fixtures'
 
-// @requirement PRODUCT.md §27.4
-test('shows all four tab shortcuts beside the window drag area', { tag: '@render' }, async ({ userDataDir }) => {
-  const projects = ['Tree project', 'AI', 'Telegram project'].map((text, index) => ({
-    id: 'project-' + index,
-    text,
-    children: [{ id: 'note-' + index, text: 'Review proof', children: [] }],
-  }))
-  const places = projects.map((project) => ({ currentParentId: project.id, selectedNodeId: project.children[0]!.id }))
-  seedDocument(userDataDir, {
-    version: 7,
-    document: { roots: projects },
-    location: places[1]!,
-    view: {
-      expandedIds: [],
-      workspaceTabs: {
-        active: 2,
-        list: [
-          { pinned: true, location: { currentParentId: null, selectedNodeId: projects[0]!.id } },
-          { pinned: true, location: places[0]! },
-          {},
-          { pinned: true, location: places[2]! },
-        ],
-      },
+/** What the window shows at a point: whether it is a tab, the column's resizing edge, and its window drag region. */
+function hitAt(window: Page, x: number, y: number) {
+  return window.evaluate(
+    ({ x, y }) => {
+      const hit = document.elementFromPoint(x, y)
+      return {
+        tab: hit?.closest('.workspace-tab') !== null,
+        edge: hit?.classList.contains('workspace-tab-column-resizer') === true,
+        cursor: hit === null ? '' : getComputedStyle(hit).cursor,
+        region: hit === null ? '' : getComputedStyle(hit).getPropertyValue('-webkit-app-region'),
+      }
     },
-  })
-  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  await setMainWindowBounds(app, { width: 640, height: 480 })
-  const tabs = window.getByRole('tab')
-  const strip = window.getByRole('tablist')
+    { x, y },
+  )
+}
 
-  expect(await strip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-  const track = (await strip.boundingBox())!
-  for (const shortcut of await strip.locator('.workspace-tab-shortcut').all()) {
-    const bounds = (await shortcut.boundingBox())!
-    expect(bounds.x).toBeGreaterThan(track.x)
-    expect(bounds.x + bounds.width).toBeLessThan(track.x + track.width)
-  }
-  await tabs.last().click()
-  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true')
-  await window.keyboard.press('Meta+3')
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
-})
+// @requirement PRODUCT.md §20.5
+// @requirement PRODUCT.md §27.4
+test(
+  'lists the tabs in a column at the left edge, beside the content, and scrolls a long column',
+  { tag: '@render' },
+  async ({ userDataDir }) => {
+    const projects = ['Tree project', 'AI', 'Telegram project with a long title'].map((text, index) => ({
+      id: 'project-' + index,
+      text,
+      children: [{ id: 'note-' + index, text: 'Review proof', children: [] }],
+    }))
+    const places = projects.map((project) => ({ currentParentId: project.id, selectedNodeId: project.children[0]!.id }))
+    seedDocument(userDataDir, {
+      version: 7,
+      document: { roots: projects },
+      location: places[1]!,
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 2,
+          list: [
+            { pinned: true, location: { currentParentId: null, selectedNodeId: projects[0]!.id } },
+            { pinned: true, location: places[0]! },
+            {},
+            { location: places[2]! },
+            ...Array.from({ length: 16 }, (_, index) => ({ location: places[index % 3]! })),
+          ],
+        },
+      },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 640, height: 480 })
+    const shown = window.getByRole('tab')
+    const list = window.getByRole('tablist')
+    const column = (await window.locator('.workspace-tab-column').boundingBox())!
+    const height = await window.evaluate(() => document.documentElement.clientHeight)
+    const boxes = await Promise.all((await shown.all()).slice(0, 4).map(async (tab) => (await tab.boundingBox())!))
+    const titleBar = (await window.locator('.title-bar').boundingBox())!
+
+    // The column runs the full window height, and the title strip, path and status bar start at its right edge.
+    expect(column).toMatchObject({ x: 0, y: 0, width: 200, height })
+    for (const part of ['.title-bar', '.location-bar', '.status-bar']) {
+      expect((await window.locator(part).boundingBox())!.x, part).toBe(200)
+    }
+    await expect(window.locator('.title-bar')).toHaveText('Tree')
+    for (const [index, box] of boxes.entries()) {
+      expect(box.x).toBe(boxes[0]!.x)
+      if (index > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[index - 1]!.y + boxes[index - 1]!.height)
+    }
+    expect(boxes[0]!.y).toBeGreaterThanOrEqual(titleBar.y + titleBar.height)
+
+    // The window controls sit in the column's top inset, which drags the window like the title strip.
+    const controls = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
+    )
+
+    expect(await hitAt(window, 40, 22)).toMatchObject({ tab: false, edge: false, region: 'drag' })
+    expect(controls).toEqual({ x: 16, y: 16 })
+
+    // Every title starts at the same place, the top level is named beside its icon, and no shortcut hints show.
+    await expect(shown.nth(0).locator('.workspace-tab-text')).toHaveText('Top level')
+    await expect(shown.nth(0).locator('.workspace-tab-root svg')).toHaveCount(1)
+    await expect(shown.nth(1)).toHaveText('Tree project')
+    await expect(window.locator('.workspace-tab-shortcut')).toHaveCount(0)
+    const textStarts = await window
+      .locator('.workspace-tab:nth-child(-n+4) .workspace-tab-text')
+      .evaluateAll((texts) => texts.map((text) => Math.round(text.getBoundingClientRect().x)))
+    expect(new Set(textStarts.slice(1)).size).toBe(1)
+    const longTitle = await shown
+      .nth(3)
+      .locator('.workspace-tab-text')
+      .evaluate((text) => text.scrollWidth > text.clientWidth)
+    expect(longTitle).toBe(true)
+    await expect(shown.nth(3)).toHaveAttribute('title', 'Telegram project with a long title')
+
+    // A long column scrolls vertically and keeps the chosen tab in view.
+    await window.keyboard.press('Meta+9')
+
+    await expect(shown.last()).toHaveAttribute('aria-selected', 'true')
+    await expect(shown.last()).toBeInViewport({ ratio: 1 })
+    expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+    expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+
+    await window.keyboard.press('Meta+3')
+
+    await expect(shown.nth(2)).toHaveAttribute('aria-selected', 'true')
+    await expect(shown.nth(2)).toBeInViewport({ ratio: 1 })
+
+    // Below the last tab, the column drags the window.
+    await window.keyboard.press('Meta+w')
+    await window.keyboard.press('Meta+9')
+    for (let closed = 0; closed < 16; closed += 1) await window.keyboard.press('Meta+w')
+    await expect(shown).toHaveCount(3)
+
+    expect(await hitAt(window, 100, height - 60)).toMatchObject({ tab: false, edge: false, region: 'drag' })
+
+    // Search and the command panel drawn over the column take their own areas out of the column's drag region.
+    const region = (element: Element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')
+    await window.keyboard.press('Meta+t')
+    const search = window.locator('.global-search-popup')
+    const searchBox = (await search.boundingBox())!
+
+    expect(searchBox.x).toBeLessThan(200)
+    expect(await search.evaluate(region)).toBe('no-drag')
+
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('Meta+Shift+p')
+    const panel = window.locator('.action-palette')
+    const panelBox = (await panel.boundingBox())!
+
+    expect(panelBox.x).toBeLessThan(200)
+    expect(await panel.evaluate(region)).toBe('no-drag')
+  },
+)
+
+// @requirement PRODUCT.md §27.4
+test(
+  'changes the column width by dragging its right edge and keeps room for the content in a narrow window',
+  { tag: ['@input', '@render'] },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, seed)
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    await setMainWindowBounds(app, { width: 1000, height: 640 })
+    await visitSearch(window, 'Alpha one')
+    const column = window.locator('.workspace-tab-column')
+    const width = async (): Promise<number> => (await column.boundingBox())!.width
+    const contentStart = async (): Promise<number> => (await window.locator('.location-bar').boundingBox())!.x
+    const drag = async (from: number, to: number): Promise<void> => {
+      await window.mouse.move(from, 300)
+      await window.mouse.down()
+      for (let step = 1; step <= 10; step += 1) await window.mouse.move(from + ((to - from) * step) / 10, 300)
+      await window.mouse.up()
+    }
+
+    // The edge can be taken at any height, beside the window controls too, and it never drags the window.
+    for (const y of [20, 300]) {
+      expect(await hitAt(window, 199, y)).toEqual({ tab: false, edge: true, cursor: 'col-resize', region: 'no-drag' })
+      expect(await hitAt(window, 202, y)).toMatchObject({ edge: true })
+    }
+
+    await drag(199, 319)
+
+    expect(await width()).toBe(320)
+    expect(await contentStart()).toBe(320)
+    await expect(window.locator('.node-input:focus')).toHaveCount(1)
+
+    // A narrow window keeps 360px for the content and gives the column its dragged width back when it widens.
+    await setMainWindowBounds(app, { width: 640, height: 640 })
+
+    await expect.poll(width).toBe(280)
+    expect(await contentStart()).toBe(280)
+
+    // Find opens over the content, clear of the column.
+    await window.keyboard.press('Meta+f')
+    const find = (await window.locator('.local-search-panel').boundingBox())!
+
+    expect(find.x).toBeGreaterThanOrEqual(280 + 12)
+
+    await window.keyboard.press('Escape')
+
+    // A drag that the narrow window keeps from changing the column leaves the chosen width.
+    await window.mouse.move(279, 300)
+    await window.mouse.down()
+    await window.mouse.move(330, 300)
+    await window.mouse.move(281, 300)
+    await window.mouse.up()
+
+    expect(await width()).toBe(280)
+
+    await setMainWindowBounds(app, { width: 1000, height: 640 })
+
+    await expect.poll(width).toBe(320)
+  },
+)
 
 // Workspace tabs are application commands with the same dispatch in both editing modes; only Vim `gt`/`gT` depends
 // on the mode. The list rules, places and fallbacks are covered in `src/application/workspace-tabs.test.ts` and
@@ -173,7 +321,6 @@ test(
     expect(await titles(window)).toEqual(['Alpha', 'Beta'])
     expect(await activeIndex(window)).toBe(1)
     await expect(node(window, 1)).toBeFocused()
-    await expect(window.locator('.workspace-tab-active .workspace-tab-shortcut')).toHaveText('⌘2')
 
     await window.keyboard.press('Meta+Shift+BracketLeft')
 
@@ -310,6 +457,15 @@ test(
 
     await expect.poll(() => pinMenu(first.app)).toEqual(['Unpin Tab', true, false])
 
+    // A dragged column width is saved with the tabs (§27.4).
+    await setMainWindowBounds(first.app, { width: 1000, height: 640 })
+    await first.window.mouse.move(199, 300)
+    await first.window.mouse.down()
+    for (let x = 209; x <= 299; x += 10) await first.window.mouse.move(x, 300)
+    await first.window.mouse.up()
+
+    expect((await first.window.locator('.workspace-tab-column').boundingBox())!.width).toBe(300)
+
     await closeApp(first.app)
 
     // The quit save keeps the tabs in order, the active one and its pin; the active tab's place is the location.
@@ -319,9 +475,11 @@ test(
       active: 1,
       list: [{ location: { currentParentId: null, selectedNodeId: 'a' } }, { pinned: true }],
     })
+    expect(saved.view?.tabColumnWidth).toBe(300)
 
     const second = await launchTree(userDataDir, { vimPreference: false })
 
+    await expect(second.window.locator('.workspace-tab-column')).toHaveCSS('width', '300px')
     await expect(parent(second.window)).toHaveValue('Alpha')
     await expect(node(second.window, 1)).toBeFocused()
     expect(await titles(second.window)).toEqual(['Top level', 'Alpha'])
@@ -405,26 +563,26 @@ test('selects, closes and reorders tabs with the pointer', { tag: '@input' }, as
   await expect(parent(window)).toHaveValue('Alpha')
   await expect(window.locator('.node-input:focus')).toHaveCount(1)
 
-  // Dragging the first tab in small steps to the end moves it there and makes it active.
-  const strip = (await window.locator('.workspace-tabs').boundingBox())!
+  // Dragging the first tab down in small steps to the end moves it there and makes it active.
   const firstTab = (await tabs(window).nth(0).boundingBox())!
-  const y = firstTab.y + firstTab.height / 2
-  await window.mouse.move(firstTab.x + firstTab.width / 2, y)
+  const lastSlot = (await tabs(window).nth(2).boundingBox())!
+  const x = firstTab.x + firstTab.width / 2
+  await window.mouse.move(x, firstTab.y + firstTab.height / 2)
   await window.mouse.down()
-  for (let x = firstTab.x + firstTab.width / 2; x < strip.x + strip.width - 40; x += 15) await window.mouse.move(x, y)
+  for (let y = firstTab.y + firstTab.height / 2; y < lastSlot.y + lastSlot.height; y += 6) await window.mouse.move(x, y)
   await window.mouse.up()
 
   expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Top level'])
   expect(await activeIndex(window)).toBe(2)
-  await expect(window.locator('.workspace-tab-active .workspace-tab-shortcut')).toHaveText('⌘3')
   await expect(window.locator('.workspace-tab-active .workspace-tab-root svg')).toHaveCount(1)
 
-  // A fast pointer passes two tabs in one move.
+  // A fast pointer passes two tabs in one upward move.
   const lastTab = (await tabs(window).nth(2).boundingBox())!
-  await window.mouse.move(lastTab.x + lastTab.width / 2, y)
+  const pitch = lastTab.y - firstTab.y
+  await window.mouse.move(x, lastTab.y + lastTab.height / 2)
   await window.mouse.down()
-  await window.mouse.move(lastTab.x + lastTab.width / 2 - 10, y)
-  await window.mouse.move(lastTab.x + lastTab.width / 2 - 2 * lastTab.width, y)
+  await window.mouse.move(x, lastTab.y + lastTab.height / 2 - 10)
+  await window.mouse.move(x, lastTab.y + lastTab.height / 2 - pitch)
   await window.mouse.up()
 
   expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
@@ -751,38 +909,24 @@ test(
 
 // @requirement PRODUCT.md §20.5
 // @requirement PRODUCT.md §27.4
-test('draws the tab strip and its window areas in light and dark', { tag: '@render' }, async ({ userDataDir }) => {
+test('draws the tab column in light and dark', { tag: '@render' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+  await setMainWindowBounds(app, { width: 1000, height: 640 })
   await visitSearch(window, 'Alpha one')
   await visitSearch(window, 'Beta one')
   await expect(tabs(window)).toHaveCount(3)
-  await window.keyboard.press('Meta+Shift+BracketLeft')
-  await window.mouse.move(300, 300)
-  const locationBar = (await window.locator('.location-bar').boundingBox())!
-  const width = await window.evaluate(() => document.documentElement.clientWidth)
-  const clip = { x: 0, y: 0, width, height: Math.ceil(locationBar.y + locationBar.height) }
-
-  // The empty area at the right end is as wide as the window-control inset at the left end, and it drags the window.
-  const strip = (await window.locator('.workspace-tabs').boundingBox())!
-  const rightArea = await window.evaluate(
-    ({ x, y }) => {
-      const hit = document.elementFromPoint(x, y)
-      return {
-        inTab: hit?.closest('.workspace-tab') !== null,
-        region: hit === null ? '' : getComputedStyle(hit).getPropertyValue('-webkit-app-region'),
-      }
-    },
-    { x: width - strip.x / 2, y: strip.y + strip.height / 2 },
-  )
-  const controls = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
-  )
+  await window.keyboard.press('Meta+1')
+  await clickApplicationMenuItem(app, 'File', 'Pin Tab')
+  await window.keyboard.press('Meta+2')
+  // The pointer over the last tab shows its close button; the pinned first tab shows its pin.
+  await tabs(window).nth(2).hover()
+  const clip = { x: 0, y: 0, width: 480, height: 200 }
 
   expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
-  expect(width - (strip.x + strip.width)).toBe(strip.x)
-  expect(rightArea).toEqual({ inTab: false, region: 'drag' })
-  expect(controls).toEqual({ x: 16, y: 16 })
+  await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Alpha')
+  await expect(tabs(window).nth(0).locator('.workspace-tab-pin')).toBeVisible()
+  await expect(tabs(window).nth(2).locator('.workspace-tab-close')).toBeVisible()
   await expect(window).toHaveScreenshot('workspace-tabs-light.png', { clip })
 
   await window.emulateMedia({ colorScheme: 'dark' })

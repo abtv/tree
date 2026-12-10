@@ -45,6 +45,8 @@ const exclusions: Record<string, string> = {
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
   noteViewportChange: 'Scroll persistence accounting is covered by save-scheduler tests.',
+  setTabColumnWidth:
+    'A saved view width that changes no document, place or history; editor-store-workspace-tabs tests cover it.',
   registerPendingEditFinisher: 'Renderer edit lifecycle registration requires an input harness.',
   queueCommandHistoryWrite: 'Panel tests cover ordered preference writes, errors and quit without a document change.',
   interruptPendingClipboardEdits:

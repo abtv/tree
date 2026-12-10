@@ -6,6 +6,7 @@ import {
   deleteLink,
   editNodeContent,
   insertSubtreeSiblings,
+  isTabColumnWidth,
   isValidLocation,
   locateNode,
   normalizeVisibleLocation,
@@ -244,6 +245,7 @@ export class EditorStore {
   private restoredSelectedRowTop: number | undefined
   private readSelectedRowTop: (() => number | undefined) | undefined
   private readWorkspaceViewportTop: (() => number | undefined) | undefined
+  private tabColumnWidth: number | undefined
   public constructor(
     private readonly services: EditorServices,
     private readonly createId: () => string,
@@ -272,6 +274,7 @@ export class EditorStore {
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
             ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
+            ...(this.tabColumnWidth === undefined ? {} : { tabColumnWidth: this.tabColumnWidth }),
           }
           return { document: state.document, location: state.location, view }
         },
@@ -454,6 +457,19 @@ export class EditorStore {
   public toggleWorkspaceTabPin(index = this.workspaceTabs.active): void {
     const toggled = toggleWorkspaceTabPin(this.workspaceTabs, index)
     if (toggled !== this.workspaceTabs) this.publishWorkspaceTabs(toggled)
+  }
+
+  /** The width the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
+  public getTabColumnWidth = (): number | undefined => this.tabColumnWidth
+
+  /**
+   * Records a dragged tab column width. Like a tab move, it changes nothing in the document or a place and
+   * waits for the next ordinary save (§27.1). Only hosts with workspace tabs keep it.
+   */
+  public setTabColumnWidth(width: number): void {
+    if (this.services.workspaceTabs !== true || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
+    this.tabColumnWidth = width
+    this.markPersistedChange()
   }
 
   /** Moves a workspace tab to another position; the same tab stays active. */
@@ -974,6 +990,8 @@ export class EditorStore {
       // fallback below are defenses for the optional type only; no supported input reaches them.
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
+      // As with the tabs, a host without workspace tabs drops the saved column width on its next save.
+      this.tabColumnWidth = this.services.workspaceTabs === true ? parsed.view?.tabColumnWidth : undefined
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,
