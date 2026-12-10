@@ -6,6 +6,7 @@ import {
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
+  isFindMenuCommand,
   isTabMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
@@ -100,7 +101,7 @@ export const treeApi: DesktopTreeApi = {
   },
   onFindMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
-      if (command === 'find' || command === 'next' || command === 'previous' || command === 'all') listener(command)
+      if (isFindMenuCommand(command)) listener(command)
     }
     ipcRenderer.on(ipcEvents.findMenuCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.findMenuCommand, handler)
@@ -142,14 +143,14 @@ export const treeApi: DesktopTreeApi = {
   cancelQuit: (requestId) => invoke(ipcChannels.cancelQuit, requestId),
   onQuitRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, requestId: string): void => listener(requestId)
-    ipcRenderer.on('tree:quit-requested', handler)
-    return () => ipcRenderer.removeListener('tree:quit-requested', handler)
+    ipcRenderer.on(ipcEvents.quitRequested, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.quitRequested, handler)
   },
   onQuitFailed: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, requestId: string, message: string): void =>
       listener(requestId, message)
-    ipcRenderer.on('tree:quit-failed', handler)
-    return () => ipcRenderer.removeListener('tree:quit-failed', handler)
+    ipcRenderer.on(ipcEvents.quitFailed, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.quitFailed, handler)
   },
   load: () => invoke(ipcChannels.load),
   isNotesRecoveryRequired: () => invoke(ipcChannels.isNotesRecoveryRequired),

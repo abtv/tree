@@ -66,7 +66,7 @@ export const ipcChannels = {
   setTabMenuState: 'tree:set-tab-menu-state',
 } as const
 
-/** Main-to-renderer notifications: menu commands, preference changes and notes archive progress. */
+/** Main-to-renderer notifications: menu commands, preference changes, the quit handshake and notes archive progress. */
 export const ipcEvents = {
   updateCommandsChanged: 'tree:update-commands-changed',
   aboutRequested: 'tree:about-requested',
@@ -82,6 +82,8 @@ export const ipcEvents = {
   notesMenuCommand: 'tree:notes-menu-command',
   findMenuCommand: 'tree:find-menu-command',
   tabMenuCommand: 'tree:tab-menu-command',
+  quitRequested: 'tree:quit-requested',
+  quitFailed: 'tree:quit-failed',
 } as const
 
 export type UpdateCommand = 'check-for-updates' | 'download-update' | 'update-app'
@@ -152,11 +154,19 @@ export interface NotesMenuState {
   readonly canImport: boolean
 }
 export type NotesMenuCommand = 'export' | 'import'
-export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
+// The one list of the Find menu commands: the type and its runtime check both come from it.
+const FIND_MENU_COMMANDS = ['find', 'next', 'previous', 'all'] as const
 // The one list of the tab menu commands: the type and its runtime check both come from it.
 const TAB_MENU_COMMANDS = ['close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
 // The one list of the tab menu state fields: the type, its runtime check and its comparison all come from it.
 const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'pinned', 'sidebarHidden'] as const
+
+/** The Find and Search commands of the Edit menu. */
+export type FindMenuCommand = (typeof FIND_MENU_COMMANDS)[number]
+
+export function isFindMenuCommand(value: unknown): value is FindMenuCommand {
+  return (FIND_MENU_COMMANDS as readonly unknown[]).includes(value)
+}
 
 /** The workspace tab commands of the File, View and Window menus (`docs/PRODUCT.md` §27). */
 export type TabMenuCommand = (typeof TAB_MENU_COMMANDS)[number]

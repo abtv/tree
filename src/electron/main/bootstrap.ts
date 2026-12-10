@@ -1,4 +1,5 @@
 import { QUIT_SAVE_ERROR } from '../../domain/product-messages'
+import { ipcEvents } from '../../shared/ipc'
 import { QuitHandshake } from './quit-handshake'
 
 export interface BeforeQuitEvent {
@@ -89,10 +90,10 @@ export function bootstrapApplication({
   let goneRenderer: MainWindowReference | null = null
   const quitHandshake = new QuitHandshake(
     (requestId) => {
-      getMainWindow()?.webContents.send('tree:quit-requested', requestId)
+      getMainWindow()?.webContents.send(ipcEvents.quitRequested, requestId)
     },
     (requestId) => {
-      getMainWindow()?.webContents.send('tree:quit-failed', requestId, QUIT_SAVE_ERROR)
+      getMainWindow()?.webContents.send(ipcEvents.quitFailed, requestId, QUIT_SAVE_ERROR)
     },
     () => app.quit(),
   )
