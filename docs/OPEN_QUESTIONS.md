@@ -165,7 +165,7 @@ Status: Idea
 
 ### Question
 
-Repository fact: §20.2.6 keeps character Visual mode for commands that neither replace the selection nor reach another node, and §20.2.32 applies that rule to Leader commands, so `<Leader>tk` returns to Normal mode while a list, Search, a mark or star toggle or `<Leader>e` keeps the selection. A keywords review (2026-11-29) recommended that every Leader command started in character Visual mode end it; the Product Owner approved its recommendations, but this one assumed the behavior was unspecified, so it was not implemented and the change was left for the Product Owner. Should Leader commands keep following §20.2.6, or should every Leader command end character Visual mode?
+Repository fact: §20.2.6 keeps character Visual mode for commands that neither replace the selection nor reach another node, and §20.2.32 applies that rule to Leader commands, so `<Leader>tk` returns to Normal mode while Search, a mark or star toggle or `<Leader>e` keeps the selection. A keywords review (2026-11-29) recommended that every Leader command started in character Visual mode end it; the Product Owner approved its recommendations, but this one assumed the behavior was unspecified, so it was not implemented and the change was left for the Product Owner. Should Leader commands keep following §20.2.6, or should every Leader command end character Visual mode?
 
 ### What we are watching
 

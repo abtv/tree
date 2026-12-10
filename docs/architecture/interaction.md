@@ -34,7 +34,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * the completion and command-panel hooks and the command panel;
 * local search, the search prompt and the global search popup;
 * the image preview and its transform hook;
-* the workspace tabs hook, tab keys and tab bar;
+* the workspace tabs hook and tab keys;
 * the Vim help view and its navigation.
 
 A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
@@ -49,7 +49,7 @@ One resolved drag state owns the interaction freeze: `resolveNodeDrag` in `src/r
 
 The same resolved target state also handles row middles through `dropTargetOnRow`: it appends to the receiving node using a post-removal index and rejects the dragged block. `NodeRow.tsx` renders an accepting row's inset outline independently of gap markers. Both target kinds use the same release, no-op, cancellation, and store-command paths.
 
-Breadcrumbs are a third variant of that resolved target. `breadcrumbDropTargets` supplies ancestor and document-root append destinations from the current location. `node-list-layout.ts` hit-tests segment widths across the toolbar height before row geometry, since pointer capture remains on the list. The hook projects its accepting breadcrumb ID through `App.tsx` to `LocationBar.tsx`, clears the projection on every gesture termination, and stops auto-scroll over the toolbar. Breadcrumb drops have no separate gesture state or command.
+Breadcrumbs are a third variant of that resolved target. `breadcrumbDropTargets` supplies ancestor and document-root append destinations from the current location. `node-list-layout.ts` hit-tests segment widths across the location bar height before row geometry, since pointer capture remains on the list. The hook projects its accepting breadcrumb ID through `App.tsx` to `LocationBar.tsx`, clears the projection on every gesture termination, and stops auto-scroll over the location bar. Breadcrumb drops have no separate gesture state or command.
 
 Dragging near the content edge auto-scrolls every overflowing list. The resolved dragging phase owns the animation loop and drop feedback, so a persistence lock or missing source stops both. A new press clears the previous target and scroll direction. Caret-freeze release belongs to the pointer-release owner. While dragging, the hook recomputes the target on each viewport scroll, including unwindowed lists. During a pending hold, a `pointerleave` with no pressed buttons is a browser hover reset; a real leave with the primary button held cancels the hold. Pure window math lives in `src/renderer/list-window.ts`; geometry and measurement helpers live in `src/renderer/node-list-layout.ts`.
 

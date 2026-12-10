@@ -32,7 +32,7 @@ Windowing starts at this medium-list size to bound keyboard-driven row updates a
 
 The focused row stays mounted even when it is off-screen, so keyboard navigation, focus restoration, typing, and the caret never lose their input.
 
-A node drag that reaches the top or bottom edge of the content area scrolls the list automatically, so the node can be moved to a position outside the visible rows. This holds in every list that overflows the window, whether or not its rows are windowed; a list that fits the window does not scroll. Hovering the location toolbar does not scroll the list (§2.2). Autoscroll stops when the drag ends or is cancelled, including when saving locks editing or the source is no longer displayed. Removing that condition does not resume the cancelled gesture.
+A node drag that reaches the top or bottom edge of the content area scrolls the list automatically, so the node can be moved to a position outside the visible rows. This holds in every list that overflows the window, whether or not its rows are windowed; a list that fits the window does not scroll. Hovering the location bar does not scroll the list (§2.2). Autoscroll stops when the drag ends or is cancelled, including when saving locks editing or the source is no longer displayed. Removing that condition does not resume the cancelled gesture.
 
 The content continues to scroll as a single document. The location bar stays fixed (§2.2); the current-parent heading scrolls with the content.
 
@@ -94,7 +94,7 @@ The dark appearance uses a palette adapted from the Emacs port of the Zenburn co
 * The gutter dots of node rows are light warm gray, so they stay quiet beside the text.
 * The outer ring of a node with children is a darker warm beige than the surface and its disclosure chevron is a mid warm gray, so both stay visible on the cream surface.
 * Links are a muted blue.
-* The browser content area of the light appearance carries a faint dot grid with a 20px pitch, like dotted notebook paper; the grid scrolls with the content, stays beneath the toolbar and status bar, and is absent from the dark appearance.
+* The browser content area of the light appearance carries a faint dot grid with a 20px pitch, like dotted notebook paper; the grid scrolls with the content, stays beneath the location bar and status bar, and is absent from the dark appearance.
 
 The Gray appearance adapts Dayfox from [Nightfox](https://github.com/EdenEast/nightfox.nvim), via its [Ghostty palette](https://github.com/mbadolato/iTerm2-Color-Schemes/blob/master/ghostty/Dayfox), with a custom `#dddddd` background, dark violet text, muted gray-violet controls and no dot grid or depth coloring.
 
@@ -110,9 +110,9 @@ The active state of the status-bar pin takes its colors from the palette of the 
 
 ### 20.6 Scroll Edges
 
-Content scrolls at pixel granularity, so a row can be cut where the content area meets the location toolbar (§2.2) or the status bar (§20.2). A cut row fades into the document background toward that edge instead of ending in a hard line through its text.
+Content scrolls at pixel granularity, so a row can be cut where the content area meets the location bar (§2.2) or the status bar (§20.2). A cut row fades into the document background toward that edge instead of ending in a hard line through its text.
 
-The top fade shows while content is scrolled beneath the toolbar, and the bottom fade shows while more content lies below the status bar. At the start of the document there is no top fade, at its end there is no bottom fade, and content that fits the window shows neither. Each fade is shorter than one text row and no taller than the capped context of §20.8, leaves the scrollbar uncovered, and does not intercept the pointer: clicking, selecting, and dragging behave inside it exactly as elsewhere. The fade strength follows the scroll position directly, reaching full strength within the first few pixels scrolled away from an edge.
+The top fade shows while content is scrolled beneath the location bar, and the bottom fade shows while more content lies below the status bar. At the start of the document there is no top fade, at its end there is no bottom fade, and content that fits the window shows neither. Each fade is shorter than one text row and no taller than the capped context of §20.8, leaves the scrollbar uncovered, and does not intercept the pointer: clicking, selecting, and dragging behave inside it exactly as elsewhere. The fade strength follows the scroll position directly, reaching full strength within the first few pixels scrolled away from an edge.
 
 The edges stay flat: the bars cast no shadow onto the content. A shadow would make the bars look raised above the content, a depth the otherwise flat interface has nowhere else, and it would still show the cut text.
 
@@ -124,7 +124,7 @@ A difference between paths is allowed only where this document records it and it
 
 ### 20.8 Keeping the Selection in View
 
-The content area is the scrolling region between the location toolbar and the status bar (§2.2, §20.2). When the selection or the caret moves to another node, the content scrolls so the destination is visible and the position it ends in does not depend on the key or direction that led there.
+The content area is the scrolling region between the location bar and the status bar (§2.2, §20.2). When the selection or the caret moves to another node, the content scrolls so the destination is visible and the position it ends in does not depend on the key or direction that led there.
 
 Going back to the node the user entered from (§7.1) is the exception: its row returns to the window position it had before entering, within the limits §7.1 states, instead of following the rules below.
 
