@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Document } from '../domain/document'
 import type { ReadySnapshot } from '../application/editor-runtime-state'
@@ -24,7 +24,7 @@ async function openSearch(f: Awaited<ReturnType<typeof createAppHarness>>) {
 }
 
 // @requirement PRODUCT.md §20.14.7
-it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
+it.each(['Tree root list', 'nested location'] as const)(
   'shows the root from the %s through Top level only when the root list is not shown',
   async (place) => {
     const f = await createAppHarness({
@@ -34,14 +34,12 @@ it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
           { id: 'project', text: 'Project', children: [{ id: 'task', text: 'Ask Alex', children: [] }] },
           { id: 'other', text: 'Alex note', children: [] },
         ],
-        keywords: ['Alex'],
       },
       location:
         place === 'nested location'
           ? { currentParentId: 'project', selectedNodeId: 'task' }
           : { currentParentId: null, selectedNodeId: 'project' },
     })
-    if (place === 'keyword view') act(() => f.store.openKeyword('alex'))
     await settleApp()
     const showRootTab = vi.spyOn(f.store, 'showRootTab')
     const { input, query } = await openSearch(f)
@@ -51,7 +49,6 @@ it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
 
     expect(showRootTab).toHaveBeenCalledTimes(place === 'Tree root list' ? 0 : 1)
     expect(ready(f).location.currentParentId).toBeNull()
-    expect(ready(f).keywordView).toBeUndefined()
   },
 )
 

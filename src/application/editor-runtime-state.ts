@@ -49,16 +49,6 @@ export class EditorRuntimeState {
     const previous = this.snapshot
     if (changedStructure) this.structuralVersion += 1
     const next = { ...state, structuralVersion: this.structuralVersion }
-    // Any navigation to a real parent leaves the keyword view.
-    if (next.keywordView !== undefined && next.location.currentParentId !== null) delete next.keywordView
-    // A new focus for a row takes the selection from the keyword heading, unless the command set the view.
-    if (
-      next.keywordView?.headingSelected === true &&
-      previous.status === 'ready' &&
-      previous.keywordView === next.keywordView &&
-      previous.focus.token !== next.focus.token
-    )
-      next.keywordView = { ...next.keywordView, headingSelected: false }
     this.beforeInstall(next, previous)
     this.showTreeLocation(next, previous)
     // Both branches install the same snapshot; the delete only drops an explicit `operationError: undefined` key.
@@ -76,18 +66,14 @@ export class EditorRuntimeState {
 
   /**
    * Settles the displayed Tree location and the view of the starred node that governs it
-   * (`docs/PRODUCT.md` §2.4). On a return to Tree, or when the view changes, a selection the view hides
-   * moves to its nearest displayed ancestor with the caret at the beginning.
+   * (`docs/PRODUCT.md` §2.4). When the view changes, a selection the view hides moves to its nearest
+   * displayed ancestor with the caret at the beginning.
    */
   private showTreeLocation(next: ReadySnapshot, previous: EditorSnapshot): void {
     // Undefined while the editor was loading.
     const previousTree = previous.status === 'ready' ? previous : undefined
-    // A keyword view selection can sit under a Tree fold, so a return from the view must settle the
-    // selection in Tree.
-    const returnedToTree = previousTree?.keywordView !== undefined && next.keywordView === undefined
     if (
       previousTree !== undefined &&
-      !returnedToTree &&
       previousTree.document === next.document &&
       previousTree.location.currentParentId === next.location.currentParentId &&
       previousTree.expansion.viewOwnerId === next.expansion.viewOwnerId
@@ -98,8 +84,7 @@ export class EditorRuntimeState {
     const switched = expansion !== next.expansion
     next.expansion = expansion
 
-    // A keyword view lists nodes whose ancestors may be folded; its selection is always displayed.
-    if ((previousTree === undefined || switched || returnedToTree) && next.keywordView === undefined) {
+    if (previousTree === undefined || switched) {
       const location = normalizeVisibleLocation(next.document, next.location, (id) => isNodeExpanded(expansion, id))
       if (location !== next.location) {
         next.location = location

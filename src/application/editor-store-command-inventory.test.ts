@@ -24,7 +24,7 @@ it('keeps context and ownership mutations outside the consumer interfaces', () =
 const exclusions: Record<string, string> = {
   insertInTextSession:
     'A text insertion through the same editContent path as typing; editor-store.test.ts covers its shared undo step.',
-  initialSearchResults: 'Read-only marked, starred and keyword projection has focused ordering and exclusion tests.',
+  initialSearchResults: 'Read-only marked and starred projection has focused ordering and exclusion tests.',
   starTarget: 'Read-only active node guard covered by star command tests.',
   reindexAllImages: 'Hidden recognition has focused deduplication, scale, failure and history coverage.',
   recordAttachmentDimensions:
@@ -37,7 +37,6 @@ const exclusions: Record<string, string> = {
   canAskAgent: 'Read-only platform and setting check covered by editor-store-agent.test.ts.',
   disposeSearch: 'Renderer unmount retires search without document changes; editor-search.test.ts covers retirement.',
   openSearchResult: 'Search-result navigation is covered by focused store tests and real popup navigation tests.',
-  openKeywordSearchResult: 'Keyword tab routing and lifecycle are covered by workspace-tab store and popup tests.',
   hideSearch:
     'Search-owned folds require an active asynchronous search; editor-search-folds.property.test.ts generates it.',
   hideSearchAtPointer:
@@ -80,16 +79,11 @@ const exclusions: Record<string, string> = {
     'Read-only Tab shortcut boundary check is covered by focused store, property, and renderer tests.',
   moveSelectedTo: 'Convenience wrapper around moveNodeTo, which the generator drives directly.',
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
-  navigateToRoot:
-    'Leader E2E covers the view transitions; editor-store-keywords tests cover the root caret and deleted origin.',
+  navigateToRoot: 'Convenience wrapper around navigateToAncestor, which the generator drives directly.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
   searchOrigin: 'Read-only origin projection is covered by editor-search tests; it does not change state.',
-  keywordMatcher: 'Read-only recognizer of the document keyword list; keywords.test.ts covers recognition.',
-  keywordRanges: 'Read-only occurrence lookup for Search titles; keyword store tests cover link and label cases.',
-  pathKeywordRanges: 'Read-only occurrence lookup for Search paths; keyword store tests cover link and label cases.',
-  keywordOccurrence: 'Read-only occurrence lookup at a caret; keyword store tests cover it.',
-  getKeywordViewNodes: 'Read-only projection of the keyword view rows, which getVisibleRows already exposes.',
-  foldHidesRow: 'Read-only fold query; keyword store tests cover view folds and App collapse tests cover Tree folds.',
+  keywords: 'Read-only keyword list that completion offers; editor-store-keywords tests cover it.',
+  foldHidesRow: 'Read-only fold query; editor-store-keywords tests and App collapse tests cover Tree folds.',
 }
 
 it('accounts for every public EditorStore prototype method in the command generator or exclusions', () => {

@@ -70,20 +70,18 @@ function assertTransition(
   }
 
   // Every command keeps the document's keywords except a keyword toggle and history (§20.16).
-  if (!['keyword', 'keywordHeading', 'undo', 'redo'].includes(action.kind))
+  if (!['keyword', 'undo', 'redo'].includes(action.kind))
     expect(after.document.keywords).toEqual(before.document.keywords)
 
   switch (action.kind) {
     case 'enter':
     case 'leave':
     case 'navigate':
-    case 'openKeyword':
       return
     case 'workspaceTab':
       // Top level can open a new tab at a different place (§20.14.7).
       if (action.a % 6 === 5) {
         expect(after.location.currentParentId).toBeNull()
-        expect(after.keywordView).toBeUndefined()
         return
       }
       // A switch, or closing the active tab, shows another tab's place (§27.2). Duplicating a tab,
@@ -301,8 +299,6 @@ describe('EditorStore invariants under command sequences', () => {
           assertTransition(store, before, tabsBefore, action, knownIds)
         }
 
-        // A keyword view is runtime only: the saved location is the one it was opened from.
-        if ((store.getSnapshot() as ReadyState).keywordView !== undefined) store.leave()
         const state = store.getSnapshot()
         if (state.status !== 'ready') return
 

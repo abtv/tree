@@ -23,7 +23,7 @@ For these requests, Claude Code reads no `CLAUDE.md` or memory file, stores no p
 
 ### 28.2 Answer
 
-The answer is inserted as siblings directly after the question, in the answer's order, as one undo step. Selection, focus and caret stay where they are. Lists in the answer show expanded. An answer that arrives while a keyword view (§20.16.4) is open does not join that view. When the question node no longer exists or the notes cannot be saved (§16), the answer is not inserted.
+The answer is inserted as siblings directly after the question, in the answer's order, as one undo step. Selection, focus and caret stay where they are. Lists in the answer show expanded. When the question node no longer exists or the notes cannot be saved (§16), the answer is not inserted.
 
 The answer's Markdown becomes an outline:
 

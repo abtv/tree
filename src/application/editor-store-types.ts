@@ -2,7 +2,6 @@ import type { AttachmentId, Document, Location, NodeId, PersistedEditorState } f
 import type { AgentAnswer, ClipboardContent, ClipboardPayload, ClipboardWritePayload } from '../shared/ipc'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { ExpansionState } from './expansion-state'
-import type { KeywordViewState } from './keyword-view'
 
 export type ClipboardValue = ClipboardPayload
 
@@ -78,7 +77,6 @@ export type EditorSnapshot =
       focus: FocusIntent
       structuralVersion: number
       expansion: ExpansionState
-      keywordView?: KeywordViewState
       saveError?: string
       operationError?: string
       /** The Claude requests still running, oldest first. */

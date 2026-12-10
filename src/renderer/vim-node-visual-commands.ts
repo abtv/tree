@@ -34,9 +34,8 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   const state = store.getSnapshot()
   const memory = commandState.lastVisual
   if (state.status !== 'ready' || memory === undefined) return
-  if (memory.kind === 'nodes' && state.keywordView !== undefined) return
 
-  const heading = state.keywordView === undefined ? state.location.currentParentId : null
+  const heading = state.location.currentParentId
   const restore = resolveVisualMemory(
     memory,
     state.document,

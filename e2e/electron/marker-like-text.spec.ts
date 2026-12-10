@@ -129,6 +129,5 @@ test.describe('Marker-like text (one editing mode)', () => {
 
     await expect.poll(text).toBe('Plan #2026-10-09 @Alex &Alex')
     await expect(window.locator('.date-popup')).toHaveCount(0)
-    await expect(input.locator('.keyword-text')).toHaveText(['Alex', 'Alex'])
   })
 })

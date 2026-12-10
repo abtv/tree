@@ -416,7 +416,7 @@ it('opens only global Search and quits through Leader', async () => {
 })
 
 // @requirement PRODUCT.md §20.2.32
-it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
+it.each(['Tree root list', 'nested location'] as const)(
   'goes to the root with Leader r from the %s only when the root list is not shown',
   async (place) => {
     const f = await createAppHarness({
@@ -426,14 +426,12 @@ it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
           { id: 'project', text: 'Project', children: [{ id: 'task', text: 'Ask Alex', children: [] }] },
           { id: 'other', text: 'Alex note', children: [] },
         ],
-        keywords: ['Alex'],
       },
       location:
         place === 'nested location'
           ? { currentParentId: 'project', selectedNodeId: 'task' }
           : { currentParentId: null, selectedNodeId: 'project' },
     })
-    if (place === 'keyword view') act(() => f.store.openKeyword('alex'))
     await settleApp()
     const navigateToRoot = vi.spyOn(f.store, 'navigateToRoot')
     const focused = document.activeElement as HTMLElement
@@ -443,7 +441,6 @@ it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
 
     expect(navigateToRoot.mock.calls.length > 0).toBe(place !== 'Tree root list')
     expect(f.store.getSnapshot()).toMatchObject({ location: { currentParentId: null } })
-    expect(f.store.getSnapshot()).not.toHaveProperty('keywordView')
   },
 )
 

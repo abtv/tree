@@ -1,9 +1,7 @@
 import {
   attachmentSummary,
-  buildNodeIndex,
   collectAttachmentIds,
   createInitialDocument,
-  createLastChild,
   displayedNodes,
   deleteLink,
   editNodeContent,
@@ -127,50 +125,23 @@ import {
   type WorkspaceTabs,
 } from './workspace-tabs'
 import { ReturnPositions } from './return-positions'
-import {
-  recordedTreeOrigin,
-  savedActiveView,
-  savedTreeLocation,
-  selectionChangesSave,
-  showsTreeRoot,
-  showsTreeRows,
-  validKeywordOrigin,
-} from './displayed-place'
-import { moveCharacterOffset } from '../domain/text-characters'
+import { showsTreeRoot } from './displayed-place'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
-import { allKeywordResults, withKeywordResults, type SearchResult } from './keyword-search'
-import { pathKeywords, pathText } from './node-result'
+import type { NodeResult } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { ImageToTextQueue } from './image-to-text-queue'
 import { canRepeatVimForest } from '../domain/vim-repeat-limits'
-import {
-  findKeyword,
-  keywordAt,
-  keywordKey,
-  keywordMatcherFor,
-  type KeywordMatcher,
-  type KeywordRange,
-  keywordPhraseAt,
-  nodesWithKeyword,
-  toggleKeyword,
-} from '../domain/keywords'
-import {
-  createdRoots,
-  departedKeywordMembers,
-  keywordRowIds,
-  keywordViewNodes,
-  keywordViewRows,
-  openKeywordView,
-  releaseKeywordMembers,
-  type KeywordViewState,
-} from './keyword-view'
+import { documentKeywords, keywordPhraseAt, toggleKeyword } from '../domain/keywords'
 
 export type { ClipboardValue, Clock, EditorServices, EditorSnapshot, FocusIntent } from './editor-store-types'
 export type { NodeForest, NodeVisualCommand } from './editor-node-visual-transitions'
 
-// Before the notes load there are no keywords to recognize.
-const NO_DOCUMENT: Document = { roots: [] }
+/** A keyword that `toggleKeyword` added or removed, in its stored spelling (`docs/PRODUCT.md` §20.16.1). */
+export interface KeywordToggleResult {
+  readonly keyword: string
+  readonly added: boolean
+}
 
 // Long enough to gather the images of one screen as they finish decoding.
 const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
@@ -222,7 +193,6 @@ export class EditorStore {
         document: Document
         parentId: NodeId | null
         expansion: ExpansionState
-        keywordView: KeywordViewState | undefined
         rows: readonly VisibleRow[]
       }
     | undefined
@@ -242,31 +212,16 @@ export class EditorStore {
   private readonly runtime = new EditorRuntimeState(
     (state) => {
       this.imageToTextQueue.reconcile(state.document)
-      this.returnPositions.retainPath(
-        state.document,
-        state.location.currentParentId,
-        state.structuralVersion,
-        state.keywordView?.origin.location,
-      )
+      this.returnPositions.retainPath(state.document, state.location.currentParentId, state.structuralVersion)
       // Updating Find can notify a subscriber that immediately enters a different tab.
       this.searchOwner.update(state)
     },
-    (next, previous) => {
-      this.searchOwner.closeFoldsLeavingScope(next, previous)
-      this.retainListedRows(next, previous)
-    },
+    (next, previous) => this.searchOwner.closeFoldsLeavingScope(next, previous),
   )
-  // History records only the published document, so departing owners come from the published views. The
-  // listed nodes of an open keyword view depart the same way, so the view forgets them with their views.
-  private readonly history = new EditorHistory(attachmentSummary, (recorded, replacement) => {
-    const state = this.runtime.ready()
-    const owners = departedViewOwners(state.expansion, recorded, replacement)
-    const members =
-      state.keywordView === undefined ? [] : departedKeywordMembers(state.keywordView, recorded, replacement)
-    const inactiveMembers = this.departedWorkspaceKeywordMembers(recorded, replacement)
-    if (inactiveMembers.length === 0) return members.length === 0 ? owners : [...owners, ...members]
-    return [...new Set([...owners, ...members, ...inactiveMembers])]
-  })
+  // History records only the published document, so departing owners come from the published views.
+  private readonly history = new EditorHistory(attachmentSummary, (recorded, replacement) =>
+    departedViewOwners(this.runtime.ready().expansion, recorded, replacement),
+  )
   private readonly imageToTextQueue = new ImageToTextQueue()
   private readonly pendingAttachmentIds = new Set<AttachmentId>()
   // Decoded image sizes that differ from the stored ones, applied together after a short delay.
@@ -307,20 +262,18 @@ export class EditorStore {
           // Normal callers request saves only after initialization; retain this guard for
           // unavailable state rather than exposing the scheduler's callback publicly.
           if (state.status !== 'ready') return undefined
-          this.captureTreeRowTop(state)
+          this.captureTreeRowTop()
           const { expandedIds, starredExpandedIds } = savedExpansionViews(this.searchOwner.persistentExpansion(state))
           const selectedRowTop = this.selectedRowTop
           const workspaceTabs =
-            this.services.workspaceTabs === true
-              ? persistedWorkspaceTabs(this.workspaceTabs, savedActiveView(state))
-              : undefined
+            this.services.workspaceTabs === true ? persistedWorkspaceTabs(this.workspaceTabs) : undefined
           const view = {
             expandedIds,
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
             ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
           }
-          return { document: state.document, location: savedTreeLocation(state), view }
+          return { document: state.document, location: state.location, view }
         },
         referencedAttachmentIds: () => this.referencedAttachmentIds(),
         isPersistenceLocked: () => this.isPersistenceLocked(),
@@ -334,22 +287,18 @@ export class EditorStore {
 
   public subscribe = this.runtime.subscribe
 
-  public initialSearchResults(): readonly SearchResult[] {
-    const state = this.runtime.ready()
-    return withKeywordResults(markedAndStarredNodes(state.document), allKeywordResults(state.document.keywords))
+  public initialSearchResults(): readonly NodeResult[] {
+    return markedAndStarredNodes(this.runtime.ready().document)
   }
 
   /** The largest possible Search result count, which sizes the stable result counter. */
   public searchResultCapacity(): number {
-    const { document } = this.runtime.ready()
-    return countDocumentNodes(document) + (document.keywords?.length ?? 0)
+    return countDocumentNodes(this.runtime.ready().document)
   }
 
   public get starTarget(): TreeNode | undefined {
     const state = this.getSnapshot()
     if (state.status !== 'ready' || this.isPersistenceLocked()) return undefined
-    // The keyword heading is not a node.
-    if (state.keywordView?.headingSelected === true) return undefined
     return locateNode(state.document, state.location.selectedNodeId)?.node
   }
 
@@ -374,278 +323,44 @@ export class EditorStore {
     return true
   }
 
-  /** The recognizer of the current document's keywords; rebuilt only when the keyword list changes. */
-  public keywordMatcher(): KeywordMatcher {
+  /** The document's keywords in their stored spelling, which completion offers (`docs/PRODUCT.md` §20.16.5). */
+  public keywords(): readonly string[] {
     const state = this.runtime.snapshot
-    return keywordMatcherFor(state.status === 'ready' ? state.document : NO_DOCUMENT)
+    return state.status === 'ready' ? documentKeywords(state.document) : []
   }
 
   /**
-   * Adds the phrase under the caret or selection as a keyword, or removes the keyword whose occurrence
-   * contains the caret or ends at a collapsed caret. Returns false when there is no word to mark.
+   * Adds the phrase under the caret or selection as a keyword, or removes the keyword with the same identity,
+   * as one undoable change (`docs/PRODUCT.md` §20.16.1). Returns the keyword that changed, or undefined when
+   * there is no word to mark or the notes cannot change.
    */
-  public toggleKeyword(nodeId: NodeId, start: number, end: number): boolean {
-    const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return false
-    const node = locateNode(state.document, nodeId)?.node
-    if (node === undefined) return false
-    const ranges = this.keywordMatcher().nodeKeywords(node)
-    const caret = Math.min(start, end)
-    // A selection of at most one whole character, as editor motions count it, stands on that character
-    // (§20.16.1). A collapsed caret just after an occurrence is on it, as it is on the word it follows
-    // when marking.
-    const oneCharacter = Math.max(start, end) <= moveCharacterOffset(node.text, caret, 1)
-    const occurrence = !oneCharacter
-      ? undefined
-      : (keywordAt(ranges, caret) ?? (start === end ? keywordAt(ranges, caret - 1) : undefined))
-    const phrase = occurrence === undefined ? keywordPhraseAt(node.text, start, end) : occurrence.key
-    return phrase !== undefined && this.toggleKeywordPhrase(phrase)
-  }
-
-  /**
-   * Keyword occurrences in a node's displayed text, outside its hyperlinks, or none when
-   * `text` is not the node's own text, such as a substitute label.
-   */
-  public keywordRanges(nodeId: NodeId, text: string): readonly KeywordRange[] {
-    const state = this.runtime.snapshot
-    if (state.status !== 'ready') return []
-    const node = locateNode(state.document, nodeId)?.node
-    return node === undefined || node.text !== text ? [] : this.keywordMatcher().nodeKeywords(node)
-  }
-
-  /**
-   * Keyword occurrences in a Search path, as each ancestor shows them outside its hyperlinks, or none
-   * when `path` is not the current path to `parentId`.
-   */
-  public pathKeywordRanges(parentId: NodeId | undefined, path: string): readonly KeywordRange[] {
-    const state = this.runtime.snapshot
-    if (state.status !== 'ready' || parentId === undefined) return []
-    const located = locateNode(state.document, parentId)
-    if (located === undefined) return []
-    const ancestors = [...located.ancestors, located.node]
-    return pathText(ancestors) === path ? pathKeywords(ancestors, this.keywordMatcher()) : []
-  }
-
-  /** The keyword occurrence at `offset` in a node, if any. */
-  public keywordOccurrence(nodeId: NodeId, offset: number): string | undefined {
-    const state = this.runtime.snapshot
-    if (state.status !== 'ready') return undefined
-    const node = locateNode(state.document, nodeId)?.node
-    return node === undefined ? undefined : keywordAt(this.keywordMatcher().nodeKeywords(node), offset)?.key
-  }
-
-  /** Removes or adds the keyword with this phrase as one undoable change, such as from the keyword heading. */
-  public toggleKeywordPhrase(phrase: string): boolean {
-    if (this.isPersistenceLocked()) return false
-    this.finishPendingEdits()
-    this.endTextSession()
-    const state = this.runtime.ready()
-    const next = toggleKeyword(state.document, phrase)
-    if (next === state.document) return false
-    return this.applyStructural(next, state.location, state.focus)
-  }
-
-  /**
-   * Opens a keyword as the current parent of every node that contains it (Tree only). A keyword that no
-   * node mentions opens with only its heading, which then holds the selection.
-   */
-  public openKeyword(key: string, cursor?: number): boolean {
-    const previous = this.runtime.ready()
-    const label = findKeyword(previous.document, key)
-    if (label === undefined) return false
-    this.captureTreeRowTop(previous)
-    const state = this.runtime.ready()
-    this.endTextSession()
-    // The renderer supplies the live Tree caret, which the last focus intent does not follow while typing.
-    const originCursor = cursor ?? state.focus.cursor
-    // Reopening the keyword of a view that Search opened leaves that view in its tab (`docs/PRODUCT.md` §27.3).
-    const kept = state.keywordView?.keepInWorkspaceTab === true && state.keywordView.key === key
-    this.runtime.replaceReady(this.keywordState(state, key, label, originCursor, kept), true)
-    // Another keyword opened in place replaces a kept view, which the tab no longer reopens after a restart.
-    this.markSavedKeywordChange(state)
-    return true
-  }
-
-  /** Marks a pending change when the keyword the active tab reopens after a restart differs from `previous`'s. */
-  private markSavedKeywordChange(previous: ReadySnapshot): void {
-    if (this.services.workspaceTabs !== true) return
-    if (savedActiveView(previous).keyword !== savedActiveView(this.runtime.ready()).keyword) this.markPersistedChange()
-  }
-
-  /**
-   * Opens a keyword from Search. With workspace tabs its open tab is reused and Search keeps the view in its tab
-   * (`docs/PRODUCT.md` §27.3); without them the keyword opens in place, as `openKeyword` does.
-   */
-  public openKeywordSearchResult(key: string, cursor?: number): void {
-    if (this.services.workspaceTabs !== true) {
-      this.openKeyword(key, cursor)
-      return
-    }
-
+  public toggleKeyword(nodeId: NodeId, start: number, end: number): KeywordToggleResult | undefined {
+    if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return undefined
+    // The caret positions refer to the text the editor shows, so a pending edit, such as a Vim Replace
+    // draft, finishes before the phrase is read.
     this.finishPendingEdits()
     const state = this.runtime.ready()
-    const label = findKeyword(state.document, key)
-    if (label === undefined) return
+    const node = locateNode(state.document, nodeId)?.node
+    const phrase = node === undefined ? undefined : keywordPhraseAt(node.text, start, end)
+    if (phrase === undefined) return undefined
     this.endTextSession()
-    this.hideSearch()
-    const current = this.runtime.ready()
-    const leavingCursor = cursor ?? current.focus.cursor
-
-    if (current.keywordView?.key === key) {
-      const kept = current.keywordView.keepInWorkspaceTab
-        ? current
-        : { ...current, keywordView: { ...current.keywordView, keepInWorkspaceTab: true as const } }
-      if (!current.keywordView.headingSelected)
-        this.runtime.replaceReady(this.revealSearchSelection(kept, current.location, leavingCursor))
-      else if (kept !== current) this.runtime.replaceReady(kept)
-      // Search keeps a view that was opened in place, so the tab now reopens it after a restart.
-      this.markSavedKeywordChange(current)
-      return
-    }
-
-    const existing = recentWorkspacePlace(this.workspaceTabs, (place) => place.keyword?.view.key === key)
-    if (existing !== undefined) {
-      this.switchWorkspaceTab(existing, leavingCursor)
-      return
-    }
-
-    this.captureTreeRowTop(current)
-    this.openWorkspaceTabFrom(current, leavingCursor, {
-      state: this.keywordState(current, key, label, leavingCursor, true),
-      changedStructure: true,
-    })
-  }
-
-  private keywordState(
-    state: ReadySnapshot,
-    key: string,
-    label: string,
-    cursor: number,
-    keepInWorkspaceTab = false,
-  ): ReadySnapshot {
-    const members = nodesWithKeyword(state.document, key)
-    const origin = state.keywordView?.origin ?? { location: state.location, cursor }
-    const view = openKeywordView(state.document, key, label, origin, members, keepInWorkspaceTab)
-    // The heading is not a node: the location keeps a valid node while the heading holds the selection.
-    const selectedNodeId = members[0]?.id ?? state.location.selectedNodeId
-    return {
-      ...state,
-      keywordView: view,
-      location: { currentParentId: null, selectedNodeId },
-      focus: this.runtime.newFocus(selectedNodeId, 0),
-    }
-  }
-
-  /** Moves the selection to the keyword heading of an open keyword view. */
-  public selectKeywordHeading(): boolean {
-    const state = this.runtime.ready()
-    const view = state.keywordView
-    if (view === undefined) return false
-    this.endTextSession()
-    this.runtime.replaceReady({
-      ...state,
-      keywordView: { ...view, headingSelected: true },
-      focus: this.runtime.newFocus(state.location.selectedNodeId, 0),
-    })
-    return true
-  }
-
-  /** From the keyword heading, selects the first listed row, if any. */
-  public selectFirstKeywordRow(cursor = 0): boolean {
-    const state = this.runtime.ready()
-    if (state.keywordView === undefined) return false
-    const first = this.getVisibleRows()[0]?.node
-    if (first === undefined) return false
-    this.selectNode(first.id, Math.min(cursor, first.text.length))
-    return true
-  }
-
-  /**
-   * Creates a node from the keyword heading: a child of a keyword is a node that mentions it, so the new
-   * last root node starts with the keyword and a space, with the caret after them.
-   */
-  public createFromKeywordHeading(): boolean {
-    const state = this.runtime.ready()
-    const view = state.keywordView
-    if (view === undefined || this.isPersistenceLocked()) return false
-    const id = this.createId()
-    const text = `${view.label} `
-    const document = createLastChild(state.document, null, id, text)
-    this.endTextSession()
-    const applied = this.applyStructural(
-      document,
-      { currentParentId: null, selectedNodeId: id },
-      this.runtime.newFocus(id, text.length),
-    )
-    if (applied) this.noteChange(countInsertedWords('', text), false)
-    return applied
-  }
-
-  /** The folds that govern the displayed list: the keyword view's own, or Tree's. */
-  private displayedExpansion(state: ReadySnapshot): ExpansionState {
-    return state.keywordView?.expansion ?? state.expansion
-  }
-
-  /**
-   * Whether the selected node would stop showing as a row under these keyword view folds. A node with
-   * an occurrence of its own keeps a row when its parent folds, whether or not it was listed at opening.
-   */
-  private keywordSelectionHidden(state: ReadySnapshot, view: KeywordViewState, expansion: ExpansionState): boolean {
-    if (view.headingSelected) return false
-    const rows = keywordRowIds(keywordViewRows(state.document, { ...view, expansion }))
-    return !rows.has(state.location.selectedNodeId)
+    const toggled = toggleKeyword(state.document, phrase)
+    if (toggled === undefined || !this.applyStructural(toggled.document, state.location, state.focus)) return undefined
+    return { keyword: toggled.keyword, added: toggled.added }
   }
 
   /**
    * Whether toggling the fold of `foldId` hides the displayed row of `nodeId`. Only a collapse hides rows,
-   * and only rows inside the collapsing node; in a keyword view a listed descendant keeps its own row.
+   * and only rows inside the collapsing node.
    */
   public foldHidesRow(foldId: NodeId, nodeId: NodeId): boolean {
     const state = this.runtime.ready()
-    if (!isNodeExpanded(this.displayedExpansion(state), foldId)) return false
+    if (!isNodeExpanded(state.expansion, foldId)) return false
     const located = locateNode(state.document, nodeId)
-    if (located === undefined || !located.ancestors.some((ancestor) => ancestor.id === foldId)) return false
-    const view = state.keywordView
-    if (view === undefined) return true
-    const expansion = toggleNodeExpansion(view.expansion, foldId)
-    return !keywordRowIds(keywordViewRows(state.document, { ...view, expansion })).has(nodeId)
+    return located !== undefined && located.ancestors.some((ancestor) => ancestor.id === foldId)
   }
 
-  /** Publishes a fold change to the keyword view's own folds, which are never saved. */
-  private replaceKeywordExpansion(state: ReadySnapshot, expansion: ExpansionState, location?: Location): void {
-    const view = state.keywordView!
-    if (expansion === view.expansion && location === undefined) return
-    this.runtime.replaceReady({
-      ...state,
-      keywordView: { ...view, expansion },
-      ...(location === undefined || location.selectedNodeId === state.location.selectedNodeId
-        ? {}
-        : { location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }),
-    })
-  }
-
-  /** Leaves an open keyword view for the location it was opened from. */
-  private closeKeywordView(): boolean {
-    const state = this.runtime.ready()
-    const view = state.keywordView
-    if (view === undefined) return false
-    this.endTextSession()
-    const tree = { ...state }
-    delete tree.keywordView
-    const origin = validKeywordOrigin(state)
-    const location = origin?.location ?? state.location
-    this.runtime.replaceReady(
-      {
-        ...tree,
-        location,
-        focus: this.runtime.newFocus(location.selectedNodeId, origin?.cursor ?? 0),
-      },
-      true,
-    )
-    return true
-  }
-
-  public searchAll(query: string, publish: (results: readonly SearchResult[]) => void): () => void {
+  public searchAll(query: string, publish: (results: readonly NodeResult[]) => void): () => void {
     if (query === '') {
       publish([])
       return () => undefined
@@ -682,11 +397,7 @@ export class EditorStore {
     if (showsTreeRoot(state)) return
 
     const existing = recentWorkspacePlace(this.workspaceTabs, (place) =>
-      showsTreeRoot({
-        document: state.document,
-        location: place.location,
-        ...(place.keyword === undefined ? {} : { keywordView: place.keyword.view }),
-      }),
+      showsTreeRoot({ document: state.document, location: place.location }),
     )
     if (existing !== undefined) {
       this.switchWorkspaceTab(existing, cursor)
@@ -696,13 +407,8 @@ export class EditorStore {
     this.finishPendingEdits()
     this.endTextSession()
     const current = this.runtime.ready()
-    const root = current.document.roots[0]
-    if (root === undefined) return
-    // Unlike a save, a keyword view whose origin is gone falls back to the first root here.
-    const origin = recordedTreeOrigin(current, current.focus.cursor).location
-    const location = isValidLocation(current.document, origin)
-      ? (ancestorNavigationTransition(current.document, origin, null)?.location ?? origin)
-      : { currentParentId: null, selectedNodeId: root.id }
+    const origin = current.location
+    const location = ancestorNavigationTransition(current.document, origin, null)?.location ?? origin
     this.openWorkspaceTabFrom(current, cursor, {
       state: this.searchResultState(current, location),
       changedStructure: true,
@@ -784,33 +490,15 @@ export class EditorStore {
   }
 
   private captureWorkspacePlace(state: ReadySnapshot, cursor: number): WorkspaceTabPlace {
-    const keywordOrigin = validKeywordOrigin(state)
-    const rowTop = this.treeRowTop(state)
-    const viewportTop = showsTreeRows(state) ? this.readWorkspaceViewportTop?.() : undefined
-    const keyword = this.captureWorkspaceKeyword(state, cursor)
+    const rowTop = this.treeRowTop()
+    const viewportTop = this.readWorkspaceViewportTop?.()
     return {
-      location: keywordOrigin?.location ?? state.location,
-      cursor: keywordOrigin?.cursor ?? cursor,
-      ...(keyword === undefined ? {} : { keyword }),
+      location: state.location,
+      cursor,
       ...(rowTop === undefined || !Number.isFinite(rowTop) ? {} : { rowTop }),
       ...(viewportTop === undefined || !Number.isFinite(viewportTop) ? {} : { viewportTop }),
       returnPositions: this.returnPositions,
       leftOrder: this.workspaceTabLeaves++,
-    }
-  }
-
-  private captureWorkspaceKeyword(state: ReadySnapshot, cursor: number): WorkspaceTabPlace['keyword'] {
-    const view = state.keywordView
-    if (view?.keepInWorkspaceTab !== true) return undefined
-    // Matches that appeared while another tab was active became listed when this view returned.
-    const additions = keywordViewNodes(state.document, view).filter(({ id }) => !view.members.has(id))
-    const members = additions.length === 0 ? view.members : new Set([...view.members, ...additions.map(({ id }) => id)])
-    return {
-      // Do not retain the previous document through the active view's row cache.
-      view: { ...view, members },
-      selectedNodeId: state.location.selectedNodeId,
-      cursor,
-      rowTop: this.readSelectedRowTop?.(),
     }
   }
 
@@ -838,9 +526,6 @@ export class EditorStore {
   }
 
   private workspacePlaceState(state: ReadySnapshot, place: WorkspaceTabPlace): ReadySnapshot {
-    const base = { ...state }
-    delete base.keywordView
-    if (place.keyword !== undefined) return this.workspaceKeywordState(base, place.keyword)
     const valid = isValidLocation(state.document, place.location)
 
     const parentId = place.location.currentParentId
@@ -857,150 +542,34 @@ export class EditorStore {
     const textLength = locateNode(state.document, location.selectedNodeId)?.node.text.length ?? 0
     const focus = this.runtime.newFocus(location.selectedNodeId, kept ? Math.min(place.cursor, textLength) : 0)
     return {
-      ...base,
+      ...state,
       location,
       focus: kept && place.rowTop !== undefined ? { ...focus, returnRowTop: place.rowTop } : focus,
     }
   }
 
-  private workspaceKeywordState(state: ReadySnapshot, place: NonNullable<WorkspaceTabPlace['keyword']>): ReadySnapshot {
-    const { document } = state
-    const index = buildNodeIndex(document)
-    const view = {
-      ...place.view,
-      members: new Set(
-        [...place.view.members].filter((id) => index.has(id) || this.history.hasRestorableViewOwner(id)),
-      ),
-    }
-    const rows = keywordViewRows(document, view)
-    const selected = locateNode(document, place.selectedNodeId)?.node
-    const kept = selected !== undefined && (view.headingSelected || rows.some(({ node }) => node === selected))
-    const node = kept ? selected : (rows[0]?.node ?? document.roots[0]!)
-    const focus = this.runtime.newFocus(node.id, kept ? Math.min(place.cursor, node.text.length) : 0)
-    const headingSelected = view.headingSelected || rows.length === 0
-    return {
-      ...state,
-      keywordView: headingSelected === view.headingSelected ? view : { ...view, headingSelected },
-      location: { currentParentId: null, selectedNodeId: node.id },
-      focus: kept && place.rowTop !== undefined ? { ...focus, returnRowTop: place.rowTop } : focus,
-    }
-  }
-
-  /** An inactive keyword tab still owns its listed members until history can no longer restore them. */
-  private departedWorkspaceKeywordMembers(recorded: Document, replacement: Document): readonly NodeId[] {
-    if (recorded === replacement || !this.workspaceTabs.tabs.some(({ place }) => place?.keyword !== undefined))
-      return []
-    const before = buildNodeIndex(recorded)
-    const after = buildNodeIndex(replacement)
-    if (before === after) return []
-
-    const departed = new Set<NodeId>()
-    for (const { place } of this.workspaceTabs.tabs) {
-      if (place?.keyword === undefined) continue
-      for (const id of place.keyword.view.members) if (!after.has(id) && before.has(id)) departed.add(id)
-    }
-    return [...departed]
-  }
-
   public getVisibleRows(): readonly VisibleRow[] {
     const state = this.runtime.ready()
     const cached = this.visibleRowsCache
-    const keywordView = state.keywordView
     if (
       cached?.document === state.document &&
       cached.parentId === state.location.currentParentId &&
-      cached.expansion === state.expansion &&
-      cached.keywordView === keywordView
+      cached.expansion === state.expansion
     )
       return cached.rows
     const isExpanded = (id: NodeId): boolean => isNodeExpanded(state.expansion, id)
-    const rows =
-      keywordView === undefined
-        ? buildVisibleRows(
-            displayedNodes(state.document, state.location.currentParentId),
-            isExpanded,
-            state.location.currentParentId,
-          )
-        : keywordViewRows(state.document, keywordView)
+    const rows = buildVisibleRows(
+      displayedNodes(state.document, state.location.currentParentId),
+      isExpanded,
+      state.location.currentParentId,
+    )
     this.visibleRowsCache = {
       document: state.document,
       parentId: state.location.currentParentId,
       expansion: state.expansion,
-      keywordView,
       rows,
     }
     return rows
-  }
-
-  /** The top-level nodes of the keyword view, for renderers that need the listed nodes themselves. */
-  public getKeywordViewNodes(): readonly TreeNode[] {
-    const state = this.runtime.ready()
-    if (state.keywordView === undefined) return []
-    return this.getVisibleRows()
-      .filter((row) => row.depth === 0)
-      .map((row) => row.node)
-  }
-
-  /**
-   * Keeps a structural result inside the open keyword view: a node the command created stays listed,
-   * and a selection that no longer shows as a row moves to the nearest surviving row in the previous
-   * order, or to the keyword heading when none remains.
-   */
-  private settleKeywordView(previous: ReadySnapshot, next: ReadySnapshot, listCreated: boolean): ReadySnapshot {
-    const view = previous.keywordView!
-    // A command that keeps the focus, such as removing the keyword from its heading, keeps the heading.
-    if (view.headingSelected && next.focus === previous.focus) return next
-    const selectedNodeId = next.location.selectedNodeId
-    // Rows listed before the change stay listed, so a command that removes an occurrence keeps its row. The
-    // next view's members already leave out deleted nodes that no history state can restore.
-    let members: ReadonlySet<NodeId> = new Set([
-      ...(next.keywordView ?? view).members,
-      ...keywordViewNodes(previous.document, view).map(({ id }) => id),
-    ])
-    // A created node becomes a member even when an expanded row already shows it as a child, so it stays
-    // listed after that row folds.
-    if (listCreated) {
-      const created = createdRoots(previous.document, next.document)
-      if (created.length > 0) members = new Set([...members, ...created])
-    }
-    const settled = { ...view, members }
-    const rows = keywordRowIds(keywordViewRows(next.document, settled))
-    // When the selected row itself left the document, Tree's choice of a real neighbor does not follow the
-    // view's order; the next listed row, then the previous one, is chosen below (§20.16.4).
-    const selectionRemoved = locateNode(next.document, previous.location.selectedNodeId) === undefined
-    if (!selectionRemoved && rows.has(selectedNodeId))
-      return { ...next, keywordView: { ...settled, headingSelected: false } }
-
-    // The previous row first: a change elsewhere, such as an undo in an unlisted node, keeps it selected.
-    const before = this.getVisibleRows()
-    const index = before.findIndex((row) => row.node.id === previous.location.selectedNodeId)
-    const candidates = [
-      ...(index < 0 ? [] : [before[index]!]),
-      ...before.slice(index + 1),
-      ...before.slice(0, Math.max(0, index)).reverse(),
-    ]
-    const replacement = candidates.find((row) => rows.has(row.node.id))?.node
-    if (replacement === undefined) return { ...next, keywordView: { ...settled, headingSelected: true } }
-    return {
-      ...next,
-      keywordView: { ...settled, headingSelected: false },
-      location: { currentParentId: null, selectedNodeId: replacement.id },
-      focus: this.runtime.newFocus(replacement.id, 0),
-    }
-  }
-
-  /**
-   * Every row a keyword view listed before a document change stays listed after it (§20.16.4), including
-   * a row whose occurrence an edit just removed. Runs before each publication that changes the document.
-   */
-  private retainListedRows(next: ReadySnapshot, previous: ReturnType<EditorRuntimeState['getSnapshot']>): void {
-    const view = next.keywordView
-    if (view === undefined || previous.status !== 'ready' || previous.document === next.document) return
-    if (previous.keywordView?.key !== view.key) return
-    const listed = keywordViewNodes(previous.document, previous.keywordView)
-    const missing = listed.filter((node) => !view.members.has(node.id))
-    if (missing.length > 0)
-      next.keywordView = { ...view, members: new Set([...view.members, ...missing.map(({ id }) => id)]) }
   }
 
   /**
@@ -1011,13 +580,12 @@ export class EditorStore {
     return this.restoredSelectedRowTop
   }
 
-  /** Only a row displayed in Tree can supply a position for that Tree location. */
-  private treeRowTop(state: ReadySnapshot): number | undefined {
-    return showsTreeRows(state) ? this.readSelectedRowTop?.() : undefined
+  private treeRowTop(): number | undefined {
+    return this.readSelectedRowTop?.()
   }
 
-  private captureTreeRowTop(state: ReadySnapshot): void {
-    const measured = this.treeRowTop(state)
+  private captureTreeRowTop(): void {
+    const measured = this.treeRowTop()
     if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
   }
 
@@ -1040,31 +608,16 @@ export class EditorStore {
 
   /**
    * The user scrolled the page: a pending change in Tree. Unlike a selection change it never postpones
-   * an idle save already armed, because scroll events arrive continuously. A keyword view
-   * saves the Tree place and the last Tree row position, which its scrolling does not change.
+   * an idle save already armed, because scroll events arrive continuously.
    */
   public noteViewportChange(): void {
-    const state = this.runtime.snapshot
-    if (state.status !== 'ready' || !showsTreeRows(state)) return
+    if (this.runtime.snapshot.status !== 'ready') return
     this.saveScheduler.markPersistedChangeWithoutDelay()
   }
 
   public toggleExpansion(nodeId: NodeId): void {
     this.searchOwner.manualFold(nodeId)
     const state = this.runtime.ready()
-    if (state.keywordView !== undefined) {
-      const view = state.keywordView
-      const expansion = toggleNodeExpansion(view.expansion, nodeId)
-      // Only a collapse can hide a row, and then only a row inside the collapsed node.
-      const hidesSelection =
-        isNodeExpanded(view.expansion, nodeId) && this.keywordSelectionHidden(state, view, expansion)
-      this.replaceKeywordExpansion(
-        state,
-        expansion,
-        hidesSelection ? { ...state.location, selectedNodeId: nodeId } : undefined,
-      )
-      return
-    }
     if (nodeId === state.location.currentParentId) return
     const collapsing = isNodeExpanded(state.expansion, nodeId)
     const hidesSelection =
@@ -1087,32 +640,6 @@ export class EditorStore {
   public applyFold(command: NodeFoldCommand | 'close-all' | 'open-all', nodeId?: NodeId): void {
     this.searchOwner.manualFold(command.endsWith('-all') ? undefined : nodeId, command.endsWith('-recursive'))
     const state = this.runtime.ready()
-    if (state.keywordView !== undefined) {
-      const view = state.keywordView
-      const listed = this.getKeywordViewNodes()
-      if (command === 'close-all' || command === 'open-all') {
-        const expansion =
-          command === 'close-all' ? collapseForest(view.expansion, listed) : expandForest(view.expansion, listed)
-        const selected = state.location.selectedNodeId
-        // Closing every fold leaves only the listed rows; a selected descendant moves to its listed row.
-        const owner =
-          command === 'close-all' && this.keywordSelectionHidden(state, view, expansion)
-            ? listed.find((node) => locateNode(state.document, selected)?.ancestors.some(({ id }) => id === node.id))
-            : undefined
-        this.replaceKeywordExpansion(
-          state,
-          expansion,
-          owner === undefined ? undefined : { ...state.location, selectedNodeId: owner.id },
-        )
-        return
-      }
-      if (nodeId === undefined) return
-      this.replaceKeywordExpansion(
-        state,
-        applyNodeFold(view.expansion, command, requireNode(state.document, nodeId).node),
-      )
-      return
-    }
     if (command === 'close-all') {
       // At the root level the location holds every node, so closing its folds forgets every choice of
       // the root view without walking the document. Starred views keep theirs.
@@ -1299,8 +826,7 @@ export class EditorStore {
         pending.push(...next.children)
       }
       this.endTextSession()
-      // The answer mentions no keyword of its own, so it does not join an open keyword view.
-      this.applyStructural(document, state.location, state.focus, expansion, false)
+      this.applyStructural(document, state.location, state.focus, expansion)
       if (answer.usage !== undefined)
         this.showAgentNotice(agentUsageSummary(answer.usage), AGENT_USAGE_MILLISECONDS, tabId)
     } catch (error) {
@@ -1452,7 +978,6 @@ export class EditorStore {
       // fallback below are defenses for the optional type only; no supported input reaches them.
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
-      // Settle the saved Tree place first. A restored keyword view uses it as its origin.
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,
@@ -1483,39 +1008,13 @@ export class EditorStore {
 
   /**
    * Reopens the saved workspace tabs at launch (`docs/PRODUCT.md` §27.1). The active tab is already at the
-   * saved location; a tab that showed a keyword Search opened reopens that keyword's view over its Tree origin,
-   * as Search opens it. The saved row position belongs to the Tree origin then, so the launch does not apply it
-   * to the view.
+   * saved location.
    */
   private restoreWorkspaceTabs(saved: PersistedWorkspaceTabs): void {
-    const state = this.runtime.ready()
-    const tabs = restoredWorkspaceTabs(saved, (origin, keyword) => {
-      const shown = this.restoredKeywordState({ ...state, location: origin }, keyword)
-      if (shown?.keywordView === undefined) return undefined
-      // A copy, so the inactive tab does not keep the launch document through the opened view's row cache.
-      return {
-        view: { ...shown.keywordView },
-        selectedNodeId: shown.location.selectedNodeId,
-        cursor: 0,
-        rowTop: undefined,
-      }
-    })
-    const active = saved.list[saved.active]
-    const keywordState = active?.keyword === undefined ? undefined : this.restoredKeywordState(state, active.keyword)
-    if (keywordState !== undefined) {
-      this.restoredSelectedRowTop = undefined
-      this.runtime.installReady(keywordState, true)
-    }
+    const tabs = restoredWorkspaceTabs(saved)
     // Startup publishes the restored list and place together, without marking either for saving.
     this.workspaceTabs = tabs
     this.nextWorkspaceTabId = tabs.tabs.length
-  }
-
-  /** The saved keyword's view over `state`'s Tree place, or undefined when the document no longer has it. */
-  private restoredKeywordState(state: ReadySnapshot, keyword: string): ReadySnapshot | undefined {
-    const key = keywordKey(keyword)
-    const label = findKeyword(state.document, key)
-    return label === undefined ? undefined : this.keywordState(state, key, label, 0, true)
   }
 
   /**
@@ -1595,8 +1094,8 @@ export class EditorStore {
     if (view !== undefined) {
       this.runtime.replaceReady({ ...state, expansion: view.expansion })
       // Saved folds already match (persistentExpansion), but closing rows moves the selected Tree row,
-      // whose measured position each save records. A keyword view is not measured.
-      if (showsTreeRows(state)) this.markPersistedChange()
+      // whose measured position each save records.
+      this.markPersistedChange()
     }
   }
 
@@ -1612,7 +1111,7 @@ export class EditorStore {
       location: view.location,
       focus,
     })
-    if (selectionChangesSave(state)) this.markPersistedChange()
+    this.markPersistedChange()
     return this.runtime.ready().focus.token === focus.token
   }
 
@@ -1628,7 +1127,7 @@ export class EditorStore {
       location,
       focus: this.runtime.newFocus(nodeId, cursor),
     })
-    if (selectionChangesSave(state)) this.markPersistedChange()
+    this.markPersistedChange()
   }
 
   public editText(nodeId: NodeId, text: string): void {
@@ -1652,7 +1151,7 @@ export class EditorStore {
       this.textSession.begin(nodeId)
     }
     const insertedWords = countInsertedWords(node.text, text)
-    this.runtime.replaceReady({ ...state, document: next, ...this.retained(state, state.expansion, next) })
+    this.runtime.replaceReady({ ...state, document: next, expansion: this.retainedExpansion(state.expansion, next) })
     this.noteChange(insertedWords, createsNewLink)
     this.textSession.scheduleBoundary()
     this.textSession.endIfStandalone()
@@ -1831,18 +1330,6 @@ export class EditorStore {
 
   public moveSelection(direction: 'up' | 'down', cursor: number, rowIndex?: number): void {
     const state = this.runtime.ready()
-    const view = state.keywordView
-    if (view !== undefined) {
-      // The keyword heading stands above the first row, as the current-parent heading does in Tree.
-      if (view.headingSelected) {
-        if (direction === 'down') this.selectFirstKeywordRow(cursor)
-        return
-      }
-      if (direction === 'up' && this.getVisibleRows()[0]?.node.id === state.location.selectedNodeId) {
-        this.selectKeywordHeading()
-        return
-      }
-    }
     const target = moveSelectionTransition(
       state.document,
       state.location,
@@ -1856,10 +1343,6 @@ export class EditorStore {
 
   public moveSelectionBoundary(boundary: 'first' | 'last' | 'parent', cursor: number, count?: number): void {
     const state = this.runtime.ready()
-    if (state.keywordView !== undefined && boundary !== 'last' && count === undefined) {
-      this.selectKeywordHeading()
-      return
-    }
     const target = moveSelectionBoundaryTransition(
       state.document,
       state.location,
@@ -1884,18 +1367,15 @@ export class EditorStore {
     const location = state.location
     const transition = enterTransition(state.document, location)
     if (transition === undefined) return
-    const rowTop = this.treeRowTop(state)
+    const rowTop = this.treeRowTop()
     // An entry without a measurement must not leave an older position of the same node in place.
     if (rowTop !== undefined && Number.isFinite(rowTop))
       this.returnPositions.remember(location.selectedNodeId, location.currentParentId, rowTop)
     else this.returnPositions.forget(location.selectedNodeId)
     this.endTextSession()
-    const tree = { ...state }
-    // Entering a node leaves a keyword view (`docs/PRODUCT.md` §20.16.4), as the runtime would on publication.
-    delete tree.keywordView
     this.runtime.replaceReady(
       {
-        ...tree,
+        ...state,
         location: transition.location,
         focus: this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
       },
@@ -1927,17 +1407,14 @@ export class EditorStore {
       // A place shows the target only where Search would put it: at the target itself for a node with
       // children, at its parent for a leaf.
       const showsTarget = (shown: Location): boolean => shown.currentParentId === location.currentParentId
-      if (showsTreeRows(current) && showsTarget(current.location)) {
+      if (showsTarget(current.location)) {
         const destination = { ...current.location, selectedNodeId: nodeId }
         this.runtime.replaceReady(this.revealSearchSelection(current, destination, leavingCursor))
         if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
         return
       }
 
-      const existing = recentWorkspacePlace(
-        this.workspaceTabs,
-        (place) => place.keyword === undefined && showsTarget(place.location),
-      )
+      const existing = recentWorkspacePlace(this.workspaceTabs, (place) => showsTarget(place.location))
       if (existing !== undefined) {
         const switched = switchWorkspaceTab(
           this.workspaceTabs,
@@ -1986,17 +1463,10 @@ export class EditorStore {
   }
 
   private searchResultState(current: ReadySnapshot, location: Location): ReadySnapshot {
-    const tree = { ...current }
-    // A top-level result keeps the root as its parent, so the keyword view must be closed explicitly.
-    delete tree.keywordView
-    return { ...tree, location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }
+    return { ...current, location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }
   }
 
   public leave(): void {
-    if (this.closeKeywordView()) {
-      this.markPersistedChange()
-      return
-    }
     const state = this.runtime.ready()
     const transition = leaveTransition(state.document, state.location)
     if (transition === undefined) return
@@ -2036,27 +1506,9 @@ export class EditorStore {
     this.markPersistedChange()
   }
 
-  /** Shows the Tree root from any presentation, using the same destination as its breadcrumb. */
+  /** Shows the Tree root, using the same destination as its breadcrumb. */
   public navigateToRoot(): void {
-    const state = this.runtime.ready()
-    if (state.keywordView === undefined) {
-      this.navigateToAncestor(null)
-      return
-    }
-
-    const origin = validKeywordOrigin(state)
-    const location = origin?.location ?? state.location
-    const transition = ancestorNavigationTransition(state.document, location, null)
-    const focus =
-      transition === undefined
-        ? this.runtime.newFocus(location.selectedNodeId, origin?.cursor ?? 0)
-        : this.returnFocus(transition)
-    this.endTextSession()
-    const tree = { ...state }
-    delete tree.keywordView
-    this.runtime.replaceReady({ ...tree, location: transition?.location ?? location, focus }, true)
-    // Leaving the view marks a change, as `leave` does; this point is reached only with a view open.
-    this.markPersistedChange()
+    this.navigateToAncestor(null)
   }
 
   public createSiblingOrFirstChild(cursor: number): boolean {
@@ -2067,8 +1519,7 @@ export class EditorStore {
       state.location,
       cursor,
       this.createId,
-      isNodeExpanded(this.displayedExpansion(state), state.location.selectedNodeId),
-      state.keywordView === undefined,
+      isNodeExpanded(state.expansion, state.location.selectedNodeId),
     )
     if (transition.kind === 'rejected') {
       this.reportError(new Error(transition.message))
@@ -2086,31 +1537,19 @@ export class EditorStore {
   public createSibling(position: 'before' | 'after'): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
-    const transition = this.openTransition({ ...state, expansion: this.displayedExpansion(state) }, position)
+    const transition = this.openTransition(state, position)
     this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      this.treeExpansionAfterOpen(state, transition),
+      this.expansionAfterOpen(state.expansion, transition),
     )
-    this.keywordExpansionAfterOpen(transition)
     return true
   }
 
-  /** Tree's folds after `o`; in a keyword view the view's own folds change instead. */
-  private treeExpansionAfterOpen(state: ReadySnapshot, transition: { expandId?: NodeId }): ExpansionState {
-    return state.keywordView === undefined ? this.expansionAfterOpen(state.expansion, transition) : state.expansion
-  }
-
-  private keywordExpansionAfterOpen(transition: { expandId?: NodeId }): void {
-    const state = this.runtime.ready()
-    if (state.keywordView === undefined || transition.expandId === undefined) return
-    this.replaceKeywordExpansion(state, expandNode(state.keywordView.expansion, transition.expandId))
-  }
-
   private openTransition(
-    state: { document: Document; location: Location; expansion: ExpansionState; keywordView?: KeywordViewState },
+    state: { document: Document; location: Location; expansion: ExpansionState },
     position: 'before' | 'after',
   ): StructuralTransition & { expandId?: NodeId } {
     return position === 'after'
@@ -2119,8 +1558,6 @@ export class EditorStore {
           state.location,
           this.createId,
           isNodeExpanded(state.expansion, state.location.selectedNodeId),
-          // A keyword view does not display the real parent that an empty last child would move to.
-          state.keywordView === undefined,
         )
       : createSiblingTransition(state.document, state.location, position, this.createId)
   }
@@ -2149,7 +1586,7 @@ export class EditorStore {
   public createSiblingWithText(position: 'before' | 'after', text: string): void {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
-    const transition = this.openTransition({ ...state, expansion: this.displayedExpansion(state) }, position)
+    const transition = this.openTransition(state, position)
     // Editing the freshly created empty node to empty text is an identity operation;
     // malformed default link entries are discarded by domain normalization.
     const document =
@@ -2159,9 +1596,8 @@ export class EditorStore {
       document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, text.length),
-      this.treeExpansionAfterOpen(state, transition),
+      this.expansionAfterOpen(state.expansion, transition),
     )
-    this.keywordExpansionAfterOpen(transition)
     // For empty text, noteChange(0, false) only repeats applyStructural's pending idle save.
     if (text !== '') this.noteChange(countInsertedWords('', text), false)
   }
@@ -2194,8 +1630,6 @@ export class EditorStore {
       transition.document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      undefined,
-      false,
     )
     this.queueAttachmentCleanup()
     return true
@@ -2209,13 +1643,7 @@ export class EditorStore {
   public deleteSiblingRange(count: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return undefined
-    // Following siblings may not be listed in a keyword view, so a count deletes only the selected row.
-    const result = deleteSiblingRangeTransition(
-      state.document,
-      state.location,
-      state.keywordView === undefined ? count : 1,
-      this.createId,
-    )
+    const result = deleteSiblingRangeTransition(state.document, state.location, count, this.createId)
     if (result === undefined) return undefined
     const { transition, removed } = result
     this.endTextSession()
@@ -2223,8 +1651,6 @@ export class EditorStore {
       transition.document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      undefined,
-      false,
     )
     this.queueAttachmentCleanup()
     return removed
@@ -2308,9 +1734,6 @@ export class EditorStore {
     repeat = 1,
   ): NodeForest | undefined {
     const state = this.runtime.ready()
-    // Vim `dj`, `dk`, `yj`, `yk`, `cj`, `ck`, their dot repeats and whole-node Visual reach real siblings
-    // that a keyword view does not list, even when a span clamps to one node, so none acts there (§20.16.4).
-    if (state.keywordView !== undefined) return undefined
     if ((command === 'p' || command === 'P') && source !== undefined && !canRepeatVimForest(source.nodes, repeat))
       return undefined
     const result = nodeVisualTransition(
@@ -2357,8 +1780,7 @@ export class EditorStore {
     confineOutdentToCurrentParent = false,
   ): number {
     const state = this.runtime.ready()
-    // The real parent a shift reaches is not displayed in a keyword view (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return 0
+    if (this.isPersistenceLocked()) return 0
     const result = nodeVisualShiftTransition(
       state.document,
       state.location,
@@ -2399,8 +1821,7 @@ export class EditorStore {
    */
   public joinNodes(target: { count: number } | { anchorId: NodeId; focusId: NodeId }): number {
     const state = this.runtime.ready()
-    // The following siblings a join merges may not be listed in a keyword view (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return 0
+    if (this.isPersistenceLocked()) return 0
     const result =
       'count' in target
         ? forwardJoinTransition(state.document, state.location, state.location.selectedNodeId, target.count)
@@ -2438,8 +1859,7 @@ export class EditorStore {
 
   public backspaceAtStart(cursor: number): boolean {
     const state = this.runtime.ready()
-    // Its previous sibling may not be listed in a keyword view, so joining there would act out of sight.
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
+    if (this.isPersistenceLocked()) return false
     const transition =
       deletePreviousEmptyTransition(state.document, state.location, cursor, (id) =>
         state.expansion.expandedIds.has(id),
@@ -2466,8 +1886,6 @@ export class EditorStore {
       transition.document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-      undefined,
-      false,
     )
     this.queueAttachmentCleanup()
   }
@@ -2481,9 +1899,8 @@ export class EditorStore {
     const state = this.runtime.ready()
     // applyStructural also blocks publication while locked, but this early guard avoids
     // building and allocating a reordered document before reaching that second guard.
-    // Keep both guards: a locked command must avoid transition work as well as publication. A keyword
-    // view does not display the real siblings a move reorders (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return
+    // Keep the early guard: a locked command must avoid transition work as well as publication.
+    if (this.isPersistenceLocked()) return
     const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
     const transition = moveNodeTransition(state.document, state.location, nodeId, insertionIndex, cursor)
     if (transition === undefined) return
@@ -2506,8 +1923,7 @@ export class EditorStore {
   public moveNodeToParent(nodeId: NodeId, parentId: NodeId | null, index: number): boolean {
     const state = this.runtime.ready()
     // Keep the early guard: a locked command must avoid building a moved document, not only publishing it.
-    // A keyword view does not display the real parents a move changes (§20.16.4).
-    if (this.isPersistenceLocked() || state.keywordView !== undefined) return false
+    if (this.isPersistenceLocked()) return false
     const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
     const result = moveNodeToParentTransition(state.document, state.location, nodeId, parentId, index, cursor)
     if (result.kind === 'none') return false
@@ -2586,8 +2002,6 @@ export class EditorStore {
   private clipboardTarget(nodeId: NodeId): ReadySnapshot | undefined {
     const state = this.runtime.snapshot
     if (state.status !== 'ready' || state.location.selectedNodeId !== nodeId) return
-    // A selected keyword heading keeps a hidden node in location.
-    if (state.keywordView?.headingSelected === true) return
     return state
   }
 
@@ -2701,38 +2115,16 @@ export class EditorStore {
    */
   private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location): void {
     // Retention consumes the views history released, so it runs once.
-    const retained = this.retained(state, state.expansion, document)
-    this.runtime.replaceReady(this.historyState(state, document, reconciled, retained), true)
+    const expansion = this.retainedExpansion(state.expansion, document)
+    this.runtime.replaceReady(this.historyState(state, document, reconciled, expansion), true)
   }
 
   private historyState(
     state: ReadySnapshot,
     document: Document,
     reconciled: Location,
-    { expansion, keywordView }: Pick<ReadySnapshot, 'expansion' | 'keywordView'>,
+    expansion: ExpansionState,
   ): ReadySnapshot {
-    if (keywordView !== undefined) {
-      // Undo and Redo stay in the keyword view: the change site is selected when it is listed.
-      const site = changeSiteFocus(state.document, document, state.location, () => true)
-      // Both the change site and the reconciled location name a node of the restored document.
-      const selectedNodeId = site === undefined ? reconciled.selectedNodeId : site.focus.nodeId
-      // Restored nodes that were listed are still members; history lists nothing new.
-      return this.settleKeywordView(
-        state,
-        {
-          ...state,
-          document,
-          expansion,
-          keywordView,
-          location: { currentParentId: null, selectedNodeId },
-          focus:
-            site === undefined
-              ? this.runtime.newFocus(selectedNodeId, 0)
-              : this.historyFocus(selectedNodeId, site.focus.cursor),
-        },
-        false,
-      )
-    }
     const target = changeSiteFocus(state.document, document, state.location, (id) =>
       isNodeExpanded(state.expansion, id),
     )
@@ -2752,39 +2144,22 @@ export class EditorStore {
     location: Location,
     focus: FocusIntent,
     expansion: ExpansionState = this.runtime.ready().expansion,
-    /** Whether nodes this command creates join an open keyword view; a deletion's placeholder root does not. */
-    listCreated = true,
   ): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     if (this.history.begin(state.document, document)) this.queueAttachmentCleanup()
-    const next = { ...state, document, location, focus, ...this.retained(state, expansion, document) }
-    this.runtime.replaceReady(
-      state.keywordView !== undefined && location.currentParentId === null
-        ? this.settleKeywordView(state, next, listCreated)
-        : next,
-      true,
-    )
+    const retained = this.retainedExpansion(expansion, document)
+    this.runtime.replaceReady({ ...state, document, location, focus, expansion: retained }, true)
     this.markPersistedChange()
     return true
   }
 
   /**
-   * Drops the views and keyword-view members of nodes that neither `document` nor any undo or redo
-   * snapshot contains (`docs/PRODUCT.md` §§2.4, 20.16.4, 22.1).
+   * Drops the views of nodes that neither `document` nor any undo or redo snapshot contains
+   * (`docs/PRODUCT.md` §§2.4, 22.1).
    */
-  private retained(
-    state: ReadySnapshot,
-    expansion: ExpansionState,
-    document: Document,
-  ): Pick<ReadySnapshot, 'expansion' | 'keywordView'> {
-    const released = this.history.takeReleasedViewOwners()
-    return {
-      expansion: releaseViews(expansion, document, released),
-      ...(state.keywordView === undefined
-        ? {}
-        : { keywordView: releaseKeywordMembers(state.keywordView, document, released) }),
-    }
+  private retainedExpansion(expansion: ExpansionState, document: Document): ExpansionState {
+    return releaseViews(expansion, document, this.history.takeReleasedViewOwners())
   }
 
   private markPersistedChange(): void {

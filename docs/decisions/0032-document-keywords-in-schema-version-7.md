@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-11-28
 
+[ADR 0041](0041-reduce-keywords-to-completion.md) removes recognition, the bold presentation and the keyword view below. The storage decision stands, and keywords remain for completion.
+
 ## Context
 
 The owner requested keywords: a word or phrase marked once and then recognized wherever it occurs in the notes, drawn bold, and openable as a parent that lists every node containing it. The owner required keywords to be part of the document, because they are important content, and required whitespace runs inside a phrase to match a single space.

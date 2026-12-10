@@ -445,7 +445,6 @@ describe('EditorHistory view owners', () => {
     const restored = history.undo(deleted, location)!
     const removedAgain = history.redo(restored.document, restored.location)!
 
-    expect(history.hasRestorableViewOwner('x')).toBe(true)
     expect(history.takeReleasedViewOwners()).toEqual([])
 
     history.undo(removedAgain.document, removedAgain.location)

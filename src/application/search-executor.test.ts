@@ -12,7 +12,7 @@ const base: SearchRequest = {
   id: 1,
   revision: 1,
   scopeKey: 'root',
-  scope: { kind: 'tree', parentId: null },
+  scope: { parentId: null },
   document: { roots: [{ id: 'a', text: 'aa aa aa', children: [] }] },
   query: 'aa',
   operation: { kind: 'count' },
@@ -120,15 +120,15 @@ describe('incremental executor', () => {
     expect(result).toMatchObject({ ordinal: 1, total, wrapped: true, destination: { nodeId: 'a', start: 0, end: 1 } })
   })
 
-  it('reuses the previous keyword-view match block when a repeat jumps back across blocks', () => {
+  it('reuses the previous match block when a repeat jumps back across blocks', () => {
     const harness = searchHarness(32)
-    const neighborhood: SearchNeighborhood = {}
+    // A null complete list stands for more matches than the executor retains, so only blocks are kept.
+    const neighborhood: SearchNeighborhood = { complete: null }
     const document = { roots: [{ id: 'a', text: 'a '.repeat(220), children: [] }] }
     const jump = (index: number, direction: 1 | -1, count: number) =>
       harness.run({
         ...base,
         document,
-        scope: { kind: 'rows', nodeIds: ['a'] },
         query: 'a',
         operation: {
           kind: 'navigate',
@@ -151,7 +151,8 @@ describe('incremental executor', () => {
   // @requirement PRODUCT.md §20.2.26
   it('uses the known count and skips later rows when a repeat starts outside the cached block', () => {
     const harness = searchHarness()
-    const neighborhood: SearchNeighborhood = {}
+    // A null complete list stands for more matches than the executor retains, so only blocks are kept.
+    const neighborhood: SearchNeighborhood = { complete: null }
     let laterReads = 0
     const document = {
       roots: [
@@ -170,7 +171,6 @@ describe('incremental executor', () => {
       harness.run({
         ...base,
         document,
-        scope: { kind: 'rows', nodeIds: ['a', 'later'] },
         query: 'a',
         operation: {
           kind: 'navigate',
@@ -181,7 +181,7 @@ describe('incremental executor', () => {
         },
       })
     expect(jump(0)).toMatchObject({ ordinal: 2, total: 221 })
-    expect(neighborhood.complete).toBeUndefined()
+    expect(neighborhood.complete).toBeNull()
     expect(laterReads).toBeGreaterThan(0)
     laterReads = 0
 
@@ -191,16 +191,20 @@ describe('incremental executor', () => {
     expect(laterReads).toBe(0)
   })
 
-  // @requirement PRODUCT.md §20.16.4
-  it('finds a keyword-view match immediately after the retained neighborhood', () => {
+  it('finds a match immediately after the retained neighborhood', () => {
     const harness = searchHarness()
     const request: SearchRequest = {
       ...base,
-      scope: { kind: 'rows', nodeIds: ['a'] },
       document: { roots: [{ id: 'a', text: 'a '.repeat(100), children: [] }] },
       query: 'a',
-      // The first scan retains only the next 32 matches after the origin.
-      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 0 }, direction: 1, count: 33, neighborhood: {} },
+      // Without a complete list, the first scan retains only the next 32 matches after the origin.
+      operation: {
+        kind: 'navigate',
+        origin: { nodeId: 'a', offset: 0 },
+        direction: 1,
+        count: 33,
+        neighborhood: { complete: null },
+      },
     }
 
     const result = harness.run(request)
@@ -393,17 +397,6 @@ describe('incremental executor', () => {
     ).toEqual({ kind: 'navigate', total: 3, wrapped: false, missingOrigin: true })
   })
 
-  // @requirement PRODUCT.md §20.2.26
-  it('refuses a removed node origin in a keyword view without choosing another occurrence', () => {
-    const result = searchHarness().run({
-      ...base,
-      scope: { kind: 'rows', nodeIds: ['a'] },
-      operation: { kind: 'navigate', origin: { nodeId: 'removed', offset: 0 }, direction: 1, count: 1 },
-    })
-
-    expect(result).toEqual({ kind: 'navigate', total: 3, wrapped: false, missingOrigin: true })
-  })
-
   it.each(['', 'absent'])('finishes navigation without a destination for query %j', (query) => {
     expect(
       searchHarness().run({
@@ -526,20 +519,6 @@ describe('incremental executor', () => {
     ).toEqual({ kind: 'navigate', total: 1, wrapped: false, missingOrigin: true })
   })
 
-  it('keeps no complete match list for a scope other than Tree', () => {
-    const neighborhood: SearchNeighborhood = {}
-
-    const result = searchHarness().run({
-      ...base,
-      scope: { kind: 'rows', nodeIds: ['a'] },
-      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 0 }, direction: 1, count: 1, neighborhood },
-    })
-
-    expect(result).toMatchObject({ total: 3, missingOrigin: false })
-    expect(neighborhood.complete).toBeUndefined()
-    expect(neighborhood.block).toBeDefined()
-  })
-
   it('does not rebuild the complete match list when an earlier scan already knows the total', () => {
     const neighborhood: SearchNeighborhood = { block: { first: 0, total: 3, matches: [] } }
 
@@ -576,7 +555,6 @@ describe('incremental executor', () => {
       document: {
         roots: ['a', 'b'].map((id) => ({ id, text: 'aa aa aa', children: [] })),
       },
-      scope: { kind: 'rows', nodeIds: ['a', 'b'] },
       operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 6 }, direction: 1, count: 1 },
     }
 
@@ -605,7 +583,7 @@ describe('incremental executor', () => {
       { ...base, query: 'a'.repeat(100_000) },
       {
         ...base,
-        scope: { kind: 'tree' as const, parentId: 'absent' },
+        scope: { parentId: 'absent' },
         document: { roots: Array.from({ length: 100_000 }, (_, id) => ({ id: String(id), text: '', children: [] })) },
       },
     ]) {

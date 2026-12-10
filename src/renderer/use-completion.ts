@@ -162,7 +162,7 @@ export function useCompletion(
         today,
         content.links,
         store.emojiHistory.suggestions,
-        suggestKeywords(store.keywordMatcher().keywords, text, caret, content.links),
+        suggestKeywords(store.keywords(), text, caret, content.links),
       )
       const state = store.getSnapshot()
       context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined

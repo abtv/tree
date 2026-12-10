@@ -46,12 +46,10 @@ interface EditableNodeListProps {
   focusedNodeId?: string | undefined
   structuralVersion?: number
   visualNodeSelection?: { anchorId: string; focusId: string } | undefined
-  /** Whether no row drag may start, while persistence is locked or where rows cannot move. */
+  /** Whether no row drag may start, while persistence is locked. */
   locked?: boolean
   breadcrumbTargets?: ReadonlyMap<string | null, DropTarget> | undefined
   onBreadcrumbTarget?: ((parentId: string | null | undefined) => void) | undefined
-  /** Whether `visibleRows` can carry path headings, as a keyword view's rows do. */
-  pathGroups?: boolean
 }
 
 interface ReadOnlyNodeListProps {
@@ -126,7 +124,6 @@ function EditableNodeList({
   locked = false,
   breadcrumbTargets,
   onBreadcrumbTarget,
-  pathGroups = false,
 }: EditableNodeListProps): React.JSX.Element {
   const listRef = useRef<HTMLElement | null>(null)
   const heightsRef = useRef(new Map<string, number>())
@@ -205,7 +202,7 @@ function EditableNodeList({
       let changed = false
       for (const entry of entries) {
         const element = entry.target as HTMLElement
-        const nodeId = element.dataset.nodeId ?? element.dataset.groupNodeId
+        const nodeId = element.dataset.nodeId
         if (nodeId === undefined) continue
         const borderBox = entry.borderBoxSize?.[0]
         const height = borderBox === undefined ? element.getBoundingClientRect().height : borderBox.blockSize
@@ -370,8 +367,6 @@ function EditableNodeList({
     pinnedOffset = 0,
   ): React.JSX.Element => (
     <NodeRow
-      pathLabel={visibleRows[index]?.pathLabel}
-      pathGroups={pathGroups}
       depth={depth}
       colorDepth={depth + colorDepthOffset}
       dragging={freeze?.nodeId === node.id}

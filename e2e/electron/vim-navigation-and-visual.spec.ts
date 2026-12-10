@@ -909,8 +909,9 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       },
     )
 
-    // A keyword on the first word renders the rich editor without shifting any character offset.
-    const richPrefix = (rich: boolean, word = 'alpha') => (rich ? { keywords: [word] } : {})
+    // A date after the text renders the rich editor without shifting any character offset. No pointer below lands
+    // on it.
+    const richText = (rich: boolean, text: string): string => (rich ? `${text} 2026-10-09` : text)
     const expectEditorKind = (editor: Locator, rich: boolean): Promise<void> =>
       expect.poll(() => editor.evaluate((element) => element instanceof HTMLTextAreaElement)).toBe(!rich)
 
@@ -923,7 +924,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         },
         async ({ userDataDir }) => {
           seedDocument(userDataDir, {
-            document: { roots: [{ id: 'first', text: 'alpha beta gamma', children: [] }], ...richPrefix(rich) },
+            document: { roots: [{ id: 'first', text: richText(rich, 'alpha beta gamma'), children: [] }] },
             location: { currentParentId: null, selectedNodeId: 'first' },
           })
           const { window } = await launchTree(userDataDir)
@@ -988,7 +989,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         async ({ userDataDir }) => {
           const words = Array.from({ length: 40 }, (_, index) => `word${index}`).join(' ')
           seedDocument(userDataDir, {
-            document: { roots: [{ id: 'first', text: `note ${words}`, children: [] }], ...richPrefix(rich, 'note') },
+            document: { roots: [{ id: 'first', text: richText(rich, `note ${words}`), children: [] }] },
             location: { currentParentId: null, selectedNodeId: 'first' },
           })
           const { window } = await launchTree(userDataDir)
@@ -1021,10 +1022,9 @@ test.describe('Vim editing: navigation and Visual modes', () => {
           seedDocument(userDataDir, {
             document: {
               roots: [
-                { id: 'first', text: 'alpha beta gamma', children: [] },
+                { id: 'first', text: richText(rich, 'alpha beta gamma'), children: [] },
                 { id: 'second', text: 'delta epsilon', children: [] },
               ],
-              ...richPrefix(rich),
             },
             location: { currentParentId: null, selectedNodeId: 'first' },
           })
@@ -1048,7 +1048,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
           await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
           await expect(editor).toBeFocused()
-          expect(await selectedText(editor)).toBe('beta gamma')
+          expect(await selectedText(editor)).toBe(richText(rich, 'alpha beta gamma').slice(6))
 
           // A click on the right half of a character ends whole-node Visual mode on that character.
           await window.keyboard.press('Escape')
@@ -1104,7 +1104,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         },
         async ({ userDataDir }) => {
           seedDocument(userDataDir, {
-            document: { roots: [{ id: 'first', text: 'alpha beta gamma', children: [] }], ...richPrefix(rich) },
+            document: { roots: [{ id: 'first', text: richText(rich, 'alpha beta gamma'), children: [] }] },
             location: { currentParentId: null, selectedNodeId: 'first' },
           })
           const { window } = await launchTree(userDataDir)

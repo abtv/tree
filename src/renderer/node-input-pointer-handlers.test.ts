@@ -25,24 +25,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// @requirement PRODUCT.md §20.16.2
-it('uses the clicked keyword occurrence even when the caret lies outside it', async () => {
-  const f = await fixture({ node: { text: 'Call Alex today' } })
-  f.store.toggleKeywordPhrase('Alex')
-  const input = richInput('Call Alex today', 0)
-  input.innerHTML = 'Call <span class="keyword-text">Alex</span> today'
-  input.tabIndex = 0
-  input.focus()
-  setCaret(input, 0)
-
-  const occurrence = input.querySelector('.keyword-text')!
-  const click = mouse(input, { target: occurrence, metaKey: true, altKey: false })
-  f.handlers().onClick(click)
-
-  expect(click.preventDefault).toHaveBeenCalledOnce()
-  expect(f.snapshot().keywordView).toMatchObject({ label: 'Alex', origin: { cursor: 0 } })
-})
-
 it('ignores a stale input focus after its notes are no longer ready', async () => {
   const f = await fixture()
   const handlers = f.handlers()

@@ -314,29 +314,22 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await runToggle('s')
   await restored.press(focused, '0')
   await runToggle('k')
+  // Marking reports the keyword in the status bar.
+  await restored.waitFor(`return document.querySelector('.command-error[role="status"]')?.textContent ===
+    ${JSON.stringify(`Added keyword “${keyword}”.`)}`)
   await restored.click('.current-parent .node-input')
   await restored.waitFor(selectedText(parentText))
 
   await restored.press(focused, 'Primary+;')
-  const expectedEntries = [
-    ...(desktop ? [[null, 'Top level']] : []),
-    ['Marked', parentText],
-    ['Starred', treeChild],
-    ['Keyword', keyword],
-  ]
+  // A keyword is never a Search result.
+  const expectedEntries = [...(desktop ? [[null, 'Top level']] : []), ['Marked', parentText], ['Starred', treeChild]]
   await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&
     JSON.stringify(Array.from(document.querySelectorAll('${popup} .recent-node-row'), row => [
       row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
       row.querySelector('.recent-node-text')?.textContent,
     ])) === ${JSON.stringify(JSON.stringify(expectedEntries))}`)
-  await restored.press(query, 'ArrowUp')
-  await restored.waitFor(selectedResult(keyword))
-  await restored.press(query, 'Enter')
+  await restored.press(query, 'Escape')
   await restored.waitFor(`return !document.querySelector('${popup}') &&
-    document.querySelector('.keyword-location-bar .location-current')?.textContent === ${JSON.stringify(keyword)} &&
-    ${textAt('.node-row .node-input:focus')} === ${JSON.stringify(treeChild)}`)
-  await restored.press(focused, 'Control+o')
-  await restored.waitFor(`return !document.querySelector('.keyword-location-bar') &&
     ${textAt('.current-parent .node-input:focus')} === ${JSON.stringify(parentText)}`)
 
   await restored.waitFor(`return !document.querySelector('.save-error, .error-boundary')`)

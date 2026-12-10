@@ -7,7 +7,7 @@ it('refills nearby matches without recounting a tree above the retention limit',
   const document = {
     roots: Array.from({ length: total }, (_, i) => ({ id: String(i), text: 'a' + 'x'.repeat(100), children: [] })),
   }
-  const scope = { kind: 'tree' as const, parentId: null }
+  const scope = { parentId: null }
   const neighborhood: SearchNeighborhood = {}
   const harness = searchHarness(8192)
   const next = (nodeId: string) =>
@@ -35,7 +35,7 @@ it('yields on wide scopes and oversized text with bounded total scan time', () =
     id: 1,
     revision: 1,
     scopeKey: 'root',
-    scope: { kind: 'tree', parentId: null },
+    scope: { parentId: null },
     query: 'absent',
     operation: { kind: 'count' },
     document: {

@@ -52,7 +52,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Desktop application** (product) — Tree as the macOS application. `PRODUCT.md §1`. *Avoid:* desktop app, Electron app. *In code:* `src/electron/`.
 
-**Displayed place** (architecture) — What the editor shows: Tree or a keyword view. A keyword view keeps the Tree origin it was opened from, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
+**Displayed place** (architecture) — The Tree location that the editor shows, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
 
 **Document** (domain) — The ordered collection of root nodes. It is an implicit container, not a node. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
 
@@ -78,7 +78,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
-**Global search** (product) — The search across all nodes and keywords in the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
+**Global search** (product) — The search across all nodes in the document, shown as a list of results. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
 
@@ -90,11 +90,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Interaction state** (architecture) — Renderer-local state that spans commands or events, such as the caret target, the local Vim register and a pending Insert session. Each piece has one owner module. `ARCHITECTURE.md §9.1`, ADR 0014.
 
-**Keyword** (domain) — A word or phrase that the user marked once. It belongs to the document, and Tree recognizes it in the text of every node. `PRODUCT.md §20.16`, `ARCHITECTURE.md §13.5.6`, ADR 0032. *Avoid:* tag, marker. *In code:* `Document.keywords`, `keywords.ts`.
-
-**Keyword occurrence** (domain) — One place in the text of a node that matches a keyword. `PRODUCT.md §20.16.2`. *In code:* `KeywordRange`.
-
-**Keyword view** (product) — The Tree presentation that shows a keyword as a read-only heading above the nodes that contain it. `PRODUCT.md §20.16.4`, `ARCHITECTURE.md §7.7`. *In code:* `KeywordViewState`, `keyword-view.ts`.
+**Keyword** (domain) — A word or phrase that the user marked once so that node editors offer it as a completion. It belongs to the document and changes no note text. `PRODUCT.md §20.16`, `ARCHITECTURE.md §13.5.6`, ADR 0032, ADR 0041. *Avoid:* tag, marker. *In code:* `Document.keywords`, `keywords.ts`.
 
 **Leave** (product) — To return from the current parent to the location of its parent. `PRODUCT.md §7`. *Avoid:* go back, navigate out. *In code:* `EditorStore.leave`.
 
@@ -122,8 +118,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Operation error** (product) — The message that reports a rejected or failed command. It is separate from a save error. `PRODUCT.md §20.15`. *In code:* `operationError`.
 
-**Path heading** (product) — The read-only row that shows the ancestors shared by the rows below it in a keyword view. `PRODUCT.md §20.16.4`. *Avoid:* parent path, path row, group heading. *In code:* `VisibleRow.pathLabel`.
-
 **Pending change** (domain) — A change that is not saved yet and waits for a save trigger. `PRODUCT.md §16.1`.
 
 **Put**, **yank** (product) — To insert the content of the local Vim register, and to copy content into it. Copy and paste use the system clipboard. A yank can also write to it. `PRODUCT.md §20.2.13`, `PRODUCT.md §20.2.22`. *Avoid:* paste for a put, copy for a yank.
@@ -138,7 +132,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Root node** (domain) — A node that is directly in the document. It has no parent node. `PRODUCT.md §1`, `ARCHITECTURE.md §5`. *Avoid:* top-level root node, top-level node. *In code:* `Document.roots`.
 
-**Row** (product) — One displayed list entry, such as a node or a path heading. A visible row is a row that no collapsed fold hides. `PRODUCT.md §2.1`, `PRODUCT.md §4.1`. *Avoid:* row for the node itself. *In code:* `VisibleRow`.
+**Row** (product) — One displayed list entry, such as a node. A visible row is a row that no collapsed fold hides. `PRODUCT.md §2.1`, `PRODUCT.md §4.1`. *Avoid:* row for the node itself. *In code:* `VisibleRow`.
 
 **Save-failure lock** (product) — The state after repeated failed saves, in which the application rejects document changes. `PRODUCT.md §16.2`, `ARCHITECTURE.md §13.8.2`, ADR 0010. *Avoid:* failure lock, persistence lock, read-only state. *In code:* `persistenceLocked`.
 
@@ -165,8 +159,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Today** (product) — The local calendar day at the moment a date suggestion is computed. `PRODUCT.md §20.9`. *In code:* `today` in `natural-date.ts`.
 
 **Tree** (product) — The application. Tree is also the view that displays a location; write "Tree view" where a sentence can mean the application. `PRODUCT.md §1`, `PRODUCT.md §2`.
-
-**Tree origin** (product) — The Tree location, selected node and caret that a keyword view captures when it opens and restores when it closes. `PRODUCT.md §20.16.4`. *Avoid:* return location, originating Tree location. *In code:* `KeywordViewState.origin`, `TreeOrigin`.
 
 **Undo history** (domain) — The bounded, runtime-only list of history entries that undo and redo use. `PRODUCT.md §10`, `ARCHITECTURE.md §11`. *Avoid:* "history" alone. Command history and emoji history are separate preferences. *In code:* `EditorHistory`.
 

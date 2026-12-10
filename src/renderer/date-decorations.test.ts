@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { dayNumberOf } from '../domain/calendar-date'
-import { KeywordMatcher } from '../domain/keywords'
 import { treeDecorations } from './date-decorations'
 import { DATE_LIKE_CLASS, richTextHtml, setSelectionRange, updateDateLikeUnderline } from './editor-dom'
 
@@ -10,32 +9,6 @@ const node = (text: string, links?: { start: number; end: number; url: string }[
   text,
   children: [],
   ...(links === undefined ? {} : { links }),
-})
-
-// @requirement PRODUCT.md §20.16.2
-it.each([
-  ['Visit New York', ['New', 'York'], ['New', 'York']],
-  ['New\t  York Boston', ['New', 'York', 'Boston'], ['New', 'York', 'Boston']],
-  ['New\u00a0York', ['New', 'York'], ['New', 'York']],
-  ['York City Hall', ['York', 'City Hall'], ['York', 'City Hall']],
-  ['New York City Hall', ['New York', 'City Hall'], ['New York', 'City Hall']],
-  ['Visit New York', ['New', 'York', 'New York'], []],
-  ['Visit York', ['York'], []],
-  ['Visit soon', ['York'], []],
-  ['New and York', ['New', 'York'], []],
-  ['New, York', ['New', 'York'], []],
-  ['New\nYork', ['New', 'York'], []],
-  ['York YORK', ['York'], []],
-])('underlines only different neighboring occurrences in %j', (text, phrases, expected) => {
-  const value = node(text)
-  const keywords = new KeywordMatcher(phrases)
-  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
-  const underlined = (decorations = treeDecorations(value, today, keywords) ?? []) =>
-    decorations
-      .filter(({ className }) => className.includes('keyword-adjacent'))
-      .map(({ start, end }) => text.slice(start, end))
-
-  expect(underlined()).toEqual(expected)
 })
 
 // @requirement PRODUCT.md §20.11

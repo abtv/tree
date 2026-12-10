@@ -311,9 +311,9 @@ test.describe('active row (one editing mode)', () => {
         document: {
           roots: [
             { id: 'origin', text: 'Previous row', children: [] },
-            { id: 'rich', text: 'Wordtag ', children: [] },
+            // The date renders the rich editor.
+            { id: 'rich', text: 'Wordtag 2026-10-09 ', children: [] },
           ],
-          keywords: ['Wordtag'],
         },
         location: { currentParentId: null, selectedNodeId: 'origin' },
       })
@@ -328,7 +328,7 @@ test.describe('active row (one editing mode)', () => {
       const prefix = 'abcdefghij'.repeat(14)
       await input.pressSequentially(prefix)
 
-      await expect(input).toHaveText(`${prefix}Wordtag`)
+      await expect(input).toHaveText(`${prefix}Wordtag 2026-10-09`)
       await expect(input).toBeFocused()
       await expect.poll(async () => (await highlight(row)).top).toBe(20)
       await window.keyboard.press('Shift')
@@ -339,7 +339,7 @@ test.describe('active row (one editing mode)', () => {
       })
       await expect.poll(async () => (await highlight(row)).top).toBe(20)
       await input.pressSequentially('a')
-      await expect(input).toHaveText(`${prefix}aWordtag`)
+      await expect(input).toHaveText(`${prefix}aWordtag 2026-10-09`)
       await expect.poll(async () => (await highlight(row)).top).toBe(20)
     },
   )

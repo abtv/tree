@@ -295,39 +295,6 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['Alpha', 'Bravo', 'Charlie'])
   })
 
-  // @requirement PRODUCT.md §20.16.4
-  it('restores search focus to the selected keyword heading or editor instead of the row the heading left', async () => {
-    const f = await fixture({
-      document: { roots: [node('parent', 'apple context'), node('child', 'apple note')], keywords: ['apple'] },
-    })
-    const stale = f.input('parent')
-    const editor = f.input('child')
-
-    act(() => {
-      f.store.openKeyword('apple')
-      f.store.selectKeywordHeading()
-    })
-    const heading = document.createElement('h1')
-    heading.className = 'keyword-heading-text'
-    heading.tabIndex = 0
-    editor.classList.add('node-input')
-    const prompt = document.createElement('input')
-    document.body.append(heading, prompt)
-    prompt.focus()
-
-    act(() => f.result.current.restoreSearchFocus())
-
-    expect(document.activeElement).toBe(heading)
-    expect(document.activeElement).not.toBe(stale)
-
-    act(() => f.store.selectNode('child', 2))
-    prompt.focus()
-
-    act(() => f.result.current.restoreSearchFocus())
-
-    expect(document.activeElement).toBe(editor)
-  })
-
   it('restores the saved image caret after search cancellation without a new selection owner', async () => {
     const f = await fixture({ document: { roots: [image('apple text')] } })
     const input = f.input()

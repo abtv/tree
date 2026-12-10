@@ -12,8 +12,7 @@ interface LeaderSurface {
   isTarget(target: Element): boolean
 }
 
-const isNoteTarget = (target: Element): boolean =>
-  target.closest('.node-input') !== null || target.matches('.keyword-heading-text')
+const isNoteTarget = (target: Element): boolean => target.closest('.node-input') !== null
 
 export type VimLeaderRouter = (
   event: KeyboardEvent<HTMLElement>,

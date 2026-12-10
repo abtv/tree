@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { SearchResult } from '../application/keyword-search'
+import type { NodeResult as SearchResult } from '../application/node-result'
 import { GlobalSearchSession } from './global-search-session'
 
 const initial: readonly SearchResult[] = [
@@ -257,17 +257,5 @@ describe('global Search session', () => {
     session.close()
 
     expect(changed).toHaveBeenCalledOnce()
-  })
-
-  // @requirement PRODUCT.md §20.16.3
-  it('distinguishes a keyword from a node with the same id', () => {
-    const { session, requests } = fixture()
-    session.edit('same')
-    requests[0]!.publish([
-      { id: 'same', text: 'Same keyword', path: null, keyword: true },
-      { id: 'same', text: 'Same node', path: null },
-    ])
-
-    expect(session.takeResult(0)).toEqual({ id: 'same', kind: 'keyword' })
   })
 })

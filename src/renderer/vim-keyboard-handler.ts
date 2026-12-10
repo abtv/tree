@@ -568,8 +568,6 @@ export function handleVimKey(
     vim.setMode('visual')
     setSelectionRange(input, cursor, moveCharacterOffset(node.text, cursor, 1))
   } else if (!visual && event.key === 'V') {
-    // A sibling range would reach real siblings that a keyword view does not list (§20.16.4).
-    if (snapshot.status === 'ready' && snapshot.keywordView !== undefined) return handled()
     if (vim.nodeVisual.enter(node.id)) {
       setSelectionRange(input, cursor, cursor)
       vim.setMode('visual-node')

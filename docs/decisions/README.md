@@ -44,5 +44,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Accepted | 2026-12-06 |
 | [0039](0039-screenshot-baselines-compared-on-the-capturing-host.md) | Screenshot Baselines Compared on the Capturing Host | Accepted | 2026-12-08 |
 | [0040](0040-remove-agenda.md) | Remove Agenda | Accepted | 2026-12-09 |
+| [0041](0041-reduce-keywords-to-completion.md) | Reduce Keywords to Completion | Accepted | 2026-12-10 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

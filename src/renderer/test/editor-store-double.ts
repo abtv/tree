@@ -6,7 +6,6 @@ import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../../application/exp
 import { buildVisibleRows } from '../../application/visible-rows'
 import { EditorSearch } from '../../application/editor-search'
 import { EmojiHistory } from '../../application/emoji-history'
-import { KeywordMatcher } from '../../domain/keywords'
 
 /** The public surface of `EditorStore`, without the class's private branding. */
 export type EditorStorePublic = { [K in keyof EditorStore]: EditorStore[K] }
@@ -29,7 +28,6 @@ export type EditorStoreSnapshotInput =
       focus?: FocusIntent
       structuralVersion?: number
       expansion?: import('../../application/expansion-state').ExpansionState
-      keywordView?: Extract<EditorSnapshot, { status: 'ready' }>['keywordView']
       saveError?: string
       operationError?: string
       persistenceLocked?: boolean
@@ -89,18 +87,8 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     starTarget: undefined,
     toggleStarNode: vi.fn(() => false),
     toggleMarkNode: vi.fn(() => false),
-    keywordMatcher: vi.fn(() => new KeywordMatcher([])),
-    toggleKeyword: vi.fn(() => false),
-    toggleKeywordPhrase: vi.fn(() => false),
-    keywordRanges: vi.fn(() => []),
-    pathKeywordRanges: vi.fn(() => []),
-    keywordOccurrence: vi.fn(() => undefined),
-    openKeyword: vi.fn(() => false),
-    openKeywordSearchResult: vi.fn(),
-    selectKeywordHeading: vi.fn(() => false),
-    selectFirstKeywordRow: vi.fn(() => false),
-    createFromKeywordHeading: vi.fn(() => false),
-    getKeywordViewNodes: vi.fn(() => []),
+    keywords: vi.fn(() => []),
+    toggleKeyword: vi.fn(() => undefined),
     searchOrigin: vi.fn((offset: number) => ({ nodeId: 'a', offset })),
     searchAll: vi.fn((_query, publish) => {
       publish([])

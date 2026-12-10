@@ -3,7 +3,6 @@ import type { SearchScope } from '../domain/search-scope'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
-import { keywordViewRows, type KeywordViewState } from './keyword-view'
 import { expandNode, governingViewOwner, isNodeExpanded, type ExpansionState } from './expansion-state'
 import type { EditorSnapshot, FocusIntent } from './editor-store-types'
 
@@ -14,12 +13,8 @@ type SearchView = { expansion: ExpansionState }
 
 export type SearchReveal = SearchView & { location: Location; focus: Omit<FocusIntent, 'token'> }
 
-/**
- * The displayed rows search works in. A keyword view opened at the root keeps the root location, yet its key differs
- * from the Tree's, because the Tree rows are left.
- */
+/** The displayed rows search works in: the current parent's. */
 function scopeKeyOf(state: ReadySnapshot): string {
-  if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
   return `tree:${state.location.currentParentId ?? ''}`
 }
 
@@ -36,25 +31,13 @@ function selectedPath(state: ReadySnapshot): Set<string> {
   return new Set(locateNode(state.document, state.location.selectedNodeId)?.ancestors.map((node) => node.id) ?? [])
 }
 
-/** A keyword view's rows, listed only when Find first reads them, so typing without Find costs nothing. */
-function lazyRowScope(state: ReadySnapshot, view: KeywordViewState): SearchScope {
-  let nodeIds: readonly string[] | undefined
-  return {
-    kind: 'rows',
-    get nodeIds() {
-      nodeIds ??= keywordViewRows(state.document, view).map((row) => row.node.id)
-      return nodeIds
-    },
-  }
-}
-
 /** Owns search navigation and its temporary folds; the store publishes view changes and schedules saves. */
 export class EditorSearch {
   public readonly session = new SearchSession()
   private readonly opened = new Set<string>()
   private state: ReadySnapshot | undefined
   private revision = 0
-  private scope: SearchScope = { kind: 'tree', parentId: null }
+  private scope: SearchScope = { parentId: null }
   private navigation: NavigationQueue | undefined
   private applying = false
   private anchor: SearchDestination | undefined
@@ -80,25 +63,17 @@ export class EditorSearch {
   public update(state: ReadySnapshot): void {
     const previous = this.state
     this.state = state
-    // A keyword view's rows change with its own folds and listed members, not only with the document.
-    const changedProjection =
-      state.keywordView !== undefined &&
-      (previous?.keywordView?.members !== state.keywordView.members ||
-        previous.keywordView.expansion !== state.keywordView.expansion)
     const changedScope = changesScope(state, previous)
     const changedDocument = previous?.document !== state.document
     // A fold belongs to the expansion view it opened in.
     if (previous !== undefined && previous.expansion.viewOwnerId !== state.expansion.viewOwnerId) this.opened.clear()
     if (!this.applying && previous?.focus !== state.focus && this.session.getSnapshot().draft === undefined)
       this.interruptNavigation()
-    if (!changedScope && !changedDocument && !changedProjection) return
+    if (!changedScope && !changedDocument) return
     this.cancelNavigation()
     if (changedDocument) this.revision++
     if (changedScope) this.opened.clear()
-    this.scope =
-      state.keywordView !== undefined
-        ? lazyRowScope(state, state.keywordView)
-        : { kind: 'tree', parentId: state.location.currentParentId }
+    this.scope = { parentId: state.location.currentParentId }
     this.session.replaceContext({
       document: state.document,
       revision: this.revision,
@@ -138,13 +113,6 @@ export class EditorSearch {
   }
 
   public origin(state: ReadySnapshot, offset: number): SearchPosition {
-    // The keyword heading stands above the first row, so Find from it starts before every displayed match:
-    // an offset before the first row's text puts even a match at its start after the origin.
-    const view = state.keywordView
-    if (view?.headingSelected === true) {
-      const first = keywordViewRows(state.document, view)[0]
-      if (first !== undefined) return { nodeId: first.node.id, offset: -1 }
-    }
     return { nodeId: state.location.selectedNodeId, offset }
   }
 
@@ -176,13 +144,6 @@ export class EditorSearch {
     const found = locateNode(state.document, destination.nodeId)
     if (found === undefined) return undefined
     const parentId = state.location.currentParentId
-    // A keyword view searches only its displayed rows, so a match needs no fold and Tree's stay as they are.
-    if (state.keywordView !== undefined)
-      return {
-        expansion: state.expansion,
-        location: { ...state.location, selectedNodeId: destination.nodeId },
-        focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
-      }
     let expansion = state.expansion
     let inScope = parentId === null
     for (const ancestor of found.ancestors) {
@@ -245,14 +206,13 @@ export class EditorSearch {
   }
 
   /**
-   * Search folds end with their scope or view: a Tree location change, opening a keyword view, or a star
-   * change that switches the expansion view. They close as Escape closes them, before the runtime activates
+   * Search folds end with their scope or view: a Tree location change, or a star change that switches the
+   * expansion view. They close as Escape closes them, before the runtime activates
    * the next view, so a view that copies its expansion never inherits them.
    */
   public closeFoldsLeavingScope(next: ReadySnapshot, previous: EditorSnapshot): void {
     if (previous.status !== 'ready') return
     const leaves = changesScope(next, previous)
-    // Search in a keyword view opens no Tree fold (`revealView`), so a scope left from a keyword view has none here.
     if (this.opened.size === 0) return
     if (next.expansion.viewOwnerId !== previous.expansion.viewOwnerId) return
     // Only a document change, such as a star, can change the view that governs an unchanged location.

@@ -9,10 +9,10 @@ export interface SearchText extends SearchOccurrence {
   readonly text: string
 }
 
-export type SearchScope =
-  | { readonly kind: 'tree'; readonly parentId: NodeId | null }
-  /** The displayed rows of a keyword view, in display order (`docs/PRODUCT.md` §20.16.4). */
-  | { readonly kind: 'rows'; readonly nodeIds: readonly NodeId[] }
+/** The current parent's subtree, or the whole document at the root level (`parentId` null). */
+export interface SearchScope {
+  readonly parentId: NodeId | null
+}
 
 /** Stack memory scales with depth, not sibling count. No cold whole-document index. */
 function* forest(roots: readonly TreeNode[]): Generator<TreeNode, void> {
@@ -30,29 +30,16 @@ function* forest(roots: readonly TreeNode[]): Generator<TreeNode, void> {
 }
 
 export function* searchScope(document: Document, scope: SearchScope): SearchWork<SearchText> {
-  if (scope.kind === 'tree') {
-    if (scope.parentId === null) {
-      for (const node of forest(document.roots)) yield { nodeId: node.id, text: node.text }
-      return
-    }
-    for (const node of forest(document.roots)) {
-      if (node.id === scope.parentId) {
-        for (const descendant of forest([node])) yield { nodeId: descendant.id, text: descendant.text }
-        return
-      }
-      yield undefined
-    }
+  if (scope.parentId === null) {
+    for (const node of forest(document.roots)) yield { nodeId: node.id, text: node.text }
     return
   }
-  // Build references incrementally, once per execution. Never copy text or flattened rows.
-  const nodes = new Map<NodeId, TreeNode>()
   for (const node of forest(document.roots)) {
-    nodes.set(node.id, node)
+    if (node.id === scope.parentId) {
+      for (const descendant of forest([node])) yield { nodeId: descendant.id, text: descendant.text }
+      return
+    }
     yield undefined
-  }
-  for (const nodeId of scope.nodeIds) {
-    const node = nodes.get(nodeId)
-    yield node === undefined ? undefined : { nodeId: node.id, text: node.text }
   }
 }
 

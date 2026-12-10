@@ -7,7 +7,7 @@ const context: SearchContext = {
   document: { roots: [{ id: 'a', text: 'aa aa', children: [] }] },
   revision: 1,
   scopeKey: 'root',
-  scope: { kind: 'tree', parentId: null },
+  scope: { parentId: null },
 }
 const origin = { nodeId: 'a', offset: 0 }
 
@@ -731,7 +731,7 @@ it('recounts when the scope object changes without changing its key', () => {
   session.edit('aa')
   harness.flush()
 
-  session.replaceContext({ ...context, scope: { kind: 'tree', parentId: 'a' } })
+  session.replaceContext({ ...context, scope: { parentId: 'a' } })
 
   expect(session.getSnapshot()).toMatchObject({ draft: 'aa', pending: true })
   expect(session.getSnapshot().count).toBeUndefined()

@@ -11,11 +11,8 @@ import {
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { SearchImageExcerpt } from '../application/node-result'
-import { keywordQueryMatches } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
-import type { KeywordRange } from '../domain/keywords'
 import { resultExcerpt } from './search-result-excerpt'
-import { underlinedKeywords } from './keyword-decoration'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
@@ -29,7 +26,6 @@ import {
   type SearchDestination,
 } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
-import { KeywordIcon } from './KeywordIcon'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { matchingSearchDestinations, SEARCH_DESTINATIONS } from './search-destinations'
 import { useSearchDecorations } from './search-decorations'
@@ -129,27 +125,19 @@ interface SearchMeasurement {
 function SearchResultText({
   text,
   query,
-  queryMatcher,
   revealKey,
   onReveal,
   struckMatches = NO_MATCHES,
-  keywordMatches = NO_MATCHES,
   excerpt = false,
 }: {
   text: string
   query: string
-  /** Finds the matches of `query` instead of Search highlighting, as keyword results compare text. */
-  queryMatcher?: ((text: string, query: string) => readonly TextMatch[]) | undefined
   revealKey?: symbol | undefined
   onReveal(): void
   struckMatches?: readonly TextMatch[] | undefined
-  /** Keyword occurrences in a node's text or path (`docs/PRODUCT.md` §20.16.2). */
-  keywordMatches?: readonly KeywordRange[] | undefined
   excerpt?: boolean
 }): React.JSX.Element {
-  const searched = useSearchDecorations(text, queryMatcher === undefined ? query : '', true)
-  const found = useMemo(() => queryMatcher?.(text, query), [queryMatcher, text, query])
-  const matches = found ?? searched
+  const matches = useSearchDecorations(text, query, true)
   const firstMatch = useRef<HTMLElement>(null)
   const reveal = useRef<{ key: symbol; ready: boolean }>(undefined)
   useEffect(() => {
@@ -167,25 +155,20 @@ function SearchResultText({
     }
   }, [matches, onReveal, revealKey])
 
-  // The spans below are rendered in text order, so one cursor walks each range list once.
-  const pieces = new ResultTextPieces(struckMatches, keywordMatches, underlinedKeywords(text, keywordMatches))
+  // The spans below are rendered in text order, so one cursor walks the struck ranges once.
+  const pieces = new ResultTextPieces(struckMatches)
 
-  /** Splits a span at struck-through and keyword boundaries; each piece carries the classes covering it. */
+  /** Splits a span at struck-through boundaries. */
   function renderText(start: number, end: number): React.ReactNode {
-    return pieces.split(start, end).map(({ start: from, end: to, struck, keyword, keywordUnderlined }) => {
-      const classes = [
-        ...(struck ? ['node-text-struck'] : []),
-        ...(keyword ? ['keyword-text'] : []),
-        ...(keywordUnderlined ? ['keyword-adjacent'] : []),
-      ]
-      return classes.length === 0 ? (
-        text.slice(from, to)
-      ) : (
-        <span className={classes.join(' ')} key={from}>
+    return pieces.split(start, end).map(({ start: from, end: to, struck }) =>
+      struck ? (
+        <span className="node-text-struck" key={from}>
           {text.slice(from, to)}
         </span>
-      )
-    })
+      ) : (
+        text.slice(from, to)
+      ),
+    )
   }
 
   const first = matches[0]
@@ -337,10 +320,9 @@ export function GlobalSearchPopup({
     // From Help the notes editor takes focus back only in `beforeVisit`.
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
-    // The store decides whether workspace tabs apply. A keyword view records the caret from when Search
-    // opened; a node result records the live caret, which leaving Help may have restored.
-    if (target.kind === 'keyword') store.openKeywordSearchResult(target.id, openingCaret.current ?? caret)
-    else store.openSearchResult(target.id, caret ?? openingCaret.current)
+    // The store decides whether workspace tabs apply. A result records the live caret, which leaving Help may
+    // have restored.
+    store.openSearchResult(target.id, caret ?? openingCaret.current)
   }
 
   useEffect(
@@ -610,7 +592,7 @@ export function GlobalSearchPopup({
   const resultTotal = String(items.length)
   const counterWidth = `${Math.max(capacityDigits, resultTotal.length)}ch`
   const heading = items[0]?.destination ? 'Destinations' : completedQuery === '' ? initialHeading : 'Results'
-  // The list after the destinations names what it holds: marked, starred and keywords, or search results.
+  // The list after the destinations names what it holds: marked and starred nodes, or search results.
   const afterDestinationsHeading = completedQuery === '' ? initialHeading : 'Results'
   const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
   const resultKeys = '↑↓ Select   ↵ Open   Esc Close'
@@ -699,7 +681,7 @@ export function GlobalSearchPopup({
                 const active = index === selected
                 const headingSelected = active && selectedPart === 'heading'
                 const nodeSelected = active && selectedPart === 'node'
-                const kind = item.destination !== undefined ? 'destination' : item.keyword ? 'keyword' : 'node'
+                const kind = item.destination !== undefined ? 'destination' : 'node'
                 const thumbnail = item.attachment && (
                   <AttachmentThumbnail
                     attachmentId={item.attachment.id}
@@ -720,7 +702,6 @@ export function GlobalSearchPopup({
                       text={item.path}
                       query={highlightQuery}
                       struckMatches={item.pathStruckMatches}
-                      keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
                       revealKey={headingSelected && !pending ? resultRevealKey : undefined}
                       onReveal={requestReveal}
                     />
@@ -729,12 +710,8 @@ export function GlobalSearchPopup({
                 const title = item.imageExcerpt?.replacesTitle ? null : (
                   <SearchResultText
                     text={item.text}
-                    excerpt={workspaceTabsAvailable === true && !item.keyword}
+                    excerpt={workspaceTabsAvailable === true}
                     query={highlightQuery}
-                    queryMatcher={item.keyword ? keywordQueryMatches : undefined}
-                    keywordMatches={
-                      item.keyword || item.destination ? undefined : store.keywordRanges(item.id, item.text)
-                    }
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
                   />
@@ -743,7 +720,7 @@ export function GlobalSearchPopup({
                   <div
                     key={`${kind}:${item.id}`}
                     className="recent-node-entry"
-                    data-result-id={item.keyword || item.destination ? undefined : item.id}
+                    data-result-id={item.destination ? undefined : item.id}
                     data-search-destination={item.destination}
                     data-result-index={index}
                     onMouseDown={(event) => event.preventDefault()}
@@ -773,15 +750,6 @@ export function GlobalSearchPopup({
                           <span className="recent-node-root recent-node-leading-icon location-icon" aria-hidden="true">
                             <OutlineRootIcon />
                           </span>
-                        ) : item.keyword ? (
-                          <span
-                            className="recent-node-root recent-node-leading-icon location-icon"
-                            role="img"
-                            aria-label="Keyword"
-                            title="Keyword"
-                          >
-                            <KeywordIcon />
-                          </span>
                         ) : item.starred ? (
                           <span className="node-star" role="img" aria-label="Starred">
                             ★
@@ -790,7 +758,7 @@ export function GlobalSearchPopup({
                           <span className="node-mark" role="img" aria-label="Marked" />
                         ) : null}
                         <span
-                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}${item.keyword ? ' keyword-text' : ''}`}
+                          className={`recent-node-text${item.struckThrough && item.imageExcerpt === undefined ? ' node-text-struck' : ''}`}
                         >
                           {item.imageExcerpt?.ancestor !== undefined && <ImageExcerpt excerpt={item.imageExcerpt} />}
                           {title && item.imageExcerpt !== undefined ? (
@@ -806,7 +774,7 @@ export function GlobalSearchPopup({
                           )}
                           {!workspaceTabsAvailable && thumbnail}
                         </span>
-                        {item.destination === undefined && !item.keyword && item.path === null ? (
+                        {item.destination === undefined && item.path === null ? (
                           <span
                             className="recent-node-root location-icon"
                             role="img"
@@ -823,7 +791,6 @@ export function GlobalSearchPopup({
                             text={item.path}
                             query={highlightQuery}
                             struckMatches={item.pathStruckMatches}
-                            keywordMatches={store.pathKeywordRanges(item.parentId, item.path)}
                             revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                             onReveal={requestReveal}
                           />

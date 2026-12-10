@@ -51,13 +51,6 @@ interface NodeRowProps {
   visualSelected?: boolean
   pinned?: boolean
   pinnedOffset?: number
-  /** A keyword view's passive ancestor-path heading drawn above the row. */
-  pathLabel?: string | undefined
-  /**
-   * Whether the list can draw path headings. Every row is then wrapped in a path group, so a heading that
-   * appears or disappears never remounts the row and its focused editor.
-   */
-  pathGroups?: boolean
 }
 
 export const NodeRow = memo(function NodeRow({
@@ -85,10 +78,7 @@ export const NodeRow = memo(function NodeRow({
   visualSelected = false,
   pinned = false,
   pinnedOffset = 0,
-  pathLabel,
-  pathGroups = false,
 }: NodeRowProps): React.JSX.Element {
-  const grouped = pathGroups || pathLabel !== undefined
   const attach = useCallback((element: HTMLDivElement | null) => rowRef?.(node.id, element), [node.id, rowRef])
 
   const hasChildren = node.children.length > 0
@@ -113,7 +103,7 @@ export const NodeRow = memo(function NodeRow({
     ...(dropLevel === undefined ? {} : { '--drop-level': dropLevel }),
   } as CSSProperties
 
-  const row = (
+  return (
     <div
       className={className}
       data-depth={depth}
@@ -133,7 +123,7 @@ export const NodeRow = memo(function NodeRow({
       }}
       onPointerDown={onPointerDown && ((event) => onPointerDown(node, index, event))}
       onPointerLeave={onPointerLeave && ((event) => onPointerLeave(node.id, event))}
-      ref={rowRef === undefined || grouped ? undefined : attach}
+      ref={rowRef === undefined ? undefined : attach}
       style={style}
     >
       {readOnly ? null : <TouchDragSurface />}
@@ -188,14 +178,6 @@ export const NodeRow = memo(function NodeRow({
         />
       ) : null}
       {renderInput(node, `Node ${index + 1}`, currentMatch)}
-    </div>
-  )
-  if (!grouped) return row
-  // The group, not the row, is measured, so windowed offsets include the path heading.
-  return (
-    <div className="keyword-path-group" data-group-node-id={node.id} ref={rowRef === undefined ? undefined : attach}>
-      {pathLabel === undefined ? null : <div className="keyword-path-label">{pathLabel}</div>}
-      {row}
     </div>
   )
 })

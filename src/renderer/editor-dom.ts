@@ -470,11 +470,6 @@ export function getCaret(element: HTMLElement): number {
   return textOffsetAtBoundary(element, range.startContainer, range.startOffset)
 }
 
-/** The UTF-16 text offset at which `node`, a descendant of `element`, starts. */
-export function textOffsetOf(element: HTMLElement, node: Node): number {
-  return textOffsetAtBoundary(element, node, 0)
-}
-
 /** Read a boundary's UTF-16 text offset without changing the live selection. */
 function textOffsetAtBoundary(element: HTMLElement, container: Node, boundaryOffset: number): number {
   if (!element.contains(container)) return 0

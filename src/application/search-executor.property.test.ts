@@ -34,7 +34,7 @@ it('navigates both directions through the same ordered corpus after reorder and 
               id: 1,
               revision: 1,
               scopeKey: 'root',
-              scope: { kind: 'tree', parentId: null },
+              scope: { parentId: null },
               document: { roots: ordered },
               query: 'x',
               operation: { kind: 'navigate', origin, direction, count },
@@ -60,8 +60,7 @@ it('preserves streaming navigation from captured, matching, manual and missing o
       fc.nat(),
       fc.integer({ min: 0, max: 12 }),
       fc.constantFrom(1, 2, 19, Number.MAX_SAFE_INTEGER),
-      fc.boolean(),
-      (sizes, seed, offset, count, rows) => {
+      (sizes, seed, offset, count) => {
         const roots = sizes.map((size, index) => ({ id: String(index), text: 'á '.repeat(size), children: [] }))
         const context: SearchRequest = {
           id: 1,
@@ -69,7 +68,7 @@ it('preserves streaming navigation from captured, matching, manual and missing o
           scopeKey: 'test',
           document: { roots },
           query: '́',
-          scope: rows ? { kind: 'rows', nodeIds: roots.map((root) => root.id) } : { kind: 'tree', parentId: null },
+          scope: { parentId: null },
           operation: { kind: 'count', collect: { origin: { nodeId: '0', offset: 0 } } },
         }
         const harness = searchHarness()
@@ -129,7 +128,8 @@ function literalJump(
   }
 }
 
-function verifyRetainedOrder(view: 'Tree' | 'keyword view') {
+// Per-test mutation coverage instruments every match in the generated 8k-character nodes.
+it('keeps retained search positions in literal order', () => {
   const nodeText = fc.array(fc.constantFrom('a', 'a', 'b', ' '), { maxLength: 12 }).map((chars) => chars.join(''))
   const step = fc.record({
     origin: fc.constantFrom('repeat', 'repeat', 'repeat', 'manual'),
@@ -145,9 +145,8 @@ function verifyRetainedOrder(view: 'Tree' | 'keyword view') {
       fc.option(fc.record({ at: fc.nat(), size: fc.integer({ min: 8100, max: 8250 }) }), { freq: 3 }),
       fc.constantFrom('a', 'aa', 'ab'),
       fc.option(fc.nat()),
-      fc.array(fc.nat(), { maxLength: 24 }),
       fc.array(step, { minLength: 1, maxLength: 40 }),
-      (texts, large, query, narrow, rowPicks, steps) => {
+      (texts, large, query, narrow, steps) => {
         const roots = texts.map(([own, ...children], i) => ({
           id: `r${i}`,
           text: own!,
@@ -157,14 +156,9 @@ function verifyRetainedOrder(view: 'Tree' | 'keyword view') {
           const node = { id: 'large', text: 'a'.repeat(large.size), children: [] }
           roots.splice(large.at % (roots.length + 1), 0, node)
         }
-        const ids = roots.flatMap((root) => [root.id, ...root.children.map((child) => child.id)])
-        // A keyword view lists each row once, in its own display order.
-        const rowIds = new Set(rowPicks.map((pick) => ids[pick % ids.length]!))
-        if (large !== null) rowIds.add('large')
         const parents = roots.filter((root) => root.children.length > 0)
         const zoomedId = narrow === null || parents.length === 0 ? null : parents[narrow % parents.length]!.id
-        const scope: SearchScope =
-          view === 'keyword view' ? { kind: 'rows', nodeIds: [...rowIds] } : { kind: 'tree', parentId: zoomedId }
+        const scope: SearchScope = { parentId: zoomedId }
         const document = { roots }
         const occurrences = [...searchScope(document, scope)].filter((item): item is SearchText => item !== undefined)
         // These generated queries and rows are ASCII; their literal offsets are also their caret offsets.
@@ -194,14 +188,6 @@ function verifyRetainedOrder(view: 'Tree' | 'keyword view') {
         }
       },
     ),
-    // Keep 100 generated cases across both views.
-    { numRuns: propertyRuns(50) },
+    { numRuns: propertyRuns(100) },
   )
-}
-
-// Per-test mutation coverage instruments every match in the generated 8k-character nodes.
-it.each(['Tree', 'keyword view'] as const)(
-  'keeps retained search positions in literal order in %s',
-  verifyRetainedOrder,
-  15_000,
-)
+}, 15_000)

@@ -118,25 +118,18 @@ test(
     }
     await keys(window, 'Space', 's')
     await expect(search).toBeFocused()
-    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
-    const keyword = window.getByRole('option', { name: 'Keyword Research', exact: true })
-    await expect(keyword.locator('.keyword-text')).toHaveCSS('font-weight', '700')
-    await keyword.click()
-    const heading = window.getByRole('heading', { name: 'Research', exact: true })
-    await expect(heading).toBeFocused()
-    await keys(window, 'Control+o')
-    await expect(editor).toBeFocused()
+    // A keyword is never a Search result.
+    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list'])
 
-    await keys(window, 'Space', 's')
     await search.fill('re')
-    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
+    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list'])
     await search.fill('rep')
     await expect(titles).toHaveText(['report draft'])
     await keys(window, 'Enter')
     await expect(node(window, 2)).toBeFocused()
 
     await keys(window, 'Space', 's')
-    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list', 'Research'])
+    await expect(titles).toHaveText(['report draft', 'review notes', 'reading list'])
     await keys(window, 'Escape')
     await expect(node(window, 2)).toBeFocused()
 
@@ -156,7 +149,7 @@ test(
 )
 
 // @requirement PRODUCT.md §20.2.32
-test('goes to the root from a nested location, keywords and Help', async ({ userDataDir }) => {
+test('goes to the root from a nested location and Help', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -166,7 +159,6 @@ test('goes to the root from a nested location, keywords and Help', async ({ user
           children: [{ id: 'branch', text: 'Planning', children: [{ id: 'leaf', text: 'Call Alex', children: [] }] }],
         },
       ],
-      keywords: ['Alex'],
     },
     location: { currentParentId: 'branch', selectedNodeId: 'leaf' },
   })
@@ -189,16 +181,6 @@ test('goes to the root from a nested location, keywords and Help', async ({ user
 
   await keys(window, 'l', 'Space', 'r')
   await expect(root).toHaveJSProperty('selectionStart', 1)
-
-  await enterBranch()
-  await keys(window, 'Space', 's')
-  await window.getByRole('option', { name: 'Keyword Alex', exact: true }).click()
-  const heading = window.getByRole('heading', { name: 'Alex', exact: true })
-  await expect(heading).toBeVisible()
-  await keys(window, 'k')
-  await expect(heading).toBeFocused()
-  await keys(window, 'Space', 'r')
-  await expectRoot()
 
   await enterBranch()
   await keys(window, 'Space', 'h', 'h')

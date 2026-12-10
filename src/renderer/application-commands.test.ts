@@ -98,6 +98,21 @@ describe('toggleKeywordAtCaret', () => {
   })
 
   // @requirement PRODUCT.md §20.16.1
+  it.each([
+    { result: { keyword: 'Carol', added: true }, message: 'Added keyword “Carol”.' },
+    { result: { keyword: 'Carol now', added: false }, message: 'Removed keyword “Carol now”.' },
+    { result: undefined, message: undefined },
+  ])('returns the status message $message for the toggle result', ({ result, message }) => {
+    const store = createEditorStoreDouble({ snapshot: treeSnapshot })
+    vi.mocked(store.toggleKeyword).mockReturnValue(result)
+    focusedEditor(6)
+
+    const shown = toggleKeywordAtCaret(store, undefined)
+
+    expect(shown).toBe(message)
+  })
+
+  // @requirement PRODUCT.md §20.16.1
   it('does nothing without a focused node editor', () => {
     const store = createEditorStoreDouble({ snapshot: treeSnapshot })
 
@@ -119,16 +134,5 @@ describe('toggleSelectedFold', () => {
     expect(store.applyFold).toHaveBeenCalledExactlyOnceWith('toggle', 'meet')
     expect(vim.commandState.pending).toBeUndefined()
     expect(vim.mode).toBe('insert')
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  it('leaves the folds unchanged on the selected keyword heading', () => {
-    const store = createEditorStoreDouble({
-      snapshot: { ...treeSnapshot, keywordView: { label: 'Carol', headingSelected: true } as never },
-    })
-
-    toggleSelectedFold(store, undefined)
-
-    expect(store.applyFold).not.toHaveBeenCalled()
   })
 })

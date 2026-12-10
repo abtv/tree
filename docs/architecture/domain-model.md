@@ -83,7 +83,7 @@ Attachment references may contain the optional image size `width` and `height`; 
 
 ### 5.2 Attachment Search Text
 
-Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors, local search, date and keyword recognition, or title highlights.
+Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors, local search, date recognition, or title highlights.
 
 Automatic OCR after image paste uses the OCR queue and its native service (§17.1). It publishes metadata without a history entry and enriches retained undo/redo documents using one temporary node/document memo, preserving attachment summaries and subtree sharing. Removing an attachment removes its search text; canceled jobs cannot restore it. Automatic queued entries contain identities only and canceled pending entries are pruned. `reindex-all-images` scans the document once to enqueue unique image identities through the hidden OCR path. A reindex job can transfer to another node referencing the same image when its original node disappears; removal of the last owner cancels it permanently.
 
@@ -149,7 +149,7 @@ Entering a node changes the current parent.
 
 Leaving a node moves up one parent level and selects the node just left (PRODUCT.md §7.1).
 
-`ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. A keyword view uses its origin while valid and falls back to the root location. The store measures rows in the Tree view for entry and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent, keyword origin and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
+`ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. The store measures rows in the Tree view for entry and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
 
 ---
 

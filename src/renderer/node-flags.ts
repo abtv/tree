@@ -12,14 +12,9 @@ export function nodeFlagsLabel(node: NodeFlags): string | undefined {
 /**
  * The heading names the categories in the empty-query Search list (§20.14).
  */
-export function initialSearchHeading(items: readonly (NodeFlags & { readonly keyword?: true })[]): string {
+export function initialSearchHeading(items: readonly NodeFlags[]): string {
   const marked = items.some((item) => item.marked)
   const starred = items.some((item) => item.starred)
-  if (items.some((item) => item.keyword)) {
-    if (marked && starred) return 'Marked, starred and keywords'
-    if (marked || starred) return marked ? 'Marked and keywords' : 'Starred and keywords'
-    return 'Keywords'
-  }
   if (marked !== starred) return marked ? 'Marked' : 'Starred'
   return 'Marked and starred'
 }

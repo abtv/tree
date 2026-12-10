@@ -1,5 +1,4 @@
 import type { TreeNode } from '../domain/document'
-import type { KeywordMatcher, KeywordRange } from '../domain/keywords'
 import type { TextMatch } from '../domain/text-search'
 
 export interface SearchImageExcerpt {
@@ -32,28 +31,9 @@ export function label(node: TreeNode): string {
   return text || (node.attachment === undefined ? 'Empty node' : 'Image')
 }
 
-/** The path text of these ancestors: their compact labels in order, as Search and a keyword view show it. */
+/** The path text of these ancestors: their compact labels in order, as Search shows it. */
 export function pathText(ancestors: readonly TreeNode[]): string {
   return ancestors.map(label).join(PATH_SEPARATOR)
-}
-
-/** The position in the compact label of each offset in the node text that the label shows. */
-function labelOffsets(text: string): readonly number[] {
-  const shown = text.slice(0, LABEL_LENGTH)
-  // The trimmed leading whitespace run would have collapsed to one character.
-  const leading = /^\s/.test(shown) ? 1 : 0
-  const offsets: number[] = []
-  let position = 0
-  let previousSpace = false
-  // UTF-16 offsets, like keyword ranges; whitespace is never half of a surrogate pair.
-  for (let index = 0; index < shown.length; index += 1) {
-    offsets.push(Math.max(0, position - leading))
-    const space = /\s/.test(shown[index]!)
-    if (!space || !previousSpace) position += 1
-    previousSpace = space
-  }
-  offsets.push(position - leading)
-  return offsets
 }
 
 export function resultText(node: TreeNode): string {
@@ -73,29 +53,6 @@ export function completionPath(ancestors: readonly TreeNode[]): Pick<NodeResult,
     ...(ancestors.length > 0 ? { parentId: ancestors[ancestors.length - 1]!.id } : {}),
     ...(pathStruckMatches.length > 0 ? { pathStruckMatches } : {}),
   }
-}
-
-/**
- * Keyword occurrences in a path built from these ancestors. Each ancestor contributes the occurrences
- * it shows itself, outside its hyperlinks, placed at its compact label; one the label cuts off is left out.
- * The occurrences are the ones the node shows in Tree, cached per node by the matcher.
- */
-export function pathKeywords(ancestors: readonly TreeNode[], matcher: KeywordMatcher): readonly KeywordRange[] {
-  const ranges: KeywordRange[] = []
-  let offset = 0
-  for (const ancestor of ancestors) {
-    const occurrences = matcher.nodeKeywords(ancestor)
-    // Occurrences are in text order, so the first one the label cuts off ends the walk.
-    const shown = occurrences.findIndex(({ end }) => end > LABEL_LENGTH)
-    if (shown !== 0 && occurrences.length > 0) {
-      const offsets = labelOffsets(ancestor.text)
-      for (const { start, end, key } of shown < 0 ? occurrences : occurrences.slice(0, shown)) {
-        ranges.push({ start: offset + offsets[start]!, end: offset + offsets[end]!, key })
-      }
-    }
-    offset += label(ancestor).length + PATH_SEPARATOR.length
-  }
-  return ranges
 }
 
 export function nodePresentation(

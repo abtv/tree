@@ -151,94 +151,45 @@ it('names the list parts once per result list instead of rescanning it while the
   expect(markReads).toBeLessThan(starred.length)
 })
 
-// @requirement PRODUCT.md §20.16.3
-it('opens a keyword result with its captured editor caret, even when a node shares its id', () => {
+// @requirement PRODUCT.md §20.14.7
+it.each([true, false])('opens a node with the live caret (tabs available: %s)', (workspaceTabsAvailable) => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
-  vi.mocked(store.initialSearchResults).mockReturnValue([
-    { id: 'alpha', text: 'Starred note', path: null, starred: true },
-    { id: 'alpha', text: 'Alpha', path: null, keyword: true },
-  ])
+  vi.mocked(store.initialSearchResults).mockReturnValue([{ id: 'note', text: 'Note', path: null }])
   render(
     <>
-      <textarea className="node-input" defaultValue="alpha" aria-label="Editor" />
+      <textarea className="node-input" defaultValue="alpha beta" aria-label="Editor" />
       <GlobalSearchPopup
         store={store}
         shortcuts={APPLE_SHORTCUTS}
         blocked={false}
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
-        beforeVisit={vi.fn()}
+        // Leaving Help, for example, can move the live caret after Search opened.
+        beforeVisit={() => editor.setSelectionRange(4, 4)}
+        workspaceTabsAvailable={workspaceTabsAvailable}
       />
     </>,
   )
   const editor = screen.getByLabelText<HTMLTextAreaElement>('Editor')
-  editor.focus()
-  editor.setSelectionRange(2, 2)
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
-  const dialog = screen.getByRole('dialog', { name: 'Search' })
-  const keyword = screen.getByRole('option', { name: /Alpha$/ })
+  const openAndChoose = (name: RegExp): void => {
+    editor.focus()
+    editor.setSelectionRange(2, 2)
+    fireEvent.keyDown(editor, { key: ';', metaKey: true })
+    fireEvent.click(screen.getByRole('option', { name }))
+  }
 
-  const nodeRows = dialog.querySelectorAll('[data-result-id="alpha"]')
-  expect(nodeRows).toHaveLength(1)
-  expect(nodeRows[0]).toHaveTextContent('Starred note')
+  openAndChoose(/^Note/)
 
-  fireEvent.click(keyword)
-
-  expect(store.openKeywordSearchResult).toHaveBeenCalledWith('alpha', 2)
-  expect(store.openSearchResult).not.toHaveBeenCalled()
+  // The store decides whether workspace tabs apply, so the popup sends the same command either way.
+  expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-// @requirement PRODUCT.md §20.14.7
-// @requirement PRODUCT.md §20.16.3
-it.each([true, false])(
-  'opens a keyword with the caret from opening Search and a node with the live caret (tabs available: %s)',
-  (workspaceTabsAvailable) => {
-    const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
-    vi.mocked(store.initialSearchResults).mockReturnValue([
-      { id: 'note', text: 'Note', path: null },
-      { id: 'alex', text: 'Alex', path: null, keyword: true },
-    ])
-    render(
-      <>
-        <textarea className="node-input" defaultValue="alpha beta" aria-label="Editor" />
-        <GlobalSearchPopup
-          store={store}
-          shortcuts={APPLE_SHORTCUTS}
-          blocked={false}
-          isEditorComposing={() => false}
-          beforeOpen={vi.fn()}
-          // Leaving Help, for example, can move the live caret after Search opened.
-          beforeVisit={() => editor.setSelectionRange(4, 4)}
-          workspaceTabsAvailable={workspaceTabsAvailable}
-        />
-      </>,
-    )
-    const editor = screen.getByLabelText<HTMLTextAreaElement>('Editor')
-    const openAndChoose = (name: RegExp): void => {
-      editor.focus()
-      editor.setSelectionRange(2, 2)
-      fireEvent.keyDown(editor, { key: ';', metaKey: true })
-      fireEvent.click(screen.getByRole('option', { name }))
-    }
-
-    openAndChoose(/Alex$/)
-    openAndChoose(/^Note/)
-
-    // The store decides whether workspace tabs apply, so the popup sends the same commands either way.
-    expect(store.openKeywordSearchResult).toHaveBeenCalledExactlyOnceWith('alex', 2)
-    expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4)
-    expect(store.openKeyword).not.toHaveBeenCalled()
-  },
-)
-
 // @requirement PRODUCT.md §20.14.2
-// @requirement PRODUCT.md §20.16.3
-it('leads keyword and destination rows with their icon, before the title', () => {
+it('leads destination rows with their icon, before the title', () => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([
     { id: 'star', text: 'Starred note', path: null, starred: true },
-    { id: 'alex', text: 'Alex', path: null, keyword: true },
   ])
   render(
     <>
@@ -258,11 +209,9 @@ it('leads keyword and destination rows with their icon, before the title', () =>
   editor.focus()
   fireEvent.keyDown(editor, { key: ';', metaKey: true })
 
-  const keywordLine = screen.getByRole('option', { name: /Alex$/ }).querySelector('.recent-node-title-line')!
   const destinationLine = screen.getByRole('option', { name: 'Top level' }).querySelector('.recent-node-title-line')!
 
-  expect(keywordLine.firstElementChild).toBe(screen.getByRole('img', { name: 'Keyword' }))
-  expect(keywordLine.lastElementChild).toBe(keywordLine.querySelector('.recent-node-text'))
+  expect(screen.queryByRole('img', { name: 'Keyword' })).not.toBeInTheDocument()
   expect(destinationLine.firstElementChild).toHaveClass('recent-node-leading-icon')
   expect(destinationLine.lastElementChild).toBe(destinationLine.querySelector('.recent-node-text'))
   expect(screen.getByRole('img', { name: 'Starred' })).toBeInTheDocument()
@@ -600,27 +549,31 @@ it('reveals a distant match when its highlights finish after the initial selecti
   expect(screen.getByRole('searchbox')).toHaveFocus()
 })
 
-// @requirement PRODUCT.md §20.16.2
+// @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §22.1
-it('reads each keyword range a bounded number of times while highlighting a result with many matches', () => {
+it('reads each struck path range a bounded number of times while highlighting a path with many matches', () => {
   vi.useFakeTimers()
   const { store } = setup()
   const count = 2_000
-  const occurrences = Array.from({ length: count }, (_, index) => ({
-    start: index * 7,
-    end: index * 7 + 6,
-    key: index % 2 === 0 ? 'launch' : 'branch',
-  }))
+  // Each struck ancestor word ("Launch" or "Branch") is six characters, followed by a space.
+  const struck = Array.from({ length: count }, (_, index) => ({ start: index * 7, end: index * 7 + 6 }))
   let reads = 0
-  const counted = new Proxy(occurrences, {
+  const counted = new Proxy(struck, {
     get(target, key, receiver) {
       if (typeof key === 'string' && /^\d+$/.test(key)) reads++
       return Reflect.get(target, key, receiver) as unknown
     },
   })
-  vi.mocked(store.keywordRanges).mockReturnValue(counted)
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
-    publish([{ id: 'long', text: 'Launch Branch '.repeat(count / 2), path: null }])
+    publish([
+      {
+        id: 'long',
+        text: 'Note',
+        path: 'Launch Branch '.repeat(count / 2),
+        parentId: 'parent',
+        pathStruckMatches: counted,
+      },
+    ])
     return vi.fn()
   })
 
@@ -629,7 +582,7 @@ it('reads each keyword range a bounded number of times while highlighting a resu
 
   const list = screen.getByRole('listbox')
   expect(list.querySelectorAll('.node-search-match')).toHaveLength(count)
-  expect([...list.querySelectorAll('.keyword-text.keyword-adjacent')].map((span) => span.textContent)).toEqual(
+  expect([...list.querySelectorAll('.node-text-struck')].map((span) => span.textContent)).toEqual(
     Array.from({ length: count / 2 }, () => ['Laun', 'ch', 'Bran', 'ch']).flat(),
   )
   // A few renders, each reading every range a constant number of times; a per-fragment rescan reads millions.

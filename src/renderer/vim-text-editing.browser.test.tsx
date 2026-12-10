@@ -155,10 +155,11 @@ it('preserves an intervening hyperlink and undoes a disjoint dot replay in one s
 // @requirement PRODUCT.md §4.3
 // @requirement PRODUCT.md §20.2.20
 it('projects word and text-object ranges into a native rich-text selection', async () => {
-  const text = 'go [éx 👩‍💻] one two'
+  // The leading date renders the rich editor.
+  const text = '2026-10-09 [éx 👩‍💻] one two'
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'a', text, children: [] }], keywords: ['go'] },
+    document: { roots: [{ id: 'a', text, children: [] }] },
     location: { currentParentId: null, selectedNodeId: 'a' },
   })
   const editor = () => editorLabelled(container, 'Node 1')
@@ -168,7 +169,7 @@ it('projects word and text-object ranges into a native rich-text selection', asy
   setCaret(editor(), text.indexOf('é'))
 
   await userEvent.keyboard('dw')
-  await expect.poll(() => nodeText(editor())).toBe('go [👩‍💻] one two')
+  await expect.poll(() => nodeText(editor())).toBe('2026-10-09 [👩‍💻] one two')
   await userEvent.keyboard('u')
   await expect.poll(() => nodeText(editor())).toBe(text)
 

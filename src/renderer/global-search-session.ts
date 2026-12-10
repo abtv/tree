@@ -1,8 +1,8 @@
-import type { SearchResult } from '../application/keyword-search'
+import type { NodeResult } from '../application/node-result'
 import { moveSuggestionIndex } from './completion-controller'
 
 export type SearchDestination = 'root'
-export type GlobalSearchItem = SearchResult & { readonly destination?: SearchDestination }
+export type GlobalSearchItem = NodeResult & { readonly destination?: SearchDestination }
 
 interface SearchSource {
   initial(): readonly GlobalSearchItem[]
@@ -32,7 +32,7 @@ const closed: GlobalSearchSnapshot = {
 export function startsSearchGroup(items: readonly GlobalSearchItem[], index: number): boolean {
   const item = items[index]!
   const previous = items[index - 1]
-  return item.path !== previous?.path || item.parentId !== previous?.parentId || item.keyword !== previous?.keyword
+  return item.path !== previous?.path || item.parentId !== previous?.parentId
 }
 
 export function hasGroupHeading(items: readonly GlobalSearchItem[], index: number): boolean {
@@ -132,7 +132,7 @@ export class GlobalSearchSession {
   public takeResult(
     index = this.snapshot.selected,
     part = this.snapshot.selectedPart,
-  ): { id: string; kind: 'node' | 'keyword' } | { kind: 'destination'; destination: SearchDestination } | undefined {
+  ): { id: string; kind: 'node' } | { kind: 'destination'; destination: SearchDestination } | undefined {
     if (this.snapshot.pending) return undefined
     const item = this.snapshot.items?.[index]
     if (item?.destination !== undefined) {
@@ -142,7 +142,7 @@ export class GlobalSearchSession {
     const target = part === 'heading' ? item?.parentId : item?.id
     if (target === undefined) return undefined
     this.close()
-    return { id: target, kind: item?.keyword ? 'keyword' : 'node' }
+    return { id: target, kind: 'node' }
   }
 
   private search(query: string, change: 'edit' | 'refresh'): void {

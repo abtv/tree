@@ -2,18 +2,6 @@ import type { TreeNode } from '../domain/document'
 import { dayNumberOf } from '../domain/calendar-date'
 import { findCanonicalDates } from '../domain/date-recognition'
 import { dateLikeDecorations, type TextDecoration } from './editor-dom'
-import type { KeywordMatcher } from '../domain/keywords'
-import { underlinedKeywords } from './keyword-decoration'
-
-function keywordDecorations(node: TreeNode, keywords: KeywordMatcher | undefined): TextDecoration[] {
-  const ranges = keywords?.nodeKeywords(node) ?? []
-  const underlined = underlinedKeywords(node.text, ranges)
-  return ranges.map((range) => ({
-    start: range.start,
-    end: range.end,
-    className: underlined?.has(range) ? 'keyword-text keyword-adjacent' : 'keyword-text',
-  }))
-}
 
 /** Local calendar day for presentation. */
 export function localToday(): number {
@@ -27,11 +15,7 @@ function dateColor(day: number, today: number): string {
 }
 
 /** Undecorated Tree rows keep the plain textarea. */
-export function treeDecorations(
-  node: TreeNode,
-  today = localToday(),
-  keywords?: KeywordMatcher,
-): TextDecoration[] | undefined {
+export function treeDecorations(node: TreeNode, today = localToday()): TextDecoration[] | undefined {
   const decorations = [
     ...findCanonicalDates(node.text, node.links).map((date) => ({
       start: date.start,
@@ -39,7 +23,6 @@ export function treeDecorations(
       className: `date-text ${dateColor(date.day, today)}`,
     })),
     ...dateLikeDecorations(node),
-    ...keywordDecorations(node, keywords),
   ].sort((left, right) => left.start - right.start)
   return decorations.length === 0 ? undefined : decorations
 }

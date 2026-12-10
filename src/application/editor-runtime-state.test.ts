@@ -94,39 +94,6 @@ describe('EditorRuntimeState', () => {
     })
   })
 
-  describe('leaving the keyword view', () => {
-    const origin = { location: { currentParentId: null, selectedNodeId: 'root' }, cursor: 0 }
-    const keywordView = {
-      key: 'alex',
-      label: 'Alex',
-      origin,
-      members: new Set(['root']),
-      expansion: COLLAPSED_EXPANSION_STATE,
-      headingSelected: false,
-    }
-
-    function readyState(): EditorRuntimeState {
-      const state = new EditorRuntimeState()
-      state.replaceReady({
-        status: 'ready',
-        document: createInitialDocument('root'),
-        location: origin.location,
-        focus: state.newFocus('root', 0),
-        structuralVersion: 0,
-        expansion: COLLAPSED_EXPANSION_STATE,
-      })
-      return state
-    }
-
-    it('keeps the keyword view at the top level of Tree', () => {
-      const state = readyState()
-
-      state.replaceReady({ ...state.ready(), keywordView })
-
-      expect(state.ready().keywordView).toBe(keywordView)
-    })
-  })
-
   describe('releasing the node index of a replaced document', () => {
     function readyState(document = createInitialDocument('root')): EditorRuntimeState {
       const state = new EditorRuntimeState()

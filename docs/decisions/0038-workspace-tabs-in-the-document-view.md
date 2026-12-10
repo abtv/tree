@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-06
 
-[ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag.
+[ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag. [ADR 0041](0041-reduce-keywords-to-completion.md) removes the keyword view and replaces the keyword tab rule below in the same way: a saved tab with `keyword` reopens at its saved Tree place, and no save writes the field.
 
 ## Context
 

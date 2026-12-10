@@ -14,7 +14,6 @@ import type { ShortcutProfile } from './shortcut-profile'
 
 export interface ActiveWorkspacePlace {
   readonly currentParentId: NodeId | null
-  readonly keywordLabel?: string | undefined
 }
 
 /** A pointer movement shorter than this is a press, not a drag. */
@@ -150,12 +149,7 @@ export function WorkspaceTabBar({
         const selected = index === tabs.active
         const title = workspaceTabTitle(
           document,
-          selected
-            ? active
-            : {
-                currentParentId: tab.place?.location.currentParentId ?? null,
-                keywordLabel: tab.place?.keyword?.view.label,
-              },
+          selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },
         )
         const digit = workspaceTabShortcutDigit(index, tabs.tabs.length)
         const dragged = dragOffset?.id === tab.id

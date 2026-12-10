@@ -6,7 +6,6 @@ import {
   closeApp,
   expect,
   launchTree,
-  lockSystemClipboard,
   node,
   parent,
   readPersisted,
@@ -152,42 +151,6 @@ test(
 async function caret(window: Page): Promise<number> {
   return window.evaluate(() => (document.activeElement as HTMLTextAreaElement).selectionStart)
 }
-
-// @requirement PRODUCT.md §20.14.7
-test(
-  'focuses Top level when an open keyword view has lost its original branch',
-  { tag: '@input' },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      version: 7,
-      document: {
-        roots: [
-          { id: 'project', text: 'Alex project', children: [{ id: 'child', text: 'Ask Alex', children: [] }] },
-          { id: 'other', text: 'Alex is here', children: [] },
-        ],
-        keywords: ['Alex'],
-      },
-      location: { currentParentId: 'project', selectedNodeId: 'child' },
-    })
-    const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
-    const editor = (id: string) => window.locator(`[data-node-id="${id}"] .node-input`)
-    await editor('child')
-      .locator('.keyword-text')
-      .click({ modifiers: ['Meta'] })
-    await expect(window.getByRole('heading', { name: 'Alex', exact: true })).toBeVisible()
-    await editor('project').click()
-    // `dd` also writes the system clipboard (PRODUCT.md §20.2.22).
-    await lockSystemClipboard()
-    await window.keyboard.type('dd')
-    await expect(editor('project')).toHaveCount(0)
-
-    await visitSearch(window, 'Top level', () => window.keyboard.press('Meta+t'))
-
-    await expect(window.locator('.keyword-location-bar')).toHaveCount(0)
-    await expect(editor('other')).toBeFocused()
-    await expect(tabs(window)).toHaveCount(2)
-  },
-)
 
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
@@ -595,87 +558,48 @@ test(
   },
 )
 
-// @requirement PRODUCT.md §20.14
-// @requirement PRODUCT.md §20.16.3
+// A file saved before ADR 0041 may hold a tab that showed the removed keyword view (`keyword`). Loading ignores the
+// field, so each such tab opens at its saved Tree place.
+// @requirement PRODUCT.md §27.1
+// @requirement PRODUCT.md §27.3
 test(
-  'reuses a keyword tab for both keyboard and pointer Search results',
-  { tag: '@input' },
-  async ({ userDataDir }, testInfo) => {
-    seedDocument(userDataDir, { ...seed, document: { ...seed.document, keywords: ['Beta'] } })
-    const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
-    const search = window.getByRole('searchbox', { name: 'Search query' })
-    const result = window.getByRole('option', { name: 'Keyword Beta', exact: true })
-    await window.keyboard.press('i')
-    await window.keyboard.press('Meta+;')
-    await expect(result).toHaveCount(1)
-    await search.press('ArrowUp')
-    await search.press('Enter')
+  'opens tabs saved with the removed keyword view at their Tree places and saves them without it',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      version: 7,
+      document: { ...seed.document, keywords: ['Beta'] },
+      location: { currentParentId: null, selectedNodeId: 'b' },
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 1,
+          list: [{ location: { currentParentId: 'a', selectedNodeId: 'a2' }, keyword: 'Beta' }, { keyword: 'Beta' }],
+        },
+      },
+    })
+    const first = await launchTree(userDataDir, { vimPreference: false })
 
-    await expect(tabs(window)).toHaveCount(2)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(window.getByRole('heading', { name: 'Beta' })).toBeVisible()
+    expect(await titles(first.window)).toEqual(['Alpha', 'Top level'])
+    expect(await activeIndex(first.window)).toBe(1)
+    await expect(first.window.locator('[data-node-id="b"] .node-input')).toBeFocused()
+    await expect(first.window.getByRole('heading', { name: 'Beta', exact: true })).toHaveCount(0)
 
-    await window.keyboard.press('Meta+1')
-    expect(await titles(window)).toEqual(['Top level', 'Beta'])
-    await window.keyboard.press('Meta+;')
-    await result.click()
+    await first.window.keyboard.press('Meta+1')
 
-    await expect(tabs(window)).toHaveCount(2)
-    expect(await activeIndex(window)).toBe(1)
-    await expect(window.getByRole('heading', { name: 'Beta' })).toBeVisible()
-    await window.screenshot({ path: testInfo.outputPath('search-keyword-tab.png') })
+    await expect(parent(first.window)).toHaveValue('Alpha')
+    await expect(first.window.locator('[data-node-id="a2"] .node-input')).toBeFocused()
+
+    await closeApp(first.app)
+
+    const saved = readPersisted(userDataDir)
+    expect((saved.document as { keywords?: string[] }).keywords).toEqual(['Beta'])
+    expect(saved.view?.workspaceTabs).toEqual({
+      active: 0,
+      list: [{}, { location: { currentParentId: null, selectedNodeId: 'b' }, selectedRowTop: expect.any(Number) }],
+    })
   },
 )
-
-// @requirement PRODUCT.md §20.16.4
-// @requirement PRODUCT.md §27.1
-test('reopens a keyword tab that Search opened after a restart', { tag: '@boundary' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    ...seed,
-    document: { ...seed.document, keywords: ['Beta'] },
-    location: { currentParentId: 'a', selectedNodeId: 'a2' },
-  })
-  const first = await launchTree(userDataDir, { vimPreference: false })
-  // Without a query, Search lists the keyword and no node named like it.
-  await first.window.keyboard.press('Meta+;')
-  await first.window.getByRole('option', { name: 'Keyword Beta', exact: true }).click()
-
-  await expect(first.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
-
-  await closeApp(first.app)
-
-  expect(readPersisted(userDataDir).view?.workspaceTabs?.list).toEqual([
-    { location: { currentParentId: 'a', selectedNodeId: 'a2' }, selectedRowTop: expect.any(Number) },
-    { keyword: 'Beta' },
-  ])
-
-  // Active at launch, the tab shows the keyword view instead of the Tree place it was opened from.
-  const second = await launchTree(userDataDir, { vimPreference: false })
-
-  await expect(second.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
-  await expect(second.window.locator('.keyword-location-bar')).toHaveCount(1)
-  expect(await titles(second.window)).toEqual(['Alpha', 'Beta'])
-  expect(await activeIndex(second.window)).toBe(1)
-  // The first row is selected: the node Beta, whose text holds the keyword.
-  await expect(second.window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-
-  await second.window.keyboard.press('Meta+1')
-
-  await expect(parent(second.window)).toHaveValue('Alpha')
-
-  await closeApp(second.app)
-
-  // Inactive at launch, it shows the keyword view when it becomes active.
-  const third = await launchTree(userDataDir, { vimPreference: false })
-
-  expect(await titles(third.window)).toEqual(['Alpha', 'Beta'])
-  expect(await activeIndex(third.window)).toBe(0)
-
-  await third.window.keyboard.press('Meta+2')
-
-  await expect(third.window.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
-  await expect(third.window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-})
 
 // @requirement PRODUCT.md §20.14
 test(

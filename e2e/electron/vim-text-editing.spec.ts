@@ -84,11 +84,11 @@ test.describe('Vim editing: text editing', () => {
     'deletes, replaces, puts after and overwrites a joined emoji whole (rich)',
     { tag: '@input' },
     async ({ userDataDir }) => {
-      const prefix = 'go'
+      const prefix = '2026-10-09'
       const emoji = '👩🏽‍🚀'
-      // A keyword on the first word renders the rich editor without shifting any character offset.
+      // A date as the first word renders the rich editor without shifting any character offset.
       seedDocument(userDataDir, {
-        document: { roots: [{ id: 'first', text: `${prefix} ${emoji}z`, children: [] }], keywords: [prefix] },
+        document: { roots: [{ id: 'first', text: `${prefix} ${emoji}z`, children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'first' },
       })
       const { window } = await launchTree(userDataDir)

@@ -433,11 +433,6 @@ const cases: PersistedStateCase[] = [
     }),
     decision: 'accept',
   },
-  {
-    name: 'accepts workspace tabs whose keyword the document does not have',
-    state: workspaceTabsState({ active: 0, list: [{ keyword: 'Gone' }, { location: rootLocation, keyword: 'Gone' }] }),
-    decision: 'accept',
-  },
   ...[
     { name: 'an empty tab list', tabs: { active: 0, list: [] } },
     { name: 'an active index past the last tab', tabs: { active: 1, list: [{}] } },
@@ -458,7 +453,6 @@ const cases: PersistedStateCase[] = [
       tabs: { active: 0, list: [{}, { location: rootLocation, selectedRowTop: -1 }] },
     },
     { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
-    { name: 'a keyword that is not text', tabs: { active: 0, list: [{ keyword: 1 }] } },
     { name: 'no value', tabs: null },
     { name: 'a list wrapper that is an array', tabs: [] },
     { name: 'no tab list', tabs: { active: 0 } },
@@ -489,6 +483,7 @@ const cases: PersistedStateCase[] = [
     error: 'The saved view state is invalid.',
   })),
   ...removedAgendaCases(),
+  ...removedKeywordViewCases(),
 ]
 
 function workspaceTabsState(workspaceTabs: unknown): unknown {
@@ -527,6 +522,26 @@ function removedAgendaCases(): PersistedStateCase[] {
     {
       name: 'a workspace tab flag of the removed Agenda that is not true',
       state: workspaceTabsState({ active: 0, list: [{ agenda: 'yes' }] }),
+    },
+  ].map(({ name, state }): PersistedStateCase => ({ name: `accepts ${name}`, state, decision: 'accept' }))
+}
+
+/**
+ * A workspace tab could show the removed keyword view. Its `keyword` is not read, so no value in it can make a
+ * file that an earlier build saved an invalid candidate (ADR 0041).
+ */
+function removedKeywordViewCases(): PersistedStateCase[] {
+  return [
+    {
+      name: 'workspace tabs that showed the removed keyword view',
+      state: workspaceTabsState({
+        active: 0,
+        list: [{ keyword: 'Gone' }, { location: rootLocation, keyword: 'Gone' }],
+      }),
+    },
+    {
+      name: 'a workspace tab keyword of the removed keyword view that is not text',
+      state: workspaceTabsState({ active: 0, list: [{ keyword: 1 }] }),
     },
   ].map(({ name, state }): PersistedStateCase => ({ name: `accepts ${name}`, state, decision: 'accept' }))
 }
@@ -735,6 +750,39 @@ describe('persisted state validator conformance', () => {
     const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
 
     // The tab that showed Agenda reopens as an ordinary tab at its saved Tree place.
+    expect(parsed).toStrictEqual({
+      version: 7,
+      document: validState.document,
+      location: validState.location,
+      view: {
+        expandedIds: [],
+        workspaceTabs: { active: 1, list: [{ location: tree, selectedRowTop: 12 }, { pinned: true }] },
+      },
+    })
+  })
+
+  // @requirement PRODUCT.md §27.1
+  it('reopens a tab that showed the removed keyword view at its saved Tree place', () => {
+    const tree = { currentParentId: null, selectedNodeId: 'root' }
+    const stored = {
+      ...validState,
+      version: 8,
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 1,
+          list: [
+            { location: tree, selectedRowTop: 12, keyword: 'Alex' },
+            { keyword: 'Alex', pinned: true },
+          ],
+        },
+      },
+    }
+
+    expect(validatePersistedState(stored)).toBe(stored)
+
+    const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
+
     expect(parsed).toStrictEqual({
       version: 7,
       document: validState.document,

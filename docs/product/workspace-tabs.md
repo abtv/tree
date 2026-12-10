@@ -9,13 +9,13 @@ The tab commands are available while the notes are open. They do nothing while a
 ### 27.1 Opening and Closing Tabs
 
 * `Cmd+T` opens Search (§20.14). It creates no tab until the user chooses a destination that needs one. A new tab opens immediately after the active tab and becomes active.
-* Global Search activates a tab that already shows the location its result opens, or opens a new tab at the result (§20.14.7). A keyword result opens a new tab when no tab shows that keyword.
+* Global Search activates a tab that already shows the location its result opens, or opens a new tab at the result (§20.14.7).
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A pinned tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active.
 * With Vim editing enabled, choosing another tab, opening a tab or closing the active tab returns to Normal mode before the new tab becomes active. A command that leaves the active tab unchanged keeps the current mode.
 * The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
-* A tab that showed a keyword view opened or chosen by Search (§27.3) reopens that keyword view as Search opens it, with its first row selected (§20.16.4), over the Tree place where the view was opened. When the keyword no longer exists, the tab reopens at that Tree place. A tab that showed a keyword view opened in place reopens at the Tree place where the view was opened.
+* Notes saved while a tab showed a keyword view, which left the product (§20.16), reopen that tab at its saved Tree place.
 * Opening, closing, moving, pinning and unpinning a tab are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
 ### 27.2 Choosing a Tab
@@ -30,17 +30,16 @@ The tab commands are available while the notes are open. They do nothing while a
 
 Each tab keeps its own place: the current parent, the selected node, the caret offset, the selected row's position in the window, and the return positions of Back (§7.1).
 
-All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; it moves the current tab to the change as Undo does. A keyword view stays open (§20.16.4).
+All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; it moves the current tab to the change as Undo does.
 
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, a current parent that no longer exists leaves the tab at the top level, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
-* A keyword view opened or chosen by global Search (§20.16.4) stays in its tab until the view or tab closes. Opening its own keyword again in place, such as by `Cmd+click` on an occurrence in the view, keeps it so. Switching back restores the selection if it still exists. A keyword view opened in place by clicking an occurrence and not chosen by Search closes when its tab is left. That tab returns to the Tree place where the view was opened.
 * Find (§20.2.26) belongs to the place it searched, so a tab change closes it and focus stays in the editor.
 
 ### 27.4 Tab Strip
 
 While two or more tabs are open, the tabs replace the title `Tree` in the window's top strip (§20.5). With one tab the strip shows the title as before.
 
-* The tab title is the text of the tab's current parent. At the top level it is the outline root icon, and in a keyword view the keyword. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
+* The tab title is the text of the tab's current parent. At the top level it is the outline root icon. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
 * Tabs share a continuous rounded track and have equal widths. The active tab has an inset capsule. A thin divider separates adjacent inactive tabs. Pins use the secondary text color. The right end keeps an empty drag area as wide as the inset for window controls at the left. When tabs exceed the available width, the track scrolls horizontally and keeps the activated tab in view. Inactive tabs use the secondary text color, and the active tab uses the ordinary text color.
 * A tab shows its close button at its left edge while the pointer is over it. Its right edge shows the shortcut that chooses it in a dimmed label, `⌘1` through `⌘8`, and `⌘9` on the last tab. The strip has no add-tab control.
 * Dragging a tab moves it: it follows the pointer within the strip and changes places with a neighbor when the pointer passes half of that neighbor's width. The dragged tab is active. A short press without movement only selects it.

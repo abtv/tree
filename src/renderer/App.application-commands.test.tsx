@@ -121,23 +121,6 @@ it('marks the selection extended to whole words from the command panel in standa
   expect(keywords(f)).toEqual(['Carol now'])
 })
 
-// @requirement PRODUCT.md §20.16.4
-it.each(['Leader', 'command panel'] as const)(
-  'removes the keyword of the selected keyword heading from the %s',
-  async (path) => {
-    const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Bob', 'Carol'] } })
-    act(() => f.store.openKeyword('bob'))
-    const heading = screen.getByRole('heading', { name: 'Bob' })
-    await f.focus(heading)
-
-    if (path === 'Leader') await pressLeader(f, heading, 't', 'k')
-    else await runPanelCommand(f, heading, 'toggle-keyword')
-
-    expect(keywords(f)).toEqual(['Carol'])
-    expect(f.snapshot().keywordView?.headingSelected).toBe(true)
-  },
-)
-
 // @requirement PRODUCT.md §2.4
 // @requirement PRODUCT.md §20.2.32
 it.each(['Leader', 'shortcut'] as const)(
@@ -162,21 +145,3 @@ it.each(['Leader', 'shortcut'] as const)(
     expect(f.selection(input()).start).toBe(3)
   },
 )
-
-// @requirement PRODUCT.md §20.16.4
-it('leaves the folds unchanged with Leader e on the selected keyword heading', async () => {
-  const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Carol'] } })
-  act(() => {
-    f.store.openKeyword('carol')
-    f.store.selectKeywordHeading()
-  })
-  const heading = screen.getByRole('heading', { name: 'Carol' })
-  await f.focus(heading)
-  expect(f.snapshot().keywordView?.headingSelected).toBe(true)
-  const applyFold = vi.spyOn(f.store, 'applyFold')
-
-  await pressLeader(f, heading, 'e')
-
-  expect(applyFold).not.toHaveBeenCalled()
-  expect(f.snapshot().keywordView?.headingSelected).toBe(true)
-})

@@ -43,8 +43,11 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  /** `toggle-keyword` (§20.16.1), run after the panel has restored the editor and its selection. */
-  toggleKeyword(): void
+  /**
+   * `toggle-keyword` (§20.16.1), run after the panel has restored the editor and its selection. Returns the status
+   * bar message for the change, or undefined when nothing changed.
+   */
+  toggleKeyword(): string | undefined
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
@@ -236,7 +239,8 @@ export function useCommandPanel(options: {
             },
             toggleKeyword: async () => {
               // Closing the panel has already restored the editor and its selection.
-              toggleKeyword()
+              const text = toggleKeyword()
+              if (text !== undefined) setMessage(text)
             },
             reindexAllImages: async () => store.reindexAllImages(),
             showAbout: async () => {
@@ -452,6 +456,8 @@ export function useCommandPanel(options: {
     input,
     selected,
     message,
+    /** Shows command feedback on the left of the status bar until the next key press or two seconds pass. */
+    showMessage: setMessage,
     bindInput,
     matches,
     total: commands.length,

@@ -6,20 +6,12 @@ import {
   type PersistedWorkspaceTab,
   type PersistedWorkspaceTabs,
 } from '../domain/document'
-import type { KeywordViewState } from './keyword-view'
 import { ReturnPositions } from './return-positions'
 
 /** Where an inactive workspace tab stands (`docs/PRODUCT.md` §27.3); the active tab shows the editor snapshot. */
 export interface WorkspaceTabPlace {
   readonly location: Location
   readonly cursor: number
-  /** Search-opened keyword views stay in their tab and reopen after a restart. The tab's location remains its Tree origin. */
-  readonly keyword?: {
-    readonly view: KeywordViewState
-    readonly selectedNodeId: NodeId
-    readonly cursor: number
-    readonly rowTop: number | undefined
-  }
   /** The selected row's distance from the top of the window when the tab was left. */
   readonly rowTop?: number
   /** The Tree viewport before leaving, used when Search selects a different row on return. */
@@ -118,46 +110,29 @@ export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): Work
 
 /**
  * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single unpinned
- * Tree tab, which the saved location alone describes. A tab in a keyword view that Search opened keeps its
- * origin and the keyword; the view's rows and selection are not kept. `active` names what the active tab shows
- * beyond the saved location.
+ * tab, which the saved location alone describes.
  */
-export function persistedWorkspaceTabs(
-  state: WorkspaceTabs,
-  active: Pick<PersistedWorkspaceTab, 'keyword'>,
-): PersistedWorkspaceTabs | undefined {
-  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && active.keyword === undefined) return undefined
+export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspaceTabs | undefined {
+  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true) return undefined
   const list = state.tabs.map(({ place, pinned }, index): PersistedWorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
-    if (index === state.active) return { ...active, ...pin }
-    if (place === undefined) return pin
+    if (index === state.active || place === undefined) return pin
     // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
     const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
-    const keyword = place.keyword === undefined ? {} : { keyword: place.keyword.view.label }
-    return { location: place.location, ...rowTop, ...keyword, ...pin }
+    return { location: place.location, ...rowTop, ...pin }
   })
   return { active: state.active, list }
 }
 
 /**
  * The tabs a launch reopens from the document file. Tab ids restart at 0; every tab begins without Back
- * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1). `keywordPlace` gives the
- * keyword view a tab reopens, or undefined when the document no longer has its keyword; the tab then shows its
- * origin.
+ * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1).
  */
-export function restoredWorkspaceTabs(
-  saved: PersistedWorkspaceTabs,
-  keywordPlace: (origin: Location, keyword: string) => WorkspaceTabPlace['keyword'],
-): WorkspaceTabs {
-  const tabs = saved.list.map(({ location, selectedRowTop, keyword, pinned }, id): WorkspaceTab => {
+export function restoredWorkspaceTabs(saved: PersistedWorkspaceTabs): WorkspaceTabs {
+  const tabs = saved.list.map(({ location, selectedRowTop, pinned }, id): WorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
     if (id === saved.active || location === undefined) return { id, ...pin }
-    const view = keyword === undefined ? undefined : keywordPlace(location, keyword)
-    const shown = {
-      location,
-      ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }),
-      ...(view === undefined ? {} : { keyword: view }),
-    }
+    const shown = { location, ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }) }
     return { id, place: { ...shown, cursor: 0, returnPositions: new ReturnPositions() }, ...pin }
   })
   return { tabs, active: saved.active }
@@ -226,12 +201,8 @@ export type WorkspaceTabTitle = { readonly kind: 'root' } | { readonly kind: 'te
 /** What a tab shows as its title (`docs/PRODUCT.md` §27.4). */
 export function workspaceTabTitle(
   document: Document,
-  place: {
-    readonly currentParentId: NodeId | null
-    readonly keywordLabel?: string | undefined
-  },
+  place: { readonly currentParentId: NodeId | null },
 ): WorkspaceTabTitle {
-  if (place.keywordLabel !== undefined) return { kind: 'text', text: place.keywordLabel }
   if (place.currentParentId === null) return { kind: 'root' }
   const found = locateNode(document, place.currentParentId)
   // A tab whose parent was deleted shows the top level when it is activated, so it is titled that way.

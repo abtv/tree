@@ -13,7 +13,6 @@
   "e2e/electron/global-search.spec.ts": 7,
   "e2e/electron/hyperlink.spec.ts": 1,
   "e2e/electron/inline-expansion.spec.ts": 8,
-  "e2e/electron/keywords.spec.ts": 8,
   "e2e/electron/layout-density.spec.ts": 1,
   "e2e/electron/leave-layout-stability.spec.ts": 2,
   "e2e/electron/local-search.spec.ts": 12,

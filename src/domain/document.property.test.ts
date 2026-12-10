@@ -9,7 +9,6 @@ import {
   cloneNodeWithNewIds,
   collectAttachmentIds,
   createFirstChild,
-  createLastChild,
   deleteLink,
   deleteNode,
   editNodeContent,
@@ -831,8 +830,6 @@ describe('document invariants', () => {
         insertSiblingAfter(document, node.id, 'new-after')
         insertSiblingBefore(document, node.id, 'new-before')
         createFirstChild(document, node.id, 'new-child')
-        createLastChild(document, node.id, 'new-last-child', text)
-        createLastChild(document, null, 'new-last-root', text)
 
         splitNode(document, node.id, cursor, 'new-split')
         deleteNode(document, node.id)
@@ -867,8 +864,6 @@ describe('document invariants', () => {
           insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           replaceSiblingRange(document, node.id, 1, [cloneNodeWithNewIds(node, () => `range-${copiedId++}`)]),
           createFirstChild(document, node.id, 'new-child'),
-          createLastChild(document, node.id, 'new-last-child', text),
-          createLastChild(document, null, 'new-last-root', text),
           splitNode(document, node.id, cursor, 'new-split'),
           deleteNode(document, node.id),
           moveSibling(document, node.id, cursor),
@@ -916,8 +911,6 @@ describe('document invariants', () => {
           }),
           insertSiblingBefore(document, node.id, 'new-before'),
           createFirstChild(document, node.id, 'new-child'),
-          createLastChild(document, node.id, 'new-last-child', text),
-          createLastChild(document, null, 'new-last-root', text),
           splitNode(document, node.id, cursor, 'new-split'),
           deleteNode(document, node.id),
           moveSibling(document, node.id, cursor),
@@ -963,8 +956,6 @@ describe('document invariants', () => {
           insertSiblingBefore(document, node.id, 'new-before'),
           insertSubtreeSiblings(document, node.id, 'after', [node], () => `copy-${copiedId++}`),
           createFirstChild(document, node.id, 'new-child'),
-          createLastChild(document, node.id, 'new-last-child', text),
-          createLastChild(document, null, 'new-last-root', text),
           splitNode(document, node.id, cursor, 'new-split'),
           deleteNode(document, node.id),
           moveSibling(document, node.id, cursor),
@@ -1065,8 +1056,6 @@ describe('document invariants', () => {
           insertSiblingAfter(document, node.id, 'new-after'),
           insertSiblingBefore(document, node.id, 'new-before'),
           createFirstChild(document, node.id, 'new-child'),
-          createLastChild(document, node.id, 'new-last-child', text),
-          createLastChild(document, null, 'new-last-root', text),
           splitNode(document, node.id, cursor, 'new-split'),
           deleteNode(document, node.id),
           moveSibling(document, node.id, cursor),

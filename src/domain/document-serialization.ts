@@ -15,7 +15,7 @@ import {
 } from './document-types'
 import { isValidLocation } from './document-operations'
 import { normalizeLinks } from './document-links'
-import { findKeyword, keywordKey, normalizeKeywordList } from './keywords'
+import { normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
@@ -115,12 +115,7 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
   return {
     active: tabs.active,
     list: tabs.list.map((tab, index): PersistedWorkspaceTab => {
-      // A removed keyword leaves the tab at its Tree origin, as a restart then shows it.
-      const keyword = tab.keyword === undefined ? undefined : findKeyword(document, keywordKey(tab.keyword))
-      const flags = {
-        ...(keyword === undefined ? {} : { keyword }),
-        ...(tab.pinned === true ? { pinned: true as const } : {}),
-      }
+      const flags = tab.pinned === true ? { pinned: true as const } : {}
       if (index === tabs.active || tab.location === undefined) return flags
       const location = settledTabLocation(document, tab.location)
       const kept = location === tab.location && tab.selectedRowTop !== undefined
@@ -198,9 +193,9 @@ function isRowTop(value: unknown): value is number {
 
 /**
  * A tab list with at least one tab and an active index inside it. Only inactive tabs carry a place. A place
- * may name nodes the document no longer contains; parsing replaces it as §27.3 does. A keyword the document
- * no longer has is dropped when parsed. The `agenda` flag of a tab that showed the removed Agenda is ignored,
- * so that tab reopens at its saved place.
+ * may name nodes the document no longer contains; parsing replaces it as §27.3 does. The `agenda` flag of a
+ * tab that showed the removed Agenda (ADR 0040) and the `keyword` of a tab that showed the removed keyword view
+ * (ADR 0041) are ignored, so that tab reopens at its saved Tree place.
  */
 function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
   if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
@@ -209,7 +204,6 @@ function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
   return list.every((tab: unknown, index) => {
     if (
       !isRecord(tab) ||
-      (tab.keyword !== undefined && typeof tab.keyword !== 'string') ||
       (tab.pinned !== undefined && tab.pinned !== true) ||
       (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
     )

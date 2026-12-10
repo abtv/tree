@@ -188,7 +188,7 @@ export function advanceVimLeader(
 
 /**
  * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
- * Read-only rows (the keyword heading and the shortcut reference) deliberately recognize zero from the
+ * Read-only rows (the shortcut reference) deliberately recognize zero from the
  * command count only and restart a non-operator assembly; editable text retains its assembly.
  * Callers resolve awaited characters and their surface-specific prefixes before offering digits.
  */

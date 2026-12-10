@@ -11,9 +11,6 @@ import { attachmentImageCache } from '../infrastructure/renderer/electron-servic
 import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
-import { KeywordLocationBar } from './KeywordLocationBar'
-import { KeywordHeading } from './KeywordHeading'
-import { handleKeywordHeadingKey } from './keyword-heading-keys'
 import { quitTree, toggleKeywordAtCaret, toggleSelectedFold } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
@@ -180,14 +177,12 @@ export function App({
       stopVim?.()
     }
   }, [preferences, startupPreferences, store])
-  // The keyword heading is not an editor: while it holds the selection, no node editor takes focus.
-  const focus = state.status === 'ready' && state.keywordView?.headingSelected !== true ? state.focus : undefined
+  const focus = state.status === 'ready' ? state.focus : undefined
   const selectedNodeId = state.status === 'ready' ? state.location.selectedNodeId : undefined
   const persistenceLocked = state.status === 'ready' && state.persistenceLocked === true
   const isExpanded = useCallback(
     (nodeId: string): boolean =>
-      state.status === 'ready' &&
-      isNodeExpanded(state.keywordView?.expansion ?? state.expansion ?? COLLAPSED_EXPANSION_STATE, nodeId),
+      state.status === 'ready' && isNodeExpanded(state.expansion ?? COLLAPSED_EXPANSION_STATE, nodeId),
     [state],
   )
   const selectedImage =
@@ -483,16 +478,12 @@ export function App({
   const onToggleExpansion = useCallback(
     (node: TreeNode): void => {
       const before = store.getSnapshot()
-      // Only a collapse of the displayed folds hides rows: a strict descendant of the collapsing node, unless
-      // a keyword view lists it as its own row. The collapsing node's own row stays visible, and an unrelated
-      // row's selection, caret, and focus must stay untouched, so every check runs before the toggle.
+      // Only a collapse of the displayed folds hides rows: a strict descendant of the collapsing node. The
+      // collapsing node's own row stays visible, and an unrelated row's selection, caret, and focus must stay
+      // untouched, so every check runs before the toggle.
       const isHiddenByCollapse = (nodeId: string): boolean =>
         before.status === 'ready' && store.foldHidesRow(node.id, nodeId)
-      // While the keyword heading holds the selection, the location's node is not a displayed selection.
-      const hidesSelection =
-        before.status === 'ready' &&
-        before.keywordView?.headingSelected !== true &&
-        isHiddenByCollapse(before.location.selectedNodeId)
+      const hidesSelection = before.status === 'ready' && isHiddenByCollapse(before.location.selectedNodeId)
       const hidesVisualSelection =
         nodeVisualSelection !== undefined &&
         (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))
@@ -528,8 +519,6 @@ export function App({
       store.recordAttachmentDimensions(attachmentId, width, height),
     [store],
   )
-  // Identity changes only with the document's keyword list, so typing does not redraw every row.
-  const keywordMatcher = store.keywordMatcher()
   const renderInput = useCallback(
     (node: TreeNode, label: string, match?: TextMatch): React.JSX.Element => (
       <>
@@ -538,7 +527,7 @@ export function App({
           imageOnly={node.text.length === 0 && node.attachment !== undefined}
           node={node}
           label={label}
-          decorations={treeDecorations(node, treeToday, keywordMatcher)}
+          decorations={treeDecorations(node, treeToday)}
           searchQuery={searchQuery}
           currentMatch={match}
           richEditingEnabled={richEditingEnabled}
@@ -561,7 +550,6 @@ export function App({
     [
       attachmentImages,
       isImageCaretActive,
-      keywordMatcher,
       nodeInputBindings,
       recordImageSize,
       richEditingEnabled,
@@ -678,24 +666,9 @@ export function App({
     state.location.currentParentId === null
       ? undefined
       : requireNode(state.document, state.location.currentParentId).node
-  const keywordView = state.keywordView
-  const nodes =
-    keywordView === undefined
-      ? displayedNodes(state.document, state.location.currentParentId)
-      : store.getKeywordViewNodes()
+  const nodes = displayedNodes(state.document, state.location.currentParentId)
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
-
-  const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void =>
-    handleKeywordHeadingKey(event, {
-      store,
-      shortcuts,
-      normal: vimEnabled && vimMode === 'normal',
-      vim: vimEnabled ? vimTextCommandState : undefined,
-      persistenceLocked,
-      openFind: () => localSearch.open(),
-      navigateFind: localSearch.navigate,
-    })
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
     if (fromHelp) {
@@ -723,8 +696,10 @@ export function App({
       store.navigateToRoot()
     } else if (command === 'quit') void quitTree(store)
     else if (command === 'toggle-mark') store.toggleMarkNode()
-    else if (command === 'toggle-keyword') toggleKeywordAtCaret(store, vimTextCommandState)
-    else if (command === 'toggle-star') store.toggleStarNode()
+    else if (command === 'toggle-keyword') {
+      const text = toggleKeywordAtCaret(store, vimTextCommandState)
+      if (text !== undefined) commandPanel.showMessage(text)
+    } else if (command === 'toggle-star') store.toggleStarNode()
     else if (command === 'show-about') showAbout?.()
     else if (command === 'show-vim-help') {
       if (updateBlocked) return
@@ -777,10 +752,7 @@ export function App({
           <WorkspaceTabBar
             document={state.document}
             tabs={workspaceTabs}
-            active={{
-              currentParentId: state.location.currentParentId,
-              keywordLabel: keywordView?.label,
-            }}
+            active={{ currentParentId: state.location.currentParentId }}
             shortcuts={shortcuts}
             onSelect={(index) => {
               if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
@@ -810,8 +782,6 @@ export function App({
           onLeaderCommand={(command) => dispatchLeaderCommand(command, true)}
           onClose={closeVimHelp}
         />
-      ) : keywordView !== undefined ? (
-        <KeywordLocationBar label={keywordView.label} />
       ) : (
         <LocationBar
           path={path}
@@ -862,19 +832,7 @@ export function App({
           }}
           className={topLevel ? 'editor-shell editor-shell-top-level' : 'editor-shell'}
         >
-          {keywordView === undefined ? null : (
-            <KeywordHeading
-              label={keywordView.label}
-              selected={keywordView.headingSelected}
-              focusToken={state.focus.token}
-              onSelect={() => {
-                leaveVisualModes()
-                store.selectKeywordHeading()
-              }}
-              onKeyDown={keywordHeadingKeyDown}
-            />
-          )}
-          {currentParent === undefined || keywordView !== undefined ? null : (
+          {currentParent === undefined ? null : (
             <section
               aria-label="Current parent"
               className="current-parent"
@@ -896,7 +854,7 @@ export function App({
                 node={currentParent}
                 label="Current parent"
                 parent
-                decorations={treeDecorations(currentParent, treeToday, keywordMatcher)}
+                decorations={treeDecorations(currentParent, treeToday)}
                 searchQuery={searchQuery}
                 currentMatch={
                   searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
@@ -920,17 +878,15 @@ export function App({
           )}
           <NodeList
             lineNumbers={lineNumbers}
-            colorDepthOffset={keywordView === undefined ? path.length : 1}
+            colorDepthOffset={path.length}
             breadcrumbTargets={breadcrumbTargets}
             onBreadcrumbTarget={setBreadcrumbTarget}
             dragFreeze={dragFreeze}
-            focusedNodeId={keywordView?.headingSelected === true ? undefined : focus?.nodeId}
+            focusedNodeId={focus?.nodeId}
             isExpanded={isExpanded}
-            // A keyword view does not display the real parents a drag would change, so no drag starts (§20.16.4).
-            locked={persistenceLocked || keywordView !== undefined}
+            locked={persistenceLocked}
             nodes={nodes}
             visibleRows={store.getVisibleRows()}
-            pathGroups={keywordView !== undefined}
             onActivate={activateNode}
             visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
             onEnter={enterNode}

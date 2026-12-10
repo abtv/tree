@@ -10,7 +10,6 @@ import {
   type SearchImageExcerpt,
 } from './node-result'
 import { searchScheduler, type SearchScheduler } from './search-executor'
-import { searchKeywords, withKeywordResults, type SearchResult } from './keyword-search'
 import { prepareSearch, searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
 
 interface ImageEvidence {
@@ -215,15 +214,10 @@ export function* searchNodes(document: Document, query: string): Generator<undef
 export function runGlobalSearch(
   document: Document,
   query: string,
-  publish: (results: readonly SearchResult[]) => void,
+  publish: (results: readonly NodeResult[]) => void,
   scheduler: SearchScheduler = searchScheduler,
 ): () => void {
-  function* search(): Generator<undefined, readonly SearchResult[]> {
-    const nodes = yield* searchNodes(document, query)
-    const keywords = yield* searchKeywords(document.keywords, query)
-    return withKeywordResults(nodes, keywords)
-  }
-  let work: ReturnType<typeof search> | undefined = search()
+  let work: ReturnType<typeof searchNodes> | undefined = searchNodes(document, query)
   let cancel: (() => void) | undefined
   const run = (): void => {
     for (let step = 0; step < 8192 && work !== undefined; step++) {

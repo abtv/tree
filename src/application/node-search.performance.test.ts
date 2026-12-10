@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import { allKeywordResults } from './keyword-search'
 import { runGlobalSearch, searchNodes } from './node-search'
 
 it('slices a 10000-node result set and a 250000-character nonmatch', () => {
@@ -74,46 +73,6 @@ it('scans long ancestor context once while matching many descendants', () => {
 
   expect(step.value).toHaveLength(1000)
   expect(checkpoints).toBeLessThan(600_000)
-  expect(performance.now() - start).toBeLessThan(2000)
-})
-
-it('reuses sorted keyword rows and yields while filtering 20000 of them', () => {
-  const keywords = Array.from(
-    { length: 20_000 },
-    (_, index) => `Needle ${String((index * 7919) % 20_000).padStart(5, '0')}`,
-  )
-  const document = { roots: [{ id: 'one', text: 'Other text', children: [] }], keywords }
-  const startCold = performance.now()
-  const cached = allKeywordResults(keywords)
-  const coldMs = performance.now() - startCold
-  const scheduled: (() => void)[] = []
-  const start = performance.now()
-  let found = -1
-  let first: unknown
-
-  runGlobalSearch(
-    document,
-    'needle',
-    (rows) => {
-      found = rows.length
-      first = rows[0]
-    },
-    {
-      schedule: (callback) => {
-        scheduled.push(callback)
-        return () => undefined
-      },
-    },
-  )
-  scheduled.shift()!()
-
-  expect(found).toBe(-1)
-  while (scheduled.length > 0) scheduled.shift()!()
-  expect(found).toBe(20_000)
-  expect(first).toBe(cached[0])
-  expect(cached[0]!.text).toBe('Needle 00000')
-  // Cold opening includes the sort and construction of every keyword row, not just the warm query.
-  expect(coldMs).toBeLessThan(250)
   expect(performance.now() - start).toBeLessThan(2000)
 })
 

@@ -145,13 +145,12 @@ it('tolerates previously opened folds removed by a document edit during a manual
   expect(search.takeFoldsToClose(new Set())).toEqual(['b'])
 })
 
-async function setup(childCount = 1, nested = false, keywords?: string[]) {
+async function setup(childCount = 1, nested = false) {
   vi.useFakeTimers()
   const services: EditorServices = {
     load: async () => ({
       version: 1,
       document: {
-        ...(keywords === undefined ? {} : { keywords }),
         roots: [
           {
             id: 'a',
@@ -289,58 +288,6 @@ it('replaces one non-root Tree scope with another and releases previous folds', 
   await vi.runAllTimersAsync()
 
   expect(search.session.getSnapshot().count?.total).toBe(2)
-})
-
-// @requirement PRODUCT.md §20.2.26
-// @requirement PRODUCT.md §20.2.31
-it('closes Find whenever a keyword view opens, replaces another or closes, even at the same Tree location', async () => {
-  const { store, state } = await setup(1, false, ['apple', 'Carol'])
-  const find = async () => {
-    store.search.begin(store.searchOrigin(0))
-    store.search.edit('apple')
-    store.search.confirm()
-    await vi.runAllTimersAsync()
-  }
-  const visible = () => store.search.session.getSnapshot().visible
-  store.applyFold('open', 'c')
-  await find()
-  store.search.navigate({ nodeId: 'a', offset: 6 }, 1, 1)
-  await vi.runAllTimersAsync()
-  store.selectNode('d', 0)
-
-  // Find opened `a` to reveal `b`; the user's own fold is `c`.
-  expect(state().expansion.expandedIds).toEqual(new Set(['a', 'c']))
-  expect(visible()).toBe(true)
-
-  // At the root, opening a keyword view keeps the Tree location, so only the presentation changes.
-  store.openKeyword('apple')
-
-  expect(state().location.currentParentId).toBeNull()
-  expect(visible()).toBe(false)
-  expect(state().expansion.expandedIds).toEqual(new Set(['c']))
-
-  await find()
-  store.selectNode(store.getVisibleRows().at(-1)!.node.id, 0)
-
-  expect(visible()).toBe(true)
-  expect(state().expansion.expandedIds).toEqual(new Set(['c']))
-
-  store.openKeyword('carol')
-
-  expect(state().keywordView?.key).toBe('carol')
-  expect(state().location.currentParentId).toBeNull()
-  expect(visible()).toBe(false)
-
-  await find()
-
-  expect(visible()).toBe(true)
-
-  store.leave()
-
-  expect(state().keywordView).toBeUndefined()
-  expect(state().location.currentParentId).toBeNull()
-  expect(visible()).toBe(false)
-  expect(state().expansion.expandedIds).toEqual(new Set(['c']))
 })
 
 it('advances from the actual match when its caret snaps to the start of a combining grapheme', async () => {

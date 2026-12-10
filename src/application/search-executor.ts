@@ -261,9 +261,7 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
   const neighborhood = operation.kind === 'navigate' ? operation.neighborhood : undefined
   const knownTotal = neighborhood?.complete?.length ?? neighborhood?.block?.total
   let complete: LocatedMatch[] | undefined =
-    neighborhood && neighborhood.complete === undefined && request.scope.kind === 'tree' && knownTotal === undefined
-      ? []
-      : undefined
+    neighborhood && neighborhood.complete === undefined && knownTotal === undefined ? [] : undefined
   scan: for (const occurrence of searchScope(request.document, request.scope)) {
     yield undefined
     if (occurrence === undefined) continue

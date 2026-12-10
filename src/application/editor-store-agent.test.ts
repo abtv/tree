@@ -145,20 +145,6 @@ describe('Claude answers in the editor store', () => {
     expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
   })
 
-  // @requirement PRODUCT.md §28.2
-  it('keeps an answer that arrives while a keyword view is open out of that view', async () => {
-    const f = await setup()
-    const asking = f.store.evaluateWithAgent('alpha')
-    expect(f.store.openKeyword('gamma')).toBe(true)
-    const members = [...ready(f.store).keywordView!.members]
-
-    f.answer('top-level').resolve({ text: 'Answer' })
-    await asking
-
-    expect(rootTexts(f.store)).toContain('Answer')
-    expect([...ready(f.store).keywordView!.members].sort()).toEqual(members.sort())
-  })
-
   // @requirement PRODUCT.md §28.3
   it('records the pending request with its tab and start time and follows the reported activity', async () => {
     const f = await setup()

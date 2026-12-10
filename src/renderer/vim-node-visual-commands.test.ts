@@ -36,37 +36,6 @@ async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'),
 }
 
 describe('whole-node Visual restoration and movement', () => {
-  it('restores only displayed character ranges in the keyword view', async () => {
-    const child = { ...node('child'), text: 'Alex note' }
-    const deps = await setup([node('hidden'), node('parent', [child])])
-    deps.store.toggleKeywordPhrase('Alex')
-    expect(deps.store.openKeyword('alex')).toBe(true)
-    const before = deps.snapshot()
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
-
-    restoreVisual(deps)
-
-    expect(deps.snapshot()).toBe(before)
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-
-    deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
-    restoreVisual(deps)
-
-    expect(deps.snapshot().focus.nodeId).toBe('child')
-    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-  })
-
-  it('does not restore a whole-node range in a keyword view that lists only matches', async () => {
-    const deps = await setup([node('a'), { ...node('b'), text: 'Alex note' }])
-    rememberNodeRange(deps.commandState, deps.snapshot().document, 'a', 'b')
-    deps.store.toggleKeywordPhrase('Alex')
-    deps.store.openKeyword('alex')
-
-    restoreVisual(deps)
-
-    expect(deps.setNodeVisualSelection).not.toHaveBeenCalled()
-    expect(deps.changeVimMode).not.toHaveBeenCalled()
-  })
   // @requirement PRODUCT.md §4.3
   it('restores a whole compound emoji as the remembered Visual character', async () => {
     const deps = await setup([{ ...node('c'), text: 'A👩‍💻Z' }])

@@ -560,8 +560,7 @@ textarea {
   white-space: nowrap;
 }
 
-.location-current,
-.keyword-location-kind {
+.location-current {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1538,45 +1537,6 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 
 .left-command-down .node-input a {
   cursor: pointer;
-}
-
-.keyword-text {
-  font-weight: 700;
-}
-
-.keyword-adjacent {
-  text-decoration-line: underline;
-  text-underline-offset: 2px;
-}
-
-.node-text-struck.keyword-adjacent {
-  text-decoration-line: underline line-through;
-}
-
-.left-command-down .node-input .keyword-text {
-  cursor: pointer;
-}
-
-/* A keyword view's ancestor path heading aligns with node text (docs/PRODUCT.md §20.16.4). */
-.keyword-path-label {
-  margin-left: calc(var(--row-gutter, 28px) + 18px);
-  color: var(--color-secondary);
-  font-size: 12px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-
-.keyword-heading-text:focus {
-  outline: none;
-}
-
-.keyword-heading-text {
-  padding: 0 6px 2px;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 30px;
-  letter-spacing: -0.45px;
-  color: var(--color-text);
 }
 
 .node-input-struck a {

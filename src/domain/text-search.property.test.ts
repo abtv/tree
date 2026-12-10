@@ -94,7 +94,7 @@ it('keeps DFS identity and order after moving branches without mutating nodes', 
       const document = { roots }
       const moved = { roots: [...roots].reverse() }
       for (const current of [document, moved]) {
-        const rows = [...searchScope(current, { kind: 'tree', parentId: null })].filter((row) => row !== undefined)
+        const rows = [...searchScope(current, { parentId: null })].filter((row) => row !== undefined)
 
         expect(rows.map((row) => row.nodeId)).toEqual(current.roots.flatMap((root) => [root.id, root.children[0]!.id]))
       }

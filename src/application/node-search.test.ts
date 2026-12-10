@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest'
-import { searchKeywords } from './keyword-search'
 import { runGlobalSearch, searchNodes } from './node-search'
 import type { Document } from '../domain/document'
 
@@ -198,8 +197,8 @@ it('judges a full match by the node own text, not by its ancestors', () => {
 })
 
 // @requirement PRODUCT.md §20.14.3
-// @requirement PRODUCT.md §20.16.3
-it('publishes matched keywords after flags and before ordinary matches in one list', () => {
+// @requirement PRODUCT.md §20.16
+it('publishes flagged matches before ordinary matches in one list and lists no keyword', () => {
   const scheduled: (() => void)[] = []
   const publish = vi.fn()
 
@@ -226,45 +225,8 @@ it('publishes matched keywords after flags and before ordinary matches in one li
   expect(publish).toHaveBeenCalledExactlyOnceWith([
     expect.objectContaining({ id: 'mark', marked: true }),
     expect.objectContaining({ id: 'star', starred: true }),
-    { id: 'mass', text: 'Mass', path: null, keyword: true },
-    { id: 'mass project', text: 'Maſſ Project', path: null, keyword: true },
     expect.objectContaining({ id: 'plain' }),
   ])
-})
-
-// @requirement PRODUCT.md §20.14.3
-// @requirement PRODUCT.md §20.16.3
-it('matches whole query terms and puts keywords first when no matched nodes are flagged', () => {
-  const scheduled: (() => void)[] = []
-  const publish = vi.fn()
-
-  runGlobalSearch(
-    {
-      roots: [{ id: 'plain', text: 'Blue Planet release', children: [] }],
-      keywords: ['Lube Planet', 'blue Planet', 'Plan Blue'],
-    },
-    'Blue Plane',
-    publish,
-    {
-      schedule: (run) => {
-        scheduled.push(run)
-        return () => undefined
-      },
-    },
-  )
-  scheduled.shift()?.()
-
-  expect(publish).toHaveBeenCalledExactlyOnceWith([
-    { id: 'blue planet', text: 'blue Planet', path: null, keyword: true },
-    { id: 'plain', text: 'Blue Planet release', path: null },
-  ])
-})
-
-// @requirement PRODUCT.md §20.16.3
-it('does not start a keyword filter scan for a query made only of whitespace', () => {
-  const work = searchKeywords(['Blue Planet'], ' \t\n')
-
-  expect(work.next()).toEqual({ done: true, value: [] })
 })
 
 // @requirement PRODUCT.md §20.14.3

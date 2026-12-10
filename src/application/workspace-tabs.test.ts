@@ -195,10 +195,6 @@ describe('workspace tab titles', () => {
     [{ currentParentId: 'a' }, { kind: 'text', text: 'Projects' }],
     [{ currentParentId: 'b' }, { kind: 'text', text: 'Untitled' }],
     [{ currentParentId: 'gone' }, { kind: 'root' }],
-    [
-      { currentParentId: null, keywordLabel: '#work' },
-      { kind: 'text', text: '#work' },
-    ],
   ] as const)('titles %j as %j', (active, title) => {
     expect(workspaceTabTitle(document, active)).toEqual(title)
   })
@@ -297,10 +293,10 @@ it('returns every tab to the place it was left at and keeps one active tab witho
 it('reopens saved inactive places at the start of the text and stores no place for the active tab', () => {
   const at = (selectedNodeId: string) => ({ currentParentId: null, selectedNodeId })
 
-  const restored = restoredWorkspaceTabs(
-    { active: 1, list: [{ location: at('first'), selectedRowTop: 40, pinned: true }, {}, { location: at('third') }] },
-    () => undefined,
-  )
+  const restored = restoredWorkspaceTabs({
+    active: 1,
+    list: [{ location: at('first'), selectedRowTop: 40, pinned: true }, {}, { location: at('third') }],
+  })
 
   expect(restored.active).toBe(1)
   expect(restored.tabs[1]).toEqual({ id: 1 })
