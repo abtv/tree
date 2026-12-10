@@ -65,7 +65,7 @@ A recognized date is a valid canonical `YYYY-MM-DD` date without a touching digi
 
 Every recognized date in note text uses regular font weight and the surrounding text color, including in an editable current-parent heading. Past, present and future dates do not have different colors.
 
-Recognition and hyperlink exclusions are identical in both presentations. Styling updates while editing in standard editing and every Vim mode, without changing text, caret offsets or selection direction. Dates inherit the same foreground as nearby struck-through or selected text.
+Styling updates while editing in standard editing and every Vim mode, without changing text, caret offsets or selection direction. Dates inherit the same foreground as nearby struck-through or selected text.
 
 ---
 

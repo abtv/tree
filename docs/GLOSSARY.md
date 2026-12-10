@@ -74,7 +74,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Focus intent** (architecture) — The request of the editor store to place keyboard focus and the caret in a node at a text offset. `ARCHITECTURE.md §9.2`. *In code:* `FocusIntent`.
 
-**Fold** (product) — A group that can be hidden: the children of a note. A fold is expanded or collapsed. `PRODUCT.md §20.2.15`. *Avoid:* open and close, except for the Vim keys. *In code:* `NodeFoldCommand`.
+**Fold** (product) — A group that can be hidden: the children of a node. A fold is expanded or collapsed. `PRODUCT.md §20.2.15`. *Avoid:* open and close, except for the Vim keys. *In code:* `NodeFoldCommand`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 

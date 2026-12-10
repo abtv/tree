@@ -40,7 +40,7 @@ The numeric offset array is a full immutable layout snapshot. Profiles of wrappe
 
 #### 8.4.3 Measurement Batching
 
-Tree row refs register pending measurements; `NodeList` reads their geometry together in its layout effect after sibling editor refs have projected their content. This avoids alternating rich-content DOM writes and forced layout during view switching. The pending set is bounded by attached rows and cleared each commit. ResizeObserver owns later geometry changes. Batched measurement changes no document state or caret authority and causes no writes or syncs of its own; measurement CPU is proportional to attached rows.
+Tree row refs register pending measurements; `NodeList` reads their geometry together in its layout effect after sibling editor refs have projected their content. This avoids alternating rich-content DOM writes and forced layout when one commit mounts many rows, as a change of location or of workspace tab does. The pending set is bounded by attached rows and cleared each commit. ResizeObserver owns later geometry changes. Batched measurement changes no document state or caret authority and causes no writes or syncs of its own; measurement CPU is proportional to attached rows.
 
 #### 8.4.4 Scroll Correction after Measurement
 
@@ -58,7 +58,7 @@ The list uses a two-column grid: a hidden number-font sizer and the outline cont
 
 ### 8.5 Line Numbers
 
-`use-line-numbers.ts` owns the line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor. Electron uses the boolean preference store (§16.3) through validated IPC, while the browser uses its preferences object store. Numbering uses visible-row indices independently of the mounted window. Only rendered note rows receive number elements.
+`use-line-numbers.ts` owns the line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor. Electron uses the boolean preference store (§16.3) through validated IPC, while the browser uses its preferences object store. Numbering uses visible-row indices independently of the mounted window. Only rendered rows receive number elements.
 
 Each toggle writes one boolean preference, with no document write or sync. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
 

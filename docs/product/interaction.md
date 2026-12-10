@@ -79,7 +79,7 @@ Desktop note text uses the system font from first paint. Vim's block covers the 
 The window's top strip holds the window controls (close, minimize, zoom) and the location bar (§2.2), as a macOS toolbar shares the title bar; the window shows no title.
 
 * The strip has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it.
-* Without the tab column, the location path starts after the window controls. With two or more workspace tabs, the tab column of §27.4 runs the full height of the window at its left edge: the window controls sit at the top of the column, and the location bar starts at the column's right edge.
+* Without the tab column, the location path starts after the window controls. While the tab column of §27.4 is shown, it runs the full height of the window at its left edge: the window controls sit at the top of the column, and the location bar starts at the column's right edge.
 * The location bar drags the window outside the location path, and the window controls keep their standard behavior.
 
 The window controls are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.

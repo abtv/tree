@@ -214,7 +214,7 @@ The state belongs to the node and travels with it:
 * Copying and pasting text through the system clipboard does not transfer the node's struck-through state.
 * Saving and reopening the application keeps every node's state, including the parent states that earlier versions derived from their children. A document saved before struck-through nodes existed opens with every node normal.
 
-Struck-through nodes are always shown in their own view and in Find and Search, including marked and starred results.
+Struck-through nodes are always shown in the Tree view and in Find and Search, including marked and starred results.
 
 ---
 
