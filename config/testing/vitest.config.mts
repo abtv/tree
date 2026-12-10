@@ -19,7 +19,8 @@ export default defineConfig({
       // The browser tier runs in Chrome through config/testing/vitest.browser.config.mts.
       'src/**/*.browser.test.{ts,tsx}',
     ],
-    css: { include: [/styles\.css/] },
+    // Stylesheet tests read these files as text; an import outside this list is empty.
+    css: { include: [/styles\.css/, /desktop-workspace\.css/, /gray\.css/] },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

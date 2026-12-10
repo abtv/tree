@@ -113,6 +113,17 @@ function colorLiterals(source: string): string[] {
   }
 }
 
+// The unit configuration empties a stylesheet import that it does not include, and a check over an empty source
+// passes without reading a rule.
+it.each([
+  ['shared', styles, '.location-bar {'],
+  ['desktop', desktopStyles, '.workspace-tab-column {'],
+  ['Gray', grayStyles, ":root[data-appearance='gray'] {"],
+  ['browser', browserStyles, '#tree-menu {'],
+])('reads the %s stylesheet source', (_, source, rule) => {
+  expect(source).toContain(rule)
+})
+
 it.each([
   ['shared', styles],
   ['desktop', desktopStyles],
