@@ -1,5 +1,6 @@
 import type { MenuItem, MenuItemConstructorOptions, NativeImage } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
+import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
 import type { TabMenuState } from '../../shared/ipc'
 import {
@@ -76,6 +77,26 @@ const TAB_ITEMS = [
   ['Window', 'Show Next Tab', 'CommandOrControl+Shift+]', 'next-tab'],
   ['View', 'Hide Sidebar', 'Control+Command+S', 'toggle-sidebar'],
 ] as const
+
+// Every menu item that shows a shortcut, in menu order, with the command panel command that runs the same action.
+const SHORTCUT_ITEMS = [
+  ['Tree', 'Quit Tree', 'quit'],
+  ['File', 'Close Tab', 'close-tab'],
+  ['Edit', 'Find…', 'find'],
+  ['Edit', 'Find Next', 'find-next'],
+  ['Edit', 'Find Previous', 'find-previous'],
+  ['Edit', 'Search…', 'search-all-nodes'],
+  ['View', 'Hide Sidebar', 'toggle-sidebar'],
+  ['Window', 'Show Previous Tab', 'show-previous-tab'],
+  ['Window', 'Show Next Tab', 'show-next-tab'],
+] as const
+
+/** The Electron accelerator of a registry shortcut, whose primary modifier is implied. */
+function electronAccelerator(shortcut: CommandShortcut): string {
+  if (shortcut.control === true) return `Control+${shortcut.key}`
+  const modifiers = shortcut.withControl === true ? 'Control+Command' : 'CommandOrControl'
+  return `${modifiers}+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key}`
+}
 
 function appearanceItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   const appearance = submenuItems(template, 'View').find((item) => item.label === 'Appearance')
@@ -199,6 +220,33 @@ describe('application menu template', () => {
     }
 
     expect(actions.tabCommand.mock.calls).toEqual(TAB_ITEMS.map(([, , , command]) => [command]))
+  })
+
+  // @requirement PRODUCT.md §20.2.30
+  it('shows the shortcut of each command panel command as the accelerator of its menu item', () => {
+    const template = applicationMenuTemplate(state(), createActions())
+    const registryShortcut = (name: string): CommandShortcut => {
+      const shortcut = commandRegistry.find((command) => command.name === name)?.shortcut
+      if (shortcut === undefined) throw new Error(`Missing shortcut for ${name}`)
+      return shortcut
+    }
+
+    const shown = template.flatMap((menu) =>
+      submenuItems(template, menu.label ?? '')
+        .filter((item) => item.accelerator !== undefined)
+        .map((item) => [menu.label, item.label, item.accelerator]),
+    )
+
+    expect(shown).toEqual(
+      SHORTCUT_ITEMS.map(([menu, label, name]) => [menu, label, electronAccelerator(registryShortcut(name))]),
+    )
+    // Line numbers have no menu item, so their shortcut appears in the command panel alone.
+    expect(
+      commandRegistry
+        .filter((command) => command.shortcut !== undefined)
+        .map((command) => command.name)
+        .filter((name) => !SHORTCUT_ITEMS.some(([, , item]) => item === name)),
+    ).toEqual(['toggle-line-numbers'])
   })
 
   it('supports menu consumers without update actions', () => {

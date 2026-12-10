@@ -1,3 +1,4 @@
+import type { TabMenuCommand } from '../shared/ipc'
 import { dataMenuCommands } from './menu-commands'
 
 const appearanceCommands = [
@@ -26,8 +27,8 @@ export interface CommandCapabilities {
   workspaceTabs?: boolean
 }
 
-/** The workspace tab actions of the File, View and Window menus. */
-export type WorkspaceTabCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab' | 'toggle-sidebar'
+/** The workspace tab actions of the File, View and Window menus: the native menu sends the same names. */
+export type WorkspaceTabCommand = TabMenuCommand
 
 export interface CommandServices {
   toggleStarNode?(): Promise<void>

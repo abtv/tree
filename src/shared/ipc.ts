@@ -153,8 +153,13 @@ export interface NotesMenuState {
 }
 export type NotesMenuCommand = 'export' | 'import'
 export type FindMenuCommand = 'find' | 'next' | 'previous' | 'all'
+// The one list of the tab menu commands: the type and its runtime check both come from it.
+const TAB_MENU_COMMANDS = ['close-tab', 'toggle-pin-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
+// The one list of the tab menu state fields: the type, its runtime check and its comparison all come from it.
+const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'pinned', 'sidebarHidden'] as const
+
 /** The workspace tab commands of the File, View and Window menus (`docs/PRODUCT.md` §27). */
-export type TabMenuCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab' | 'toggle-sidebar'
+export type TabMenuCommand = (typeof TAB_MENU_COMMANDS)[number]
 
 /**
  * What the renderer reports for the tab menu commands. `available` is false while the editor cannot change
@@ -163,24 +168,15 @@ export type TabMenuCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | '
  * the menu offers Unpin Tab, and Close Tab is disabled. An unavailable state keeps the pin, so the disabled item
  * still reads Unpin Tab. `sidebarHidden` means the user hid the tab column (§27.4): the menu offers Show Sidebar.
  */
-export interface TabMenuState {
-  readonly available: boolean
-  readonly multiple: boolean
-  readonly pinned: boolean
-  readonly sidebarHidden: boolean
-}
-
-const TAB_MENU_COMMANDS: readonly unknown[] = [
-  'close-tab',
-  'toggle-pin-tab',
-  'previous-tab',
-  'next-tab',
-  'toggle-sidebar',
-]
-const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'pinned', 'sidebarHidden'] as const
+export type TabMenuState = Readonly<Record<(typeof TAB_MENU_STATE_FIELDS)[number], boolean>>
 
 export function isTabMenuCommand(value: unknown): value is TabMenuCommand {
-  return TAB_MENU_COMMANDS.includes(value)
+  return (TAB_MENU_COMMANDS as readonly unknown[]).includes(value)
+}
+
+/** Whether two tab menu states agree in every field, so a menu built from one needs no rebuild for the other. */
+export function sameTabMenuState(left: TabMenuState, right: TabMenuState): boolean {
+  return TAB_MENU_STATE_FIELDS.every((field) => left[field] === right[field])
 }
 
 /** Whether `value` is a tab menu state with exactly its four boolean fields as its own properties. */

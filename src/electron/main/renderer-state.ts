@@ -1,4 +1,4 @@
-import type { ipcEvents, NotesMenuState, TabMenuState } from '../../shared/ipc'
+import { sameTabMenuState, type ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
 
 type RendererEvent = (typeof ipcEvents)[keyof typeof ipcEvents]
 
@@ -67,14 +67,7 @@ export class RendererState {
 
   /** Stores a reported tab menu state; false when it equals the stored one, so the menu needs no rebuild. */
   public setTabMenu(value: TabMenuState): boolean {
-    const current = this.tabs
-    if (
-      current.available === value.available &&
-      current.multiple === value.multiple &&
-      current.pinned === value.pinned &&
-      current.sidebarHidden === value.sidebarHidden
-    )
-      return false
+    if (sameTabMenuState(this.tabs, value)) return false
     this.tabs = value
     return true
   }
