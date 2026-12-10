@@ -19,7 +19,7 @@ type Job = {
   outputs?: Record<string, string>
   steps: Step[]
 }
-const text = readFileSync('.github/workflows/create-macos-release-draft.yml', 'utf8')
+const text = readFileSync('.github/workflows/publish-macos-release.yml', 'utf8')
 const workflow = load(text) as { jobs: Record<string, Job>; permissions: Record<string, string> }
 const { candidate, reserve, sign, verify, upload } = workflow.jobs as Record<
   'candidate' | 'reserve' | 'sign' | 'verify' | 'upload',
@@ -64,7 +64,7 @@ test('external workflow actions are pinned to full commit identities', () => {
 })
 
 test('release and publication jobs explicitly disable automatic and explicit dependency caches', () => {
-  for (const file of ['create-macos-release-draft.yml', 'release-new-app-version.yml']) {
+  for (const file of ['publish-macos-release.yml', 'release-new-app-version.yml']) {
     const release = load(readFileSync(`.github/workflows/${file}`, 'utf8')) as { jobs: Record<string, Job> }
 
     for (const job of Object.values(release.jobs)) {

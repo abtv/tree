@@ -39,7 +39,7 @@ The `Test and build app` main workflow runs the release gate listed under
 [GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions). After success it dispatches the versioned release, whose
 shared gate reserves the immutable `v<version>` tag at the checked commit before
 Web and macOS branches run independently. The macOS branch calls
-`create-macos-release-draft.yml`.
+`publish-macos-release.yml`.
 Desktop preflight rechecks the upstream repository, workflow path, push event,
 main branch, SHA, run attempt and successful `Check release version` gate through
 the GitHub API. Failed, canceled, forked or superseded runs cannot reserve a

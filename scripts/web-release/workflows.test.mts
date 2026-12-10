@@ -212,7 +212,7 @@ describe('automatic publication wiring', () => {
           'run-smoke-tests.yml',
           'audit-dependencies.yml',
           'release-new-app-version.yml',
-          'create-macos-release-draft.yml',
+          'publish-macos-release.yml',
           'publish-demo-video-and-screenshots.yml',
         ].includes(file)
       ) {

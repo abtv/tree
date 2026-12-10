@@ -188,7 +188,7 @@ jobs:
   macos:
     name: Publish macOS release
     needs: gate
-    uses: ./.github/workflows/create-macos-release-draft.yml
+    uses: ./.github/workflows/publish-macos-release.yml
     with:
       run_id: ${{ inputs.run_id }}
       run_attempt: ${{ inputs.run_attempt }}

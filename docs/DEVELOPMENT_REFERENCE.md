@@ -263,7 +263,7 @@ installed separately in the hosting repository.
 | --- | --- |
 | Release new app version | `release-new-app-version.yml` |
 | Test and build app | `test-and-build-app.yml` |
-| Publish macOS release (reusable) | `create-macos-release-draft.yml` |
+| Publish macOS release (reusable) | `publish-macos-release.yml` |
 | Run smoke tests (reusable) | `run-smoke-tests.yml` |
 | Run web E2E tests | `run-web-e2e-tests.yml` |
 | Run Electron E2E tests | `run-electron-e2e-tests.yml` |
