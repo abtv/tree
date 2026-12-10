@@ -30,10 +30,6 @@ export class ReturnPositions {
     return copy
   }
 
-  public forget(nodeId: NodeId): void {
-    this.entries.delete(nodeId)
-  }
-
   /**
    * The position to restore when going back to `level` selects `nodeId`. The entry is used once; one
    * recorded in another list, such as an inline-expanded row's original level, restores nothing.

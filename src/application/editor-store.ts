@@ -1361,10 +1361,10 @@ export class EditorStore {
     const transition = enterTransition(state.document, location)
     if (transition === undefined) return
     const rowTop = this.treeRowTop()
-    // An entry without a measurement must not leave an older position of the same node in place.
+    // An entry without a measurement records nothing. No older position of the entered node remains to replace:
+    // the node stands in the current list, outside the path that `retainPath` keeps.
     if (rowTop !== undefined && Number.isFinite(rowTop))
       this.returnPositions.remember(location.selectedNodeId, location.currentParentId, rowTop)
-    else this.returnPositions.forget(location.selectedNodeId)
     this.endTextSession()
     this.runtime.replaceReady(
       {
