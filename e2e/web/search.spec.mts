@@ -1,7 +1,5 @@
 // @editing-modes: both
-import { test, expect, chooseView, primaryKey } from './fixtures.mts'
-import { dayNumberOf } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
+import { test, expect, primaryKey } from './fixtures.mts'
 
 function describeForEachEditingMode(title: string, body: (vimEnabled: boolean) => void) {
   for (const vimEnabled of [false, true]) {
@@ -50,88 +48,6 @@ describeForEachEditingMode('Browser search', (vimEnabled) => {
     await expect(page.locator('.node-input')).toBeFocused()
     await expect(page.locator('.workspace-tabs')).toHaveCount(0)
   })
-})
-
-test('searches the week across independent days through native editing mode transitions', async ({
-  newContext,
-  baseURL,
-}) => {
-  const context = await newContext()
-  const page = await context.newPage()
-
-  // The two dates are in the displayed week. Tree has the same term but is outside local Find.
-  await page.clock.setFixedTime(new Date('2026-10-20T12:00:00'))
-  await page.goto(baseURL!)
-  await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
-
-  const first = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 20 }))
-  const second = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 23 }))
-  await page.evaluate(
-    async ({ first, second }) => {
-      await window.treeApi.save({
-        version: 8,
-        document: {
-          roots: [{ id: 'tree-context', text: 'apple in Tree', children: [] }],
-          agendaDays: [
-            { id: first, text: '2026-10-20', children: [{ id: 'first-note', text: 'apple 2026-10-20', children: [] }] },
-            {
-              id: second,
-              text: '2026-10-23',
-              children: [{ id: 'second-note', text: 'apple 2026-10-23', children: [] }],
-            },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'tree-context' },
-        view: { expandedIds: [] },
-      })
-      await window.treeApi.setVimEnabled(true)
-    },
-    { first, second },
-  )
-  await page.reload()
-  await page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
-
-  await chooseView(page, 'Agenda')
-  await page.locator('.agenda-notebook-heading').first().click()
-  await page.keyboard.press('/')
-  const prompt = page.getByRole('textbox', { name: 'Search', exact: true })
-
-  await prompt.fill('apple')
-
-  await expect(page.locator('.search-count')).toHaveText('2')
-  await expect(page.locator('.agenda-notebook-heading .search-match')).toHaveCount(0)
-
-  await page.keyboard.press('Enter')
-  const firstEditor = page.locator('[data-node-id="first-note"] .node-input')
-  const editor = page.locator('[data-node-id="second-note"] .node-input')
-
-  await expect(page.locator('.search-count')).toHaveText('1 / 2')
-  await expect(prompt).toHaveCount(0)
-  await expect(firstEditor).toBeFocused()
-  await expect(firstEditor).toHaveAttribute('contenteditable', 'false')
-
-  await page.keyboard.press('n')
-
-  await expect(editor).toBeFocused()
-  await expect(page.locator('.search-count')).toHaveText('2 / 2')
-
-  await page.keyboard.press('i')
-
-  await expect(editor).toHaveAttribute('contenteditable', 'true')
-
-  await page.keyboard.type('X')
-
-  await expect(editor).toHaveText('Xapple 2026-10-23')
-  await expect(firstEditor).toHaveText('apple 2026-10-20')
-
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('/')
-
-  await expect(prompt).toHaveValue('apple')
-
-  await page.keyboard.press('Escape')
-
-  await expect(editor).toBeFocused()
 })
 
 test('searches through noneditable Normal text and resumes native Insert editing', async ({ newContext, baseURL }) => {

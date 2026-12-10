@@ -32,7 +32,7 @@ export function label(node: TreeNode): string {
   return text || (node.attachment === undefined ? 'Empty node' : 'Image')
 }
 
-/** The path text of these ancestors: their compact labels in order, as Search, Agenda and a keyword view show it. */
+/** The path text of these ancestors: their compact labels in order, as Search and a keyword view show it. */
 export function pathText(ancestors: readonly TreeNode[]): string {
   return ancestors.map(label).join(PATH_SEPARATOR)
 }

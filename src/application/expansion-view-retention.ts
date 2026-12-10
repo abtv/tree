@@ -52,8 +52,7 @@ export function releaseViews(
 ): ExpansionState {
   if (released.length === 0) return expansion
   const unreachable = released.filter((ownerId) => !buildNodeIndex(document).has(ownerId))
-  // While Agenda is open, Tree keeps its view active even after the view's owner leaves the document.
-  // The root view replaces such a view; closing Agenda then activates the view of the Tree location.
+  // The root view replaces the active view of an owner that left the document.
   const state =
     expansion.viewOwnerId !== null && unreachable.includes(expansion.viewOwnerId)
       ? activateExpansionView(expansion, document, null)

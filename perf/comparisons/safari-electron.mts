@@ -8,14 +8,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { _electron, type ElectronApplication, type Page } from '@playwright/test'
 import { createStaticServer } from '../../scripts/web/static-server.mts'
 
-type Scenario = 'typing' | 'agenda' | 'saving'
+type Scenario = 'typing' | 'navigation' | 'saving'
 type Browser = 'safari' | 'electron'
 type Sample = { ms: number }
 type Saves = { started: number; completed: number }
 type Summary = { samples: number; medianMs: number; p95Ms: number; maxMs: number }
 type Metrics =
   | Summary
-  | { scroll: Summary; mountedRows: number; open: Summary; motion: Summary }
+  | { scroll: Summary; mountedRows: number; motion: Summary }
   | (Summary & { nextKeyPaintMs: number; artificialSaveDelayMs: number; savesCompleted?: number })
 type Result = {
   browser: Browser
@@ -27,7 +27,7 @@ type Result = {
 }
 declare global {
   interface Window {
-    perfProbe: { input: Sample[]; open: Sample[]; motion: Sample[]; saveState: Saves }
+    perfProbe: { input: Sample[]; motion: Sample[]; saveState: Saves }
   }
   // The isolated Electron entry owns this measurement probe.
   var __localSaves: Saves
@@ -60,6 +60,9 @@ async function webdriver(path: string, body?: unknown, method = 'POST') {
     headers: { 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    // A bare fetch timeout names no request; say which WebDriver command did not answer.
+    throw new Error(`WebDriver ${method} ${path} did not answer`, { cause: error })
   })
   const { value } = await response.json()
   if (!response.ok || value?.error) throw new Error(JSON.stringify(value))
@@ -141,36 +144,23 @@ async function close() {
 function seed(kind: Scenario) {
   const today = new Date()
   const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000
   return {
-    version: 8,
+    version: 7,
     view: { expandedIds: [] },
     document: {
       roots: [
         {
           id: 'root',
           text: 'Synthetic performance document',
-          children: Array.from({ length: kind === 'agenda' ? 1 : 10000 }, (_, index) => ({
+          children: Array.from({ length: kind === 'navigation' ? 3000 : 10000 }, (_, index) => ({
             id: `n${index}`,
-            text: `Child ${index}`,
+            // Navigation measures rich rows: each holds a date.
+            text:
+              kind === 'navigation' ? `${date} Item ${index} Review the synthetic rollout details.` : `Child ${index}`,
             children: [],
           })),
         },
       ],
-      agendaDays:
-        kind === 'agenda'
-          ? [
-              {
-                id: `agenda-day:${day}`,
-                text: date,
-                children: Array.from({ length: 3000 }, (_, index) => ({
-                  id: `calendar-${index}`,
-                  text: `${date} Item ${index} Review the synthetic rollout details.`,
-                  children: [],
-                })),
-              },
-            ]
-          : [],
     },
     location: { currentParentId: 'root', selectedNodeId: 'n0' },
   }
@@ -236,17 +226,12 @@ async function launch(state: ReturnType<typeof seed>, insert: boolean) {
 
 async function probe() {
   return evaluate(() => {
-    window.perfProbe = { input: [], open: [], motion: [], saveState: { started: 0, completed: 0 } }
+    window.perfProbe = { input: [], motion: [], saveState: { started: 0, completed: 0 } }
     document.addEventListener(
       'keydown',
       (event) => {
-        const samples =
-          event.key === 'p' && !document.querySelector('.agenda-notebook')
-            ? window.perfProbe.open
-            : ['j', 'k'].includes(event.key) && document.querySelector('.agenda-notebook')
-              ? window.perfProbe.motion
-              : null
-        if (!samples) return
+        if (!['j', 'k'].includes(event.key)) return
+        const samples = window.perfProbe.motion
         const start = performance.now()
         requestAnimationFrame(() => requestAnimationFrame(() => samples.push({ ms: performance.now() - start })))
       },
@@ -302,26 +287,23 @@ async function saveState() {
 }
 
 async function run(kind: Scenario) {
-  await launch(seed(kind), kind !== 'agenda')
+  await launch(seed(kind), kind !== 'navigation')
   const viewport = await probe()
   let metrics: Metrics
   if (kind === 'typing') {
     metrics = await typeMeasured('abcdefghijklmnopqrstuvwxyz'.repeat(2))
-  } else if (kind === 'agenda') {
-    // Both apps use Vim Leader p. Measure from the final key, which opens Agenda.
-    await key(' p')
-    await waitFor(() => document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]'))
-    await waitFor(() => window.perfProbe.open.length === 1)
+  } else if (kind === 'navigation') {
+    // Both apps move down twenty rich rows with Vim j from Normal mode.
     for (let index = 0; index < 20; index++) {
       await key('j')
       await delay(35)
     }
     await waitFor(() => window.perfProbe.motion.length === 20)
     const focusedNote = await evaluate(() =>
-      document.activeElement?.closest('.agenda-notebook [data-node-id]')?.getAttribute('data-node-id'),
+      document.activeElement?.closest('.node-row[data-node-id]')?.getAttribute('data-node-id'),
     )
-    assert.equal(focusedNote, 'calendar-19', 'Agenda navigation did not reach the twentieth note')
-    const agenda = await evaluate(async () => {
+    assert.equal(focusedNote, 'n20', 'Navigation did not reach the twenty-first note')
+    const list = await evaluate(async () => {
       const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       await frame()
       const viewport = document.querySelector<HTMLElement>('.scroll-viewport')!
@@ -334,16 +316,15 @@ async function run(kind: Scenario) {
       }
       return {
         scroll: samples,
-        mountedRows: document.querySelectorAll('.agenda-notebook .node-row').length,
+        mountedRows: document.querySelectorAll('.node-row').length,
         maxScroll: viewport.scrollHeight - viewport.clientHeight,
       }
     })
-    assert(agenda.maxScroll > 0, 'Agenda did not scroll')
-    assert(agenda.mountedRows > 0 && agenda.mountedRows < 100, 'Agenda rows are not windowed')
+    assert(list.maxScroll > 0, 'The list did not scroll')
+    assert(list.mountedRows > 0 && list.mountedRows < 150, 'The rows are not windowed')
     metrics = {
-      scroll: summarize(agenda.scroll),
-      mountedRows: agenda.mountedRows,
-      open: summarize(await evaluate(() => window.perfProbe.open)),
+      scroll: summarize(list.scroll),
+      mountedRows: list.mountedRows,
       motion: summarize(await evaluate(() => window.perfProbe.motion)),
     }
   } else {
@@ -430,7 +411,7 @@ try {
   assert(driver.exitCode === null, 'SafariDriver could not start on port 7056')
   for (let repetition = 0; repetition < repetitions; repetition++) {
     for (browser of ['safari', 'electron'] as const) {
-      for (const scenario of ['typing', 'agenda', 'saving'] as const) await run(scenario)
+      for (const scenario of ['typing', 'navigation', 'saving'] as const) await run(scenario)
     }
   }
 } finally {

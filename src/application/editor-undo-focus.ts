@@ -1,6 +1,5 @@
 import type { Document, LinkRange, Location, NodeId, TreeNode } from '../domain/document'
 import { locateNode } from '../domain/document'
-import { agendaRootOf } from '../domain/document-agenda'
 
 /** Where the caret belongs after undo or redo, and the location that displays it. */
 export interface UndoFocusTarget {
@@ -27,15 +26,7 @@ export interface ChangeSite {
  */
 export function locateChangeSite(before: Document, after: Document): ChangeSite | undefined {
   if (before === after) return undefined
-  const tree = crossParentMoveSite(before, after) ?? forestChangeSite(before.roots, after.roots, null)
-  if (tree !== undefined) return tree
-  if (before.agendaDays === after.agendaDays) return undefined
-  const daysBefore = new Map(before.agendaDays?.map((day) => [day.id, day]))
-  for (const day of after.agendaDays ?? []) {
-    const site = forestChangeSite(daysBefore.get(day.id)?.children ?? [], day.children, day.id)
-    if (site !== undefined) return site
-  }
-  return undefined
+  return crossParentMoveSite(before, after) ?? forestChangeSite(before.roots, after.roots, null)
 }
 
 /** Match nodes leaving and entering changed sibling lists, without walking shared subtrees. */
@@ -60,13 +51,6 @@ function crossParentMoveSite(before: Document, after: Document): ChangeSite | un
     }
   }
   compare(before.roots, after.roots, null)
-  if (before.agendaDays !== after.agendaDays) {
-    const beforeById = new Map(before.agendaDays?.map((day) => [day.id, day]))
-    for (const day of after.agendaDays ?? []) {
-      const previous = beforeById.get(day.id)
-      if (previous !== undefined) compare(previous.children, day.children, day.id)
-    }
-  }
   return added.find((site) => removed.has(site.nodeId) && removed.get(site.nodeId) !== site.parentId)
 }
 
@@ -103,8 +87,6 @@ function isVisibleInLocation(
   const located = locateNode(document, nodeId)
   // Internal defense: the change site is always a node of `after`, so it is always located.
   if (located === undefined) return false
-  // Tree's root level never shows a node of the Agenda forest.
-  if (location.currentParentId === null && agendaRootOf(document, located) !== undefined) return false
   // At the root level (`currentParentId === null`) `indexOfId` returns -1, so the start is 0 either way.
   const start = location.currentParentId === null ? 0 : indexOfId(located.ancestors, location.currentParentId) + 1
   if (start === 0 && location.currentParentId !== null) return false

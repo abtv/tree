@@ -76,7 +76,7 @@ export function createActiveLineHighlight() {
     if (!Number.isFinite(height) || bounds.height <= 0) return clear()
 
     let rect: DOMRect | undefined
-    const marks = row.querySelectorAll<HTMLElement>('.agenda-caret,.agenda-selection')
+    const marks = row.querySelectorAll<HTMLElement>('.row-caret,.row-selection')
     if (bounds.height <= height + inset + 1) {
       // A single line needs no caret measurement or textarea mirror, but its row may be taller.
       rect = bounds

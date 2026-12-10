@@ -345,7 +345,6 @@ async function runSafariAttempt(smoke: boolean, signal: AbortSignal, ci: boolean
           await request(`/session/${session}/element/${id}/value`, { text })
         },
         enableVim: () => clickMenuItem('#prototype-vim'),
-        showView: (view) => clickMenuItem(`#prototype-${view}`),
         quitAndReopen: async () => {
           // SafariDriver does not deliver Cmd+Q here. Keep the Replace buffer focused during production Quit.
           await evaluate('void window.treeApi.quit()').catch(async (error: unknown) => {

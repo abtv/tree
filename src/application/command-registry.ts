@@ -45,8 +45,6 @@ export interface CommandServices {
   setAppearance(value: CommandAppearance): Promise<void>
   setVimEnabled(value: boolean): Promise<void>
   setLineNumbers(value: boolean): Promise<void>
-  showAgenda(): Promise<void>
-  showTree(): Promise<void>
 }
 
 export interface CommandContext {
@@ -58,7 +56,6 @@ export interface CommandContext {
   appearance: CommandAppearance
   vimEnabled: boolean
   lineNumbers: boolean
-  view: 'tree' | 'agenda'
 }
 
 /** A keyboard shortcut as data: the primary modifier is implied; the renderer formats the label per platform. */
@@ -173,20 +170,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     },
   },
   {
-    name: 'show-agenda',
-    aliases: [],
-    description: 'Show Agenda',
-    active: (context) => context.view === 'agenda',
-    run: (services) => services.showAgenda(),
-  },
-  {
-    name: 'show-tree',
-    aliases: [],
-    description: 'Show Tree',
-    active: (context) => context.view === 'tree',
-    run: (services) => services.showTree(),
-  },
-  {
     name: 'quit',
     aliases: ['q'],
     description: 'Quit Tree',
@@ -299,10 +282,6 @@ export function actionLabel(command: ApplicationCommand, context: CommandContext
       return context.tabPinned ? 'Unpin tab' : 'Pin tab'
     case 'toggle-always-on-top':
       return context.alwaysOnTop ? 'Stop floating window' : 'Float window on top'
-    case 'show-agenda':
-      return 'Open Agenda'
-    case 'show-tree':
-      return 'Open Tree'
     default:
       return command.description
   }

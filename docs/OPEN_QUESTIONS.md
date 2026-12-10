@@ -103,23 +103,6 @@ Support requires repeated mouse transitions for sibling moves and a shortcut tha
 - 2026-10-04 — Product Owner request: "move nodes from one parent to another, it's not working now with drag and drop". This asked for cross-parent moves by mouse; the initiative was completed and its plan retired in `e7d392f`. Current behavior is specified in PRODUCT §11. This request did not authorize keyboard moves.
 - 2026-09-21 — Repository fact: `docs/PRODUCT.md` defines drag-and-drop as the only sibling-reordering interaction.
 
-## PD-009: How to improve Agenda
-
-Kind: product
-Status: Idea
-
-### Question
-
-Product Owner statement (2026-11-21): Agenda should be improved, but how is not yet known. Which Agenda problems in ordinary use are worth solving? Dates and date completion (PD-010) may be part of the answer.
-
-### What we are watching
-
-Moments in ordinary use when Agenda (§23) is slow, confusing or missing something, with what was being attempted.
-
-### What would settle it
-
-A list of concrete Agenda problems from use. Each becomes its own product change or question. Without such problems, Agenda stays as specified.
-
 ## PD-010: Dates and date completion
 
 Kind: product
@@ -129,13 +112,15 @@ Status: Idea
 
 Product Owner statement (2026-11-21): dates and date completion (§20.9–20.11, §23.2) are in question and need research, probably together with Agenda (PD-009). What does not work for the Product Owner is not yet recorded.
 
+Repository fact: the Product Owner removed Agenda on 2026-12-09 ([ADR 0040](decisions/0040-remove-agenda.md)), which closed PD-009. The date-recognition rule of the retired §23.2 is now in §20.11. This question now concerns dates in note text and their completion.
+
 ### What we are watching
 
-Each time a typed, completed or displayed date in Tree or Agenda is unexpected or awkward, with what was intended.
+Each time a typed, completed or displayed date is unexpected or awkward, with what was intended.
 
 ### What would settle it
 
-Research that compares the observed problems with the current date model, followed by a Product Owner choice: keep, change together with Agenda, or simplify.
+Research that compares the observed problems with the current date model, followed by a Product Owner choice: keep, change, or simplify.
 
 ## PD-014: Image to Text in the browser version
 
@@ -237,9 +222,9 @@ Status: Idea
 ### Question
 
 Repository fact:
-- Local search writes the Tree branches it opens into the real `ExpansionState`, and the Agenda days it opens into the notebook's collapsed days. `EditorSearch` in `src/application/editor-search.ts` remembers them in side sets (`opened`, `notebookDaysOpened`), so the store consults it in the runtime's before-install hook (`closeFoldsLeavingScope`), the save capture of Tree folds (`persistentExpansion`), and the manual fold commands (`manualFold`, `manualNotebookDay`).
+- Local search writes the Tree branches it opens into the real `ExpansionState`. `EditorSearch` in `src/application/editor-search.ts` remembers them in a side set (`opened`), so the store consults it in the runtime's before-install hook (`closeFoldsLeavingScope`), the save capture of Tree folds (`persistentExpansion`), and the manual fold command (`manualFold`).
 - Five of the ten fixes to that file between 2026-11-12 and 2026-12-08 concern these folds: `4eafa7d2`, `609d3067`, `456dfd9f`, `6f30c181` and `bb516077`.
-- The body of `609d3067` proposes keeping search reveals as a runtime overlay over expansion, as Agenda fold memory does.
+- The body of `609d3067` proposes keeping search reveals as a runtime overlay over expansion, as the fold memory of the since-removed Agenda did.
 
 Should search reveals move to such an overlay, so that saves and manual fold commands never see them?
 

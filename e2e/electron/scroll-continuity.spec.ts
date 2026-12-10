@@ -1,52 +1,30 @@
 // @editing-modes: both
 import {
-  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
   setCursor,
   setMainWindowContentSize,
-  showView,
   test,
 } from './fixtures'
 
-// Tree and Agenda measure their rows the same way in both editing modes, so each check runs every view once, in
-// complementary modes. The editing mode changes only the pinned editor's selection: a Tree editor holds a collapsed
-// Insert caret in both modes, while Agenda in Vim editing holds a one-character Normal range. The wheel check, which
-// asserts that selection, therefore runs Agenda in Vim editing and Tree in standard editing.
-describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
-  const remeasuredView = mode === 'vim' ? 'Tree' : 'Agenda'
-  const wheeledView = mode === 'vim' ? 'Agenda' : 'Tree'
-
+// Rows are measured the same way in both editing modes. The editing mode changes only the pinned editor's selection,
+// which the wheel check asserts.
+describeForEachEditingMode('Measured scroll continuity', () => {
   // @requirement PRODUCT.md §20.1
-  // @requirement PRODUCT.md §23.6
-  test(`${remeasuredView} keeps the visible row when width remeasurement clamps the old scroll position`, async ({
-    userDataDir,
-  }) => {
-    const view = remeasuredView
+  test('keeps the visible row when width remeasurement clamps the old scroll position', async ({ userDataDir }) => {
     const rows = Array.from({ length: 400 }, (_, index) => ({
       id: `row-${index}`,
-      text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
+      text: `Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
       children: [],
     }))
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: view === 'Tree' ? rows : [{ id: 'origin', text: 'Tree origin', children: [] }],
-        agendaDays: view === 'Agenda' ? [agendaDay('2026-10-08', rows)] : [],
-      },
-      location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'row-0' : 'origin' },
+      document: { roots: rows },
+      location: { currentParentId: null, selectedNodeId: 'row-0' },
     })
     const { app, window } = await launchTree(userDataDir)
     await setMainWindowContentSize(app, { width: 700, height: 600 })
-    if (view === 'Agenda') {
-      await setAgendaToday(window)
-      await showView(app, 'agenda')
-      if (mode === 'vim') await window.keyboard.press('Escape')
-      await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
-    }
     const editor = window.locator('[data-node-id="row-0"] .node-input')
     await editor.focus()
     const viewport = window.locator('.scroll-viewport')
@@ -57,8 +35,7 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     await viewport.evaluate((element) => {
       element.scrollTop = element.scrollHeight - element.clientHeight - 100
     })
-    // Agenda's fixed date installs Playwright's clock. Its animation callbacks do not
-    // acknowledge native scroll delivery, so wait for a visible row before measuring it.
+    // Wait for a visible row before measuring it.
     const anchorHandle = await window.waitForFunction(() => {
       const viewport = document.querySelector('.scroll-viewport')!
       const bounds = viewport.getBoundingClientRect()
@@ -92,30 +69,18 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
   })
 
   // @requirement PRODUCT.md §20.1
-  // @requirement PRODUCT.md §23.6
-  test(`${wheeledView} keeps wrapped rows moving with first-visit wheel input`, async ({ userDataDir }, info) => {
-    const view = wheeledView
+  test('keeps wrapped rows moving with first-visit wheel input', async ({ userDataDir }, info) => {
     const rows = Array.from({ length: 400 }, (_, index) => ({
       id: `row-${index}`,
-      text: `${view === 'Agenda' ? '2026-10-08 ' : ''}Row ${index} ${'Readable wrapped content. '.repeat(1 + (index % 9))}`,
+      text: `Row ${index} ${'Readable wrapped content. '.repeat(1 + (index % 9))}`,
       children: [],
     }))
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: view === 'Tree' ? rows : [{ id: 'origin', text: 'Tree origin', children: [] }],
-        agendaDays: view === 'Agenda' ? [agendaDay('2026-10-08', rows)] : [],
-      },
-      location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'row-0' : 'origin' },
+      document: { roots: rows },
+      location: { currentParentId: null, selectedNodeId: 'row-0' },
     })
     const { app, window } = await launchTree(userDataDir)
     await setMainWindowContentSize(app, { width: 700, height: 600 })
-    if (view === 'Agenda') {
-      await setAgendaToday(window)
-      await showView(app, 'agenda')
-      if (mode === 'vim') await window.keyboard.press('Escape')
-      await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
-    }
     const editor = window.locator('[data-node-id="row-0"] .node-input')
     await editor.focus()
     await setCursor(editor, 3)
@@ -131,15 +96,13 @@ describeForEachEditingMode('Measured scroll continuity', ({ mode }) => {
     await window.locator('.scroll-viewport').evaluate((element) => {
       element.scrollTop = (element.scrollHeight - element.clientHeight) * 0.7
     })
-    // Fixed-clock animation callbacks do not acknowledge native scroll delivery. The sticky
-    // window can still show the old rows, so start measuring only after its range catches up.
+    // The sticky window can still show the old rows, so start measuring only after its range catches up.
     await window.waitForFunction(() => {
       const viewport = document.querySelector('.scroll-viewport')!
       const list = document.querySelector<HTMLElement>('[data-window-start]')!
       const start = Math.max(0, viewport.getBoundingClientRect().top - list.getBoundingClientRect().top)
       return Math.abs(Number(list.dataset.windowStart) - start) < 1
     })
-    // Normal mode projects a one-character selection after the native selection event.
     const initialSelection = await selection()
 
     const movements: number[] = []

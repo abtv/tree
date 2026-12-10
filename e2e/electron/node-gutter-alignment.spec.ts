@@ -148,7 +148,7 @@ test.describe('node gutter alignment', { tag: '@render' }, () => {
                     const norm = direction.reduce((sum, value) => sum + value * value, 0)
                     let mass = 0
                     let moment = 0
-                    // Sample the circle's vertical axis, excluding the notebook grid near its sides.
+                    // Sample the circle's vertical axis, excluding the pixels near its sides.
                     const radius = width / 19
                     for (let y = 0; y < height; y++)
                       for (let x = Math.floor(width / 2 - radius); x <= Math.floor(width / 2 + radius); x++) {

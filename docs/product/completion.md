@@ -2,7 +2,7 @@
 
 ### 20.9 Natural-Language Date Completion
 
-Tree and Agenda node editors offer explicit date completion in standard editing and Vim Insert. Natural-language expressions remain ordinary text until accepted. A compact popup opens only after an edit inside a recognized expression; it never opens for paste, Undo, or programmatic text changes. Hyperlink text is excluded. Vim Normal, Visual and Replace do not offer completion.
+Node editors offer explicit date completion in standard editing and Vim Insert. Natural-language expressions remain ordinary text until accepted. A compact popup opens only after an edit inside a recognized expression; it never opens for paste, Undo, or programmatic text changes. Hyperlink text is excluded. Vim Normal, Visual and Replace do not offer completion.
 
 Long digit runs in node text must not cause quadratic date-recognition work on the next edit. Numeric counts are recognized as complete runs, including leading zeros; unrelated digit runs must not prevent completion of a later expression.
 
@@ -45,7 +45,7 @@ Long digit runs in node text must not cause quadratic date-recognition work on t
 * When multiple interpretations share a date, retain the selected labeled interpretation first. If that interpretation disappears but its date remains available, retain that date under its remaining interpretation.
 * The footer reads `↑ ↓ select · Enter/Tab accept · Esc dismiss`.
 * Plain `↓` and `↑` cycle to the next and previous suggestions in standard editing and Vim Insert, wrapping at either end; `Ctrl+N` and `Ctrl+P` remain alternatives. Popup arrows take precedence over caret reconciliation and node navigation, retain editor focus and the text caret, and never move to another node. Without a popup, arrows keep their ordinary behavior. Modified arrows keep their ordinary editing behavior.
-* Plain `Enter` or `Tab` accepts, and clicking a suggestion accepts it without moving focus from the editor. Acceptance replaces only the recognized span as one undoable edit, places the collapsed caret after the canonical date, and preserves the editing mode. Enter deliberately overrides ordinary node creation and Tab overrides ordinary indentation while the popup is open, including in Vim Insert, so completion uses the same keyboard controls in both editing modes. Without a popup, Tab keeps its ordinary behavior. Modified Enter and Tab keep their ordinary behavior; modified Tab dismisses the popup, including `Shift+Tab` (§20.2.24, §23.10).
+* Plain `Enter` or `Tab` accepts, and clicking a suggestion accepts it without moving focus from the editor. Acceptance replaces only the recognized span as one undoable edit, places the collapsed caret after the canonical date, and preserves the editing mode. Enter deliberately overrides ordinary node creation and Tab overrides ordinary indentation while the popup is open, including in Vim Insert, so completion uses the same keyboard controls in both editing modes. Without a popup, Tab keeps its ordinary behavior. Modified Enter and Tab keep their ordinary behavior; modified Tab dismisses the popup, including `Shift+Tab` (§20.2.24).
 
 Escape closes the popup without changing the expression, caret, focus or editing mode. In Vim Insert, it preserves the current Insert session; another Escape with no popup enters Normal (§20.2.4). Moving the caret outside the expression, selecting text, leaving the editor, changing mode or starting composition closes the popup. Native composition remains uninterrupted and offers completion only after its committed edit. After dismissal or acceptance, the popup reopens only after a new qualifying edit. One Undo restores the accepted expression and does not reopen the popup.
 
@@ -53,7 +53,7 @@ Pressing a modifier key alone, including Command, does not dismiss suggestions. 
 
 ### 20.10 Date-Like Text Indicator
 
-Text that strongly resembles an attempted date but is not a valid canonical date (§23.2) is marked with a 1px wavy underline in a muted red (`#b4554b` in the light appearance, `#cc9393` in the dark appearance, `#b3434e` in Gray and White), in Tree and Agenda alike. Text resembles a date only when it has a four-digit year, a hyphen, a one- or two-digit month, a hyphen and a one- or two-digit day, with no digit touching either end, and is not a valid `YYYY-MM-DD` date. Impossible dates such as `2026-02-31` and incomplete forms such as `2026-10-1` qualify; arbitrary text, hyperlink text and valid dates never do. The mark changes no text, caret position or Agenda membership.
+Text that strongly resembles an attempted date but is not a valid canonical date (§20.11) is marked with a 1px wavy underline in a muted red (`#b4554b` in the light appearance, `#cc9393` in the dark appearance, `#b3434e` in Gray and White). Text resembles a date only when it has a four-digit year, a hyphen, a one- or two-digit month, a hyphen and a one- or two-digit day, with no digit touching either end, and is not a valid `YYYY-MM-DD` date. Impossible dates such as `2026-02-31` and incomplete forms such as `2026-10-1` qualify; arbitrary text, hyperlink text and valid dates never do. The mark changes no text or caret position.
 
 While a node is being edited, a token is not underlined when the caret or selection is inside it or directly adjacent to it, so intermediate typing states such as `2026-10-1` are never flagged; the underline appears when the caret leaves the token or the node is no longer being edited. The rule is the same in standard editing and in every Vim mode. Occurrences that are not being edited always show the underline.
 
@@ -61,7 +61,9 @@ While a node is being edited, a token is not underlined when the caret or select
 
 ### 20.11 Date Visualization in Tree
 
-Every recognized canonical date (§23.2) in Tree and Agenda note text uses regular font weight and the surrounding text color, including in an editable current-parent heading. Past, present and future dates do not have different colors.
+A recognized date is a valid canonical `YYYY-MM-DD` date without a touching digit. Impossible dates and incomplete tokens follow §20.10. Dates inside hyperlinks do not receive date decoration. Typing, pasting, editing or removing a date does not move a node.
+
+Every recognized date in note text uses regular font weight and the surrounding text color, including in an editable current-parent heading. Past, present and future dates do not have different colors.
 
 Recognition and hyperlink exclusions are identical in both presentations. Styling updates while editing in standard editing and every Vim mode, without changing text, caret offsets or selection direction. Dates inherit the same foreground as nearby struck-through or selected text.
 
@@ -69,14 +71,14 @@ Recognition and hyperlink exclusions are identical in both presentations. Stylin
 
 ### 20.12 Optional Emoji Completion
 
-Tree and Agenda editors offer optional emoji completion in standard editing and Vim Insert. Typing a colon at the start of text or after whitespace immediately opens suggestions. English letters, digits, underscores, plus signs and hyphens refine the shortcode query, including numeric and signed aliases such as `:100`, `:+1` and `:-1`. Matching ignores case. The caret must be at the end of the fragment. A space, other punctuation or no matches closes suggestions without changing literal text. URLs, time expressions and hyperlink text do not trigger suggestions.
+Node editors offer optional emoji completion in standard editing and Vim Insert. Typing a colon at the start of text or after whitespace immediately opens suggestions. English letters, digits, underscores, plus signs and hyphens refine the shortcode query, including numeric and signed aliases such as `:100`, `:+1` and `:-1`. Matching ignores case. The caret must be at the end of the fragment. A space, other punctuation or no matches closes suggestions without changing literal text. URLs, time expressions and hyperlink text do not trigger suggestions.
 
 The bundled Unicode catalog uses gemoji v4.1.0 English shortcodes and aliases. Search runs locally without network access and matches query characters in order, allowing gaps; it does not correct typos or translate queries. All matches are available in a compact scrollable popup; each shows the emoji and its full `:shortcode:`.
 
 * Typing only `:` lists previously accepted shortcodes in most-recently-used order, followed by the remaining catalog in shortcode order. Without history, the whole list uses shortcode order.
 * Keyboard navigation and pointer scrolling can reach every match. For example, `:rkt` offers `:rocket:` and `:wtech` offers `:woman_technologist:`. A closing colon is not required for acceptance.
 
-* Accepting an emoji with Enter, Tab or a click moves its shortcode to the front of a unique history shared by Tree and Agenda and saved locally between launches. Typing, dismissal and Undo/Redo do not change this history.
+* Accepting an emoji with Enter, Tab or a click moves its shortcode to the front of a unique history saved locally between launches. Typing, dismissal and Undo/Redo do not change this history.
 * History retains at most 100 shortcodes, following the bounded command-history precedent and §22 responsiveness principle. It is an application preference independent of the notes and excluded from notes archives; missing, unreadable or invalid entries are ignored.
 * A failed history write uses the operation-error surface and remains retryable on the next acceptance or persistence flush. Reaccepting the first entry requires no history write.
 * History changes prepare the initial order once; typing performs no history writes or document traversal. Writes are asynchronous and serialized, with at most one small preference write per changed acceptance, no added document writes or syncs, and memory bounded by the fixed catalog and history (§22.1).
@@ -92,6 +94,6 @@ When several alignments match a name, its best alignment determines its rank. As
 * The caret sits after that sequence, focus stays in the editor and the editing mode remains unchanged.
 * These shortcuts override ordinary commands only while suggestions are open, following the keyboard-first completion interaction in standard editing and Vim Insert.
 
-Without a popup, Enter and Tab retain their ordinary actions; modified Enter always keeps its ordinary behavior. Modified Tab dismisses suggestions and retains its ordinary behavior, including Shift+Tab's structural action (§20.2.24, §23.10).
+Without a popup, Enter and Tab retain their ordinary actions; modified Enter always keeps its ordinary behavior. Modified Tab dismisses suggestions and retains its ordinary behavior, including Shift+Tab's structural action (§20.2.24).
 
 Escape dismisses suggestions and preserves text, caret, focus and the editing mode, including the current Vim Insert session. Another Escape with no popup enters Normal (§20.2.4). Selection, caret movement outside the fragment, blur, row/view/mode changes, paste, Undo and external changes dismiss without acceptance. Composition suspends suggestions until the committed edit. Only a new qualifying edit opens suggestions; one Undo restores the accepted fragment without reopening them.

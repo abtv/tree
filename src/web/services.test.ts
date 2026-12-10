@@ -733,35 +733,28 @@ describe('browser editing service contracts', () => {
     expect(reload).toHaveBeenCalledTimes(persisted ? 1 : 0)
   })
 
-  it.each(['2026-01-02', '2026-10-31'])(
-    'creates the welcome document with an empty Agenda on %s only when no head exists',
-    async (date) => {
-      vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date(`${date}T12:00:00`))
-      const f = fixture()
-      const { services } = await installBrowserPrototype()
-      const loaded = services.load()
-      await vi.waitFor(() => expect(f.put).toHaveBeenCalledOnce())
-      const initial = f.put.mock.calls[0]![0]
+  it('creates the welcome document only when no head exists', async () => {
+    const f = fixture()
+    const { services } = await installBrowserPrototype()
+    const loaded = services.load()
+    await vi.waitFor(() => expect(f.put).toHaveBeenCalledOnce())
+    const initial = f.put.mock.calls[0]![0]
 
-      expect(f.put.mock.calls[0]![1]).toBe('head')
-      expect(f.db.transaction).toHaveBeenCalledExactlyOnceWith('document', 'readwrite', { durability: 'strict' })
-      expect(initial.document.roots.map((node: { id: string }) => node.id)).toEqual(['welcome', 'project', 'today'])
-      expect(initial.document.roots[1].children.map((node: { text: string }) => node.text)).toEqual([
-        'First step',
-        'Second step',
-      ])
-      expect(initial.document.roots[0].text).toBe('Welcome to Tree — edit this line')
-      expect(initial.document.roots[1].text).toBe('A project')
-      expect(initial.document.roots[2].text).toBe('Open Agenda to make a daily note')
-      expect(initial.document.agendaDays).toBeUndefined()
-      expect(initial.location).toEqual({ currentParentId: null, selectedNodeId: 'welcome' })
-      expect(initial.view).toEqual({ expandedIds: ['project'] })
-      f.transactions[0]!.oncomplete!()
-      await expect(loaded).resolves.toEqual(initial)
-      expect(f.status()).toBe('Saved locally in this browser')
-    },
-  )
+    expect(f.put.mock.calls[0]![1]).toBe('head')
+    expect(f.db.transaction).toHaveBeenCalledExactlyOnceWith('document', 'readwrite', { durability: 'strict' })
+    expect(initial.document.roots.map((node: { id: string }) => node.id)).toEqual(['welcome', 'project'])
+    expect(initial.document.roots[1].children.map((node: { text: string }) => node.text)).toEqual([
+      'First step',
+      'Second step',
+    ])
+    expect(initial.document.roots[0].text).toBe('Welcome to Tree — edit this line')
+    expect(initial.document.roots[1].text).toBe('A project')
+    expect(initial.location).toEqual({ currentParentId: null, selectedNodeId: 'welcome' })
+    expect(initial.view).toEqual({ expandedIds: ['project'] })
+    f.transactions[0]!.oncomplete!()
+    await expect(loaded).resolves.toEqual(initial)
+    expect(f.status()).toBe('Saved locally in this browser')
+  })
 
   it.each(['system', 'light', 'dark', 'gray', 'white', 'invalid'] as const)(
     'restores saved appearance %s and persists changes before notifying',

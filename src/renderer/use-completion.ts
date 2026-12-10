@@ -151,11 +151,8 @@ export function useCompletion(
         close()
         return
       }
-      const state = store.getSnapshot()
       const now = new Date()
-      const today =
-        (state.status === 'ready' ? state.agendaNotebook?.today : undefined) ??
-        dayNumberOf({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() })
+      const today = dayNumberOf({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() })
       const { text } = content
       const caret = getCaret(element)
       owner.current.edit(
@@ -167,6 +164,7 @@ export function useCompletion(
         store.emojiHistory.suggestions,
         suggestKeywords(store.keywordMatcher().keywords, text, caret, content.links),
       )
+      const state = store.getSnapshot()
       context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined
       project()
     },

@@ -99,7 +99,7 @@ it('lists keywords in global Search, opens one as a parent, and returns with Ctr
     within(list)
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Top level', 'Agenda', 'Carol'])
+  ).toEqual(['Top level', 'Carol'])
 
   fireEvent.click(within(list).getByRole('option', { name: /Carol$/ }))
   await settleApp()
@@ -379,24 +379,6 @@ it('undoes the deletion of the last row with Cmd+Z from the heading in standard 
 })
 
 // @requirement PRODUCT.md §20.16.1
-it('marks nothing with Leader t k on an Agenda row without an editor', async () => {
-  const f = await createAppHarness({
-    vimEnabled: true,
-    document: { roots: [{ id: 'dated', text: '2026-10-08 Prepare', children: [] }] },
-  })
-  const input = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input, 0)
-  await f.toggleAgenda()
-  const row = document.activeElement as HTMLElement
-
-  expect(row.matches('.agenda-notebook-heading')).toBe(true)
-
-  for (const key of [' ', 't', 'k']) await f.press(row, key)
-
-  expect(ready(f).document.keywords).toBeUndefined()
-})
-
-// @requirement PRODUCT.md §20.16.1
 // @requirement PRODUCT.md §20.16.4
 it('removes the keyword with the toggle-keyword command on the selected heading in standard editing', async () => {
   const f = await createAppHarness({ vimEnabled: false, document: { ...document_, keywords: ['Bob', 'Carol'] } })
@@ -445,7 +427,7 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
       .queryAllByRole('option')
       .map((option) => option.textContent ?? '')
 
-  expect(options()).toEqual(['Top level', 'Agenda', 'Alex', 'Bob', 'finn', 'top Bob'])
+  expect(options()).toEqual(['Top level', 'Alex', 'Bob', 'finn', 'top Bob'])
   expect(within(list).getByRole('option', { name: /Alex$/ }).querySelector('.keyword-text')).not.toBeNull()
   // Every keyword row leads with the tag icon, and no keyword row shows the top-level node icon.
   expect(within(list).getAllByRole('img', { name: 'Keyword' })).toHaveLength(4)
@@ -473,7 +455,7 @@ it('sorts the keyword list alphabetically, filters it by every query word and re
     within(reopened)
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Top level', 'Agenda'])
+  ).toEqual(['Top level'])
 })
 
 // @requirement PRODUCT.md §20.14.2
@@ -528,7 +510,7 @@ it('highlights matches in keyword results in any equivalent spelling of the quer
 })
 
 // @requirement PRODUCT.md §20.16.2
-it('draws keywords bold in Search titles and paths and in Agenda rows', async () => {
+it('draws keywords bold in Search titles and paths', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
@@ -545,18 +527,6 @@ it('draws keywords bold in Search titles and paths and in Agenda rows', async ()
 
   expect(results.querySelector('.recent-node-text .keyword-text')).toHaveTextContent('carol')
   expect(results.querySelector('.recent-node-path .keyword-text')).toHaveTextContent('Carol')
-
-  await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Escape')
-  await f.toggleAgenda()
-  act(() => {
-    f.store.createNotebookChild()
-    f.store.editText(f.snapshot().location.selectedNodeId, 'ask carol in Agenda')
-  })
-  await settleApp()
-
-  expect([...document.querySelectorAll('.agenda-notebook .keyword-text')].map((span) => span.textContent)).toContain(
-    'carol',
-  )
 })
 
 // @requirement PRODUCT.md §20.16.5

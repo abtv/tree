@@ -23,7 +23,7 @@ for (const vimEnabled of [true, false]) {
     seedDocument(userDataDir, tabSeed())
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimEnabled })
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
-    await openPlaceTabs(app, window)
+    await openPlaceTabs(window)
     await window.evaluate(() => {
       const probe: CadenceProbe = { inputs: 0, frames: 0, switches: [], released: false, afterRelease: 0 }
       Object.assign(globalThis, { tabCadenceProbe: probe })
@@ -90,9 +90,9 @@ for (const vimEnabled of [true, false]) {
 
     expect(settled.afterRelease).toBe(0)
     expect(settled.switches).toHaveLength(probe.switches.length)
-    await expect(window.locator('.agenda-notebook')).toHaveCount(probe.switches.at(-1)?.active === 2 ? 1 : 0)
-    expect(await window.evaluate(() => document.activeElement?.matches('.node-input,.agenda-notebook-heading'))).toBe(
-      true,
+    await expect(window.locator('.node-row[data-node-id="second-0"]')).toHaveCount(
+      probe.switches.at(-1)?.active === 2 ? 1 : 0,
     )
+    expect(await window.evaluate(() => document.activeElement?.matches('.node-input'))).toBe(true)
   })
 }

@@ -1,28 +1,17 @@
-import {
-  agendaSeed,
-  expect,
-  launchTree,
-  round,
-  seedDocument,
-  setCalendarDate,
-  test,
-  wideSeed,
-  toggleAgenda,
-} from './fixtures'
+import { datedSeed, expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
 import { MemoryProbe } from './memory-probe'
 import { recordPerfResult } from '../results'
 import type { TreeNode } from '../../src/domain/document'
 
-test('bounds repeated Agenda search and scrolling while retaining the draft', async ({ userDataDir }) => {
+test('bounds repeated search and scrolling over dated rows while retaining the draft', async ({ userDataDir }) => {
   const today = new Date(2026, 10, 11, 12)
-  const seed = agendaSeed(6000, today)
-  const secondMatch = seed.document.agendaDays[0]!.children[5999]!
+  const seed = datedSeed(6000, today)
+  const secondMatch = seed.document.roots[5999]!
   secondMatch.text = secondMatch.text.replace('Item 5999', 'Item 2999')
   seedDocument(userDataDir, seed)
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await setCalendarDate(window, today)
 
-  await toggleAgenda(window)
   await window.keyboard.press('/')
   const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
 
@@ -69,11 +58,11 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
   })
 
   await expect(prompt).toBeFocused()
-  expect(await window.locator('.agenda-notebook .node-row').count()).toBeLessThan(100)
+  expect(await window.locator('.node-row').count()).toBeLessThan(150)
 
   await window.evaluate(() => {
     const probe = { start: 0, elapsed: 0 }
-    ;(window as unknown as { agendaSearchNavigation: typeof probe }).agendaSearchNavigation = probe
+    ;(window as unknown as { datedSearchNavigation: typeof probe }).datedSearchNavigation = probe
     document.addEventListener(
       'keydown',
       (event) => {
@@ -82,7 +71,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
       { capture: true },
     )
     const observer = new MutationObserver(() => {
-      if (!document.querySelector('[data-node-id="dated-2999"] .search-match-current')) return
+      if (!document.querySelector('[data-node-id="tree-2999"] .search-match-current')) return
       observer.disconnect()
       requestAnimationFrame(() => requestAnimationFrame(() => (probe.elapsed = performance.now() - probe.start)))
     })
@@ -92,14 +81,14 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
 
   await window.keyboard.press('Enter')
 
-  await expect(window.locator('[data-node-id="dated-2999"] .search-match-current')).toBeVisible()
+  await expect(window.locator('[data-node-id="tree-2999"] .search-match-current')).toBeVisible()
 
   const navigationMs = performance.now() - navigationStart
   await window.waitForFunction(
-    () => (window as unknown as { agendaSearchNavigation: { elapsed: number } }).agendaSearchNavigation.elapsed > 0,
+    () => (window as unknown as { datedSearchNavigation: { elapsed: number } }).datedSearchNavigation.elapsed > 0,
   )
   const navigationPaintMs = await window.evaluate(
-    () => (window as unknown as { agendaSearchNavigation: { elapsed: number } }).agendaSearchNavigation.elapsed,
+    () => (window as unknown as { datedSearchNavigation: { elapsed: number } }).datedSearchNavigation.elapsed,
   )
   const tasks = await window.evaluate(
     () => (window as unknown as { searchTasks: { callbacks: number; workMs: number; maxWorkMs: number } }).searchTasks,
@@ -122,7 +111,7 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
 
   recordPerfResult({
     kind: 'search',
-    scenario: 'agenda-6000-notes',
+    scenario: 'dated-6000-notes',
     metrics: {
       resultMs: round(resultMs),
       navigationMs: round(navigationMs),
@@ -143,52 +132,47 @@ test('bounds repeated Agenda search and scrolling while retaining the draft', as
   expect(tasks.maxWorkMs).toBeLessThan(50)
 })
 
-test(
-  'releases canceled scans across query refinement and presentation switches',
-  { tag: '@memory' },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, agendaSeed(6000, new Date(), 3000))
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', memoryProbe: true })
-    const probe = new MemoryProbe(test.info())
-    const burst = async () => {
-      for (let index = 0; index < 12; index++) {
-        await window.keyboard.press('/')
-        const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
+test('releases canceled scans across query refinement', { tag: '@memory' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, datedSeed(6000))
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', memoryProbe: true })
+  const probe = new MemoryProbe(test.info())
+  const burst = async () => {
+    for (let index = 0; index < 12; index++) {
+      await window.keyboard.press('/')
+      const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
 
-        await expect(prompt).toBeFocused()
+      await expect(prompt).toBeFocused()
 
-        await prompt.fill(`absent ${index}`)
-        await prompt.fill(`Item ${index}`)
-        await window.keyboard.press('Escape')
-        await toggleAgenda(window)
-        await expect(window.locator('.agenda-notebook')).toHaveCount(index % 2 === 0 ? 1 : 0)
-      }
-
-      await expect(window.locator('.search-count')).toHaveCount(0)
+      await prompt.fill(`absent ${index}`)
+      await prompt.fill(`Item ${index}`)
+      await window.keyboard.press('Escape')
+      await expect(prompt).toHaveCount(0)
     }
 
-    await burst()
-    const warm = (await probe.sample('warm', { app, window })).rendererHeap!
-    await burst()
-    const middle = (await probe.sample('middle', { app, window })).rendererHeap!
-    await burst()
-    const final = (await probe.sample('final', { app, window })).rendererHeap!
-    recordPerfResult({
-      kind: 'search',
-      scenario: 'canceled-search-retention',
-      metrics: {
-        warmHeapBytes: warm,
-        middleHeapBytes: middle,
-        finalHeapBytes: final,
-        retainedGrowthBytes: final - warm,
-      },
-    })
+    await expect(window.locator('.search-count')).toHaveCount(0)
+  }
 
-    // A retained complete corpus per abandoned job would exceed this across both bursts.
-    expect(final - warm).toBeLessThan(2_000_000)
-    expect(final - middle).toBeLessThan(1_000_000)
-  },
-)
+  await burst()
+  const warm = (await probe.sample('warm', { app, window })).rendererHeap!
+  await burst()
+  const middle = (await probe.sample('middle', { app, window })).rendererHeap!
+  await burst()
+  const final = (await probe.sample('final', { app, window })).rendererHeap!
+  recordPerfResult({
+    kind: 'search',
+    scenario: 'canceled-search-retention',
+    metrics: {
+      warmHeapBytes: warm,
+      middleHeapBytes: middle,
+      finalHeapBytes: final,
+      retainedGrowthBytes: final - warm,
+    },
+  })
+
+  // A retained complete corpus per abandoned job would exceed this across both bursts.
+  expect(final - warm).toBeLessThan(2_000_000)
+  expect(final - middle).toBeLessThan(1_000_000)
+})
 
 test('keeps draft input and current results responsive across a wide Tree', async ({ userDataDir }) => {
   seedDocument(userDataDir, wideSeed(10_000))

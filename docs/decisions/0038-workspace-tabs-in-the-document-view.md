@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-06
 
+[ADR 0040](0040-remove-agenda.md) removes Agenda and replaces the Agenda tab rule below: a saved tab with the `agenda` flag reopens at its saved Tree place, and no save writes the flag.
+
 ## Context
 
 Workspace tabs (`docs/PRODUCT.md` §27) were runtime state of `EditorStore`: after a restart the window had one tab at the saved location, and pins were lost. The Product Owner asked that the tabs, the active tab and the pins reopen after a restart. Two storage options were considered: an optional field in the `view` block of `document.json`, as [ADR 0017](0017-persisted-view-state.md) decided for the location, expansion and scroll position, or a separate desktop file like the window geometry.

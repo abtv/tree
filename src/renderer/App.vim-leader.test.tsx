@@ -393,17 +393,19 @@ it('opens only global Search and quits through Leader', async () => {
   const titles = () =>
     screen.getAllByRole('option').map((option) => option.querySelector('.recent-node-text')?.textContent)
 
-  for (const key of ['m', 'k', ' ']) {
+  // `p` opened the removed Agenda; it is unmapped now.
+  for (const key of ['m', 'k', 'p', ' ']) {
     await f.press(input, ' ')
     await f.press(input, key)
     expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(f.store.getWorkspaceTabs().tabs).toHaveLength(1)
   }
 
   await f.press(input, ' ')
   await f.press(input, 's')
 
   expect(screen.getByRole('dialog', { name: 'Search' })).toBeInTheDocument()
-  expect(titles()).toEqual(['Top level', 'Agenda', 'Marked note', 'Starred note'])
+  expect(titles()).toEqual(['Top level', 'Marked note', 'Starred note'])
   expect(f.node('starred').starred).toBe(true)
   await f.press(screen.getByRole('searchbox'), 'Escape')
 
@@ -414,7 +416,7 @@ it('opens only global Search and quits through Leader', async () => {
 })
 
 // @requirement PRODUCT.md §20.2.32
-it.each(['Tree root list', 'nested location', 'keyword view', 'Agenda'] as const)(
+it.each(['Tree root list', 'nested location', 'keyword view'] as const)(
   'goes to the root with Leader r from the %s only when the root list is not shown',
   async (place) => {
     const f = await createAppHarness({
@@ -432,7 +434,6 @@ it.each(['Tree root list', 'nested location', 'keyword view', 'Agenda'] as const
           : { currentParentId: null, selectedNodeId: 'project' },
     })
     if (place === 'keyword view') act(() => f.store.openKeyword('alex'))
-    if (place === 'Agenda') await f.toggleAgenda()
     await settleApp()
     const navigateToRoot = vi.spyOn(f.store, 'navigateToRoot')
     const focused = document.activeElement as HTMLElement
@@ -440,11 +441,9 @@ it.each(['Tree root list', 'nested location', 'keyword view', 'Agenda'] as const
     await f.press(focused, ' ')
     await f.press(focused, 'r')
 
-    // From Agenda the command closes Agenda and then runs again from Tree.
     expect(navigateToRoot.mock.calls.length > 0).toBe(place !== 'Tree root list')
     expect(f.store.getSnapshot()).toMatchObject({ location: { currentParentId: null } })
     expect(f.store.getSnapshot()).not.toHaveProperty('keywordView')
-    expect(f.store.getSnapshot()).not.toHaveProperty('agendaNotebook')
   },
 )
 

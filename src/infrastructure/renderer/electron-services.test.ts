@@ -11,7 +11,6 @@ import {
   suspendNotesWrites,
 } from './electron-services'
 import { decodeAttachmentImage } from './attachment-image-cache'
-import { dayNumberOf } from '../../domain/calendar-date'
 import * as jsonEncoding from './encode-json'
 
 describe('renderer Electron services', () => {
@@ -123,17 +122,12 @@ describe('renderer Electron services', () => {
     await expect(services.writeClipboardContent!({ kind: 'text', text: 'text' })).resolves.toBeUndefined()
   })
 
-  it('provides the current local calendar day without an IPC call', () => {
+  it('provides the current time without an IPC call', () => {
     vi.useFakeTimers()
     try {
-      vi.setSystemTime(new Date(2026, 9, 8, 23, 59))
+      vi.setSystemTime(new Date(2026, 9, 9, 0, 1))
       const services = createElectronEditorServices()
 
-      expect(services.today!()).toBe(dayNumberOf({ year: 2026, month: 10, day: 8 }))
-
-      vi.setSystemTime(new Date(2026, 9, 9, 0, 1))
-
-      expect(services.today!()).toBe(dayNumberOf({ year: 2026, month: 10, day: 9 }))
       expect(services.now!()).toBe(new Date(2026, 9, 9, 0, 1).getTime())
     } finally {
       vi.useRealTimers()

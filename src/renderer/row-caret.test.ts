@@ -3,7 +3,6 @@ import fc from 'fast-check'
 
 import { propertyRuns } from '../test/property-runs'
 import {
-  arrivalCaret,
   caretMarks,
   clampCaret,
   copyRange,
@@ -11,7 +10,7 @@ import {
   maxOffset,
   selectionRange,
   type RowCaretMode,
-} from './agenda-row-caret'
+} from './row-caret'
 
 const modes: RowCaretMode[] = ['normal', 'insert', 'visual', 'hidden']
 
@@ -21,15 +20,14 @@ it('marks and copies complete emoji in read-only rows and clamps restored offset
   const caret = { key: 'k', anchor: 1, focus: 3 }
 
   expect(clampCaret(caret, text, 'normal')).toEqual({ key: 'k', anchor: 1, focus: 1 })
-  expect(caretMarks(caret, text, 'normal')).toEqual([{ start: 1, end: 6, className: 'agenda-caret' }])
+  expect(caretMarks(caret, text, 'normal')).toEqual([{ start: 1, end: 6, className: 'row-caret' }])
   expect(copyRange(caret, text, 'normal')).toEqual({ start: 1, end: 6 })
   expect(selectionRange({ key: 'k', anchor: 0, focus: 1 }, text, 'visual')).toEqual({ start: 0, end: 6 })
 })
 
-describe('Agenda row caret', () => {
-  // @requirement PRODUCT.md §23.4
-  it('arrives at offset zero and clamps to the last character in Normal and Visual, the end elsewhere', () => {
-    expect(arrivalCaret('k')).toEqual({ key: 'k', anchor: 0, focus: 0 })
+describe('Read-only row caret', () => {
+  // @requirement PRODUCT.md §20.2.32
+  it('clamps to the last character in Normal and Visual, the end elsewhere', () => {
     expect(maxOffset('x'.repeat(5), 'normal')).toBe(4)
     expect(maxOffset('x'.repeat(5), 'visual')).toBe(4)
     expect(maxOffset('x'.repeat(5), 'insert')).toBe(5)
@@ -56,7 +54,7 @@ describe('Agenda row caret', () => {
     })
   })
 
-  // @requirement PRODUCT.md §23.4
+  // @requirement PRODUCT.md §20.2.32
   it('includes both end characters of a Visual selection and copies the block character in Normal', () => {
     expect(selectionRange({ key: 'k', anchor: 4, focus: 1 }, 'x'.repeat(6), 'visual')).toEqual({ start: 1, end: 5 })
     expect(selectionRange({ key: 'k', anchor: 5, focus: 5 }, 'x'.repeat(6), 'visual')).toEqual({ start: 5, end: 6 })
@@ -66,28 +64,28 @@ describe('Agenda row caret', () => {
     expect(copyRange({ key: 'k', anchor: 0, focus: 0 }, 'x'.repeat(0), 'normal')).toEqual({ start: 0, end: 0 })
   })
 
-  // @requirement PRODUCT.md §23.4
+  // @requirement PRODUCT.md §20.2.32
   it('draws a block, a thin caret, a selection, or nothing by mode, and an end caret for empty text', () => {
     const caret = { key: 'k', anchor: 2, focus: 2 }
 
-    expect(caretMarks(caret, 'x'.repeat(6), 'normal')).toEqual([{ start: 2, end: 3, className: 'agenda-caret' }])
-    expect(caretMarks(caret, 'x'.repeat(6), 'insert')).toEqual([{ start: 2, end: 2, className: 'agenda-caret' }])
+    expect(caretMarks(caret, 'x'.repeat(6), 'normal')).toEqual([{ start: 2, end: 3, className: 'row-caret' }])
+    expect(caretMarks(caret, 'x'.repeat(6), 'insert')).toEqual([{ start: 2, end: 2, className: 'row-caret' }])
     expect(caretMarks({ key: 'k', anchor: 6, focus: 6 }, 'x'.repeat(6), 'insert')).toEqual([
-      { start: 6, end: 6, className: 'agenda-caret' },
+      { start: 6, end: 6, className: 'row-caret' },
     ])
     expect(caretMarks({ key: 'k', anchor: 1, focus: 3 }, 'x'.repeat(6), 'visual')).toEqual([
-      { start: 1, end: 4, className: 'agenda-selection' },
+      { start: 1, end: 4, className: 'row-selection' },
     ])
     expect(caretMarks({ key: 'k', anchor: 1, focus: 3 }, 'x'.repeat(6), 'insert')).toEqual([
-      { start: 1, end: 3, className: 'agenda-selection' },
+      { start: 1, end: 3, className: 'row-selection' },
     ])
-    expect(caretMarks(arrivalCaret('k'), 'x'.repeat(0), 'normal')).toEqual([
-      { start: 0, end: 0, className: 'agenda-caret' },
+    expect(caretMarks({ key: 'k', anchor: 0, focus: 0 }, 'x'.repeat(0), 'normal')).toEqual([
+      { start: 0, end: 0, className: 'row-caret' },
     ])
     expect(caretMarks(caret, 'x'.repeat(6), 'hidden')).toEqual([])
   })
 
-  // @requirement PRODUCT.md §23.4
+  // @requirement PRODUCT.md §20.2.32
   it('keeps every offset in range and every piece list equal to the text, with one caret at most', () => {
     fc.assert(
       fc.property(
@@ -109,15 +107,15 @@ describe('Agenda row caret', () => {
           const pieces = markedPieces(text, start, end, marks, end === text.length)
 
           expect(pieces.map((piece) => piece.text).join('')).toBe(text.slice(start, end))
-          expect(marks.filter((mark) => mark.className === 'agenda-caret').length).toBeLessThanOrEqual(1)
+          expect(marks.filter((mark) => mark.className === 'row-caret').length).toBeLessThanOrEqual(1)
 
           const whole = markedPieces(text, 0, text.length, marks, true)
 
           expect(whole.map((piece) => piece.text).join('')).toBe(text)
           if (mode === 'hidden') expect(whole.every((piece) => piece.className === undefined)).toBe(true)
           else
-            expect(whole.filter((piece) => piece.className === 'agenda-caret').length).toBe(
-              marks.filter((mark) => mark.className === 'agenda-caret').length,
+            expect(whole.filter((piece) => piece.className === 'row-caret').length).toBe(
+              marks.filter((mark) => mark.className === 'row-caret').length,
             )
         },
       ),
@@ -125,14 +123,14 @@ describe('Agenda row caret', () => {
     )
   })
 
-  // @requirement PRODUCT.md §23.4
+  // @requirement PRODUCT.md §20.2.32
   it('places an empty mark in exactly one region of a split text', () => {
     const marks = caretMarks({ key: 'k', anchor: 4, focus: 4 }, 'x'.repeat(8), 'insert')
     const first = markedPieces('abcdefgh', 0, 4, marks, false)
     const second = markedPieces('abcdefgh', 4, 8, marks, true)
 
     expect(first.some((piece) => piece.className !== undefined)).toBe(false)
-    expect(second[0]).toEqual({ text: '', className: 'agenda-caret' })
+    expect(second[0]).toEqual({ text: '', className: 'row-caret' })
     expect(second.map((piece) => piece.text).join('')).toBe('efgh')
   })
 })

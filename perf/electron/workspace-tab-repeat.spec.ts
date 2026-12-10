@@ -21,7 +21,7 @@ for (const vimEnabled of [true, false]) {
     }, info) => {
       seedDocument(userDataDir, tabSeed())
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimEnabled })
-      await openPlaceTabs(app, window)
+      await openPlaceTabs(window)
       await window.evaluate(() => {
         const probe: TabRepeatProbe = { releases: [], motions: [] }
         Object.assign(globalThis, { tabRepeatProbe: probe })
@@ -45,8 +45,7 @@ for (const vimEnabled of [true, false]) {
             requestAnimationFrame(() =>
               requestAnimationFrame(() => {
                 sample.feedback = performance.now() - event.timeStamp
-                const row = document.activeElement?.closest<HTMLElement>('.node-row,.agenda-notebook-heading')
-                sample.row = row?.dataset.day ?? row?.dataset.nodeId
+                sample.row = document.activeElement?.closest<HTMLElement>('.node-row')?.dataset.nodeId
               }),
             )
           },
@@ -111,10 +110,8 @@ for (const vimEnabled of [true, false]) {
       expect(maxFeedback).toBeLessThan(300)
       expect(new Set(samples.map((sample) => sample.row).filter(Boolean)).size).toBeGreaterThan(1)
       expect(await activeTab(window)).toBe(target)
-      await expect(window.locator('.agenda-notebook')).toHaveCount(destination === 'agenda' ? 1 : 0)
-      expect(await window.evaluate(() => document.activeElement?.matches('.node-input,.agenda-notebook-heading'))).toBe(
-        true,
-      )
+      await expect(window.locator('.node-row[data-node-id="second-0"]')).toHaveCount(destination === 'second' ? 1 : 0)
+      expect(await window.evaluate(() => document.activeElement?.matches('.node-input'))).toBe(true)
       await window.screenshot({ path: info.outputPath('recovery.png') })
     })
   }

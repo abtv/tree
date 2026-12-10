@@ -8,7 +8,6 @@ import { capturePasteClipboard } from './paste'
 import { isApplePlatform } from './device'
 import { installDataMenu } from './data-menu'
 import { installMenuFocus } from './menu-focus'
-import type { CommandServices } from '../application/command-registry'
 import { isAppearancePreference } from '../shared/appearance'
 import { requestPersistentStorage, storageProtectionText } from './storage-persistence'
 import { createAttachmentImageCache, decodeAttachmentImage } from '../infrastructure/renderer/attachment-image-cache'
@@ -52,22 +51,10 @@ try {
     dismissTransientStatus,
   } = installDataMenu(store, menu, bridge.data, menuFocus)
   installAppUpdates(store, bridge.data, menuFocus, tryBeginUpdate, menuCommands)
-  const treeButton = document.getElementById('prototype-tree') as HTMLButtonElement
-  const agendaButton = document.getElementById('prototype-agenda') as HTMLButtonElement
-  let viewCommands: Pick<CommandServices, 'showAgenda' | 'showTree'> | undefined
   const registerSearchCommands = (run: NonNullable<typeof searchCommand>) => {
     searchCommand = run
     return () => {
       searchCommand = undefined
-    }
-  }
-  treeButton.disabled = agendaButton.disabled = true
-  const registerViewCommands = (commands: NonNullable<typeof viewCommands>) => {
-    viewCommands = commands
-    treeButton.disabled = agendaButton.disabled = false
-    return () => {
-      viewCommands = undefined
-      treeButton.disabled = agendaButton.disabled = true
     }
   }
   createRoot(document.getElementById('root')!).render(
@@ -76,7 +63,6 @@ try {
         platformStatus={<BrowserStatus />}
         dismissTransientStatus={dismissTransientStatus}
         showAbout={showAbout}
-        registerViewCommands={registerViewCommands}
         registerSearchCommands={registerSearchCommands}
         menuCommands={menuCommands}
         initialVimEnabled={await window.treeApi.getVimEnabled()}
@@ -104,8 +90,6 @@ try {
       store.reportError(error)
     }
   }
-  treeButton.onclick = run(() => viewCommands?.showTree())
-  agendaButton.onclick = run(() => viewCommands?.showAgenda())
   document.getElementById('local-find')!.onclick = run(() => searchCommand?.('find'))
   document.getElementById('global-search')!.onclick = run(() => searchCommand?.('all'))
   document.getElementById('prototype-vim')!.onclick = run(async () => {

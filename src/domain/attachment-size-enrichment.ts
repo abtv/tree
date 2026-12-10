@@ -22,7 +22,7 @@ export function sameDocumentExceptAttachmentSizes(first: Document, second: Docum
 export function attachmentIdsWithoutDimensions(document: Document): AttachmentId[] {
   if (attachmentSummary(document).size === 0) return []
   const ids = new Set<AttachmentId>()
-  const stack = [...document.roots, ...(document.agendaDays ?? [])].reverse()
+  const stack = [...document.roots].reverse()
   while (stack.length > 0) {
     const node = stack.pop()!
     if (node.attachment !== undefined && node.attachment.width === undefined) ids.add(node.attachment.id)
@@ -87,9 +87,8 @@ export function attachmentSizeEnrichment(
     let next = document
     if ([...sizes.keys()].some((id) => summary.has(id))) {
       const roots = enrichList(document.roots)
-      const days = document.agendaDays === undefined ? undefined : enrichList(document.agendaDays)
-      if (roots !== document.roots || days !== document.agendaDays) {
-        next = { ...document, roots, ...(days === undefined ? {} : { agendaDays: days }) }
+      if (roots !== document.roots) {
+        next = { ...document, roots }
         inheritAttachmentIds(document, next)
         const identity = sizeEnrichmentIdentities.get(document) ?? Symbol()
         sizeEnrichmentIdentities.set(document, identity)

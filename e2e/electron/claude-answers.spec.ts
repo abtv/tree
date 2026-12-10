@@ -94,7 +94,7 @@ const test = base.extend<{ claude: FakeClaude }>({
 
 function seed(userDataDir: string, texts: string[], agentEnabled = true): void {
   seedDocument(userDataDir, {
-    version: 8,
+    version: 7,
     view: { expandedIds: [] },
     document: { roots: texts.map((text, index) => ({ id: `n${index}`, text, children: [] })) },
     location: { currentParentId: null, selectedNodeId: 'n0' },

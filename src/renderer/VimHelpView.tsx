@@ -5,7 +5,7 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, serializeState, type TreeNode } from '../domain/document'
 import type { EditorFindCommand } from './App'
-import { caretMarks, clampCaret, type RowCaret } from './agenda-row-caret'
+import { caretMarks, clampCaret, type RowCaret } from './row-caret'
 import { blockingSurfaceOpen } from './blocking-surface'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
@@ -55,7 +55,6 @@ function buildHelpOutline(showFloatOnTop: boolean): TreeNode {
         ['Space s', 'Open Global Search'],
         ['Space r', 'Go to the Tree root'],
         ['Space q', 'Quit Tree'],
-        ['Space p', 'Switch between Tree and Agenda'],
         ['Space e', 'Collapse or expand'],
       ]),
       helpNode(

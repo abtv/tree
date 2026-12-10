@@ -24,7 +24,6 @@ const storeCalls = [
   'deleteSelected',
   'enter',
   'leave',
-  'openAgenda',
   'toggleStrikethrough',
   'applyFold',
 ] as const

@@ -8,7 +8,6 @@ import {
   type Location,
   type NodeId,
   type PersistedEditorState,
-  type PersistedAgendaFolds,
   type PersistedView,
   type PersistedWorkspaceTab,
   type PersistedWorkspaceTabs,
@@ -21,43 +20,27 @@ import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { buildNodeIndex, locateNode } from './document-index'
-import { calendarDateOf, dayNumberOf, formatCanonicalDate, weekdayOf } from './calendar-date'
-import { agendaDayOfNode, dayFromAgendaId } from './document-agenda'
 
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
 const validatedDocuments = new WeakSet<Document>()
-const agendaSchemaVersion = 8
-const currentVersion = agendaSchemaVersion
 
-function assertAgendaDays(value: unknown, version = currentVersion): void {
-  if (value === undefined) return
-  if (version < agendaSchemaVersion) throw new Error('The saved Agenda needs document format version 8.')
-  if (!Array.isArray(value)) throw new Error('Agenda days must be an array.')
-  const days = new Set<number>()
-  for (const root of value) {
-    const day = isRecord(root) && typeof root.id === 'string' ? dayFromAgendaId(root.id) : undefined
-    if (
-      day === undefined ||
-      days.has(day) ||
-      !isRecord(root) ||
-      root.text !== formatCanonicalDate(calendarDateOf(day)) ||
-      root.links !== undefined ||
-      root.attachment !== undefined ||
-      root.marked !== undefined ||
-      root.starred !== undefined ||
-      root.struckThrough !== undefined
-    )
-      throw new Error('The saved Agenda day is invalid.')
-    days.add(day)
-  }
-}
+/** The version every save writes. */
+const writtenVersion = 7
+
+/**
+ * The newest version a file may have. Version 8 added `document.agendaDays`, the notes of the removed
+ * Agenda, with `view.agendaFolds` and an `agenda` flag on a workspace tab. Both readers accept such a
+ * file and ignore those fields without checking them, so a file that an earlier build saved never
+ * becomes an invalid candidate; parsing drops them (ADR 0040).
+ */
+const newestReadableVersion = 8
 
 export function hasNewerDocumentVersion(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value.version === 'number' &&
     Number.isInteger(value.version) &&
-    value.version > currentVersion
+    value.version > newestReadableVersion
   )
 }
 
@@ -70,7 +53,6 @@ export interface ViewState {
   readonly expandedIds: Iterable<NodeId>
   readonly starredExpandedIds?: StarredViews
   readonly selectedRowTop?: number
-  readonly agendaFolds?: PersistedAgendaFolds
   /** An inactive tab's place may no longer apply to the document; it is saved as §27.3 would show it. */
   readonly workspaceTabs?: PersistedWorkspaceTabs
 }
@@ -101,7 +83,7 @@ export function serializeState(
     assertDocumentIds(document)
     validatedDocuments.add(document)
   }
-  if (!isValidLocation(document, location) || agendaDayOfNode(document, location.selectedNodeId) !== undefined) {
+  if (!isValidLocation(document, location)) {
     throw new Error('The selected node is not valid for the persisted location.')
   }
   const nodeIndex = buildNodeIndex(document)
@@ -109,18 +91,16 @@ export function serializeState(
   const expandedIds: NodeId[] = []
   for (const id of view.expandedIds) if (exists(id)) expandedIds.push(id)
   const starredExpandedIds = starredViews(document, starredViewEntries(view.starredExpandedIds), exists)
-  const agendaFolds = normalizeAgendaFolds(view.agendaFolds)
   const workspaceTabs =
     view.workspaceTabs === undefined ? undefined : settledWorkspaceTabs(document, view.workspaceTabs)
   return {
-    version: document.agendaDays === undefined ? 7 : currentVersion,
+    version: writtenVersion,
     document,
     location: { ...location },
     view: {
       expandedIds,
       ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
-      ...(agendaFolds === undefined ? {} : { agendaFolds }),
       ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
     },
   }
@@ -138,13 +118,12 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
       // A removed keyword leaves the tab at its Tree origin, as a restart then shows it.
       const keyword = tab.keyword === undefined ? undefined : findKeyword(document, keywordKey(tab.keyword))
       const flags = {
-        ...(tab.agenda === true ? { agenda: true as const } : {}),
         ...(keyword === undefined ? {} : { keyword }),
         ...(tab.pinned === true ? { pinned: true as const } : {}),
       }
       if (index === tabs.active || tab.location === undefined) return flags
       const location = settledTabLocation(document, tab.location)
-      const kept = location === tab.location && tab.agenda !== true && tab.selectedRowTop !== undefined
+      const kept = location === tab.location && tab.selectedRowTop !== undefined
       return {
         location: { currentParentId: location.currentParentId, selectedNodeId: location.selectedNodeId },
         ...(kept ? { selectedRowTop: tab.selectedRowTop } : {}),
@@ -155,19 +134,15 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
 }
 
 /**
- * A saved Tree place, or the place that replaces it when it no longer applies: its current parent with the
- * heading selected while that parent is a Tree node, otherwise the top level (`docs/PRODUCT.md` §27.3).
+ * A saved place, or the place that replaces it when it no longer applies: its current parent with the
+ * heading selected while that parent exists, otherwise the top level (`docs/PRODUCT.md` §27.3).
  */
 function settledTabLocation(document: Document, location: Location): Location {
-  if (isTreeLocation(document, location)) return location
+  if (isValidLocation(document, location)) return location
   const parentId = location.currentParentId
-  if (parentId !== null && isTreeLocation(document, { currentParentId: parentId, selectedNodeId: parentId }))
+  if (parentId !== null && isValidLocation(document, { currentParentId: parentId, selectedNodeId: parentId }))
     return { currentParentId: parentId, selectedNodeId: parentId }
   return { currentParentId: null, selectedNodeId: document.roots[0]!.id }
-}
-
-function isTreeLocation(document: Document, location: Location): boolean {
-  return isValidLocation(document, location) && agendaDayOfNode(document, location.selectedNodeId) === undefined
 }
 
 /**
@@ -189,7 +164,7 @@ function starredViews(
 }
 
 function isSupportedVersion(version: unknown): version is PersistedEditorState['version'] {
-  return typeof version === 'number' && Number.isInteger(version) && version >= 1 && version <= currentVersion
+  return typeof version === 'number' && Number.isInteger(version) && version >= 1 && version <= newestReadableVersion
 }
 
 /** Version 3 added the view block; subsequent content schema versions retain it. */
@@ -211,7 +186,6 @@ function assertView(value: Record<string, unknown>): void {
     !isIdList(view.expandedIds) ||
     (view.starredExpandedIds !== undefined && !isStarredViews(view.starredExpandedIds)) ||
     (view.selectedRowTop !== undefined && !isRowTop(view.selectedRowTop)) ||
-    (view.agendaFolds !== undefined && !isAgendaFolds(view.agendaFolds)) ||
     (view.workspaceTabs !== undefined && !isWorkspaceTabs(view.workspaceTabs))
   ) {
     throw new Error('The saved view state is invalid.')
@@ -223,31 +197,27 @@ function isRowTop(value: unknown): value is number {
 }
 
 /**
- * A tab list with at least one tab, an active index inside it, and at most one tab that shows Agenda
- * (`docs/PRODUCT.md` §23.1). Only inactive tabs carry a place. A place may name nodes the document no longer
- * contains; parsing replaces it as §27.3 does. A tab that shows Agenda names no keyword; a keyword the document
- * no longer has is dropped when parsed.
+ * A tab list with at least one tab and an active index inside it. Only inactive tabs carry a place. A place
+ * may name nodes the document no longer contains; parsing replaces it as §27.3 does. A keyword the document
+ * no longer has is dropped when parsed. The `agenda` flag of a tab that showed the removed Agenda is ignored,
+ * so that tab reopens at its saved place.
  */
 function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
   if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
   const { active, list } = value
   if (typeof active !== 'number' || !Number.isInteger(active) || active < 0 || active >= list.length) return false
-  let agendaTabs = 0
-  const valid = list.every((tab: unknown, index) => {
+  return list.every((tab: unknown, index) => {
     if (
       !isRecord(tab) ||
-      (tab.agenda !== undefined && tab.agenda !== true) ||
-      (tab.keyword !== undefined && (typeof tab.keyword !== 'string' || tab.agenda === true)) ||
+      (tab.keyword !== undefined && typeof tab.keyword !== 'string') ||
       (tab.pinned !== undefined && tab.pinned !== true) ||
       (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
     )
       return false
-    if (tab.agenda === true) agendaTabs += 1
     return index === active
       ? tab.location === undefined && tab.selectedRowTop === undefined
       : isLocationShape(tab.location)
   })
-  return valid && agendaTabs <= 1
 }
 
 function isLocationShape(value: unknown): value is Location {
@@ -265,28 +235,6 @@ function isIdList(value: unknown): value is NodeId[] {
 
 function isStarredViews(value: unknown): value is Record<NodeId, NodeId[]> {
   return isRecord(value) && Object.entries(value).every(([ownerId, ids]) => ownerId.length > 0 && isIdList(ids))
-}
-
-const firstDay = dayNumberOf({ year: 0, month: 1, day: 1 })
-const lastDay = dayNumberOf({ year: 9999, month: 12, day: 31 })
-const firstWeek = firstDay - weekdayOf(firstDay)
-const lastWeek = lastDay - weekdayOf(lastDay)
-
-function isAgendaFolds(value: unknown): value is PersistedAgendaFolds {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.days) &&
-    value.days.every((day) => Number.isInteger(day) && day >= firstDay && day <= lastDay) &&
-    Array.isArray(value.overdueWeeks) &&
-    value.overdueWeeks.every(
-      (week) => Number.isInteger(week) && week >= firstWeek && week <= lastWeek && weekdayOf(week) === 0,
-    )
-  )
-}
-
-function normalizeAgendaFolds(value: PersistedAgendaFolds | undefined): PersistedAgendaFolds | undefined {
-  if (value === undefined || (value.days.length === 0 && value.overdueWeeks.length === 0)) return undefined
-  return { days: [...new Set(value.days)], overdueWeeks: [...new Set(value.overdueWeeks)] }
 }
 
 export function validatePersistedState(value: unknown): PersistedEditorState {
@@ -319,9 +267,6 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
     if (id === selectedNodeId) selectedFound = true
     if (id === currentParentId) currentParentFound = true
   })
-  const days = value.document.agendaDays
-  assertAgendaDays(days, value.version)
-  if (days !== undefined) walkNodes(days, nodeIds, false)
   if (roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -377,11 +322,8 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   const nodeIds = new Set<NodeId>()
   const keywords = parseKeywords(value.document.keywords)
   const roots = parseNodes(value.document.roots, nodeIds)
-  const days = value.document.agendaDays
-  assertAgendaDays(days, value.version)
   const document: Document = {
     roots,
-    ...(days === undefined ? {} : { agendaDays: parseNodes(days, nodeIds) }),
     ...(keywords.length === 0 ? {} : { keywords }),
   }
   if (document.roots.length === 0) {
@@ -393,12 +335,12 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
     throw new Error('The saved document location is invalid.')
   }
   const location = { currentParentId, selectedNodeId }
-  if (!isValidLocation(document, location) || agendaDayOfNode(document, selectedNodeId) !== undefined) {
+  if (!isValidLocation(document, location)) {
     throw new Error('The saved document location does not match its tree.')
   }
   validatedDocuments.add(document)
   return {
-    version: document.agendaDays === undefined ? 7 : currentVersion,
+    version: writtenVersion,
     document,
     location,
     view: parseView(value, nodeIds, document),
@@ -412,14 +354,12 @@ function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>,
   const savedStarredViews = value.view.starredExpandedIds as Record<NodeId, NodeId[]> | undefined
   const starredExpandedIds = starredViews(document, starredViewEntries(savedStarredViews), exists)
   const selectedRowTop = value.view.selectedRowTop
-  const agendaFolds = normalizeAgendaFolds(value.view.agendaFolds as PersistedAgendaFolds | undefined)
   const savedTabs = value.view.workspaceTabs as PersistedWorkspaceTabs | undefined
   const workspaceTabs = savedTabs === undefined ? undefined : settledWorkspaceTabs(document, savedTabs)
   return {
     expandedIds,
     ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
-    ...(agendaFolds === undefined ? {} : { agendaFolds }),
     ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
   }
 }
@@ -434,8 +374,6 @@ function assertDocumentIds(document: Document): Set<NodeId> {
   }
   const nodeIds = new Set<NodeId>()
   walkNodes(document.roots, nodeIds, false)
-  assertAgendaDays(document.agendaDays)
-  if (document.agendaDays !== undefined) walkNodes(document.agendaDays, nodeIds, false)
   return nodeIds
 }
 

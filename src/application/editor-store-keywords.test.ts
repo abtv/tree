@@ -260,26 +260,21 @@ it('moves the selection to a keyword row whose fold hides the selected child', a
 
 describe('the keyword view', () => {
   // @requirement PRODUCT.md §20.2.32
-  it.each(['keyword', 'agenda'] as const)(
-    'returns from %s to the original caret when already at the root',
-    async (view) => {
-      const { store } = await setup({ roots: [node('one', 'Origin'), node('two', 'Call Alex')], keywords: ['Alex'] })
-      const original = ready(store)
-      if (view === 'keyword') store.openKeyword('alex', 3)
-      else store.openAgenda(3)
+  it('returns from the view to the original caret when already at the root', async () => {
+    const { store } = await setup({ roots: [node('one', 'Origin'), node('two', 'Call Alex')], keywords: ['Alex'] })
+    const original = ready(store)
+    store.openKeyword('alex', 3)
 
-      store.navigateToRoot()
+    store.navigateToRoot()
 
-      const state = ready(store)
-      expect(state.location).toEqual(original.location)
-      expect(state.focus).toMatchObject({ nodeId: 'one', cursor: 3 })
-      expect(state.agendaNotebook).toBeUndefined()
-      expect(state.keywordView).toBeUndefined()
-      expect(state.document).toBe(original.document)
-      store.navigateToRoot()
-      expect(ready(store)).toBe(state)
-    },
-  )
+    const state = ready(store)
+    expect(state.location).toEqual(original.location)
+    expect(state.focus).toMatchObject({ nodeId: 'one', cursor: 3 })
+    expect(state.keywordView).toBeUndefined()
+    expect(state.document).toBe(original.document)
+    store.navigateToRoot()
+    expect(ready(store)).toBe(state)
+  })
 
   // @requirement PRODUCT.md §20.16.4
   it('lists every node containing the keyword with shared path headings and selects the first row', async () => {
@@ -671,15 +666,11 @@ describe('the keyword view', () => {
 
   // @requirement PRODUCT.md §20.16.4
   // @requirement PRODUCT.md §16.1
-  it.each(['Tree', 'Agenda'])('keeps the last Tree row measurement when opening keywords from %s', async (from) => {
+  it('keeps the last Tree row measurement when opening keywords', async () => {
     const { store, saves } = await setup()
     let measured = 120
     store.registerSelectedRowTopReader(() => measured)
     store.noteViewportChange()
-    if (from === 'Agenda') {
-      store.openAgenda()
-      measured = 35
-    }
 
     store.openKeyword('alex')
     measured = 70
@@ -705,43 +696,6 @@ describe('the keyword view', () => {
     expect(ready(store).keywordView).toBeUndefined()
     expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 3 })
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  // @requirement PRODUCT.md §23.1
-  it('returns from Agenda opened in the view to the view origin, as Ctrl+O would', async () => {
-    const { store, saves } = await setup()
-    store.selectNode('other', 3)
-    store.openKeyword('alex')
-    store.selectNode('reviews', 2)
-
-    store.openAgenda(2)
-
-    expect(ready(store).keywordView).toBeUndefined()
-
-    await store.flushPersistence()
-
-    expect(saves.at(-1)?.location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
-
-    store.closeAgenda()
-
-    expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 3 })
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  it('returns from Agenda to the view selection at the root level once the origin node is deleted', async () => {
-    const { store } = await setup({
-      roots: [node('origin', 'Alex origin'), node('next', 'alex next')],
-      keywords: ['Alex'],
-    })
-    store.openKeyword('alex')
-    store.deleteSelected()
-
-    store.openAgenda()
-    store.closeAgenda()
-
-    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'next' })
   })
 
   // @requirement PRODUCT.md §20.16.4
@@ -828,19 +782,6 @@ describe('the keyword view', () => {
     store.deleteSelected()
 
     expect(ready(store).location.selectedNodeId).toBe('r3')
-  })
-
-  // @requirement PRODUCT.md §20.16.4
-  it('returns to the Tree caret Agenda saved, not the Agenda caret, when opened from Agenda', async () => {
-    const { store } = await setup()
-    store.selectNode('other', 2)
-    store.openAgenda(2)
-
-    store.openKeyword('alex', 15)
-    store.leave()
-
-    expect(ready(store).location).toEqual({ currentParentId: 'tree', selectedNodeId: 'other' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
   })
 
   // @requirement PRODUCT.md §20.16.4
@@ -1044,17 +985,11 @@ describe('the keyword view', () => {
   })
 
   // @requirement PRODUCT.md §20.16.4
-  it('closes on entering a node and returns to Tree first when opened from Agenda', async () => {
+  it('closes on entering a node', async () => {
     const { store } = await setup()
     store.openKeyword('alex')
     store.enter()
 
     expect(ready(store).keywordView).toBeUndefined()
-
-    store.openAgenda()
-    expect(store.openKeyword('alex')).toBe(true)
-
-    expect(ready(store).agendaNotebook).toBeUndefined()
-    expect(ready(store).keywordView?.label).toBe('Alex')
   })
 })

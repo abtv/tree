@@ -2643,7 +2643,6 @@ describe('editor keyboard handler', () => {
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
       expect(store.evaluateWithAgent).toHaveBeenCalledExactlyOnceWith('node')
-      expect(store.openAgenda).not.toHaveBeenCalled()
       expect(vim.mode).toBe(mode)
       expect(exitNodeVisual).not.toHaveBeenCalled()
       // Insert mode assembles no command, so only the others have one to clear.
@@ -2776,23 +2775,6 @@ describe('editor keyboard handler', () => {
     expect(store.redo).toHaveBeenCalledOnce()
     expect(store.leave).toHaveBeenCalledOnce()
     expect(vim.syncImageCaretToFocus).toHaveBeenCalledTimes(3)
-  })
-
-  // @requirement PRODUCT.md §27.3
-  it('passes the live caret to Undo and Redo from Cmd+Z, Cmd+Shift+Z, Vim u and Ctrl+R', () => {
-    const store = createStore()
-    const input = document.createElement('textarea')
-    input.value = 'text'
-    input.setSelectionRange(3, 3)
-    const { handle } = vimHandler(store, { id: 'node', text: 'text', children: [] })
-
-    handle(keyEvent(input, 'z', { metaKey: true }))
-    handle(keyEvent(input, 'z', { metaKey: true, shiftKey: true }))
-    handle(keyEvent(input, 'u'))
-    handle(keyEvent(input, 'r', { ctrlKey: true }))
-
-    expect(vi.mocked(store.undo).mock.calls).toEqual([[3], [3]])
-    expect(vi.mocked(store.redo).mock.calls).toEqual([[3], [3]])
   })
 
   it('clears a whole-node Visual g prefix on Escape so a following d does not run gd', () => {

@@ -5,8 +5,8 @@ import {
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
   setCursor,
+  setFixedToday,
   test,
 } from './fixtures'
 
@@ -85,7 +85,7 @@ describeForEachEditingMode('Marker-like text', ({ mode }) => {
 })
 
 // Vim Insert and standard editing share the completion bindings, and a click in the popup is not a pointer press in
-// an editor. Their complementary acceptance flows run in agenda-completion.spec.ts, emoji-completion.spec.ts and
+// an editor. Their complementary acceptance flows run in date-completion.spec.ts, emoji-completion.spec.ts and
 // keywords.spec.ts, so this case runs once, in Vim Insert, which also checks that the mode survives the acceptance.
 test.describe('Marker-like text (one editing mode)', () => {
   // @requirement PRODUCT.md §20.9
@@ -96,7 +96,7 @@ test.describe('Marker-like text (one editing mode)', () => {
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
     const { window } = await launchTree(userDataDir)
-    await setAgendaToday(window)
+    await setFixedToday(window)
     const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
     const text = () => textOf(input)
     await window.keyboard.press('Escape')

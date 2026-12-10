@@ -1,15 +1,13 @@
 // @editing-modes: both
 import {
-  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
   setCursor,
+  setFixedToday,
   setMainWindowContentSize,
   titleStripHeight,
-  showView,
   test,
   closeApp,
 } from './fixtures'
@@ -114,13 +112,10 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
     }
   })
 
-  // Agenda editors share these bindings (App.tsx nodeInputBindings) and block structural Tab with or without a popup;
-  // agenda-editing.spec.ts keeps native Tab suppression in an Agenda editor in both modes, and
   // use-node-input-bindings.test.tsx owns Tab and Shift+Tab around the popup in both modes.
   // @requirement PRODUCT.md §20.12
   // @requirement PRODUCT.md §20.2.24
-  // @requirement PRODUCT.md §23.10
-  test('accepts with Tab and preserves structural Tab after dismissal in Tree', async ({ userDataDir }) => {
+  test('accepts with Tab and preserves structural Tab after dismissal', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -132,7 +127,7 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
     })
     const { window } = await launchTree(userDataDir)
 
-    await setAgendaToday(window)
+    await setFixedToday(window)
     const input = window.getByRole('textbox', { name: 'Node 2', exact: true })
     if (mode === 'vim') {
       await window.keyboard.press('Escape')
@@ -194,31 +189,17 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
     if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
   })
 
-  // Tree and Agenda editors share the completion bindings (App.tsx nodeInputBindings), so each view runs in one mode
-  // and each mode in one view: Tree in Vim and Agenda in Standard, complementing the date flow of
-  // agenda-completion.spec.ts. That flow owns the Command keydown, Ctrl+N and Ctrl+P, and popup placement.
-  const acceptanceView = mode === 'vim' ? 'Tree' : 'Agenda'
-
+  // The date flow of date-completion.spec.ts owns the Command keydown, Ctrl+N and Ctrl+P, and popup placement.
   // @requirement PRODUCT.md §20.12
-  test(`accepts, selects, ignores and undoes emoji in ${acceptanceView}`, async ({ userDataDir }) => {
-    const view = acceptanceView
+  test('accepts, selects, ignores and undoes emoji', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }],
-        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text: '2026-10-08 Plan ', children: [] }])],
-      },
+      document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
-    const { app, window } = await launchTree(userDataDir)
+    const { window } = await launchTree(userDataDir)
 
-    await setAgendaToday(window)
-    const input = window.locator(`[data-node-id="${view === 'Agenda' ? 'calendar' : 'n'}"] .node-input`)
-    if (view === 'Agenda') {
-      await showView(app, 'agenda')
-      await input.click()
-      await expect(input).toBeFocused()
-    }
+    await setFixedToday(window)
+    const input = window.locator('[data-node-id="n"] .node-input')
     if (mode === 'vim') {
       await window.keyboard.press('Escape')
       await window.keyboard.press('i')
@@ -354,25 +335,20 @@ describeForEachEditingMode('Emoji completion', ({ mode }) => {
   })
 })
 
-// Accepted emoji history is mode-independent application state; the Agenda editor reaches it through the Tree
-// bindings, and the restart checks the persisted order.
+// Accepted emoji history is mode-independent application state, and the restart checks the persisted order.
 test.describe('Emoji completion history', { tag: '@boundary' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.12
-  test('shares accepted MRU between Tree and Agenda and preserves it across restart', async ({ userDataDir }) => {
+  test('orders suggestions by accepted MRU and preserves it across restart', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }],
-        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text: '2026-10-08 Plan ', children: [] }])],
-      },
+      document: { roots: [{ id: 'n', text: '2026-10-08 Plan ', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'n' },
     })
     const first = await launchTree(userDataDir)
     const input = first.window.getByRole('textbox', { name: 'Node 1', exact: true })
     const popup = first.window.getByRole('listbox', { name: 'Emoji suggestions' })
-    await setAgendaToday(first.window)
+    await setFixedToday(first.window)
     await setCursor(input, 16)
     await first.window.keyboard.type(':rocket')
     await first.window.keyboard.press('Enter')
@@ -387,12 +363,6 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
 
     await expect(popup.getByRole('option').first()).toContainText(':rabbit:')
     await first.window.keyboard.press('Escape')
-    await showView(first.app, 'agenda')
-    const agendaInput = first.window.locator('[data-node-id="calendar"] .node-input')
-    await agendaInput.click()
-    await expect(agendaInput).toBeFocused()
-    const length = await agendaInput.evaluate((element) => element.textContent!.length)
-    await setCursor(agendaInput, length)
     await first.window.keyboard.type(' :')
 
     await expect(popup.getByRole('option').nth(0)).toContainText(':cat:')
@@ -401,8 +371,6 @@ test.describe('Emoji completion history', { tag: '@boundary' }, () => {
     await closeApp(first.app)
 
     const second = await launchTree(userDataDir)
-    // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
-    await showView(second.app, 'tree')
     const restored = second.window.getByRole('textbox', { name: 'Node 1', exact: true })
     const end = await restored.evaluate((element) => element.textContent!.length)
     await setCursor(restored, end)

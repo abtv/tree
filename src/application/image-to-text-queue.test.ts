@@ -58,30 +58,6 @@ it('queues each unique image inside a branch whose root has no image', () => {
   )
 })
 
-// @requirement PRODUCT.md §15.1
-it('queues each unique image of an Agenda day after the Tree images, skipping one the Tree already queued', () => {
-  const queue = new ImageToTextQueue()
-  const document: Document = {
-    roots: [image('tree', 'shared')],
-    agendaDays: [
-      { id: 'agenda-day:1', text: '2026-12-03', children: [image('copy', 'shared'), image('note', 'only-agenda')] },
-    ],
-  }
-
-  queue.enqueueReindex(document)
-  queue.start()
-  const jobs = []
-  for (let job = queue.next(); job !== undefined; job = queue.next()) {
-    jobs.push(job)
-    queue.complete(job)
-  }
-
-  expect(jobs).toEqual([
-    expect.objectContaining({ kind: 'reindex', nodeId: 'tree', attachmentId: 'shared' }),
-    expect.objectContaining({ kind: 'reindex', nodeId: 'note', attachmentId: 'only-agenda' }),
-  ])
-})
-
 it('hands out no job before a drain starts and keeps the work for the drain that starts later', () => {
   const queue = new ImageToTextQueue()
   queue.enqueueIndex('first', 'png')

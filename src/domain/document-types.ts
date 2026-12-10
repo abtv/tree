@@ -1,5 +1,3 @@
-import type { DayNumber } from './calendar-date'
-
 export type NodeId = string
 export type AttachmentId = string
 export type AttachmentSummary = ReadonlyMap<AttachmentId, number>
@@ -29,14 +27,13 @@ export interface TreeNode {
   /** Present only on a struck-through node (`docs/PRODUCT.md` §2.5); it never affects the children. */
   readonly struckThrough?: true
   readonly starred?: true
-  /** Present only on a marked node (`docs/PRODUCT.md` §2.7); Agenda lists it under Today. */
+  /** Present only on a marked node (`docs/PRODUCT.md` §2.7). */
   readonly marked?: true
   readonly children: readonly TreeNode[]
 }
 
 export interface Document {
   readonly roots: readonly TreeNode[]
-  readonly agendaDays?: readonly TreeNode[]
   /** Normalized keyword phrases in the spelling of their first marking; absent when there are none. */
   readonly keywords?: readonly string[]
 }
@@ -55,7 +52,6 @@ export interface PersistedView {
   readonly expandedIds: readonly NodeId[]
   readonly starredExpandedIds?: Readonly<Record<NodeId, readonly NodeId[]>>
   readonly selectedRowTop?: number
-  readonly agendaFolds?: PersistedAgendaFolds
   readonly workspaceTabs?: PersistedWorkspaceTabs
 }
 
@@ -69,11 +65,10 @@ export interface PersistedWorkspaceTabs {
 }
 
 export interface PersistedWorkspaceTab {
-  /** An inactive tab's Tree place; for a tab that shows Agenda, the Tree place Agenda was opened from. */
+  /** An inactive tab's Tree place. */
   readonly location?: Location
   /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
   readonly selectedRowTop?: number
-  readonly agenda?: true
   /**
    * The stored spelling of a keyword whose view Search opened in this tab (`docs/PRODUCT.md` §27.1). The tab's
    * `location` is then the view's Tree origin; the active tab's origin is the saved location.
@@ -82,13 +77,8 @@ export interface PersistedWorkspaceTab {
   readonly pinned?: true
 }
 
-/** Explicit timeline choices, independent of current occurrences and temporary reveals. */
-export interface PersistedAgendaFolds {
-  readonly days: readonly DayNumber[]
-  readonly overdueWeeks: readonly DayNumber[]
-}
-
 export interface PersistedEditorState {
+  /** Version 8 is read only: it stored the removed Agenda days, which parsing drops (ADR 0040). */
   readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
   readonly document: Document
   readonly location: Location

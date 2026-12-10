@@ -67,8 +67,7 @@ export function imageSearchTextEnrichment(id: AttachmentId, searchText: string):
     if (count === undefined) return document
     const cached = documents.get(document)
     if (cached !== undefined) return cached
-    const days = document.agendaDays
-    const roots = days === undefined || days.length === 0 ? document.roots : [...document.roots, ...days]
+    const roots = document.roots
     // Content edits usually keep image positions. Validate every position and multiplicity
     // before reusing them; structural changes fall back to finding all occurrences again.
     if (paths.length !== count || !paths.every((path) => matches(roots, path))) {
@@ -77,20 +76,7 @@ export function imageSearchTextEnrichment(id: AttachmentId, searchText: string):
       paths = found
     }
     const updated = replace(roots, paths, 0)
-    let next = document
-    if (updated !== roots) {
-      if (roots === document.roots) next = { ...document, roots: updated }
-      else {
-        const split = document.roots.length
-        next = {
-          ...document,
-          roots: document.roots.some((node, index) => updated[index] !== node)
-            ? updated.slice(0, split)
-            : document.roots,
-          agendaDays: days!.some((node, index) => updated[split + index] !== node) ? updated.slice(split) : days!,
-        }
-      }
-    }
+    const next = updated === roots ? document : { ...document, roots: updated }
     inheritAttachmentIds(document, next)
     documents.set(document, next)
     return next

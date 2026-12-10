@@ -91,12 +91,12 @@ describe('pending command input', () => {
       const state = createVimCommandState()
 
       expect(appendVimCount(state, key, 'editor')).toBe(false)
-      expect(appendVimCount(state, key, 'agenda-row')).toBe(false)
+      expect(appendVimCount(state, key, 'read-only-row')).toBe(false)
       expect(state.pending).toBeUndefined()
     },
   )
 
-  it.each(['editor', 'agenda-row'] as const)(
+  it.each(['editor', 'read-only-row'] as const)(
     'accumulates command and operator counts independently (%s)',
     (surface) => {
       const state = createVimCommandState()
@@ -118,7 +118,7 @@ describe('pending command input', () => {
     },
   )
 
-  it.each(['editor', 'agenda-row'] as const)('keeps each surface’s zero and prefix rules (%s)', (surface) => {
+  it.each(['editor', 'read-only-row'] as const)('keeps each surface’s zero and prefix rules (%s)', (surface) => {
     const state = createVimCommandState()
     state.pending = { count: '', motionCount: '2', operator: 'd' }
 
@@ -180,7 +180,7 @@ describe('Normal-mode Leader assembly', () => {
     [[' ', 'm'], 'consumed'],
     [[' ', 'k'], 'consumed'],
     [[' ', 'q'], 'quit'],
-    [[' ', 'p'], 'toggle-agenda'],
+    [[' ', 'p'], 'consumed'],
     [[' ', 'e'], 'toggle-fold'],
     [[' ', 'h', 'a'], 'show-about'],
     [[' ', 'h', 'h'], 'show-vim-help'],

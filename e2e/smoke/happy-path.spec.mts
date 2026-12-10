@@ -6,10 +6,10 @@ import { join, resolve } from 'node:path'
 import { browserEditing, happyPath, type SmokeDriver } from './scenario.mts'
 import { assertFreshBuild } from '../../scripts/build-freshness.mts'
 import { createStaticServer } from '../../scripts/web/static-server.mts'
-import { clickApplicationMenuItem, clickApplicationMenuQuit, closeApp, showView } from '../electron/fixtures.ts'
+import { clickApplicationMenuItem, clickApplicationMenuQuit, closeApp } from '../electron/fixtures.ts'
 import { imageToTextSmoke } from './image-to-text.mts'
 
-test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({ playwright }, testInfo) => {
+test('edits, undoes, navigates, persists and searches notes', async ({ playwright }, testInfo) => {
   async function phase<T>(name: string, action: () => Promise<T>): Promise<T> {
     const started = performance.now()
     console.log(`Smoke: starting ${name}`)
@@ -39,10 +39,6 @@ test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({
       enableVim: async () => {
         await page.locator('#tree-menu-button').click()
         await page.locator('#prototype-vim').click()
-      },
-      showView: async (view) => {
-        await page.locator('#tree-menu-button').click()
-        await page.locator(`#prototype-${view}`).click()
       },
     }
     return driver
@@ -93,7 +89,6 @@ test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({
       return {
         ...observe(page),
         enableVim: () => clickApplicationMenuItem(owned, 'Edit', 'Vim Editing'),
-        showView: (view) => showView(owned, view),
         quitAndReopen: async () => {
           const child = owned.process()
           await clickApplicationMenuQuit(owned)
@@ -116,7 +111,7 @@ test('edits, undoes, navigates, persists and searches Tree and Agenda', async ({
       await mkdir(join(profile, 'data'))
       await writeFile(join(profile, 'data/vim-enabled.json'), 'false')
       const driver = await phase('Electron startup', launch)
-      await phase('Tree and Agenda happy path', () => happyPath(driver, { desktop: true }))
+      await phase('Notes happy path', () => happyPath(driver, { desktop: true }))
       if (process.platform === 'darwin' && process.arch === 'arm64') {
         await phase('Apple Vision OCR and persistence', async () => imageToTextSmoke(await app!.firstWindow()))
       }

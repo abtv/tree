@@ -1,7 +1,6 @@
 // @editing-modes: both
 import type { Locator } from '@playwright/test'
 import {
-  agendaDay,
   test,
   expect,
   launchTree,
@@ -11,10 +10,8 @@ import {
   readPersisted,
   setMainWindowBounds,
   titleStripHeight,
-  setAgendaToday,
   setCursor,
   pressShifted,
-  showView,
 } from './fixtures'
 
 const roots = [
@@ -41,9 +38,9 @@ const caretOffset = (editor: Locator): Promise<number> =>
   })
 
 // editor-store-keywords.test.ts, editor-store-keywords-find.test.ts and App.keywords.test.tsx own the keyword view
-// rules: heading Undo, Ctrl+O, Find from and around the heading, Agenda's return to the origin and the folds Find
-// opened. keywords.browser.test.tsx presses the row the heading left and Cmd+clicks read-only Agenda text. This spec
-// keeps restart, baselines, Cmd+click hit testing on editors and the held-row drag.
+// rules: heading Undo, Ctrl+O, Find from and around the heading and the folds Find opened.
+// keywords.browser.test.tsx presses the row the heading left. This spec keeps restart, baselines, Cmd+click hit
+// testing on editors and the held-row drag.
 test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, () => {
   test.use({ editingMode: 'vim' })
 
@@ -89,7 +86,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
 
     for (const key of ['Space', 's']) await window.keyboard.press(key)
     const list = window.getByRole('dialog', { name: 'Search' })
-    await expect(list.getByRole('option')).toHaveText(['Top level', 'Agenda', 'Alex', 'Top Bob'])
+    await expect(list.getByRole('option')).toHaveText(['Top level', 'Alex', 'Top Bob'])
     await expect(list).toHaveScreenshot('keywords-list.png')
 
     // The filter ignores case, and so does the highlight of its matches.
@@ -359,10 +356,9 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.16.2
-  test('shows gaps between distinct keyword underlines in Tree, Agenda and Search', async ({ userDataDir }) => {
+  test('shows gaps between distinct keyword underlines in Tree and Search', async ({ userDataDir }) => {
     const wrapped = `${'read the note '.repeat(7)}City Hall Alex`
     seedDocument(userDataDir, {
-      version: 8,
       document: {
         roots: [
           { id: 'dated', text: 'Team Alex 2000-01-01', marked: true, children: [] },
@@ -376,9 +372,6 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
             struckThrough: true,
             children: [{ id: 'review', text: 'Review Team Alex', children: [] }],
           },
-        ],
-        agendaDays: [
-          agendaDay('2026-10-08', [{ id: 'calendar-keywords', text: 'Team Alex 2000-01-01', children: [] }]),
         ],
         keywords: ['Team', 'Alex', 'City Hall'],
       },
@@ -402,12 +395,6 @@ test.describe('Keyword underline presentation', { tag: '@render' }, () => {
     await setCursor(row('wrapped'), wrapped.indexOf('Alex'))
     await expect.poll(() => caretOffset(row('wrapped'))).toBe(wrapped.indexOf('Alex'))
     await expect(window).toHaveScreenshot('keyword-adjacent-tree.png')
-
-    await setAgendaToday(window)
-    await showView(app, 'agenda')
-    const agendaKeywords = row('calendar-keywords').locator(underlined)
-    await expect(agendaKeywords).toHaveText(['Team', 'Alex'])
-    await expect(agendaKeywords.first()).toHaveCSS('text-decoration-line', 'underline')
 
     await window.keyboard.press('Meta+;')
     await window.getByRole('searchbox', { name: 'Search query' }).fill('Review')

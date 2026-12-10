@@ -78,7 +78,7 @@ body:has(.image-preview-overlay) #tree-menu-button {
   font: inherit;
   cursor: pointer;
 }
-#tree-menu :is(#prototype-tree, #prototype-agenda, #data-export, #data-import)::before {
+#tree-menu :is(#data-export, #data-import)::before {
   content: '';
   position: absolute;
   left: 10px;
@@ -89,12 +89,6 @@ body:has(.image-preview-overlay) #tree-menu-button {
   background: currentColor;
   mask: var(--menu-icon) center / contain no-repeat;
   pointer-events: none;
-}
-#prototype-tree {
-  --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.4'%3E%3Cpath d='M12 6v5m0 0-5 5m5-5 5 5'/%3E%3Ccircle cx='12' cy='5' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E");
-}
-#prototype-agenda {
-  --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M8 3v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2'/%3E%3C/svg%3E");
 }
 #data-export {
   --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M5 10v10h14V10M12 15V3m-4 4 4-4 4 4'/%3E%3C/svg%3E");

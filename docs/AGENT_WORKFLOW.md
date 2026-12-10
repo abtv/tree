@@ -343,7 +343,7 @@ Directory locations, placeholders, and documented command examples may mention s
 
 README screenshots are generated and published by the `Publish demo video and screenshots` workflow after successful validation of a push to `main`; they are not committed. Keep the capture script working: when a change alters a label, control, or flow the script relies on, update `scripts/readme-screenshots.mts` in the same change, run `npm run screenshots:readme`, and inspect its output. Improvements within an already illustrated interface keep the existing images rather than add images.
 
-For a major new capability or a separate screen, such as an Agenda module, ask the Product Owner during initial task discussion whether it should appear in the README. Do not ask this for ordinary interface changes or expand the screenshot gallery without authorization.
+For a major new capability or a separate screen, ask the Product Owner during initial task discussion whether it should appear in the README. Do not ask this for ordinary interface changes or expand the screenshot gallery without authorization.
 
 Capture only from the committed synthetic demo document, in a new isolated application data directory. Never use a personal document or the normal application profile. The overview and focused-branch images must show the same node identities, text, order, and expansion state within the focused branch; navigation, appearance, and editing mode may differ. The capture and publication are described in `docs/DEVELOPMENT_REFERENCE.md` under README Screenshot Maintenance.
 

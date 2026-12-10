@@ -69,7 +69,6 @@ describe('command registry', () => {
       appearance: 'system',
       vimEnabled: true,
       lineNumbers: false,
-      view: 'tree',
       marked: true,
       starred: false,
     } as const
@@ -89,7 +88,6 @@ describe('command registry', () => {
       appearance: 'system',
       vimEnabled: false,
       lineNumbers: false,
-      view: 'tree',
     } as const
     const on = {
       ...off,
@@ -107,8 +105,6 @@ describe('command registry', () => {
       'toggle-line-numbers',
       'toggle-pin-tab',
       'toggle-always-on-top',
-      'show-agenda',
-      'show-tree',
       'quit',
     ]
     const commands = names.map((name) => commandRegistry.find((command) => command.name === name)!)
@@ -120,8 +116,6 @@ describe('command registry', () => {
       'Show line numbers',
       'Pin tab',
       'Float window on top',
-      'Open Agenda',
-      'Open Tree',
       commands.at(-1)!.description,
     ])
     expect(commands.map((command) => actionLabel(command, on))).toEqual([
@@ -131,8 +125,6 @@ describe('command registry', () => {
       'Hide line numbers',
       'Unpin tab',
       'Stop floating window',
-      'Open Agenda',
-      'Open Tree',
       commands.at(-1)!.description,
     ])
   })
@@ -140,22 +132,16 @@ describe('command registry', () => {
   it('keeps quit unchecked in every context', () => {
     const quit = commandRegistry.find((command) => command.name === 'quit')!
 
-    expect(
-      quit.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false, view: 'agenda' }),
-    ).toBe(false)
-    expect(
-      commandRegistry
-        .find((command) => command.name === 'show-tree')!
-        .active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false, view: 'agenda' }),
-    ).toBe(false)
+    expect(quit.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false })).toBe(false)
+    expect(quit.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true, lineNumbers: true })).toBe(false)
   })
 
   // @requirement PRODUCT.md §20.2.28
   it.each([
-    [true, true, 19],
-    [false, true, 18],
-    [false, false, 17],
-    [true, false, 18],
+    [true, true, 17],
+    [false, true, 16],
+    [false, false, 15],
+    [true, false, 16],
   ])('filters capabilities before matching and history ordering (%s, %s)', (alwaysOnTop, vim, count) => {
     const commands = availableCommands({ alwaysOnTop, vim })
 
@@ -181,8 +167,6 @@ describe('command registry', () => {
       'set-appearance-gray',
       'set-appearance-light',
       'set-appearance-white',
-      'show-agenda',
-      'show-tree',
       'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
@@ -235,7 +219,6 @@ describe('command registry', () => {
       appearance: 'system',
       vimEnabled: true,
       lineNumbers: false,
-      view: 'tree',
     } as const
 
     expect(command.active(context)).toBe(false)
@@ -269,9 +252,8 @@ describe('command registry', () => {
     ['dark', ['set-appearance-dark']],
     ['vim', ['toggle-vim-editing']],
     ['editing', ['toggle-vim-editing']],
-    ['show', ['show-agenda', 'show-next-tab', 'show-previous-tab', 'show-tree']],
-    ['agenda', ['show-agenda']],
-    ['tree', ['about-tree', 'show-tree']],
+    ['show', ['show-next-tab', 'show-previous-tab']],
+    ['tree', ['about-tree']],
     ['about', ['about-tree']],
     [
       'toggle',
@@ -316,10 +298,8 @@ describe('command registry', () => {
       'set-appearance-auto',
       'set-appearance-gray',
       'set-appearance-white',
-      'show-agenda',
       'show-next-tab',
       'show-previous-tab',
-      'show-tree',
       'toggle-always-on-top',
       'toggle-keyword',
       'toggle-line-numbers',
@@ -365,8 +345,6 @@ describe('command registry', () => {
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
       setLineNumbers: vi.fn(async () => undefined),
-      showAgenda: vi.fn(async () => undefined),
-      showTree: vi.fn(async () => undefined),
     }
     for (const command of commandRegistry)
       await command.run(services, {
@@ -374,19 +352,16 @@ describe('command registry', () => {
         appearance: 'dark',
         vimEnabled: true,
         lineNumbers: true,
-        view: 'tree',
       })
 
     expect(services.reindexAllImages).toHaveBeenCalledExactlyOnceWith()
     expect(services.showAbout).toHaveBeenCalledExactlyOnceWith()
-    expect(services.showAgenda).toHaveBeenCalledExactlyOnceWith()
     expect(services.find).toHaveBeenCalledExactlyOnceWith()
     expect(services.findNext).toHaveBeenCalledExactlyOnceWith()
     expect(services.findPrevious).toHaveBeenCalledExactlyOnceWith()
     expect(services.searchAllNodes).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleStarNode).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleMarkNode).toHaveBeenCalledExactlyOnceWith()
-    expect(services.showTree).toHaveBeenCalledExactlyOnceWith()
     expect(services.quit).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleAlwaysOnTop).toHaveBeenCalledExactlyOnceWith()
     expect(services.setVimEnabled).toHaveBeenCalledExactlyOnceWith(false)
@@ -399,7 +374,6 @@ describe('command registry', () => {
       appearance: 'system',
       vimEnabled: false,
       lineNumbers: false,
-      view: 'agenda',
     })
 
     expect(services.setVimEnabled).toHaveBeenLastCalledWith(true)
@@ -407,15 +381,10 @@ describe('command registry', () => {
     expect(
       commandRegistry
         .filter((command) =>
-          command.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true, lineNumbers: true, view: 'tree' }),
+          command.active({ alwaysOnTop: true, appearance: 'dark', vimEnabled: true, lineNumbers: true }),
         )
         .map((command) => command.name),
-    ).toEqual(['show-tree', 'toggle-always-on-top', 'toggle-vim-editing', 'toggle-line-numbers', 'set-appearance-dark'])
-    expect(
-      commandRegistry
-        .find((command) => command.name === 'show-agenda')!
-        .active({ alwaysOnTop: false, appearance: 'system', vimEnabled: false, lineNumbers: false, view: 'agenda' }),
-    ).toBe(true)
+    ).toEqual(['toggle-always-on-top', 'toggle-vim-editing', 'toggle-line-numbers', 'set-appearance-dark'])
     expect(commandRegistry.flatMap((command) => command.aliases)).toEqual(['q'])
     expect(new Set(commandRegistry.map((command) => command.name)).size).toBe(commandRegistry.length)
   })
@@ -427,15 +396,12 @@ describe('command registry', () => {
       setAppearance: vi.fn(async () => undefined),
       setVimEnabled: vi.fn(async () => undefined),
       setLineNumbers: vi.fn(async () => undefined),
-      showAgenda: vi.fn(async () => undefined),
-      showTree: vi.fn(async () => undefined),
     }
     const state = {
       alwaysOnTop: false,
       appearance: 'system',
       vimEnabled: false,
       lineNumbers: false,
-      view: 'tree',
     } as const
 
     for (const name of [

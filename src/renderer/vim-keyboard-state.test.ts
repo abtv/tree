@@ -19,7 +19,6 @@ function input(text = 'hello'): HTMLTextAreaElement {
 
 async function fixture(selection?: NodeVisualSelection, text = 'hello', unavailable = false) {
   const harness = await createRealStoreHarness({
-    services: { today: () => 20734 },
     document: { roots: [{ id: 'node', text, children: [{ id: 'child', text: 'child', children: [] }] }] },
     ...(unavailable
       ? {

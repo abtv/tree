@@ -263,10 +263,12 @@ describe('stored notes summary', () => {
     expect(summarizeStoredNotes({ invalid: true })).toBe('invalid')
   })
 
-  it('counts imported and existing Agenda notes and images without counting the date heading', async () => {
+  it('reads notes saved with the removed Agenda without its days, their notes and their images', async () => {
     const base = headWithImages([])
-    const head = serializeState(
-      {
+    const head = {
+      ...base,
+      version: 8,
+      document: {
         ...base.document,
         agendaDays: [
           {
@@ -289,13 +291,15 @@ describe('stored notes summary', () => {
           },
         ],
       },
-      base.location,
-    )
+      view: { ...base.view, agendaFolds: { days: [20734], overdueWeeks: [] } },
+    }
     const archive = buildZip([documentEntry(head), image('calendar-image', 1)])
+    const images = memoryStore()
 
-    const imported = await prepare(archive, memoryStore())
+    const imported = await prepare(archive, images)
 
-    expect(imported).toMatchObject({ nodeCount: 4, imageCount: 1, missingImageCount: 0 })
-    expect(summarizeStoredNotes(head)).toEqual({ nodeCount: 4, imageCount: 1 })
+    expect(imported).toMatchObject({ nodeCount: 2, imageCount: 0, missingImageCount: 0 })
+    expect(images.stored.has('calendar-image')).toBe(false)
+    expect(summarizeStoredNotes(head)).toEqual({ nodeCount: 2, imageCount: 0 })
   })
 })

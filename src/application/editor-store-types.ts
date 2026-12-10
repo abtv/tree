@@ -2,8 +2,6 @@ import type { AttachmentId, Document, Location, NodeId, PersistedEditorState } f
 import type { AgentAnswer, ClipboardContent, ClipboardPayload, ClipboardWritePayload } from '../shared/ipc'
 import type { AttachmentDimensions } from '../domain/attachment-dimensions'
 import type { ExpansionState } from './expansion-state'
-import type { DayNumber } from '../domain/calendar-date'
-import type { AgendaNotebook } from './agenda-notebook'
 import type { KeywordViewState } from './keyword-view'
 
 export type ClipboardValue = ClipboardPayload
@@ -14,7 +12,7 @@ export class NotesRecoveryRequiredError extends Error {}
 export interface EditorServices {
   /** A transient reference document supports navigation and search but never saves or edits notes. */
   readOnly?: boolean
-  /** The host shows workspace tabs (`docs/PRODUCT.md` §27), so Agenda has a tab of its own (§23.1). */
+  /** The host shows workspace tabs (`docs/PRODUCT.md` §27). */
   workspaceTabs?: boolean
   /** A cut or paste can still change the document after its platform I/O finishes. */
   onPendingEditsChanged?(pending: boolean): void
@@ -29,7 +27,6 @@ export interface EditorServices {
   onAgentProgress?(listener: (conversation: string, activity: string) => void): () => void
   loadEmojiHistory?(): Promise<unknown>
   saveEmojiHistory?(names: readonly string[]): Promise<void>
-  today?(): DayNumber
   load(): Promise<unknown | null>
   save(state: PersistedEditorState): Promise<void>
   readClipboard(): Promise<ClipboardValue>
@@ -81,7 +78,6 @@ export type EditorSnapshot =
       focus: FocusIntent
       structuralVersion: number
       expansion: ExpansionState
-      agendaNotebook?: AgendaNotebook
       keywordView?: KeywordViewState
       saveError?: string
       operationError?: string

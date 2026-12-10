@@ -66,7 +66,7 @@ export function keywordViewNodes(document: Document, view: KeywordViewState): re
 /**
  * Flat rows of the listed nodes; an expanded row shows its children, and no node appears twice. A
  * listed row whose real parent differs from the previous listed row's carries that parent's path,
- * which the list draws as a passive heading above it, as Agenda groups its matches.
+ * which the list draws as a passive heading above it.
  */
 export function keywordViewRows(document: Document, view: KeywordViewState): readonly VisibleRow[] {
   const nodes = keywordViewNodes(document, view)

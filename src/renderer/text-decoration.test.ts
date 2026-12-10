@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { richTextHtml, readEditableContent, setSelectionRange, getSelectionRange } from './editor-dom'
 
-// @requirement PRODUCT.md §23.9
+// @requirement PRODUCT.md §20.11
 it('decorates dates without changing text, links or caret offsets', () => {
   const node = {
     id: 'n',
@@ -12,13 +12,13 @@ it('decorates dates without changing text, links or caret offsets', () => {
   }
   const input = document.createElement('div')
   input.innerHTML = richTextHtml(node, [
-    { start: 0, end: 10, className: 'agenda-date-active' },
-    { start: 31, end: 41, className: 'agenda-date-secondary' },
+    { start: 0, end: 10, className: 'date-text' },
+    { start: 31, end: 41, className: 'date-like-text' },
   ])
   document.body.append(input)
 
   expect(readEditableContent(input)).toEqual({ text: node.text, links: node.links })
-  expect(input.querySelector('.agenda-date-active')?.textContent).toBe('2026-10-14')
+  expect(input.querySelector('.date-text')?.textContent).toBe('2026-10-14')
 
   for (const [start, end] of [
     [0, 4],

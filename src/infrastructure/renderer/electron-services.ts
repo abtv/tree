@@ -1,7 +1,6 @@
 import type { EditorServices } from '../../application/editor-store'
 import { NotesRecoveryRequiredError } from '../../application/editor-store-types'
 import { createAttachmentImageCache, decodeAttachmentImage } from './attachment-image-cache'
-import { dayNumberOf } from '../../domain/calendar-date'
 import type { NotesWriteResult } from '../../shared/ipc'
 import { encodeJson } from './encode-json'
 
@@ -59,10 +58,6 @@ export function createElectronEditorServices(): EditorServices {
     workspaceTabs: true,
     ...(window.treeApi.cancelAgent === undefined ? {} : { cancelAgent: window.treeApi.cancelAgent }),
     ...(window.treeApi.onAgentProgress === undefined ? {} : { onAgentProgress: window.treeApi.onAgentProgress }),
-    today: () => {
-      const date = new Date()
-      return dayNumberOf({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() })
-    },
     async load() {
       try {
         return await window.treeApi.load()

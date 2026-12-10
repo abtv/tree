@@ -1430,12 +1430,6 @@ export function useNodeInputBindings({
     restoreSearchFocus: () => {
       const state = store.getSnapshot()
       if (state.status !== 'ready') return
-      if (state.agendaNotebook?.headingSelected) {
-        document
-          .querySelector<HTMLElement>('.agenda-notebook-heading[data-selected="true"]')
-          ?.focus({ preventScroll: true })
-        return
-      }
       // The keyword heading keeps the row it left as the selected node; focusing that row would select it.
       if (state.keywordView?.headingSelected === true) {
         document.querySelector<HTMLElement>('.keyword-heading-text')?.focus({ preventScroll: true })

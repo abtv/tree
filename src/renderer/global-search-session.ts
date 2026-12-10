@@ -1,7 +1,7 @@
 import type { SearchResult } from '../application/keyword-search'
 import { moveSuggestionIndex } from './completion-controller'
 
-export type SearchDestination = 'root' | 'agenda'
+export type SearchDestination = 'root'
 export type GlobalSearchItem = SearchResult & { readonly destination?: SearchDestination }
 
 interface SearchSource {

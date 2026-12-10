@@ -28,7 +28,6 @@ Each section number is listed once, with the file that holds its heading.
 | 20.9, 20.9.1, 20.9.2, 20.9.3, 20.10, 20.11, 20.12 | [completion.md](product/completion.md) |
 | 20.16, 20.16.1, 20.16.2, 20.16.3, 20.16.4, 20.16.5 | [keywords.md](product/keywords.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
-| 23, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10, 23.11, 23.12, 23.13, 23.14, 23.15 | [agenda.md](product/agenda.md) |
 | 1.4, 1.5, 24, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 | [browser.md](product/browser.md) |
 | 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
 | 27, 27.1, 27.2, 27.3, 27.4, 27.5 | [workspace-tabs.md](product/workspace-tabs.md) |
@@ -46,4 +45,6 @@ A number whose content leaves the specification is listed here with the document
 | 20.14.4 | Removed with §20.13: global Search has no marker suggestions, and `#`, `@` and `&` terms match literal text (§20.14.3). |
 | 20.14.6 | Removed. The separate marked and starred lists are part of Global Search (§20.14). |
 | 20.2.18 | Removed. The Vim-surround commands `ys`, `yss`, `ds`, `cs` and character Visual `S` left the product (2026-12-01); §20.2.27 states how those keys now behave. |
+| 23, 23.1, 23.3–23.15 | Removed. Agenda left the product (2026-12-09), with its week view, day notes, Search destination, `show-agenda` and `show-tree` commands, `<Leader>p` and browser menu items; see [ADR 0040](decisions/0040-remove-agenda.md). §16 states how a document saved with Agenda notes opens. |
+| 23.2 | §20.11: the date-recognition rule for text decoration and completion. Day membership left with §23. |
 | 1.4.1 | [macOS releases](releasing.md): release identity, tag reservation, and retries. [Development Reference, GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions): validation gates before publication. [Security Policy](SECURITY.md#browser-publication): signed manifest and publisher trust. [Automatic browser publication](../deployment/github-pages/README.md): asset retention, limits, and the cancellation rule. |

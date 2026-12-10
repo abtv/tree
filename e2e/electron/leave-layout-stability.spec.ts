@@ -9,7 +9,6 @@ import {
   screenshotContentSize,
   seedDocument,
   setMainWindowContentSize,
-  showView,
   test,
 } from './fixtures'
 import { solidPng } from './solid-png'
@@ -187,7 +186,7 @@ test.describe('Layout stability when leaving a node', () => {
   // The image is read through the real attachment boundary into the decoded-image cache.
   // @requirement PRODUCT.md §17.1
   test(
-    'shows a previously displayed image in the first render after Agenda closes',
+    'shows a previously displayed image in the first render after returning to its parent',
     { tag: '@boundary' },
     async ({ userDataDir }) => {
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
@@ -195,17 +194,18 @@ test.describe('Layout stability when leaving a node', () => {
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'first', text: 'First', children: [] },
+            { id: 'first', text: 'First', children: [{ id: 'child', text: 'Child', children: [] }] },
             { id: 'image', text: '', attachment: { id: 'img1', mimeType: 'image/png' }, children: [] },
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'first' },
       })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 
-      await showView(app, 'agenda')
+      await window.keyboard.type('gd')
+      await selectedRow(window, 'child')
 
       await expect(window.locator('[data-node-id="image"]')).toHaveCount(0)
 
@@ -224,7 +224,7 @@ test.describe('Layout stability when leaving a node', () => {
         })
         observer.observe(document.body, { childList: true, subtree: true })
       })
-      await showView(app, 'tree')
+      await window.keyboard.press('Control+o')
 
       await expect(window.getByAltText('Attached image')).toBeVisible()
 

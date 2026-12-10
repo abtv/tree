@@ -104,14 +104,6 @@ describe('EditorRuntimeState', () => {
       expansion: COLLAPSED_EXPANSION_STATE,
       headingSelected: false,
     }
-    const agendaNotebook = {
-      today: 0,
-      day: 0,
-      mode: 'week' as const,
-      headingSelected: false,
-      collapsedDays: new Set<number>(),
-      origin,
-    }
 
     function readyState(): EditorRuntimeState {
       const state = new EditorRuntimeState()
@@ -132,16 +124,6 @@ describe('EditorRuntimeState', () => {
       state.replaceReady({ ...state.ready(), keywordView })
 
       expect(state.ready().keywordView).toBe(keywordView)
-    })
-
-    it('drops the keyword view when Agenda opens, even at the top level of Tree', () => {
-      const state = readyState()
-      state.replaceReady({ ...state.ready(), keywordView })
-
-      state.replaceReady({ ...state.ready(), agendaNotebook })
-
-      expect(state.ready()).not.toHaveProperty('keywordView')
-      expect(state.ready().agendaNotebook).toBe(agendaNotebook)
     })
   })
 

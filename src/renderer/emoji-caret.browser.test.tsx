@@ -7,8 +7,8 @@ import { renderApp } from './test/browser-harness'
 // h and l with counts, character Visual with gv, a, and d with u on a joined emoji. The renderer draws the Normal
 // block as a native selection in the textarea and the rich editor, so a block, motion or Visual end that splits an
 // emoji fails the exact ranges below. vim-emoji-integrity.test.ts checks command boundaries through the handler for
-// every start; e2e/electron/emoji-caret.spec.ts keeps the native Standard arrows in plain, rich and Agenda editors
-// and the return from an attached image. Agenda editors use the same NodeInput bindings as the Tree editors here.
+// every start; e2e/electron/emoji-caret.spec.ts keeps the native Standard arrows in plain and rich editors
+// and the return from an attached image.
 const EMOJIS = ['🚀', '👩‍💻', '👍🏽', '🇬🇧'] as const
 
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()

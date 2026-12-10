@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { getCaret, setCaret } from './editor-dom'
-import { createPointerHandlers, preventReadOnlyTextFocus } from './node-input-pointer-handlers'
+import { createPointerHandlers } from './node-input-pointer-handlers'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { beginStructuralOpen, createVimCommandState } from './vim-command-state'
 import { pointerCaretTransition, type VimCaretState } from './vim-caret-transition'
@@ -23,49 +23,6 @@ afterEach(() => {
   document.body.replaceChildren()
   window.treeApi = undefined as never
   vi.restoreAllMocks()
-})
-
-it('defers readonly link focus until click without intercepting ordinary text', () => {
-  const input = document.createElement('span')
-  input.innerHTML = '<a href="https://example.com"><span>link</span></a> text'
-  const preventDefault = vi.fn()
-
-  preventReadOnlyTextFocus(
-    { currentTarget: input, target: input.querySelector('a span'), preventDefault } as never,
-    false,
-  )
-
-  expect(preventDefault).toHaveBeenCalledOnce()
-
-  preventDefault.mockClear()
-
-  preventReadOnlyTextFocus({ currentTarget: input, target: input, preventDefault } as never, true)
-
-  expect(preventDefault).not.toHaveBeenCalled()
-
-  preventReadOnlyTextFocus({ currentTarget: input, target: input.lastChild, preventDefault } as never, true)
-  const outside = document.createElement('a')
-  outside.href = 'https://example.com'
-
-  preventReadOnlyTextFocus({ currentTarget: input, target: outside, preventDefault } as never, false)
-
-  expect(preventDefault).not.toHaveBeenCalled()
-})
-
-// @requirement PRODUCT.md §20.16.2
-it('defers readonly focus for a keyword occurrence only while the primary modifier is held', () => {
-  const input = document.createElement('span')
-  input.innerHTML = 'ask <span class="keyword-text">Alex</span> today'
-  const target = input.querySelector('.keyword-text')
-  const preventDefault = vi.fn()
-
-  preventReadOnlyTextFocus({ currentTarget: input, target, preventDefault } as never, false)
-
-  expect(preventDefault).not.toHaveBeenCalled()
-
-  preventReadOnlyTextFocus({ currentTarget: input, target, preventDefault } as never, true)
-
-  expect(preventDefault).toHaveBeenCalledOnce()
 })
 
 // @requirement PRODUCT.md §20.16.2
@@ -123,7 +80,6 @@ async function fixture(options: { mode?: VimMode; node?: Partial<TreeNode> } = {
   const other: TreeNode = { id: 'other', text: 'other', children: [] }
   const node: TreeNode = { id: 'node', text: 'hello', children: [], ...options.node }
   const harness = await createRealStoreHarness({
-    services: { today: () => 20734 },
     document: { roots: [node, other] },
     location: { currentParentId: null, selectedNodeId: 'node' },
   })

@@ -25,18 +25,6 @@ import type { VimMode } from './vim-editing'
 import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
-/** Keep a readonly occurrence mounted until its link click has been dispatched. */
-/**
- * Keeps a press on read-only text from focusing its row when the click belongs to the text: on a link, or on
- * a keyword occurrence with the primary modifier held. Focusing would activate an Agenda row and replace the
- * pressed text with an editor before the click arrives.
- */
-export function preventReadOnlyTextFocus(event: MouseEvent<HTMLElement>, primary: boolean): void {
-  const target = event.target instanceof Element ? event.target : null
-  const owner = target?.closest('a[href]') ?? (primary ? target?.closest('.keyword-text') : null) ?? null
-  if (owner !== null && event.currentTarget.contains(owner)) event.preventDefault()
-}
-
 interface PointerHandlerDeps {
   store: EditorStore
   capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
@@ -101,7 +89,7 @@ export function createPointerHandlers(
       const windowFocused = document.hasFocus()
       const verticalArrival =
         event?.relatedTarget instanceof Element &&
-        event.relatedTarget.matches('.node-input, .agenda-notebook-heading') &&
+        event.relatedTarget.matches('.node-input') &&
         goal !== undefined &&
         snapshot.status === 'ready' &&
         goal.nodeId !== node.id &&

@@ -119,7 +119,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
           )
           .toBe(false)
         await clickApplicationMenuItem(app, 'Tree', 'About Tree')
-        await expect(window.locator('#app-about-dialog[open], .agenda-notebook')).toHaveCount(0)
+        await expect(window.locator('#app-about-dialog[open]')).toHaveCount(0)
       }
       await expect(cancel).toBeFocused()
       if (surface === 'Search') await window.keyboard.press('Escape')

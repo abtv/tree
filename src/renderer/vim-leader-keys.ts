@@ -13,9 +13,7 @@ interface LeaderSurface {
 }
 
 const isNoteTarget = (target: Element): boolean =>
-  target.closest('.node-input') !== null ||
-  target.matches('.agenda-notebook-heading') ||
-  target.matches('.keyword-heading-text')
+  target.closest('.node-input') !== null || target.matches('.keyword-heading-text')
 
 export type VimLeaderRouter = (
   event: KeyboardEvent<HTMLElement>,
@@ -66,7 +64,7 @@ export function useVimLeaderRouting(vim: VimTextCommandState): VimLeaderRouter {
   }
 }
 
-/** Route app commands before either the editable or the read-only Agenda keyboard adapter. */
+/** Route app commands before either the editable or a read-only keyboard adapter. */
 function handleVimLeaderKey(
   event: KeyboardEvent<HTMLElement>,
   vim: VimTextCommandState,

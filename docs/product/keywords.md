@@ -26,7 +26,7 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * An occurrence is the whole phrase inside one node's text, ignoring case and Unicode composition, with any run of whitespace where the phrase has a space. It must start and end on word boundaries, so `cat` does not match inside `category`, and `Vim` does not match inside `Non-Vim` or `Vim-like`; it does match in `Vim -`, `(Vim)` and `Vim--x`. An occurrence also covers the combining marks after its last character, so it never splits a character: with the keyword `1`, the whole keycap `1️⃣` is an occurrence.
 * Where keywords overlap, the longest, counted in whole characters, wins, wherever each starts; of two of the same length, the earlier one wins. With `foo` and `foo bar`, the text `foo bar` is one occurrence of `foo bar`; with `Project Alpha` and `Alpha meeting notes`, the text `Project Alpha meeting notes` holds one occurrence of `Alpha meeting notes`. A shorter keyword that fits beside the winner is still an occurrence, such as `Project` there.
 * Hyperlink text is never part of an occurrence, and a phrase that reaches into a hyperlink hides no shorter occurrence beside it. A keyword preceded by `#`, `@` or `&` is recognized like any other occurrence, because those characters are not word characters.
-* Occurrences use bold weight and keep their other colors, such as dates (§20.11), in Tree, Agenda notes, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).
+* Occurrences use bold weight and keep their other colors, such as dates (§20.11), in notes, Search results and their paths (§20.14). Struck-through text keeps its muted completion color (§2.5).
 * When two neighboring occurrences of different keywords are separated only by spaces or tabs in the displayed text, each gets its own underline. A phrase gets one underline across its internal spaces, with no underline across the gap to the next keyword. For example, `New` and `York` get separate underlines when they match separately in `New York`, but a single occurrence of the phrase `New York` is only bold. An intervening word, punctuation or explicit line break, or two occurrences of the same keyword, does not trigger an underline for that pair. Underlines do not require a hover or modifier key and do not change editing or navigation.
 * Recognition changes no text, caret position or selection, in standard editing and every Vim mode.
 
@@ -42,15 +42,14 @@ Global Search (§20.14) lists keywords after starred nodes and before ordinary n
 
 #### 20.16.4 Keyword View
 
-Opening a keyword shows it as the current parent of the nodes that contain it. Opened from Agenda, it first returns to Tree as Show Tree does (§23.1).
+Opening a keyword shows it as the current parent of the nodes that contain it.
 
 * The location bar reads `Keyword › <keyword>`, without the root glyph. Neither part is a control: neither shows a pointer or a hover color, and a click on either does nothing.
 * The heading is the keyword in its stored spelling, bold and read-only, in the current-parent heading position (§6.1). The first row is selected; with no rows, the heading is.
 * Rows are the editable Tree nodes with an occurrence of the keyword (§20.16.2), in document order. Text that a longer keyword wins is not an occurrence: with `foo` and `foo bar`, a node whose only match is `foo bar` is not listed under `foo`. Consecutive rows with the same parent share one passive ancestor-path heading in small secondary text. Root nodes have none. Path headings cannot be selected or edited.
 * A listed row stays listed until the view closes, even after an edit removes the keyword from it or the keyword is removed.
 * Folds in the view are its own: they start closed, are forgotten when the view closes, and never change or save Tree's folds (§2.4).
-* `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. When that node no longer exists, Tree keeps the view's selected node at the root level; a selection that a Tree fold hides moves to its nearest displayed ancestor with the caret at the beginning (§2.4). Entering a node, a location path segment, a Search result and Agenda also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`. When the change is in an Agenda note, which the view never lists, the selection stays where it was.
-* Agenda opened from the view returns, when it closes (§23.1), to the location, selection and caret from which the view was opened, as `Ctrl+O` would; when that node no longer exists, it returns to the view's selected node at the root level.
+* `Ctrl+O` in Vim Normal and `Cmd+,` return to the location, selection and caret from which the view was opened. When that node no longer exists, Tree keeps the view's selected node at the root level; a selection that a Tree fold hides moves to its nearest displayed ancestor with the caret at the beginning (§2.4). Entering a node, a location path segment and a Search result also leave it. Undo and Redo stay in the view, including from the heading with Vim `u` and `Ctrl+R` or `Cmd+Z` and `Cmd+Shift+Z`.
 * While the view is open, a save records its Tree origin and the selected row's position when Tree was last visible (§16.1). Scrolling the view is therefore not a pending change, and neither is changing its selection while the origin exists. Once the origin no longer exists, a save records the view's selected row at the root level, where leaving the view would return, so changing the selection is then a pending change. Opening another keyword keeps that origin. A restart opens Tree, except that on desktop a view opened or chosen by Search reopens in its tab (§27.1).
 
 Selection and creation:
@@ -69,7 +68,7 @@ Selection and creation:
 
 #### 20.16.5 Completion
 
-Tree and Agenda editors offer keyword completion in standard editing and Vim Insert:
+Node editors offer keyword completion in standard editing and Vim Insert:
 
 * After two or more characters that begin a keyword, ignoring case, Unicode composition and whitespace runs of any length, the popup lists matching keywords in alphabetical order; a decomposed spelling, such as NFD Hangul, completes as its composed form does. The fragment starts on a word boundary and the caret ends the word. A keyword already typed in full is not offered. The keyword label uses bold text in the Search match color.
 * The fragment stays on the caret's line and after every hyperlink, so accepting a keyword never replaces a line break or link text. A longer fragment that would reach into a hyperlink therefore leaves the shorter one after it to complete.

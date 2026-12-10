@@ -51,7 +51,6 @@ export class ImageToTextQueue {
       }
     }
     visit(document.roots)
-    if (document.agendaDays !== undefined) visit(document.agendaDays)
   }
 
   public reconcile(document: Document): void {
@@ -103,10 +102,7 @@ export class ImageToTextQueue {
 /** Keeps a job's source current: a reindex job follows its image to another node. */
 function retainSource(document: Document, job: QueuedImage): boolean {
   if (locateNode(document, job.nodeId)?.node.attachment?.id === job.attachmentId) return true
-  const owner =
-    job.kind === 'reindex'
-      ? (findOwner(document.roots, job.attachmentId) ?? findOwner(document.agendaDays ?? [], job.attachmentId))
-      : undefined
+  const owner = job.kind === 'reindex' ? findOwner(document.roots, job.attachmentId) : undefined
   if (owner === undefined) return false
   job.nodeId = owner.id
   return true

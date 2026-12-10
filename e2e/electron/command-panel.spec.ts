@@ -16,7 +16,6 @@ import {
   readPersisted,
   seedDocument,
   setCursor,
-  showView,
   test,
   typeInto,
   allowRendererError,
@@ -110,7 +109,7 @@ test.describe('Normal command panel', () => {
       await window.keyboard.press('d')
       await open(window)
 
-      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 28 : 27
+      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 26 : 25
       await expect(window.locator('.command-count')).toHaveText(`${commandCount} of ${commandCount}`)
 
       await window.keyboard.press('ArrowUp')
@@ -270,10 +269,8 @@ test.describe('Normal command panel', () => {
         'search-all-nodes',
         'set-appearance-gray',
         'set-appearance-white',
-        'show-agenda',
         'show-next-tab',
         'show-previous-tab',
-        'show-tree',
         'toggle-keyword',
         'toggle-line-numbers',
         'toggle-pin-tab',
@@ -410,33 +407,6 @@ test.describe('Normal command panel', () => {
   )
 
   // @requirement PRODUCT.md §20.2.28
-  test(
-    'toggles Vim editing from an Agenda row without an editor and keeps row focus',
-    { tag: '@boundary' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'one', text: '2026-10-17 review', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'one' },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-      await showView(app, 'agenda')
-      const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
-
-      await row.click()
-      await run(window, 'toggle-vim-editing')
-
-      await expect(window.getByLabel('Vim mode')).toHaveCount(0)
-      await expect(row).toBeFocused()
-
-      await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(row).toBeFocused()
-    },
-  )
-
-  // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §16.2
   test(
     'keeps preferences available while locked and uses quit-without-saving confirmation',
@@ -493,7 +463,7 @@ test.describe('Normal command panel', () => {
   )
 
   // @requirement PRODUCT.md §20.2.28
-  test('opens on Agenda read-only rows and rich editors and restores their selection', async ({ userDataDir }) => {
+  test('opens on a rich editor and restores its selection', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -507,7 +477,7 @@ test.describe('Normal command panel', () => {
       },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
     await editor.focus()
 
@@ -520,17 +490,6 @@ test.describe('Normal command panel', () => {
 
     await expect(editor).toBeFocused()
     expect(await selected()).toBe(before)
-
-    await showView(app, 'agenda')
-    await window.locator('.agenda-notebook-heading[aria-current="date"]').first().click()
-    const row = window.locator('.agenda-notebook-heading[aria-current="date"]').first()
-
-    await expect(row).toBeFocused()
-
-    await open(window, 'appearance')
-    await window.keyboard.press('Escape')
-
-    await expect(row).toBeFocused()
   })
 
   for (const appearance of ['light', 'dark'] as const) {
@@ -667,9 +626,9 @@ test.describe('Command panel application shortcut', () => {
     )
   }
 
-  describeForEachEditingMode('named views and editing preference', ({ mode }) => {
+  describeForEachEditingMode('editing preference', ({ mode }) => {
     // @requirement PRODUCT.md §20.2.28
-    test('restores a selection, toggles Vim and selects named views idempotently', async ({ userDataDir }) => {
+    test('restores a selection after cancellation and toggles Vim', async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
         location: { currentParentId: null, selectedNodeId: 'one' },
@@ -687,11 +646,8 @@ test.describe('Command panel application shortcut', () => {
         await window.getByRole('combobox').fill(query)
       }
 
-      await shortcut('show-tree')
-
-      await expect(window.locator('.command-state')).toHaveText('✓')
-
-      await window.keyboard.press('Enter')
+      await shortcut('toggle-vim-editing')
+      await window.keyboard.press('Escape')
 
       await expect(editor).toBeFocused()
       expect(
@@ -700,29 +656,6 @@ test.describe('Command panel application shortcut', () => {
           return [input.selectionStart, input.selectionEnd, input.selectionDirection]
         }),
       ).toEqual([2, 7, 'backward'])
-
-      await shortcut('show-agenda')
-      await window.keyboard.press('Enter')
-
-      await expect(window.locator('.agenda-notebook')).toBeVisible()
-
-      const selected = await window.locator('.agenda-notebook-heading[data-selected="true"]').getAttribute('data-day')
-
-      await shortcut('show-agenda')
-
-      await expect(window.locator('.command-state')).toHaveText('✓')
-
-      await window.keyboard.press('Enter')
-
-      expect(await window.locator('.agenda-notebook-heading[data-selected="true"]').getAttribute('data-day')).toBe(
-        selected,
-      )
-
-      await shortcut('show-tree')
-      await window.keyboard.press('Enter')
-
-      await expect(window.locator('.agenda-notebook')).toHaveCount(0)
-      await expect(editor).toBeFocused()
 
       await shortcut('toggle-vim-editing')
       await window.keyboard.press('Enter')
@@ -789,7 +722,7 @@ test.describe('Command panel application shortcut', () => {
     }
 
     // @requirement PRODUCT.md §20.2.28
-    test('preserves a rich Replace buffer while open and resolves it when changing views', async ({ userDataDir }) => {
+    test('preserves a rich Visual selection and a rich Replace buffer while open', async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
           roots: [
@@ -827,18 +760,17 @@ test.describe('Command panel application shortcut', () => {
       await window.keyboard.press('R')
       await window.keyboard.type('X')
       await window.keyboard.press('Meta+Shift+p')
-      await window.getByRole('combobox').fill('show-agenda')
-      await window.keyboard.press('Enter')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(window.locator('.agenda-notebook')).toBeVisible()
+      await expect(window.getByRole('combobox')).toBeFocused()
 
-      await window.keyboard.press('Meta+Shift+p')
-      await window.getByRole('combobox').fill('show-tree')
-      await window.keyboard.press('Enter')
+      await window.keyboard.press('Escape')
+
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await expect(editor).toBeFocused()
+
+      await window.keyboard.press('Escape')
 
       await expect(editor).toHaveText('2026-10-17 Xttps://example.com')
-      await expect(editor).toBeFocused()
 
       await window.keyboard.press('u')
 

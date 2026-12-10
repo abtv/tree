@@ -2,47 +2,37 @@ import { describe, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import type { Document, PersistedEditorState, PersistedWorkspaceTabs, TreeNode } from '../domain/document'
-import { dayNumberOf, type DayNumber } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import { HISTORY_LIMIT } from './editor-history'
 
 const node = (id: string, children: TreeNode[] = [], text = id): TreeNode => ({ id, text, children })
 
-const day = dayNumberOf({ year: 2026, month: 12, day: 3 })
-
 // a > b > c; a > x; other mentions the keyword Alex.
 const document: Document = {
   roots: [node('a', [node('b', [node('c')]), node('x', [], 'x text')]), node('other', [], 'Alex is here')],
-  agendaDays: [node(agendaDayId(day), [node('note')], '2026-12-03')],
   keywords: ['Alex'],
 }
 
 async function open({
   workspaceTabs = false,
   loaded = {
-    version: 8,
+    version: 7,
     document,
     location: { currentParentId: null, selectedNodeId: 'a' },
     view: { expandedIds: [] },
   } as PersistedEditorState,
-  today: launchDay = day,
   beforeInitialize,
 }: {
   workspaceTabs?: boolean
   loaded?: PersistedEditorState
-  today?: DayNumber
   beforeInitialize?: (store: EditorStore) => void
 } = {}): Promise<{
   store: EditorStore
   saves: PersistedEditorState[]
   measure: (top: number) => void
-  setToday: (value: DayNumber) => void
 }> {
   const saves: PersistedEditorState[] = []
-  let today = launchDay
   const services: EditorServices = {
     workspaceTabs,
-    today: () => today,
     load: async () => loaded,
     save: async (state) => {
       saves.push(JSON.parse(JSON.stringify(state)) as PersistedEditorState)
@@ -57,7 +47,7 @@ async function open({
   await store.initialize()
   let top = 0
   store.registerSelectedRowTopReader(() => top)
-  return { store, saves, measure: (value) => (top = value), setToday: (value) => (today = value) }
+  return { store, saves, measure: (value) => (top = value) }
 }
 
 const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
@@ -99,13 +89,11 @@ describe('workspace tabs in the editor', () => {
     const { store } = await open({ workspaceTabs: true })
     store.selectNode('other', 4)
     store.openKeywordSearchResult('alex', 4)
-    store.showAgendaTab(0)
 
     store.showRootTab(0)
 
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }, { id: 2 }] })
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }, { id: 1 }] })
     expect(ready(store).keywordView).toBeUndefined()
-    expect(ready(store).agendaNotebook).toBeUndefined()
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
     expect(ready(store).focus.cursor).toBe(4)
   })
@@ -115,7 +103,7 @@ describe('workspace tabs in the editor', () => {
     const { store, measure } = await open({
       workspaceTabs: true,
       loaded: {
-        version: 8,
+        version: 7,
         document: {
           roots: [node('project', [node('child', [], 'Ask Alex')], 'Alex project'), node('other', [], 'Alex is here')],
           keywords: ['Alex'],
@@ -325,7 +313,7 @@ describe('workspace tabs in the editor', () => {
     const { store, measure } = await open({
       workspaceTabs: true,
       loaded: {
-        version: 8,
+        version: 7,
         document: { roots: [node('a', [node('b', [node('child')]), ...rows]), node('other')] },
         location: { currentParentId: null, selectedNodeId: 'a' },
         view: { expandedIds: [] },
@@ -603,23 +591,6 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3, returnRowTop: 90 })
   })
 
-  // @requirement PRODUCT.md §2.4
-  it('closes Agenda to the nearest displayed ancestor when a fold made in another tab hides its Tree origin', async () => {
-    const { store } = await open()
-    store.toggleExpansion('a')
-    store.selectNode('x', 2)
-    store.openAgenda()
-    store.openWorkspaceTab(0)
-    store.closeAgenda()
-    store.toggleExpansion('a')
-    store.switchWorkspaceTab(0, 0)
-
-    store.closeAgenda()
-
-    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'a', cursor: 0 })
-  })
-
   it('shows the top level when another tab deleted the parent', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 0)
@@ -779,17 +750,6 @@ describe('workspace tabs in the editor', () => {
     await store.flushPersistence()
 
     expect(saves.at(-1)?.location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
-
-    // A tab in Agenda saves the Tree origin of its Agenda.
-    store.switchWorkspaceTab(0, 0)
-    store.openAgenda()
-    store.switchWorkspaceTab(1, 0)
-    await store.flushPersistence()
-    store.switchWorkspaceTab(0, 0)
-    await store.flushPersistence()
-
-    expect(ready(store).agendaNotebook).toBeDefined()
-    expect(saves.at(-1)?.location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
   })
 
   it('stores a keyword view as its Tree origin when the tab is left', async () => {
@@ -807,49 +767,13 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2 })
   })
-
-  // @requirement PRODUCT.md §23.1
-  it('returns to Agenda at the shown day with the current Today', async () => {
-    const { store, setToday } = await open()
-    store.openAgenda()
-    store.openWorkspaceTab(0)
-    store.closeAgenda()
-    setToday(day + 1)
-
-    store.switchWorkspaceTab(0, 0)
-
-    expect(ready(store).agendaNotebook).toMatchObject({ day, today: day + 1 })
-    expect(ready(store).location.currentParentId).toBe(agendaDayId(day))
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it('selects the date heading when Undo in another tab removed the Agenda note the tab showed', async () => {
-    const { store } = await open()
-    store.openAgenda()
-    store.selectNotebookDay(day + 1)
-    expect(store.createNotebookChild()).toBe(true)
-    const created = ready(store).location.selectedNodeId
-    store.openWorkspaceTab(0)
-
-    store.undo()
-    store.switchWorkspaceTab(0, 0)
-
-    expect(ready(store).document.agendaDays?.some(({ id }) => id === agendaDayId(day + 1))).toBe(false)
-    expect(created).not.toBe(agendaDayId(day + 1))
-    expect(ready(store).agendaNotebook).toMatchObject({
-      day: day + 1,
-      headingSelected: true,
-      focusedCollapsed: false,
-    })
-    expect(ready(store).location.selectedNodeId).not.toBe(created)
-  })
 })
 
 // @requirement PRODUCT.md §16.1
 // @requirement PRODUCT.md §20.16.4
 // @requirement PRODUCT.md §27.3
 describe('the Tree place recorded from each presentation', () => {
-  const presentations = ['Tree', 'Agenda', 'keyword view'] as const
+  const presentations = ['Tree', 'keyword view'] as const
   const origin = { currentParentId: null, selectedNodeId: 'other' }
 
   // 'other' mentions Alex, so a keyword view opened there lists it first and selects it.
@@ -857,7 +781,6 @@ describe('the Tree place recorded from each presentation', () => {
     const opened = await open({ workspaceTabs: true })
     opened.store.selectNode('other', 3)
     opened.measure(40)
-    if (presentation === 'Agenda') opened.store.openAgenda()
     if (presentation === 'keyword view') opened.store.openKeyword('alex', 3)
     opened.measure(90)
     return opened
@@ -871,9 +794,7 @@ describe('the Tree place recorded from each presentation', () => {
 
     expect(saves.at(-1)?.location).toEqual(origin)
     expect(saves.at(-1)?.view?.selectedRowTop).toBe(presentation === 'Tree' ? 90 : 40)
-    expect(saves.at(-1)?.view?.workspaceTabs?.list).toEqual([
-      { pinned: true, ...(presentation === 'Agenda' ? { agenda: true } : {}) },
-    ])
+    expect(saves.at(-1)?.view?.workspaceTabs?.list).toEqual([{ pinned: true }])
   })
 
   it.each(presentations)('stores the Tree origin of %s in a tab that is left', async (presentation) => {
@@ -885,7 +806,6 @@ describe('the Tree place recorded from each presentation', () => {
     expect(saves.at(-1)?.view?.workspaceTabs?.list[0]).toEqual({
       location: origin,
       ...(presentation === 'Tree' ? { selectedRowTop: 90 } : {}),
-      ...(presentation === 'Agenda' ? { agenda: true } : {}),
     })
   })
 
@@ -905,7 +825,6 @@ describe('the Tree place recorded from each presentation', () => {
 
 // @requirement PRODUCT.md §16.1
 // @requirement PRODUCT.md §20.16.4
-// @requirement PRODUCT.md §23.1
 describe('the actions that mark a pending change in each presentation', () => {
   // The view of Alex lists origin, next and third. Find for "third" has a match in every presentation.
   const places: Document = {
@@ -915,22 +834,20 @@ describe('the actions that mark a pending change in each presentation', () => {
       node('third', [], 'Alex third'),
       node('folder', [node('inner', [], 'inner text')]),
     ],
-    agendaDays: [node(agendaDayId(day), [node('note', [], 'third note')], '2026-12-03')],
     keywords: ['Alex'],
   }
-  const presentations = ['Tree', 'Agenda', 'keyword view', 'keyword view without its origin'] as const
+  const presentations = ['Tree', 'keyword view', 'keyword view without its origin'] as const
 
   async function show(presentation: (typeof presentations)[number]) {
     const opened = await open({
       loaded: {
-        version: 8,
+        version: 7,
         document: places,
         location: { currentParentId: null, selectedNodeId: 'origin' },
         view: { expandedIds: [] },
       },
     })
-    if (presentation === 'Agenda') opened.store.openAgenda()
-    if (presentation !== 'Tree' && presentation !== 'Agenda') opened.store.openKeyword('alex', 0)
+    if (presentation !== 'Tree') opened.store.openKeyword('alex', 0)
     // Deleting the selected origin row leaves the view on the next listed row.
     if (presentation === 'keyword view without its origin') expect(opened.store.deleteSelected()).toBe(true)
     return opened
@@ -946,31 +863,24 @@ describe('the actions that mark a pending change in each presentation', () => {
   // Saves after each action, in the order of `presentations`. A save records a keyword view's own
   // selection only once its origin is gone; the row position is measured only in Tree.
   const actions = [
-    { name: 'select another row', act: (store: EditorStore) => store.moveSelection('down', 0), saves: [1, 0, 0, 1] },
-    { name: 'scroll', act: (store: EditorStore) => store.noteViewportChange(), saves: [1, 0, 0, 0] },
-    { name: 'reveal a Find result', act: (store: EditorStore) => find(store, 'third'), saves: [1, 0, 0, 1] },
+    { name: 'select another row', act: (store: EditorStore) => store.moveSelection('down', 0), saves: [1, 0, 1] },
+    { name: 'scroll', act: (store: EditorStore) => store.noteViewportChange(), saves: [1, 0, 0] },
+    { name: 'reveal a Find result', act: (store: EditorStore) => find(store, 'third'), saves: [1, 0, 1] },
     {
       name: 'close the folds Find opened',
-      // Find opens the Tree fold around "inner" and the folded Agenda day; a keyword view has no folds to
-      // open. Find keeps a fold that shows the selection open, so the selection moves away first.
+      // Find opens the Tree fold around "inner"; a keyword view has no folds to open. Find keeps a fold
+      // that shows the selection open, so the selection moves away first.
       prepare: async (store: EditorStore, presentation: string) => {
-        if (presentation === 'Agenda') store.toggleNotebookDay(day)
         await find(store, presentation === 'Tree' ? 'inner' : 'third')
         if (presentation === 'Tree') store.selectNode('third', 0)
-        if (presentation === 'Agenda') store.moveSelection('up', 0)
       },
       act: (store: EditorStore) => store.hideSearch(),
-      saves: [1, 0, 0, 0],
+      saves: [1, 0, 0],
     },
     {
       name: 'open a Tree Search result',
       act: (store: EditorStore) => store.openSearchResult('inner'),
-      saves: [1, 1, 1, 1],
-    },
-    {
-      name: 'open an Agenda Search result',
-      act: (store: EditorStore) => store.openSearchResult('note'),
-      saves: [0, 0, 0, 0],
+      saves: [1, 1, 1],
     },
   ]
 
@@ -993,396 +903,55 @@ describe('the actions that mark a pending change in each presentation', () => {
   })
 })
 
-const agendaTabs = (store: EditorStore): number[] =>
-  store
-    .getWorkspaceTabs()
-    .tabs.flatMap(({ place }, index) =>
-      (index === store.getWorkspaceTabs().active ? ready(store).agendaNotebook : place?.agendaNotebook) === undefined
-        ? []
-        : [index],
-    )
-
 function observeWorkspace(store: EditorStore) {
-  const observations: Array<{ active: number; agenda: number[]; selected: string }> = []
+  const observations: Array<{ active: number; selected: string }> = []
   const read = () => {
     const snapshot = store.getSnapshot()
     if (snapshot.status !== 'ready') return
-    observations.push({
-      active: store.getWorkspaceTabs().active,
-      agenda: agendaTabs(store),
-      selected: snapshot.location.selectedNodeId,
-    })
+    observations.push({ active: store.getWorkspaceTabs().active, selected: snapshot.location.selectedNodeId })
   }
   store.subscribe(read)
   store.subscribeWorkspaceTabs(read)
   return observations
 }
 
-// @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §27.1
-describe('Agenda in its own workspace tab', () => {
+describe('the active workspace tab and its place', () => {
   it('publishes the active tab and its place together on open, switch and close', async () => {
-    const { store } = await open({ workspaceTabs: true })
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 0)
     const observations = observeWorkspace(store)
-    const heading = agendaDayId(day)
-    const expectPlace = (active: number, agenda: number[], selected: string) => {
+    const expectPlace = (active: number, selected: string) => {
       expect(observations.splice(0)).toEqual([
-        { active, agenda, selected },
-        { active, agenda, selected },
+        { active, selected },
+        { active, selected },
       ])
     }
 
-    store.showAgendaTab(0)
-    expectPlace(1, [1], heading)
+    store.showRootTab(0)
+    expectPlace(1, 'a')
 
-    store.openWorkspaceTab(0)
-    expectPlace(2, [1], 'a')
-
-    store.showAgendaTab(0)
-    expectPlace(1, [1], heading)
+    store.switchWorkspaceTab(0, 0)
+    expectPlace(0, 'b')
 
     store.closeWorkspaceTab()
-    expectPlace(1, [], 'a')
+    expectPlace(0, 'a')
   })
 
   it('publishes a new Search tab at its destination, never at the place it left', async () => {
-    const { store } = await open({ workspaceTabs: true })
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 0)
     const observations = observeWorkspace(store)
 
-    store.openSearchResult('note', 0)
+    store.openSearchResult('other', 0)
 
     expect(observations).toEqual([
-      { active: 1, agenda: [1], selected: 'note' },
-      { active: 1, agenda: [1], selected: 'note' },
+      { active: 1, selected: 'other' },
+      { active: 1, selected: 'other' },
     ])
   })
 
-  it.each(['Search', 'Undo'])(
-    'finishes %s in the existing Agenda tab before a subscriber can leave it',
-    async (action) => {
-      const { store } = await open({ workspaceTabs: true })
-      store.showAgendaTab(0)
-      if (action === 'Undo') {
-        store.selectNode('note', 0)
-        store.editText('note', 'changed')
-        store.endTextSession()
-      }
-      store.selectNotebookDay(day + 1)
-      store.showTreeTab(0)
-      const unsubscribe = store.subscribeWorkspaceTabs(() => {
-        unsubscribe()
-        store.switchWorkspaceTab(0, 0)
-      })
-
-      if (action === 'Search') store.openSearchResult('note', 0)
-      else store.undo(0)
-
-      expect(store.getWorkspaceTabs().active).toBe(0)
-      expect(agendaTabs(store)).toEqual([1])
-      expect(store.getWorkspaceTabs().tabs[1]?.place?.location.selectedNodeId).toBe('note')
-      expect(ready(store).document.agendaDays?.[0]?.children[0]?.text).toBe('note')
-    },
-  )
-
-  it('opens Agenda in a new tab and returns to that tab as the user left it', async () => {
-    const { store, measure } = await open({ workspaceTabs: true })
-    enter(store, measure, 'a', 0)
-    store.selectNode('x', 2)
-
-    store.showAgendaTab(2)
-
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(agendaTabs(store)).toEqual([1])
-    expect(ready(store).agendaNotebook).toMatchObject({
-      day,
-      mode: 'week',
-      headingSelected: true,
-      origin: { location: { currentParentId: 'a', selectedNodeId: 'x' }, cursor: 2 },
-    })
-
-    store.selectNotebookDay(day + 1)
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{}, {}] })
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2 })
-
-    store.showAgendaTab(2)
-
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
-  })
-
-  it('returns from Agenda to the most recently active Tree tab', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.openWorkspaceTab(0)
-    store.selectNode('other', 1)
-    store.showAgendaTab(1)
-    store.switchWorkspaceTab(0, 0)
-    store.showAgendaTab(0)
-
-    expect(store.getWorkspaceTabs().active).toBe(2)
-
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs().active).toBe(0)
-
-    store.switchWorkspaceTab(1, 0)
-    store.switchWorkspaceTab(2, 0)
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(ready(store).location.selectedNodeId).toBe('other')
-  })
-
-  it('finishes pending edits in the Tree tab before Show Agenda opens the Agenda tab', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    const tabsAtFinish: number[] = []
-    store.registerPendingEditFinisher(() => {
-      tabsAtFinish.push(store.getWorkspaceTabs().tabs.length)
-      return false
-    })
-
-    store.showAgendaTab(0)
-
-    expect(tabsAtFinish[0]).toBe(1)
-  })
-
-  it('keeps the active Tree tab for Show Tree', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.openWorkspaceTab(0)
-    store.selectNode('other', 0)
-
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
-    expect(ready(store).location.selectedNodeId).toBe('other')
-  })
-
-  it('returns the only tab from Agenda to its Tree origin in place', async () => {
-    const { store, measure } = await open({ workspaceTabs: true })
-    enter(store, measure, 'a', 0)
-    store.selectNode('x', 2)
-    store.showAgendaTab(2)
-    store.closeWorkspaceTab(0)
-
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
-    expect(ready(store).agendaNotebook).toBeUndefined()
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
-  })
-
-  it('opens a Tree tab at the Agenda origin from the Agenda tab', async () => {
-    const { store, measure } = await open({ workspaceTabs: true })
-    enter(store, measure, 'a', 0)
-    store.selectNode('x', 2)
-    store.showAgendaTab(2)
-    store.selectNotebookDay(day + 1)
-
-    store.openWorkspaceTab(0)
-
-    expect(store.getWorkspaceTabs().active).toBe(2)
-    expect(agendaTabs(store)).toEqual([1])
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2 })
-
-    store.switchWorkspaceTab(1, 0)
-
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
-  })
-
-  // @requirement PRODUCT.md §20.14
-  it('opens an Agenda Search result in the tab that shows Agenda and a Tree result in a new tab', async () => {
-    const { store } = await open({ workspaceTabs: true })
-
-    store.openSearchResult('note', 0)
-
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(agendaTabs(store)).toEqual([1])
-
-    store.openSearchResult('note', 2)
-
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
-    expect(ready(store).focus).toMatchObject({ nodeId: 'note', cursor: 2 })
-
-    store.openSearchResult('x', 0)
-
-    expect(store.getWorkspaceTabs().active).toBe(2)
-    expect(ready(store).agendaNotebook).toBeUndefined()
-    expect(ready(store).location.selectedNodeId).toBe('x')
-
-    store.openSearchResult('note', 0)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
-    expect(agendaTabs(store)).toEqual([1])
-    expect(ready(store).location.selectedNodeId).toBe('note')
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it('returns from Agenda to the most recent tab even when that tab shows a keyword', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.openKeywordSearchResult('alex')
-    store.showAgendaTab(0)
-    store.closeWorkspaceTab(0)
-
-    store.showTreeTab(0)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 1 }, { id: 2 }] })
-    expect(ready(store).keywordView?.label).toBe('Alex')
-    expect(agendaTabs(store)).toEqual([1])
-  })
-
-  // @requirement PRODUCT.md §20.14.7
-  it('selects a leaf in the open Agenda day while its date heading is selected, and enters a branch of that day', async () => {
-    const { store } = await open({
-      workspaceTabs: true,
-      loaded: {
-        version: 8,
-        document: {
-          ...document,
-          agendaDays: [node(agendaDayId(day), [node('branch', [node('child')]), node('leaf')], '2026-12-03')],
-        },
-        location: { currentParentId: null, selectedNodeId: 'a' },
-        view: { expandedIds: [] },
-      },
-    })
-    store.showAgendaTab(0)
-    store.selectNotebookDay(day, 'day')
-    const weekReturn = ready(store).agendaNotebook?.returnToWeek
-    expect(weekReturn).toBeDefined()
-
-    store.openSearchResult('leaf', 0)
-
-    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'leaf' })
-    expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
-
-    store.openSearchResult('branch', 0)
-
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
-    expect(ready(store).location).toEqual({ currentParentId: 'branch', selectedNodeId: 'branch' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'branch', cursor: 0 })
-    expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
-
-    store.openSearchResult('leaf', 0)
-
-    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'leaf' })
-    expect(ready(store).agendaNotebook).toMatchObject({ headingSelected: false, returnToWeek: weekReturn })
-  })
-
-  // @requirement PRODUCT.md §20.14
-  it.each(['the week', 'its folded day'])('opens an Agenda Search result as an open day from %s', async (from) => {
-    const { store } = await open({ workspaceTabs: true })
-    store.showAgendaTab(0)
-    if (from === 'the week') store.selectNode('note', 2)
-    else {
-      store.selectNotebookDay(day, 'day')
-      store.toggleNotebookDay(day)
-    }
-
-    store.openSearchResult('note', 0)
-
-    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'day', headingSelected: false })
-    expect(ready(store).agendaNotebook?.focusedCollapsed).not.toBe(true)
-    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: 'note' })
-    expect(ready(store).focus).toMatchObject({ nodeId: 'note', cursor: 0 })
-  })
-
-  // @requirement PRODUCT.md §20.14
-  it('opens a Tree Search result from a Tree tab in a new tab while another tab shows Agenda', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.showAgendaTab(0)
-    store.showTreeTab(0)
-    store.selectNode('other', 0)
-
-    store.openSearchResult('x', 5)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}, {}] })
-    expect(agendaTabs(store)).toEqual([2])
-    expect(ready(store).location.selectedNodeId).toBe('x')
-
-    store.switchWorkspaceTab(0, 0)
-
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5 })
-  })
-
-  // @requirement PRODUCT.md §27.3
-  it('reveals an Agenda change undone in a Tree tab in the Agenda tab, or in a new one', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.showAgendaTab(0)
-    store.selectNotebookDay(day + 1)
-    expect(store.createNotebookChild()).toBe(true)
-    store.selectNotebookDay(day + 2)
-    store.showTreeTab(0)
-    store.selectNode('other', 3)
-
-    store.undo()
-
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(agendaTabs(store)).toEqual([1])
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1, mode: 'week', headingSelected: true })
-
-    store.switchWorkspaceTab(0, 3)
-
-    expect(ready(store).location.selectedNodeId).toBe('other')
-
-    store.closeWorkspaceTab(1)
-    store.redo()
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{}, {}] })
-    expect(agendaTabs(store)).toEqual([1])
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
-  })
-
-  it('closes Find and selects the restored note when Undo in a Tree tab reveals an Agenda edit', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.showAgendaTab(0)
-    const origin = ready(store).agendaNotebook!.origin
-    store.selectNode('note', 0)
-    store.editText('note', 'note edited')
-    store.endTextSession()
-    store.showTreeTab(0)
-    store.search.begin({ nodeId: 'a', offset: 0 })
-    store.search.edit('Alex')
-    store.search.confirm()
-    expect(store.search.session.getSnapshot().visible).toBe(true)
-
-    store.undo()
-
-    expect(store.getWorkspaceTabs().active).toBe(1)
-    expect(agendaTabs(store)).toEqual([1])
-    expect(store.search.session.getSnapshot().visible).toBe(false)
-    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: false, origin })
-    expect(ready(store).location.selectedNodeId).toBe('note')
-    expect(ready(store).document.agendaDays![0]!.children[0]!.text).toBe('note')
-  })
-
-  it('keeps the live caret of the Tree tab that Undo or Redo leaves for Agenda', async () => {
-    const { store } = await open({ workspaceTabs: true })
-    store.showAgendaTab(0)
-    store.selectNode('note', 0)
-    store.editText('note', 'note edited')
-    store.endTextSession()
-    store.showTreeTab(0)
-    store.selectNode('other', 0)
-
-    store.undo(4)
-    store.showTreeTab(0)
-
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 4 })
-
-    store.closeWorkspaceTab(1)
-    store.redo(2)
-
-    expect(agendaTabs(store)).toEqual([1])
-
-    store.showTreeTab(0)
-
-    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 2 })
-  })
-
-  it('opens no tab for Undo that a Tree tab reveals in Tree', async () => {
+  it('opens no tab for Undo', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.selectNode('x', 0)
     store.editText('x', 'x edited')
@@ -1391,21 +960,7 @@ describe('Agenda in its own workspace tab', () => {
     store.undo()
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
-    expect(ready(store).agendaNotebook).toBeUndefined()
     expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text')
-  })
-
-  it('keeps Agenda in place for Undo on hosts without workspace tabs', async () => {
-    const { store } = await open()
-    store.openAgenda()
-    store.selectNotebookDay(day + 1)
-    expect(store.createNotebookChild()).toBe(true)
-    store.closeAgenda()
-
-    store.undo()
-
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
-    expect(ready(store).agendaNotebook).toMatchObject({ day: day + 1 })
   })
 })
 
@@ -1415,9 +970,11 @@ const savedTabs = (saves: readonly PersistedEditorState[]) => saves.at(-1)?.view
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.5
 describe('workspace tabs across a restart', () => {
-  it('first publishes the restored active tab with its Agenda place already installed', async () => {
+  it('first publishes the restored active tab with its place already installed', async () => {
     const first = await open({ workspaceTabs: true })
-    first.store.showAgendaTab(0)
+    enter(first.store, first.measure, 'a', 0)
+    first.store.showRootTab(0)
+    first.store.selectNode('other', 0)
     await first.store.flushPersistence()
     let observations: ReturnType<typeof observeWorkspace> = []
 
@@ -1427,7 +984,7 @@ describe('workspace tabs across a restart', () => {
       beforeInitialize: (store) => (observations = observeWorkspace(store)),
     })
 
-    const restored = { active: 1, agenda: [1], selected: agendaDayId(day) }
+    const restored = { active: 1, selected: 'other' }
     expect(observations).toEqual([restored, restored])
   })
 
@@ -1476,85 +1033,6 @@ describe('workspace tabs across a restart', () => {
     store.openWorkspaceTab(0)
 
     expect(store.getWorkspaceTabs().tabs.map(({ id }) => id)).toEqual([0, 2, 1])
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it('reopens the tab that showed Agenda at the week of Today, not the day it showed', async () => {
-    const first = await open({ workspaceTabs: true })
-    enter(first.store, first.measure, 'a', 200)
-    first.store.selectNode('b', 0)
-    first.measure(90)
-    first.store.showAgendaTab(0)
-    first.store.selectNotebookDay(day + 9, 'day')
-
-    await first.store.flushPersistence()
-
-    const saved = first.saves.at(-1)!
-    expect(saved.location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
-    expect(saved.view?.selectedRowTop).toBe(90)
-    expect(savedTabs(first.saves)).toEqual({
-      active: 1,
-      list: [{ location: { currentParentId: 'a', selectedNodeId: 'b' }, selectedRowTop: 90 }, { agenda: true }],
-    })
-
-    const later = day + 1
-    const second = await open({ workspaceTabs: true, loaded: saved, today: later })
-
-    expect(ready(second.store).agendaNotebook).toMatchObject({
-      today: later,
-      day: later,
-      mode: 'week',
-      headingSelected: true,
-      origin: { location: { currentParentId: 'a', selectedNodeId: 'b' }, cursor: 0 },
-    })
-    // The saved row position belongs to the Tree origin, not to an Agenda row.
-    expect(second.store.getRestoredSelectedRowTop()).toBeUndefined()
-
-    second.store.showTreeTab(0)
-    await second.store.flushPersistence()
-
-    expect(ready(second.store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
-    expect(savedTabs(second.saves)).toEqual({ active: 0, list: [{}, { location: saved.location, agenda: true }] })
-
-    // Inactive at launch, it opens the week of Today when it becomes active.
-    const { store } = await open({ workspaceTabs: true, loaded: second.saves.at(-1)!, today: day })
-
-    expect(ready(store).agendaNotebook).toBeUndefined()
-
-    store.showAgendaTab(0)
-
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
-    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: true })
-    expect(ready(store).location).toEqual({ currentParentId: agendaDayId(day), selectedNodeId: agendaDayId(day) })
-
-    store.showTreeTab(0)
-    store.switchWorkspaceTab(1, 0)
-    store.closeAgenda()
-
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it.each([false, true])('reopens Agenda when it is shown in the only tab, pinned: %s', async (pinned) => {
-    const first = await open({ workspaceTabs: true })
-    enter(first.store, first.measure, 'a', 0)
-    first.store.showAgendaTab(0)
-    first.store.closeWorkspaceTab(0)
-    if (pinned) first.store.toggleWorkspaceTabPin()
-
-    await first.store.flushPersistence()
-
-    expect(savedTabs(first.saves)).toEqual({ active: 0, list: [{ agenda: true, ...(pinned ? { pinned } : {}) }] })
-
-    const { store } = await open({ workspaceTabs: true, loaded: first.saves.at(-1)! })
-
-    expect(store.getWorkspaceTabs().tabs).toEqual([{ id: 0, ...(pinned ? { pinned } : {}) }])
-    expect(ready(store).agendaNotebook).toMatchObject({ day, mode: 'week', headingSelected: true })
-
-    store.showTreeTab(0)
-
-    expect(ready(store).agendaNotebook).toBeUndefined()
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
   })
 
   // @requirement PRODUCT.md §20.16.4
@@ -1655,7 +1133,7 @@ describe('workspace tabs across a restart', () => {
     const { store, saves } = await open({
       workspaceTabs: true,
       loaded: {
-        version: 8,
+        version: 7,
         document: { ...document, keywords: ['Alex', 'Beta'] },
         location: { currentParentId: null, selectedNodeId: 'a' },
         view: { expandedIds: [] },
@@ -1694,7 +1172,7 @@ describe('workspace tabs across a restart', () => {
   it('reopens the Tree origin of a keyword tab whose keyword was removed', async () => {
     const origin = { currentParentId: 'a', selectedNodeId: 'x' }
     const loaded: PersistedEditorState = {
-      version: 8,
+      version: 7,
       document: { ...document, keywords: ['Other'] },
       location: origin,
       view: {
@@ -1751,14 +1229,14 @@ describe('workspace tabs across a restart', () => {
 
   it('opens one tab and saves no tabs on a host without workspace tabs', async () => {
     const loaded: PersistedEditorState = {
-      version: 8,
+      version: 7,
       document,
       location: { currentParentId: null, selectedNodeId: 'a' },
       view: {
         expandedIds: [],
         workspaceTabs: {
           active: 0,
-          list: [{ agenda: true }, { location: { currentParentId: 'a', selectedNodeId: 'b' } }],
+          list: [{}, { location: { currentParentId: 'a', selectedNodeId: 'b' } }],
         },
       },
     }
@@ -1766,7 +1244,6 @@ describe('workspace tabs across a restart', () => {
     const { store, saves } = await open({ loaded })
 
     expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
-    expect(ready(store).agendaNotebook).toBeUndefined()
 
     store.selectNode('other', 0)
     await store.flushPersistence()

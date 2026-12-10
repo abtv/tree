@@ -9,7 +9,6 @@ afterEach(() => {
 })
 
 // @requirement PRODUCT.md §20.1
-// @requirement PRODUCT.md §23.6
 it.each([
   { start: 25, heights: [50, 25, 25], delta: 25 },
   { start: 30.5, heights: [12.5, 25, 25], delta: -12.5 },

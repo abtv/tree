@@ -487,25 +487,11 @@ export function handleVimKey(
   clearPending(commandState)
 
   if (!visual && event.key === '/' && store.getSnapshot().status === 'ready') {
-    const day = snapshot.status === 'ready' ? snapshot.agendaNotebook?.day : undefined
-    store.search.begin({
-      nodeId: node.id,
-      offset: cursor,
-      ...(day === undefined ? {} : { day }),
-    })
+    store.search.begin({ nodeId: node.id, offset: cursor })
     return handled()
   }
   if (!visual && (event.key === 'n' || event.key === 'N')) {
-    const day = snapshot.status === 'ready' ? snapshot.agendaNotebook?.day : undefined
-    store.search.navigate(
-      {
-        nodeId: node.id,
-        offset: cursor,
-        ...(day === undefined ? {} : { day }),
-      },
-      event.key === 'n' ? 1 : -1,
-      count,
-    )
+    store.search.navigate({ nodeId: node.id, offset: cursor }, event.key === 'n' ? 1 : -1, count)
     return handled()
   }
 
@@ -589,7 +575,7 @@ export function handleVimKey(
       vim.setMode('visual-node')
     }
   } else if (visual && snapshot.status === 'ready' && ['j', 'k', 'J', 'K'].includes(event.key)) {
-    // Tree and an Agenda direct match share display-line Visual motion confined to the node's text.
+    // Display-line Visual motion stays confined to the node's text.
     const direction = event.key.toLowerCase() === 'j' ? 'down' : 'up'
     if (input.getBoundingClientRect().width === 0) return handled()
     const measured = visualTextGeometry(input)
@@ -810,7 +796,7 @@ export function handleVimKey(
       clearPending(commandState)
       return handled()
     }
-    store.undo(cursor)
+    store.undo()
     vim.syncImageCaretToFocus()
   } else if (!visual && (event.key === 'H' || event.key === 'M' || event.key === 'L')) {
     // `3H` and `3L` count rows from the top and bottom of the viewport; `M` takes no count, as in Vim.

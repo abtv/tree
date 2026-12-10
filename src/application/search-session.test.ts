@@ -2,7 +2,6 @@ import { expect, it, vi } from 'vitest'
 import { SearchSession } from './search-session'
 import { type SearchContext, type SearchExecutor, type SearchRequest, type SearchResult } from './search-executor'
 import { searchHarness } from './test/search-harness'
-import type { DayNumber } from '../domain/calendar-date'
 
 const context: SearchContext = {
   document: { roots: [{ id: 'a', text: 'aa aa', children: [] }] },
@@ -601,49 +600,6 @@ it('navigates beyond a capped count that completes after confirmation or a hidde
   expect(jump).toHaveBeenNthCalledWith(3, expect.objectContaining({ ordinal: 13, total: 150 }))
   // The hidden repeat ran after its capped count, so Tree retained every position for the next repeat.
   expect(harness.slices() - beforeRetainedRepeat).toBe(1)
-})
-
-it('starts Agenda jumps from day headings after their counts complete', () => {
-  const harness = searchHarness()
-  const session = new SearchSession(harness.executor)
-  const jump = vi.fn()
-  session.replaceContext({
-    document: { roots: [{ id: 'a', text: 'aa', children: [] }] },
-    revision: 1,
-    scopeKey: 'agenda',
-    scope: {
-      kind: 'agenda',
-      projection: [1, 2, 4].map((day) => ({
-        day: day as DayNumber,
-        rows: [{ nodeId: 'a', depth: 0, role: 'match' }],
-      })),
-    },
-  })
-  session.begin({ beforeDay: 2 as DayNumber, offset: 0 })
-  session.edit('aa')
-
-  session.confirm(jump)
-
-  expect(session.getSnapshot()).toMatchObject({ confirmed: 'aa', pending: true })
-  expect(jump).not.toHaveBeenCalled()
-
-  harness.flush()
-
-  expect(jump).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ ordinal: 2, destination: expect.objectContaining({ nodeId: 'a', day: 2 }) }),
-  )
-
-  session.hide()
-  session.navigate({ beforeDay: 4 as DayNumber, offset: 0 }, 1, 1, jump)
-
-  expect(session.getSnapshot()).toMatchObject({ visible: true, pending: true })
-
-  harness.flush()
-
-  expect(jump).toHaveBeenCalledTimes(2)
-  expect(jump).toHaveBeenLastCalledWith(
-    expect.objectContaining({ ordinal: 3, destination: expect.objectContaining({ nodeId: 'a', day: 4 }) }),
-  )
 })
 
 it('does not start a hidden count when canceling a draft opened from inactive search', () => {

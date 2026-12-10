@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayNumberOf } from '../domain/calendar-date'
 import { isValidLocation, type Document, type LinkRange, type TreeNode } from '../domain/document'
-import { agendaDayId } from '../domain/document-agenda'
 import { changeSiteFocus, locateChangeSite } from './editor-undo-focus'
 
 function node(id: string, text: string, children: TreeNode[] = [], options: Partial<TreeNode> = {}): TreeNode {
@@ -298,25 +296,6 @@ describe('changeSiteFocus', () => {
       focus: { nodeId: 'deep', cursor: 1 },
     })
     expect(isValidLocation(outside, target!.location)).toBe(true)
-  })
-
-  // @requirement PRODUCT.md §23.8
-  it('finds an edit beyond an unchanged date and does not treat it as visible from Tree', () => {
-    const first = dayNumberOf({ year: 2026, month: 10, day: 8 })
-    const unchanged = node(agendaDayId(first), '2026-10-08', [node('unrelated', 'Unrelated note')])
-    const nextDay = (text: string) =>
-      node(agendaDayId(first + 1), '2026-10-09', [node('branch', 'Branch', [node('edited', text)])])
-    const roots = [node('tree', 'Tree')]
-    const before = { roots, agendaDays: [unchanged, nextDay('Keep old')] }
-    const after = { roots, agendaDays: [unchanged, nextDay('Keep new')] }
-    const treeRoot = { currentParentId: null, selectedNodeId: 'tree' }
-
-    const target = changeSiteFocus(before, after, treeRoot, () => true)
-
-    expect(target).toEqual({
-      location: { currentParentId: 'branch', selectedNodeId: 'edited' },
-      focus: { nodeId: 'edited', cursor: 5 },
-    })
   })
 
   it('keeps the location when the change site is a visible descendant shown by inline expansion', () => {

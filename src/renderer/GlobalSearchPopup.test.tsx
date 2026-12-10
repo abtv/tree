@@ -259,7 +259,7 @@ it('leads keyword and destination rows with their icon, before the title', () =>
   fireEvent.keyDown(editor, { key: ';', metaKey: true })
 
   const keywordLine = screen.getByRole('option', { name: /Alex$/ }).querySelector('.recent-node-title-line')!
-  const destinationLine = screen.getByRole('option', { name: 'Agenda' }).querySelector('.recent-node-title-line')!
+  const destinationLine = screen.getByRole('option', { name: 'Top level' }).querySelector('.recent-node-title-line')!
 
   expect(keywordLine.firstElementChild).toBe(screen.getByRole('img', { name: 'Keyword' }))
   expect(keywordLine.lastElementChild).toBe(keywordLine.querySelector('.recent-node-text'))
@@ -299,26 +299,25 @@ it('keeps every group divider while selection moves through the desktop list', (
     )
   const selected = (): string | null => screen.getByRole('option', { selected: true }).textContent
 
-  // Top level and Agenda share the first group; each starred node has its own parent.
-  expect(dividers()).toEqual([false, false, true, true])
+  // Top level opens the list; each starred node has its own parent.
+  expect(dividers()).toEqual([false, true, true])
 
-  fireEvent.keyDown(input, { key: 'ArrowDown' })
   fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(selected()).toContain('First')
-  expect(dividers()).toEqual([false, false, true, true])
+  expect(dividers()).toEqual([false, true, true])
 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(selected()).toContain('Second')
-  expect(dividers()).toEqual([false, false, true, true])
+  expect(dividers()).toEqual([false, true, true])
 })
 
 function setupDestinations(workspaceTabsAvailable: boolean) {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([])
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
-    publish([{ id: 'found', text: 'Agenda notes', path: null }])
+    publish([{ id: 'found', text: 'Top notes', path: null }])
     return vi.fn()
   })
   const visitDestination = vi.fn()
@@ -348,9 +347,9 @@ it('lists destinations that match every term before node results and opens one',
   const { visitDestination } = setupDestinations(true)
   const input = screen.getByRole('searchbox')
 
-  fireEvent.change(input, { target: { value: 'agen' } })
+  fireEvent.change(input, { target: { value: 'top' } })
 
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda', 'Agenda notes'])
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top level', 'Top notes'])
   expect(screen.getByLabelText('Result position')).toHaveTextContent('1 / 2')
   expect(screen.queryByText('No marked or starred nodes')).toBeNull()
   expect(screen.getByText('Destinations')).toBeInTheDocument()
@@ -371,21 +370,21 @@ it('omits destinations that miss a term or case, and in the browser', () => {
   setupDestinations(true)
   const input = screen.getByRole('searchbox')
 
-  fireEvent.change(input, { target: { value: 'agenda zzz' } })
+  fireEvent.change(input, { target: { value: 'top zzz' } })
 
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top notes'])
   expect(screen.queryByText('Destinations')).toBeNull()
   expect(screen.getByText('Results')).toBeInTheDocument()
 
-  fireEvent.change(input, { target: { value: 'AGENDA' } })
+  fireEvent.change(input, { target: { value: 'TOP' } })
 
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top notes'])
 
   cleanup()
   setupDestinations(false)
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'agen' } })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'top' } })
 
-  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Agenda notes'])
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Top notes'])
 })
 
 function setup(empty = false) {

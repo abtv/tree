@@ -22,7 +22,6 @@ const context: CommandContext = {
   appearance: 'system',
   vimEnabled: false,
   lineNumbers: false,
-  view: 'tree',
 }
 
 describe('command panel presentation', () => {
@@ -33,7 +32,7 @@ describe('command panel presentation', () => {
     const labels = new Map(rows.map((row) => [row.querySelector('.command-name')?.textContent, row]))
 
     expect(labels.get('quit')?.querySelector('.command-shortcut')?.textContent).toBe('⌘Q')
-    expect(labels.get('show-tree')?.querySelector('.command-shortcut')?.textContent).toBe('')
+    expect(labels.get('about-tree')?.querySelector('.command-shortcut')?.textContent).toBe('')
   })
 
   // @requirement PRODUCT.md §20.2.28

@@ -478,23 +478,6 @@ it('adds no image excerpt field to a result that no image explains', () => {
   expect(next.value[0]).not.toHaveProperty('imageExcerpt')
 })
 
-// @requirement PRODUCT.md §23.1
-it('lists the notes of an Agenda day but never the day heading itself', () => {
-  const work = searchNodes(
-    {
-      roots: [{ id: 'tree', text: 'Tree', children: [] }],
-      agendaDays: [
-        { id: 'agenda-day:20000', text: '2024-10-04', children: [{ id: 'note', text: '2024 plan', children: [] }] },
-      ],
-    },
-    '2024',
-  )
-  let next = work.next()
-  while (!next.done) next = work.next()
-
-  expect(next.value.map(({ id }) => id)).toEqual(['note'])
-})
-
 it('cancels the pending callback and does not reschedule an already queued stale callback', () => {
   const callbacks: (() => void)[] = []
   const cancelled = vi.fn()

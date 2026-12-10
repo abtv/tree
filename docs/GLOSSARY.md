@@ -18,10 +18,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Action palette** (product) — The desktop presentation of the command panel: a compact list centered above the status bar that shows each application command as an action with a state-aware name. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette. *UI:* `Actions…`, `Find an action…`. *In code:* `action-palette`, `actionLabel`.
 
-**Agenda** (product) — The view for independent notes stored under calendar days. It does not list notes from Tree. `PRODUCT.md §23`. *In code:* `AgendaNotebook`, `AgendaNotebookView.tsx`.
-
-**Agenda day** (product) — An immutable calendar heading with its own subtree of editable notes. `PRODUCT.md §23.2`, `ARCHITECTURE.md §4.1`, ADR 0035. *In code:* `Document.agendaDays`, `AgendaNotebook`.
-
 **Appearance** (product) — The color scheme that the user chooses for the window. `PRODUCT.md §20.5`. *Avoid:* theme. *In code:* `src/shared/appearance.ts`.
 
 **Application command** (product) — A named command of the command registry. The command panel, the menus and the shortcuts run the same commands. `PRODUCT.md §20.2.30`, `ARCHITECTURE.md §7.2.1`. *Avoid:* "command" alone where a Vim command is possible. *In code:* `ApplicationCommand`, `commandRegistry`.
@@ -54,11 +50,9 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Current-parent heading** (product) — The editable presentation of the current parent above its children. `PRODUCT.md §2.1`. *Avoid:* parent heading.
 
-**Day heading** (product) — The read-only Agenda row that names one day. Its date text can be selected and copied, and its disclosure control folds that day's notes. `PRODUCT.md §23.3`, `PRODUCT.md §23.9`. *In code:* `AgendaNotebookView.tsx`.
-
 **Desktop application** (product) — Tree as the macOS application. `PRODUCT.md §1`. *Avoid:* desktop app, Electron app. *In code:* `src/electron/`.
 
-**Displayed place** (architecture) — What the editor shows: Tree, Agenda or a keyword view. Agenda and a keyword view keep the Tree origin they were opened from, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
+**Displayed place** (architecture) — What the editor shows: Tree or a keyword view. A keyword view keeps the Tree origin it was opened from, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
 
 **Document** (domain) — The ordered collection of root nodes. It is an implicit container, not a node. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
 
@@ -80,11 +74,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Focus intent** (architecture) — The request of the editor store to place keyboard focus and the caret in a node at a text offset. `ARCHITECTURE.md §9.2`. *In code:* `FocusIntent`.
 
-**Focused day** (product) — The Agenda presentation that shows one day's notes, opened from its day heading. `PRODUCT.md §23.15`. *In code:* `AgendaNotebook.mode`.
-
-**Fold** (product) — A group that can be hidden: the children of a note or a populated day in Agenda. A fold is expanded or collapsed. `PRODUCT.md §20.2.15`, `PRODUCT.md §23.5`. *Avoid:* open and close, except for the Vim keys. *In code:* `NodeFoldCommand`, `AgendaNotebook.collapsedDays`.
-
-**Fold choice** (product) — The remembered expanded or collapsed state of a day in the Agenda week. `PRODUCT.md §23.5`, ADR 0030. *Avoid:* fold memory, fold preference. *In code:* `AgendaFoldMemory`, `agendaFolds`.
+**Fold** (product) — A group that can be hidden: the children of a note. A fold is expanded or collapsed. `PRODUCT.md §20.2.15`. *Avoid:* open and close, except for the Vim keys. *In code:* `NodeFoldCommand`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
@@ -148,7 +138,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Root node** (domain) — A node that is directly in the document. It has no parent node. `PRODUCT.md §1`, `ARCHITECTURE.md §5`. *Avoid:* top-level root node, top-level node. *In code:* `Document.roots`.
 
-**Row** (product) — One displayed list entry, such as a node, a day heading or a path heading. A visible row is a row that no collapsed fold hides. `PRODUCT.md §2.1`, `PRODUCT.md §4.1`. *Avoid:* row for the node itself. *In code:* `VisibleRow`.
+**Row** (product) — One displayed list entry, such as a node or a path heading. A visible row is a row that no collapsed fold hides. `PRODUCT.md §2.1`, `PRODUCT.md §4.1`. *Avoid:* row for the node itself. *In code:* `VisibleRow`.
 
 **Save-failure lock** (product) — The state after repeated failed saves, in which the application rejects document changes. `PRODUCT.md §16.2`, `ARCHITECTURE.md §13.8.2`, ADR 0010. *Avoid:* failure lock, persistence lock, read-only state. *In code:* `persistenceLocked`.
 
@@ -172,17 +162,13 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 
-**Today** (product) — The local calendar day that Agenda captured when it opened, or when a workspace tab in Agenda became active again. `PRODUCT.md §23.1`, `PRODUCT.md §27.3`. *In code:* `AgendaNotebook.today`.
+**Today** (product) — The local calendar day at the moment a date suggestion is computed. `PRODUCT.md §20.9`. *In code:* `today` in `natural-date.ts`.
 
 **Tree** (product) — The application. Tree is also the view that displays a location; write "Tree view" where a sentence can mean the application. `PRODUCT.md §1`, `PRODUCT.md §2`.
 
-**Tree origin** (product) — The Tree location, selected node and caret that Agenda captures when it opens and restores when it closes. `PRODUCT.md §23.1`. *Avoid:* return location, originating Tree location. *In code:* `AgendaNotebook.origin`.
+**Tree origin** (product) — The Tree location, selected node and caret that a keyword view captures when it opens and restores when it closes. `PRODUCT.md §20.16.4`. *Avoid:* return location, originating Tree location. *In code:* `KeywordViewState.origin`, `TreeOrigin`.
 
 **Undo history** (domain) — The bounded, runtime-only list of history entries that undo and redo use. `PRODUCT.md §10`, `ARCHITECTURE.md §11`. *Avoid:* "history" alone. Command history and emoji history are separate preferences. *In code:* `EditorHistory`.
-
-**View** (product) — Tree or Agenda. `PRODUCT.md §9.3`, `PRODUCT.md §23.1`. *Avoid:* view for an expansion view or for view state. *In code:* `CommandContext.view`.
-
-**Week view** (product) — The Agenda presentation that shows one week of date headings and visible notes. Vertical navigation can continue across either week edge. `PRODUCT.md §23.3`, `PRODUCT.md §23.4`. *In code:* `AgendaNotebook.mode`.
 
 **View state** (domain) — State about how the document is displayed. It is not document content and creates no history entry; part of it is persisted. `PRODUCT.md §2.4`, `PRODUCT.md §16.1`, `ARCHITECTURE.md §13.5`, ADR 0017. *In code:* `PersistedView`.
 

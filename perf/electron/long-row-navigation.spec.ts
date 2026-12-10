@@ -1,15 +1,5 @@
 import type { Locator } from '@playwright/test'
-import {
-  agendaDay,
-  expect,
-  launchTree,
-  round,
-  seedDocument,
-  setCalendarDate,
-  test,
-  wideSeed,
-  toggleAgenda,
-} from './fixtures'
+import { expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
 import { recordPerfResult } from '../results'
 
 async function caretOffset(input: Locator): Promise<number> {
@@ -23,7 +13,7 @@ async function caretOffset(input: Locator): Promise<number> {
 }
 
 // @requirement PRODUCT.md §22.2
-test('vertical Vim motion stays responsive throughout a long row in Tree and Agenda', async ({ userDataDir }, info) => {
+test('vertical Vim motion stays responsive throughout a long row', async ({ userDataDir }, info) => {
   const text = `2026-11-15 ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
   const today = new Date(2026, 10, 15, 12)
   const seed = wideSeed(100)
@@ -33,18 +23,14 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
   const children = notes.roots[0]!.children
   children[0]!.text = text
   children[1]!.text = '2026-11-15 Short neighbor'
-  const agenda = children.map((node) => ({ ...node, id: `calendar-${node.id}` }))
-  seedDocument(userDataDir, { ...seed, version: 8, document: { ...notes, agendaDays: [agendaDay(today, agenda)] } })
+  seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await setCalendarDate(window, today)
 
-  for (const view of ['tree', 'agenda']) {
-    if (view === 'agenda') {
-      await toggleAgenda(window)
-      await window.keyboard.press('j')
-    }
-    const input = window.locator(`[data-node-id="${view === 'tree' ? 'c0' : 'calendar-c0'}"] .node-input`)
-    if (view === 'tree') await input.focus()
+  {
+    const view = 'tree'
+    const input = window.locator('[data-node-id="c0"] .node-input')
+    await input.focus()
     await expect(input).toBeFocused()
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
@@ -86,7 +72,7 @@ test('vertical Vim motion stays responsive throughout a long row in Tree and Age
           longRowListener: (event: KeyboardEvent) => void
           longRowMotion: number[]
         }
-        // Setup keys for the next position or view are not part of this measurement.
+        // Setup keys for the next position are not part of this measurement.
         document.removeEventListener('keydown', longRowListener, true)
         return longRowMotion.toSorted((a, b) => a - b)
       })

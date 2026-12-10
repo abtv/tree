@@ -2,73 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { EditorSearch } from './editor-search'
-import { agendaDayId } from '../domain/document-agenda'
 
 afterEach(() => vi.useRealTimers())
-
-// @requirement PRODUCT.md §20.2.26
-// @requirement PRODUCT.md §23.3
-it('starts Find before the selected day heading or at the note caret', async () => {
-  const { state } = await setup()
-  const search = new EditorSearch(vi.fn())
-  const heading = { currentParentId: agendaDayId(100), selectedNodeId: agendaDayId(100) }
-  const origin = { location: state().location, cursor: 0 }
-  const agendaNotebook = {
-    today: 100,
-    day: 100,
-    mode: 'week' as const,
-    headingSelected: true,
-    collapsedDays: new Set<number>(),
-    origin,
-  }
-  const base = {
-    ...state(),
-    agendaNotebook,
-    location: heading,
-  }
-
-  expect(search.origin(base, 4)).toEqual({ beforeDay: 100, offset: 0 })
-  expect(
-    search.origin(
-      {
-        ...base,
-        agendaNotebook: { ...agendaNotebook, headingSelected: false },
-        location: { ...heading, selectedNodeId: 'note' },
-      },
-      4,
-    ),
-  ).toEqual({ nodeId: 'note', day: 100, offset: 4 })
-})
-
-// @requirement PRODUCT.md §20.2.31
-// @requirement PRODUCT.md §23.5
-it('keeps a day open when the user takes over a temporary Find reveal', async () => {
-  const { store, state } = await setup()
-  store.openAgenda()
-  const day = state().agendaNotebook!.day
-  store.createNotebookChild()
-  const note = state().location.selectedNodeId
-  store.editText(note, 'Agenda needle')
-  store.toggleNotebookDay(day)
-
-  store.search.begin(store.searchOrigin(0))
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.advanceTimersByTimeAsync(20)
-
-  expect(state().location.selectedNodeId).toBe(note)
-  expect(state().agendaNotebook?.collapsedDays.has(day)).toBe(false)
-
-  store.toggleNotebookDay(day)
-  expect(state().agendaNotebook?.headingSelected).toBe(true)
-  store.toggleNotebookDay(day)
-  store.hideSearch()
-
-  expect(store.getNotebookSections().find((section) => section.day === day)).toMatchObject({
-    collapsed: false,
-    nodes: [{ id: note, text: 'Agenda needle' }],
-  })
-})
 
 it.each(['confirm', 'navigate'])('keeps a newer jump started by a subscriber during %s', async (action) => {
   const { state } = await setup()
@@ -208,188 +143,6 @@ it('tolerates previously opened folds removed by a document edit during a manual
 
   expect(() => search.manualFold('c', true)).not.toThrow()
   expect(search.takeFoldsToClose(new Set())).toEqual(['b'])
-})
-
-it('hides confirmed feedback and recounts when moving between two focused Agenda days', async () => {
-  const { state } = await setup()
-  const search = new EditorSearch(vi.fn())
-  const base = {
-    ...state(),
-    document: {
-      roots: [{ id: 'origin', text: 'Tree', children: [] }],
-      agendaDays: [
-        { id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'apple', children: [] }] },
-        { id: agendaDayId(101), text: '1970-04-12', children: [{ id: 'b', text: 'apple apple', children: [] }] },
-      ],
-    },
-  }
-  const focusDay = (day: number): ReadySnapshot => ({
-    ...base,
-    location: { currentParentId: agendaDayId(day), selectedNodeId: agendaDayId(day) },
-    agendaNotebook: {
-      day,
-      today: 100,
-      mode: 'day',
-      collapsedDays: new Set(),
-      headingSelected: true,
-      origin: { location: base.location, cursor: 0 },
-    },
-  })
-  search.update(focusDay(100))
-  search.begin({ beforeDay: 100, offset: 0 })
-  search.edit('apple')
-  search.confirm()
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(1)
-
-  search.update(focusDay(101))
-
-  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
-
-  search.begin({ beforeDay: 101, offset: 0 })
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(2)
-})
-
-// @requirement PRODUCT.md §20.2.31
-it('keeps Find open when the selection moves from the day heading to a note of the same focused day', async () => {
-  const { state } = await setup()
-  const search = new EditorSearch(vi.fn())
-  const heading: ReadySnapshot = {
-    ...state(),
-    document: {
-      roots: [{ id: 'origin', text: 'Tree', children: [] }],
-      agendaDays: [{ id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'apple', children: [] }] }],
-    },
-    location: { currentParentId: agendaDayId(100), selectedNodeId: agendaDayId(100) },
-    agendaNotebook: {
-      day: 100,
-      today: 100,
-      mode: 'day',
-      collapsedDays: new Set(),
-      headingSelected: true,
-      origin: { location: state().location, cursor: 0 },
-    },
-  }
-  search.update(heading)
-  search.begin({ beforeDay: 100, offset: 0 })
-  search.edit('apple')
-  search.confirm()
-  await vi.runAllTimersAsync()
-
-  search.update({
-    ...heading,
-    location: { currentParentId: agendaDayId(100), selectedNodeId: 'a' },
-    focus: { ...heading.focus, nodeId: 'a', token: heading.focus.token + 1 },
-    agendaNotebook: { ...heading.agendaNotebook!, headingSelected: false },
-  })
-
-  expect(search.session.getSnapshot()).toMatchObject({ visible: true, confirmed: 'apple', count: { total: 1 } })
-})
-
-// @requirement PRODUCT.md §20.2.26
-it('finds nothing in an empty focused Agenda day opened from inside a Tree branch', async () => {
-  const { state } = await setup()
-  const search = new EditorSearch(vi.fn())
-  const inBranch = { currentParentId: 'a', selectedNodeId: 'b' }
-  const emptyDay: ReadySnapshot = {
-    ...state(),
-    location: inBranch,
-    agendaNotebook: {
-      day: 100,
-      today: 100,
-      mode: 'day',
-      collapsedDays: new Set(),
-      headingSelected: true,
-      origin: { location: inBranch, cursor: 0 },
-    },
-  }
-  search.update(emptyDay)
-  search.begin(search.origin(emptyDay, 0))
-  search.edit('apple')
-  search.confirm()
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(0)
-})
-
-// @requirement PRODUCT.md §20.2.26
-it('searches the displayed Agenda scope without taking a Tree branch for an empty day', async () => {
-  const { state } = await setup()
-  const search = new EditorSearch(vi.fn())
-  const today = 100
-  const treeId = agendaDayId(today)
-  const treeLocation = { currentParentId: null, selectedNodeId: treeId }
-  const week: ReadySnapshot = {
-    ...state(),
-    document: {
-      roots: [
-        {
-          id: treeId,
-          text: 'Legacy Tree branch',
-          children: [{ id: 'tree-only', text: 'needle', children: [] }],
-        },
-      ],
-      agendaDays: [
-        {
-          id: agendaDayId(today + 1),
-          text: '1970-04-12',
-          children: [
-            {
-              id: 'branch',
-              text: 'needle branch',
-              children: [{ id: 'nested', text: 'needle nested', children: [] }],
-            },
-            { id: 'sibling', text: 'needle sibling', children: [] },
-          ],
-        },
-      ],
-    },
-    location: treeLocation,
-    focus: { ...state().focus, nodeId: treeId, cursor: 0 },
-    agendaNotebook: {
-      day: today,
-      today,
-      mode: 'week',
-      headingSelected: true,
-      collapsedDays: new Set(),
-      origin: { location: treeLocation, cursor: 0 },
-    },
-  }
-  search.update(week)
-  search.begin(search.origin(week, 0))
-  search.edit('needle')
-  search.confirm()
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(3)
-
-  const entered: ReadySnapshot = {
-    ...week,
-    location: { currentParentId: 'branch', selectedNodeId: 'branch' },
-    focus: { ...week.focus, nodeId: 'branch', token: week.focus.token + 1 },
-    agendaNotebook: { ...week.agendaNotebook!, mode: 'day', day: today + 1, headingSelected: false },
-  }
-  search.update(entered)
-  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'needle' })
-  search.begin(search.origin(entered, 0))
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(2)
-
-  const sibling: ReadySnapshot = {
-    ...entered,
-    location: { currentParentId: 'sibling', selectedNodeId: 'sibling' },
-    focus: { ...entered.focus, nodeId: 'sibling', token: entered.focus.token + 1 },
-  }
-  search.update(sibling)
-  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'needle' })
-  search.begin(search.origin(sibling, 0))
-  await vi.runAllTimersAsync()
-
-  expect(search.session.getSnapshot().count?.total).toBe(1)
 })
 
 async function setup(childCount = 1, nested = false, keywords?: string[]) {
@@ -871,7 +624,6 @@ it('resolves a reveal without publishing or mutating the supplied view', async (
   const view = search.revealView(before, destination)
 
   expect(view).toMatchObject({
-    kind: 'tree',
     location: { currentParentId: null, selectedNodeId: 'b' },
     focus: { nodeId: 'b', cursor: 0, revealLine: true },
     expansion: { expandedIds: new Set(['a']) },
@@ -932,32 +684,27 @@ it('saves search-opened folds as Escape would leave them while they stay open on
 })
 
 // @requirement PRODUCT.md §20.2.31
-it.each(['enter', 'agenda'] as const)(
-  'closes search-opened folds as Escape does when %s closes search',
-  async (action) => {
-    const { store, state } = await setup()
-    store.search.begin({ nodeId: 'a', offset: 0 })
-    store.search.edit('apple')
-    store.search.confirm()
-    store.search.navigate({ nodeId: 'a', offset: 0 }, 1, 1)
-    await vi.runAllTimersAsync()
-    store.search.navigate({ nodeId: 'b', offset: 0 }, 1, 2)
-    await vi.runAllTimersAsync()
+it('closes search-opened folds as Escape does when entering a node closes search', async () => {
+  const { store, state } = await setup()
+  store.search.begin({ nodeId: 'a', offset: 0 })
+  store.search.edit('apple')
+  store.search.confirm()
+  store.search.navigate({ nodeId: 'a', offset: 0 }, 1, 1)
+  await vi.runAllTimersAsync()
+  store.search.navigate({ nodeId: 'b', offset: 0 }, 1, 2)
+  await vi.runAllTimersAsync()
 
-    expect(state().expansion.expandedIds).toEqual(new Set(['a', 'c']))
+  expect(state().expansion.expandedIds).toEqual(new Set(['a', 'c']))
 
-    if (action === 'enter') store.enter()
-    else store.openAgenda()
+  store.enter()
 
-    expect(store.search.session.getSnapshot().visible).toBe(false)
-    expect(state().expansion.expandedIds).toEqual(new Set(['c']))
+  expect(store.search.session.getSnapshot().visible).toBe(false)
+  expect(state().expansion.expandedIds).toEqual(new Set(['c']))
 
-    if (action === 'enter') store.leave()
-    else store.closeAgenda()
+  store.leave()
 
-    expect(state().expansion.expandedIds).toEqual(new Set(['c']))
-  },
-)
+  expect(state().expansion.expandedIds).toEqual(new Set(['c']))
+})
 
 // @requirement PRODUCT.md §20.2.31
 it('keeps search folds on screen after a text click, out of saves until a location change closes them', async () => {
@@ -1119,7 +866,7 @@ it('releases search folds when a restored expansion view takes over the same loc
   }
   search.update(before)
   const reveal = search.revealView(before, { nodeId: 'nested', start: 0, end: 5, caret: 0 })
-  if (reveal?.kind !== 'tree') throw new Error('Expected a Tree search reveal')
+  if (reveal === undefined) throw new Error('Expected a search reveal')
   const previous = { ...before, expansion: reveal.expansion }
   search.update(previous)
   const next: ReadySnapshot = {
@@ -1199,11 +946,11 @@ it('does not save query entry and preserves only confirmed recall across present
 
   store.search.begin({ nodeId: 'a', offset: 0 })
   store.search.edit('draft')
-  store.openAgenda()
+  store.enter()
 
   expect(store.search.session.getSnapshot()).toMatchObject({ confirmed: 'apple', visible: false })
 
-  store.closeAgenda()
+  store.leave()
   store.search.begin({ nodeId: state().location.selectedNodeId, offset: 0 })
 
   expect(store.search.session.getSnapshot().draft).toBe('apple')

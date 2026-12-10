@@ -22,13 +22,9 @@ Keep projects, notes, and ideas in one outline. Expand the branches you are work
 
 The same outline, focused on “Plan the first meetup”: the node text and expanded branches are unchanged. The location path shows where it sits in the larger project. Here, the dark appearance and Vim Normal mode are enabled.
 
-<img src="https://abtv.github.io/tree/agenda-light.png" width="860" alt="Agenda in the light appearance, showing editable notes under the days of a week.">
-
-Agenda keeps its own notes by day, separate from the Tree outline. Select a day and press `Enter` to add a note. Edit notes in the week or open a day with `Cmd+.` to focus on it. Use Up or Down at the edges of the week to reach the previous or next week. Dates typed into Tree do not add notes to Agenda. Global Search finds notes in both views. On desktop, it reuses a matching workspace tab or opens a new one. In the browser, it opens results in the same browser tab.
-
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree search in the dark appearance, with two matches for book highlighted in the meetup branch.">
 
-Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches for nodes and keywords throughout the document. Vim Normal also supports `/`, `n` and `N` for local search.
+Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches for nodes and keywords throughout the document. On desktop, it reuses a matching workspace tab or opens a new one. In the browser, it opens results in the same browser tab. Vim Normal also supports `/`, `n` and `N` for local search.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 

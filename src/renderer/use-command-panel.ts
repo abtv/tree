@@ -20,7 +20,6 @@ import { moveSuggestionIndex } from './completion-controller'
 import { captureFocusRestoration, nodeText } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { quitTree } from './application-commands'
-import { blockingSurfaceOpen } from './blocking-surface'
 
 function selectedCommandIndex(matches: readonly ApplicationCommand[], name: string | undefined): number {
   if (name === undefined) return 0
@@ -44,11 +43,6 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  /**
-   * Show Tree and Show Agenda (`docs/PRODUCT.md` §23.1), which leave the shortcut reference and do nothing else for
-   * the view already shown.
-   */
-  showView(view: 'tree' | 'agenda'): void
   /** `toggle-keyword` (§20.16.1), run after the panel has restored the editor and its selection. */
   toggleKeyword(): void
   beforeOpen?: () => void
@@ -60,8 +54,7 @@ export function useCommandPanel(options: {
    */
   workspaceTabs?: { readonly ready: boolean; run(command: WorkspaceTabCommand): void } | undefined
 }) {
-  const { store, vimEnabled, vimMode, commandState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled, showView } =
-    options
+  const { store, vimEnabled, vimMode, commandState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const blocked = options.blocked ?? false
   const { lineNumbers, applyLineNumbers, toggleKeyword } = options
@@ -102,14 +95,11 @@ export function useCommandPanel(options: {
     inputRef.current = element
   }, [])
   const panelAccepted = useRef(false)
-  const snapshot = store.getSnapshot()
   const starTarget = store.starTarget
   const starred = starTarget?.starred === true
   const marked = starTarget?.marked === true
   const canStar = starTarget !== undefined
   const imageToTextAvailable = store.imageToTextAvailable === true
-  const view: 'agenda' | 'tree' =
-    snapshot.status === 'ready' && snapshot.agendaNotebook !== undefined ? 'agenda' : 'tree'
   const commands = useMemo(
     () =>
       [
@@ -150,24 +140,12 @@ export function useCommandPanel(options: {
       appearance,
       vimEnabled,
       lineNumbers,
-      view,
       starred,
       marked,
       tabPinned: activeTabPinned,
     }
     return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
-  }, [
-    workspaceTabs,
-    commands,
-    alwaysOnTop,
-    appearance,
-    vimEnabled,
-    lineNumbers,
-    view,
-    starred,
-    marked,
-    activeTabPinned,
-  ])
+  }, [workspaceTabs, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, activeTabPinned])
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
@@ -229,21 +207,6 @@ export function useCommandPanel(options: {
       .catch((error: unknown) => store.reportError(error))
   }, [applyAppearance, store])
 
-  const showAgenda = useCallback(async () => showView('agenda'), [showView])
-  const showTree = useCallback(async () => showView('tree'), [showView])
-
-  const menuViewCommands = useMemo(() => {
-    const runViewCommand = async (command: () => Promise<void>): Promise<void> => {
-      if (blockingSurfaceOpen()) return
-      if (open) close()
-      await command()
-    }
-    return {
-      showAgenda: () => runViewCommand(showAgenda),
-      showTree: () => runViewCommand(showTree),
-    }
-  }, [open, close, showAgenda, showTree])
-
   const run = useCallback(
     async (command: ApplicationCommand | undefined, source: 'panel' | 'leader' = 'panel') => {
       const fromPanel = source === 'panel'
@@ -290,12 +253,10 @@ export function useCommandPanel(options: {
             quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,
             setLineNumbers: applyLineNumbers,
-            showAgenda,
-            showTree,
             toggleAlwaysOnTop,
             setAppearance: applyAppearance,
           },
-          { alwaysOnTop, appearance, vimEnabled, lineNumbers, view, starred, marked },
+          { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked },
         )
         if (fromPanel && command.name !== 'quit') {
           const name = command.name
@@ -327,9 +288,6 @@ export function useCommandPanel(options: {
       applyAppearance,
       lineNumbers,
       vimEnabled,
-      view,
-      showAgenda,
-      showTree,
       toggleKeyword,
       menuCommands,
       menuEntries,
@@ -490,9 +448,6 @@ export function useCommandPanel(options: {
     targetTitle,
     openPanel,
     cycleAppearance,
-    menuViewCommands,
-    showAgenda,
-    showTree,
     open,
     input,
     selected,
@@ -500,7 +455,7 @@ export function useCommandPanel(options: {
     bindInput,
     matches,
     total: commands.length,
-    context: { alwaysOnTop, appearance, vimEnabled, lineNumbers, view, starred, marked, tabPinned: activeTabPinned },
+    context: { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabPinned: activeTabPinned },
     runFileCommand: (name: 'export-notes' | 'import-notes'): Promise<void> => {
       // The browser picker must be opened on the same trusted key event, without deferring.
       return run(

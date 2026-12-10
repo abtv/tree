@@ -106,7 +106,7 @@ test(
         document.getElementById('app-version')!.textContent = 'Version 0.1.2 · Oct 29, 2026'
         ;(document.getElementById('data-export') as HTMLButtonElement).disabled = true
         document.getElementById('tree-menu')!.showPopover()
-        document.getElementById('prototype-agenda')!.focus()
+        document.getElementById('local-find')!.focus()
       })
       const menu = page.locator('#tree-menu')
       const showUpdate = (visible: boolean) =>

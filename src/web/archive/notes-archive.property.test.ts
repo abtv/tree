@@ -62,14 +62,11 @@ describe('notes archive round-trip properties', () => {
       fc.asyncProperty(
         deepForest,
         fc.func(fc.oneof(fc.constant(undefined), fc.uint8Array({ minLength: 1, maxLength: 64 }))),
-        fc.array(fc.integer({ min: 0, max: 100_000 }), { maxLength: 50 }),
-        async (forest, imageFor, days) => {
+        fc.integer({ min: 0, max: 100_000 }),
+        async (forest, imageFor, selectedRowTop) => {
           const document = materialize(forest)
 
-          const head = serializeState(document, firstLocation(document), {
-            expandedIds: [],
-            agendaFolds: { days, overdueWeeks: [4] },
-          })
+          const head = serializeState(document, firstLocation(document), { expandedIds: [], selectedRowTop })
           const referenced = [...collectAttachmentIds(document)].sort()
           const stored = new Map(referenced.map((id) => [id, imageFor(id)]))
           const chunks: Uint8Array[] = []

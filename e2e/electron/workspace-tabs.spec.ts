@@ -12,7 +12,6 @@ import {
   readPersisted,
   seedDocument,
   setMainWindowBounds,
-  showView,
   test,
 } from './fixtures'
 
@@ -25,7 +24,7 @@ test('shows all four tab shortcuts beside the window drag area', { tag: '@render
   }))
   const places = projects.map((project) => ({ currentParentId: project.id, selectedNodeId: project.children[0]!.id }))
   seedDocument(userDataDir, {
-    version: 8,
+    version: 7,
     document: { roots: projects },
     location: places[1]!,
     view: {
@@ -33,7 +32,7 @@ test('shows all four tab shortcuts beside the window drag area', { tag: '@render
       workspaceTabs: {
         active: 2,
         list: [
-          { agenda: true, pinned: true, location: places[0]! },
+          { pinned: true, location: { currentParentId: null, selectedNodeId: projects[0]!.id } },
           { pinned: true, location: places[0]! },
           {},
           { pinned: true, location: places[2]! },
@@ -86,7 +85,7 @@ const tabs = (window: Page) => window.locator('.workspace-tab')
 async function visitSearch(window: Page, result: string, open = () => window.keyboard.press('Meta+;')): Promise<void> {
   await open()
   const popup = window.getByRole('dialog', { name: 'Search', exact: true })
-  if (result !== 'Top level' && result !== 'Agenda') await popup.getByRole('searchbox').fill(result)
+  if (result !== 'Top level') await popup.getByRole('searchbox').fill(result)
   await popup.getByRole('option', { name: result, exact: true }).click()
 }
 
@@ -120,7 +119,7 @@ function pinMenu(app: ElectronApplication): Promise<Array<string | boolean | und
 // @requirement PRODUCT.md §20.14.5
 // @requirement PRODUCT.md §20.14.7
 test(
-  'opens one desktop Search with both shortcuts and reuses the Top level and Agenda tabs',
+  'opens one desktop Search with both shortcuts and reuses the Top level tab',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, { ...seed, location: { currentParentId: 'a', selectedNodeId: 'a1' } })
@@ -131,20 +130,20 @@ test(
     await window.keyboard.press('Meta+t')
 
     await expect(input).toBeFocused()
-    await expect(popup.getByRole('option')).toHaveText(['Top level', 'Agenda'])
+    await expect(popup.getByRole('option')).toHaveText(['Top level'])
     await expect(tabs(window)).toHaveCount(0)
     await window.keyboard.press('Escape')
     await expect(node(window, 1)).toBeFocused()
     await expect(parent(window)).toHaveValue('Alpha')
 
     await visitSearch(window, 'Top level')
-    await visitSearch(window, 'Agenda', () => window.keyboard.press('Meta+t'))
+    await visitSearch(window, 'Beta one', () => window.keyboard.press('Meta+t'))
     await visitSearch(window, 'Top level')
 
-    expect(await titles(window)).toEqual(['Alpha', 'Top level', 'Agenda'])
+    expect(await titles(window)).toEqual(['Alpha', 'Top level', 'Beta'])
     expect(await activeIndex(window)).toBe(1)
     await expect(node(window, 1)).toBeFocused()
-    await visitSearch(window, 'Agenda')
+    await visitSearch(window, 'Beta one')
     expect(await activeIndex(window)).toBe(2)
     await expect(tabs(window)).toHaveCount(3)
   },
@@ -160,7 +159,7 @@ test(
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      version: 8,
+      version: 7,
       document: {
         roots: [
           { id: 'project', text: 'Alex project', children: [{ id: 'child', text: 'Ask Alex', children: [] }] },
@@ -237,7 +236,7 @@ test(
     await expect(node(window, 2)).toHaveValue('Alpha tw!o')
 
     // Cmd+9 chooses the last tab; Cmd+Shift+] wraps from it to the first; a digit past the last tab does nothing.
-    await visitSearch(window, 'Agenda')
+    await visitSearch(window, 'Beta one')
     await window.keyboard.press('Meta+1')
     await window.keyboard.press('Meta+9')
 
@@ -255,7 +254,7 @@ test(
     await window.keyboard.press('Meta+w')
 
     await expect(tabs(window)).toHaveCount(2)
-    await expect(window.locator('.agenda-notebook')).toBeVisible()
+    await expect(parent(window)).toHaveValue('Beta')
 
     await window.keyboard.press('Meta+w')
 
@@ -280,7 +279,6 @@ test(
 
 // @requirement PRODUCT.md §9.3
 // @requirement PRODUCT.md §16.1
-// @requirement PRODUCT.md §23.1
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
 // @requirement PRODUCT.md §27.5
@@ -373,60 +371,58 @@ test(
 
     await expect(node(second.window, 1)).toBeFocused()
     await expect(node(second.window, 1)).toHaveValue('Alpha')
-
-    // A tab that shows Agenda when the application quits shows Agenda at the next launch.
-    await showView(second.app, 'agenda')
-
-    await expect(second.window.locator('.agenda-notebook')).toHaveCount(1)
-
-    await closeApp(second.app)
-    const third = await launchTree(userDataDir, { vimPreference: false })
-
-    await expect(third.window.locator('.agenda-notebook')).toHaveCount(1)
-    expect(await titles(third.window)).toEqual(['Top level', 'Agenda', 'Alpha'])
-    expect(await activeIndex(third.window)).toBe(1)
-
-    await showView(third.app, 'tree')
-
-    await expect.poll(() => activeIndex(third.window)).toBe(0)
-    await expect(node(third.window, 1)).toBeFocused()
   },
 )
 
-// @requirement PRODUCT.md §23.1
-// @requirement PRODUCT.md §27.1
+// A file that an earlier build saved with an Agenda tab and Agenda notes still opens: the tab reopens at its
+// saved Tree place and the next save drops the removed fields (ADR 0040).
+// @requirement PRODUCT.md §9.3
+// @requirement PRODUCT.md §27.5
 test(
-  'opens Agenda in its own tab with the show-agenda command and returns to the Tree tab',
+  'reopens a saved Agenda tab at its Tree place and drops the Agenda fields on save',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
-    seedDocument(userDataDir, seed)
+    seedDocument(userDataDir, {
+      version: 8,
+      document: {
+        ...seed.document,
+        agendaDays: [
+          { id: 'agenda-day:20734', text: '2026-10-08', children: [{ id: 'n', text: 'Call', children: [] }] },
+        ],
+      },
+      location: seed.location,
+      view: {
+        expandedIds: [],
+        agendaFolds: { days: [20734], overdueWeeks: [] },
+        workspaceTabs: {
+          active: 0,
+          list: [{}, { agenda: true, location: { currentParentId: 'b', selectedNodeId: 'b1' } }],
+        },
+      },
+    })
     const { app, window } = await launchTree(userDataDir, { vimPreference: false })
-    await node(window, 1).click()
-    await window.keyboard.press('Meta+.')
-    await node(window, 2).click()
 
-    await showView(app, 'agenda')
+    expect(await titles(window)).toEqual(['Top level', 'Beta'])
+    await expect(node(window, 1)).toHaveValue('Alpha')
 
-    await expect(window.locator('.agenda-notebook')).toHaveCount(1)
-    expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
-    expect(await activeIndex(window)).toBe(1)
+    await window.keyboard.press('Meta+2')
 
-    await showView(app, 'tree')
+    await expect(parent(window)).toHaveValue('Beta')
+    await expect(node(window, 1)).toBeFocused()
 
-    await expect.poll(() => activeIndex(window)).toBe(0)
-    await expect(node(window, 2)).toBeFocused()
-    expect(await titles(window)).toEqual(['Alpha', 'Agenda'])
+    await window.keyboard.type('!')
+    await closeApp(app)
 
-    await showView(app, 'agenda')
-
-    await expect.poll(() => activeIndex(window)).toBe(1)
-    await expect(tabs(window)).toHaveCount(2)
-
-    await visitSearch(window, 'Alpha two', () => window.keyboard.press('Meta+t'))
-
-    await expect.poll(() => titles(window)).toEqual(['Alpha', 'Agenda'])
-    expect(await activeIndex(window)).toBe(0)
-    await expect(node(window, 2)).toBeFocused()
+    const saved = readPersisted(userDataDir) as unknown as {
+      version: number
+      document: Record<string, unknown>
+      view: Record<string, unknown> & { workspaceTabs: { list: Array<Record<string, unknown>> } }
+    }
+    expect(saved.version).toBe(7)
+    expect(saved.document).not.toHaveProperty('agendaDays')
+    expect(saved.view).not.toHaveProperty('agendaFolds')
+    expect(saved.view.workspaceTabs.list).toHaveLength(2)
+    for (const tab of saved.view.workspaceTabs.list) expect(tab).not.toHaveProperty('agenda')
   },
 )
 
@@ -742,21 +738,22 @@ test('closes Find when the tab changes and keeps focus in the editor', { tag: '@
 
   await window.keyboard.press('Meta+f')
   await window.keyboard.type('Alp')
-  await visitSearch(window, 'Agenda')
+  await visitSearch(window, 'Beta one')
 
   await expect(tabs(window)).toHaveCount(3)
   await expect(window.locator('.local-search-panel')).toHaveCount(0)
-  await expect(window.locator('.agenda-notebook-heading:focus')).toHaveCount(1)
+  await expect(window.locator('.node-input:focus')).toHaveCount(1)
 })
 
 // @requirement PRODUCT.md §20.2.9
 // @requirement PRODUCT.md §27.2
 test('chooses tabs with Vim gt and gT', { tag: '@input' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, seed)
+  const gamma = { id: 'c', text: 'Gamma', children: [{ id: 'c1', text: 'Gamma one', children: [] }] }
+  seedDocument(userDataDir, { ...seed, document: { roots: [...seed.document.roots, gamma] } })
   const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
   await visitSearch(window, 'Alpha one')
   await visitSearch(window, 'Beta one')
-  await visitSearch(window, 'Agenda')
+  await visitSearch(window, 'Gamma one')
 
   expect(await activeIndex(window)).toBe(3)
 
@@ -796,7 +793,7 @@ test(
   async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {
       ...seed,
-      version: 8,
+      version: 7,
       view: { expandedIds: [], workspaceTabs: { active: 1, list: [{ location: seed.location }, {}] } },
     })
     const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
@@ -834,7 +831,7 @@ test('draws the tab strip and its window areas in light and dark', { tag: '@rend
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { vimPreference: false })
   await visitSearch(window, 'Alpha one')
-  await showView(app, 'agenda')
+  await visitSearch(window, 'Beta one')
   await expect(tabs(window)).toHaveCount(3)
   await window.keyboard.press('Meta+Shift+BracketLeft')
   await window.mouse.move(300, 300)
@@ -858,7 +855,7 @@ test('draws the tab strip and its window areas in light and dark', { tag: '@rend
     BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
   )
 
-  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Agenda'])
+  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
   expect(width - (strip.x + strip.width)).toBe(strip.x)
   expect(rightArea).toEqual({ inTab: false, region: 'drag' })
   expect(controls).toEqual({ x: 16, y: 16 })

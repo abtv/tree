@@ -4,7 +4,6 @@ import { buildLayout } from './node-list-layout'
 import { computeOffsets, ROW_HEIGHT_ESTIMATE } from './list-window'
 import { propertyRuns } from '../test/property-runs'
 
-// @requirement PRODUCT.md §23.6
 // @requirement PRODUCT.md §20.8
 it('matches cumulative row heights through changed measurements and reordered projections', () => {
   fc.assert(

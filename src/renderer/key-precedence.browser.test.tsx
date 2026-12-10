@@ -33,7 +33,6 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/active-line-highlight.ts', registrations: 1, role: 'observer', covers: 'the typed caret' },
   { module: 'renderer/viewport-reveal.ts', registrations: 1, role: 'observer', covers: 'a deferred reveal' },
   { module: 'renderer/use-left-command-key.ts', registrations: 1, role: 'observer', covers: 'the left Cmd key' },
-  { module: 'renderer/App.tsx', registrations: 1, role: 'observer', covers: 'stopping the Agenda alignment' },
   { module: 'renderer/use-scroll-restoration.ts', registrations: 1, role: 'observer', covers: 'user scrolling' },
   { module: 'web/services.ts', registrations: 1, role: 'observer', covers: 'the save status' },
 ]

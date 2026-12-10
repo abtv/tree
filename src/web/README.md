@@ -78,7 +78,7 @@ same browser-local document. The database name remains `tree-browser-prototype`;
 moving source files does not migrate, clear or upload the stored document.
 Another browser, profile, hostname or port has separate storage.
 
-The ellipsis button opens Tree, Agenda, appearance and Data controls. It also shows
+The ellipsis button opens search, appearance and Data controls. It also shows
 Vim Editing when that option is available.
 The menu also shows local save status and whether the browser granted persistent
 storage. **About Tree** opens a modal dialog identifying the loaded build with the root `package.json`
@@ -265,9 +265,8 @@ or durability of a physical backup disk.
 ### Local Safari performance comparisons
 
 The macOS command `npm run test:perf:safari` measures typing in a large Tree,
-opening and navigating Agenda, and typing while an automatic save is pending.
-Both apps open Agenda with Vim `<Leader>p` and measure opening from the final
-`p` key. The command builds both
+scrolling and Vim navigation in a list of 3,000 dated rows, and typing while an
+automatic save is pending. The command builds both
 versions. Its runner, `perf/comparisons/safari-electron.mts`, starts a temporary
 loopback server and SafariDriver on port 7056, and runs the same scenarios serially
 in visible Safari and Electron.

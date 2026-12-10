@@ -1,7 +1,6 @@
 /**
- * The caret and selection of an Agenda row without an editor (a day, a gap, a contextual ancestor or an
- * occurrence that is not the active one). Such a row has no native text control, so its caret is state
- * kept here and drawn as markup (`docs/PRODUCT.md` §23.4). Pure: no DOM, React or store.
+ * The caret and selection of a read-only row, such as a row of the Vim shortcut reference. Such a row has
+ * no native text control, so its caret is state kept here and drawn as markup. Pure: no DOM, React or store.
  */
 
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
@@ -22,17 +21,12 @@ export type RowCaretMode = 'normal' | 'insert' | 'visual' | 'hidden'
 export interface CaretMark {
   start: number
   end: number
-  className: 'agenda-caret' | 'agenda-selection'
+  className: 'row-caret' | 'row-selection'
 }
 
 export interface MarkedPiece {
   text: string
   className?: string
-}
-
-/** A caret on arrival: offset zero, as every arrival at a row without an editor places it. */
-export function arrivalCaret(key: string): RowCaret {
-  return { key, anchor: 0, focus: 0 }
 }
 
 /** Normal and Visual rest on the final visible character; the others reach the insertion point after it. */
@@ -72,12 +66,12 @@ export function caretMarks(caret: RowCaret, text: string, mode: RowCaretMode): C
   if (mode === 'hidden') return []
   const clamped = clampCaret(caret, text, mode)
   const range = selectionRange(clamped, text, mode)
-  if (range.end > range.start) return [{ ...range, className: 'agenda-selection' }]
+  if (range.end > range.start) return [{ ...range, className: 'row-selection' }]
   if (mode === 'normal' || mode === 'visual') {
     const at = characterStart(text, clamped.focus)
-    return [{ start: at, end: moveCharacterOffset(text, at, 1), className: 'agenda-caret' }]
+    return [{ start: at, end: moveCharacterOffset(text, at, 1), className: 'row-caret' }]
   }
-  return [{ start: clamped.focus, end: clamped.focus, className: 'agenda-caret' }]
+  return [{ start: clamped.focus, end: clamped.focus, className: 'row-caret' }]
 }
 
 /**

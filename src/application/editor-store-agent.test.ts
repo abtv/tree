@@ -3,8 +3,6 @@ import { EditorStore, type EditorServices } from './editor-store'
 import { isNodeExpanded } from './expansion-state'
 import type { AgentAnswer } from '../shared/ipc'
 import type { Location } from '../domain/document'
-import { dayNumberOf, formatCanonicalDate } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 
 afterEach(() => vi.useRealTimers())
 
@@ -31,11 +29,6 @@ const roots = [
   { id: 'gamma', text: 'Gamma', children: [{ id: 'gamma-child', text: 'Gamma child', children: [] }] },
   { id: 'delta', text: 'Delta', children: [{ id: 'delta-child', text: 'Delta child', children: [] }] },
   { id: 'blank', text: '   ', children: [] },
-]
-const DAY = { year: 2026, month: 10, day: 8 }
-const DAY_ID = agendaDayId(dayNumberOf(DAY))
-const agendaDays = [
-  { id: DAY_ID, text: formatCanonicalDate(DAY), children: [{ id: 'day-note', text: 'Day note', children: [] }] },
 ]
 
 async function setup({
@@ -85,9 +78,9 @@ async function setup({
     {
       ...agent,
       load: async () => ({
-        version: 8,
+        version: 7,
         view: { expandedIds: [] },
-        document: { roots, agendaDays, keywords: ['Gamma'] },
+        document: { roots, keywords: ['Gamma'] },
         location,
       }),
       save: async () => undefined,
@@ -221,32 +214,15 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.1
-  it.each([
-    ['the current-parent heading', { currentParentId: 'alpha', selectedNodeId: 'alpha-child' }, 'alpha'],
-    ['an Agenda day heading', { currentParentId: null, selectedNodeId: 'alpha' }, DAY_ID],
-  ] as const)('sends nothing from %s, whose own list is not displayed', async (_name, location, nodeId) => {
-    const f = await setup({ location })
+  it('sends nothing from the current-parent heading, whose own list is not displayed', async () => {
+    const f = await setup({ location: { currentParentId: 'alpha', selectedNodeId: 'alpha-child' } })
     const before = ready(f.store)
 
-    await f.store.evaluateWithAgent(nodeId)
+    await f.store.evaluateWithAgent('alpha')
 
     expect(f.askAgent).not.toHaveBeenCalled()
     expect(ready(f.store).document).toBe(before.document)
     expect(ready(f.store).agentRequests).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §28.2
-  it('inserts the answer to an Agenda note after it in its day', async () => {
-    const f = await setup()
-
-    const asking = f.store.evaluateWithAgent('day-note')
-    f.answer(DAY_ID).resolve({ text: 'Day answer' })
-    await asking
-
-    expect(ready(f.store).document.agendaDays![0]!.children.map((node) => node.text)).toEqual([
-      'Day note',
-      'Day answer',
-    ])
   })
 
   // @requirement PRODUCT.md §28.3

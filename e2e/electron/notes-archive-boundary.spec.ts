@@ -9,7 +9,6 @@ import { concat, readArchive } from '../../src/infrastructure/archive/zip-test-u
 import { onePixelPng } from '../../src/electron/main/png-test-utils'
 import { ipcChannels, type TreeApi } from '../../src/shared/ipc'
 import {
-  agendaDay,
   clickApplicationMenuQuit,
   closeApp,
   configureHiddenParallelTests,
@@ -247,7 +246,6 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §25.3
   // @requirement PRODUCT.md §25.4
-  // @requirement PRODUCT.md §23.7
   test('imports a browser archive into another profile and opens it after the window reloads', async ({
     userDataDir,
   }) => {
@@ -258,17 +256,18 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     // Older than the primary, so loading keeps it as a retained generation.
     utimesSync(join(userDataDir, 'data', 'document.3.json'), 1_000, 1_000)
     const archivePath = join(userDataDir, 'Downloads', 'Tree Notes 2026-10-20.zip')
-    const calendarNote = {
-      id: 'date-note',
-      text: 'Imported calendar note',
-      attachment: { id: 'agenda-new', mimeType: 'image/png' as const, width: 1, height: 1 },
+    const secondNote = {
+      id: 'second-note',
+      text: 'Imported second note',
+      attachment: { id: 'second-new', mimeType: 'image/png' as const, width: 1, height: 1 },
       children: [],
     }
-    const { id, text } = agendaDay('2026-10-08', [])
-    const calendar = { id, text, children: [calendarNote] }
     const archive = await writeBrowserArchive(
       archivePath,
-      serializeState({ ...importedHead.document, agendaDays: [calendar] }, importedHead.location),
+      serializeState(
+        { ...importedHead.document, roots: [...importedHead.document.roots, secondNote] },
+        importedHead.location,
+      ),
     )
     const { app, window } = await launchTree(userDataDir)
 
@@ -295,7 +294,8 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
 
     await expect(node(window, 1)).toHaveValue('Imported notes')
     // The imported size reaches the renderer through the same parser as a saved document.
-    await expect(window.getByAltText('Attached image')).toHaveAttribute('width', '1')
+    await expect(window.getByAltText('Attached image')).toHaveCount(2)
+    await expect(window.getByAltText('Attached image').first()).toHaveAttribute('width', '1')
     expect(readPersisted(userDataDir).document.roots[0]!.attachment).toMatchObject({ width: 1, height: 1 })
 
     const replacedNotes = join(userDataDir, 'Replaced Notes')
@@ -309,7 +309,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     expect(readFileSync(join(folder, 'document.json'))).toEqual(previous)
     expect(entries(join(folder, 'attachments'))).toEqual(['old.png'])
     expect(entries(join(userDataDir, 'data')).filter((name) => /^document\.\d+\.json$/.test(name))).toEqual([])
-    expect(entries(join(userDataDir, 'data', 'attachments'))).toEqual(['agenda-new.png', 'new.png'])
+    expect(entries(join(userDataDir, 'data', 'attachments'))).toEqual(['new.png', 'second-new.png'])
     expect(readFileSync(vimPreferencePath(userDataDir))).toEqual(preference)
     expect(entries(join(userDataDir, '.notes-import'))).toEqual([])
 
@@ -329,17 +329,19 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
 
     await window.keyboard.press('Meta+;')
     const query = window.getByRole('searchbox', { name: 'Search query' })
-    await query.fill(calendarNote.text)
-    const result = window.getByRole('option', { name: `${calendarNote.text} Attached image`, exact: true })
-    await expect(result).toHaveAccessibleDescription('2026-10-08')
+    await query.fill(secondNote.text)
+    const result = window.getByRole('option').filter({ hasText: secondNote.text })
     await expect(result).toHaveAttribute('aria-selected', 'true')
     await query.press('Enter')
 
-    const note = window.locator('[data-node-id="date-note"]')
+    const note = window.locator('[data-node-id="second-note"]')
     await expect(note.locator('.node-input')).toBeFocused()
-    await expect(note.locator('.node-input')).toHaveValue(calendarNote.text)
+    await expect(note.locator('.node-input')).toHaveValue(secondNote.text)
     await expect(note.getByAltText('Attached image')).toHaveAttribute('width', '1')
-    expect(readPersisted(userDataDir)).toMatchObject({ version: 8, document: { agendaDays: [calendar] } })
+    expect(readPersisted(userDataDir)).toMatchObject({
+      version: 7,
+      document: { roots: [{ id: 'imported' }, secondNote] },
+    })
 
     await closeApp(app)
   })

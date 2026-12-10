@@ -679,8 +679,7 @@ body:not(.node-drag-active) .location-link:hover {
   position: relative;
 }
 
-.node-list,
-.agenda-notebook-heading-frame {
+.node-list {
   --row-gutter: 16px;
   --number-column: max(var(--number-column-min, 0px), var(--line-number-digits) * 1ch);
   display: grid;
@@ -736,8 +735,7 @@ body:not(.node-drag-active) .location-link:hover {
   height: 0;
 }
 
-.node-row,
-.agenda-notebook-heading-row {
+.node-row {
   position: relative;
   display: flow-root;
   min-height: var(--node-row-min-height);
@@ -760,10 +758,6 @@ body:not(.node-drag-active) .location-link:hover {
 .node-row[data-has-attachment='true'] {
   min-height: var(--node-row-min-height);
   padding-bottom: 0;
-}
-
-.agenda-shell {
-  padding-top: 10px;
 }
 
 /* A node whose whole text is `---` draws a horizontal line (docs/PRODUCT.md §2.8).
@@ -806,94 +800,24 @@ body:not(.node-drag-active) .location-link:hover {
 .node-list-windowed .node-row-pinned {
   right: 28px;
 }
-.agenda-notebook-day + .agenda-notebook-day {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-location-border);
-}
-.agenda-notebook-heading-frame {
-  --line-number-digits: var(--agenda-line-number-digits);
-}
-.agenda-notebook-heading-row {
-  --active-line-left: calc(-4px - var(--row-gutter) - var(--number-column));
-  --active-line-height: 20px;
-}
-.agenda-notebook-day > .node-list {
-  --row-base-indent: var(--row-indent);
-}
-.agenda-notebook-date-label {
-  position: relative;
-  display: flex;
-  gap: 6px;
-  min-height: var(--node-row-min-height);
-  width: fit-content;
-}
-.agenda-notebook-heading {
-  min-width: 0;
-  height: var(--active-line-height);
-  padding: 0 6px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  line-height: var(--active-line-height);
-  caret-color: transparent;
-  cursor: default;
-}
-.agenda-notebook-heading[data-selected='true']:focus-visible {
-  outline: none;
-}
-.agenda-notebook-heading::selection {
-  color: var(--highlight-foreground);
-  background: var(--highlight-background);
-}
-/* The read-only field owns the range. Draw its collapsed caret even when Chromium does not. */
-.agenda-notebook-date-label[data-caret='collapsed']:has(> .agenda-notebook-heading:focus)::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: calc(6px + var(--date-caret-column) * 1ch);
-  width: 1px;
-  height: var(--active-line-height);
-  background: var(--color-caret);
-  pointer-events: none;
-}
-.vim-state-normal .agenda-notebook-date-label[data-caret='collapsed']:has(> .agenda-notebook-heading:focus)::after {
-  content: attr(data-caret-character);
-  left: calc(6px + var(--date-block-column) * 1ch);
-  width: 1ch;
-  line-height: var(--active-line-height);
-  color: var(--color-background);
-}
-.agenda-today-badge {
-  align-self: flex-start;
-  margin-top: 1px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  color: var(--color-secondary);
-  background: color-mix(in srgb, var(--color-text) 7%, var(--color-background));
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 16px;
-}
 /* A selected row without an editor has no native caret. Draw a block in Vim Normal
-   and a thin line in Insert, Replace and standard editing (docs/PRODUCT.md §23.4). */
-.vim-state-normal .agenda-caret {
+   and a thin line in Insert, Replace and standard editing. */
+.vim-state-normal .row-caret {
   color: var(--color-white);
   background: var(--color-ink);
 }
-.vim-state-normal .agenda-caret:empty {
+.vim-state-normal .row-caret:empty {
   display: inline-block;
   width: 1ch;
   height: 1.3em;
   vertical-align: text-bottom;
 }
-.vim-state-insert .agenda-caret,
-.vim-state-replace .agenda-caret {
+.vim-state-insert .row-caret,
+.vim-state-replace .row-caret {
   margin-right: -1px;
   border-left: 1px solid var(--color-caret);
 }
-.agenda-selection {
+.row-selection {
   color: var(--highlight-foreground);
   background: var(--highlight-background);
 }
@@ -902,7 +826,7 @@ body:not(.node-drag-active) .location-link:hover {
   text-decoration: line-through;
   color: var(--color-struck-text);
 }
-:is(.agenda-date-active, .agenda-date-secondary) {
+.date-text {
   font-weight: 400;
   /* Chromium shapes neighboring text of one font as one run, and shapes that whole run again for each
      typed character. A declaration that no other text uses keeps every date in its own run, so a long
@@ -910,8 +834,7 @@ body:not(.node-drag-active) .location-link:hover {
      and JetBrains Mono defines none. Do not give note text the same declaration (`styles.test.ts`). */
   font-feature-settings: 'kern' 0;
 }
-.node-input-struck .agenda-date-active,
-.node-input-struck .agenda-date-secondary {
+.node-input-struck .date-text {
   color: inherit;
 }
 /* Text that resembles a date without being one gets a 1px wavy muted-red underline. The underline is
@@ -933,7 +856,7 @@ body:not(.node-drag-active) .location-link:hover {
 
 .node-row-visual-selected,
 .node-row-visual-selected .node-input,
-.node-row-visual-selected .agenda-date-active {
+.node-row-visual-selected .date-text {
   color: var(--highlight-foreground);
   background: var(--highlight-background);
 }
@@ -1154,12 +1077,10 @@ body:not(.node-drag-active)
   .tree-app:not(.vim-state-visual-node)
   :is(
     .node-list:focus-within .node-row:has(> .node-focus-marker),
-    .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']:focus),
     .editor-shell > .current-parent[data-active-line]:has(> .current-parent-input:focus),
     html:not(:focus-within)
       :is(
         .node-list .node-row[data-active-line]:has(> .node-focus-marker),
-        .agenda-notebook-heading-row:has(.agenda-notebook-heading[data-selected='true']),
         .editor-shell > .current-parent[data-active-line]
       )
   ) {
@@ -1187,7 +1108,7 @@ body:not(.node-drag-active)
   /* Chromium leaves a pale ::selection background unpainted where any background lies behind it, so
      a band beneath selected text hid the selection on the active line. Above the text, the
      translucent band only tints the selection; other states keep the band beneath. */
-  &:has(.node-input-text-selected, .agenda-notebook-date-label[data-caret='selection'])::after {
+  &:has(.node-input-text-selected)::after {
     z-index: 1;
   }
 }
@@ -1678,9 +1599,7 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 }
 
 .vim-state-insert .node-input:focus,
-.vim-state-replace .node-input:focus,
-.vim-state-insert .agenda-notebook-heading:focus,
-.vim-state-replace .agenda-notebook-heading:focus {
+.vim-state-replace .node-input:focus {
   cursor: text;
 }
 
@@ -2118,7 +2037,7 @@ body.node-drag-invalid * {
     background: var(--color-caret);
   }
 
-  .vim-state-normal .agenda-caret {
+  .vim-state-normal .row-caret {
     color: var(--color-background);
     background: var(--color-caret);
   }

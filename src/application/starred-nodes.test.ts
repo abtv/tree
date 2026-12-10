@@ -107,40 +107,6 @@ it('lists marked nodes then starred nodes, each in document order', () => {
   })
 })
 
-// @requirement PRODUCT.md §20.14.3
-// @requirement PRODUCT.md §20.14.5
-it('lists the flagged notes of Agenda days after the Tree ones in each group, with a path from the date', () => {
-  const day = (id: string, children: TreeNode[]): TreeNode => node(id, '2026-12-03', children)
-  const document: Document = {
-    roots: [node('tree-star', 'Tree star', [], true), { ...node('tree-mark', 'Tree mark'), marked: true }],
-    agendaDays: [
-      day('agenda-day:1', [
-        node('day-star', 'Day star', [], true),
-        node('plain', 'Plain', [{ ...node('day-mark', 'Day mark'), marked: true }]),
-      ]),
-      day('agenda-day:2', [node('other', 'Other')]),
-    ],
-  }
-
-  const results = markedAndStarredNodes(document)
-
-  expect(results.map((item) => item.id)).toEqual(['tree-mark', 'day-mark', 'tree-star', 'day-star'])
-  expect(results[1]).toEqual({
-    id: 'day-mark',
-    text: 'Day mark',
-    path: '2026-12-03 › Plain',
-    parentId: 'plain',
-    marked: true,
-  })
-  expect(results[3]).toEqual({
-    id: 'day-star',
-    text: 'Day star',
-    path: '2026-12-03',
-    parentId: 'agenda-day:1',
-    starred: true,
-  })
-})
-
 // @requirement PRODUCT.md §20.14.5
 it('omits unmarked, unstarred nodes and drops a node when its mark is removed', () => {
   const document: Document = {

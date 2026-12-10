@@ -4,8 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SAVE_IDLE_MILLISECONDS } from '../../src/application/save-policy'
-import { dayNumberOf } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
 import { WINDOW_BOUNDS_SAVE_DELAY_MILLISECONDS } from '../../src/infrastructure/main/window-state'
 import {
   acquireSystemClipboardLock,
@@ -27,19 +25,17 @@ export interface PersistedNode {
 
 export interface PersistedState {
   version: number
-  document: { roots: PersistedNode[]; agendaDays?: PersistedNode[] }
+  document: { roots: PersistedNode[] }
   location: { currentParentId: string | null; selectedNodeId: string }
   view?: {
     expandedIds: string[]
     starredExpandedIds?: Record<string, string[]>
     selectedRowTop?: number
-    agendaFolds?: { days: number[]; overdueWeeks: number[] }
     workspaceTabs?: {
       active: number
       list: {
         location?: { currentParentId: string | null; selectedNodeId: string }
         selectedRowTop?: number
-        agenda?: true
         pinned?: true
       }[]
     }
@@ -310,13 +306,13 @@ export { expect }
  * Fix Date. This also installs the page clock, whose timers and animation frames keep running in real
  * time until a test fast-forwards them.
  */
-export async function setAgendaToday(window: Page): Promise<void> {
+export async function setFixedToday(window: Page): Promise<void> {
   await window.clock.setFixedTime(new Date(2026, 9, 8, 12))
 }
 
 /**
  * Fires a pending idle save (PRODUCT.md §16.1) without spending its wall-clock interval.
- * The first `window.clock` call (for example `setAgendaToday` or `clock.install()`) replaces the page
+ * The first `window.clock` call (for example `setFixedToday` or `clock.install()`) replaces the page
  * timers, and it must precede the edit that armed the idle timer: a timer armed earlier keeps real time.
  * Poll the persisted file with `idleSavePoll` afterwards, so a misplaced call fails instead of silently
  * waiting for the real interval.
@@ -358,25 +354,6 @@ export function allowRendererError(pattern: RegExp): void {
 
 export function exactMessage(message: string): RegExp {
   return new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
-}
-
-/**
- * Switches the main window to Tree or Agenda through the `show-tree` or `show-agenda` command of the command panel,
- * as a user without a native menu item does (`docs/PRODUCT.md` §20.2.32, §23.1). Waits until the panel closes.
- */
-export async function showView(app: ElectronApplication, view: 'tree' | 'agenda'): Promise<void> {
-  const window = await app.firstWindow()
-  // Electron tests use the Apple shortcut profile on Linux as well as macOS.
-  await window.keyboard.press('Meta+Shift+p')
-
-  const input = window.locator('.command-input-line input')
-
-  await expect(input).toBeFocused()
-
-  await input.fill(view === 'agenda' ? 'show-agenda' : 'show-tree')
-  await window.keyboard.press('Enter')
-
-  await expect(window.getByRole('listbox', { name: 'Application commands' })).toHaveCount(0)
 }
 
 // Electron toggles a checkbox item's `checked` inside `click`, exactly as a real menu click does.
@@ -1123,18 +1100,13 @@ export function tryReadWindowBounds(userDataDir: string): PersistedWindowBounds 
   }
 }
 
-export function agendaDay(text: string, children: PersistedNode[]): PersistedNode {
-  const [year, month, day] = text.split('-').map(Number)
-  return { id: agendaDayId(dayNumberOf({ year: year!, month: month!, day: day! })), text, children }
-}
-
 export function seedDocument(
   userDataDir: string,
   seed: { document: unknown; location: unknown; version?: number; view?: unknown },
 ): void {
   const directory = join(userDataDir, 'data')
   mkdirSync(directory, { recursive: true })
-  const defaultView = seed.version === 8 ? { view: { expandedIds: [] } } : {}
+  const defaultView = seed.version !== undefined && seed.version >= 7 ? { view: { expandedIds: [] } } : {}
   writeFileSync(documentPath(userDataDir), JSON.stringify({ version: 1, ...defaultView, ...seed }))
 }
 
@@ -1318,7 +1290,7 @@ export interface DragSourceBox {
 }
 
 /**
- * Presses and holds a node row (or an Agenda occurrence row) until drag mode is active and stable.
+ * Presses and holds a node row until drag mode is active and stable.
  *
  * A visible run happens on a live desktop, so the window can lose focus mid-gesture. Chromium then
  * releases pointer capture and the renderer cancels the drag, which is the intended application

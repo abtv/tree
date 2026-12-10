@@ -3,15 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Locator } from '@playwright/test'
 import {
-  agendaDay,
   attachmentPath,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
   setCursor,
-  showView,
+  setFixedToday,
   test,
 } from './fixtures'
 
@@ -77,29 +75,23 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
 
   if (mode === 'standard') {
     // Native arrows cross whole emoji in each editor. Vim Insert uses the same native arrows; emoji-caret.browser.test.tsx
-    // owns the Vim Normal and Visual steps in the plain and rich editors, whose bindings Agenda editors share.
+    // owns the Vim Normal and Visual steps in the plain and rich editors.
     // @requirement PRODUCT.md §4.3
     // @requirement PRODUCT.md §20.12
-    test('crosses each whole emoji with one horizontal step in plain, rich and Agenda editors', async ({
-      userDataDir,
-    }) => {
+    test('crosses each whole emoji with one horizontal step in plain and rich editors', async ({ userDataDir }) => {
       const emojis = ['🚀', '👩‍💻', '👍🏽', '🇬🇧']
       const plainPrefix = 'A'
       const richPrefix = '2026-10-08 A'
       seedDocument(userDataDir, {
-        version: 8,
         document: {
           roots: [
             { id: 'plain', text: `${plainPrefix}${emojis.join('B')}Z`, children: [] },
             { id: 'rich', text: `${richPrefix}${emojis.join('B')}Z`, children: [] },
           ],
-          agendaDays: [
-            agendaDay('2026-10-08', [{ id: 'agenda-rich', text: `${richPrefix}${emojis.join('B')}Z`, children: [] }]),
-          ],
         },
         location: { currentParentId: null, selectedNodeId: 'plain' },
       })
-      const { app, window } = await launchTree(userDataDir)
+      const { window } = await launchTree(userDataDir)
       const cross = async (input: Locator, prefix: string): Promise<void> => {
         const selection = async (): Promise<{ start: number; end: number }> =>
           input.evaluate((element) => {
@@ -133,7 +125,7 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
         await expect(input).toBeFocused()
       }
 
-      await setAgendaToday(window)
+      await setFixedToday(window)
       const plain = window.getByRole('textbox', { name: 'Node 1', exact: true })
       const rich = window.getByRole('textbox', { name: 'Node 2', exact: true })
 
@@ -141,19 +133,12 @@ describeForEachEditingMode('Emoji caret movement', ({ mode }) => {
       expect(await rich.evaluate((element) => (element as HTMLElement).isContentEditable)).toBe(true)
 
       await cross(plain, plainPrefix)
-      // Select the rich node first, as the Agenda row below is selected, so its focus projection finishes before the
-      // caret is placed.
+      // Select the rich node first, so its focus projection finishes before the caret is placed.
       await rich.click()
 
       await expect(rich).toBeFocused()
 
       await cross(rich, richPrefix)
-
-      await showView(app, 'agenda')
-      const agenda = window.locator('[data-node-id="agenda-rich"] .node-input')
-      await agenda.click()
-
-      await cross(agenda, richPrefix)
     })
   }
 })

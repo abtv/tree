@@ -6,7 +6,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLElement; dayHeading: HTMLInputElement } {
+function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLElement } {
   const shell = document.createElement('section')
   shell.className = 'editor-shell'
   const row = document.createElement('div')
@@ -14,24 +14,20 @@ function page(): { editor: HTMLTextAreaElement; row: HTMLElement; shell: HTMLEle
   const editor = document.createElement('textarea')
   editor.className = 'node-input'
   row.append(editor)
-  const dayHeading = document.createElement('input')
-  dayHeading.className = 'agenda-notebook-heading'
-  dayHeading.readOnly = true
-  shell.append(row, dayHeading)
+  shell.append(row)
   document.body.append(shell)
-  return { editor, row, shell, dayHeading }
+  return { editor, row, shell }
 }
 
 function press(target: Element, { button = 0, clientX = 10, clientY = 10 } = {}) {
   return { target, button, clientX, clientY }
 }
 
-it('keeps a focused node editor or Agenda day heading through a press on a blank area', () => {
-  const { editor, row, shell, dayHeading } = page()
+it('keeps a focused node editor through a press on a blank area', () => {
+  const { editor, row, shell } = page()
 
   expect(keepsEditorFocusOnPress(press(shell), editor)).toBe(true)
   expect(keepsEditorFocusOnPress(press(row), editor)).toBe(true)
-  expect(keepsEditorFocusOnPress(press(shell), dayHeading)).toBe(true)
 })
 
 it('keeps focus through a press on decorative SVG', () => {

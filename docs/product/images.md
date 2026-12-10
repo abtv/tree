@@ -35,8 +35,8 @@ Search can find them. Recognition is unavailable in the browser, Linux and Intel
 Electron. Apple Vision processes the image locally without model downloads, network
 calls, telemetry or task creation. Recognized text never becomes visible node text.
 
-Pasting a new image recognizes its English text automatically, including image paste
-in Agenda. The recognized text participates only in global Search (`Cmd+;`), which
+Pasting a new image recognizes its English text automatically. The recognized text
+participates only in global Search (`Cmd+;`), which
 can show a short matching excerpt (§20.14.2). Local Find and Vim `/` do not use it.
 It does not create children, dates, or status feedback, and never moves focus.
 Failures leave the image usable without search text.
@@ -53,7 +53,7 @@ image is limited to 25 MiB and the pixel limits of §17. Native work times out a
 
 `reindex-all-images` in the command panel repeats hidden English text recognition for
 every unique image in the document, including images with completed results. It is
-available on the platforms above, in Tree and Agenda. It uses the same sequential queue,
+available on the platforms above. It uses the same sequential queue,
 does not duplicate pending image requests, and creates no children or Undo steps.
 Existing hidden text stays usable until recognition succeeds; failures retain it.
 The command does nothing while saving is locked or shutdown recognition is suspended.
@@ -71,7 +71,7 @@ tooltip `Image text recognition is not complete`. This includes queued work, err
 timeouts, interrupted work after restart, older images, and platforms without OCR.
 A successful empty result counts as completed and removes the border. No automatic
 retry occurs. The border does not change image geometry or replace the image-caret
-indicator, and appears in Tree and Agenda, including the current-parent image.
+indicator, and appears on every image, including the current-parent image.
 
 ## 17. Images and Attachments
 
@@ -109,7 +109,7 @@ Inline images are constrained to a 200×200 CSS-pixel bounding box while preserv
 
 An image with a stored size (§17) occupies its fitted box from the first frame in which its row is displayed, before its bytes load, so the rows below it do not move when it appears. This holds when a branch opens, when a list window moves to rows not yet displayed, for example after `G`, and when a node is left. When the decoded image's size differs from the stored size, the image is displayed at its decoded size and Tree corrects the stored size without an Undo step or a save of its own; the next ordinary save writes it.
 
-A recently displayed image appears in the first frame when its row is displayed again, for example after Agenda closes or after leaving a node, without an empty placeholder. This holds while the image is in the bounded in-memory image cache; an image no longer in the cache loads again.
+A recently displayed image appears in the first frame when its row is displayed again, for example after leaving a node, without an empty placeholder. This holds while the image is in the bounded in-memory image cache; an image no longer in the cache loads again.
 
 Clicking an attached image opens an image preview.
 

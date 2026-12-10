@@ -93,7 +93,7 @@ test(
 // @requirement PRODUCT.md §20.2.32
 // @requirement PRODUCT.md §20.14
 test(
-  'keeps Find inside Help and opens notes Search from the native menu above Agenda',
+  'keeps Find inside Help and opens notes Search from the native menu',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -102,12 +102,9 @@ test(
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const help = window.getByRole('region', { name: 'Vim shortcuts (read only)' })
-    const agenda = window.locator('.agenda-notebook-heading[data-selected="true"]')
     const find = window.getByRole('textbox', { name: 'Search', exact: true })
     const search = window.getByRole('searchbox', { name: 'Search query' })
     await expect(node(window, 1)).toBeFocused()
-    await keys(window, 'Space', 'p')
-    await expect(agenda).toBeFocused()
     await keys(window, 'Space', 'h', 'h')
     await expect(help.getByRole('heading', { name: 'Vim shortcuts' })).toBeFocused()
 
@@ -140,7 +137,7 @@ test(
     await keys(window, 'Meta+f')
     await expect(find).toHaveValue('Space h')
     await keys(window, 'Escape', 'Escape')
-    await expect(agenda).toBeFocused()
+    await expect(node(window, 1)).toBeFocused()
   },
 )
 
@@ -181,7 +178,7 @@ test(
 
 // @requirement PRODUCT.md §20.2.32
 test(
-  'switches from Help in either direction without repeating the last Leader key in notes',
+  'leaves Help for the root without repeating the last Leader key in notes',
   {
     tag: '@boundary',
   },
@@ -194,36 +191,35 @@ test(
     const editor = node(window, 1)
     const help = window.getByRole('region', { name: 'Vim shortcuts (read only)' })
     const heading = help.getByRole('heading', { name: 'Vim shortcuts' })
-    const agenda = window.locator('.agenda-notebook-heading[data-selected="true"]')
     await expect(editor).toBeFocused()
     await keys(window, '0', 'l', 'l', 'Space', 'h', 'h')
     await expect(heading).toBeFocused()
     await expect(help.getByText('Move and find', { exact: true })).toHaveCount(0)
     await expect(help.locator('[contenteditable], textarea')).toHaveCount(0)
 
-    await keys(window, 'Space', 't', 'm', 'Space', 't', 's', 'i', 'd', 'd', 'x', 'Space', 'p')
+    await keys(window, 'Space', 't', 'm', 'Space', 't', 's', 'i', 'd', 'd', 'x', 'Space', 'r')
     await expect(help).toHaveCount(0)
-    await expect(agenda).toBeFocused()
+    await expect(editor).toBeFocused()
     await keys(window, 'Space', 'h', 'h')
     await expect(heading).toBeFocused()
 
-    // A repeated p delivered after the surface is gone would act on the notes editor.
+    // A repeated r delivered after the surface is gone would act on the notes editor.
     const repeatedKeys = await window.evaluateHandle(() => {
       const hits: string[] = []
       document.addEventListener(
         'keydown',
         (event) => {
-          if (event.repeat && event.key === 'p') hits.push(event.key)
+          if (event.repeat && event.key === 'r') hits.push(event.key)
         },
         true,
       )
       return hits
     })
     await keys(window, 'Space')
-    await window.keyboard.down('p')
+    await window.keyboard.down('r')
     await expect(editor).toBeFocused()
-    await window.keyboard.down('p')
-    await window.keyboard.up('p')
+    await window.keyboard.down('r')
+    await window.keyboard.up('r')
 
     expect(await repeatedKeys.jsonValue()).toEqual([])
     await repeatedKeys.dispose()

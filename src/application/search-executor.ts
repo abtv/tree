@@ -1,5 +1,4 @@
 import type { Document } from '../domain/document'
-import type { DayNumber } from '../domain/calendar-date'
 import {
   sameOccurrence,
   searchScope,
@@ -16,9 +15,7 @@ export interface SearchContext {
   readonly scope: SearchScope
 }
 
-export type SearchPosition =
-  | (SearchOccurrence & { readonly offset: number; readonly beforeDay?: never })
-  | { readonly beforeDay: DayNumber; readonly offset: number; readonly nodeId?: never; readonly day?: never }
+export type SearchPosition = SearchOccurrence & { readonly offset: number }
 
 export interface SearchDestination extends SearchOccurrence, TextMatch {
   readonly caret: number
@@ -134,7 +131,6 @@ function targetOrdinal(operation: Navigation, total: number, before: number, thr
 function destination(occurrence: SearchText, match: TextMatch): SearchDestination {
   return {
     nodeId: occurrence.nodeId,
-    ...(occurrence.day === undefined ? {} : { day: occurrence.day }),
     start: match.start,
     end: match.end,
     caret: searchCaret(occurrence.text, match.start),
@@ -168,16 +164,15 @@ function* navigateExact(
   exact: ExactMatches,
 ): Generator<undefined, SearchResult> {
   const { origin } = operation
-  const row = origin.nodeId === undefined ? undefined : yield* originRow(request, exact, origin)
+  const row = yield* originRow(request, exact, origin)
   const total = exact.matches.length
-  const missingOrigin =
-    row === -1 || (row === undefined && request.scope.kind !== 'agenda' && request.scope.kind !== 'notebook')
+  const missingOrigin = row === -1
   if (missingOrigin || !total) return { kind: 'navigate', total, wrapped: false, missingOrigin }
 
   let before = 0
   let through = 0
   for (const match of exact.matches) {
-    const earlier = row === undefined ? match.occurrence.day! < origin.beforeDay! : match.row < row
+    const earlier = match.row < row
     if (earlier || (match.row === row && match.start < origin.offset)) before++
     if (earlier || (match.row === row && match.start <= origin.offset)) through++
   }
@@ -220,7 +215,7 @@ function selectComplete(neighborhood: SearchNeighborhood, matches: LocatedMatch[
 }
 
 function cachedNavigation(operation: SearchOperation): (() => SearchResult) | undefined {
-  if (operation.kind === 'navigate' && operation.neighborhood && operation.origin.nodeId !== undefined) {
+  if (operation.kind === 'navigate' && operation.neighborhood) {
     const neighborhood = operation.neighborhood
     const blocks = [neighborhood.block, neighborhood.previous]
     for (const block of blocks) {
@@ -260,8 +255,7 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
   let total = 0
   let before = 0
   let through = 0
-  const boundary = operation.kind === 'navigate' ? operation.origin.beforeDay : undefined
-  let foundOrigin = boundary !== undefined && (request.scope.kind === 'agenda' || request.scope.kind === 'notebook')
+  let foundOrigin = false
   const nearby: LocatedMatch[] = []
   let collected = 0
   const neighborhood = operation.kind === 'navigate' ? operation.neighborhood : undefined
@@ -274,14 +268,10 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
     yield undefined
     if (occurrence === undefined) continue
     row++
-    if (exact && reference?.nodeId !== undefined && sameOccurrence(occurrence, reference)) {
+    if (exact && reference !== undefined && sameOccurrence(occurrence, reference)) {
       exact.reference = { occurrence: reference, row }
     }
-    const atOrigin =
-      operation.kind === 'navigate' &&
-      // Stryker disable next-line ConditionalExpression: real occurrences always have an ID, so sameOccurrence also rejects synthetic origins.
-      operation.origin.nodeId !== undefined &&
-      sameOccurrence(occurrence, operation.origin)
+    const atOrigin = operation.kind === 'navigate' && sameOccurrence(occurrence, operation.origin)
     if (atOrigin) foundOrigin = true
     for (const match of searchText(occurrence.text, pattern)) {
       yield undefined
@@ -297,12 +287,6 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
       if (operation.kind === 'count') {
         if (total === 101) return { kind: 'count', total: 100, capped: true }
         exact?.matches.push({ occurrence, row, ...match })
-      } else if (boundary !== undefined) {
-        // Stryker disable next-line ConditionalExpression: the undefined-day check is defensive; undefined < boundary is already false.
-        if (occurrence.day !== undefined && occurrence.day < boundary) {
-          before++
-          through++
-        }
       } else if (!foundOrigin) {
         before++
         through++
@@ -314,7 +298,7 @@ function* executeSearch(request: SearchRequest): Generator<undefined, SearchResu
         nearby[collected++ % blockSize] = { occurrence, ...match }
         // An earlier navigation counted this immutable scope. Once past the
         // origin and its neighbors, the remaining matches cannot change rank.
-        if (knownTotal !== undefined && boundary === undefined && foundOrigin && total === through + blockSize / 2) {
+        if (knownTotal !== undefined && foundOrigin && total === through + blockSize / 2) {
           total = knownTotal
           break scan
         }

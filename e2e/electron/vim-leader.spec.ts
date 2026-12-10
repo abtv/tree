@@ -2,7 +2,6 @@
 import type { Page } from '@playwright/test'
 import { join } from 'node:path'
 import {
-  agendaDay,
   applicationMenuItemChecked,
   checkedApplicationSubmenuItems,
   clickApplicationSubmenuItem,
@@ -13,8 +12,6 @@ import {
   node,
   readPersisted,
   seedDocument,
-  setAgendaToday,
-  showView,
   test,
 } from './fixtures'
 
@@ -159,7 +156,7 @@ test(
 )
 
 // @requirement PRODUCT.md §20.2.32
-test('goes to the root from a nested Tree location, Agenda, keywords and Help', async ({ userDataDir }) => {
+test('goes to the root from a nested location, keywords and Help', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
     document: {
       roots: [
@@ -192,12 +189,6 @@ test('goes to the root from a nested Tree location, Agenda, keywords and Help', 
 
   await keys(window, 'l', 'Space', 'r')
   await expect(root).toHaveJSProperty('selectionStart', 1)
-
-  await enterBranch()
-  await keys(window, 'Space', 'p')
-  await expect(window.locator('.agenda-notebook')).toBeVisible()
-  await keys(window, 'Space', 'r')
-  await expectRoot()
 
   await enterBranch()
   await keys(window, 'Space', 's')
@@ -307,20 +298,16 @@ test(
 )
 
 // @requirement PRODUCT.md §20.2.32
-test('toggles the focused Tree branch and Agenda day with Leader e', async ({ userDataDir }) => {
+test('toggles the focused branch with Leader e and returns from About', async ({ userDataDir }) => {
   seedDocument(userDataDir, {
-    version: 8,
     document: {
       roots: [{ id: 'one', text: 'alpha beta', children: [{ id: 'two', text: 'Task #2026-10-08', children: [] }] }],
-      agendaDays: [agendaDay('2026-10-08', [{ id: 'agenda-note', text: 'Calendar task', children: [] }])],
     },
     location: { currentParentId: null, selectedNodeId: 'one' },
   })
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  await setAgendaToday(window)
   const editor = node(window, 1)
   const child = window.locator('.node-row[data-node-id="two"]')
-  const day = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
   await expect(editor).toBeFocused()
   await keys(window, '0', 'l', 'l')
 
@@ -332,20 +319,13 @@ test('toggles the focused Tree branch and Agenda day with Leader e', async ({ us
   await expect(editor).toBeFocused()
   expect(await editor.evaluate((input) => (input as HTMLTextAreaElement).selectionStart)).toBe(2)
 
-  await keys(window, 'Space', 'p')
-  await expect(day).toBeFocused()
   await keys(window, 'Space', 'h', 'a')
   await expect(window.locator('#app-about-dialog').getByRole('button', { name: 'Close', exact: true })).toBeFocused()
   await keys(window, 'Escape')
 
-  await expect(day).toBeFocused()
-  await expect(window.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
+  await expect(editor).toBeFocused()
   await keys(window, 'Space', 'e')
-  await expect(window.getByRole('button', { name: 'Expand Thu Oct 8' })).toBeVisible()
-  await keys(window, 'Space', 'e')
-
-  await expect(window.getByRole('button', { name: 'Collapse Thu Oct 8' })).toBeVisible()
-  await expect(day).toBeFocused()
+  await expect(child).toBeVisible()
 })
 
 // @requirement PRODUCT.md §20.2.32
@@ -427,41 +407,35 @@ test(
 
 // @requirement PRODUCT.md §20.2.32
 test(
-  'switches views once per Leader press and opens Global Search from the Agenda row',
+  'goes to the root once per Leader press while its last key is held',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'one' },
+      document: {
+        roots: [{ id: 'one', text: 'alpha beta', children: [{ id: 'child', text: 'gamma delta', children: [] }] }],
+      },
+      location: { currentParentId: 'one', selectedNodeId: 'child' },
     })
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    await expect(editor).toBeFocused()
+    const child = window.locator('.node-row[data-node-id="child"] .node-input')
+    const editor = window.locator('.node-row[data-node-id="one"] .node-input')
+    await expect(child).toBeFocused()
     // The yank also writes the system clipboard (PRODUCT.md §20.2.22).
     await lockSystemClipboard()
-    await keys(window, '0', 'y', 'i', 'w', 'l', 'l')
-
-    await keys(window, 'Space', 'p')
-    const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
-    await expect(row).toBeFocused()
-
-    await keys(window, 'Space', 's')
-    await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
-    await keys(window, 'Escape')
-    await expect(row).toBeFocused()
+    await keys(window, '0', 'y', 'i', 'w')
 
     await keys(window, 'Space')
-    await window.keyboard.down('p')
+    await window.keyboard.down('r')
     await expect(editor).toBeFocused()
-    await window.keyboard.down('p')
-    await window.keyboard.up('p')
+    await window.keyboard.down('r')
+    await window.keyboard.up('r')
 
     await expect(editor).toHaveValue('alpha beta')
-    expect(await editor.evaluate((input) => (input as HTMLTextAreaElement).selectionStart)).toBe(2)
+    expect(await editor.evaluate((input) => (input as HTMLTextAreaElement).selectionStart)).toBe(0)
 
-    // An independent p still puts the yanked word. The held Leader key must not do so.
+    // An independent p still puts the yanked word. A repeated r would instead await a replacement character.
     await keys(window, 'p')
-    await expect(editor).toHaveValue('alpalphaha beta')
+    await expect(editor).toHaveValue('agammalpha beta')
   },
 )
 
@@ -532,24 +506,26 @@ test(
 
 // @requirement PRODUCT.md §20.2.27
 // @requirement PRODUCT.md §20.2.32
-test('resumes Leader when switching views removes an editor', { tag: '@input' }, async ({ userDataDir }) => {
+test('resumes Leader when going to the root removes an editor', { tag: '@input' }, async ({ userDataDir }) => {
   seedDocument(userDataDir, {
-    document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-    location: { currentParentId: null, selectedNodeId: 'one' },
+    document: {
+      roots: [{ id: 'one', text: 'alpha beta', children: [{ id: 'child', text: 'gamma delta', children: [] }] }],
+    },
+    location: { currentParentId: 'one', selectedNodeId: 'child' },
   })
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  const editor = node(window, 1)
-  await expect(editor).toBeFocused()
+  const child = window.locator('.node-row[data-node-id="child"] .node-input')
+  await expect(child).toBeFocused()
   const search = window.getByRole('searchbox', { name: 'Search query' })
 
-  await keys(window, 'Space', 'p')
-  const row = window.locator('.agenda-notebook-heading[data-selected="true"]')
-  await expect(row).toBeFocused()
   await keys(window, 'Space', 's')
   await expect(search).toBeFocused()
   await keys(window, 'Escape')
-  await keys(window, 'Space', 'p')
+  await expect(child).toBeFocused()
+  await keys(window, 'Space', 'r')
+  const editor = window.locator('.node-row[data-node-id="one"] .node-input')
   await expect(editor).toBeFocused()
+  await expect(child).toHaveCount(0)
   const text = await editor.inputValue()
 
   await keys(window, 'Space', 't', 'm')
@@ -609,25 +585,16 @@ test(
 )
 
 // @requirement PRODUCT.md §20.2.27
-// @requirement PRODUCT.md §23.4
 test(
-  'keeps a newer Agenda caret after a composition and an unrelated renderer update',
+  'keeps a newer rich-editor caret after a composition and an unrelated renderer update',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: [{ id: 'one', text: 'Tree origin', children: [] }],
-        agendaDays: [agendaDay('2026-10-08', [{ id: 'agenda-note', text: '2026-10-08 alpha', children: [] }])],
-      },
+      document: { roots: [{ id: 'one', text: '2026-10-08 alpha', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setAgendaToday(window)
-    await showView(app, 'agenda')
-    await expect(window.locator('.agenda-notebook-heading[data-selected="true"]')).toBeFocused()
-    await keys(window, 'j')
-    const editor = window.locator('[data-node-id="agenda-note"] .node-input')
+    const editor = window.locator('[data-node-id="one"] .node-input')
     await expect(editor).toBeFocused()
     await keys(window, 'A')
     const ime = await window.context().newCDPSession(window)

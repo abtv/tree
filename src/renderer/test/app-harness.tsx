@@ -1,7 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
-import type { CommandServices } from '../../application/command-registry'
-import { dayNumberOf } from '../../domain/calendar-date'
 import { App } from '../App'
 import { getSelectionRange, setSelectionRange } from '../editor-dom'
 import { createRealStoreHarness, type RealStoreOptions } from './real-store-harness'
@@ -54,30 +52,12 @@ export async function createAppHarness(options: RealStoreOptions & { vimEnabled:
   const workspaceTabs = options.browser !== true
   const harness = await createRealStoreHarness({
     ...options,
-    services: { workspaceTabs, today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }), ...options.services },
+    services: { workspaceTabs, ...options.services },
   })
-  // The view commands the browser menu registers through `registerViewCommands`.
-  let viewCommands: Pick<CommandServices, 'showAgenda' | 'showTree'> | undefined
   const rendered = render(
-    <App
-      store={harness.store}
-      initialVimEnabled={options.vimEnabled}
-      workspaceTabsAvailable={workspaceTabs}
-      registerViewCommands={(commands) => {
-        viewCommands = commands
-        return () => (viewCommands = undefined)
-      }}
-    />,
+    <App store={harness.store} initialVimEnabled={options.vimEnabled} workspaceTabsAvailable={workspaceTabs} />,
   )
   await settleApp()
-
-  /** Switches between Tree and Agenda through the registered browser menu view commands. */
-  const toggleAgenda = async (): Promise<void> => {
-    const commands = viewCommands!
-    const inAgenda = (harness.store.getSnapshot() as { agendaNotebook?: unknown }).agendaNotebook !== undefined
-    await act(async () => (inAgenda ? commands.showTree() : commands.showAgenda()))
-    await settleApp()
-  }
 
   const press = async (element: HTMLElement, key: string, modifiers: KeyboardEventInit = {}): Promise<void> => {
     fireEvent.keyDown(element, { key, ...modifiers })
@@ -103,5 +83,5 @@ export async function createAppHarness(options: RealStoreOptions & { vimEnabled:
     }
     await settleApp()
   }
-  return { ...harness, ...rendered, press, focus, input, toggleAgenda, selection: getSelectionRange }
+  return { ...harness, ...rendered, press, focus, input, selection: getSelectionRange }
 }

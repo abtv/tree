@@ -33,15 +33,16 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0027](0027-starred-nodes-in-schema-version-5.md) | Starred Nodes in Schema Version 5 | Accepted | 2026-11-16 |
 | [0028](0028-expansion-views-of-starred-nodes.md) | Expansion Views of Starred Nodes | Accepted | 2026-11-19 |
 | [0029](0029-marked-nodes-in-schema-version-6.md) | Marked Nodes in Schema Version 6 | Accepted | 2026-11-20 |
-| [0030](0030-persisted-agenda-fold-choices.md) | Persisted Agenda Fold Choices (amends ADR 0020) | Accepted | 2026-11-21 |
+| [0030](0030-persisted-agenda-fold-choices.md) | Persisted Agenda Fold Choices (amends ADR 0020) | Superseded by ADR 0040 | 2026-11-21 |
 | [0031](0031-remove-on-device-summarization.md) | Remove On-Device Summarization | Accepted | 2026-11-21 |
 | [0032](0032-document-keywords-in-schema-version-7.md) | Document Keywords in Schema Version 7 | Accepted | 2026-11-28 |
 | [0033](0033-browser-component-test-tier.md) | Browser Component Test Tier | Accepted | 2026-11-30 |
 | [0034](0034-macos-electron-e2e-shards.md) | Two macOS Shards for Electron E2E | Accepted | 2026-12-01 |
-| [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Accepted | 2026-12-03 |
+| [0035](0035-persist-agenda-day-subtrees.md) | Persist Agenda Day Subtrees | Superseded by ADR 0040 | 2026-12-03 |
 | [0036](0036-claude-code-answers-through-the-local-cli.md) | Claude Code Answers Through the Local CLI | Accepted | 2026-12-05 |
 | [0037](0037-fixed-allow-list-for-claude-answers.md) | Fixed Allow List for Claude Answers (amends ADR 0036) | Accepted | 2026-12-05 |
 | [0038](0038-workspace-tabs-in-the-document-view.md) | Workspace Tabs in the Document View | Accepted | 2026-12-06 |
 | [0039](0039-screenshot-baselines-compared-on-the-capturing-host.md) | Screenshot Baselines Compared on the Capturing Host | Accepted | 2026-12-08 |
+| [0040](0040-remove-agenda.md) | Remove Agenda | Accepted | 2026-12-09 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

@@ -33,7 +33,6 @@ afterEach(() => {
 
 describe('scroll viewport', () => {
   // @requirement PRODUCT.md §20.1
-  // @requirement PRODUCT.md §23.6
   it.each([
     { before: 9900, maximum: 9600, delta: -400, correction: -100 },
     { before: 9500, maximum: 9600, delta: -400, correction: -400 },

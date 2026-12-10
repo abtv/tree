@@ -20,7 +20,7 @@ Writes occur only when band geometry changes, with no persistence or document-sc
 
 #### 8.4.1 Windowing and Row Mounting
 
-The displayed list is rendered by `src/renderer/NodeList.tsx`, which composes memoized rows from `src/renderer/NodeRow.tsx`. Above the displayed-row threshold in PRODUCT.md §20.1, a fixed-height list mounts a viewport range plus overscan inside a sticky anchor (`.node-list-window-anchor`); Agenda day sections use the same list (§8.1.2). The scroll listener synchronously commits the new range and its offset together. Focused and dragged rows stay mounted as pins positioned relative to that range; keyed rows retain their parent and input when entering the range. A `ResizeObserver` records row heights, unmeasured rows use an estimate, and width changes invalidate measurements.
+The displayed list is rendered by `src/renderer/NodeList.tsx`, which composes memoized rows from `src/renderer/NodeRow.tsx`. Above the displayed-row threshold in PRODUCT.md §20.1, a fixed-height list mounts a viewport range plus overscan inside a sticky anchor (`.node-list-window-anchor`). The scroll listener synchronously commits the new range and its offset together. Focused and dragged rows stay mounted as pins positioned relative to that range; keyed rows retain their parent and input when entering the range. A `ResizeObserver` records row heights, unmeasured rows use an estimate, and width changes invalidate measurements.
 
 Tree resolves structural layout changes before committing the corresponding row window and tracks the viewport even below the windowing threshold. Crossing that threshold therefore preserves rows inside the resulting window instead of removing and recreating them through an intermediate range computed from stale offsets. Row observation remains attached across ordinary renders; confirming an estimated height records the measurement without invalidating unchanged offsets. These measures bound transient DOM/layout allocation during repeated structural edits, cause no writes or syncs, and retain the row-height cache, its current published measurement snapshot, and one viewport record. DOM measurements publish after commit; render reads that snapshot rather than mutable observer state. Each Tree row contains its layout work without size or paint containment, so gutter markers, focus feedback and wrapped content keep their bounds and overflow.
 
@@ -32,21 +32,19 @@ Windowed lists expose their last committed viewport origin as `data-window-start
 
 #### 8.4.2 Offset Cache and Layout Snapshot
 
-`node-list-layout.ts` caches uniform estimated offsets with weak keys for immutable Tree and Agenda row arrays. Nonuniform measured heights request row-key indices; unmeasured layouts and heights matching the estimate need no identity lookup. The index grows through the row array only until all requested keys are found or the array ends. Later layouts and reopened views reuse that indexed prefix, so each row identity is read at most once per projection. First measurement of a distant row can still index the intervening rows.
+`node-list-layout.ts` caches uniform estimated offsets with weak keys for immutable row arrays. Nonuniform measured heights request row-key indices; unmeasured layouts and heights matching the estimate need no identity lookup. The index grows through the row array only until all requested keys are found or the array ends. Later layouts and reopened views reuse that indexed prefix, so each row identity is read at most once per projection. First measurement of a distant row can still index the intervening rows.
 
 Each layout applies current measured heights to a fresh numeric offset array; measured geometry is never cached across mounts, document edits, width changes or line-number changes. Cached storage scales with live projections and their indexed prefixes and is collectible with the row arrays. Numeric offsets are linear in row count, while repeated measured-key lookup avoids document-scale string-map work. The layout cache causes no disk writes or syncs and has no persisted fields.
 
-The numeric offset array is a full immutable layout snapshot. Profiles of wrapped text and image loading at large Tree and Agenda sizes showed a small absolute cost for rebuilding it compared with total renderer work. Incremental mutable offsets would add invalidation and snapshot-lifetime rules without a demonstrated interaction benefit; reconsider them only with new measurements identifying this work as a bottleneck.
+The numeric offset array is a full immutable layout snapshot. Profiles of wrapped text and image loading at large document sizes showed a small absolute cost for rebuilding it compared with total renderer work. Incremental mutable offsets would add invalidation and snapshot-lifetime rules without a demonstrated interaction benefit; reconsider them only with new measurements identifying this work as a bottleneck.
 
 #### 8.4.3 Measurement Batching
 
 Tree row refs register pending measurements; `NodeList` reads their geometry together in its layout effect after sibling editor refs have projected their content. This avoids alternating rich-content DOM writes and forced layout during view switching. The pending set is bounded by attached rows and cleared each commit. ResizeObserver owns later geometry changes. Batched measurement changes no document state or caret authority and causes no writes or syncs of its own; measurement CPU is proportional to attached rows.
 
-Agenda day sections render through the same `NodeList` (§8.1.2), so their rows use this batching and its observer path.
-
 #### 8.4.4 Scroll Correction after Measurement
 
-For measurements within the same row projection, `measuredScrollDelta` finds the first visible row in the old offsets and compares its new offset. `NodeList` publishes that correction with the projected viewport, then applies the native scroll correction after React commits and before reveal or restoration. Pending correction lives in React state; a commit-only identity guard prevents replay. It rejects a correction across structural versions or a change of row count; Agenda day lists share the store's structural version.
+For measurements within the same row projection, `measuredScrollDelta` finds the first visible row in the old offsets and compares its new offset. `NodeList` publishes that correction with the projected viewport, then applies the native scroll correction after React commits and before reveal or restoration. Pending correction lives in React state; a commit-only identity guard prevents replay. It rejects a correction across structural versions or a change of row count.
 
 Each correction captures the live native scroll position immediately before its synchronous layout transition. The list flushes external measurement publication. `scrollViewportAfterMeasurement` subtracts any native clamp caused by a smaller scroll extent before applying the remaining correction. It uses the captured position and new maximum, rather than treating intervening user movement as a layout delta. `NodeList` consumes the previous correction before sampling another batch of mounted rows, so consecutive commits capture the corrected position.
 
@@ -54,13 +52,13 @@ Performance assessment (PRODUCT.md §22.1): the correction costs a binary search
 
 #### 8.4.5 Row Grid and Number Column
 
-Tree and Agenda use the same two-column grid: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width; on desktop the column also has a minimum width (`--number-column-min`). CSS caps editable text at `120ch` of the editor font without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
+The list uses a two-column grid: a hidden number-font sizer and the outline content. Both preference states retain the sizer, whose digit count comes from the full displayed list rather than the mounted window. Number glyphs and the selected-row background use that same font cell width; on desktop the column also has a minimum width (`--number-column-min`). CSS caps editable text at `120ch` of the editor font without capping row feedback. The grid uses no DOM polling or font-measurement loop. The digit count is constant retained state and causes no document copies, disk writes or syncs.
 
 ---
 
 ### 8.5 Line Numbers
 
-`use-line-numbers.ts` owns the shared Tree/Agenda line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor. Electron uses the boolean preference store (§16.3) through validated IPC, while the browser uses its preferences object store. Numbering uses visible-row indices independently of the mounted window. Only rendered note rows receive number elements.
+`use-line-numbers.ts` owns the line-number preference and its literal Control shortcut. The command panel uses the same setter. Both platform entries read it before mounting the editor. Electron uses the boolean preference store (§16.3) through validated IPC, while the browser uses its preferences object store. Numbering uses visible-row indices independently of the mounted window. Only rendered note rows receive number elements.
 
 Each toggle writes one boolean preference, with no document write or sync. Numbering is constant work per mounted row. No per-edit history or unbounded cache is retained. Large-list rendering coverage guards mounting bounds and numbering across window boundaries.
 

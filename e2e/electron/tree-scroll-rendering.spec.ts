@@ -2,7 +2,7 @@
 import { expect, launchTree, seedDocument, setCursor, test } from './fixtures'
 
 // A Tree editor holds the same collapsed caret in Vim Insert as in standard editing, so the pinned input does not differ
-// by editing mode. agenda-scroll-rendering.spec.ts keeps both modes for Agenda, whose Vim selection is a Normal range.
+// by editing mode.
 test.describe('Tree scroll rendering', () => {
   // The Electron renderer presents each scroll offset before the scroll event that commits the next row window.
   // @requirement PRODUCT.md §20.1

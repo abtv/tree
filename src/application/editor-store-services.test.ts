@@ -12,26 +12,18 @@ it('does not write an absent Vim register to an available clipboard service', as
   expect(writeClipboardContent).not.toHaveBeenCalled()
 })
 
-it.each(['search-result', 'agenda-history'] as const)(
-  'invalidates renderer layout after %s navigation',
-  async (command) => {
-    vi.useFakeTimers()
-    const store = await setup()
-    if (command === 'agenda-history') {
-      store.openAgenda()
-      store.editText('root', 'Changed')
-    }
-    const before = store.getSnapshot()
-    if (before.status !== 'ready') throw new Error('Expected ready editor')
+it('invalidates renderer layout after search-result navigation', async () => {
+  vi.useFakeTimers()
+  const store = await setup()
+  const before = store.getSnapshot()
+  if (before.status !== 'ready') throw new Error('Expected ready editor')
 
-    if (command === 'search-result') store.openSearchResult('other')
-    else store.undo()
+  store.openSearchResult('other')
 
-    const after = store.getSnapshot()
-    if (after.status !== 'ready') throw new Error('Expected ready editor')
-    expect(after.structuralVersion).toBeGreaterThan(before.structuralVersion)
-  },
-)
+  const after = store.getSnapshot()
+  if (after.status !== 'ready') throw new Error('Expected ready editor')
+  expect(after.structuralVersion).toBeGreaterThan(before.structuralVersion)
+})
 
 it('does not save the view when hiding search has no folds to close', async () => {
   vi.useFakeTimers()
@@ -189,49 +181,25 @@ it.each(['copy', 'vim'] as const)('clears a failed %s write before a later paste
   })
 })
 
-it.each([false, true])(
-  'retains a finite saved row position when measurement is invalid (Agenda: %s)',
-  async (agenda) => {
-    vi.useFakeTimers()
-    const save = vi.fn<EditorServices['save']>(async () => undefined)
-    const store = await setup({
-      save,
-      load: async () => ({
-        version: 4,
-        document: { roots: [{ id: 'root', text: 'root', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'root' },
-        view: { expandedIds: [], selectedRowTop: 40 },
-      }),
-    })
-    store.registerSelectedRowTopReader(() => NaN)
-    if (agenda) store.openAgenda()
-
-    store.editText('root', 'changed')
-    await store.flushPersistence()
-
-    expect(save).toHaveBeenCalled()
-    expect(save.mock.calls.at(-1)?.[0].view?.selectedRowTop).toBe(40)
-  },
-)
-
-it('restores an expanded descendant and its cursor when closing Agenda', async () => {
+it('retains a finite saved row position when measurement is invalid', async () => {
   vi.useFakeTimers()
+  const save = vi.fn<EditorServices['save']>(async () => undefined)
   const store = await setup({
+    save,
     load: async () => ({
       version: 4,
-      document: { roots: [{ id: 'root', text: 'Root', children: [{ id: 'child', text: 'Child', children: [] }] }] },
-      location: { currentParentId: null, selectedNodeId: 'child' },
-      view: { expandedIds: ['root'] },
+      document: { roots: [{ id: 'root', text: 'root', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+      view: { expandedIds: [], selectedRowTop: 40 },
     }),
   })
-  store.openAgenda(3)
+  store.registerSelectedRowTopReader(() => NaN)
 
-  store.closeAgenda()
+  store.editText('root', 'changed')
+  await store.flushPersistence()
 
-  expect(store.getSnapshot()).toMatchObject({
-    location: { currentParentId: null, selectedNodeId: 'child' },
-    focus: { nodeId: 'child', cursor: 3 },
-  })
+  expect(save).toHaveBeenCalled()
+  expect(save.mock.calls.at(-1)?.[0].view?.selectedRowTop).toBe(40)
 })
 
 async function setup(overrides: Partial<EditorServices> = {}) {

@@ -1,24 +1,20 @@
 // @editing-modes: both
-import { dayNumberOf } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
 import {
   test,
   expect,
   launchTree,
   seedDocument,
   setCursor,
-  setAgendaToday,
   clickApplicationMenuItem,
   clickApplicationMenuQuit,
   describeForEachEditingMode,
   readPersisted,
   setMainWindowContentSize,
-  showView,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
-// editor-search.test.ts and editor-search-folds.property.test.ts own match navigation, Agenda scope and the folds search
-// opens and closes; App.agenda-search.test.tsx and App.local-search.test.tsx check Find through the real App and store.
+// editor-search.test.ts and editor-search-folds.property.test.ts own match navigation and the folds search opens and
+// closes; App.local-search.test.tsx checks Find through the real App and store.
 // This spec keeps the native Find menu, window size, real focus and pointer interruptions, and quitting with Find open.
 describeForEachEditingMode('Local search', ({ mode }) => {
   // @requirement PRODUCT.md §20.2.26
@@ -666,27 +662,21 @@ test.describe('Local search Vim modes', () => {
     },
   )
 
-  test('ends Replace when Find moves to a different Agenda day', { tag: '@input' }, async ({ userDataDir }) => {
-    const day = (day: number) => agendaDayId(dayNumberOf({ year: 2026, month: 10, day }))
+  // @requirement PRODUCT.md §20.2.26
+  test('ends Replace when Find moves to another node', { tag: '@input' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      version: 8,
-      view: { expandedIds: [] },
       document: {
-        roots: [{ id: 'origin', text: 'Tree origin', children: [] }],
-        agendaDays: [
-          { id: day(9), text: '2026-10-09', children: [{ id: 'one', text: 'alpha ', children: [] }] },
-          { id: day(10), text: '2026-10-10', children: [{ id: 'two', text: 'needle', children: [] }] },
+        roots: [
+          { id: 'one', text: 'alpha ', children: [] },
+          { id: 'two', text: 'needle', children: [] },
         ],
       },
-      location: { currentParentId: null, selectedNodeId: 'origin' },
+      location: { currentParentId: null, selectedNodeId: 'one' },
     })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setAgendaToday(window)
-    await showView(app, 'agenda')
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const first = window.locator('[data-node-id="one"] .node-input')
     const next = window.locator('[data-node-id="two"] .node-input')
-    await first.click()
-    await window.keyboard.type('0lRZ')
+    await window.keyboard.type('lRZ')
     await window.keyboard.press('Meta+f')
     await window.getByRole('textbox', { name: 'Search', exact: true }).fill('needle')
     await expect(window.locator('.search-count')).toHaveText('1')
@@ -697,9 +687,7 @@ test.describe('Local search Vim modes', () => {
     await window.keyboard.type('Q')
 
     await expect(first).toHaveValue('aZpha ')
-    await showView(app, 'tree')
-
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Tree origin')
+    await expect(next).toHaveText('needle')
   })
 
   // @requirement PRODUCT.md §20.2.26

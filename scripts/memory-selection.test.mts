@@ -43,7 +43,7 @@ it('selects the release memory guards and detector checks without timing tests o
       'fresh application process footprint',
       'sustained-10000 structural edits keep renderer memory bounded',
       'does not grow the renderer heap unboundedly when expanding many branches',
-      'releases canceled scans across query refinement and presentation switches',
+      'releases canceled scans across query refinement',
       'detects deliberately retained rendererHeap allocations',
       'detects deliberately retained mainHeap allocations',
       'detects deliberately retained mainWorkingSet allocations',

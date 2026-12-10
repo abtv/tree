@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 
 /**
  * The read-only heading of an open keyword view (`docs/PRODUCT.md` §20.16.4). It is not an editor: when
- * it holds the selection it takes focus and draws a caret over its first character, as an Agenda row
- * without an editor does.
+ * it holds the selection it takes focus and draws a caret over its first character.
  */
 export function KeywordHeading({
   label,
@@ -46,7 +45,7 @@ export function KeywordHeading({
         {selected ? (
           <>
             {/* The caret covers the first code point, never half of a surrogate pair. */}
-            <span className="agenda-caret">{[...label][0]}</span>
+            <span className="row-caret">{[...label][0]}</span>
             {label.slice([...label][0]!.length)}
           </>
         ) : (

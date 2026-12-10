@@ -10,10 +10,9 @@ import {
   node,
   pressShifted,
   seedDocument,
-  setAgendaToday,
+  setFixedToday,
   setMainWindowContentSize,
   screenshotContentSize,
-  showView,
   test,
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
@@ -277,22 +276,6 @@ test(
 
     await expect(prompt).toHaveValue('apple')
 
-    await prompt.fill('discard on view change')
-    await showView(app, 'agenda')
-
-    await expect(window.locator('.agenda-notebook')).toHaveCount(1)
-    await expect(prompt).toHaveCount(0)
-    await expect(window.locator('.search-count')).toHaveCount(0)
-
-    await showView(app, 'tree')
-
-    await expect(window.locator('.agenda-notebook')).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
-
-    await window.keyboard.press('/')
-
-    await expect(prompt).toHaveValue('apple')
-
     await closeApp(app)
   },
 )
@@ -417,7 +400,7 @@ test(
     await setMainWindowContentSize(app, screenshotContentSize)
     const row = window.locator('[data-node-id="one"]')
 
-    await setAgendaToday(window)
+    await setFixedToday(window)
     const before = await row.boundingBox()
     for (const appearance of ['light', 'dark'] as const) {
       await window.emulateMedia({ colorScheme: appearance })

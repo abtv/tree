@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { dayNumberOf } from '../domain/calendar-date'
 import { KeywordMatcher } from '../domain/keywords'
-import { agendaDecorations, treeDecorations } from './date-decorations'
+import { treeDecorations } from './date-decorations'
 import { DATE_LIKE_CLASS, richTextHtml, setSelectionRange, updateDateLikeUnderline } from './editor-dom'
 
 const node = (text: string, links?: { start: number; end: number; url: string }[]) => ({
@@ -36,7 +36,6 @@ it.each([
       .map(({ start, end }) => text.slice(start, end))
 
   expect(underlined()).toEqual(expected)
-  expect(underlined(agendaDecorations(value, today, today, keywords))).toEqual(expected)
 })
 
 // @requirement PRODUCT.md §20.11
@@ -44,9 +43,8 @@ it('leaves #, @ and & text undecorated and still colors a date that follows #', 
   const day = dayNumberOf({ year: 2026, month: 10, day: 8 })
 
   expect(treeDecorations(node('#topic @Anna_Smith &weekly-review'), day)).toBeUndefined()
-  expect(agendaDecorations(node('#topic @Anna_Smith &weekly-review'), day, day)).toEqual([])
   expect(treeDecorations(node('#Work #2026-10-08'), day)).toEqual([
-    { start: 7, end: 17, className: 'agenda-date-active date-today' },
+    { start: 7, end: 17, className: 'date-text date-today' },
   ])
 })
 
@@ -61,15 +59,6 @@ describe('date-like decorations', () => {
 
     expect(treeDecorations(node(text, [{ start: 0, end: 10, url: 'https://example.com' }]))).toBeUndefined()
   })
-  it('orders Agenda decorations by position across valid and resembling dates', () => {
-    const day = dayNumberOf({ year: 2026, month: 10, day: 14 })
-
-    expect(agendaDecorations(node('2026-02-31 a 2026-10-14 b 2026-11-20'), day, day)).toEqual([
-      { start: 0, end: 10, className: DATE_LIKE_CLASS },
-      { start: 13, end: 23, className: 'agenda-date-active date-today' },
-      { start: 26, end: 36, className: 'agenda-date-secondary date-future' },
-    ])
-  })
 })
 
 // @requirement PRODUCT.md §20.11
@@ -79,23 +68,18 @@ describe('Tree date visualization', () => {
       treeDecorations(node('2026-02-31 a 2026-10-14 b 2026-11-20'), dayNumberOf({ year: 2026, month: 10, day: 14 })),
     ).toEqual([
       { start: 0, end: 10, className: DATE_LIKE_CLASS },
-      { start: 13, end: 23, className: 'agenda-date-active date-today' },
-      { start: 26, end: 36, className: 'agenda-date-active date-future' },
+      { start: 13, end: 23, className: 'date-text date-today' },
+      { start: 26, end: 36, className: 'date-text date-future' },
     ])
   })
-  it('compares calendar days across year boundaries independently of the Agenda occurrence', () => {
+  it('compares calendar days across year boundaries', () => {
     const today = dayNumberOf({ year: 2027, month: 1, day: 1 })
     const value = node('2026-12-31 2027-01-01 2027-01-02')
 
     expect(treeDecorations(value, today)?.map((item) => item.className)).toEqual([
-      'agenda-date-active date-past',
-      'agenda-date-active date-today',
-      'agenda-date-active date-future',
-    ])
-    expect(agendaDecorations(value, today + 1, today).map((item) => item.className)).toEqual([
-      'agenda-date-secondary date-past',
-      'agenda-date-secondary date-today',
-      'agenda-date-active date-future',
+      'date-text date-past',
+      'date-text date-today',
+      'date-text date-future',
     ])
   })
   it('excludes hyperlink dates and dates with touching digits', () => {

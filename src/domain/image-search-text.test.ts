@@ -1,6 +1,4 @@
-import { describe, expect, it } from 'vitest'
-import { dayNumberOf, formatCanonicalDate } from './calendar-date'
-import { agendaDayId } from './document-agenda'
+import { expect, it } from 'vitest'
 import { attachmentSummary } from './document-attachments'
 import { imageSearchTextEnrichment } from './image-search-text'
 import type { TreeNode } from './document-types'
@@ -98,68 +96,6 @@ it('reuses the previous image position for an edited document without reading un
 
   expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
   expect(branchReads).toBe(0)
-})
-
-// @requirement PRODUCT.md §15.1
-// @requirement PRODUCT.md §23.1
-describe('an image in an Agenda day', () => {
-  const day = (dayOfMonth: number, children: TreeNode[]): TreeNode => {
-    const date = { year: 2026, month: 12, day: dayOfMonth }
-    return { id: agendaDayId(dayNumberOf(date)), text: formatCanonicalDate(date), children }
-  }
-
-  it('updates only the Agenda days and keeps the Tree roots', () => {
-    const roots = [{ id: 'tree', text: 'Tree', children: [] }]
-    const untouchedDay = day(3, [image('other', 'Other recognition')])
-    const nested = { id: 'parent', text: '', children: [image('target')] }
-    const document = { roots, agendaDays: [untouchedDay, day(4, [nested])] }
-
-    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
-
-    expect(result.roots).toBe(roots)
-    expect(result.agendaDays![0]).toBe(untouchedDay)
-    expect(result.agendaDays![1]!.children[0]!.children[0]!.attachment?.searchText).toBe('Recognized')
-    expect(document.agendaDays[1]!.children[0]!.children[0]!.attachment?.searchText).toBeUndefined()
-  })
-
-  it('updates only the Tree roots and keeps the unchanged list of Agenda days', () => {
-    const agendaDays = [day(3, [image('other', 'Other recognition')]), day(4, [image('another')])]
-    const document = { roots: [image('target')], agendaDays }
-
-    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
-
-    expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
-    expect(result.agendaDays).toBe(agendaDays)
-  })
-
-  it('updates the same image wherever it appears, in Tree and in Agenda', () => {
-    const otherRoot = image('tree-only', 'Other recognition')
-    const otherDay = day(3, [image('agenda-only', 'Other recognition')])
-    const agendaReference = { ...image('target'), id: 'agenda-reference' }
-    const document = {
-      roots: [otherRoot, image('target')],
-      agendaDays: [otherDay, day(4, [agendaReference])],
-    }
-
-    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
-
-    expect(result.roots).toHaveLength(2)
-    expect(result.roots[0]).toBe(otherRoot)
-    expect(result.roots[1]!.attachment?.searchText).toBe('Recognized')
-    expect(result.agendaDays).toHaveLength(2)
-    expect(result.agendaDays![0]).toBe(otherDay)
-    expect(result.agendaDays![1]!.children[0]!.attachment?.searchText).toBe('Recognized')
-  })
-
-  it('treats an empty list of Agenda days like a document without any', () => {
-    const agendaDays: TreeNode[] = []
-    const document = { roots: [image('target')], agendaDays }
-
-    const result = imageSearchTextEnrichment('target', 'Recognized')(document)
-
-    expect(result.roots[0]!.attachment?.searchText).toBe('Recognized')
-    expect(result.agendaDays).toBe(agendaDays)
-  })
 })
 
 // @requirement PRODUCT.md §22.1

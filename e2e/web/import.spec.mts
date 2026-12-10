@@ -86,8 +86,8 @@ test('imports an exported archive into another browser profile after confirmatio
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
   await expect(dialog.locator('p')).toHaveText([
-    new RegExp(`^“${archiveName.replaceAll('.', '\\.')}” \\(\\d+(\\.\\d)? KB\\) contains 9 nodes and 2 images\\.$`),
-    'Your current notes have 5 nodes and 0 images. Importing replaces them, and this cannot be undone.',
+    new RegExp(`^“${archiveName.replaceAll('.', '\\.')}” \\(\\d+(\\.\\d)? KB\\) contains 8 nodes and 2 images\\.$`),
+    'Your current notes have 4 nodes and 0 images. Importing replaces them, and this cannot be undone.',
     '1 image that the notes use is not in the archive. Its node will show “Image could not be loaded.”',
     '',
   ])

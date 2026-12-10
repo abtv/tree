@@ -67,10 +67,10 @@ it.each([
   ['Top level', 'lev top', true],
   ['Top level', 'Top', true],
   ['Top level', 'TOP', false],
-  ['Top level', 'top agenda', false],
-  ['Agenda', 'gen', true],
-  ['Agenda', '   ', false],
-  ['Agenda', '', false],
+  ['Top level', 'top starred', false],
+  ['Starred', 'arr', true],
+  ['Starred', '   ', false],
+  ['Starred', '', false],
 ])('requires every term to match the text literally (%s, %s)', (text, query, expected) => {
   expect(matchesEvery(text, query)).toBe(expected)
 })

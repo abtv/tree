@@ -7,7 +7,6 @@ export const linuxFiles = [
   'undo-sessions',
   'vim-counters',
   'local-search',
-  'agenda-search',
   'emoji-completion',
   'external-drop',
   'csp',

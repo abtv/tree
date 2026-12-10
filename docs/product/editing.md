@@ -45,7 +45,7 @@ In Normal mode, `h` and `l` move across the node's visible text characters and i
 
 In Tree Normal mode, `l` from the final character selects the next visible row at its first character, and `h` from the first character selects the previous visible row at its final character. An attached image is the final character; an empty node without an image has one position. Crossing a node boundary consumes one movement step, and counts continue across as many visible rows as needed.
 
-The order includes expanded descendants and the editable current-parent heading before its first child; hidden descendants are skipped, and the current location stays unchanged. At the outer boundaries, movement stops and preserves the active caret. This deliberate Vim divergence allows continuous horizontal navigation through the outline. Character Visual and operator motions remain within their node. Agenda applies the same character and boundary steps to its visible rows (§23.4).
+The order includes expanded descendants and the editable current-parent heading before its first child; hidden descendants are skipped, and the current location stays unchanged. At the outer boundaries, movement stops and preserves the active caret. This deliberate Vim divergence allows continuous horizontal navigation through the outline. Character Visual and operator motions remain within their node.
 
 When the caret is at the beginning of a node and the user presses `←`:
 
@@ -68,7 +68,7 @@ At any other caret position, `←` and `→` retain their ordinary text-editing 
 
 ### 5.1 Enter
 
-In standard editing and Vim Insert, `Enter` on a note in Tree or Agenda creates a node or splits its text according to the caret position. An Agenda day heading has the creation rule in §23.11. Vim Normal `Enter` on a note keeps its image-preview and hyperlink behavior (see §20.2).
+In standard editing and Vim Insert, `Enter` on a note creates a node or splits its text according to the caret position. Vim Normal `Enter` on a note keeps its image-preview and hyperlink behavior (see §20.2).
 
 When a completion popup is open in standard editing or Vim Insert, plain `Enter` accepts its selected suggestion instead (§20.9, §20.12). Dismiss it with `Escape` before pressing `Enter` to keep the literal expression and create or split a node.
 
@@ -215,7 +215,7 @@ This shortcut must remain exactly `Cmd+,`. It pairs with `Cmd+.` (§6.1) for ent
 
 In Vim Normal mode, `Ctrl+o` performs the same one-level navigation.
 
-When leaving, the real parent of the node being left becomes the current parent. If that node has no parent, Tree shows the root level. Tree selects and focuses the node just left. This can show a different list from the one the user entered from when entry used inline expansion or Agenda.
+When leaving, the real parent of the node being left becomes the current parent. If that node has no parent, Tree shows the root level. Tree selects and focuses the node just left. This can show a different list from the one the user entered from when entry used inline expansion.
 
 Example:
 
@@ -257,8 +257,8 @@ Going back works like Back in a file browser: the row of the node the user enter
 
 Navigating to an ancestor through the location path (§2.2) restores the position of the node it selects in the same way, so one click on an ancestor segment gives the same result as the equivalent number of `Cmd+,` presses (§20.7).
 
-* The position applies only when going back shows the list in which the row stood. After entering a row shown by inline expansion (§2.4), Agenda or a keyword view (§20.16.4), going back shows a different list, and §20.8 applies.
-* A position is kept while its node remains the current parent or one of its ancestors, whatever navigation happens in between, such as search, a starred view, Agenda, or undo. A keyword view keeps the path to its Tree origin while that origin is valid (§20.16.4). A position is forgotten as soon as the node leaves that path, even if the current parent stays the same and a later Undo or Redo restores the path. A position is used once: the next entry into the node records a new one.
+* The position applies only when going back shows the list in which the row stood. After entering a row shown by inline expansion (§2.4) or a keyword view (§20.16.4), going back shows a different list, and §20.8 applies.
+* A position is kept while its node remains the current parent or one of its ancestors, whatever navigation happens in between, such as search, a starred view, or undo. A keyword view keeps the path to its Tree origin while that origin is valid (§20.16.4). A position is forgotten as soon as the node leaves that path, even if the current parent stays the same and a later Undo or Redo restores the path. A position is used once: the next entry into the node records a new one.
 * When the position cannot be restored exactly — the window is now shorter, rows above the row were deleted or collapsed, or the row has grown — the row is placed as close to it as the content allows while the whole row stays visible. A row taller than the content area shows its start at the top of the content area. A row that was scrolled out of view when the user entered it returns at the nearest edge of the content area. These are the same limits as the launch restore of §16.1, and they keep the destination visible as §20.8 requires.
 * While rows are measured and images load after going back, the row keeps its restored position until the user scrolls, as in §20.8 under Changing Geometry.
 
@@ -314,7 +314,7 @@ In Tree standard editing and Vim Insert, plain `Backspace` with a collapsed text
 
 Otherwise, if the current node and its immediately preceding sibling both have nonempty text, no children and no attachment, the command joins them. It appends the current text unchanged, without inserting a space, to the preceding sibling. The preceding sibling keeps its ID; hyperlink ranges move with their text. Selection moves to that sibling with the text caret at the join, while location and editing mode remain unchanged. Nodes with different parents never join, even if their rows are adjacent on screen.
 
-If neither rule applies, nothing changes. The editable current-parent heading cannot be removed or joined this way. Each removal or join is one undoable change. A successful change interrupts Vim Insert recording while keeping the previous repeatable change; a no-op keeps the Insert recording. Backspace on an empty current node follows §8.2, and Backspace with selected text or a caret after position zero is ordinary text editing. Agenda joins only notes in the same day (§23.10).
+If neither rule applies, nothing changes. The editable current-parent heading cannot be removed or joined this way. Each removal or join is one undoable change. A successful change interrupts Vim Insert recording while keeping the previous repeatable change; a no-op keeps the Insert recording. Backspace on an empty current node follows §8.2, and Backspace with selected text or a caret after position zero is ordinary text editing.
 
 ---
 
@@ -378,11 +378,11 @@ The undo/redo history retains at most the 200 most recent entries. A history ent
 
 ## 11. Drag and Drop
 
-External drops are not accepted anywhere in the desktop window or browser page, including Tree, Agenda, text fields, and dialogs. Dropping text, HTML, links, images, or files must not insert content, load resources, navigate, or import notes. This deliberately limits native drag-and-drop for security (§1.3); use clipboard paste or the explicit import commands to bring in content. Internal node movement described below is available.
+External drops are not accepted anywhere in the desktop window or browser page, including the node list, text fields, and dialogs. Dropping text, HTML, links, images, or files must not insert content, load resources, navigate, or import notes. This deliberately limits native drag-and-drop for security (§1.3); use clipboard paste or the explicit import commands to bring in content. Internal node movement described below is available.
 
 Mouse drag-and-drop moves one node together with its subtree. Between-row gaps can reorder siblings or move the node to another parent. Dropping onto the middle of a node row makes the dragged node its last child. Dropping onto an ancestor breadcrumb segment or the root glyph appends to that destination and follows it, as specified in §2.2.
 
-On touch devices, holding the empty gutter beside a node or its trailing row margin starts the same drag after 200 ms. Holding text uses native text selection and its magnifier. The node dot and fold arrow keep the actions of §2.1 and §2.4. Touch dragging uses Tree's destinations and cancellation rules. In Agenda, a drag stays within the note's day (§23.12). Moving more than 4 pixels before activation or releasing early cancels the hold. Browser scrolling, text selection and callouts are disabled only on the empty drag surfaces, preserving native gestures over text and elsewhere.
+On touch devices, holding the empty gutter beside a node or its trailing row margin starts the same drag after 200 ms. Holding text uses native text selection and its magnifier. The node dot and fold arrow keep the actions of §2.1 and §2.4. Touch dragging uses Tree's destinations and cancellation rules. Moving more than 4 pixels before activation or releasing early cancels the hold. Browser scrolling, text selection and callouts are disabled only on the empty drag surfaces, preserving native gestures over text and elsewhere.
 
 Node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the caret at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row.
 

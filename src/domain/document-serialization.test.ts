@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { historicalNotes } from '../../e2e/document-formats'
-import { dayNumberOf } from './calendar-date'
-import { agendaDayId } from './document-agenda'
+import { historicalNotes, readHistoricalNotes } from '../../e2e/document-formats'
 import {
   MAX_DOCUMENT_DEPTH,
   assertDocument,
@@ -32,15 +30,22 @@ const validState = {
 
 const rootLocation = { currentParentId: null, selectedNodeId: 'root' }
 
-const agendaDay = dayNumberOf({ year: 2026, month: 12, day: 3 })
-
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
-  const current = serializeState({ ...validState.document, agendaDays: [] }, validState.location).version
-  const newer = current + 1
+  const written = serializeState(validState.document, validState.location).version
+  // Version 8 stored the removed Agenda. It stays readable, so it is not a newer version (ADR 0040).
+  const newestReadable = 8
+  const newer = newestReadable + 1
 
+  expect(written).toBe(7)
   expect(hasNewerDocumentVersion({ version: newer })).toBe(true)
-  for (const value of [null, { version: current }, { version: newer + 0.5 }, { version: String(newer) }]) {
+  for (const value of [
+    null,
+    { version: written },
+    { version: newestReadable },
+    { version: newer + 0.5 },
+    { version: String(newer) },
+  ]) {
     expect(hasNewerDocumentVersion(value)).toBe(false)
   }
 })
@@ -453,17 +458,7 @@ const cases: PersistedStateCase[] = [
       tabs: { active: 0, list: [{}, { location: rootLocation, selectedRowTop: -1 }] },
     },
     { name: 'a pin that is not true', tabs: { active: 0, list: [{ pinned: false }] } },
-    { name: 'an Agenda flag that is not true', tabs: { active: 0, list: [{ agenda: false }] } },
-    { name: 'an Agenda flag that is not a boolean', tabs: { active: 0, list: [{ agenda: 'yes' }] } },
     { name: 'a keyword that is not text', tabs: { active: 0, list: [{ keyword: 1 }] } },
-    {
-      name: 'a keyword in the tab that shows Agenda',
-      tabs: { active: 0, list: [{}, { location: rootLocation, agenda: true, keyword: 'Root' }] },
-    },
-    {
-      name: 'two tabs that show Agenda',
-      tabs: { active: 0, list: [{ agenda: true }, { location: rootLocation, agenda: true }] },
-    },
     { name: 'no value', tabs: null },
     { name: 'a list wrapper that is an array', tabs: [] },
     { name: 'no tab list', tabs: { active: 0 } },
@@ -493,65 +488,47 @@ const cases: PersistedStateCase[] = [
     decision: 'reject' as const,
     error: 'The saved view state is invalid.',
   })),
-  ...agendaDayCases(),
+  ...removedAgendaCases(),
 ]
 
 function workspaceTabsState(workspaceTabs: unknown): unknown {
   return { ...validState, version: 8, view: { expandedIds: [], workspaceTabs } }
 }
 
-function agendaDayRoot(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return { id: agendaDayId(agendaDay), text: '2026-12-03', children: [], ...overrides }
-}
-
-function agendaDaysState(agendaDays: unknown): unknown {
-  return {
+/**
+ * Version 8 stored the removed Agenda. Its fields are not read, so no value in them can make a file that
+ * an earlier build saved an invalid candidate (ADR 0040).
+ */
+function removedAgendaCases(): PersistedStateCase[] {
+  const day = { id: 'agenda-day:20791', text: '2026-12-03', children: [{ id: 'dated', text: 'Dated', children: [] }] }
+  const withDays = (agendaDays: unknown): unknown => ({
     ...validState,
     version: 8,
     document: { ...validState.document, agendaDays },
     view: { expandedIds: [] },
-  }
-}
-
-function agendaDayCases(): PersistedStateCase[] {
-  const invalidDay = 'The saved Agenda day is invalid.'
-  const rejected = [
-    { name: 'a day root that is null', days: [null] },
-    { name: 'a day root that is not a record', days: ['2026-12-03'] },
-    {
-      name: 'a day root whose id is an array holding a day id',
-      days: [agendaDayRoot({ id: [agendaDayId(agendaDay)] })],
-    },
-    { name: 'a day root whose id is not a day id', days: [agendaDayRoot({ id: 'note' })] },
-    { name: 'a day root with link ranges', days: [agendaDayRoot({ links: [] })] },
-    {
-      name: 'a day root with an attachment',
-      days: [agendaDayRoot({ attachment: { id: '2d08108e-8913-45a3-a91b-8c6bef24cb12', mimeType: 'image/png' } })],
-    },
-    { name: 'a marked day root', days: [agendaDayRoot({ marked: true })] },
-    { name: 'a starred day root', days: [agendaDayRoot({ starred: true })] },
-    { name: 'a struck-through day root', days: [agendaDayRoot({ struckThrough: true })] },
-  ].map(({ name, days }): PersistedStateCase => ({
-    name: `rejects Agenda days with ${name}`,
-    state: agendaDaysState(days),
-    decision: 'reject',
-    error: invalidDay,
-  }))
+  })
+  const withFolds = (agendaFolds: unknown): unknown => ({
+    ...validState,
+    version: 8,
+    view: { expandedIds: [], agendaFolds },
+  })
 
   return [
+    { name: 'the days of the removed Agenda', state: withDays([day]) },
+    { name: 'a day of the removed Agenda that repeats a Tree id', state: withDays([{ ...day, id: 'root' }]) },
+    { name: 'days of the removed Agenda that are not a list', state: withDays('not a list') },
+    { name: 'a day of the removed Agenda that is not a record', state: withDays([null]) },
+    { name: 'the fold choices of the removed Agenda', state: withFolds({ days: [20791], overdueWeeks: [] }) },
+    { name: 'fold choices of the removed Agenda that are not a record', state: withFolds('folded') },
     {
-      name: 'accepts a canonical Agenda day with notes',
-      state: agendaDaysState([agendaDayRoot({ children: [{ id: 'dated', text: 'Dated', children: [] }] })]),
-      decision: 'accept',
+      name: 'workspace tabs that showed the removed Agenda',
+      state: workspaceTabsState({ active: 0, list: [{ agenda: true }, { location: rootLocation, agenda: true }] }),
     },
-    ...['not a list', {}].map((days): PersistedStateCase => ({
-      name: `rejects Agenda days that are ${typeof days === 'string' ? 'text' : 'an object'}`,
-      state: agendaDaysState(days),
-      decision: 'reject',
-      error: 'Agenda days must be an array.',
-    })),
-    ...rejected,
-  ]
+    {
+      name: 'a workspace tab flag of the removed Agenda that is not true',
+      state: workspaceTabsState({ active: 0, list: [{ agenda: 'yes' }] }),
+    },
+  ].map(({ name, state }): PersistedStateCase => ({ name: `accepts ${name}`, state, decision: 'accept' }))
 }
 
 describe('persisted state validator conformance', () => {
@@ -711,19 +688,61 @@ describe('persisted state validator conformance', () => {
   })
 
   // The same fixtures open through real files in the Electron and browser end-to-end suites.
-  it.each([1, 2, 3, 4, 5, 6, 7])('opens historical format %i and saves its notes in the current format', (version) => {
-    const stored = historicalNotes(version)
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'opens historical format %i and saves its notes in the current format',
+    (version) => {
+      const stored = historicalNotes(version)
+      const read = readHistoricalNotes(version)
+
+      expect(validatePersistedState(stored)).toBe(stored)
+
+      const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
+      const saved = serializeState(parsed.document, parsed.location, parsed.view)
+
+      expect(saved).toStrictEqual({
+        version: 7,
+        document: read.document,
+        location: read.location,
+        view: {
+          ...(read.view ?? { expandedIds: [] }),
+          // The store omits a single unpinned tab; serialization itself keeps the list it is given.
+          ...(version >= 8 ? { workspaceTabs: { active: 0, list: [{}] } } : {}),
+        },
+      })
+    },
+  )
+
+  // @requirement PRODUCT.md §27.1
+  it('reads a file saved with the removed Agenda without its days, fold choices and tab flags', () => {
+    const tree = { currentParentId: null, selectedNodeId: 'root' }
+    const stored = {
+      ...validState,
+      version: 8,
+      document: {
+        ...validState.document,
+        // A note of the removed Agenda may repeat a Tree id; the days are not read.
+        agendaDays: [{ id: 'agenda-day:20734', text: '2026-10-08', children: [validState.document.roots[0]] }],
+      },
+      view: {
+        expandedIds: [],
+        agendaFolds: { days: [20734], overdueWeeks: [] },
+        workspaceTabs: { active: 1, list: [{ location: tree, selectedRowTop: 12, agenda: true }, { pinned: true }] },
+      },
+    }
 
     expect(validatePersistedState(stored)).toBe(stored)
 
     const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
-    const saved = serializeState(parsed.document, parsed.location, parsed.view)
 
-    expect(saved).toEqual({
+    // The tab that showed Agenda reopens as an ordinary tab at its saved Tree place.
+    expect(parsed).toStrictEqual({
       version: 7,
-      document: stored.document,
-      location: stored.location,
-      view: stored.view ?? { expandedIds: [] },
+      document: validState.document,
+      location: validState.location,
+      view: {
+        expandedIds: [],
+        workspaceTabs: { active: 1, list: [{ location: tree, selectedRowTop: 12 }, { pinned: true }] },
+      },
     })
   })
 

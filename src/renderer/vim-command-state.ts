@@ -38,7 +38,6 @@ export interface VimCommandState {
   verticalGoal?:
     | {
         nodeId: string
-        agendaKey?: string
         cursor: number
         left: number
         viewportWidth: number
@@ -86,7 +85,6 @@ export type VimLeaderCommand =
   | 'toggle-mark'
   | 'toggle-keyword'
   | 'toggle-star'
-  | 'toggle-agenda'
   | 'toggle-fold'
   | 'show-about'
   | 'show-vim-help'
@@ -184,24 +182,23 @@ export function advanceVimLeader(
   if (key === 's') return 'global-search'
   if (key === 'r') return 'go-to-root'
   if (key === 'q') return 'quit'
-  if (key === 'p') return 'toggle-agenda'
   if (key === 'e') return 'toggle-fold'
   return 'consumed'
 }
 
 /**
  * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
- * Agenda rows deliberately recognize zero from the command count only and restart a non-operator
- * assembly; editable text retains its assembly.
+ * Read-only rows (the keyword heading and the shortcut reference) deliberately recognize zero from the
+ * command count only and restart a non-operator assembly; editable text retains its assembly.
  * Callers resolve awaited characters and their surface-specific prefixes before offering digits.
  */
-export function appendVimCount(state: VimCommandState, key: string, surface: 'editor' | 'agenda-row'): boolean {
+export function appendVimCount(state: VimCommandState, key: string, surface: 'editor' | 'read-only-row'): boolean {
   const pending = state.pending ?? { count: '', motionCount: '' }
   const activeCount = surface === 'editor' && pending.operator !== undefined ? pending.motionCount : pending.count
   const zeroContinues = activeCount !== ''
   if (!/^[1-9]$/u.test(key) && !(key === '0' && zeroContinues)) return false
 
-  if (surface === 'agenda-row' && pending.operator === undefined)
+  if (surface === 'read-only-row' && pending.operator === undefined)
     state.pending = { count: pending.count + key, motionCount: '' }
   else
     state.pending =

@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { agendaDay, expect, launchTree, round, seedDocument, setCalendarDate, test, toggleAgenda } from './fixtures'
+import { expect, launchTree, round, seedDocument, setCalendarDate, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
 interface MotionSample {
@@ -10,15 +10,11 @@ interface MotionSample {
 
 // @requirement PRODUCT.md §22.2
 // @requirement PRODUCT.md §20.2.9
-// @requirement PRODUCT.md §23.4
-for (const { view, size, start, scenario, processingBudgetMs } of [
-  { view: 'Agenda', size: 4_000, start: 0, scenario: 'agenda-vertical', processingBudgetMs: 7 },
-  { view: 'Agenda', size: 40_000, start: 39_500, scenario: 'agenda-vertical-tail', processingBudgetMs: 7 },
-  { view: 'Tree', size: 100_000, start: 99_500, scenario: 'tree-vertical-tail', processingBudgetMs: 10 },
+for (const { size, start, scenario, processingBudgetMs } of [
+  { size: 4_000, start: 0, scenario: 'tree-vertical', processingBudgetMs: 10 },
+  { size: 100_000, start: 99_500, scenario: 'tree-vertical-tail', processingBudgetMs: 10 },
 ]) {
-  test(`held Vim vertical motions remain responsive at row ${start} of ${size} in ${view}`, async ({
-    userDataDir,
-  }, info) => {
+  test(`held Vim vertical motions remain responsive at row ${start} of ${size}`, async ({ userDataDir }, info) => {
     const today = new Date(2026, 10, 16, 12)
     const rows = Array.from({ length: size }, (_, index) => ({
       id: `review-${index}`,
@@ -26,20 +22,12 @@ for (const { view, size, start, scenario, processingBudgetMs } of [
       children: [],
     }))
     seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: view === 'Tree' ? rows : [{ id: 'tree', text: 'Tree origin', children: [] }],
-        agendaDays: view === 'Agenda' ? [agendaDay(today, rows)] : [],
-      },
-      location: { currentParentId: null, selectedNodeId: view === 'Tree' ? 'review-0' : 'tree' },
+      document: { roots: rows },
+      location: { currentParentId: null, selectedNodeId: 'review-0' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await setCalendarDate(window, today)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
-    if (view === 'Agenda') {
-      await toggleAgenda(window)
-      await window.keyboard.press('j')
-    }
     const editor = (index: number) => window.locator(`.node-row[data-node-id="review-${index}"] .node-input`)
     await expect(window.locator('.node-list-windowed')).toBeVisible()
     await window.keyboard.type(`${start + 1}G`)

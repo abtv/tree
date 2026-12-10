@@ -62,7 +62,6 @@ async function setup(
   await store.initialize()
   save.mockClear()
   const commandState = createVimCommandState()
-  let menuViewCommands: ReturnType<typeof useCommandPanel>['menuViewCommands']
   let runFileCommand: ReturnType<typeof useCommandPanel>['runFileCommand']
   function Harness() {
     const panel = useCommandPanel({
@@ -76,13 +75,11 @@ async function setup(
       applyVimEnabled: async () => undefined,
       lineNumbers: false,
       applyLineNumbers: async () => undefined,
-      showView: (view) => (view === 'agenda' ? store.openAgenda() : store.closeAgenda()),
       toggleKeyword: () => undefined,
       shortcuts,
       menuCommands,
       workspaceTabs,
     })
-    menuViewCommands = panel.menuViewCommands
     runFileCommand = panel.runFileCommand
     return (
       <>
@@ -122,7 +119,6 @@ async function setup(
     historyWrite,
     appearanceWrite,
     save,
-    getMenuViewCommands: () => menuViewCommands,
     getRunFileCommand: () => runFileCommand,
   }
 }
@@ -234,9 +230,9 @@ describe('command panel owner', () => {
     fireEvent.keyDown(editor, { key: ':' })
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'find' } })
     await act(async () => fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' }))
-    await act(async () => finishRead(['show-tree']))
+    await act(async () => finishRead(['about-tree']))
 
-    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find', 'show-tree'])
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find', 'about-tree'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -249,16 +245,19 @@ describe('command panel owner', () => {
 
     fireEvent.keyDown(editor, { key: ':' })
     const input = screen.getByLabelText('Command')
-    fireEvent.change(input, { target: { value: 'show-' } })
-    expect(screen.getByLabelText('Commands').textContent).toBe('show-agenda,show-tree')
+    fireEvent.change(input, { target: { value: 'toggle-' } })
+    const [first, second, ...rest] = screen.getByLabelText('Commands').textContent.split(',')
+    expect([first, second]).toEqual(['toggle-always-on-top', 'toggle-keyword'])
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(screen.getByLabelText('Selected row').textContent).toBe('1')
 
-    await act(async () => finishRead(['show-tree']))
-    expect(screen.getByLabelText('Commands').textContent).toBe('show-tree,show-agenda')
+    await act(async () => finishRead(['toggle-keyword']))
+    expect(screen.getByLabelText('Commands').textContent).toBe(
+      ['toggle-keyword', 'toggle-always-on-top', ...rest].join(','),
+    )
     await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
 
-    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['show-tree'])
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-keyword'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -346,30 +345,6 @@ describe('command panel owner', () => {
     } finally {
       await act(async () => finishHistory())
     }
-  })
-
-  // @requirement PRODUCT.md §9.3
-  it.each(['native-dialog', 'aria-dialog'])('ignores menu view commands while a %s owns focus', async (kind) => {
-    const { store, getMenuViewCommands } = await setup()
-    const modal = document.createElement(kind === 'native-dialog' ? 'dialog' : 'div')
-    if (kind === 'native-dialog') modal.setAttribute('open', '')
-    else {
-      modal.setAttribute('role', 'dialog')
-      modal.setAttribute('aria-modal', 'true')
-    }
-    document.body.append(modal)
-    const before = store.getSnapshot()
-    try {
-      await act(async () => getMenuViewCommands().showAgenda())
-
-      expect(store.getSnapshot()).toBe(before)
-    } finally {
-      modal.remove()
-    }
-
-    await act(async () => getMenuViewCommands().showAgenda())
-
-    expect(store.getSnapshot()).toHaveProperty('agendaNotebook.today')
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -660,15 +635,4 @@ describe('command panel shortcuts per platform profile', () => {
       expect(screen.getByLabelText('Selected row').textContent).toBe('1')
     },
   )
-
-  // @requirement PRODUCT.md §1.5
-  it('keeps Ctrl+P navigation ahead of the Agenda command while the panel is open', async () => {
-    const { editor, store } = await setup('normal', true, false, OTHER_SHORTCUTS)
-    const open = vi.spyOn(store, 'openAgenda')
-
-    fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'p', ctrlKey: true })
-
-    expect(open).not.toHaveBeenCalled()
-  })
 })

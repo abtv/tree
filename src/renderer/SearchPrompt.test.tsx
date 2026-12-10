@@ -27,7 +27,7 @@ it('returns to the editor after confirming a Vim query', () => {
 })
 
 // @requirement PRODUCT.md §28.1
-it('claims Cmd+P in the find prompt without switching the view or asking Claude', () => {
+it('claims Cmd+P in the find prompt without asking Claude', () => {
   const store = createEditorStoreDouble()
   const restoreEditor = vi.fn()
   render(
@@ -43,7 +43,6 @@ it('claims Cmd+P in the find prompt without switching the view or asking Claude'
   screen.getByRole('textbox', { name: 'Search' }).dispatchEvent(event)
 
   expect(event.defaultPrevented).toBe(true)
-  expect(store.openAgenda).not.toHaveBeenCalled()
   expect(store.evaluateWithAgent).not.toHaveBeenCalled()
   expect(restoreEditor).not.toHaveBeenCalled()
 })

@@ -55,9 +55,7 @@ The menu bar has five menus, laid out as macOS applications do (§1.3):
 
 The Appearance and Vim Editing items have no status-bar toggles. Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Float on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.
 
-The desktop menu has no Tree or Agenda item. Desktop opens Agenda from the `Agenda` destination of Search, the command panel's `show-agenda` and `show-tree` commands (§20.2.28) and `<Leader>p` (§23.1). The native Export Notes… and Import Notes… items have text labels and show macOS symbols for export and import. Other native items have their standard text/check-mark presentation.
-
-In the browser, the menu's Tree and Agenda items invoke the same named view commands as the command panel, without additional shortcuts. Selecting the already open view does nothing. Switching views finishes buffered editing and follows §23.1. If the command panel is open, a browser menu view command first closes it and restores the editing surface before applying the named command. While a modal dialog or image preview is open, these commands do nothing and leave the modal's focus and return target intact.
+The native Export Notes… and Import Notes… items have text labels and show macOS symbols for export and import. Other native items have their standard text/check-mark presentation.
 
 ### 9.4 About Tree
 

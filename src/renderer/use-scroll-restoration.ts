@@ -21,7 +21,7 @@ function launchPlaceKey(store: EditorStore): string | undefined {
   if (state.status !== 'ready') return undefined
   const { tabs, active } = store.getWorkspaceTabs()
   const { currentParentId, selectedNodeId } = state.location
-  return JSON.stringify([tabs[active]?.id, currentParentId, selectedNodeId, state.agendaNotebook !== undefined])
+  return JSON.stringify([tabs[active]?.id, currentParentId, selectedNodeId])
 }
 
 /**

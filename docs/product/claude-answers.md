@@ -8,9 +8,9 @@ The feature is experimental and off by default. **Tree > Claude Answers (Experim
 
 ### 28.1 Asking
 
-`Cmd+P` in a Tree or Agenda node editor sends the selected node's text, without leading and trailing whitespace, to Claude.
+`Cmd+P` in a node editor sends the selected node's text, without leading and trailing whitespace, to Claude.
 
-* A node with empty text sends nothing, and so do the current-parent heading and an Agenda day heading, whose answer would land outside the displayed list (like `P`, §20.2.13).
+* A node with empty text sends nothing, and so does the current-parent heading, whose answer would land outside the displayed list (like `P`, §20.2.13).
 * Pending text edits commit first; a pending Vim command clears, and the editing mode, including a Visual selection, is otherwise unchanged.
 * A held `Cmd+P` sends one request: key repeats send nothing more.
 * Text that starts with `/`, such as a file path, is sent as a question; it never runs a Claude Code command or skill.

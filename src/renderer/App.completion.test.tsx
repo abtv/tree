@@ -3,35 +3,15 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { LinkRange } from '../domain/document'
-import { dayNumberOf } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import { setSelectionRange } from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 
-type View = 'Tree' | 'Agenda'
-
-async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Plan ', suffix = '', links?: LinkRange[]) {
+async function fixture(vimEnabled: boolean, prefix = '2026-10-08 Plan ', suffix = '', links?: LinkRange[]) {
   const notes = [
     { id: 'n', text: prefix + suffix, ...(links === undefined ? {} : { links }), children: [] },
     { id: 'other', text: '2026-10-09 Other', children: [] },
   ]
-  const dayId = agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 }))
-  const f = await createAppHarness({
-    vimEnabled,
-    document:
-      view === 'Tree'
-        ? { roots: notes }
-        : {
-            roots: [{ id: 'tree-origin', text: '', children: [] }],
-            agendaDays: [{ id: dayId, text: '2026-10-08', children: notes }],
-          },
-  })
-  if (view === 'Agenda') {
-    act(() => f.store.openAgenda())
-    await settleApp()
-    fireEvent.click(f.container.querySelector('.node-row[data-node-id="n"]')!)
-    await settleApp()
-  }
+  const f = await createAppHarness({ vimEnabled, document: { roots: notes } })
   const editor = () => screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(editor())
   if (vimEnabled) await f.press(editor(), 'i')
@@ -50,8 +30,7 @@ async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Pla
     const field = editor()
     expect(field instanceof HTMLTextAreaElement ? field.value : field.textContent).toBe(text)
     expect(field).toHaveFocus()
-    const siblings = view === 'Tree' ? f.snapshot().document.roots : f.node(dayId).children
-    expect(siblings.map((node) => node.id)).toEqual(['n', 'other'])
+    expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['n', 'other'])
   }
   const acceptAndUndo = async (expression: string, date: string, key = 'Enter', acceptedSuffix = suffix) => {
     await press(key)
@@ -72,7 +51,7 @@ async function fixture(view: View, vimEnabled: boolean, prefix = '2026-10-08 Pla
 describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §20.9
   it('accepts through the real plain-to-rich editor replacement and restores the literal expression', async () => {
-    const f = await fixture('Tree', vimEnabled, 'Plan ')
+    const f = await fixture(vimEnabled, 'Plan ')
     expect(f.editor()).toBeInstanceOf(HTMLTextAreaElement)
 
     await f.edit('next month')
@@ -88,7 +67,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §20
   // @requirement PRODUCT.md §20.9
   it('dismisses on a blank press that keeps editor focus, but not on a press in the popup', async () => {
-    const f = await fixture('Tree', vimEnabled, 'Plan ')
+    const f = await fixture(vimEnabled, 'Plan ')
     await f.edit('next month')
 
     fireEvent.pointerDown(f.container.querySelector('.date-popup-footer')!, { button: 0 })
@@ -109,7 +88,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §20.9.1
   // @requirement PRODUCT.md §20.9.2
   it('describes the agreed relative unit while the typed text stays literal until acceptance', async () => {
-    const f = await fixture('Tree', vimEnabled, '')
+    const f = await fixture(vimEnabled, '')
     expect(f.editor()).toBeInstanceOf(HTMLTextAreaElement)
 
     await f.edit('in 2 week')
@@ -131,7 +110,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
   it('keeps coincident Monday and month choices distinct through refinement', async () => {
     // Monday 2026-06-01 is both next Monday and the first anchor of next month.
     vi.setSystemTime(new Date(2026, 4, 25, 12))
-    const f = await fixture('Tree', vimEnabled, 'Plan ')
+    const f = await fixture(vimEnabled, 'Plan ')
     const option = (index: number) => f.options()[index]!
 
     await f.edit('next mon')
@@ -165,12 +144,12 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
     await f.acceptAndUndo('next mond', '2026-06-01')
   })
 
-  describe.each(['Tree', 'Agenda'] as const)('%s rich editor', (view) => {
+  describe('Tree rich editor', () => {
     // @requirement PRODUCT.md §20.9
     it('does not offer completion inside hyperlink text but does after it', async () => {
       const url = 'https://example.com/tomorrow'
       const prefix = '2026-10-08 '
-      const f = await fixture(view, vimEnabled, prefix + url, '', [
+      const f = await fixture(vimEnabled, prefix + url, '', [
         { start: prefix.length, end: prefix.length + url.length, url },
       ])
       const anchors = () => f.editor().querySelectorAll('a')
@@ -209,7 +188,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
 
     // @requirement PRODUCT.md §20.9.1
     it('retains a chosen weekday through refinement and one Undo', async () => {
-      const f = await fixture(view, vimEnabled)
+      const f = await fixture(vimEnabled)
 
       await f.edit('We')
 
@@ -233,7 +212,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
     it.each(['next', 'last'] as const)(
       'disambiguates %s mon while preserving the chosen month date',
       async (qualifier) => {
-        const f = await fixture(view, vimEnabled)
+        const f = await fixture(vimEnabled)
         const next = qualifier === 'next'
         const chosen = next ? '2026-11-15' : '2026-09-15'
         const weekday = next ? '2026-10-12' : '2026-09-28'
@@ -275,7 +254,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
 
     // @requirement PRODUCT.md §20.9.2
     it.each(['next', 'last'] as const)('accepts the closest %s month anchor with Tab', async (qualifier) => {
-      const f = await fixture(view, vimEnabled)
+      const f = await fixture(vimEnabled)
       const expected =
         qualifier === 'next' ? ['2026-11-01', '2026-11-15', '2026-11-30'] : ['2026-09-01', '2026-09-15', '2026-09-30']
       const closest = qualifier === 'next' ? expected[0]! : expected[2]!
@@ -293,7 +272,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
 
     // @requirement PRODUCT.md §20.9
     it('preserves a preposition and trailing text while refining a weekday', async () => {
-      const f = await fixture(view, vimEnabled, '2026-10-08 Plan on ', ' at noon')
+      const f = await fixture(vimEnabled, '2026-10-08 Plan on ', ' at noon')
 
       await f.edit('fr')
 
@@ -313,7 +292,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
 
     // @requirement PRODUCT.md §20.9
     it('replaces the day after the caret while preserving its preposition and trailing text', async () => {
-      const f = await fixture(view, vimEnabled, '2026-10-08 Plan by ', ' 15 at noon')
+      const f = await fixture(vimEnabled, '2026-10-08 Plan by ', ' 15 at noon')
 
       await f.edit('Sept')
 
@@ -346,7 +325,7 @@ describe.each([false, true])('App completion (Vim %s)', (vimEnabled) => {
         chosen: '2026-10-16',
       },
     ])('refines $full, restores it with Undo and dismisses the reopened popup', async (scenario) => {
-      const f = await fixture(view, vimEnabled)
+      const f = await fixture(vimEnabled)
 
       await f.edit(scenario.short)
 

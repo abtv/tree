@@ -14,8 +14,7 @@ import { controlPostedTasksWithClock } from '../search-clock'
 
 // node-search-context.test.ts, node-search-query.test.ts and GlobalSearchPopup.test.tsx own the literal smart-case
 // matching, highlight and first-Escape rules; App.global-search.test.tsx draws ancestor and title highlights through
-// the real popup and store and opens a result from Agenda. This spec keeps window geometry, scrolling frames and real
-// focus.
+// the real popup and store. This spec keeps window geometry, scrolling frames and real focus.
 test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () => {
   // The popup's size limits and row height come from the stylesheet and the window size; no editing mode changes
   // them, so this runs once.
@@ -40,7 +39,7 @@ test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () 
     const popup = window.getByRole('dialog', { name: 'Search' })
     const input = popup.getByRole('searchbox')
 
-    await expect(popup.getByRole('option')).toHaveCount(10)
+    await expect(popup.getByRole('option')).toHaveCount(9)
     expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(28)
 
     await input.fill('Node')
@@ -89,8 +88,8 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     const popup = window.getByRole('dialog', { name: 'Search' })
     await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
     await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Agenda', 'Alpha', 'Beta'])
+    await expect(popup.getByLabel('Result position')).toHaveText('1 / 3')
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Alpha', 'Beta'])
     await expect(popup.getByRole('img', { name: 'Top level' })).toHaveCount(2)
     const fontSize = await node(window, 2).evaluate((element) => getComputedStyle(element).fontSize)
     await expect(popup.locator('.recent-node-text').first()).toHaveCSS('font-size', fontSize)
@@ -105,7 +104,6 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
 
     await window.keyboard.press('Meta+;')
     await window.keyboard.press('ArrowDown')
-    await window.keyboard.press('ArrowDown')
     await window.keyboard.press('Enter')
 
     // A result with children is entered and selected as the current parent.
@@ -116,23 +114,27 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
   })
 
   // @requirement PRODUCT.md §20.14.3
-  test('filters the Top level and Agenda destinations by name and opens the match @boundary', async ({
-    userDataDir,
-  }) => {
+  test('filters the Top level destination by name and opens the match @boundary', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'a', text: 'Agenda planning', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'a' },
+      document: {
+        roots: [{ id: 'a', text: 'Top planning', children: [{ id: 'child', text: 'Nested', children: [] }] }],
+      },
+      location: { currentParentId: 'a', selectedNodeId: 'child' },
     })
     const { window } = await launchTree(userDataDir)
+    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
+
+    await expect(heading).toHaveValue('Top planning')
+
     await window.keyboard.press('Meta+;')
     const popup = window.getByRole('dialog', { name: 'Search' })
     const input = popup.getByRole('searchbox')
 
-    await input.fill('agen')
+    await input.fill('top')
 
     await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
     await expect(popup.locator('.node-search-section-title:not(.node-search-results-heading)')).toHaveText('Results')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda', 'Agenda planning'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Top planning'])
     await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
 
     await input.fill('top lev')
@@ -143,18 +145,19 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await input.fill('planning')
 
     await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Results')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda planning'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top planning'])
 
     await input.fill('zzz')
 
     await expect(popup.getByText('No results')).toBeVisible()
 
-    await input.fill('agen')
-    await expect(popup.getByRole('option', { selected: true })).toHaveText('Agenda')
+    await input.fill('top lev')
+    await expect(popup.getByRole('option', { selected: true })).toHaveText('Top level')
     await window.keyboard.press('Enter')
 
     await expect(popup).toHaveCount(0)
-    await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Agenda')
+    await expect(heading).toHaveCount(0)
+    await expect(window.locator('[data-node-id="a"] .node-input')).toHaveValue('Top planning')
   })
 })
 
@@ -328,8 +331,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveText('Top level')
       await window.keyboard.press('ArrowDown')
-      await expect(selected).toHaveText('Agenda')
-      await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveAccessibleDescription('Project 00')
       await expect(selected.locator('.recent-node-text')).toHaveText('Starred item 0')
 
@@ -343,7 +344,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       const entries = list.locator('.recent-node-entry')
       await expect(entries.first().locator('.recent-node-group-divider')).toHaveCount(0)
       // The dividers above and below the selected row stay visible.
-      for (const index of [2, 3, 4]) {
+      for (const index of [1, 2, 3]) {
         await expect(entries.nth(index).locator('.recent-node-group-divider')).toHaveCSS('border-top-width', '1px')
       }
       const sectionHeading = window.getByRole('dialog', { name: 'Search' }).locator('.node-search-results-heading')
@@ -389,7 +390,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
         'Project A',
         'Project B',
       ])
-      await expect(list.getByRole('option')).toHaveCount(7)
+      await expect(list.getByRole('option')).toHaveCount(6)
       const entries = await list.locator('.recent-node-entry').evaluateAll((elements) =>
         elements.map((element) => {
           const box = element.getBoundingClientRect()
@@ -454,7 +455,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       })
       const { window, app } = await launchTree(userDataDir)
       await window.keyboard.press('Meta+;')
-      await expect(window.getByLabel('Result position')).toHaveText('1 / 2')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 1')
       const input = window.getByRole('searchbox')
       await input.fill('needle')
       const list = window.getByRole('listbox', { name: 'Search results' })
@@ -519,7 +520,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await input.fill('absent')
       await expect(window.getByText('No results', { exact: true })).toBeVisible()
       await input.fill('')
-      await expect(window.getByLabel('Result position')).toHaveText('1 / 2')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 1')
       await window.keyboard.press('Escape')
       await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
     },

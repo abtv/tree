@@ -41,7 +41,7 @@ export function toggleKeywordAtCaret(store: EditorStore, vim: VimTextCommandStat
     return
   }
 
-  // Only a node editor has a word under the caret; an Agenda path, day or separator row has none.
+  // Only a node editor has a word under the caret.
   const input = document.activeElement
   if (!(input instanceof HTMLElement) || input.closest('.node-input') === null) return
   const { start, end } = getSelectionRange(input)
@@ -49,58 +49,13 @@ export function toggleKeywordAtCaret(store: EditorStore, vim: VimTextCommandStat
 }
 
 /**
- * `Cmd+E` in an editor and `<Leader>e` (`docs/PRODUCT.md` §2.4, §23.5): the selected Tree node's fold, or the
- * selected Agenda day's fold. A selected keyword heading has no fold (§20.16.4). Only an unfinished Vim command
- * clears; the caret, the selection and the mode stay.
+ * `Cmd+E` in an editor and `<Leader>e` (`docs/PRODUCT.md` §2.4): the selected node's fold. A selected keyword
+ * heading has no fold (§20.16.4). Only an unfinished Vim command clears; the caret, the selection and the mode
+ * stay.
  */
 export function toggleSelectedFold(store: EditorStore, vim: VimTextCommandState | undefined): void {
   prepareVimCommand(vim, 'command')
   const current = store.getSnapshot()
   if (current.status !== 'ready' || current.keywordView?.headingSelected === true) return
-  if (current.agendaNotebook?.headingSelected) store.toggleNotebookDay(current.agendaNotebook.day)
-  else store.applyFold('toggle', current.location.selectedNodeId)
-}
-
-/** What a view change needs from the application shell. */
-export interface ViewChange {
-  store: EditorStore
-  /** An image preview or the quit prompt is open, so neither view command runs. */
-  blocked: boolean
-  /** Leaves the Vim shortcut reference first, so Agenda captures the Tree caret that leaving restores. */
-  leaveHelp: () => void
-  /** The shell's one preparation for a change of place. Returns the caret of the focused editor, if any. */
-  prepare: () => number | undefined
-  /**
-   * On desktop Agenda has its own workspace tab, so a view change is a tab change. The browser has no tabs and
-   * switches its one view in place.
-   */
-  tabs: boolean
-}
-
-/**
- * Show Agenda and Show Tree (`docs/PRODUCT.md` §23.1): the `show-agenda` and `show-tree` commands, the browser
- * menu items and the Agenda destination of Search. Leaving the shortcut reference comes first, so a menu item
- * for the view already shown still leaves it (§20.2.32).
- */
-export function showView(view: 'tree' | 'agenda', change: ViewChange): void {
-  const { store } = change
-  if (change.blocked || store.getSnapshot().status !== 'ready') return
-  change.leaveHelp()
-  const current = store.getSnapshot()
-  if (current.status !== 'ready' || (current.agendaNotebook !== undefined) === (view === 'agenda')) return
-
-  const cursor = change.prepare()
-  if (change.tabs) {
-    // The tab being left keeps its caret (§27.3).
-    if (view === 'agenda') store.showAgendaTab(cursor ?? current.focus.cursor)
-    else store.showTreeTab(cursor ?? current.focus.cursor)
-  } else if (view === 'tree') store.closeAgenda()
-  else store.openAgenda(cursor)
-}
-
-/** `<Leader>p` (`docs/PRODUCT.md` §20.2.32): Show Agenda from Tree and Show Tree from Agenda. */
-export function toggleView(change: ViewChange): void {
-  const current = change.store.getSnapshot()
-  if (current.status !== 'ready') return
-  showView(current.agendaNotebook === undefined ? 'agenda' : 'tree', change)
+  store.applyFold('toggle', current.location.selectedNodeId)
 }

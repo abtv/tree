@@ -102,7 +102,7 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
   await open()
 
   const iconLayout = await page.locator('#tree-menu').evaluate((menu) => {
-    const ids = ['prototype-tree', 'prototype-agenda', 'data-export', 'data-import']
+    const ids = ['data-export', 'data-import']
     return ids.map((id) => {
       const button = menu.querySelector(`#${id}`)!
       const icon = getComputedStyle(button, '::before')
@@ -130,12 +130,6 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.getElementById('tree-menu')!.matches(':popover-open'))
 
-  await choose('Agenda')
-  await expect(page.getByLabel('Agenda week')).toBeVisible()
-
-  await choose('Tree')
-  await expect(page.getByLabel('Agenda week')).toHaveCount(0)
-
   await choose('Dark')
   await page.waitForFunction(
     () => getComputedStyle(document.documentElement).getPropertyValue('--color-background').trim() === '#3f3f3f',
@@ -159,28 +153,23 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
   await open()
   const menu = page.getByRole('dialog', { name: 'Tree menu' })
 
-  await expect(menu.getByRole('button', { name: 'Tree', exact: true })).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Find in Current View…', exact: true })).toBeFocused()
 
   await page.keyboard.press('k')
   await page.keyboard.press('h')
   await page.keyboard.press('l')
 
-  await expect(menu.getByRole('button', { name: 'Tree', exact: true })).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Find in Current View…', exact: true })).toBeFocused()
 
   await page.keyboard.press('j')
 
-  await expect(menu.getByRole('button', { name: 'Agenda', exact: true })).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Search All Nodes…', exact: true })).toBeFocused()
 
-  await capture(page, 'vim-menu-agenda-focused.png')
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Agenda week')).toBeVisible()
-
-  await open()
+  await capture(page, 'vim-menu-search-focused.png')
   await page.keyboard.press('Escape')
 
-  await expect(page.locator('.agenda-notebook-heading[aria-current="date"]')).toBeFocused()
+  await expect(page.locator('.node-input:focus')).toHaveCount(1)
 
-  await choose('Tree')
   await choose('Vim Editing')
   await page.waitForFunction(() => document.getElementById('prototype-vim')!.getAttribute('aria-pressed') === 'false')
 
@@ -294,8 +283,8 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
     await device.keyboard.press(`${primary}+Shift+p`)
     await device.locator('.command-panel').waitFor()
 
-    await expect(device.locator('.command-panel [role="option"]')).toHaveCount(21)
-    await expect(device.locator('.command-count')).toHaveText('21 of 21')
+    await expect(device.locator('.command-panel [role="option"]')).toHaveCount(19)
+    await expect(device.locator('.command-count')).toHaveText('19 of 19')
     await expect(device.locator('#command-toggle-star-node')).toBeVisible()
     await expect(device.locator('#command-toggle-mark-node')).toBeVisible()
     expect(await device.locator('#command-toggle-always-on-top').count()).toBe(0)

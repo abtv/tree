@@ -71,13 +71,6 @@ export async function pressPaste(page: Page, modifier: 'Meta' | 'Control' = prim
   }
 }
 
-/** Chooses Tree or Agenda in the Tree menu. Outside Vim editing, Agenda has no shortcut (`docs/PRODUCT.md` §23.1). */
-export async function chooseView(page: Page, view: 'Tree' | 'Agenda') {
-  await page.getByRole('button', { name: 'Tree menu', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Tree menu' }).getByRole('button', { name: view, exact: true }).click()
-  await page.waitForFunction(() => !document.getElementById('tree-menu')!.matches(':popover-open'))
-}
-
 export async function capture(page: Page, name: string) {
   const path = test.info().outputPath(name)
   await page.screenshot({ path })

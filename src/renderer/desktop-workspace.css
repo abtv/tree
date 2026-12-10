@@ -20,7 +20,6 @@
   );
   /* Heading starts one tree level (20px) past the number rail, which starts at 4px. */
   --number-column-min: calc(var(--workspace-heading-start) - 20px - 4px);
-  --today-ink: var(--color-mode-normal-background);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,7 +27,6 @@
     --workspace-surface: color-mix(in srgb, white 6%, var(--color-background));
     --workspace-match: #84662e;
     --workspace-match-ink: #fff4dc;
-    --today-ink: color-mix(in srgb, var(--color-mode-normal-foreground) 65%, white);
   }
 }
 
@@ -121,13 +119,11 @@
 }
 .workspace-tab-shortcut,
 .command-shortcut,
-.agenda-notebook-date-label,
 .command-input-line > span,
 .vim-search-line,
 .line-number,
 .line-number-sizer,
-.node-row[data-active-line]::after,
-.agenda-notebook-heading-row::after {
+.node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
 .workspace-tab-shortcut {
@@ -151,16 +147,9 @@
 .location-icon svg {
   flex: none;
 }
-.location-root svg,
-.agenda-location-bar > .location-icon svg {
+.location-root svg {
   width: 22px;
   height: 22px;
-}
-.agenda-location-bar > .location-icon {
-  display: grid;
-  place-items: center;
-  width: calc(2 * var(--window-button-inset) + var(--window-button-size));
-  padding: 0;
 }
 .location-separator {
   display: grid;
@@ -192,18 +181,6 @@
 .node-input,
 .node-text {
   font-kerning: none;
-}
-.agenda-notebook-date-label,
-.agenda-notebook-heading {
-  font-weight: 600;
-}
-.agenda-notebook-day .node-row:has(.node-enter-control-has-children) .node-input:not(:focus) {
-  color: var(--color-shell-text);
-}
-.agenda-today-badge {
-  font-family: system-ui, sans-serif;
-  color: var(--today-ink);
-  background: color-mix(in srgb, var(--today-ink) 12%, var(--color-background));
 }
 .node-rule-tail,
 .node-rule-text {

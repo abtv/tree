@@ -191,7 +191,6 @@ export async function installBrowserPrototype(): Promise<{
                 { id: 'second', text: 'Second step', children: [] },
               ],
             },
-            { id: 'today', text: 'Open Agenda to make a daily note', children: [] },
           ],
         },
         { currentParentId: null, selectedNodeId: 'welcome' },

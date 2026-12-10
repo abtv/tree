@@ -1,14 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgendaNotebook } from '../application/agenda-notebook'
-import {
-  quitTree,
-  showView,
-  toggleKeywordAtCaret,
-  toggleSelectedFold,
-  toggleView,
-  type ViewChange,
-} from './application-commands'
+import { quitTree, toggleKeywordAtCaret, toggleSelectedFold } from './application-commands'
 import { createVimCommandState } from './vim-command-state'
 import type { VimTextCommandState } from './vim-session-finish'
 import { createEditorStoreDouble, type EditorStoreSnapshotInput } from './test/editor-store-double'
@@ -21,10 +13,6 @@ const treeSnapshot: EditorStoreSnapshotInput = {
   location,
   focus: { nodeId: 'meet', cursor: 0, token: 1 },
 }
-const agendaSnapshot = (headingSelected: boolean): EditorStoreSnapshotInput => ({
-  ...treeSnapshot,
-  agendaNotebook: { day: 20_369, headingSelected } as AgendaNotebook,
-})
 
 function vimSession(mode: VimTextCommandState['mode']): VimTextCommandState {
   const session: VimTextCommandState = {
@@ -133,114 +121,14 @@ describe('toggleSelectedFold', () => {
     expect(vim.mode).toBe('insert')
   })
 
-  // @requirement PRODUCT.md §23.5
-  it.each([
-    { headingSelected: true, day: 1, node: 0 },
-    { headingSelected: false, day: 0, node: 1 },
-  ])('toggles the Agenda day only on its selected heading ($headingSelected)', ({ headingSelected, day, node }) => {
-    const store = createEditorStoreDouble({ snapshot: agendaSnapshot(headingSelected) })
+  // @requirement PRODUCT.md §20.16.4
+  it('leaves the folds unchanged on the selected keyword heading', () => {
+    const store = createEditorStoreDouble({
+      snapshot: { ...treeSnapshot, keywordView: { label: 'Carol', headingSelected: true } as never },
+    })
 
     toggleSelectedFold(store, undefined)
 
-    expect(store.toggleNotebookDay).toHaveBeenCalledTimes(day)
-    expect(store.applyFold).toHaveBeenCalledTimes(node)
-  })
-})
-
-describe('showView', () => {
-  function viewChange(snapshot: EditorStoreSnapshotInput, overrides: Partial<ViewChange> = {}) {
-    const calls: string[] = []
-    const store = createEditorStoreDouble({ snapshot })
-    const change: ViewChange = {
-      store,
-      blocked: false,
-      leaveHelp: vi.fn(() => calls.push('leave help')),
-      prepare: vi.fn(() => {
-        calls.push('prepare')
-        return undefined
-      }),
-      tabs: false,
-      ...overrides,
-    }
-    return { store, change, calls }
-  }
-
-  // @requirement PRODUCT.md §23.1
-  it('does nothing while an image preview or the quit prompt blocks it', () => {
-    const { store, change } = viewChange(treeSnapshot, { blocked: true })
-
-    showView('agenda', change)
-
-    expect(change.leaveHelp).not.toHaveBeenCalled()
-    expect(store.openAgenda).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §20.2.32
-  it('leaves the shortcut reference even for the view already shown', () => {
-    const { store, change } = viewChange(treeSnapshot)
-
-    showView('tree', change)
-
-    expect(change.leaveHelp).toHaveBeenCalledOnce()
-    expect(change.prepare).not.toHaveBeenCalled()
-    expect(store.closeAgenda).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §27.3
-  it.each([
-    { caret: 4, left: 4 },
-    { caret: undefined, left: 0 },
-  ])('changes the workspace tab on desktop and leaves the tab at caret $left', ({ caret, left }) => {
-    const { store, change, calls } = viewChange(treeSnapshot, {
-      tabs: true,
-      prepare: () => {
-        calls.push('prepare')
-        return caret
-      },
-    })
-
-    showView('agenda', change)
-
-    expect(calls).toEqual(['leave help', 'prepare'])
-    expect(store.showAgendaTab).toHaveBeenCalledExactlyOnceWith(left)
-    expect(store.openAgenda).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it('opens Agenda in place in the browser at the caret that the preparation read', () => {
-    const { store, change, calls } = viewChange(treeSnapshot, {
-      prepare: () => {
-        calls.push('prepare')
-        return 3
-      },
-    })
-
-    showView('agenda', change)
-
-    expect(calls).toEqual(['leave help', 'prepare'])
-    expect(store.openAgenda).toHaveBeenCalledExactlyOnceWith(3)
-    expect(store.showAgendaTab).not.toHaveBeenCalled()
-  })
-
-  // @requirement PRODUCT.md §23.1
-  it('closes Agenda in place in the browser', () => {
-    const { store, change, calls } = viewChange(agendaSnapshot(false))
-
-    showView('tree', change)
-
-    expect(calls).toEqual(['leave help', 'prepare'])
-    expect(store.closeAgenda).toHaveBeenCalledOnce()
-  })
-
-  // @requirement PRODUCT.md §20.2.32
-  it.each([
-    { from: 'Tree', snapshot: treeSnapshot, opens: 'showAgendaTab' },
-    { from: 'Agenda', snapshot: agendaSnapshot(true), opens: 'showTreeTab' },
-  ] as const)('switches from $from to the other view', ({ snapshot, opens }) => {
-    const { store, change } = viewChange(snapshot, { tabs: true })
-
-    toggleView(change)
-
-    expect(store[opens]).toHaveBeenCalledExactlyOnceWith(0)
+    expect(store.applyFold).not.toHaveBeenCalled()
   })
 })

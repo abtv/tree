@@ -9,19 +9,18 @@ import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { WorkspaceTabBar } from './WorkspaceTabBar'
 
 const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
-const document: Document = { roots: [node('a', 'Projects', [node('b', 'Launch')])], agendaDays: [] }
+const document: Document = { roots: [node('a', 'Projects', [node('b', 'Launch')])] }
 
-function place(currentParentId: string | null, agenda = false) {
+function place(currentParentId: string | null) {
   return {
     location: { currentParentId, selectedNodeId: currentParentId ?? 'a' },
     cursor: 0,
     returnPositions: new ReturnPositions(),
-    ...(agenda ? { agendaNotebook: {} as never } : {}),
   }
 }
 
 const tabs: WorkspaceTabs = {
-  tabs: [{ id: 10, place: place(null) }, { id: 11 }, { id: 12, place: place('b', true) }],
+  tabs: [{ id: 10, place: place(null) }, { id: 11 }, { id: 12, place: place('b') }],
   active: 1,
 }
 
@@ -35,7 +34,7 @@ function renderBar(state: WorkspaceTabs = tabs, canChange = true) {
     <WorkspaceTabBar
       document={document}
       tabs={state}
-      active={{ currentParentId: 'a', agenda: false }}
+      active={{ currentParentId: 'a' }}
       shortcuts={APPLE_SHORTCUTS}
       getTabs={() => live}
       canChange={() => canChange}
@@ -56,7 +55,7 @@ it('titles each tab by its place, marks the active tab and shows the shortcut hi
 
   const shown = screen.getAllByRole('tab')
 
-  expect(shown.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Top level', 'Projects', 'Agenda'])
+  expect(shown.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Top level', 'Projects', 'Launch'])
   expect(shown.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
   expect(shown.map((tab) => tab.querySelector('.workspace-tab-shortcut')?.textContent)).toEqual(['⌘1', '⌘2', '⌘3'])
   expect(shown[0]!.querySelector('.workspace-tab-root svg')).not.toBeNull()
@@ -90,7 +89,7 @@ it('shows a pin in place of the close button on a pinned tab and does not close 
 
   expect(last!.querySelector('.workspace-tab-pin svg')).not.toBeNull()
   expect(last!.querySelector('.workspace-tab-pin')).toHaveAttribute('title', 'Pinned tab')
-  expect(last).toHaveAccessibleName('Agenda, pinned')
+  expect(last).toHaveAccessibleName('Launch, pinned')
   expect(last!.querySelector('.workspace-tab-close')).toBeNull()
   expect(first!.querySelector('.workspace-tab-pin')).toBeNull()
   expect(second!.querySelector('.workspace-tab-close')).not.toBeNull()

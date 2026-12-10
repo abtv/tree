@@ -3,7 +3,6 @@ import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { HISTORY_LIMIT } from './editor-history'
 import { locateNode, type PersistedEditorState, type TreeNode } from '../domain/document'
-import { agendaDayId } from '../domain/document-agenda'
 
 function node(id: string, children: TreeNode[] = [], starred = false): TreeNode {
   return { id, text: id, ...(starred ? { starred: true as const } : {}), children }
@@ -16,8 +15,6 @@ async function open(initial: PersistedEditorState): Promise<EditorStore> {
     readClipboard: async () => ({ kind: 'text', text: '' }),
     writeAttachment: async () => undefined,
     cleanupAttachments: async () => undefined,
-    // 1970-04-11
-    today: () => 100,
   }
   let counter = 0
   const store = new EditorStore(services, () => `created${counter++}`)
@@ -115,72 +112,6 @@ describe('views of deleted starred nodes', () => {
     store.editText('home', 'Home')
 
     expect(snapshot(store).expansion.otherViews.has('created0')).toBe(false)
-  })
-
-  it('are dropped when the node of the view Tree keeps active under Agenda becomes unreachable', async () => {
-    const store = await open({
-      version: 5,
-      document: { roots: [node('home')] },
-      location: { currentParentId: null, selectedNodeId: 'home' },
-      view: { expandedIds: [] },
-    })
-    store.selectNode('home', 4)
-    store.createSiblingOrFirstChild(4)
-    store.toggleStarNode()
-    store.enter()
-    store.openAgenda()
-    // Removes the star, then the node, while Tree keeps the node's view active.
-    store.undo()
-    store.undo()
-    // Discards the redo branch, the last history that holds the node.
-    store.editText('home', 'Home')
-
-    store.closeAgenda()
-
-    expect(snapshot(store).expansion.viewOwnerId).toBeNull()
-    expect(snapshot(store).expansion.otherViews.has('created0')).toBe(false)
-  })
-
-  it('leave Agenda Find the days it opened when the Tree view under Agenda is released', async () => {
-    vi.useFakeTimers()
-    const store = await open({
-      version: 8,
-      document: {
-        roots: [node('home')],
-        agendaDays: [
-          { id: agendaDayId(100), text: '1970-04-11', children: [{ id: 'a', text: 'needle one', children: [] }] },
-          { id: agendaDayId(101), text: '1970-04-12', children: [{ id: 'b', text: 'needle two', children: [] }] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'home' },
-      view: { expandedIds: [] },
-    })
-    store.selectNode('home', 4)
-    store.createSiblingOrFirstChild(4)
-    store.toggleStarNode()
-    store.enter()
-    store.undo()
-    store.undo()
-    store.openAgenda()
-    store.toggleNotebookDay(100)
-    store.toggleNotebookDay(101)
-    store.selectNotebookDay(100)
-    store.search.begin(store.searchOrigin(0))
-    store.search.edit('needle')
-    store.search.confirm()
-    await vi.runAllTimersAsync()
-    store.search.navigate(store.searchOrigin(0), 1, 1)
-    await vi.runAllTimersAsync()
-
-    expect(snapshot(store).location.selectedNodeId).toBe('b')
-
-    // Discards the redo branch, so the Tree view of the removed node is released.
-    store.editText('b', 'needle revised')
-    store.hideSearch()
-
-    expect(snapshot(store).expansion.viewOwnerId).toBeNull()
-    expect(snapshot(store).agendaNotebook?.collapsedDays.has(100)).toBe(true)
-    expect(snapshot(store).agendaNotebook?.collapsedDays.has(101)).toBe(false)
   })
 
   it('are dropped after a bulk deletion as soon as history no longer holds the deleted branch', async () => {

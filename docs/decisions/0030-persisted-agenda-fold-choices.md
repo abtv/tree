@@ -1,9 +1,9 @@
 # Persisted Agenda Fold Choices
 
-Status: Accepted
+Status: Superseded by ADR 0040
 Date: 2026-11-21
 
-[ADR 0035](0035-persist-agenda-day-subtrees.md) replaces the derived projection and keeps the remembered weekly day choices. The historical Overdue field is no longer used by Agenda.
+[ADR 0040](0040-remove-agenda.md) removes Agenda and its fold choices. [ADR 0035](0035-persist-agenda-day-subtrees.md) replaces the derived projection and keeps the remembered weekly day choices. The historical Overdue field is no longer used by Agenda.
 
 ## Context
 

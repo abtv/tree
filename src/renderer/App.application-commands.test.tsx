@@ -2,15 +2,12 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Document } from '../domain/document'
-import { dayNumberOf } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import { setSelectionRange } from './editor-dom'
 import { createAppHarness } from './test/app-harness'
 
 // Each application command of application-commands.ts runs here through every input path that reaches it
-// (`docs/PRODUCT.md` §20.7) with the real App and store: the command panel, Leader, the editor shortcut and the
-// browser menu. The Agenda date heading's own `Cmd+E` runs the view's day toggle, which its fold button shares; it is
-// compared with Leader here. application-commands.test.ts owns the rules of each command.
+// (`docs/PRODUCT.md` §20.7) with the real App and store: the command panel, Leader and the editor shortcut.
+// application-commands.test.ts owns the rules of each command.
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
@@ -166,29 +163,6 @@ it.each(['Leader', 'shortcut'] as const)(
   },
 )
 
-// @requirement PRODUCT.md §23.5
-it.each(['Leader', 'heading shortcut'] as const)('toggles the selected Agenda day fold from the %s', async (path) => {
-  const today = dayNumberOf({ year: 2026, month: 10, day: 8 })
-  const f = await createAppHarness({
-    vimEnabled: true,
-    document: {
-      roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
-      agendaDays: [
-        { id: agendaDayId(today), text: '2026-10-08', children: [{ id: 'note', text: 'Note', children: [] }] },
-      ],
-    },
-  })
-  await f.toggleAgenda()
-  const date = screen.getByRole('textbox', { name: 'Thu Oct 8' })
-  expect(f.snapshot().agendaNotebook?.collapsedDays.has(today)).toBe(false)
-
-  if (path === 'Leader') await pressLeader(f, date, 'e')
-  else await f.press(date, 'e', { metaKey: true })
-
-  expect(f.snapshot().agendaNotebook?.collapsedDays.has(today)).toBe(true)
-  expect(f.snapshot().agendaNotebook?.headingSelected).toBe(true)
-})
-
 // @requirement PRODUCT.md §20.16.4
 it('leaves the folds unchanged with Leader e on the selected keyword heading', async () => {
   const f = await createAppHarness({ vimEnabled: true, document: { ...document_, keywords: ['Carol'] } })
@@ -205,54 +179,4 @@ it('leaves the folds unchanged with Leader e on the selected keyword heading', a
 
   expect(applyFold).not.toHaveBeenCalled()
   expect(f.snapshot().keywordView?.headingSelected).toBe(true)
-})
-
-// @requirement PRODUCT.md §23.1
-// @requirement PRODUCT.md §20.2.32
-it.each(['command panel', 'Leader', 'browser menu'] as const)(
-  'shows Agenda and returns to the Tree selection and caret from the %s',
-  async (path) => {
-    const f = await createAppHarness({
-      vimEnabled: true,
-      document: document_,
-      location: { currentParentId: null, selectedNodeId: 'project' },
-    })
-    const tree = () => screen.getByRole('textbox', { name: 'Node 2' })
-    await f.focus(tree(), 3)
-    const show = async (view: 'agenda' | 'tree'): Promise<void> => {
-      const from = document.activeElement as HTMLElement
-      if (path === 'command panel') await runPanelCommand(f, from, `show-${view}`)
-      else if (path === 'Leader') await pressLeader(f, from, 'p')
-      else await f.toggleAgenda()
-    }
-
-    await show('agenda')
-
-    expect(f.snapshot().agendaNotebook).toBeDefined()
-    expect(screen.getByRole('textbox', { name: 'Thu Oct 8' })).toHaveFocus()
-
-    await show('tree')
-
-    expect(f.snapshot().agendaNotebook).toBeUndefined()
-    expect(f.snapshot().location).toEqual({ currentParentId: null, selectedNodeId: 'project' })
-    expect(tree()).toHaveFocus()
-    expect(f.selection(tree()).start).toBe(3)
-    expect(vimMode()).toBe('NORMAL')
-  },
-)
-
-// @requirement PRODUCT.md §20.2.32
-it.each(['Leader', 'browser menu'] as const)('leaves the shortcut reference for Agenda from the %s', async (path) => {
-  const f = await createAppHarness({ vimEnabled: true, document: document_ })
-  const input = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input, 0)
-  await pressLeader(f, input, 'h', 'h')
-  const help = screen.getByRole('heading', { name: 'Vim shortcuts' })
-  expect(help).toHaveFocus()
-
-  if (path === 'Leader') await pressLeader(f, help, 'p')
-  else await f.toggleAgenda()
-
-  expect(screen.queryByRole('heading', { name: 'Vim shortcuts' })).toBeNull()
-  expect(f.snapshot().agendaNotebook).toBeDefined()
 })

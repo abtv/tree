@@ -47,7 +47,7 @@ Document
 └── Root Node
 ```
 
-The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `agendaDays` forest of calendar-day roots (§4.1) and the optional `keywords` phrase list (§13.5.6).
+The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `keywords` phrase list (§13.5.6).
 
 A node contains:
 
@@ -123,7 +123,7 @@ removeAttachment
 
 PRODUCT.md §2.3 defines behavior at the depth limit. Application transitions use `wouldExceedMaximumDepth` for subtree pastes at a sibling position. When pasting into a current parent with no children, `pasteNodeForestTransition` checks the child depth using `subtreeHeight`. A depth violation returns `{ kind: 'rejected', message: MAX_DOCUMENT_DEPTH_ERROR }` before the transition allocates IDs or changes editor state.
 
-`moveSubtree` moves a node with its subtree under any parent, or to the document root, at a given index counted after the node is removed from its old place. It reports `impossible` for an unknown ID, a destination inside the moved subtree, an Agenda day root, or a destination outside the node's own day or forest (§4.1), and `too-deep` when the subtree would exceed the maximum-depth limit. It copies only the two affected root-to-array paths and carries the attachment summary over, so a move shares every other subtree with the previous document.
+`moveSubtree` moves a node with its subtree under any parent, or to the document root, at a given index counted after the node is removed from its old place. It reports `impossible` for an unknown ID or a destination inside the moved subtree, and `too-deep` when the subtree would exceed the maximum-depth limit. It copies only the two affected root-to-array paths and carries the attachment summary over, so a move shares every other subtree with the previous document.
 
 The exact API and naming may evolve.
 
@@ -149,7 +149,7 @@ Entering a node changes the current parent.
 
 Leaving a node moves up one parent level and selects the node just left (PRODUCT.md §7.1).
 
-`ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. Agenda uses its Tree origin. A keyword view uses its origin while valid and falls back to the root location. The store measures rows in the Tree view for entry, Agenda opening and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent, keyword origin and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
+`ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. A keyword view uses its origin while valid and falls back to the root location. The store measures rows in the Tree view for entry and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent, keyword origin and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
 
 ---
 
@@ -180,12 +180,6 @@ The choice of snapshots keeps undo/redo correct and simple. A future history bou
 The caret and selection that undo and redo publish are derived from the two snapshots rather than recorded with each change. `editor-undo-focus.ts` compares the outgoing document with the restored one and reports where the change starts, which `EditorStore` publishes as the focus and location. That reuses the structural-sharing invariant above: reference equality prunes every unchanged subtree, so the comparison visits only the changed path and costs no more than the mutation that produced it. The alternative, threading a caret through every mutating command, was rejected because commands such as `editText` and `replaceTextRanges` carry no caret and the history would have to record one at every call site. `EditorHistory` is a pure document store.
 
 For cross-parent movement, the comparison first matches stable IDs removed from and added to different changed sibling lists. The moved node is the change site in either direction; the visibility rule keeps its current location or displays its parent's level when hidden. Unchanged subtrees are pruned by reference, and only differing sibling lists need ID maps. Same-parent reorders and other edits use the positional/text comparison. The comparison needs no history metadata, disk writes, or retained navigation state; temporary matching memory is bounded by the affected sibling lists.
-
-### 11.2 Agenda History Policy
-
-The comparison traverses the Tree and Agenda forests under the same history policy. `EditorStore` reveals the changed note in its own day when the change is in Agenda and shows the Tree location when the change is in Tree. The captured Tree origin stays distinct from the displayed Agenda date and is used for the saved location.
-
-Changing dates and moving focus do not create history entries or write to disk. Immutable day subtrees share unchanged branches with prior history snapshots. Visible rows are weakly keyed by the day subtree and rebuilt only when its children or expanded branches change. The shared windowed renderer limits mounted rows, and the Electron scale scenario exercises the cost of editing a large day.
 
 ### 11.3 Attachment Summary and History Reachability
 

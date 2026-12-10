@@ -1,15 +1,12 @@
 // @editing-modes: both
 import type { Locator } from '@playwright/test'
 import {
-  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
   setCursor,
   setMainWindowContentSize,
-  showView,
   test,
   unlockSystemClipboard,
   writeClipboardImageSized,
@@ -276,57 +273,6 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
 
 // These assertions do not depend on an editing-mode difference, so they run once in Vim Insert or Normal mode.
 test.describe('active row (one editing mode)', () => {
-  // @requirement PRODUCT.md §2.1
-  // @requirement PRODUCT.md §23.4
-  // @requirement PRODUCT.md §23.15
-  test(
-    'follows Agenda selection between a day, a node and a focused-day heading',
-    { tag: '@render' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        version: 8,
-        document: {
-          roots: [{ id: 'tree', text: 'Tree origin', children: [] }],
-          agendaDays: [
-            agendaDay('2026-10-08', [
-              { id: 'a', text: '2026-10-08 First item', children: [] },
-              { id: 'b', text: '2026-10-08 Second item', children: [] },
-            ]),
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'tree' },
-      })
-      const { app, window } = await launchTree(userDataDir)
-
-      await setAgendaToday(window)
-      await showView(app, 'agenda')
-      const day = window.getByRole('textbox', { name: 'Thu Oct 8', exact: true })
-
-      await day.click()
-
-      await expect(day).toBeFocused()
-      await expect(day).toHaveAttribute('data-selected', 'true')
-      const heading = window.locator('.agenda-notebook-heading-row').filter({ has: day })
-      await expectTextLine(heading)
-      await expect(day).toHaveCSS('outline-style', 'none')
-      const item = window.locator('.node-row[data-node-id="a"]')
-
-      await item.locator('.node-input').click()
-
-      await expectTextLine(item)
-      await expect(day).toHaveAttribute('data-selected', 'false')
-      expect((await highlight(heading)).content).toBe('none')
-      expect((await highlight(window.locator('.node-row[data-node-id="b"]'))).content).toBe('none')
-
-      await day.click()
-      await window.keyboard.press('Meta+.')
-
-      await expect(window.getByLabel('Agenda day', { exact: true })).toBeVisible()
-      await expect(day).toBeFocused()
-      await expectTextLine(heading)
-    },
-  )
-
   test('highlights the empty final insertion line in plain and decorated editors', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -477,22 +423,15 @@ test.describe('active row (one editing mode)', () => {
 
 test.describe('Active visual line in Vim', () => {
   test(
-    'follows decorated multiline text through resize, image entry and view switching',
+    'follows decorated multiline text through image entry and resize',
     { tag: ['@boundary', '@render'] },
     async ({ userDataDir }) => {
       const text = `2026-10-08 ${'Wrapped shared text. '.repeat(20)}2026-10-09`
       seedDocument(userDataDir, {
-        version: 8,
         document: {
           roots: [
             { id: 'wrapped', text, children: [] },
             { id: 'other', text: 'Other', children: [] },
-          ],
-          agendaDays: [
-            agendaDay('2026-10-08', [
-              { id: 'calendar-wrapped', text, children: [] },
-              { id: 'calendar-other', text: 'Another calendar note', children: [] },
-            ]),
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'wrapped' },
@@ -523,44 +462,10 @@ test.describe('Active visual line in Vim', () => {
 
       await expectTextLine(treeRow)
 
-      await setAgendaToday(window)
-      await showView(app, 'agenda')
-      const item = window.locator('.node-row[data-node-id="calendar-wrapped"]')
-      const agendaEditor = item.locator('.node-input')
-      const other = window.locator('.node-row[data-node-id="calendar-other"]')
-      await agendaEditor.click()
-      await expect(agendaEditor).toBeFocused()
-      await window.keyboard.press('Meta+v')
-      const imageButton = item.locator('.attachment-button')
-      await expect(imageButton).toBeVisible()
-      await expect(imageButton).not.toHaveAttribute('data-recognition-incomplete', 'true')
+      expect((await highlight(window.locator('.node-row[data-node-id="other"]'))).content).toBe('none')
 
-      for (const appearance of ['light', 'dark'] as const) {
-        await window.emulateMedia({ colorScheme: appearance })
-        await window.keyboard.press('0')
-        await window.keyboard.press('j')
-        await expectTextLine(item)
-        await expect.poll(async () => (await highlight(item)).top).toBe(20)
-        expect((await highlight(other)).content).toBe('none')
-
-        await window.keyboard.press('$')
-        await window.keyboard.press('l')
-
-        await expectImageFrame(item)
-        await expect(window.locator('.agenda-notebook')).toHaveScreenshot(
-          `active-image-frame-agenda-${appearance}.png`,
-          {
-            threshold: 0.02,
-          },
-        )
-
-        await window.keyboard.press('h')
-
-        await expectTextLine(item)
-      }
       await window.setViewportSize({ width: 700, height: 700 })
-      await expectTextLine(item)
-      await showView(app, 'tree')
+
       await expectTextLine(treeRow)
     },
   )

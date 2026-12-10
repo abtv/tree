@@ -14,7 +14,6 @@ import {
   insertSiblingAfter,
   insertSiblingBefore,
   insertSubtreeSiblings,
-  isValidLocation,
   joinSiblingRange,
   locateNode,
   moveSibling,
@@ -601,103 +600,5 @@ describe('inserting several subtrees', () => {
     expect(before.roots.map((node) => node.text)).toEqual(['Question', 'One', 'Two', 'Next'])
     expect(new Map(attachmentSummary(after))).toEqual(new Map([[attachment.id, 2]]))
     expect(attachmentSummary(document).get(attachment.id)).toBe(1)
-  })
-})
-
-// @requirement PRODUCT.md §23.10
-describe('calendar day headings', () => {
-  const day = (id: string, text: string): TreeNode => ({
-    id,
-    text,
-    children: [{ id: `${id}-note`, text: 'Note', children: [] }],
-  })
-  const document: Document = {
-    roots: [{ id: 'tree', text: 'Tree', children: [] }],
-    agendaDays: [day('agenda-day:20734', '2026-10-08'), day('agenda-day:20735', '2026-10-09')],
-  }
-  const first = 'agenda-day:20734'
-  const last = 'agenda-day:20735'
-
-  it.each<[string, (document: Document) => unknown]>([
-    ['delete', (document) => deleteNode(document, first)],
-    ['edit', (document) => editNodeText(document, first, 'Renamed')],
-    ['remove text', (document) => removeTextRange(document, first, 0, 4)],
-    ['paste', (document) => pasteText(document, first, 0, 'x')],
-    ['insert after', (document) => insertSiblingAfter(document, last, 'new')],
-    ['insert before', (document) => insertSiblingBefore(document, first, 'new')],
-    ['split', (document) => splitNode(document, first, 4, 'new')],
-    ['reorder', (document) => moveSibling(document, first, 1)],
-    ['join', (document) => joinSiblingRange(document, first, 2)],
-    ['replace', (document) => replaceSiblingRange(document, first, 1, [])],
-    ['mark', (document) => toggleMarkNode(document, first)],
-    ['star', (document) => toggleStarNode(document, first)],
-    ['strike through', (document) => toggleStrikethrough(document, first, first)],
-    ['attach', (document) => attachImage(document, first, attachment)],
-  ])('rejects an operation that would %s a day heading', (_name, operation) => {
-    expect(() => operation(document)).toThrow('calendar day heading')
-  })
-
-  it('still changes the notes under a day heading', () => {
-    const created = createFirstChild(document, first, 'first')
-    const edited = editNodeText(document, `${first}-note`, 'Edited')
-
-    expect(created.agendaDays![0]!.children.map(({ id }) => id)).toEqual(['first', `${first}-note`])
-    expect(edited.agendaDays![0]).toMatchObject({ id: first, text: '2026-10-08', children: [{ text: 'Edited' }] })
-    expect(edited.agendaDays![1]).toBe(document.agendaDays![1])
-  })
-
-  it('rejects replacing a heading with another ID for the same date', () => {
-    const replacement = { ...document.agendaDays![0]!, id: `${first}~1` }
-
-    expect(() => replaceSiblingRange(document, first, 1, [replacement])).toThrow('calendar day heading')
-  })
-
-  // @requirement PRODUCT.md §22.1
-  it('leaves an empty Tree root and keeps both dates and their attachment summary after deleting the last Tree note', () => {
-    const withImage = attachImage(document, `${first}-note`, attachment)
-    const withoutTreeNote = deleteNode(withImage, 'tree')
-    const summary = attachmentSummary(withoutTreeNote)
-
-    const next = ensureRoot(withoutTreeNote, 'empty')
-
-    expect(next.roots).toEqual([{ id: 'empty', text: '', children: [] }])
-    expect(next.agendaDays).toBe(withImage.agendaDays)
-    expect(summary.get(attachment.id)).toBe(1)
-    expect(attachmentSummary(next)).toBe(summary)
-  })
-
-  it('does not make a calendar note reachable from the Tree root location', () => {
-    const note = `${first}-note`
-
-    expect(isValidLocation(document, { currentParentId: null, selectedNodeId: note })).toBe(false)
-    expect(isValidLocation(document, { currentParentId: first, selectedNodeId: note })).toBe(true)
-  })
-
-  it('rejects moves between dates and between the two forests', () => {
-    const note = `${first}-note`
-
-    expect(moveSubtree(document, note, last, 0)).toEqual({ kind: 'impossible' })
-    expect(moveSubtree(document, note, 'tree', 0)).toEqual({ kind: 'impossible' })
-    expect(moveSubtree(document, 'tree', first, 0)).toEqual({ kind: 'impossible' })
-  })
-
-  it('rejects indenting a day heading beneath another date', () => {
-    expect(shiftSiblingRange(document, last, 1, 'in')).toEqual({ kind: 'impossible' })
-  })
-
-  it('indents and outdents within a date without letting notes move above it', () => {
-    const firstNote = `${first}-note`
-    const siblings = insertSiblingAfter(document, firstNote, 'second-note', 'Second note')
-
-    const indented = shiftSiblingRange(siblings, 'second-note', 1, 'in')
-
-    expect(indented.kind).toBe('moved')
-    if (indented.kind !== 'moved') return
-    expect(locateNode(indented.document, 'second-note')?.parent?.id).toBe(firstNote)
-    expect(shiftSiblingRange(indented.document, 'second-note', 1, 'out')).toEqual({
-      kind: 'moved',
-      document: siblings,
-    })
-    expect(shiftSiblingRange(siblings, 'second-note', 1, 'out')).toEqual({ kind: 'impossible' })
   })
 })

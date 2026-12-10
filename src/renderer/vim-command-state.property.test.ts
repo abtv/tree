@@ -28,7 +28,7 @@ it('preserves counted find meaning and consumes each sequence once across both s
       fc.integer({ min: 1, max: 999 }),
       fc.constantFrom('f', 'F', 't', 'T'),
       characterKey,
-      fc.constantFrom('editor' as const, 'agenda-row' as const),
+      fc.constantFrom('editor' as const, 'read-only-row' as const),
       (count, motionCount, command, character, surface) => {
         const state = createVimCommandState()
         const remembered = { kind: 'delete' as const, motion: 'w', count: 1 }

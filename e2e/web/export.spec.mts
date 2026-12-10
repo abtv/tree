@@ -100,8 +100,6 @@ test('exports the saved notes and referenced images from a worker', async ({ new
         .map((item) => item.textContent),
     ),
   ).toEqual([
-    'Tree',
-    'Agenda',
     'Find in Current View…',
     'Search All Nodes…',
     'Vim Editing',

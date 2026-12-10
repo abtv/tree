@@ -51,7 +51,6 @@ export interface SmokeDriver {
   ) => Promise<void>
   type: (selector: string, text: string) => Promise<void>
   enableVim: () => Promise<void>
-  showView: (view: 'tree' | 'agenda') => Promise<void>
   quitAndReopen: () => Promise<SmokeDriver>
 }
 
@@ -228,59 +227,36 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.press(':focus', ':')
   await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)}) &&
     !!document.querySelector('.command-panel')`)
-  await restored.type(commandInput, 'agenda')
+  await restored.type(commandInput, 'line-numbers')
   await restored.waitFor(`return document.querySelectorAll('.command-panel [role="option"]').length === 1 &&
-    document.querySelector('.command-panel [aria-selected="true"] .command-name')?.textContent === 'show-agenda'`)
+    document.querySelector('.command-panel [aria-selected="true"] .command-name')?.textContent === 'toggle-line-numbers'`)
   await restored.press(commandInput, 'Enter')
   await restored.waitFor(`return !document.querySelector('.command-panel') &&
-    !document.querySelector(${JSON.stringify(commandInput)})`)
-  // The dated Tree note does not populate Agenda. Create a separate note from Today's heading.
-  await restored.waitFor(`return !!document.querySelector('.agenda-notebook') &&
-    document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]') &&
-    !document.querySelector('.agenda-notebook .node-input')`)
-  const agendaNote = 'Calendar smoke note'
-  const agendaText = 'Edited ' + agendaNote
+    !document.querySelector(${JSON.stringify(commandInput)}) &&
+    !!document.querySelector('.line-number') &&
+    ${textAt(focused)} === ${JSON.stringify(parentText)}`)
   const treeChild = 'Vim ' + childText
-  await restored.press(':focus', 'o')
-  await restored.waitFor(`return document.activeElement?.matches('.agenda-notebook .node-input') &&
-    document.querySelector('.vim-mode')?.textContent === 'INSERT'`)
-  await restored.type(focused, agendaNote)
-  await restored.press(focused, 'Escape')
-  await restored.press(focused, 'k')
-  await restored.waitFor(`return document.activeElement?.matches('.agenda-notebook-heading[aria-current="date"]')`)
-  await search(restored, agendaNote)
-  await restored.waitFor(selectedText(agendaNote))
+
+  // A Vim edit undoes and redoes through the application history.
   await restored.press(focused, '0')
   await restored.press(focused, 'i')
   await restored.type(focused, 'Edited ')
   await restored.press(focused, 'Escape')
-
-  await restored.waitFor(selectedText(agendaText))
+  await restored.waitFor(selectedText('Edited ' + parentText))
   await restored.press(focused, 'u')
-  await restored.waitFor(selectedText(agendaNote))
+  await restored.waitFor(selectedText(parentText))
   await restored.press(focused, 'Control+r')
-  await restored.waitFor(`return ${textAt(focused)} === ${JSON.stringify(agendaText)} &&
+  await restored.waitFor(selectedText('Edited ' + parentText))
+  await restored.press(focused, 'u')
+  await restored.waitFor(`return ${textAt(focused)} === ${JSON.stringify(parentText)} &&
     document.querySelector('.vim-mode')?.textContent === 'NORMAL'`)
 
-  await restored.showView('tree')
-  await restored.waitFor(`return !document.querySelector('.agenda-notebook') &&
-    ${textAt(focused)} === ${JSON.stringify(parentText)} &&
-    Array.from(document.querySelectorAll('.node-row .node-input')).some(input =>
-      ${editorText}(input) === ${JSON.stringify(treeChild)})`)
   // The child also matches: "Smoke" is in its text,
   // while "parent" is supplied by its ancestor under the required-term search rules.
   const popup = '.global-search-popup'
   const query = 'input[aria-label="Search query"]'
   const selectedResult = (text: string) =>
     `return document.querySelector('${popup} [aria-selected="true"] .recent-node-text')?.textContent === ${JSON.stringify(text)}`
-  await restored.press(focused, 'Primary+;')
-  await restored.fill(query, agendaText)
-  await restored.waitFor(selectedResult(agendaText))
-  await restored.press(query, 'Enter')
-  await restored.waitFor(`return !!document.querySelector('.agenda-location-bar .location-current') &&
-    ${textAt(focused)} === ${JSON.stringify(agendaText)}`)
-  await restored.showView('tree')
-  await restored.waitFor(selectedText(parentText))
 
   await restored.press(focused, 'Primary+;')
   await restored.fill(query, parentText)
@@ -343,12 +319,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
 
   await restored.press(focused, 'Primary+;')
   const expectedEntries = [
-    ...(desktop
-      ? [
-          [null, 'Top level'],
-          [null, 'Agenda'],
-        ]
-      : []),
+    ...(desktop ? [[null, 'Top level']] : []),
     ['Marked', parentText],
     ['Starred', treeChild],
     ['Keyword', keyword],

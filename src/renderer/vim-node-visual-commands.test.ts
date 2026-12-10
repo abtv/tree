@@ -13,21 +13,14 @@ import {
 import { createVimEditSessionState } from './vim-edit-session'
 import type { NodeVisualSelection } from './node-input-types'
 import { rememberNodeRange } from './vim-visual-memory'
-import { dayNumberOf } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness } from './test/real-store-harness'
 
 const node = (id: string, children: TreeNode[] = []): TreeNode => ({ id, text: id, children })
-const today = dayNumberOf({ year: 2026, month: 10, day: 14 })
 
-async function setup(
-  roots: TreeNode[] = [node('a', [node('child')]), node('b'), { ...node('c'), text: 'charlie' }],
-  agendaDays?: TreeNode[],
-) {
+async function setup(roots: TreeNode[] = [node('a', [node('child')]), node('b'), { ...node('c'), text: 'charlie' }]) {
   const real = await createRealStoreHarness({
-    document: { roots, ...(agendaDays === undefined ? {} : { agendaDays }) },
-    services: { today: () => today },
+    document: { roots },
     clock: { setTimeout: () => 0, clearTimeout: () => undefined },
   })
   return {
@@ -43,42 +36,25 @@ async function setup(
 }
 
 describe('whole-node Visual restoration and movement', () => {
-  it.each(['keyword', 'week', 'day heading', 'day note', 'nested note'])(
-    'restores only displayed character ranges in the %s view',
-    async (view) => {
-      const child = { ...node('child'), text: 'Alex note' }
-      const notes = view === 'nested note' ? [node('branch', [child])] : [child]
-      const deps =
-        view === 'keyword'
-          ? await setup([node('hidden'), node('parent', [child])])
-          : await setup([node('hidden')], [{ ...node(agendaDayId(today), notes), text: '2026-10-14' }])
-      if (view === 'keyword') {
-        deps.store.toggleKeywordPhrase('Alex')
-        expect(deps.store.openKeyword('alex')).toBe(true)
-      } else {
-        deps.store.openAgenda()
-        if (view !== 'week') deps.store.enter()
-        if (view === 'day note') deps.store.selectNode('child', 0)
-        if (view === 'nested note') deps.store.openSearchResult('child')
-      }
-      const before = deps.snapshot()
-      deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
+  it('restores only displayed character ranges in the keyword view', async () => {
+    const child = { ...node('child'), text: 'Alex note' }
+    const deps = await setup([node('hidden'), node('parent', [child])])
+    deps.store.toggleKeywordPhrase('Alex')
+    expect(deps.store.openKeyword('alex')).toBe(true)
+    const before = deps.snapshot()
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'hidden', anchor: 0, focus: 1, hadText: true }
 
-      restoreVisual(deps)
+    restoreVisual(deps)
 
-      expect(deps.snapshot()).toBe(before)
-      expect(deps.changeVimMode).not.toHaveBeenCalled()
+    expect(deps.snapshot()).toBe(before)
+    expect(deps.changeVimMode).not.toHaveBeenCalled()
 
-      deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
-      restoreVisual(deps)
+    deps.commandState.lastVisual = { kind: 'text', nodeId: 'child', anchor: 2, focus: 1, hadText: true }
+    restoreVisual(deps)
 
-      expect(deps.snapshot().focus.nodeId).toBe('child')
-      expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
-      if (view !== 'keyword') {
-        expect(deps.snapshot().agendaNotebook).toMatchObject({ day: today, headingSelected: false })
-      }
-    },
-  )
+    expect(deps.snapshot().focus.nodeId).toBe('child')
+    expect(deps.changeVimMode).toHaveBeenCalledWith('visual')
+  })
 
   it('does not restore a whole-node range in a keyword view that lists only matches', async () => {
     const deps = await setup([node('a'), { ...node('b'), text: 'Alex note' }])

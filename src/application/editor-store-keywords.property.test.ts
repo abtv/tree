@@ -12,15 +12,13 @@ import {
   type TreeNode,
 } from '../domain/document'
 
-// Texts that repeat two keywords and two dates, so keyword views and Agenda days share nodes.
+// Texts that repeat two keywords and two dates, so several keyword views share nodes.
 const vocabulary = ['alex', 'bob', 'alex bob', 'x', '2026-10-08 alex', '2026-10-09 bob', '', 'Alex and more']
 
 const kinds = [
   'openAlex',
   'openBob',
   'leave',
-  'openAgenda',
-  'closeAgenda',
   'undo',
   'redo',
   'edit',
@@ -82,11 +80,8 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
   const nodes = allNodes(state.document)
   const node = nodes[step.a % nodes.length]!
   const selected = state.location.selectedNodeId
-  // The renderer sends row commands only from a row: not from a heading, and in Agenda through its own keys.
-  const onRow =
-    state.agendaNotebook === undefined &&
-    selected !== state.location.currentParentId &&
-    state.keywordView?.headingSelected !== true
+  // The renderer sends row commands only from a row, not from a heading.
+  const onRow = selected !== state.location.currentParentId && state.keywordView?.headingSelected !== true
 
   switch (step.kind) {
     case 'openAlex':
@@ -97,12 +92,6 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
       break
     case 'leave':
       store.leave()
-      break
-    case 'openAgenda':
-      store.openAgenda()
-      break
-    case 'closeAgenda':
-      store.closeAgenda()
       break
     case 'undo':
       store.undo()
@@ -213,17 +202,15 @@ async function apply(store: EditorStore, step: Step, clipboard: { text: string }
       break
     case 'selectRow': {
       const rows = store.getVisibleRows()
-      if (rows.length > 0 && state.agendaNotebook === undefined)
-        store.selectNode(rows[step.a % rows.length]!.node.id, 0)
+      if (rows.length > 0) store.selectNode(rows[step.a % rows.length]!.node.id, 0)
       break
     }
   }
 }
 
 // @requirement PRODUCT.md §20.16.4
-// @requirement PRODUCT.md §23.1
-it('keeps a keyword view, Agenda and history consistent under any command sequence', async () => {
-  const exercised = { view: 0, heading: 0, agendaFromView: 0, historyInView: 0 }
+it('keeps a keyword view and history consistent under any command sequence', async () => {
+  const exercised = { view: 0, heading: 0, historyInView: 0 }
 
   await fc.assert(
     fc.asyncProperty(
@@ -251,7 +238,7 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
           if (before.status !== 'ready') throw new Error('The store left the ready state.')
           // The rows a view displays, with their subtrees, which a deletion of a row takes along.
           const shown = new Set<string>()
-          if (before.keywordView !== undefined && before.agendaNotebook === undefined)
+          if (before.keywordView !== undefined)
             for (const row of store.getVisibleRows()) for (const id of allIds({ roots: [row.node] })) shown.add(id)
 
           await apply(store, step, clipboard)
@@ -264,9 +251,8 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
           expect(isValidLocation(after.document, after.location)).toBe(true)
           expect(locateNode(after.document, after.focus.nodeId)).toBeDefined()
           expect(after.operationError).toBeUndefined()
-          // Agenda leaves the keyword view; outside Agenda the selection is the heading or a displayed row.
-          if (after.agendaNotebook !== undefined) expect(after.keywordView).toBeUndefined()
-          else expect(isDisplayed(store)).toBe(true)
+          // The selection is the heading or a displayed row.
+          expect(isDisplayed(store)).toBe(true)
           if (after.keywordView !== undefined) {
             const rows = store.getVisibleRows().map((row) => row.node.id)
             expect(after.location.currentParentId).toBeNull()
@@ -313,7 +299,6 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
 
           if (after.keywordView !== undefined) exercised.view++
           if (after.keywordView?.headingSelected === true) exercised.heading++
-          if (before.keywordView !== undefined && after.agendaNotebook !== undefined) exercised.agendaFromView++
           if (before.keywordView !== undefined && (step.kind === 'undo' || step.kind === 'redo'))
             exercised.historyInView++
         }
@@ -325,6 +310,5 @@ it('keeps a keyword view, Agenda and history consistent under any command sequen
   // The generated sequences must reach the states this property is about.
   expect(exercised.view).toBeGreaterThan(0)
   expect(exercised.heading).toBeGreaterThan(0)
-  expect(exercised.agendaFromView).toBeGreaterThan(0)
   expect(exercised.historyInView).toBeGreaterThan(0)
 })

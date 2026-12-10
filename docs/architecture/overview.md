@@ -38,7 +38,7 @@ The browser implementation under `src/web/` reuses the React renderer, applicati
 
 ### 2.2 Browser Deferred Rich Editing
 
-The browser composition opts into `App.deferRichEditing`. App derives native editing availability from the Vim preference and mode and passes it to Tree, current-parent and Agenda inputs. `NodeInput` changes `contenteditable` on the rich field and keeps a non-editable field focusable with `tabindex`. Electron keeps the default native-editing path, and the option does not apply to plain textareas.
+The browser composition opts into `App.deferRichEditing`. App derives native editing availability from the Vim preference and mode and passes it to row and current-parent inputs. `NodeInput` changes `contenteditable` on the rich field and keeps a non-editable field focusable with `tabindex`. Electron keeps the default native-editing path, and the option does not apply to plain textareas.
 
 Performance assessment (PRODUCT.md §22.1): deferred rich editing causes no document writes, syncs, retained snapshots or document traversal. Mode changes update attributes on the bounded set of mounted inputs.
 

@@ -29,7 +29,6 @@ import {
   type SearchDestination,
 } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
-import { AgendaIcon } from './AgendaLocationBar'
 import { KeywordIcon } from './KeywordIcon'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { matchingSearchDestinations, SEARCH_DESTINATIONS } from './search-destinations'
@@ -772,7 +771,7 @@ export function GlobalSearchPopup({
                       <span className="recent-node-title-line">
                         {item.destination !== undefined ? (
                           <span className="recent-node-root recent-node-leading-icon location-icon" aria-hidden="true">
-                            {item.destination === 'root' ? <OutlineRootIcon /> : <AgendaIcon />}
+                            <OutlineRootIcon />
                           </span>
                         ) : item.keyword ? (
                           <span

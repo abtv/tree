@@ -6,8 +6,8 @@ import { renderApp } from './test/browser-harness'
 // The date-like underline (PRODUCT §20.10) as Chrome draws it from the production stylesheet, after real Vim motions,
 // typing, Home, a programmatic caret and a press on another editor. date-decorations.test.ts owns the caret rule
 // itself; a renderer that stops applying it after a key or a selection change, or that draws the block caret as a
-// range, fails the computed underlines below. e2e/electron/date-like-indicator.spec.ts keeps the Standard Tree and
-// Agenda flows with their baselines.
+// range, fails the computed underlines below. e2e/electron/date-like-indicator.spec.ts keeps the Standard flow
+// with its baselines.
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
 function editorLabelled(container: HTMLElement, label: string): HTMLElement {

@@ -5,10 +5,10 @@ import type { Document } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 // Every change of place prepares the editor, Find and Search the same way before it happens (`docs/PRODUCT.md`
-// §20.7): a workspace tab change, Show Agenda from the command panel and the menu, a Search result and the Search
-// destination `Top level` on desktop, and the in-place view change and Search result of the browser. Find belongs to
-// the place it searched (§27.3). A desktop tab change returns to Normal mode (§27.2); the browser changes its place
-// in the window, where Insert mode stays active as it does when the user enters or leaves a node (§20.2.5).
+// §20.7): a workspace tab change, a Search result and the Search destination `Top level` on desktop, and the
+// in-place Search result of the browser. Find belongs to the place it searched (§27.3). A desktop tab change returns
+// to Normal mode (§27.2); the browser changes its place in the window, where Insert mode stays active as it does when
+// the user enters or leaves a node (§20.2.5).
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
@@ -27,16 +27,12 @@ const document_: Document = {
 }
 
 type Platform = 'desktop' | 'browser'
-type Entry = 'tab shortcut' | 'command panel' | 'menu' | 'Search result' | 'Search Top level'
+type Entry = 'tab shortcut' | 'Search result' | 'Search Top level'
 
 const entries: [Platform, Entry][] = [
   ['desktop', 'tab shortcut'],
-  ['desktop', 'command panel'],
-  ['desktop', 'menu'],
   ['desktop', 'Search result'],
   ['desktop', 'Search Top level'],
-  ['browser', 'command panel'],
-  ['browser', 'menu'],
   ['browser', 'Search result'],
 ]
 
@@ -58,12 +54,6 @@ async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> 
 async function changePlace(f: Harness, entry: Entry): Promise<void> {
   const from = document.activeElement as HTMLElement
   if (entry === 'tab shortcut') await f.press(from, '1', { metaKey: true, code: 'Digit1' })
-  else if (entry === 'command panel') {
-    await f.press(from, 'p', { metaKey: true, shiftKey: true })
-    const command = screen.getByRole('combobox', { name: 'Command' })
-    fireEvent.change(command, { target: { value: 'show-agenda' } })
-    await f.press(command, 'Enter')
-  } else if (entry === 'menu') await f.toggleAgenda()
   else {
     await f.press(from, ';', { metaKey: true })
     const query = screen.getByRole('searchbox', { name: 'Search query' })
@@ -74,10 +64,8 @@ async function changePlace(f: Harness, entry: Entry): Promise<void> {
 }
 
 function expectPlaceChanged(f: Harness, entry: Entry): void {
-  const state = f.snapshot()
-  if (entry === 'command panel' || entry === 'menu') expect(state.agendaNotebook).toBeDefined()
-  else if (entry === 'tab shortcut') expect(f.store.getWorkspaceTabs().active).toBe(0)
-  else expect(state.location.currentParentId).toBeNull()
+  if (entry === 'tab shortcut') expect(f.store.getWorkspaceTabs().active).toBe(0)
+  else expect(f.snapshot().location.currentParentId).toBeNull()
 }
 
 // @requirement PRODUCT.md §20.7
@@ -99,10 +87,8 @@ it.each(entries)('closes a focused Find and gives focus to the new place: %s %s'
   const matchCaret = f.snapshot().focus.cursor
   const recorders = {
     tab: vi.spyOn(f.store, 'switchWorkspaceTab'),
-    agendaTab: vi.spyOn(f.store, 'showAgendaTab'),
     rootTab: vi.spyOn(f.store, 'showRootTab'),
     result: vi.spyOn(f.store, 'openSearchResult'),
-    agenda: vi.spyOn(f.store, 'openAgenda'),
   }
 
   await changePlace(f, entry)
@@ -110,17 +96,13 @@ it.each(entries)('closes a focused Find and gives focus to the new place: %s %s'
   expectPlaceChanged(f, entry)
   expect(findPanel()).toBeNull()
   expect(f.store.search.session.getSnapshot().visible).toBe(false)
-  expect(document.activeElement?.closest('.node-input, .agenda-notebook-heading')).not.toBeNull()
+  expect(document.activeElement?.closest('.node-input')).not.toBeNull()
   const recorded =
     entry === 'tab shortcut'
       ? recorders.tab.mock.calls[0]?.[1]
       : entry === 'Search result'
         ? recorders.result.mock.calls[0]?.[1]
-        : entry === 'Search Top level'
-          ? recorders.rootTab.mock.calls[0]?.[0]
-          : platform === 'desktop'
-            ? recorders.agendaTab.mock.calls[0]?.[0]
-            : recorders.agenda.mock.calls[0]?.[0]
+        : recorders.rootTab.mock.calls[0]?.[0]
   // An omitted caret means the store's focus caret.
   expect(recorded ?? matchCaret).toBe(matchCaret)
 })

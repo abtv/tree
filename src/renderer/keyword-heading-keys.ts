@@ -56,7 +56,7 @@ export function handleKeywordHeadingKey(
       handled()
       return
     }
-    if (command.pending?.prefix === undefined && appendVimCount(command, event.key, 'agenda-row')) {
+    if (command.pending?.prefix === undefined && appendVimCount(command, event.key, 'read-only-row')) {
       handled()
       return
     }

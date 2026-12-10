@@ -29,7 +29,7 @@ export type EditorStoreSnapshotInput =
       focus?: FocusIntent
       structuralVersion?: number
       expansion?: import('../../application/expansion-state').ExpansionState
-      agendaNotebook?: import('../../application/agenda-notebook').AgendaNotebook
+      keywordView?: Extract<EditorSnapshot, { status: 'ready' }>['keywordView']
       saveError?: string
       operationError?: string
       persistenceLocked?: boolean
@@ -111,15 +111,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     hideSearch: vi.fn(),
     hideSearchAtPointer: vi.fn(),
     disposeSearch: vi.fn(),
-    openAgenda: vi.fn(),
-    closeAgenda: vi.fn(),
-    showAgendaTab: vi.fn(),
     showRootTab: vi.fn(),
-    showTreeTab: vi.fn(),
-    selectNotebookDay: vi.fn(),
-    getNotebookSections: vi.fn(() => []),
-    createNotebookChild: vi.fn(() => false),
-    toggleNotebookDay: vi.fn(),
     getSnapshot,
     isPersistenceLocked: vi.fn(() => {
       const state = getSnapshot()
@@ -164,7 +156,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     markNextTextEditStandalone: vi.fn(),
     setTextSessionHeld: vi.fn(),
     moveSelection: vi.fn(),
-    skipNotebookHeadings: vi.fn(() => 0),
     moveSelectionBoundary: vi.fn(),
     moveHorizontal: vi.fn(() => false),
     enter: vi.fn(),

@@ -242,7 +242,7 @@ describe('date-like text in a Tree input', () => {
 
     fireEvent.compositionEnd(input)
 
-    expect(screen.getByLabelText('Node 1').querySelector('.agenda-date-active')?.textContent).toBe('2026-10-14')
+    expect(screen.getByLabelText('Node 1').querySelector('.date-text')?.textContent).toBe('2026-10-14')
   })
 
   it('freezes the markup during composition in a row that stayed rich after its token was removed', () => {
@@ -271,9 +271,9 @@ describe('date-like text in a Tree input', () => {
 
 // @requirement PRODUCT.md §20.11
 describe('valid dates in a Tree input', () => {
-  it('renders valid dates with Agenda styling', () => {
+  it('renders valid dates as date text', () => {
     render(view('due 2026-10-14'))
 
-    expect(screen.getByLabelText('Node 1').querySelector('.agenda-date-active')?.textContent).toBe('2026-10-14')
+    expect(screen.getByLabelText('Node 1').querySelector('.date-text')?.textContent).toBe('2026-10-14')
   })
 })

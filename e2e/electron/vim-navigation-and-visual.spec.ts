@@ -3,7 +3,6 @@ import type { Locator, Page } from '@playwright/test'
 import { caretGeometry } from './caret-line-geometry'
 import { characterBoxes, doubleClickDragText, dragText, textX } from './text-pointer'
 import {
-  agendaDay,
   clickApplicationMenuItem,
   dragSelectText,
   expect,
@@ -14,11 +13,9 @@ import {
   parent,
   pressShifted,
   seedDocument,
-  setAgendaToday,
   setCursor,
   setMainWindowBounds,
   sharedApplicationAdopted,
-  showView,
   test,
   typeInto,
   writeClipboardText,
@@ -2145,39 +2142,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await expect(alpha).toHaveValue('Apha')
     },
   )
-
-  // @requirement PRODUCT.md §20.2.6
-  // @requirement PRODUCT.md §23.5
-  test('ends character Visual when an Agenda day collapse hides the entry that holds it', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: [{ id: 'first', text: 'Tree origin', children: [] }],
-        agendaDays: [agendaDay('2026-10-10', [{ id: 'calendar', text: 'alpha beta gamma', children: [] }])],
-      },
-      location: { currentParentId: null, selectedNodeId: 'first' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setAgendaToday(window)
-    await showView(app, 'agenda')
-    const entry = window.locator('[data-node-id="calendar"] .node-input')
-    await entry.click()
-    await window.keyboard.press('Escape')
-    for (const key of ['0', 'f', 'a', 'v', 'e']) await window.keyboard.press(key)
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
-
-    // The collapse moves selection and focus to the day row; a selection the user never made must
-    // not appear there under a VISUAL indicator.
-    await window.getByRole('button', { name: 'Collapse Sat Oct 10', exact: true }).click()
-
-    const saturday = window.getByRole('textbox', { name: 'Sat Oct 10', exact: true })
-
-    await expect(entry).toHaveCount(0)
-    await expect(saturday).toHaveAttribute('data-selected', 'true')
-    await expect(saturday).toBeFocused()
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
 
   // @requirement PRODUCT.md §20.2.6
   test(

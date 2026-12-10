@@ -5,7 +5,7 @@
 * The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; every Vim yank and Normal `dd` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands, such as text deletions and changes, `dj`, `dk` and whole-node Visual deletions, do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
 * Named registers, macros, and Vim marks are not supported.
 
-Tree and Agenda support literal text search in standard editing and Vim.
+Tree supports literal text search in standard editing and Vim.
 Regular expressions and Vim's `?` backward-search command are not supported.
 These are deliberate product limitations; backward navigation through matches remains available.
 
@@ -28,8 +28,6 @@ and close buttons belong only to the standard Find panel. The standard-panel foc
 and placement rules below apply only with Vim disabled; other search rules are shared.
 
 Tree scope includes the current-parent heading before all descendants, regardless of folds.
-
-Agenda Find searches its own notes in the displayed week, open day or entered subtree, including folded notes. Day headings are excluded. Order is chronological by day, then depth-first within it. From a day heading, forward search starts before that day's notes and backward search starts before the heading. Changing weeks or locations closes search and cancels pending navigation while retaining query recall.
 
 Counting stops at the 101st match and reports `100+` without an ordinal. Navigation
 and mounted-text highlighting are independent of that cap. Query entry updates
@@ -79,8 +77,6 @@ editing or Vim Normal hides
 feedback and closes search-opened branches except the current path, preserving
 pre-existing expansion and explicit manual fold choices. Repeat commands restore feedback.
 
-Agenda reveals the selected note's day and ancestor path without changing the stored day-fold choice.
-
 A newer manual selection, text input, native composition, non-search command or command-panel opening cancels
 pending search jumps and queued repeats. A delayed result must not replace the
 newer caret or focus choice. Search feedback remains available.
@@ -96,8 +92,6 @@ with the same delayed indicator described above. Document revisions invalidate o
 Changing Tree location or presentation closes active search. Disabling Vim closes
 entry and hides search feedback. Both retain the last confirmed query for recall.
 
-Entering or leaving a focused Agenda day also closes search. Query recall is shared between Tree and Agenda.
-
 Only that query is remembered in application-session memory; no search state is
 persisted in documents, view state, preferences or backups.
 
@@ -108,18 +102,16 @@ Vim operators do not accept search motions.
 Branches that local search opens to reveal a destination (§20.2.26) belong to that search, not to the remembered expansion of §2.4.
 
 * While such branches remain, every save, including the save on quit, stores the folds that Escape would leave. The branches stay open on screen.
-* Changing Tree location or opening Agenda closes the branches that search opened, as Escape would just before the change: only the path to the selection being left stays open.
+* Changing Tree location closes the branches that search opened, as Escape would just before the change: only the path to the selection being left stays open.
 * A star change that switches the expansion view (§2.4) closes them in the view it leaves, as Escape does, before the new view copies its expansion.
 * An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
-* In Agenda, changing weeks or entering or leaving a focused day closes search. Explicit day folds remain independent of temporary Find reveals.
-
 ### 20.14 Search
 
-`Cmd+;` opens the same Search in Tree, Agenda and Vim Help (§20.2.32), in standard editing and every Vim mode. On desktop `Cmd+T` opens that same Search instead of immediately creating a workspace tab (§27.1). Vim also opens Search with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same Search in Tree and Vim Help (§20.2.32), in standard editing and every Vim mode. On desktop `Cmd+T` opens that same Search instead of immediately creating a workspace tab (§27.1). Vim also opens Search with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3 and keywords using §20.16.3. Results update as the input changes.
-* Search covers the entire document, including folded Tree branches and notes from every Agenda day. Each matching note appears once with its text and parent path, in the order specified in §20.14.3. The path for an Agenda note begins with its calendar date.
+* Search covers the entire document, including folded branches. Each matching note appears once with its text and parent path, in the order specified in §20.14.3.
 * All results are reachable by scrolling and keyboard selection. Pending work lasting more than 200ms displays `Searching…` once in the footer; no matches displays `No results`. Typing does not navigate or edit the document.
 * Pending searches retain rows, empty-state text and list height. Starting a refinement does not reset the displayed scroll position or result selection before the replacement arrives. Stale rows cannot be activated or navigated. The footer keeps its hint for 200ms, then shows `Searching…`. Results replace the list atomically, including short queries and queries with no matches. Clearing restores the initial list. Completion, clearing and closing cancel the indicator timer.
 * Desktop centers the popup horizontally near the top of the window. The browser centers it horizontally and vertically when opened, using its initial content height. Its top edge, width and input position then remain unchanged during query changes; only the bottom edge adapts to content, up to the available window height. Resizing the window reapplies the platform's alignment within the available space. Lists scroll within the available space.
@@ -151,7 +143,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Nonempty whitespace text is preserved like other node content.
 * Top-level nodes show a small muted tree icon beside the title, with the accessible label `Top level`; they have no path line.
 * Entries have no leading stripe. Each marked or starred entry is identified by its mark or star indicator only. On desktop the star has the shape and size of a Tree row's star, and every indicator and icon is centered vertically on the capital letters of its title.
-* A destination row leads with its own icon: the tree icon for `Top level` and a calendar for `Agenda`. A keyword row leads with a tag icon named `Keyword`. These icons take the leading position and width of the star and mark indicators, so titles start at one horizontal position in every row. The small tree icon of a top-level node stays after its title.
+* The destination row `Top level` leads with the tree icon. A keyword row leads with a tag icon named `Keyword`. These icons take the leading position and width of the star and mark indicators, so titles start at one horizontal position in every row. The small tree icon of a top-level node stays after its title.
 * Titles use the 15 px tree font. Group headings use 12 px secondary text. Thin dividers mark group boundaries, including runs of top-level results. Desktop insets these dividers and keeps every one visible while the selection moves.
 * In the browser, single-line group headings, marked and starred entries and search results use the same 25 px height as Tree rows. Wrapped rows grow with their text and keep equal vertical padding. Nodes at the root reserve no heading space.
 * Desktop selects the whole result with a rounded fill. In the browser, selected nodes and group headings use a distinct fill with 4 px rounded corners. Light and Dark include a complete inset frame. Gray and White use the same muted gray-violet fill as the current Tree row, without a frame. Selection does not change row geometry or text alignment.
@@ -161,8 +153,8 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 #### 20.14.3 Query Terms and Ancestor Context
 
-* On desktop, Search lists the matching destinations `Top level` and `Agenda` first, in that order, then matching marked nodes, matching starred nodes, matching keywords, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
-* Matching destinations count in the result total and use their icons (§20.14.2), with matches highlighted like node text. When any match, the main heading reads `Destinations` and the other results follow under a `Results` heading, as in the initial list (§20.14.5). Without a matching destination the main heading reads `Results`. The browser lists no destinations. Choosing one follows §20.14.7.
+* On desktop, Search lists the destination `Top level` first when it matches, then matching marked nodes, matching starred nodes, matching keywords, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
+* A matching destination counts in the result total and uses its icon (§20.14.2), with matches highlighted like node text. When it matches, the main heading reads `Destinations` and the other results follow under a `Results` heading, as in the initial list (§20.14.5). Without a matching destination the main heading reads `Results`. The browser lists no destinations. Choosing one follows §20.14.7.
 * Each node appears once, in document order within its part. Keywords keep their own order (§20.16.3).
 * Inside each of the marked, starred and ordinary parts, full matches come first, then the other matches, each in document order. A node is a full match when its own text is the whole query: leading and trailing whitespace is ignored, each run of whitespace counts as one space, and smart case applies to the whole query. Term order matters here, so `plan open` does not fully match `open plan`. Text in an ancestor or in a recognized image never makes a full match. Flags keep their priority: a full match in an ordinary node follows every marked and starred match.
 * Every nonempty query starts search, including one- and two-character terms. Whitespace separates required terms; repeated and leading/trailing whitespace is ignored. A whitespace-only query has no results. Term order is irrelevant, and repeating a term does not require multiple occurrences. Quotes and regular-expression syntax have no special meaning.
@@ -176,19 +168,18 @@ Query preparation and matching retain only the current terms, result list and an
 #### 20.14.5 Initial Results
 
 * With empty input the popup lists marked nodes (§2.7), then starred nodes (§2.6), then all keywords (§20.16.3). No other nodes appear, and editing or visiting a node does not add it to this list.
-* On desktop, `Top level` and `Agenda` appear first under `Destinations`. The marked, starred and keyword rows, when present, follow under their own heading. The browser does not show the destination group.
+* On desktop, `Top level` appears first under `Destinations`. The marked, starred and keyword rows, when present, follow under their own heading. The browser does not show the destination group.
 * Each node category keeps document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the path presentation of §20.14.2.
 * The heading for marked, starred and keyword rows names the categories present, for example `Marked, starred and keywords` or `Keywords`. In the browser an empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
 * Typing replaces the initial list with matching results, including matching destinations (§20.14.3), and changes the main heading to `Results`, or to `Destinations` when a destination matches, in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.
 
 #### 20.14.7 Opening and Dismissing Results
 
-* Choosing `Agenda` works like Show Agenda (§23.1). Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab immediately after the current tab. The source tab keeps its place.
+* Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab immediately after the current tab. The source tab keeps its place.
 
 * Enter or clicking a result (or a browser group heading) closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself, and every result follows one rule on desktop and in the browser. Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). For a leaf, Tree shows its parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
-* An Agenda result opens the target's day and actual location within that day, even if it is in another week. It selects the target with the same branch and leaf rules. On desktop, if the day view already shows that location, Search selects the target there. A note in the day that is already open and unfolded keeps that day's view, including its return to the week. Selecting a browser date path heading opens that day.
 * On desktop, Search reuses a Tree tab that already shows the location this rule opens: the target as its heading for a target with children, the target's parent for a leaf. A tab that only has the parent of a target with children open is not reused; the target opens under the next bullet. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab, it keeps its caret.
-* Without a matching tab, the result opens in a new active tab immediately after the current tab. An Agenda result opens in the tab that shows Agenda, or in a new tab when none shows Agenda (§23.1). A tab left by Search keeps its place under §27.3. The browser opens results in place.
+* Without a matching tab, the result opens in a new active tab immediately after the current tab. A tab left by Search keeps its place under §27.3. The browser opens results in place.
 * Enter or clicking a keyword result opens its keyword view (§20.16.4). On desktop, Search activates an open view of that keyword, or opens it in a new tab immediately after the current tab. Returning to that tab shows the keyword at its previous selection.
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
 * From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in its own view. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.

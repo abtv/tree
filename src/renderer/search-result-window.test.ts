@@ -57,13 +57,12 @@ describe('Search thumbnail window', () => {
   it('reserves both headings when the first saved result is pinned outside the window', () => {
     const initial: readonly GlobalSearchItem[] = [
       { id: 'root', destination: 'root', text: 'Top level', path: null },
-      { id: 'agenda', destination: 'agenda', text: 'Agenda', path: null },
       ...rows.map((row, index) => ({ ...row, path: 'Group', parentId: `p-${index}` })),
     ]
 
-    const { start, end, pinnedIndex } = computeSearchResultWindow(initial, offsetAt, 750, 75 * 18, 2)
+    const { start, end, pinnedIndex } = computeSearchResultWindow(initial, offsetAt, 750, 75 * 18, 1)
 
-    expect(pinnedIndex).toBe(2)
+    expect(pinnedIndex).toBe(1)
     const mounted = [pinnedIndex!, ...Array.from({ length: end - start }, (_, index) => start + index)]
     const count = mounted.reduce(
       (sum, index) =>

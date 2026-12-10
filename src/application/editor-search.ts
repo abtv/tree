@@ -1,45 +1,24 @@
 import { locateNode, type Location } from '../domain/document'
-import { agendaDayOfNode, agendaParentId } from '../domain/document-agenda'
 import type { SearchScope } from '../domain/search-scope'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
 import { keywordViewRows, type KeywordViewState } from './keyword-view'
-import { agendaWeekStart } from './agenda-state'
 import { expandNode, governingViewOwner, isNodeExpanded, type ExpansionState } from './expansion-state'
 import type { EditorSnapshot, FocusIntent } from './editor-store-types'
-import { agendaNotebookDays, type AgendaNotebook } from './agenda-notebook'
-import type { DayNumber } from '../domain/calendar-date'
 
 type Navigation = Extract<SearchResult, { kind: 'navigate' }>
 type NavigationQueue = { direction: -1 | 1; count: number; repeats: number }[]
 
-type SearchView = { kind: 'tree'; expansion: ExpansionState; agendaNotebook?: AgendaNotebook }
+type SearchView = { expansion: ExpansionState }
 
 export type SearchReveal = SearchView & { location: Location; focus: Omit<FocusIntent, 'token'> }
-
-function notebookSearchParent(state: ReadySnapshot): string | undefined {
-  const notebook = state.agendaNotebook
-  const parent = state.location.currentParentId
-  return notebook?.mode === 'day' &&
-    !notebook.headingSelected &&
-    parent !== null &&
-    parent !== agendaParentId(state.document, notebook.day)
-    ? parent
-    : undefined
-}
 
 /**
  * The displayed rows search works in. A keyword view opened at the root keeps the root location, yet its key differs
  * from the Tree's, because the Tree rows are left.
  */
 function scopeKeyOf(state: ReadySnapshot): string {
-  const notebook = state.agendaNotebook
-  if (notebook !== undefined) {
-    return notebook.mode === 'week'
-      ? `notebook-week:${agendaWeekStart(notebook.day)}`
-      : `notebook-day:${notebook.day}:${notebookSearchParent(state) ?? ''}`
-  }
   if (state.keywordView !== undefined) return `keyword:${state.keywordView.key}`
   return `tree:${state.location.currentParentId ?? ''}`
 }
@@ -69,35 +48,10 @@ function lazyRowScope(state: ReadySnapshot, view: KeywordViewState): SearchScope
   }
 }
 
-function lazyNotebookScope(state: ReadySnapshot): SearchScope {
-  const notebook = state.agendaNotebook!
-  const parent = notebookSearchParent(state)
-  let sections: Extract<SearchScope, { kind: 'notebook' }>['days'] | undefined
-  return {
-    kind: 'notebook',
-    get days() {
-      sections ??= agendaNotebookDays(notebook).map((day) => {
-        const located = locateNode(state.document, parent ?? agendaParentId(state.document, day))
-        const nodes =
-          located === undefined
-            ? []
-            : parent !== undefined
-              ? [located.node]
-              : located.siblings === state.document.agendaDays
-                ? located.node.children
-                : []
-        return { day, nodes }
-      })
-      return sections
-    },
-  }
-}
-
 /** Owns search navigation and its temporary folds; the store publishes view changes and schedules saves. */
 export class EditorSearch {
   public readonly session = new SearchSession()
   private readonly opened = new Set<string>()
-  private readonly notebookDaysOpened = new Set<DayNumber>()
   private state: ReadySnapshot | undefined
   private revision = 0
   private scope: SearchScope = { kind: 'tree', parentId: null }
@@ -142,11 +96,9 @@ export class EditorSearch {
     if (changedDocument) this.revision++
     if (changedScope) this.opened.clear()
     this.scope =
-      state.agendaNotebook !== undefined
-        ? lazyNotebookScope(state)
-        : state.keywordView !== undefined
-          ? lazyRowScope(state, state.keywordView)
-          : { kind: 'tree', parentId: state.location.currentParentId }
+      state.keywordView !== undefined
+        ? lazyRowScope(state, state.keywordView)
+        : { kind: 'tree', parentId: state.location.currentParentId }
     this.session.replaceContext({
       document: state.document,
       revision: this.revision,
@@ -186,12 +138,6 @@ export class EditorSearch {
   }
 
   public origin(state: ReadySnapshot, offset: number): SearchPosition {
-    const notebook = state.agendaNotebook
-    if (notebook !== undefined) {
-      return notebook.headingSelected
-        ? { beforeDay: notebook.day, offset: 0 }
-        : { nodeId: state.location.selectedNodeId, day: notebook.day, offset }
-    }
     // The keyword heading stands above the first row, so Find from it starts before every displayed match:
     // an offset before the first row's text puts even a match at its start after the origin.
     const view = state.keywordView
@@ -205,25 +151,8 @@ export class EditorSearch {
   /** Release search-owned folds except ancestors needed to keep the current selection visible. */
   public hideView(state: ReadySnapshot): SearchView | undefined {
     const expansion = this.closeTreeFolds(state)
-    const agendaNotebook = this.closeNotebookDays(state.agendaNotebook)
     this.hide()
-    return expansion === state.expansion && agendaNotebook === state.agendaNotebook
-      ? undefined
-      : { kind: 'tree', expansion, ...(agendaNotebook === undefined ? {} : { agendaNotebook }) }
-  }
-
-  private closeNotebookDays(notebook: AgendaNotebook | undefined, keep = notebook): AgendaNotebook | undefined {
-    if (this.notebookDaysOpened.size === 0) return notebook
-    const reopened = [...this.notebookDaysOpened]
-    this.notebookDaysOpened.clear()
-    if (notebook === undefined) return notebook
-    const collapsedDays = new Set(notebook.collapsedDays)
-    for (const day of reopened) if (keep?.day !== day || keep.headingSelected) collapsedDays.add(day)
-    return collapsedDays.size === notebook.collapsedDays.size ? notebook : { ...notebook, collapsedDays }
-  }
-
-  public manualNotebookDay(day: DayNumber): void {
-    this.notebookDaysOpened.delete(day)
+    return expansion === state.expansion ? undefined : { expansion }
   }
 
   /** Ends ownership of Tree folds, closing those that do not show the selected node. */
@@ -246,19 +175,10 @@ export class EditorSearch {
   public revealView(state: ReadySnapshot, destination: SearchDestination): SearchReveal | undefined {
     const found = locateNode(state.document, destination.nodeId)
     if (found === undefined) return undefined
-    const notebook = state.agendaNotebook
-    let parentId = state.location.currentParentId
-    if (notebook !== undefined) {
-      if (destination.day === undefined || agendaDayOfNode(state.document, destination.nodeId) !== destination.day)
-        return undefined
-      parentId = notebookSearchParent(state) ?? agendaParentId(state.document, destination.day)
-      if (notebook.mode === 'week' && notebook.collapsedDays.has(destination.day))
-        this.notebookDaysOpened.add(destination.day)
-    }
+    const parentId = state.location.currentParentId
     // A keyword view searches only its displayed rows, so a match needs no fold and Tree's stay as they are.
     if (state.keywordView !== undefined)
       return {
-        kind: 'tree',
         expansion: state.expansion,
         location: { ...state.location, selectedNodeId: destination.nodeId },
         focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
@@ -276,7 +196,6 @@ export class EditorSearch {
       }
     }
     return {
-      kind: 'tree',
       expansion,
       location: { currentParentId: parentId, selectedNodeId: destination.nodeId },
       focus: { nodeId: destination.nodeId, cursor: destination.caret, revealLine: true },
@@ -308,10 +227,7 @@ export class EditorSearch {
   private startJump(origin: SearchPosition, direction: -1 | 1, count: number, queue: NavigationQueue): void {
     const anchor = this.anchor
     const position =
-      anchor !== undefined &&
-      anchor.nodeId === origin.nodeId &&
-      anchor.day === origin.day &&
-      anchor.caret === origin.offset
+      anchor !== undefined && anchor.nodeId === origin.nodeId && anchor.caret === origin.offset
         ? { ...anchor, offset: anchor.start }
         : origin
     this.session.navigate(position, direction, count, (result) => this.publish(result, queue))
@@ -329,18 +245,13 @@ export class EditorSearch {
   }
 
   /**
-   * Search folds end with their scope or view: a Tree location change, opening Agenda or a keyword view, a
-   * star change that switches the expansion view, or a change of Agenda week or focused day. They close as Escape closes
-   * them, before the runtime activates the next view, so a view that copies its expansion never inherits
-   * them. Closing Agenda discards its folds, and the Tree view kept none of search's.
+   * Search folds end with their scope or view: a Tree location change, opening a keyword view, or a star
+   * change that switches the expansion view. They close as Escape closes them, before the runtime activates
+   * the next view, so a view that copies its expansion never inherits them.
    */
   public closeFoldsLeavingScope(next: ReadySnapshot, previous: EditorSnapshot): void {
     if (previous.status !== 'ready') return
     const leaves = changesScope(next, previous)
-    if (leaves && previous.agendaNotebook !== undefined) {
-      const notebook = this.closeNotebookDays(next.agendaNotebook, previous.agendaNotebook)
-      if (notebook !== undefined) next.agendaNotebook = notebook
-    }
     // Search in a keyword view opens no Tree fold (`revealView`), so a scope left from a keyword view has none here.
     if (this.opened.size === 0) return
     if (next.expansion.viewOwnerId !== previous.expansion.viewOwnerId) return
@@ -384,8 +295,7 @@ export class EditorSearch {
       this.anchor = result.destination
       this.applying = true
       try {
-        // Moving away from a pinned Agenda occurrence can invalidate the ordinal during apply.
-        // The editor still needs the actual arrival to finish its Visual or Replace session.
+        // The editor needs the actual arrival to finish its Visual or Replace session.
         if (this.apply(result.destination)) this.jumpListeners.forEach((listener) => listener())
       } finally {
         this.applying = false

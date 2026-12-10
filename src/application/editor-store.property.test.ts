@@ -83,7 +83,6 @@ function assertTransition(
       // Top level can open a new tab at a different place (§20.14.7).
       if (action.a % 6 === 5) {
         expect(after.location.currentParentId).toBeNull()
-        expect(after.agendaNotebook).toBeUndefined()
         expect(after.keywordView).toBeUndefined()
         return
       }

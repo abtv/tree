@@ -1,8 +1,8 @@
 import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
-import { handleRowTextKey } from './agenda-row-text-keys'
-import type { RowCaret } from './agenda-row-caret'
+import { handleRowTextKey } from './row-text-keys'
+import type { RowCaret } from './row-caret'
 import { visualLineCursor, visualTextGeometry } from './editor-dom'
 import { appendVimCount, clearPending } from './vim-command-state'
 import { firstNonWhitespace } from './vim-editing'
@@ -38,7 +38,7 @@ interface KeyboardContext {
   openFind(): void
 }
 
-// Help uses the Tree motion algorithms and the same text commands as non-editable Agenda rows.
+// Help uses the Tree motion algorithms and the text commands of read-only rows.
 // It never dispatches a document edit or passes a key to the editable Tree handler.
 export function navigateVimHelp({
   event,
@@ -133,7 +133,7 @@ export function navigateVimHelp({
     } else if (key === 'd') visit()
     return
   }
-  if (appendVimCount(commands, key, 'agenda-row')) return
+  if (appendVimCount(commands, key, 'read-only-row')) return
   if (pending?.operator !== undefined) {
     clearPending(commands)
     if (pending.operator !== 'y') return

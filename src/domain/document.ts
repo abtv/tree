@@ -10,7 +10,6 @@ export type {
   NodeId,
   NodeIndex,
   PersistedEditorState,
-  PersistedAgendaFolds,
   PersistedView,
   PersistedWorkspaceTab,
   PersistedWorkspaceTabs,

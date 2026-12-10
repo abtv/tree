@@ -1,8 +1,6 @@
 // @editing-modes: vim
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { dayNumberOf } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
 import {
   allowRendererError,
   attachmentFiles,
@@ -16,10 +14,8 @@ import {
   pressShifted,
   readPersisted,
   seedDocument,
-  setAgendaToday,
   setCursor,
   setMainWindowBounds,
-  showView,
   startRowDrag,
   test,
 } from './fixtures'
@@ -71,36 +67,28 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 // rules, return positions and counts are owned by the focused suites named in docs/VIM_CONFORMANCE.md.
 test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §20.2.9
-  test('moves from a date heading to a real image and back to the final displayed text line', async ({
+  test('moves from the row below to a real image and back to the final displayed text line', async ({
     userDataDir,
   }) => {
-    const thursday = dayNumberOf({ year: 2026, month: 10, day: 8 })
-    const attachment = { id: 'agenda-image', mimeType: 'image/png' as const }
+    const attachment = { id: 'note-image', mimeType: 'image/png' as const }
     seedDocument(userDataDir, {
-      version: 8,
       document: {
-        roots: [{ id: 'tree', text: 'Tree', children: [] }],
-        agendaDays: [
-          {
-            id: agendaDayId(thursday),
-            text: '2026-10-08',
-            children: [{ id: 'note', text: 'Line one\nLine two', attachment, children: [] }],
-          },
+        roots: [
+          { id: 'note', text: 'Line one\nLine two', attachment, children: [] },
+          { id: 'below', text: 'Row below the image', children: [] },
         ],
       },
-      location: { currentParentId: null, selectedNodeId: 'tree' },
+      location: { currentParentId: null, selectedNodeId: 'below' },
     })
     seedAttachmentImage(userDataDir, attachment.id)
-    const { app, window } = await launchTree(userDataDir)
-    await setAgendaToday(window)
-    await showView(app, 'agenda')
+    const { window } = await launchTree(userDataDir)
     const note = window.locator('[data-node-id="note"] .node-input')
     await expect(window.locator('[data-node-id="note"] img')).toHaveJSProperty('naturalWidth', 200)
-    const heading = window.getByRole('textbox', { name: 'Fri Oct 9', exact: true })
-    await heading.click()
+    const below = window.locator('[data-node-id="below"] .node-input')
+    await below.click()
     await window.keyboard.press('0')
     await window.keyboard.type('4l')
-    await expect(heading).toHaveJSProperty('selectionStart', 4)
+    await expect(below).toHaveJSProperty('selectionStart', 4)
 
     await window.keyboard.press('ArrowUp')
 
@@ -110,7 +98,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await window.keyboard.press('k')
 
     await expect(note).not.toHaveClass(/node-input-image-caret/)
-    await expect(note).toHaveJSProperty('selectionStart', await nearestLetter(heading, 4, note, 9))
+    await expect(note).toHaveJSProperty('selectionStart', await nearestLetter(below, 4, note, 9))
   })
 
   // @requirement PRODUCT.md §4.3

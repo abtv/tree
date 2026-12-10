@@ -75,12 +75,7 @@ it('limits the text pointer to focused node editors in text-entry modes', () => 
 
     inspect(sheet.sheet!.cssRules)
 
-    expect(textCursorSelectors).toEqual([
-      '.vim-state-insert .node-input:focus',
-      '.vim-state-replace .node-input:focus',
-      '.vim-state-insert .agenda-notebook-heading:focus',
-      '.vim-state-replace .agenda-notebook-heading:focus',
-    ])
+    expect(textCursorSelectors).toEqual(['.vim-state-insert .node-input:focus', '.vim-state-replace .node-input:focus'])
   } finally {
     sheet.remove()
   }
@@ -166,7 +161,7 @@ it('draws the date-like underline as a 1px wavy muted-red line that the caret ru
 
 // @requirement PRODUCT.md §22.1
 it('gives date spans a font declaration that no other text uses, so each date is its own shaping run', () => {
-  const rule = /:is\(\.agenda-date-active, \.agenda-date-secondary\)\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
+  const rule = /(?:^|\n)\.date-text\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
 
   expect(rule).toMatch(/font-feature-settings:\s*'kern' 0/)
 

@@ -1,18 +1,6 @@
 // @editing-modes: independent
 import type { Page } from '@playwright/test'
-import { dayNumberOf } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
-import {
-  test,
-  expect,
-  launchTree,
-  seedDocument,
-  closeApp,
-  node,
-  setAgendaToday,
-  setMainWindowBounds,
-  showView,
-} from './fixtures'
+import { test, expect, launchTree, seedDocument, closeApp, node, setFixedToday, setMainWindowBounds } from './fixtures'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -32,10 +20,8 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
   for (const appearance of ['light', 'dark', 'gray'] as const) {
     // @requirement PRODUCT.md §2.7
     // @requirement PRODUCT.md §20.14
-    // @requirement PRODUCT.md §23.2
-    test(`keeps marks clear through focus, heading, Search and Agenda in ${appearance}`, async ({ userDataDir }) => {
+    test(`keeps marks clear through focus, heading and Search in ${appearance}`, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
-        version: 8,
         view: { expandedIds: [] },
         document: {
           roots: [
@@ -49,13 +35,6 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
             { id: 'dated', text: '2026-10-08 Planning', children: [] },
             { id: 'plain', text: 'Regular node', children: [] },
           ],
-          agendaDays: [
-            {
-              id: agendaDayId(dayNumberOf({ year: 2026, month: 10, day: 8 })),
-              text: '2026-10-08',
-              children: [{ id: 'calendar', text: 'Calendar note', children: [] }],
-            },
-          ],
         },
         location: { currentParentId: null, selectedNodeId: 'report' },
       })
@@ -64,7 +43,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
       await window.emulateMedia({ colorScheme: appearance === 'dark' ? 'dark' : 'light' })
       await expect(window.locator('html')).toHaveAttribute('data-appearance', appearance)
-      await setAgendaToday(window)
+      await setFixedToday(window)
       await window.reload()
       await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
       const markColor = await themeColor(window, '--color-node-mark')
@@ -105,7 +84,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       const popup = window.getByRole('dialog', { name: 'Search' })
       const markedRows = popup.locator('.recent-node-entry:not([data-search-destination])')
       await expect(popup.getByText('Marked', { exact: true })).toBeVisible()
-      await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
       await expect(markedRows.locator('.recent-node-text')).toHaveText([
         'Write the report',
         'Collect figures\nSecond line',
@@ -132,33 +111,19 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       )
       expect(alignment.every((difference) => difference <= 3)).toBe(true)
       await expect(popup).toHaveScreenshot(`mark-search-${appearance}.png`)
-      await window.keyboard.press('Escape')
-
-      await showView(app, 'agenda')
-      await expect(window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(1)
-      const agendaNode = row('calendar')
-      await agendaNode.locator('.node-input').click()
-      await window.keyboard.press('Space')
-      await window.keyboard.press('t')
-      await window.keyboard.press('m')
-
-      await expect(agendaNode.locator('.node-enter-control')).toHaveAttribute('data-marked', 'true')
-      await expect(agendaNode.locator('.node-focus-marker')).toHaveCSS('background-color', focusColor)
-      await expect(window).toHaveScreenshot(`mark-agenda-${appearance}.png`)
     })
   }
 })
 
 // A mark and a star are document flags written through the ordinary save and read at startup, and the command panel
-// runs both commands the same way in either editing mode; no asserted Search, Agenda or saved result depends on the
-// mode. One run therefore toggles both on and off across real restarts.
+// runs both commands the same way in either editing mode; no asserted Search or saved result depends on the mode. One
+// run therefore toggles both on and off across real restarts.
 test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () => {
   // @requirement PRODUCT.md §2.6
   // @requirement PRODUCT.md §2.7
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.14.5
-  // @requirement PRODUCT.md §23.2
-  test('keep their Search entries without adding marked Tree notes to Agenda', async ({ userDataDir }) => {
+  test('keep their Search entries across restarts until toggled off', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -202,15 +167,12 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     expect(await heading.boundingBox()).toEqual(headingBox)
     await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])
-    // The uppercase `A` is case-sensitive: it finds Agenda and Alpha, but no lowercase `a`.
+    // The uppercase `A` is case-sensitive: it finds Alpha, but no lowercase `a`.
     await popup.getByRole('searchbox').fill('A')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Agenda', 'Alpha'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Alpha'])
     await popup.getByRole('searchbox').fill('')
     await expect(notes.getByRole('option').first()).toContainText('Zulu')
     await second.window.keyboard.press('Escape')
-    await showView(second.app, 'agenda')
-    await expect(second.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
-    await showView(second.app, 'tree')
     await node(second.window, 2).focus()
     await command(second.window, 'toggle-mark-node')
     await expect(enterControl(second.window, 'zulu')).not.toHaveAttribute('data-marked', 'true')
@@ -221,13 +183,6 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
 
     const third = await launchTree(userDataDir)
     await third.window.keyboard.press('Meta+;')
-    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText([
-      'Top level',
-      'Agenda',
-    ])
-    await third.window.keyboard.press('Escape')
-    await showView(third.app, 'agenda')
-    await expect(third.window.locator('.agenda-notebook-heading').first()).toBeVisible()
-    await expect(third.window.getByLabel('Agenda week').locator('.node-row')).toHaveCount(0)
+    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText(['Top level'])
   })
 })

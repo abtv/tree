@@ -14,7 +14,6 @@ import type { ShortcutProfile } from './shortcut-profile'
 
 export interface ActiveWorkspacePlace {
   readonly currentParentId: NodeId | null
-  readonly agenda: boolean
   readonly keywordLabel?: string | undefined
 }
 
@@ -155,7 +154,6 @@ export function WorkspaceTabBar({
             ? active
             : {
                 currentParentId: tab.place?.location.currentParentId ?? null,
-                agenda: tab.place?.agendaNotebook !== undefined,
                 keywordLabel: tab.place?.keyword?.view.label,
               },
         )
@@ -217,5 +215,5 @@ export function WorkspaceTabBar({
 }
 
 function titleLabel(title: WorkspaceTabTitle): string {
-  return title.kind === 'root' ? 'Top level' : title.kind === 'agenda' ? 'Agenda' : title.text
+  return title.kind === 'root' ? 'Top level' : title.text
 }

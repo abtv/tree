@@ -119,7 +119,6 @@ test(
     await clickApplicationMenuItem(app, 'File', 'Export Notes…')
     await clickApplicationMenuItem(app, 'File', 'Import Notes…')
     expect(await menuState()).toEqual(blocked)
-    await expect(window.locator('.agenda-notebook')).toHaveCount(0)
 
     await app.evaluate(({ shell }) => {
       const opened: string[] = []

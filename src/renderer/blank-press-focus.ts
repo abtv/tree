@@ -1,6 +1,6 @@
 import { captureFocusRestoration } from './editor-dom'
 
-const EDITOR = '.node-input, .agenda-notebook-heading'
+const EDITOR = '.node-input'
 
 // Presses on these keep their own focus and pointer behavior: editors, controls and dialogs. Status
 // and error messages stay selectable as ordinary page text.

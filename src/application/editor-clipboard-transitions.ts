@@ -43,10 +43,9 @@ export function textPasteTransition(
   cursor: number,
   clipboard: Extract<ClipboardPayload, { kind: 'text' }>,
   createIds: (count: number) => NodeId[],
-  singleNode = false,
 ): StructuralTransition {
   const pasted = normalizePasteLines(clipboard)
-  if (singleNode || !pasted.text.includes('\n')) {
+  if (!pasted.text.includes('\n')) {
     return {
       document: pasteText(document, nodeId, cursor, pasted.text, pasted.links),
       location,

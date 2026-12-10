@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import type { CommandServices } from '../application/command-registry'
 import type { TextMatch } from '../domain/text-search'
 import { EditorStore } from '../application/editor-store'
 import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from '../domain/document'
@@ -12,28 +11,16 @@ import { attachmentImageCache } from '../infrastructure/renderer/electron-servic
 import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
-import { AgendaLocationBar } from './AgendaLocationBar'
 import { KeywordLocationBar } from './KeywordLocationBar'
 import { KeywordHeading } from './KeywordHeading'
 import { handleKeywordHeadingKey } from './keyword-heading-keys'
-import {
-  quitTree,
-  showView,
-  toggleKeywordAtCaret,
-  toggleSelectedFold,
-  toggleView,
-  type ViewChange,
-} from './application-commands'
-import { AgendaNotebookView } from './AgendaNotebookView'
-import { navigateNormalRows } from './vim-vertical-navigation'
-import { agendaParentId } from '../domain/document-agenda'
-import { agendaWeekStart } from '../application/agenda-state'
+import { quitTree, toggleKeywordAtCaret, toggleSelectedFold } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
-import { beginStructuralChildOpen, cancelVimLeader, type VimLeaderCommand } from './vim-command-state'
+import { cancelVimLeader, type VimLeaderCommand } from './vim-command-state'
 import { useVimLeaderRouting } from './vim-leader-keys'
 import { VimHelpView, type VimHelpSearchCommand } from './VimHelpView'
 import { prepareVimCommand } from './vim-session-finish'
@@ -81,7 +68,6 @@ interface AppProps {
   dismissTransientStatus?: () => void
   showAbout?: () => void
   registerSearchCommands?: (run: (command: EditorFindCommand) => void) => () => void
-  registerViewCommands?: (commands: Pick<CommandServices, 'showAgenda' | 'showTree'>) => () => void
   menuCommands?: import('../application/menu-commands').MenuCommandSource
   store: EditorStore
   /** The saved Vim editing preference, read before the first render so no frame shows the wrong mode. */
@@ -127,7 +113,6 @@ export function App({
   attachmentImages = attachmentImageCache,
   dataOperations,
   menuCommands,
-  registerViewCommands,
   onQuitDialogChange,
 }: AppProps): React.JSX.Element {
   const shortcuts = shortcutProfile(shortcutPlatform)
@@ -176,7 +161,7 @@ export function App({
     restore?.()
   }, [vimHelpOpen])
   const restoreNotesBeforeViewChange = useCallback((): void => {
-    // Agenda captures the live Tree caret. Release the inert notes and restore that caret first.
+    // A change of place captures the live Tree caret. Release the inert notes and restore that caret first.
     if (vimHelpOpen) flushSync(closeVimHelp)
   }, [closeVimHelp, vimHelpOpen])
   const richEditingEnabled = !deferRichEditing || !vimEnabled || vimMode === 'insert' || vimMode === 'replace'
@@ -195,71 +180,8 @@ export function App({
       stopVim?.()
     }
   }, [preferences, startupPreferences, store])
-  const agendaNotebook = state.status === 'ready' ? state.agendaNotebook : undefined
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const lastWeekScroll = useRef<{ weekStart: number; top: number } | undefined>(undefined)
-  const priorNotebook = useRef<typeof agendaNotebook>(undefined)
-  const captureWeekScroll = (viewport: HTMLDivElement | null): void => {
-    if (viewport === null || agendaNotebook?.mode !== 'week') return
-    const weekStart = agendaWeekStart(agendaNotebook.day)
-    const top = viewport.scrollTop
-    if (lastWeekScroll.current?.weekStart !== weekStart || lastWeekScroll.current.top !== top)
-      lastWeekScroll.current = { weekStart, top }
-  }
-  const openedNotebookOrigin = agendaNotebook?.origin
-  useLayoutEffect(() => {
-    if (openedNotebookOrigin === undefined) return
-    const viewport = viewportRef.current
-    const heading = viewport?.querySelector<HTMLElement>(
-      '[aria-label="Agenda week"] .agenda-notebook-heading[aria-current="date"][data-selected="true"]',
-    )
-    const section = heading?.closest<HTMLElement>('.agenda-notebook-day')
-    if (viewport === null || section === null || section === undefined) return
-    const align = () => {
-      const bounds = section.getBoundingClientRect()
-      if (viewport.clientHeight === 0 || !section.isConnected) return
-      const top = bounds.top - viewport.getBoundingClientRect().top + viewport.scrollTop
-      const inset = bounds.height > viewport.clientHeight ? 10 : (viewport.clientHeight - bounds.height) / 2
-      viewport.scrollTop = Math.max(0, Math.min(top - inset, viewport.scrollHeight - viewport.clientHeight))
-    }
-    align()
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(align)
-    observer?.observe(section)
-    observer?.observe(viewport)
-    const interactions = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const
-    const stop = () => {
-      observer?.disconnect()
-      for (const interaction of interactions) document.removeEventListener(interaction, stop, true)
-    }
-    for (const interaction of interactions)
-      document.addEventListener(interaction, stop, { capture: true, passive: true })
-    return stop
-  }, [openedNotebookOrigin])
-  useLayoutEffect(() => {
-    const previous = priorNotebook.current
-    priorNotebook.current = agendaNotebook
-    if (agendaNotebook === undefined) {
-      lastWeekScroll.current = undefined
-      return
-    }
-    const viewport = viewportRef.current
-    if (viewport === null || agendaNotebook.mode !== 'week') return
-    const saved = lastWeekScroll.current
-    const weekStart = agendaWeekStart(agendaNotebook.day)
-    if (
-      previous?.mode === 'day' &&
-      previous.returnToWeek !== undefined &&
-      agendaWeekStart(previous.returnToWeek.day) === weekStart &&
-      saved?.weekStart === weekStart
-    )
-      viewport.scrollTop = saved.top
-    if (saved?.weekStart !== weekStart) lastWeekScroll.current = { weekStart, top: viewport.scrollTop }
-  }, [agendaNotebook])
   // The keyword heading is not an editor: while it holds the selection, no node editor takes focus.
-  const focus =
-    state.status === 'ready' && state.keywordView?.headingSelected !== true && agendaNotebook?.headingSelected !== true
-      ? state.focus
-      : undefined
+  const focus = state.status === 'ready' && state.keywordView?.headingSelected !== true ? state.focus : undefined
   const selectedNodeId = state.status === 'ready' ? state.location.selectedNodeId : undefined
   const persistenceLocked = state.status === 'ready' && state.persistenceLocked === true
   const isExpanded = useCallback(
@@ -339,8 +261,8 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
-  // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, Show Agenda and
-  // Show Tree, going to the root, and a Search result or destination. It leaves the shortcut reference, prepares the
+  // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, going to the
+  // root, and a Search result or destination. It leaves the shortcut reference, prepares the
   // editor as a view change does, and closes Find, which belongs to the place it searched (§27.3), with focus back
   // in the editor. Returns the caret of the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
@@ -357,21 +279,6 @@ export function App({
     const focused = document.activeElement
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
-  // Show Agenda and Show Tree (`docs/PRODUCT.md` §23.1). On desktop Agenda has its own workspace tab, so a
-  // view change is a tab change; the browser switches its one view in place.
-  const viewChange = (): ViewChange => ({
-    store,
-    blocked: updateBlocked,
-    leaveHelp: restoreNotesBeforeViewChange,
-    prepare: prepareForPlaceChange,
-    tabs: workspaceTabsAvailable,
-  })
-  // The command panel and the browser menu keep one view command, so their registration stays stable.
-  const latestViewChange = useRef(viewChange)
-  useLayoutEffect(() => {
-    latestViewChange.current = viewChange
-  })
-  const panelShowView = useCallback((view: 'tree' | 'agenda') => showView(view, latestViewChange.current()), [])
   const panelToggleKeyword = useCallback(
     () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined),
     [store, vimEnabled, vimTextCommandState],
@@ -425,7 +332,6 @@ export function App({
       if (drafting) store.search.cancelDraft()
       if (drafting || findFocused || active?.matches('.open-actions')) restoreSearchFocus()
     },
-    showView: panelShowView,
     toggleKeyword: panelToggleKeyword,
   })
   const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
@@ -510,10 +416,6 @@ export function App({
   }, [localSearch, restoreSearchFocus, vimHelpOpen])
   useEffect(() => window.treeApi.onFindMenuCommand?.((command) => searchAction.current(command)), [])
   useEffect(() => registerSearchCommands?.((command) => searchAction.current(command)), [registerSearchCommands])
-  useLayoutEffect(
-    () => registerViewCommands?.(commandPanel.menuViewCommands),
-    [registerViewCommands, commandPanel.menuViewCommands],
-  )
   useLayoutEffect(() => {
     const apply = (): void => {
       const nextValue = preferences.vim.getSnapshot()
@@ -534,7 +436,7 @@ export function App({
     return remove
   }, [preferences, setVimEditing, store])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
-  useScrollRestoration(store, state.status === 'ready' && agendaNotebook === undefined)
+  useScrollRestoration(store, state.status === 'ready')
   useLayoutEffect(() => {
     if (state.status !== 'loading') dataOperations?.presentStartupImportNotice()
   }, [dataOperations, state.status])
@@ -783,11 +685,6 @@ export function App({
       : store.getKeywordViewNodes()
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
-  const notebookAtDayRoot =
-    agendaNotebook !== undefined &&
-    (agendaNotebook.mode === 'week' ||
-      agendaNotebook.headingSelected ||
-      state.location.currentParentId === agendaParentId(state.document, agendaNotebook.day))
 
   const keywordHeadingKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void =>
     handleKeywordHeadingKey(event, {
@@ -801,10 +698,6 @@ export function App({
     })
 
   const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
-    if (command === 'toggle-agenda') {
-      toggleView(viewChange())
-      return
-    }
     if (fromHelp) {
       // A reference row is not a note. Never send document-changing commands to the hidden editor.
       if (
@@ -886,7 +779,6 @@ export function App({
             tabs={workspaceTabs}
             active={{
               currentParentId: state.location.currentParentId,
-              agenda: agendaNotebook !== undefined,
               keywordLabel: keywordView?.label,
             }}
             shortcuts={shortcuts}
@@ -917,15 +809,6 @@ export function App({
           routeLeader={routeVimLeaderKey}
           onLeaderCommand={(command) => dispatchLeaderCommand(command, true)}
           onClose={closeVimHelp}
-        />
-      ) : agendaNotebook !== undefined ? (
-        <AgendaLocationBar
-          agenda={{
-            today: agendaNotebook.today,
-            presentation:
-              agendaNotebook.mode === 'week' ? { kind: 'timeline' } : { kind: 'focused-day', day: agendaNotebook.day },
-          }}
-          path={agendaNotebook.mode === 'day' && !notebookAtDayRoot ? path.slice(1) : []}
         />
       ) : keywordView !== undefined ? (
         <KeywordLocationBar label={keywordView.label} />
@@ -958,28 +841,15 @@ export function App({
           }
         }}
         beforeVisit={prepareForPlaceChange}
-        visitDestination={(destination) => {
+        visitDestination={() => {
           // A destination leaves the shortcut reference even when its view is already shown.
           restoreNotesBeforeViewChange()
-          if (destination === 'agenda') {
-            showView('agenda', viewChange())
-            return
-          }
           const current = store.getSnapshot()
           if (current.status !== 'ready' || showsTreeRoot(current)) return
           store.showRootTab(prepareForPlaceChange() ?? current.focus.cursor)
         }}
       />
-      <div
-        className={SCROLL_VIEWPORT_CLASS}
-        ref={viewportRef}
-        inert={vimHelpOpen}
-        onScroll={(event) => captureWeekScroll(event.currentTarget)}
-        onDoubleClickCapture={(event) => captureWeekScroll(event.currentTarget)}
-        onKeyDownCapture={(event) => {
-          if (event.key === '.' || event.key === 'd') captureWeekScroll(event.currentTarget)
-        }}
-      >
+      <div className={SCROLL_VIEWPORT_CLASS} inert={vimHelpOpen}>
         <section
           onClick={(event) => {
             if (
@@ -990,156 +860,86 @@ export function App({
             )
               store.hideSearchAtPointer()
           }}
-          className={
-            agendaNotebook !== undefined
-              ? 'editor-shell agenda-shell'
-              : topLevel
-                ? 'editor-shell editor-shell-top-level'
-                : 'editor-shell'
-          }
+          className={topLevel ? 'editor-shell editor-shell-top-level' : 'editor-shell'}
         >
-          {notebookAtDayRoot ? (
-            <AgendaNotebookView
-              notebook={agendaNotebook}
-              sections={store.getNotebookSections()}
-              store={store}
-              shortcuts={shortcuts}
+          {keywordView === undefined ? null : (
+            <KeywordHeading
+              label={keywordView.label}
+              selected={keywordView.headingSelected}
               focusToken={state.focus.token}
-              focusCursor={state.focus.cursor}
-              vim={vimEnabled ? vimTextCommandState : undefined}
-              startVimInsert={(parentId) => {
-                beginStructuralChildOpen(vimTextCommandState.commandState, parentId)
-                vimTextCommandState.setMode('insert')
+              onSelect={() => {
+                leaveVisualModes()
+                store.selectKeywordHeading()
               }}
-              endVimEditing={
-                vimEnabled && vimMode !== 'normal'
-                  ? () => {
-                      prepareVimCommand(vimTextCommandState, 'navigation')
-                      vimTextCommandState.setMode('normal')
-                    }
-                  : undefined
-              }
-              onHideDayNotes={beforeViewChange}
-              navigateHeading={(input, direction, count) =>
-                navigateNormalRows({
-                  store,
-                  input,
-                  cursor: Math.min(input.selectionStart ?? 0, input.value.length - 1),
-                  direction,
-                  count,
-                  vim: vimTextCommandState,
-                })
-              }
-              restoreVisual={() => vimTextCommandState.restoreVisual?.()}
-              openFind={localSearch.open}
-              navigateFind={localSearch.navigate}
-              renderDay={({ nodes, rows }, lineNumberDigits) => (
-                <NodeList
-                  lineNumbers={lineNumbers}
-                  lineNumberDigits={lineNumberDigits}
-                  colorDepthOffset={1}
-                  dragFreeze={dragFreeze}
-                  focusedNodeId={focus?.nodeId}
-                  isExpanded={isExpanded}
-                  locked={persistenceLocked}
-                  nodes={nodes}
-                  visibleRows={rows}
-                  onActivate={activateNode}
-                  visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
-                  onEnter={enterNode}
-                  onDrop={moveNode}
-                  onToggleExpansion={onToggleExpansion}
-                  renderInput={renderInput}
-                  currentMatch={searchResult?.destination}
-                  structuralVersion={state.structuralVersion}
-                />
-              )}
+              onKeyDown={keywordHeadingKeyDown}
             />
-          ) : (
-            <>
-              {keywordView === undefined ? null : (
-                <KeywordHeading
-                  label={keywordView.label}
-                  selected={keywordView.headingSelected}
-                  focusToken={state.focus.token}
-                  onSelect={() => {
-                    leaveVisualModes()
-                    store.selectKeywordHeading()
-                  }}
-                  onKeyDown={keywordHeadingKeyDown}
+          )}
+          {currentParent === undefined || keywordView !== undefined ? null : (
+            <section
+              aria-label="Current parent"
+              className="current-parent"
+              data-starred={currentParent.starred}
+              data-marked={currentParent.marked}
+              data-color-depth={path.length - 1}
+              data-has-attachment={currentParent.attachment !== undefined}
+              onClick={(event) => {
+                if (currentParent.text.length !== 0 || currentParent.attachment === undefined) return
+                const target = event.target
+                if (target instanceof Element && target.closest('.node-input, .attachment-button, a, button') !== null)
+                  return
+                activateNode(currentParent)
+              }}
+            >
+              <NodeInput
+                imageCaretActive={isImageCaretActive(currentParent)}
+                imageOnly={currentParent.text.length === 0 && currentParent.attachment !== undefined}
+                node={currentParent}
+                label="Current parent"
+                parent
+                decorations={treeDecorations(currentParent, treeToday, keywordMatcher)}
+                searchQuery={searchQuery}
+                currentMatch={
+                  searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
+                }
+                richEditingEnabled={richEditingEnabled}
+                {...nodeInputBindings(currentParent)}
+              />
+              {currentParent.attachment === undefined ? null : (
+                <AttachmentImage
+                  attachmentId={currentParent.attachment.id}
+                  width={currentParent.attachment.width}
+                  height={currentParent.attachment.height}
+                  recognitionComplete={currentParent.attachment.searchText !== undefined}
+                  imageCaretActive={isImageCaretActive(currentParent)}
+                  images={attachmentImages}
+                  onOpen={setPreviewAttachmentId}
+                  onNaturalSize={recordImageSize}
                 />
               )}
-              {currentParent === undefined || keywordView !== undefined ? null : (
-                <section
-                  aria-label="Current parent"
-                  className="current-parent"
-                  data-starred={currentParent.starred}
-                  data-marked={currentParent.marked}
-                  data-color-depth={path.length - 1}
-                  data-has-attachment={currentParent.attachment !== undefined}
-                  onClick={(event) => {
-                    if (currentParent.text.length !== 0 || currentParent.attachment === undefined) return
-                    const target = event.target
-                    if (
-                      target instanceof Element &&
-                      target.closest('.node-input, .attachment-button, a, button') !== null
-                    )
-                      return
-                    activateNode(currentParent)
-                  }}
-                >
-                  <NodeInput
-                    imageCaretActive={isImageCaretActive(currentParent)}
-                    imageOnly={currentParent.text.length === 0 && currentParent.attachment !== undefined}
-                    node={currentParent}
-                    label="Current parent"
-                    parent
-                    decorations={treeDecorations(currentParent, treeToday, keywordMatcher)}
-                    searchQuery={searchQuery}
-                    currentMatch={
-                      searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
-                    }
-                    richEditingEnabled={richEditingEnabled}
-                    {...nodeInputBindings(currentParent)}
-                  />
-                  {currentParent.attachment === undefined ? null : (
-                    <AttachmentImage
-                      attachmentId={currentParent.attachment.id}
-                      width={currentParent.attachment.width}
-                      height={currentParent.attachment.height}
-                      recognitionComplete={currentParent.attachment.searchText !== undefined}
-                      imageCaretActive={isImageCaretActive(currentParent)}
-                      images={attachmentImages}
-                      onOpen={setPreviewAttachmentId}
-                      onNaturalSize={recordImageSize}
-                    />
-                  )}
-                </section>
-              )}
-              <NodeList
-                lineNumbers={lineNumbers}
-                colorDepthOffset={keywordView === undefined ? path.length : 1}
-                breadcrumbTargets={breadcrumbTargets}
-                onBreadcrumbTarget={setBreadcrumbTarget}
-                dragFreeze={dragFreeze}
-                focusedNodeId={keywordView?.headingSelected === true ? undefined : focus?.nodeId}
-                isExpanded={isExpanded}
-                // A keyword view does not display the real parents a drag would change, so no drag starts (§20.16.4).
-                locked={persistenceLocked || keywordView !== undefined}
-                nodes={nodes}
-                visibleRows={store.getVisibleRows()}
-                pathGroups={keywordView !== undefined}
-                onActivate={activateNode}
-                visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
-                onEnter={enterNode}
-                onDrop={moveNode}
-                onToggleExpansion={onToggleExpansion}
-                renderInput={renderInput}
-                currentMatch={searchResult?.destination}
-                structuralVersion={state.structuralVersion}
-              />
-            </>
+            </section>
           )}
+          <NodeList
+            lineNumbers={lineNumbers}
+            colorDepthOffset={keywordView === undefined ? path.length : 1}
+            breadcrumbTargets={breadcrumbTargets}
+            onBreadcrumbTarget={setBreadcrumbTarget}
+            dragFreeze={dragFreeze}
+            focusedNodeId={keywordView?.headingSelected === true ? undefined : focus?.nodeId}
+            isExpanded={isExpanded}
+            // A keyword view does not display the real parents a drag would change, so no drag starts (§20.16.4).
+            locked={persistenceLocked || keywordView !== undefined}
+            nodes={nodes}
+            visibleRows={store.getVisibleRows()}
+            pathGroups={keywordView !== undefined}
+            onActivate={activateNode}
+            visualNodeSelection={vimMode === 'visual-node' ? nodeVisualSelection : undefined}
+            onEnter={enterNode}
+            onDrop={moveNode}
+            onToggleExpansion={onToggleExpansion}
+            renderInput={renderInput}
+            currentMatch={searchResult?.destination}
+            structuralVersion={state.structuralVersion}
+          />
         </section>
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />

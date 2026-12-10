@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorStore } from '../application/editor-store'
 import { MAX_DOCUMENT_DEPTH_ERROR, type TreeNode } from '../domain/document'
 import { dayNumberOf } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness, type RealStoreOptions } from './test/real-store-harness'
 import { useNodeInputBindings } from './use-node-input-bindings'
@@ -36,8 +35,7 @@ const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => 
 const image = (text = 'ab'): TreeNode => ({ ...node('node', text), attachment: { id: 'image', mimeType: 'image/png' } })
 
 // @requirement PRODUCT.md §20.2.26
-it('reveals the matching Agenda text line while Search retains focus', async () => {
-  const day = dayNumberOf({ year: 2026, month: 10, day: 9 })
+it('reveals the matching text line while Search retains focus', async () => {
   const createReveal = revealModule.createViewportReveal
   const beginLine = vi.fn()
   vi.spyOn(revealModule, 'createViewportReveal').mockImplementation(() => {
@@ -50,14 +48,9 @@ it('reveals the matching Agenda text line while Search retains focus', async () 
     return reveal
   })
   const f = await fixture({
-    document: {
-      roots: [node('origin', 'Tree origin')],
-      agendaDays: [node(agendaDayId(day), '2026-10-09', [node('node', '2026-10-09 Head needle')])],
-    },
-    services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }) },
+    document: { roots: [node('origin', 'Tree origin'), node('node', '2026-10-09 Head needle')] },
   })
   f.input('node')
-  act(() => f.store.openAgenda())
   const line = document.createElement('div')
   line.className = 'search-input-line'
   const prompt = document.createElement('input')
@@ -302,22 +295,21 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['Alpha', 'Bravo', 'Charlie'])
   })
 
-  it('restores search focus to the selected Agenda header or editor instead of a stale Tree input', async () => {
-    const day = dayNumberOf({ year: 2026, month: 10, day: 14 })
+  // @requirement PRODUCT.md §20.16.4
+  it('restores search focus to the selected keyword heading or editor instead of the row the heading left', async () => {
     const f = await fixture({
-      document: {
-        roots: [node('parent', 'apple context')],
-        agendaDays: [node(agendaDayId(day), '2026-10-14', [node('child', 'apple note')])],
-      },
-      services: { today: () => day },
+      document: { roots: [node('parent', 'apple context'), node('child', 'apple note')], keywords: ['apple'] },
     })
     const stale = f.input('parent')
     const editor = f.input('child')
 
-    act(() => f.store.openAgenda())
-    const heading = document.createElement('button')
-    heading.className = 'agenda-notebook-heading'
-    heading.dataset.selected = 'true'
+    act(() => {
+      f.store.openKeyword('apple')
+      f.store.selectKeywordHeading()
+    })
+    const heading = document.createElement('h1')
+    heading.className = 'keyword-heading-text'
+    heading.tabIndex = 0
     editor.classList.add('node-input')
     const prompt = document.createElement('input')
     document.body.append(heading, prompt)
@@ -329,7 +321,6 @@ describe('useNodeInputBindings', () => {
     expect(document.activeElement).not.toBe(stale)
 
     act(() => f.store.selectNode('child', 2))
-    heading.dataset.selected = 'false'
     prompt.focus()
 
     act(() => f.result.current.restoreSearchFocus())
@@ -520,7 +511,6 @@ describe('useNodeInputBindings', () => {
       f.press('p', { ctrlKey: true })
 
       expect(f.result.current.completionPopup?.popup.selected).toBe(count - 1)
-      expect(f.snapshot().agendaNotebook).toBeUndefined()
       expect(f.node().text).toBe('next wee')
     },
   )
@@ -608,6 +598,30 @@ describe('useNodeInputBindings', () => {
     expect(destination.value).toBe('sQcond')
   })
 
+  // @requirement PRODUCT.md §20.2.6
+  it('ends Replace when a text click on another node is released outside every editor', async () => {
+    const f = await fixture({ document: { roots: [node('node', 'first'), node('peer', 'second')] } })
+    const source = f.input('node')
+    const destination = f.input('peer')
+    destination.classList.add('node-input')
+    source.focus()
+    f.press('R')
+
+    act(() => {
+      destination.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 12 }))
+      f.bindings('peer').onMouseDown({ currentTarget: destination, button: 0, detail: 1 } as never)
+      destination.focus()
+      f.bindings('node').onBlur()
+      setCaret(destination, 1)
+      // The release lands outside the editor, so the editor's own mouseup never settles the click.
+      document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 12 }))
+      vi.advanceTimersByTime(1)
+    })
+
+    expect(f.result.current.vimMode).toBe('normal')
+    expect(destination.value).toBe('second')
+  })
+
   it.each([false, true])(
     'replaces a double-clicked word once and continues overwrite (pending: %s)',
     async (pending) => {
@@ -651,22 +665,14 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  // @requirement PRODUCT.md §23.4
-  it('returns from an Agenda note image to the same text caret', async () => {
+  // @requirement PRODUCT.md §20.2.9
+  it('returns from a dated note image to the same text caret', async () => {
     const text = '2026-10-11 Image'
-    const day = dayNumberOf({ year: 2026, month: 10, day: 11 })
-    const f = await fixture({
-      document: {
-        roots: [node('origin', 'Tree origin')],
-        agendaDays: [node(agendaDayId(day), '2026-10-11', [image(text)])],
-      },
-      services: { today: () => dayNumberOf({ year: 2026, month: 10, day: 8 }) },
-    })
+    const f = await fixture({ document: { roots: [image(text), node('other', 'Other')] } })
     const input = f.input('node')
     input.classList.add('node-input')
 
     act(() => {
-      f.store.openAgenda()
       f.store.selectNode('node', 3)
       input.focus()
     })

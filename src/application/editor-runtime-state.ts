@@ -49,9 +49,8 @@ export class EditorRuntimeState {
     const previous = this.snapshot
     if (changedStructure) this.structuralVersion += 1
     const next = { ...state, structuralVersion: this.structuralVersion }
-    // Any navigation to a real parent, and Agenda, leave the keyword view.
-    if (next.keywordView !== undefined && (next.agendaNotebook !== undefined || next.location.currentParentId !== null))
-      delete next.keywordView
+    // Any navigation to a real parent leaves the keyword view.
+    if (next.keywordView !== undefined && next.location.currentParentId !== null) delete next.keywordView
     // A new focus for a row takes the selection from the keyword heading, unless the command set the view.
     if (
       next.keywordView?.headingSelected === true &&
@@ -83,11 +82,9 @@ export class EditorRuntimeState {
   private showTreeLocation(next: ReadySnapshot, previous: EditorSnapshot): void {
     // Undefined while the editor was loading.
     const previousTree = previous.status === 'ready' ? previous : undefined
-    // A keyword view selection can sit under a Tree fold, and a fold can close while Agenda is open, as in
-    // another workspace tab, so a return from either must settle the selection in Tree.
-    const returnedToTree =
-      (previousTree?.keywordView !== undefined && next.keywordView === undefined) ||
-      (previousTree?.agendaNotebook !== undefined && next.agendaNotebook === undefined)
+    // A keyword view selection can sit under a Tree fold, so a return from the view must settle the
+    // selection in Tree.
+    const returnedToTree = previousTree?.keywordView !== undefined && next.keywordView === undefined
     if (
       previousTree !== undefined &&
       !returnedToTree &&

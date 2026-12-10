@@ -2,14 +2,12 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
 import type { Document, TreeNode } from '../domain/document'
-import type { AgendaNotebook } from './agenda-notebook'
 import { ReturnPositions } from './return-positions'
 import {
   canCloseWorkspaceTab,
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
-  recentWorkspaceTab,
   SINGLE_WORKSPACE_TAB,
   steppedWorkspaceTab,
   switchWorkspaceTab,
@@ -144,35 +142,6 @@ describe('choosing a workspace tab', () => {
   ])('tab %s of %s shows the digit %s', (index, count, digit) => {
     expect(workspaceTabShortcutDigit(index, count)).toBe(digit)
   })
-
-  // @requirement PRODUCT.md §23.1
-  it('finds the most recently active inactive tab that shows Agenda or Tree', () => {
-    const agendaNotebook: AgendaNotebook = {
-      today: 0,
-      day: 0,
-      mode: 'week',
-      headingSelected: true,
-      collapsedDays: new Set(),
-      origin: { location: { currentParentId: null, selectedNodeId: 'at-0' }, cursor: 0 },
-    }
-    const left = (id: number, order?: number, agenda = false): WorkspaceTabs['tabs'][number] => ({
-      id,
-      place: {
-        ...place(`at-${id}`),
-        ...(order === undefined ? {} : { leftOrder: order }),
-        ...(agenda ? { agendaNotebook } : {}),
-      },
-    })
-    const state: WorkspaceTabs = { tabs: [left(0), left(1, 4), { id: 2 }, left(3, 7), left(4, 9, true)], active: 2 }
-
-    expect(recentWorkspaceTab(state, false)).toBe(3)
-    expect(recentWorkspaceTab(state, true)).toBe(4)
-    expect(recentWorkspaceTab({ tabs: [left(0), { id: 1 }], active: 1 }, false)).toBe(0)
-    expect(recentWorkspaceTab({ tabs: [left(0), left(1, 0), { id: 2 }], active: 2 }, false)).toBe(1)
-    expect(recentWorkspaceTab({ tabs: [left(0), left(1), { id: 2 }], active: 2 }, false)).toBe(0)
-    expect(recentWorkspaceTab(tabs(3, 1), true)).toBeUndefined()
-    expect(recentWorkspaceTab(SINGLE_WORKSPACE_TAB, false)).toBeUndefined()
-  })
 })
 
 describe('moving a workspace tab', () => {
@@ -199,25 +168,15 @@ describe('moving a workspace tab', () => {
 // @requirement PRODUCT.md §27.4
 describe('workspace tab titles', () => {
   const note = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
-  const document: Document = {
-    roots: [note('a', '  Projects  ', [note('b', '   ')])],
-    agendaDays: [],
-  }
+  const document: Document = { roots: [note('a', '  Projects  ', [note('b', '   ')])] }
 
   it.each([
-    [{ currentParentId: null, agenda: false }, { kind: 'root' }],
+    [{ currentParentId: null }, { kind: 'root' }],
+    [{ currentParentId: 'a' }, { kind: 'text', text: 'Projects' }],
+    [{ currentParentId: 'b' }, { kind: 'text', text: 'Untitled' }],
+    [{ currentParentId: 'gone' }, { kind: 'root' }],
     [
-      { currentParentId: 'a', agenda: false },
-      { kind: 'text', text: 'Projects' },
-    ],
-    [
-      { currentParentId: 'b', agenda: false },
-      { kind: 'text', text: 'Untitled' },
-    ],
-    [{ currentParentId: 'gone', agenda: false }, { kind: 'root' }],
-    [{ currentParentId: 'a', agenda: true }, { kind: 'agenda' }],
-    [
-      { currentParentId: null, agenda: false, keywordLabel: '#work' },
+      { currentParentId: null, keywordLabel: '#work' },
       { kind: 'text', text: '#work' },
     ],
   ] as const)('titles %j as %j', (active, title) => {

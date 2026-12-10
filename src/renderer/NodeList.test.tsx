@@ -49,7 +49,7 @@ function mockRowRects(originTop = 0, height = ROW_HEIGHT_ESTIMATE): void {
   })
 }
 
-// @requirement PRODUCT.md §23.1
+// @requirement PRODUCT.md §20.1
 it('measures mounted rows after every editor has attached its content', () => {
   const attached = new Set<string>()
   const incomplete: string[] = []

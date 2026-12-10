@@ -53,11 +53,11 @@ Node text is always edited inline. A node must not have a persistent input borde
 
 Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
 
-Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node in Tree and in Agenda notes (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
+Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
 
 The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, and the text editor has its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same width limit.
 
-While the Tree or Agenda list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
+While the node list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
 
 * For all text, including soft wrapping, the tint matches the current visual text line's height and position and follows the caret or active selection end.
 * A Normal block caret identifies its character's line.
@@ -82,20 +82,20 @@ At the root level, the first root node is positioned at the same height as the f
 
 #### 2.1.1 Line Numbers
 
-`Ctrl+L` and the `toggle-line-numbers` command toggle ordinary line numbers in
-Tree and Agenda, in standard editing and every Vim mode. Control is literal on
+`Ctrl+L` and the `toggle-line-numbers` command toggle ordinary line numbers
+in standard editing and every Vim mode. Control is literal on
 every platform. Numbers are off initially; the preference survives restarts
 separately from the document and does not add undo history or save the document.
 
 Each visible node receives one number, starting at 1 in the current view and
 following its displayed order, including expanded descendants. Wrapped text and
 image-only nodes each receive one number. Collapsed descendants are excluded;
-scrolling and list virtualization do not restart numbering. The Tree parent
-heading and Agenda day headings are not numbered. Changing view, scope or folds
+scrolling and list virtualization do not restart numbering. The parent
+heading is not numbered. Changing view, scope or folds
 recomputes the numbers for that view.
 
 Numbering stays independent of wrapping. In Vim Normal, `j`/`k` still follow
-visual text lines (§20.2.9, §23.4), so the caret can move while the node's number
+visual text lines (§20.2.9), so the caret can move while the node's number
 stays the same.
 
 Numbers occupy a separate, muted, right-aligned column to the left of the outline,
@@ -104,7 +104,7 @@ controls, enter copied text, or change selection, caret, editing mode or pending
 Vim commands. Holding the shortcut does not repeatedly toggle. Modal dialogs,
 composition and command/search input keep their own keyboard handling.
 
-Tree and Agenda always reserve the same number column, including when numbers are
+The list always reserves the number column, including when numbers are
 hidden. Its width fits the number of digits in the full visible list, with a
 two-digit minimum; virtualization does not size it from only the mounted rows.
 Changing the preference hides or shows numbers without moving text, disclosure
@@ -124,7 +124,7 @@ A thin location bar at the top of the application displays the current location.
 
 At the root level, the location bar displays only an outline-root glyph representing the implicit document container. The document container itself has no visible text label.
 
-Tree and Agenda use the same location bar insets and vertically centered location icons of the same size. The root glyph has a `Top level` tooltip; the calendar glyph has an `Agenda` tooltip and accessible name. Text path segments use the same `›` separator in both views.
+The location icon is vertically centered in the bar. The root glyph has a `Top level` tooltip. Text path segments use the `›` separator.
 
 Below the root level, the bar displays the location path, beginning with the outline-root glyph and continuing through every ancestor to the current parent. The current parent is the final segment.
 
@@ -184,8 +184,6 @@ Expansion choices are kept when the location changes: entering a node shows its 
 * Every fold change in a location — the disclosure chevron, `Cmd+E`, the Vim fold commands, and the folds that Find, a drop, a shift, `o` or a put opens — changes only that location's view. At the root level, `zM` closes every fold of the root view and leaves the starred nodes' views unchanged.
 * A starred node receives its own view the first time it governs the displayed location: a copy of the view its locations would use without the star — the nearest starred ancestor's view, or the root view — limited to the node's descendants. Its rows therefore look as they would without the star.
 * When a star is removed, the node's locations use the view of its nearest starred ancestor, or the root view. If that view hides the selected node, its nearest displayed ancestor becomes selected with the caret at the beginning of its text. Undo restores the star and its view; starring the node again in the same session also restores the view. A view is saved only while its node is starred.
-* Opening and closing Agenda does not change remembered Tree fold choices. Opening Agenda closes temporary search-opened folds as specified in §20.2.31. A star added or removed while Agenda is open, directly or by undo, selects the governing view under these rules when Agenda closes.
-
 If a collapse hides the node containing the caret, the collapsing node becomes selected with its caret at the beginning of its text. Collapsing a branch that does not contain the caret leaves selection and caret unchanged.
 
 When the application opens with a selected node that a collapsed ancestor hides, for example a document saved before expansion was remembered, the nearest displayed ancestor is selected instead, with its caret at the beginning of its text.
@@ -196,9 +194,9 @@ Dragging visible descendants moves a sibling subtree as one unit. Gaps are resol
 
 ### 2.5 Struck-Through Nodes
 
-A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates in Tree and Agenda take the surrounding struck-through text color and keep their regular font weight (§20.11). Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
+A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates take the surrounding struck-through text color and keep their regular font weight (§20.11). Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
 
-This presentation applies to Tree, Agenda, location breadcrumbs, the marked and starred list of global Search, global search results, and each node label in their parent paths; path separators remain unstruck. Search-match emphasis remains visible under the line.
+This presentation applies to Tree, location breadcrumbs, the marked and starred list of global Search, global search results, and each node label in their parent paths; path separators remain unstruck. Search-match emphasis remains visible under the line.
 
 * Every node has its own state, independent of its parent and children. Striking a node through, returning it to normal, or changing its children never changes another node's state.
 * `Cmd+Enter` toggles the selected node between struck through and normal. It changes only that node: its children keep their own state. It works on every node, including the editable current-parent heading, in every Vim mode and in the same way whether or not Vim mode is enabled. An ordinary click still only places focus or the caret.
@@ -222,23 +220,23 @@ Struck-through nodes are always shown in their own view and in Find and Search, 
 
 ### 2.6 Starred Nodes
 
-`toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings and Agenda notes. A calendar day heading cannot be starred. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
+`toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
 A starred node also has its own expansion view for the locations below it (§2.4).
 
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 
-A small star replaces the node's circular marker in Tree and Agenda. For the current node, the star itself takes the focused marker's text color; no circular focus dot is drawn over it. The editable parent heading shows a larger star to the left of its text, centered vertically on the first line. Starred Search results also show the star to the left of their text. The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
+A small star replaces the node's circular marker. For the current node, the star itself takes the focused marker's text color; no circular focus dot is drawn over it. The editable parent heading shows a larger star to the left of its text, centered vertically on the first line. Starred Search results also show the star to the left of their text. The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
 
 The star is document content. A toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle, returning to Normal mode. Undo/Redo uses the changed node's beginning as its change site (§10). Stars survive restart, content edits and moves. Subtree copies retain each copied node's star. Newly created nodes start without a star; splitting retains it on the original identity and joining retains the surviving identity's star. Older documents load without stars. Text-only clipboard copies contain no star metadata.
 
 ### 2.7 Marked Nodes
 
-`toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings and Agenda notes. A calendar day heading cannot be marked. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
+`toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
 
-A mark has no date and does not change a node's location in Tree or Agenda. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14).
+A mark has no date and does not change a node's location. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14).
 
-A marked node's circular marker is drawn in a calm teal in Tree and Agenda: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
+A marked node's circular marker is drawn in a calm teal: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
 
 * A marked node with children also draws its outer ring in a soft tint of that teal instead of the neutral ring color; the tint is stronger while the pointer is over the marker.
 * For the current node, the dot uses a stronger teal (`#1c7166`, `#9fe0cf` and `#1a7068` respectively) instead of the text color, so the mark stays visible on the current row.
@@ -255,7 +253,7 @@ A node row whose whole text is exactly `---` and that has no attached image is d
 * While the node is not the current node, only the line is shown; the `---` text is hidden.
 * While the node is the current node, its `---` text is shown and the line continues 3px to the right of that text.
 
-Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading shows `---` as ordinary text. Agenda notes draw the line as Tree rows do.
+Only the presentation changes. The text stays `---`: it is edited, searched, copied, and saved as ordinary text, and the caret moves through it as through any other text. Any other text, including `----` or `---` with spaces, is shown as ordinary text. The editable current-parent heading shows `---` as ordinary text.
 
 ## 3. Initial State
 

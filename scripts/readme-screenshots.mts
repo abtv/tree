@@ -6,13 +6,7 @@ import { _electron as electron, expect } from '@playwright/test'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'reports/readme')
-const imageNames = [
-  'tree-overview.png',
-  'tree-focus-dark.png',
-  'agenda-light.png',
-  'tree-search.png',
-  'tree-commands.png',
-]
+const imageNames = ['tree-overview.png', 'tree-focus-dark.png', 'tree-search.png', 'tree-commands.png']
 
 async function capture() {
   if (process.platform !== 'darwin') throw new Error('README capture requires macOS.')
@@ -94,21 +88,6 @@ async function capture() {
     await expect(page.getByRole('listbox', { name: 'Application commands' })).toBeVisible()
     await screenshot('tree-commands.png')
     await page.keyboard.press('Escape')
-    // Fix only Date so the synthetic calendar notes fall around a stable Today (Thursday 2026-10-08).
-    await page.clock.setFixedTime(new Date(2026, 9, 8, 12))
-    await page.emulateMedia({ colorScheme: 'light' })
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(860, 680))
-    // The pointer still rests on the Vim toggle from the earlier click and would show its tooltip.
-    await page.mouse.move(0, 0)
-    // Vim is on, so the Leader command opens Agenda.
-    await page.keyboard.press('Space')
-    await page.keyboard.press('p')
-    await expect(page.getByLabel('Agenda week', { exact: true })).toBeVisible()
-    await expect(page.locator('[data-node-id="calendar-room"] .node-input')).toHaveValue(
-      'Confirm a room for the meetup',
-    )
-    await page.locator('main.tree-app').evaluate((element) => element.ownerDocument.fonts.ready)
-    await screenshot('agenda-light.png')
     const persisted = JSON.parse(readFileSync(join(dataDirectory, 'data/document.json'), 'utf8'))
     if (JSON.stringify(persisted.document) !== JSON.stringify(demo.document)) {
       throw new Error('Capture changed the synthetic document; refusing to publish images.')

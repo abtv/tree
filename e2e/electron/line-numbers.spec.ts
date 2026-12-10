@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator } from '@playwright/test'
 import {
-  agendaDay,
   closeApp,
   describeForEachEditingMode,
   expect,
@@ -12,9 +11,8 @@ import {
   node,
   readPersisted,
   seedDocument,
-  setAgendaToday,
   setCursor,
-  showView,
+  setFixedToday,
   test,
 } from './fixtures'
 
@@ -33,7 +31,6 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
     async ({ userDataDir }) => {
       const date = '2026-10-08'
       seedDocument(userDataDir, {
-        version: 8,
         document: {
           roots: [
             {
@@ -42,12 +39,6 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
               children: [{ id: 'child', text: `${date} Review the draft`, children: [] }],
             },
             { id: 'second', text: `${date} Send the draft`, children: [] },
-          ],
-          agendaDays: [
-            agendaDay(date, [
-              { id: 'calendar-review', text: 'Review the calendar draft', children: [] },
-              { id: 'calendar-send', text: 'Send the calendar draft', children: [] },
-            ]),
           ],
         },
         location: { currentParentId: null, selectedNodeId: 'parent' },
@@ -65,7 +56,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
         })
       const before = await selection()
       const beforeNumbers = await outlineGeometry(window.locator('.node-row'))
-      await setAgendaToday(window)
+      await setFixedToday(window)
 
       await window.keyboard.press('Control+l')
 
@@ -87,19 +78,12 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await window.emulateMedia({ colorScheme: 'dark' })
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
       await editor.focus()
-      await showView(first.app, 'agenda')
-
-      const notebook = window.getByLabel('Agenda week', { exact: true })
-      const rows = notebook.locator('.node-row')
-      await expect(notebook.locator('.line-number')).toHaveText(['1', '2'])
-      await expect(notebook.locator('.agenda-notebook-heading-row .line-number')).toHaveCount(0)
-      await expectCompactNumbering(rows, 1)
-      await expect(notebook).toHaveScreenshot(screenshotName('line-numbers-agenda-dark.png'))
-      const agendaGeometry = await outlineGeometry(rows)
+      const rows = window.locator('.node-row')
+      const expandedGeometry = await outlineGeometry(rows)
       await window.keyboard.press('Control+l')
 
       await expect(window.locator('.line-number')).toHaveCount(0)
-      expect(await outlineGeometry(rows)).toEqual(agendaGeometry)
+      expect(await outlineGeometry(rows)).toEqual(expandedGeometry)
 
       await window.keyboard.press('Control+l')
       await fireIdleSave(window)
@@ -109,8 +93,6 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
 
       await closeApp(first.app)
       const second = await launchTree(userDataDir)
-      // The Agenda tab that was active at quit reopens; the Tree tab keeps its place (§27.1).
-      await showView(second.app, 'tree')
 
       await expect(second.window.locator('.line-number')).not.toHaveCount(0)
 
@@ -140,98 +122,65 @@ test.describe('windowed line numbers', () => {
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.1.1
   // @requirement PRODUCT.md §22.1
-  test(
-    'keeps full-list indices while mounting a bounded Tree and Agenda window',
-    { tag: '@render' },
-    async ({ userDataDir }) => {
-      // The day `setAgendaToday` pins, so a run across midnight still opens Agenda on the seeded day.
-      const date = '2026-10-08'
-      seedDocument(userDataDir, {
-        version: 8,
-        document: {
-          roots: Array.from({ length: 9000 }, (_, i) => ({ id: `n${i}`, text: `${date} Task ${i + 1}`, children: [] })),
-          agendaDays: [
-            agendaDay(
-              date,
-              Array.from({ length: 9000 }, (_, i) => ({ id: `a${i}`, text: `Calendar task ${i + 1}`, children: [] })),
-            ),
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'n8500' },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      await setAgendaToday(window)
-      await node(window, 8501).focus()
-      const treeGeometry = await outlineGeometry(window.locator('.node-row'))
+  test('keeps full-list indices while mounting a bounded window', { tag: '@render' }, async ({ userDataDir }) => {
+    const date = '2026-10-08'
+    seedDocument(userDataDir, {
+      document: {
+        roots: Array.from({ length: 9000 }, (_, i) => ({ id: `n${i}`, text: `${date} Task ${i + 1}`, children: [] })),
+      },
+      location: { currentParentId: null, selectedNodeId: 'n8500' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await node(window, 8501).focus()
+    const treeGeometry = await outlineGeometry(window.locator('.node-row'))
 
-      await window.keyboard.press('Control+l')
+    await window.keyboard.press('Control+l')
 
-      await expect(window.locator('[data-node-id="n8500"] .line-number')).toHaveText('8501')
-      expect(await outlineGeometry(window.locator('.node-row'))).toEqual(treeGeometry)
-      expect(await window.locator('.line-number').count()).toBeLessThan(150)
-      await expectCompactNumbering(window.locator('.node-row'))
+    await expect(window.locator('[data-node-id="n8500"] .line-number')).toHaveText('8501')
+    expect(await outlineGeometry(window.locator('.node-row'))).toEqual(treeGeometry)
+    expect(await window.locator('.line-number').count()).toBeLessThan(150)
+    await expectCompactNumbering(window.locator('.node-row'))
 
-      await window.keyboard.press('G')
+    await window.keyboard.press('G')
 
-      await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
-      await showView(app, 'agenda')
-      const notebook = window.getByLabel('Agenda week', { exact: true })
-      const rows = notebook.locator('.node-row')
-      await window.keyboard.press('j')
-      await window.keyboard.type('9000G')
+    await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
+    await expect(window.locator('[data-node-id="n8999"] .node-input')).toBeInViewport()
+    expect(await window.locator('.line-number').count()).toBeLessThan(150)
 
-      await expect(notebook.locator('[data-node-id="a8999"] .line-number')).toHaveText('9000')
-      await expect(notebook.locator('[data-node-id="a8999"] .node-input')).toBeInViewport()
-      expect(await window.locator('.line-number').count()).toBeLessThan(150)
-      await expectCompactNumbering(rows, 1)
-      const agendaGeometry = await outlineGeometry(rows)
+    await window.keyboard.press('g')
+    await window.keyboard.press('g')
 
-      await window.keyboard.press('Control+l')
-
-      await expect(window.locator('.line-number')).toHaveCount(0)
-      expect(await outlineGeometry(rows)).toEqual(agendaGeometry)
-
-      await window.keyboard.press('Control+l')
-
-      await window.keyboard.press('g')
-      await window.keyboard.press('g')
-      await expect(window.locator('.agenda-notebook-heading[aria-current="date"]')).toBeFocused()
-      await window.keyboard.press('j')
-
-      await expect(notebook.locator('[data-node-id="a0"] .line-number')).toHaveText('1')
-      expect(await window.locator('.line-number').count()).toBeLessThan(150)
-    },
-  )
+    await expect(window.locator('[data-node-id="n0"] .line-number')).toHaveText('1')
+    expect(await window.locator('.line-number').count()).toBeLessThan(150)
+  })
 })
 
-async function expectCompactNumbering(rows: Locator, leadingLevel = 0): Promise<void> {
-  const geometry = await rows.evaluateAll(
-    (elements, leadingLevel) =>
-      elements.map((row) => {
-        const number = row.querySelector('.line-number')!.getBoundingClientRect()
-        const editor = row.querySelector('.node-input')!
-        const text = editor.getBoundingClientRect()
-        const textLeft = text.left + Number.parseFloat(getComputedStyle(editor).paddingLeft)
-        const bullet = row.querySelector('.node-enter-control')!.getBoundingClientRect()
-        const disclosure = row.querySelector('.node-disclosure-triangle')?.getBoundingClientRect()
+async function expectCompactNumbering(rows: Locator): Promise<void> {
+  const geometry = await rows.evaluateAll((elements) =>
+    elements.map((row) => {
+      const number = row.querySelector('.line-number')!.getBoundingClientRect()
+      const editor = row.querySelector('.node-input')!
+      const text = editor.getBoundingClientRect()
+      const textLeft = text.left + Number.parseFloat(getComputedStyle(editor).paddingLeft)
+      const bullet = row.querySelector('.node-enter-control')!.getBoundingClientRect()
+      const disclosure = row.querySelector('.node-disclosure-triangle')?.getBoundingClientRect()
 
-        return {
-          numberLeft: number.left,
-          numberRight: number.right,
-          numberTop: number.top,
-          textTop: text.top,
-          textLeft,
-          outlineGap:
-            textLeft -
-            number.right -
-            ((Number.parseFloat(getComputedStyle(row).getPropertyValue('--row-depth')) || 0) + leadingLevel) * 20,
-          bulletLeft: bullet.left,
-          bulletRight: bullet.right,
-          disclosureLeft: disclosure?.left,
-          disclosureRight: disclosure?.right,
-        }
-      }),
-    leadingLevel,
+      return {
+        numberLeft: number.left,
+        numberRight: number.right,
+        numberTop: number.top,
+        textTop: text.top,
+        textLeft,
+        outlineGap:
+          textLeft -
+          number.right -
+          (Number.parseFloat(getComputedStyle(row).getPropertyValue('--row-depth')) || 0) * 20,
+        bulletLeft: bullet.left,
+        bulletRight: bullet.right,
+        disclosureLeft: disclosure?.left,
+        disclosureRight: disclosure?.right,
+      }
+    }),
   )
 
   expect([...new Set(geometry.map((row) => row.numberRight))]).toHaveLength(1)

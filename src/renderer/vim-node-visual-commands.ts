@@ -1,6 +1,5 @@
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { locateNode, requireNode } from '../domain/document'
-import { agendaParentId } from '../domain/document-agenda'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
 import type { NodeVisualSelection, PendingVisualSelection } from './node-input-types'
 import {
@@ -36,23 +35,13 @@ export function restoreVisual(deps: RestoreVisualDeps): void {
   const memory = commandState.lastVisual
   if (state.status !== 'ready' || memory === undefined) return
   if (memory.kind === 'nodes' && state.keywordView !== undefined) return
-  const notebook = state.agendaNotebook
-  const notebookAtDayRoot =
-    notebook !== undefined &&
-    (notebook.mode === 'week' ||
-      notebook.headingSelected ||
-      state.location.currentParentId === agendaParentId(state.document, notebook.day))
 
-  const heading = state.keywordView === undefined && !notebookAtDayRoot ? state.location.currentParentId : null
+  const heading = state.keywordView === undefined ? state.location.currentParentId : null
   const restore = resolveVisualMemory(
     memory,
     state.document,
     heading,
-    (id) =>
-      id === heading ||
-      (notebookAtDayRoot
-        ? store.getNotebookSections().some((section) => section.rows.some((row) => row.node.id === id))
-        : store.getVisibleRows().some((row) => row.node.id === id)),
+    (id) => id === heading || store.getVisibleRows().some((row) => row.node.id === id),
   )
   if (restore === undefined) return
   if (restore.kind === 'nodes') {

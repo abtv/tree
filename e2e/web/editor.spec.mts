@@ -11,7 +11,7 @@ test('edits, restructures and reloads the browser document', async ({ newContext
   await page.goto(baseURL!)
   await page.locator('[data-node-id="welcome"] .node-input').waitFor()
 
-  expect(await page.locator('.node-input').count()).toBe(5)
+  expect(await page.locator('.node-input').count()).toBe(4)
 
   await page.locator('[data-node-id="welcome"] .node-input').fill('Browser editing is working')
   await page.locator('[data-node-id="welcome"] .node-input').press('End')
@@ -44,13 +44,6 @@ test('edits, restructures and reloads the browser document', async ({ newContext
   expect(restored.roots[0]!.children.some((node) => node.text === 'Created in the browser')).toBeTruthy()
 
   await capture(page, 'tree-light.png')
-  await page.locator('#tree-menu-button').click()
-  await page.locator('#prototype-agenda').click()
-  await expect(page.getByLabel('Agenda week')).toBeVisible()
-
-  await capture(page, 'agenda-light.png')
-  await page.locator('#tree-menu-button').click()
-  await page.locator('#prototype-tree').click()
   await page.locator('#tree-menu-button').click()
   await page.locator('#prototype-vim').click()
   await page.waitForFunction(() => document.getElementById('prototype-vim')!.getAttribute('aria-pressed') === 'true')

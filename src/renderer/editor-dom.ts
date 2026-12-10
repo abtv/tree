@@ -1,6 +1,6 @@
 import type { LinkRange, TreeNode } from '../domain/document'
 import { findDateLikeTokens } from '../domain/date-recognition'
-import { markedPieces, type CaretMark } from './agenda-row-caret'
+import { markedPieces, type CaretMark } from './row-caret'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 import type { TextMatch } from '../domain/text-search'
 import { cellAtPoint, type CellBox } from './text-cell-hit'

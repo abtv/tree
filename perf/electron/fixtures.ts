@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { crc32 } from '../../src/application/notes-archive/crc32'
-import { dayNumberOf, formatCanonicalDate } from '../../src/domain/calendar-date'
-import { agendaDayId } from '../../src/domain/document-agenda'
+import { formatCanonicalDate } from '../../src/domain/calendar-date'
 import { MAX_ATTACHMENT_BYTES } from '../../src/shared/attachment-limits'
 import { cleanupStaleElectronProcesses } from '../../e2e/electron/electron-process'
 
@@ -18,7 +17,7 @@ export interface Seed {
   document: unknown
   location: unknown
   version?: number
-  /** Persisted view state; defaults to empty for Agenda seeds. */
+  /** Persisted view state; a seed that gives one is written as format 3 unless it names a version. */
   view?: { expandedIds: string[]; selectedRowTop?: number }
 }
 
@@ -56,12 +55,6 @@ export const test = base.extend<{ userDataDir: string }>({
 })
 
 export { expect }
-
-/** Switch views from Vim Normal mode. The final key, p, invokes the view change. */
-export async function toggleAgenda(window: Page): Promise<void> {
-  await window.keyboard.press('Space')
-  await window.keyboard.press('p')
-}
 
 /** Fix calendar dates without replacing the native timers, animation frames or performance clock being measured. */
 export async function setCalendarDate(window: Page, today: Date): Promise<void> {
@@ -234,7 +227,7 @@ async function waitForProcessExit(
 export function seedDocument(userDataDir: string, seed: Seed): void {
   const directory = join(userDataDir, 'data')
   mkdirSync(directory, { recursive: true })
-  const defaultView = seed.version === 8 ? { view: { expandedIds: [] } } : {}
+  const defaultView = seed.version !== undefined && seed.version >= 7 ? { view: { expandedIds: [] } } : {}
   writeFileSync(
     join(directory, 'document.json'),
     JSON.stringify({ version: seed.view === undefined ? 1 : 3, ...defaultView, ...seed }),
@@ -259,33 +252,19 @@ export function wideSeed(count: number): Seed {
   }
 }
 
-export function agendaDay(today: Date, children: BuiltNode[]): BuiltNode {
-  const date = { year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() }
-  return { id: agendaDayId(dayNumberOf(date)), text: formatCanonicalDate(date), children }
-}
-
-/** Independent Tree and calendar siblings with representative rich, wrapping text. */
-export function agendaSeed(
-  count: number,
-  today = new Date(),
-  treeCount = Math.min(count, 100),
-): Seed & { document: { roots: BuiltNode[]; agendaDays: BuiltNode[] } } {
+/** Top-level siblings with representative rich, wrapping text: each row holds two dates. */
+export function datedSeed(count: number, today = new Date()): Seed & { document: { roots: BuiltNode[] } } {
   const later = new Date(today)
   later.setDate(today.getDate() + (today.getDay() === 0 ? -1 : 1))
-  const current = agendaDay(today, [])
-  const other = agendaDay(later, [])
-  const rows = (size: number, prefix: string): BuiltNode[] =>
-    Array.from({ length: size }, (_, index) => ({
-      id: `${prefix}-${index}`,
-      text: `${current.text} Item ${index} ${other.text} ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
-      children: [],
-    }))
+  const canonical = (date: Date): string =>
+    formatCanonicalDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() })
+  const roots: BuiltNode[] = Array.from({ length: count }, (_, index) => ({
+    id: `tree-${index}`,
+    text: `${canonical(today)} Item ${index} ${canonical(later)} ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
+    children: [],
+  }))
   return {
-    version: 8,
-    document: {
-      roots: rows(treeCount, 'tree'),
-      agendaDays: [{ ...current, children: rows(count, 'dated') }],
-    },
+    document: { roots },
     location: { currentParentId: null, selectedNodeId: 'tree-0' },
   }
 }

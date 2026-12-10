@@ -51,8 +51,9 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   configureHiddenParallelTests()
 
   // `document-serialization.test.ts` opens every historical format and `e2e/web/storage.spec.mts` saves
-  // each one. The oldest and newest formats keep the real file, header-read IPC, quit and restart path.
-  for (const version of [1, 7]) {
+  // each one. The oldest format, the written format and the format of the removed Agenda (ADR 0040) keep the
+  // real file, header-read IPC, quit and restart path.
+  for (const version of [1, 7, 8]) {
     test(`opens format ${version} directly and preserves the notes on save`, async ({ userDataDir }) => {
       seedDocument(userDataDir, historicalNotes(version))
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
@@ -77,6 +78,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
         view: expected.view ?? { expandedIds: [] },
       })
       expect(readPersisted(userDataDir).document).toEqual(expected.document)
+      expect(readPersisted(userDataDir).view).not.toHaveProperty('agendaFolds')
       expect(readFileSync(image)).toEqual(Buffer.from(onePixelPng))
       if (version === 1) {
         const reopened = await launchTree(userDataDir, { vimPreference: false })

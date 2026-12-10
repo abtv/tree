@@ -73,7 +73,6 @@ beforeEach(() => {
   document.body.innerHTML = `
     <div id="root"></div><div id="tree-menu"></div><button id="tree-menu-button"></button>
     <span id="app-version">Tree 1.2.3</span><button id="app-about"></button>
-    <button id="prototype-tree"></button><button id="prototype-agenda"></button>
     <button id="local-find"></button><button id="global-search"></button><button id="prototype-vim"></button>
     <button data-appearance="system"></button><button data-appearance="light"></button><button data-appearance="dark"></button>
     <span id="storage-status" hidden></span><div id="prototype-problem" hidden></div>`
@@ -147,29 +146,6 @@ describe('browser entry wiring', () => {
     const read = mocks.cache.mock.lastCall![0] as (id: string) => Promise<Uint8Array>
     await expect(read('image')).resolves.toEqual(new Uint8Array([1]))
     expect(mocks.readAttachment).toHaveBeenCalledExactlyOnceWith('image')
-  })
-
-  it('enables view commands only while registered and reports rejected actions', async () => {
-    const props = await setup()
-    const showTree = vi.fn()
-    const failure = new Error('view failed')
-    const showAgenda = vi.fn(async () => {
-      throw failure
-    })
-    expect(button('prototype-tree').disabled).toBe(true)
-    expect(button('prototype-agenda').disabled).toBe(true)
-
-    const unregister = props.registerViewCommands!({ showTree, showAgenda })
-    button('prototype-tree').click()
-    button('prototype-agenda').click()
-    await vi.waitFor(() => expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(failure))
-
-    expect(showTree).toHaveBeenCalledOnce()
-    expect(showAgenda).toHaveBeenCalledOnce()
-    expect(mocks.close).toHaveBeenCalledTimes(2)
-    unregister()
-    expect(button('prototype-tree').disabled).toBe(true)
-    expect(button('prototype-agenda').disabled).toBe(true)
   })
 
   it('routes local and global search only while a search handler is registered', async () => {

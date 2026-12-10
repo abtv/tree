@@ -405,6 +405,25 @@ describe('command interruption policy', () => {
     },
   )
 
+  it.each(['text-edit', 'navigation', 'text-read'] as const)(
+    'leaves an Insert session open for %s without an editor',
+    async (reason) => {
+      const f = await commandFixture('insert')
+      beginInsertSession(f.session, {
+        nodeId: 'node',
+        baseline: 'hello',
+        position: 0,
+        change: { kind: 'insert', entry: 'i' },
+      })
+
+      prepareVimCommand(f.vim, reason)
+
+      expect(f.vim.mode).toBe('insert')
+      expect(f.session.insert).toBeDefined()
+      expect(f.node().text).toBe('hello')
+    },
+  )
+
   it('ends a view mode without an editor, while a search jump with no editor leaves sessions alone', async () => {
     const f = await commandFixture('replace')
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })

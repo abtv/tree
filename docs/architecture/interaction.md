@@ -30,7 +30,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 `shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Two constant profiles, `apple` (Cmd) and `other` (Ctrl), also supply the bare-modifier key name, the left-modifier key code, the macOS-only context-menu click test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` takes an optional `shortcutPlatform` prop (default `apple`, like `vimAvailable`), resolves the constant profile and passes it down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
 
 * the input bindings with the Vim keyboard handler, the standard shortcut handlers, the pointer handlers and the left Command key hook;
-* the Agenda notebook view with its heading and row text keys, and the keyword heading keys;
+* the row text keys and the keyword heading keys;
 * the completion and command-panel hooks and the command panel;
 * local search, the search prompt and the global search popup;
 * the image preview and its transform hook;
@@ -63,11 +63,9 @@ During an active windowed drag, `NodeList.tsx` also keeps the source row mounted
 
 A node leaves the document only through a recorded change, undo or redo. When `begin`, `undo` or `redo` records the published document, `departedViewOwners` (`src/application/expansion-view-retention.ts`) stores with that snapshot the view owners whose nodes the recorded document holds and its replacement lacks. That snapshot is the last history state that can restore them: older states that hold the node leave history first, because eviction removes the oldest entry and a change discards the whole redo branch, and removed ids never return through a change. When `EditorHistory` releases the snapshot, `releaseViews` drops those views unless the document holds the nodes again, as after the undo that restores the snapshot. The members of an open keyword view depart and are released the same way (§7.7).
 
-While Agenda shows a date without a saved root, the Tree origin stays the location and its view stays active even after the view's owner leaves the document; when that owner is released, the root view becomes active. Agenda's close activates the view of the Tree origin location. Find under Agenda keeps its opened Agenda folds through that switch.
-
 History itself is never walked. Documents that share a node index hold the same nodes, so recording a text edit looks up no owner. Recording another change, an undo or a redo looks up each view owner at most twice, in the indexes of both documents; when the replacement's index is not built yet, building it walks that document once, as publishing the replacement usually does anyway. `EditorHistory` stores and releases only departed owners. A release that drops at least one view copies the map of inactive views once, at a cost proportional to the number of views.
 
-`governingViewOwner` selects the nearest starred node among the current parent and its ancestors. `activateExpansionView` swaps the governing view in and creates a missing starred view from the nearest stored inherited view, keeping only the remembered ids whose parent chain in the node index reaches the owner. `EditorRuntimeState.replaceReady` activates the governing view for every published state, including Agenda locations, skipping the lookup when the document, current parent and owner are unchanged. After loading, after Agenda closes, or after a view switch, it moves a selection the activated view hides to its nearest displayed ancestor; loading and closing Agenda pass the unnormalized location so that this check uses the right view. While Agenda is open, the active view is the one that governs the Agenda location: the root view under a saved day root, or the view of the nearest starred Agenda note at or above the current parent. A date without a saved root keeps the location Agenda returns to (`agendaReturnLocation`, §7.9), so the origin's view stays active. A drop or shift that changes the location opens no fold, because its receiving parent becomes the location, so its fold changes always apply to an unchanged active view. Fold helpers change only the active view.
+`governingViewOwner` selects the nearest starred node among the current parent and its ancestors. `activateExpansionView` swaps the governing view in and creates a missing starred view from the nearest stored inherited view, keeping only the remembered ids whose parent chain in the node index reaches the owner. `EditorRuntimeState.replaceReady` activates the governing view for every published state, skipping the lookup when the document, current parent and owner are unchanged. After loading, after a keyword view closes, or after a view switch, it moves a selection the activated view hides to its nearest displayed ancestor; loading passes the unnormalized location so that this check uses the right view. A drop or shift that changes the location opens no fold, because its receiving parent becomes the location, so its fold changes always apply to an unchanged active view. Fold helpers change only the active view.
 
 `EditorStore` retains expansion across location changes, marks changes pending for persistence, and memoizes one visible-row list by document, current parent, and expansion identity. `NodeList.tsx` consumes that list for rendering, windowing, and measurement. A collapsed subtree costs one row regardless of its size. `NodeRow.tsx` renders the disclosure chevron separately from the circular enter control and focus marker; its `depth` prop drives row indentation. When a collapse hides the selected descendant, the store reselects the collapsing node. The renderer finishes pending edits before that collapse and clears whole-node Visual mode when either endpoint becomes hidden. Fold keys dispatch commands to the store; `zM` closes folds under the displayed rows and normalizes selection, and `zR` opens them. At the root level, `zM` clears every choice of the root view without walking the document.
 
@@ -94,7 +92,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
 | `src/web/menu-focus.ts` | document capture, browser only | Escape in the open menu |
 
-`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts`, `use-scroll-restoration.ts`, the Agenda alignment in `App.tsx` and the save status in `src/web/services.ts` observe keys and never consume them.
+`use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts`, `use-scroll-restoration.ts` and the save status in `src/web/services.ts` observe keys and never consume them.
 
 `key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F`, `Cmd+1` and `<Leader>s` in Vim editing against the notes, the command panel, Search, Find, the image preview, the quit prompt, About and Vim help with real key events. The other owned keys (Ctrl+L, `Cmd+W`, standard Find's Escape, a drag's Escape, popup navigation, preview zoom and pan, the browser menu, Leader repeats, the input lock) are tested in their own module tests and specs. A focused button keeps its native Space activation: in the image preview, the quit prompt and About, the Leader key activates the focused Close or Cancel button, and the next key reaches the note.
 
@@ -129,14 +127,11 @@ May include:
 * drag state;
 * undo/redo history;
 * the mounted window of the displayed sibling list, its measured row heights, and drag auto-scroll state;
-* the inline-expansion choices of the root view and of each starred node's view;
-* Tree origin, Agenda scope, captured Today, displayed week, selected date or note, and effective day folds.
+* the inline-expansion choices of the root view and of each starred node's view.
 
 Only the state explicitly required by the product specification should be persisted. The state that PRODUCT.md §16.1 lists as persisted, including the selected row's viewport position as `selectedRowTop`, is also written beside the document (§13). That persistence does not make view-state changes undoable.
 
 The exact caret position, keyboard focus, return positions, undo history, and the windowed list's mounted range and height table are runtime-only.
-
-Agenda presentation is runtime-only. The document stores Agenda notes, and the view state stores explicit weekly fold choices as described in §13. `EditorStore`'s save capture writes the Tree origin location while Agenda is open (`agendaReturnLocation`, §7.9; the first root when the origin is no longer valid or lies inside Agenda). It suppresses Agenda viewport measurements and preserves the stored Tree row position. Closing restores the Tree origin caret with a fresh focus token and activates the expansion view that governs that location (§8.10).
 
 ### 9.1 Single-Owner Interaction State
 
@@ -148,7 +143,7 @@ The hook's `applyCaretState` publishes a complete resolved Normal caret and proj
 
 ### 9.3 Character Boundaries
 
-`text-characters.ts` resolves visible-character boundaries with the platform's Unicode grapheme segmenter. Document, link, store and DOM offsets are UTF-16. Normal horizontal movement and block-caret projection share these boundaries in Tree and Agenda. The caret authority normalizes published character positions without changing native Insert editing or tree navigation. Segmentation retains only the latest text and boundary array, so repeated motions on unchanged text reuse work and memory cannot accumulate with edit count. A new text costs O(node text); ordinary motion reads the cached boundaries. Boundary resolution causes no document writes, syncs or history entries of its own on the movement and caret-projection paths that share it. A serial long-node motion guard covers the shared path under PRODUCT.md §22.1.
+`text-characters.ts` resolves visible-character boundaries with the platform's Unicode grapheme segmenter. Document, link, store and DOM offsets are UTF-16. Normal horizontal movement and block-caret projection share these boundaries. The caret authority normalizes published character positions without changing native Insert editing or tree navigation. Segmentation retains only the latest text and boundary array, so repeated motions on unchanged text reuse work and memory cannot accumulate with edit count. A new text costs O(node text); ordinary motion reads the cached boundaries. Boundary resolution causes no document writes, syncs or history entries of its own on the movement and caret-projection paths that share it. A serial long-node motion guard covers the shared path under PRODUCT.md §22.1.
 
 ### 9.4 Vim Repeat State
 

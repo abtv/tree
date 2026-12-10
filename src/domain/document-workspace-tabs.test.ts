@@ -1,29 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { parsePersistedState, serializeState, type Document, type TreeNode } from './document'
-import { dayNumberOf } from './calendar-date'
-import { agendaDayId } from './document-agenda'
 
 const node = (id: string, children: TreeNode[] = []): TreeNode => ({ id, text: id, children })
 
-const day = dayNumberOf({ year: 2026, month: 12, day: 3 })
-
-// a > b > c; other; one Agenda day with a note.
+// a > b > c; other.
 const document: Document = {
   roots: [node('a', [node('b', [node('c')])]), node('other')],
-  agendaDays: [{ ...node(agendaDayId(day), [node('note')]), text: '2026-12-03' }],
 }
 const location = { currentParentId: null, selectedNodeId: 'a' }
 
 // @requirement PRODUCT.md §16.1
 // @requirement PRODUCT.md §27.1
 describe('saved workspace tabs', () => {
-  it('saves the order, the active tab, pins, the Agenda tab and each inactive Tree place with its row position', () => {
+  it('saves the order, the active tab, pins and each inactive Tree place with its row position', () => {
     const workspaceTabs = {
       active: 1,
       list: [
         { location: { currentParentId: 'a', selectedNodeId: 'c' }, selectedRowTop: 120, pinned: true as const },
         { pinned: true as const },
-        { location, agenda: true as const },
+        { location },
       ],
     }
 
@@ -50,8 +45,6 @@ describe('saved workspace tabs', () => {
           { location: { currentParentId: 'a', selectedNodeId: 'deleted' }, selectedRowTop: 40 },
           // The parent is gone: the top level.
           { location: { currentParentId: 'deleted', selectedNodeId: 'c' }, selectedRowTop: 40 },
-          // An Agenda note is not a Tree place.
-          { location: { currentParentId: agendaDayId(day), selectedNodeId: 'note' }, selectedRowTop: 40 },
           // The selected node is outside the parent.
           { location: { currentParentId: 'b', selectedNodeId: 'other' } },
         ],
@@ -61,7 +54,6 @@ describe('saved workspace tabs', () => {
     expect(saved.view?.workspaceTabs?.list).toEqual([
       {},
       { location: { currentParentId: 'a', selectedNodeId: 'a' } },
-      { location: { currentParentId: null, selectedNodeId: 'a' } },
       { location: { currentParentId: null, selectedNodeId: 'a' } },
       { location: { currentParentId: 'b', selectedNodeId: 'b' } },
     ])
@@ -119,13 +111,25 @@ describe('saved workspace tabs', () => {
     ])
   })
 
-  it('keeps no row position for a tab that shows Agenda', () => {
-    const saved = serializeState(document, location, {
-      expandedIds: [],
-      workspaceTabs: { active: 0, list: [{}, { location, selectedRowTop: 30, agenda: true }] },
+  // A tab that showed the removed Agenda reopens as an ordinary tab at its saved Tree place (ADR 0040).
+  it('loads a tab that showed the removed Agenda as an ordinary tab at its saved place', () => {
+    const parsed = parsePersistedState({
+      version: 8,
+      document,
+      location,
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 0,
+          list: [{ agenda: true }, { location: { currentParentId: 'a', selectedNodeId: 'c' }, agenda: true }],
+        },
+      },
     })
 
-    expect(saved.view?.workspaceTabs?.list[1]).toEqual({ location, agenda: true })
+    expect(parsed.view?.workspaceTabs).toStrictEqual({
+      active: 0,
+      list: [{}, { location: { currentParentId: 'a', selectedNodeId: 'c' } }],
+    })
   })
 
   it('writes no row position field for an unchanged place that never recorded one', () => {

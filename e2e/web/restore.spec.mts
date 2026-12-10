@@ -91,10 +91,10 @@ test('restores a backup folder into a browser profile whose storage was cleared'
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
   expect(await page.evaluate(() => window.backupPickerOptions)).toEqual({ mode: 'read', id: 'tree-backup' })
   await expect(dialog.locator('#import-confirm-incoming')).toHaveText(
-    /^“Tree Backup” \(\d+(\.\d)? KB\) contains 7 nodes and 1 image\.$/,
+    /^“Tree Backup” \(\d+(\.\d)? KB\) contains 6 nodes and 1 image\.$/,
   )
   await expect(dialog.locator('#import-confirm-current')).toHaveText(
-    'Your current notes have 5 nodes and 0 images. Restoring replaces them, and this cannot be undone.',
+    'Your current notes have 4 nodes and 0 images. Restoring replaces them, and this cannot be undone.',
   )
 
   await capture(page, 'restore-confirm.png')

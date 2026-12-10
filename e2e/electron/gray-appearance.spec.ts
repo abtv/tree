@@ -2,15 +2,12 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  agendaDay,
   checkedApplicationSubmenuItems,
   clickApplicationSubmenuItem,
   closeApp,
   expect,
   launchTree,
   seedDocument,
-  setAgendaToday,
-  showView,
   test,
 } from './fixtures'
 
@@ -217,45 +214,32 @@ test(
 
 // Committed baselines.
 // @requirement PRODUCT.md §20.11
-test(
-  'uses the surrounding Gray text color and weight for dates in Tree and Agenda',
-  { tag: '@render' },
-  async ({ userDataDir }) => {
-    const text = '#2020-01-01 2020-01-01 #design'
-    seedDocument(userDataDir, {
-      version: 8,
-      document: {
-        roots: [
-          { id: 'one', text, children: [] },
-          { id: 'two', text: 'A quiet gray workspace', children: [] },
-        ],
-        agendaDays: [agendaDay('2026-10-08', [{ id: 'calendar', text, children: [] }])],
-      },
-      location: { currentParentId: null, selectedNodeId: 'two' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'Gray' })
+test('uses the surrounding Gray text color and weight for dates', { tag: '@render' }, async ({ userDataDir }) => {
+  const text = '#2020-01-01 2020-01-01 #design'
+  seedDocument(userDataDir, {
+    document: {
+      roots: [
+        { id: 'one', text, children: [] },
+        { id: 'two', text: 'A quiet gray workspace', children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'two' },
+  })
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'Gray' })
 
-    for (const view of ['tree', 'agenda']) {
-      if (view === 'agenda') {
-        await setAgendaToday(window)
-        await showView(app, 'agenda')
-      }
+  const dates = window.locator('.date-past')
+  await expect(dates).toHaveText(['2020-01-01', '2020-01-01'])
+  for (const date of await dates.all()) {
+    expect(
+      await date.evaluate((element) => {
+        const text = getComputedStyle(element.closest('.node-input')!)
+        const style = getComputedStyle(element)
+        return [style.color, style.fontWeight].join(' ') === [text.color, text.fontWeight].join(' ')
+      }),
+    ).toBe(true)
+  }
+  await expect(window).toHaveScreenshot('gray-dates-tree.png')
 
-      const dates = window.locator('.date-past')
-      await expect(dates).toHaveText(['2020-01-01', '2020-01-01'])
-      for (const date of await dates.all()) {
-        expect(
-          await date.evaluate((element) => {
-            const text = getComputedStyle(element.closest('.node-input')!)
-            const style = getComputedStyle(element)
-            return [style.color, style.fontWeight].join(' ') === [text.color, text.fontWeight].join(' ')
-          }),
-        ).toBe(true)
-      }
-      await expect(window).toHaveScreenshot(`gray-dates-${view}.png`)
-    }
-
-    await closeApp(app)
-  },
-)
+  await closeApp(app)
+})

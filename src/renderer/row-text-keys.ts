@@ -1,7 +1,7 @@
 import type { VimTextCommandState } from './vim-session-finish'
 import { beginVimCharacter, clearPending, takeVimCharacter } from './vim-command-state'
 import { wordMotionTarget } from './vim-editing'
-import { copyRange, clampCaret, selectionRange, type RowCaret, type RowCaretMode } from './agenda-row-caret'
+import { copyRange, clampCaret, selectionRange, type RowCaret, type RowCaretMode } from './row-caret'
 import { isTextMotion, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
 import { APPLE_SHORTCUTS, type ShortcutModifierEvent, type ShortcutProfile } from './shortcut-profile'
@@ -31,8 +31,8 @@ export function rowCaretMode(vim: VimTextCommandState | undefined): RowCaretMode
 }
 
 /**
- * Caret motion, selection and copy over the text of an Agenda row without an editor
- * (`docs/PRODUCT.md` §23.4). It never changes the document: every other key stays inert there.
+ * Caret motion, selection and copy over the text of a read-only row, such as a row of the Vim shortcut
+ * reference (`docs/PRODUCT.md` §20.2.32). It never changes the document: every other key stays inert there.
  * Returns whether the key was consumed; the caller prevents the default action either way.
  */
 export function handleRowTextKey(context: RowTextKeyContext): boolean {

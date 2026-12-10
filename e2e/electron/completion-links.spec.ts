@@ -1,15 +1,13 @@
 // @editing-modes: both
 import type { Page } from '@playwright/test'
 import {
-  agendaDay,
   describeForEachEditingMode,
   expect,
   launchTree,
   pressShifted,
   seedDocument,
-  setAgendaToday,
   setCursor,
-  showView,
+  setFixedToday,
   test,
 } from './fixtures'
 
@@ -99,16 +97,14 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
 
   // Both modes: Vim's Cmd+A in Normal mode selects in character Visual mode, and Vim pre-resolves Cmd+Enter.
   // @requirement PRODUCT.md §2.5
-  // @requirement PRODUCT.md §23.9
   test(
-    'retains completion and link styling across headings, Search and Agenda notes',
+    'retains completion and link styling across headings and Search',
     { tag: '@boundary' },
     async ({ userDataDir }) => {
       const url = 'https://example.com'
       const text = `${url} @me #work &review 2026-10-09 2026-10-11`
       const links = [{ start: 0, end: url.length, url }]
       seedDocument(userDataDir, {
-        version: 8,
         document: {
           roots: [
             {
@@ -120,19 +116,11 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
             },
             { id: 'open', text: `${url} 2026-10-09`, links, children: [] },
           ],
-          agendaDays: [agendaDay('2026-10-09', [{ id: 'calendar', text, links, struckThrough: true, children: [] }])],
         },
         location: { currentParentId: 'parent', selectedNodeId: 'done' },
       })
-      const { window, app } = await launchTree(userDataDir)
-      await app.evaluate(({ shell }) => {
-        const state = globalThis as typeof globalThis & { completionOpenedUrls?: string[] }
-        state.completionOpenedUrls = []
-        shell.openExternal = async (url: string): Promise<void> => {
-          state.completionOpenedUrls!.push(url)
-        }
-      })
-      await setAgendaToday(window)
+      const { window } = await launchTree(userDataDir)
+      await setFixedToday(window)
       const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
       const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
 
@@ -195,29 +183,6 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
         await window.getByRole('searchbox').fill('example')
       }
       await window.keyboard.press('Escape')
-      await showView(app, 'agenda')
-      const calendarNote = window.locator('[data-node-id="calendar"] .node-input')
-      await expect(window.getByLabel('Agenda week').locator('.node-input')).toHaveCount(1)
-
-      for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
-        await setAppearance(window, appearance)
-        await expect(calendarNote).toHaveCSS('text-decoration-line', 'line-through')
-        await expect(calendarNote.locator('a')).toHaveCSS(
-          'color',
-          await calendarNote.evaluate((el) => getComputedStyle(el).color),
-        )
-        await expect(calendarNote.locator('a')).toHaveCSS('text-decoration-line', 'none')
-        await calendarNote.locator('a').click()
-        await expect(calendarNote).toBeFocused()
-      }
-      await calendarNote.locator('a').click({ modifiers: ['Meta'] })
-      await expect
-        .poll(() => app.evaluate(() => (globalThis as { completionOpenedUrls?: string[] }).completionOpenedUrls))
-        .toEqual(['https://example.com/'])
-      await window.keyboard.press('Meta+Enter')
-      await expect(calendarNote).toHaveCSS('text-decoration-line', 'none')
-      await expect(calendarNote.locator('a')).toHaveCSS('text-decoration-line', 'underline')
-      await showView(app, 'tree')
       await expect(input).toHaveCSS('text-decoration-line', 'line-through')
     },
   )

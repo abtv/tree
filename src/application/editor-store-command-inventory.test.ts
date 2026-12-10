@@ -42,16 +42,6 @@ const exclusions: Record<string, string> = {
     'Search-owned folds require an active asynchronous search; editor-search-folds.property.test.ts generates it.',
   hideSearchAtPointer:
     'Closing search on a text click needs an active search; editor-search-folds.property.test.ts generates it.',
-  openAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
-  closeAgenda: 'Agenda lifecycle is generated in editor-store-agenda.property.test.ts.',
-  showAgendaTab: 'The Agenda tab lifecycle is generated in editor-store-agenda.property.test.ts.',
-  showTreeTab: 'The Agenda tab lifecycle is generated in editor-store-agenda.property.test.ts.',
-  selectNotebookDay: 'The Agenda notebook store and renderer suites cover day selection and entering and leaving it.',
-  skipNotebookHeadings:
-    'Counted navigation batches empty dates; App.agenda-week tests the published focus and stopping at notes.',
-  getNotebookSections: 'Read-only calendar projection exercised by the Agenda notebook store and renderer suites.',
-  createNotebookChild: 'The Agenda notebook store and Electron suites cover creation from the calendar heading.',
-  toggleNotebookDay: 'The weekly and focused fold behavior is covered by the notebook store and both platforms.',
   getVisibleRows: 'Read-only projection used by the generator to choose displayed targets.',
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',

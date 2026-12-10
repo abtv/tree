@@ -37,7 +37,6 @@ export function markedAndStarredNodes(document: Document): readonly NodeResult[]
     }
   }
   visit(document.roots, [])
-  if (document.agendaDays !== undefined) visit(document.agendaDays, [])
   const value = [...marked, ...starred]
   results.set(document, value)
   return value

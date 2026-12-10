@@ -1,8 +1,6 @@
 import fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
-import { calendarDateOf, dayNumberOf, formatCanonicalDate } from '../domain/calendar-date'
-import { agendaDayId } from '../domain/document-agenda'
 import {
   locateNode,
   serializeState,
@@ -11,7 +9,6 @@ import {
   type PersistedView,
   type TreeNode,
 } from '../domain/document'
-import { agendaWeekStart } from './agenda-state'
 import { EditorStore } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { savedExpansionViews, type ExpansionState } from './expansion-state'
@@ -67,7 +64,6 @@ const treeStep = fc.record({
     'leave' as const,
     'root' as const,
     'star' as const,
-    'agenda' as const,
     'keyword' as const,
     'chevron' as const,
     'fold' as const,
@@ -267,20 +263,6 @@ async function checkTreeSearchFolds(
         }
         break
       }
-      case 'agenda': {
-        store.openAgenda()
-
-        expect(state().agendaNotebook).toBeDefined()
-        expectScopeLeft(before, state(), owned)
-
-        const left = state().expansion
-        owned.clear()
-        store.closeAgenda()
-
-        expect(state().agendaNotebook).toBeUndefined()
-        expect(state().expansion).toEqual(left)
-        break
-      }
       case 'keyword': {
         // Opening a keyword view leaves the Tree rows even at the root, where the location stays the same. Search in a
         // keyword view opens no Tree fold, so switching keywords or returning to Tree changes no Tree fold.
@@ -325,158 +307,6 @@ async function checkTreeSearchFolds(
   }
 }
 
-const today = dayNumberOf({ year: 2026, month: 10, day: 22 })
-const dateText = (day: number): string => formatCanonicalDate(calendarDateOf(day))
-
-const agendaStep = fc.record({
-  kind: fc.constantFrom(
-    'find',
-    'find',
-    'repeat',
-    'repeat',
-    'escape',
-    'select',
-    'fold',
-    'week',
-    'focus',
-    'return',
-    'reopen',
-    'edit',
-  ),
-  a: fc.nat({ max: 1_000 }),
-  b: fc.nat({ max: 1_000 }),
-})
-
-interface DatedEntry {
-  readonly offset: number
-  readonly folded: boolean
-}
-
-async function checkAgendaSearchFolds(entries: readonly DatedEntry[], steps: readonly TreeStep[]): Promise<void> {
-  const dates = new Map(entries.map(({ offset, folded }) => [today + offset, folded]))
-  const document: Document = {
-    roots: [{ id: 'origin', text: 'Tree origin', children: [] }],
-    agendaDays: [...dates.keys()].map((day) => ({
-      id: agendaDayId(day),
-      text: dateText(day),
-      children: [{ id: `note-${day}`, text: 'needle note', children: [] }],
-    })),
-  }
-  const remembered = new Set([...dates].filter(([, folded]) => folded).map(([day]) => day))
-  const view = { expandedIds: [], agendaFolds: { days: [...remembered], overdueWeeks: [] } }
-  const services = {
-    ...createServices({ version: 8, document, location: firstLocation(document), view }, () => ({
-      kind: 'text' as const,
-      text: '',
-    })),
-    today: () => today,
-  }
-  const store = new EditorStore(services, freshIds())
-  await store.initialize()
-  const state = () => store.getSnapshot() as ReadySnapshot
-  const notebook = () => state().agendaNotebook!
-  const owned = new Set<number>()
-  const closed = new Set(remembered)
-  const releaseReveals = () => {
-    const current = notebook()
-    for (const day of owned) if (current.day !== day || current.headingSelected) closed.add(day)
-    owned.clear()
-  }
-  store.openAgenda()
-
-  for (const step of steps) {
-    const before = notebook()
-    const sections = store.getNotebookSections()
-    const section = sections[step.a % sections.length]!
-    const count = services.saves.length
-    const direction = step.b % 2 === 0 ? 1 : -1
-
-    switch (step.kind) {
-      case 'find':
-        store.search.begin(store.searchOrigin(0))
-        store.search.edit('needle')
-        store.search.confirm(direction)
-        break
-      case 'repeat':
-        store.search.navigate(store.searchOrigin(0), direction, 1 + (step.a % 3))
-        break
-      case 'escape':
-        if (store.search.session.getSnapshot().visible) {
-          releaseReveals()
-          store.hideSearch()
-        }
-        break
-      case 'select':
-        store.selectNotebookDay(section.day)
-        break
-      case 'fold':
-        if (!section.populated) break
-        if (before.mode === 'week') {
-          owned.delete(section.day)
-          if (closed.delete(section.day)) remembered.delete(section.day)
-          else {
-            closed.add(section.day)
-            remembered.add(section.day)
-          }
-        }
-        store.toggleNotebookDay(section.day)
-        break
-      case 'week': {
-        if (before.mode !== 'week') break
-        const edge = direction === -1 ? sections[0]! : sections.at(-1)!
-        const last = direction === 1 ? edge.rows.at(-1) : undefined
-        if (last === undefined) store.selectNotebookDay(edge.day)
-        else store.selectNode(last.node.id, 0)
-        releaseReveals()
-        store.moveSelection(direction === -1 ? 'up' : 'down', 0)
-        break
-      }
-      case 'focus':
-        if (before.mode === 'week') releaseReveals()
-        store.selectNotebookDay(section.day, 'day')
-        break
-      case 'return':
-        if (before.mode === 'day') store.leave()
-        break
-      case 'reopen':
-        store.closeAgenda()
-        store.openAgenda()
-        owned.clear()
-        closed.clear()
-        for (const day of remembered) closed.add(day)
-        break
-      case 'edit':
-        if (!before.headingSelected) {
-          store.editText(state().location.selectedNodeId, `needle revised ${step.a}`)
-          store.endTextSession()
-        }
-        break
-    }
-
-    await vi.runAllTimersAsync()
-    const after = notebook()
-
-    if (step.kind === 'find' || step.kind === 'repeat') {
-      expect(agendaWeekStart(after.day)).toBe(agendaWeekStart(before.day))
-      expect(after.mode).toBe(before.mode)
-      if (after.mode === 'day') expect(after.day).toBe(before.day)
-      if (after.mode === 'week' && !after.headingSelected && closed.delete(after.day)) owned.add(after.day)
-    }
-
-    expect(after.collapsedDays).toEqual(closed)
-    if (!after.headingSelected) {
-      const rows = store.getNotebookSections().find(({ day }) => day === after.day)?.rows
-      expect(rows?.some(({ node }) => node.id === state().location.selectedNodeId)).toBe(true)
-    }
-
-    await store.flushPersistence()
-    for (const saved of services.saves.slice(count) as { view: PersistedView }[]) {
-      expect(new Set(saved.view.agendaFolds?.days)).toEqual(remembered)
-      expect(saved.view.expandedIds).toEqual([])
-    }
-  }
-}
-
 // @requirement PRODUCT.md §20.2.26
 // @requirement PRODUCT.md §20.2.31
 describe('search-opened folds across generated command sequences', () => {
@@ -487,22 +317,6 @@ describe('search-opened folds across generated command sequences', () => {
         fc.array(fc.nat({ max: 1_000 }), { maxLength: 6 }),
         fc.array(treeStep, { minLength: 1, maxLength: 30 }),
         checkTreeSearchFolds,
-      ),
-      { numRuns: propertyRuns(150) },
-    )
-  })
-
-  // @requirement PRODUCT.md §23.5
-  // @requirement PRODUCT.md §23.15
-  it('closes Agenda search folds with their week or focused day and never records them as choices', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.array(fc.record({ offset: fc.integer({ min: -9, max: 9 }), folded: fc.boolean() }), {
-          minLength: 1,
-          maxLength: 8,
-        }),
-        fc.array(agendaStep, { minLength: 1, maxLength: 30 }),
-        checkAgendaSearchFolds,
       ),
       { numRuns: propertyRuns(150) },
     )

@@ -20,7 +20,7 @@ A save is performed when:
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
-Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, changing an Agenda week day fold (§23.5), and opening, closing, moving, choosing, pinning or unpinning a workspace tab (§27) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
+Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and opening, closing, moving, choosing, pinning or unpinning a workspace tab (§27) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
@@ -36,7 +36,7 @@ If a save fails, the pending changes are retained and the failure is surfaced (�
 
 The document must persist between application restarts.
 
-Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save.
+Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them. An Agenda tab reopens as a Tree tab at its saved place (§27.1).
 
 The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
 
@@ -60,18 +60,15 @@ Tree also preserves a newer-format interrupted save whose modification time is e
 
 The following state must be persisted:
 
-* the ordered Tree root nodes and the separate note subtrees stored by Agenda date;
+* the ordered root nodes with their subtrees;
 * stable node IDs;
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
-* each explicit Agenda week day fold choice (§23.5);
 * the scroll position, as where the selected node's row sits in the window;
-* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's Tree place with its row position, or whether it showed Agenda (§27.1).
+* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's place with its row position (§27.1).
 
 When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the toolbar at the top), so the selected node is always visible at launch.
-
-If the active tab reopens in Agenda, Agenda uses its own starting position (§23.1, §27.1).
 
 Scrolling by the user is a pending change like a selection change, but it does not reset an idle timer that is already running, so continuous scrolling cannot postpone the idle save of an earlier change. If attachment cleanup is waiting for a retry, scrolling still starts the idle save. Every save, including the quit flush, records the position shown at that moment.
 

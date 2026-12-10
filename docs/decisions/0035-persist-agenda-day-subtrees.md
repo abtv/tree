@@ -1,9 +1,9 @@
 # Persist Agenda Day Subtrees
 
-Status: Accepted
+Status: Superseded by ADR 0040
 Date: 2026-12-03
 
-[ADR 0038](0038-workspace-tabs-in-the-document-view.md) changes the desktop restart behavior below: the saved location still stores the Tree origin, and a saved Agenda tab reopens at the week of Today.
+[ADR 0040](0040-remove-agenda.md) removes Agenda and its stored day forest. [ADR 0038](0038-workspace-tabs-in-the-document-view.md) changes the desktop restart behavior below: the saved location still stores the Tree origin, and a saved Agenda tab reopens at the week of Today.
 
 ## Context
 

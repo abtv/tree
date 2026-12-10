@@ -103,7 +103,7 @@ it('projects one text line without moving native focus or selection and observes
 it('follows either endpoint of rendered synthetic selection marks and releases image feedback', () => {
   const { row, input, owner } = fixture(true)
   const first = document.createElement('span')
-  first.className = 'agenda-selection'
+  first.className = 'row-selection'
   const last = first.cloneNode() as HTMLElement
   vi.spyOn(first, 'getClientRects').mockReturnValue([rect(102)] as unknown as DOMRectList)
   vi.spyOn(last, 'getClientRects').mockReturnValue([rect(142)] as unknown as DOMRectList)

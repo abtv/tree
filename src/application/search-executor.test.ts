@@ -7,7 +7,6 @@ import {
   type SearchRequest,
 } from './search-executor'
 import { searchHarness } from './test/search-harness'
-import type { DayNumber } from '../domain/calendar-date'
 
 const base: SearchRequest = {
   id: 1,
@@ -121,20 +120,19 @@ describe('incremental executor', () => {
     expect(result).toMatchObject({ ordinal: 1, total, wrapped: true, destination: { nodeId: 'a', start: 0, end: 1 } })
   })
 
-  it('reuses the previous Agenda match block when a repeat jumps back across blocks', () => {
+  it('reuses the previous keyword-view match block when a repeat jumps back across blocks', () => {
     const harness = searchHarness(32)
     const neighborhood: SearchNeighborhood = {}
-    const day = 1 as DayNumber
     const document = { roots: [{ id: 'a', text: 'a '.repeat(220), children: [] }] }
     const jump = (index: number, direction: 1 | -1, count: number) =>
       harness.run({
         ...base,
         document,
-        scope: { kind: 'agenda', projection: [{ day, rows: [{ nodeId: 'a', depth: 0, role: 'match' }] }] },
+        scope: { kind: 'rows', nodeIds: ['a'] },
         query: 'a',
         operation: {
           kind: 'navigate',
-          origin: { nodeId: 'a', day, offset: index * 2 },
+          origin: { nodeId: 'a', offset: index * 2 },
           direction,
           count,
           neighborhood,
@@ -146,7 +144,7 @@ describe('incremental executor', () => {
 
     const result = jump(151, -1, 90)
 
-    expect(result).toMatchObject({ ordinal: 62, total: 220, destination: { nodeId: 'a', day, start: 122 } })
+    expect(result).toMatchObject({ ordinal: 62, total: 220, destination: { nodeId: 'a', start: 122 } })
     expect(harness.slices() - scheduled).toBe(1)
   })
 
@@ -154,7 +152,6 @@ describe('incremental executor', () => {
   it('uses the known count and skips later rows when a repeat starts outside the cached block', () => {
     const harness = searchHarness()
     const neighborhood: SearchNeighborhood = {}
-    const day = 1 as DayNumber
     let laterReads = 0
     const document = {
       roots: [
@@ -173,14 +170,11 @@ describe('incremental executor', () => {
       harness.run({
         ...base,
         document,
-        scope: {
-          kind: 'agenda',
-          projection: [{ day, rows: ['a', 'later'].map((nodeId) => ({ nodeId, depth: 0, role: 'match' })) }],
-        },
+        scope: { kind: 'rows', nodeIds: ['a', 'later'] },
         query: 'a',
         operation: {
           kind: 'navigate',
-          origin: { nodeId: 'a', day, offset },
+          origin: { nodeId: 'a', offset },
           direction: 1,
           count: 1,
           neighborhood,
@@ -322,28 +316,6 @@ describe('incremental executor', () => {
     expect(jump.slices()).toBeLessThanOrEqual(6) // An uncached jump may scan for both rank and destination.
   })
 
-  it.each([
-    [2, 1, 2, 0, false],
-    [2, -1, 1, 6, false],
-    [3, 1, 4, 0, false],
-    [3, -1, 2, 6, false],
-    [5, 1, 1, 0, true],
-    [0, -1, 4, 6, true],
-  ] as const)('navigates from synthetic boundary %i in direction %i', (boundary, direction, day, start, wrapped) => {
-    expect(
-      searchHarness().run({
-        ...base,
-        scope: {
-          kind: 'agenda',
-          projection: [1, 2, 4].map((value) => ({
-            day: value as DayNumber,
-            rows: [{ nodeId: 'a', depth: 0, role: 'match' }],
-          })),
-        },
-        operation: { kind: 'navigate', origin: { beforeDay: boundary as DayNumber, offset: 0 }, direction, count: 1 },
-      }),
-    ).toMatchObject({ destination: { day, start }, wrapped, missingOrigin: false })
-  })
   it('keeps 100 exact and never matches across node boundaries', () => {
     const harness = searchHarness()
 
@@ -422,19 +394,11 @@ describe('incremental executor', () => {
   })
 
   // @requirement PRODUCT.md §20.2.26
-  it('refuses a removed node origin in Agenda without choosing another occurrence', () => {
+  it('refuses a removed node origin in a keyword view without choosing another occurrence', () => {
     const result = searchHarness().run({
       ...base,
-      scope: {
-        kind: 'agenda',
-        projection: [{ day: 1 as DayNumber, rows: [{ nodeId: 'a', depth: 0, role: 'match' }] }],
-      },
-      operation: {
-        kind: 'navigate',
-        origin: { nodeId: 'removed', day: 1 as DayNumber, offset: 0 },
-        direction: 1,
-        count: 1,
-      },
+      scope: { kind: 'rows', nodeIds: ['a'] },
+      operation: { kind: 'navigate', origin: { nodeId: 'removed', offset: 0 }, direction: 1, count: 1 },
     })
 
     expect(result).toEqual({ kind: 'navigate', total: 3, wrapped: false, missingOrigin: true })
@@ -489,16 +453,7 @@ describe('incremental executor', () => {
     expect(roots).not.toHaveBeenCalled()
   })
 
-  it('refuses a synthetic day origin in a Tree scope', () => {
-    expect(
-      searchHarness().run({
-        ...base,
-        operation: { kind: 'navigate', origin: { beforeDay: 1 as DayNumber, offset: 0 }, direction: 1, count: 1 },
-      }),
-    ).toEqual({ kind: 'navigate', total: 3, wrapped: false, missingOrigin: true })
-  })
-
-  it('navigates among precomputed matches without a day on a Tree destination', () => {
+  it('navigates among precomputed matches', () => {
     const occurrence = { nodeId: 'a', text: 'aa aa aa' }
     const matches = [0, 3, 6].map((start) => ({ occurrence, row: 0, start, end: start + 2 }))
 
@@ -521,7 +476,6 @@ describe('incremental executor', () => {
       wrapped: false,
       missingOrigin: false,
     })
-    expect(Object.keys((result as { destination: object }).destination)).not.toContain('day')
   })
 
   // @requirement PRODUCT.md §20.2.26
@@ -572,44 +526,16 @@ describe('incremental executor', () => {
     ).toEqual({ kind: 'navigate', total: 1, wrapped: false, missingOrigin: true })
   })
 
-  it('navigates from a synthetic day boundary in a notebook scope', () => {
-    expect(
-      searchHarness().run({
-        ...base,
-        scope: {
-          kind: 'notebook',
-          days: [1, 2, 4].map((day) => ({
-            day: day as DayNumber,
-            nodes: [{ id: 'a', text: 'aa aa aa', children: [] }],
-          })),
-        },
-        operation: { kind: 'navigate', origin: { beforeDay: 3 as DayNumber, offset: 0 }, direction: 1, count: 1 },
-      }),
-    ).toMatchObject({ destination: { day: 4, start: 0 }, missingOrigin: false })
-  })
-
   it('keeps no complete match list for a scope other than Tree', () => {
     const neighborhood: SearchNeighborhood = {}
 
     const result = searchHarness().run({
       ...base,
-      scope: {
-        kind: 'agenda',
-        projection: [1, 2].map((day) => ({
-          day: day as DayNumber,
-          rows: [{ nodeId: 'a', depth: 0, role: 'match' as const }],
-        })),
-      },
-      operation: {
-        kind: 'navigate',
-        origin: { nodeId: 'a', day: 1 as DayNumber, offset: 0 },
-        direction: 1,
-        count: 1,
-        neighborhood,
-      },
+      scope: { kind: 'rows', nodeIds: ['a'] },
+      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 0 }, direction: 1, count: 1, neighborhood },
     })
 
-    expect(result).toMatchObject({ total: 6, missingOrigin: false })
+    expect(result).toMatchObject({ total: 3, missingOrigin: false })
     expect(neighborhood.complete).toBeUndefined()
     expect(neighborhood.block).toBeDefined()
   })
@@ -644,20 +570,17 @@ describe('incremental executor', () => {
     expect(publish).not.toHaveBeenCalled()
   })
 
-  it('counts occurrences independently and navigates across node/day boundaries', () => {
+  it('counts occurrences independently and navigates across row boundaries', () => {
     const request: SearchRequest = {
       ...base,
-      scope: {
-        kind: 'agenda',
-        projection: [1, 2].map((day) => ({
-          day: day as DayNumber,
-          rows: [{ nodeId: 'a', depth: 0, role: 'context' }],
-        })),
+      document: {
+        roots: ['a', 'b'].map((id) => ({ id, text: 'aa aa aa', children: [] })),
       },
-      operation: { kind: 'navigate', origin: { nodeId: 'a', day: 1 as DayNumber, offset: 6 }, direction: 1, count: 1 },
+      scope: { kind: 'rows', nodeIds: ['a', 'b'] },
+      operation: { kind: 'navigate', origin: { nodeId: 'a', offset: 6 }, direction: 1, count: 1 },
     }
 
-    expect(searchHarness().run(request)).toMatchObject({ destination: { nodeId: 'a', day: 2, start: 0 }, total: 6 })
+    expect(searchHarness().run(request)).toMatchObject({ destination: { nodeId: 'b', start: 0 }, total: 6 })
   })
 
   it('snaps only the selected destination to its containing grapheme', () => {

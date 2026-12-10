@@ -5,35 +5,32 @@ import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
 // @requirement PRODUCT.md §27.2
-it.each(['shortcut', 'pointer', 'view menu'] as const)(
-  'finishes Vim Insert before changing tabs through the %s',
-  async (path) => {
-    const f = await createAppHarness({
-      vimEnabled: true,
-      document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
-    })
-    const activeInput = () => document.activeElement as HTMLElement
-    f.store.openWorkspaceTab(0)
+it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing tabs through the %s', async (path) => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
+  })
+  const activeInput = () => document.activeElement as HTMLElement
+  f.store.openWorkspaceTab(0)
+  await settleApp()
+  const mode = screen.getByLabelText('Vim mode')
+  await f.press(activeInput(), 'i')
+  await f.input(activeInput(), 'XAlpha', 1)
+
+  expect(mode).toHaveTextContent('INSERT')
+
+  if (path === 'shortcut') await f.press(activeInput(), '1', { metaKey: true, code: 'Digit1' })
+  else {
+    // jsdom does not implement pointer capture; the tab strip captures the pointer after selecting.
+    screen.getByRole('tablist').setPointerCapture = () => undefined
+    fireEvent.pointerDown(screen.getAllByRole('tab')[0]!, { button: 0, pointerId: 1 })
     await settleApp()
-    const mode = screen.getByLabelText('Vim mode')
-    await f.press(activeInput(), 'i')
-    await f.input(activeInput(), 'XAlpha', 1)
+  }
 
-    expect(mode).toHaveTextContent('INSERT')
-
-    if (path === 'shortcut') await f.press(activeInput(), '1', { metaKey: true, code: 'Digit1' })
-    else if (path === 'pointer') {
-      // jsdom does not implement pointer capture; the tab strip captures the pointer after selecting.
-      screen.getByRole('tablist').setPointerCapture = () => undefined
-      fireEvent.pointerDown(screen.getAllByRole('tab')[0]!, { button: 0, pointerId: 1 })
-      await settleApp()
-    } else await f.toggleAgenda()
-
-    expect(f.store.getWorkspaceTabs().active).toBe(path === 'view menu' ? 2 : 0)
-    expect(mode).toHaveTextContent('NORMAL')
-    expect(f.node('a').text).toBe('XAlpha')
-  },
-)
+  expect(f.store.getWorkspaceTabs().active).toBe(0)
+  expect(mode).toHaveTextContent('NORMAL')
+  expect(f.node('a').text).toBe('XAlpha')
+})
 
 // @requirement PRODUCT.md §16
 // @requirement PRODUCT.md §26

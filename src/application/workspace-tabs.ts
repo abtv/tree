@@ -6,7 +6,6 @@ import {
   type PersistedWorkspaceTab,
   type PersistedWorkspaceTabs,
 } from '../domain/document'
-import type { AgendaNotebook } from './agenda-notebook'
 import type { KeywordViewState } from './keyword-view'
 import { ReturnPositions } from './return-positions'
 
@@ -14,7 +13,6 @@ import { ReturnPositions } from './return-positions'
 export interface WorkspaceTabPlace {
   readonly location: Location
   readonly cursor: number
-  readonly agendaNotebook?: AgendaNotebook
   /** Search-opened keyword views stay in their tab and reopen after a restart. The tab's location remains its Tree origin. */
   readonly keyword?: {
     readonly view: KeywordViewState
@@ -120,24 +118,19 @@ export function toggleWorkspaceTabPin(state: WorkspaceTabs, index: number): Work
 
 /**
  * The tabs as the document file keeps them (`docs/PRODUCT.md` §27.1), or undefined for a single unpinned
- * Tree tab, which the saved location alone describes. A tab in Agenda keeps the Tree place Agenda was opened from,
- * which `agendaOrigin` gives; its Agenda day is not kept. A tab in a keyword view that Search opened keeps its
+ * Tree tab, which the saved location alone describes. A tab in a keyword view that Search opened keeps its
  * origin and the keyword; the view's rows and selection are not kept. `active` names what the active tab shows
  * beyond the saved location.
  */
 export function persistedWorkspaceTabs(
   state: WorkspaceTabs,
-  active: Pick<PersistedWorkspaceTab, 'agenda' | 'keyword'>,
-  agendaOrigin: (notebook: AgendaNotebook) => Location,
+  active: Pick<PersistedWorkspaceTab, 'keyword'>,
 ): PersistedWorkspaceTabs | undefined {
-  const activeView = active.agenda === true || active.keyword !== undefined
-  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && !activeView) return undefined
+  if (state.tabs.length === 1 && state.tabs[0]!.pinned !== true && active.keyword === undefined) return undefined
   const list = state.tabs.map(({ place, pinned }, index): PersistedWorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
     if (index === state.active) return { ...active, ...pin }
     if (place === undefined) return pin
-    if (place.agendaNotebook !== undefined)
-      return { location: agendaOrigin(place.agendaNotebook), agenda: true, ...pin }
     // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
     const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
     const keyword = place.keyword === undefined ? {} : { keyword: place.keyword.view.label }
@@ -148,27 +141,23 @@ export function persistedWorkspaceTabs(
 
 /**
  * The tabs a launch reopens from the document file. Tab ids restart at 0; every tab begins without Back
- * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1). `agendaPlace` gives the
- * Agenda that a tab which showed Agenda opens with, from its saved Tree origin. `keywordPlace` gives the keyword
- * view a tab reopens, or undefined when the document no longer has its keyword; the tab then shows its origin.
+ * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1). `keywordPlace` gives the
+ * keyword view a tab reopens, or undefined when the document no longer has its keyword; the tab then shows its
+ * origin.
  */
 export function restoredWorkspaceTabs(
   saved: PersistedWorkspaceTabs,
-  agendaPlace: (origin: Location) => Pick<WorkspaceTabPlace, 'location' | 'agendaNotebook'>,
   keywordPlace: (origin: Location, keyword: string) => WorkspaceTabPlace['keyword'],
 ): WorkspaceTabs {
-  const tabs = saved.list.map(({ location, selectedRowTop, agenda, keyword, pinned }, id): WorkspaceTab => {
+  const tabs = saved.list.map(({ location, selectedRowTop, keyword, pinned }, id): WorkspaceTab => {
     const pin = pinned === true ? { pinned: true as const } : {}
     if (id === saved.active || location === undefined) return { id, ...pin }
     const view = keyword === undefined ? undefined : keywordPlace(location, keyword)
-    const shown =
-      agenda === true
-        ? agendaPlace(location)
-        : {
-            location,
-            ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }),
-            ...(view === undefined ? {} : { keyword: view }),
-          }
+    const shown = {
+      location,
+      ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }),
+      ...(view === undefined ? {} : { keyword: view }),
+    }
     return { id, place: { ...shown, cursor: 0, returnPositions: new ReturnPositions() }, ...pin }
   })
   return { tabs, active: saved.active }
@@ -186,14 +175,9 @@ export function moveWorkspaceTab(state: WorkspaceTabs, from: number, to: number)
 }
 
 /**
- * The most recently active inactive tab that shows Agenda, or any other view when `agenda` is false
- * (`docs/PRODUCT.md` §23.1); undefined when no inactive tab matches. A place without `leftOrder`
- * counts as older than every stamped place, and the first of equally old places wins.
+ * The most recently active inactive tab whose place matches; undefined when none does. A place without
+ * `leftOrder` counts as older than every stamped place, and the first of equally old places wins.
  */
-export function recentWorkspaceTab(state: WorkspaceTabs, agenda: boolean): number | undefined {
-  return recentWorkspacePlace(state, (place) => (place.agendaNotebook !== undefined) === agenda)
-}
-
 export function recentWorkspacePlace(
   state: WorkspaceTabs,
   matches: (place: WorkspaceTabPlace) => boolean,
@@ -237,19 +221,16 @@ export function workspaceTabShortcutDigit(index: number, count: number): number 
   return index === count - 1 ? 9 : undefined
 }
 
-export type WorkspaceTabTitle =
-  { readonly kind: 'root' } | { readonly kind: 'agenda' } | { readonly kind: 'text'; readonly text: string }
+export type WorkspaceTabTitle = { readonly kind: 'root' } | { readonly kind: 'text'; readonly text: string }
 
 /** What a tab shows as its title (`docs/PRODUCT.md` §27.4). */
 export function workspaceTabTitle(
   document: Document,
   place: {
     readonly currentParentId: NodeId | null
-    readonly agenda: boolean
     readonly keywordLabel?: string | undefined
   },
 ): WorkspaceTabTitle {
-  if (place.agenda) return { kind: 'agenda' }
   if (place.keywordLabel !== undefined) return { kind: 'text', text: place.keywordLabel }
   if (place.currentParentId === null) return { kind: 'root' }
   const found = locateNode(document, place.currentParentId)
