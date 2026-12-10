@@ -163,3 +163,26 @@ describe('saved tab column width', () => {
     },
   )
 })
+
+// @requirement PRODUCT.md §27.4
+describe('saved hidden tab column', () => {
+  it('saves and loads a hidden column, also without saved tabs', () => {
+    const saved = serializeState(document, location, { expandedIds: [], tabColumnHidden: true })
+    const reloaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+
+    expect(saved.view).toStrictEqual({ expandedIds: [], tabColumnHidden: true })
+    expect(reloaded.view).toStrictEqual({ expandedIds: [], tabColumnHidden: true })
+  })
+
+  // Only `true` is meaningful; another value does not reject the file and is not saved back.
+  it.each([[false], ['true'], [1], [null], [{}]])('loads and saves a shown column for %j', (tabColumnHidden) => {
+    const parsed = parsePersistedState({ version: 7, document, location, view: { expandedIds: [], tabColumnHidden } })
+    const saved = serializeState(document, location, {
+      expandedIds: [],
+      tabColumnHidden: tabColumnHidden as true,
+    })
+
+    expect(parsed.view).toStrictEqual({ expandedIds: [] })
+    expect(saved.view).toStrictEqual({ expandedIds: [] })
+  })
+})

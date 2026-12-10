@@ -41,7 +41,7 @@ function setup({
     return unregister
   }
   const hook = renderHook(
-    (props: { state: WorkspaceTabs }) => {
+    (props: { state: WorkspaceTabs; sidebarHidden?: boolean }) => {
       current = props.state
       return useWorkspaceTabs({
         store,
@@ -50,12 +50,13 @@ function setup({
         canChange,
         vimCommandState,
         vim,
+        sidebarHidden: props.sidebarHidden ?? false,
         run,
         registerMenuCommands,
         onMenuStateChange,
       })
     },
-    { initialProps: { state } },
+    { initialProps: { state } as { state: WorkspaceTabs; sidebarHidden?: boolean } },
   )
   return {
     run,
@@ -278,9 +279,66 @@ describe('workspace tab menu', () => {
   })
 })
 
+// @requirement PRODUCT.md §27.4
+describe('tab column visibility', () => {
+  const sidebarKey = { key: 's', code: 'KeyS', metaKey: true, ctrlKey: true }
+
+  it('runs Ctrl+Cmd+S and the sidebar menu command only with two or more tabs', () => {
+    const { run, menu, hook } = setup({ state: tabs(1, 0) })
+
+    const single = press(sidebarKey)
+    menu('toggle-sidebar')
+    hook.rerender({ state: tabs(3, 1) })
+    const multiple = press(sidebarKey)
+    menu('toggle-sidebar')
+
+    expect(single.defaultPrevented).toBe(false)
+    expect(multiple.defaultPrevented).toBe(true)
+    expect(run.mock.calls).toEqual([['sidebar'], ['sidebar']])
+  })
+
+  it('toggles once while Ctrl+Cmd+S is held and still consumes its repeats', () => {
+    const { run } = setup()
+
+    const first = press(sidebarKey)
+    const repeats = [press({ ...sidebarKey, repeat: true }), press({ ...sidebarKey, repeat: true })]
+
+    expect([first, ...repeats].map((event) => event.defaultPrevented)).toEqual([true, true, true])
+    expect(run.mock.calls).toEqual([['sidebar']])
+  })
+
+  it('leaves other modifier combinations of S alone', () => {
+    const { run } = setup()
+
+    const events = [
+      press({ key: 's', code: 'KeyS', metaKey: true }),
+      press({ key: 's', code: 'KeyS', ctrlKey: true }),
+      press({ key: 'S', code: 'KeyS', metaKey: true, ctrlKey: true, shiftKey: true }),
+      press({ key: 'ß', code: 'KeyS', metaKey: true, ctrlKey: true, altKey: true }),
+    ]
+
+    expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false, false])
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('reports the hidden column with the menu state', () => {
+    const { onMenuStateChange, hook } = setup()
+
+    hook.rerender({ state: tabs(3, 1), sidebarHidden: true })
+    hook.rerender({ state: tabs(3, 1), sidebarHidden: true })
+    hook.rerender({ state: tabs(3, 1), sidebarHidden: false })
+
+    expect(onMenuStateChange.mock.calls).toEqual([
+      [menuState({})],
+      [menuState({ sidebarHidden: true })],
+      [menuState({})],
+    ])
+  })
+})
+
 /** A reported tab menu state: by default two or more tabs that can change, with an unpinned active tab. */
 function menuState(fields: Partial<TabMenuState>): TabMenuState {
-  return { available: true, multiple: true, pinned: false, ...fields }
+  return { available: true, multiple: true, pinned: false, sidebarHidden: false, ...fields }
 }
 
 /** The tabs with the active tab pinned. */

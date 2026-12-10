@@ -193,6 +193,14 @@ export function applicationMenuTemplate(
       label: 'View',
       submenu: [
         {
+          label: state.tabs.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
+          enabled: canChangeTab,
+          accelerator: 'Control+Command+S',
+          registerAccelerator: false,
+          click: () => actions.tabCommand('toggle-sidebar'),
+        },
+        { type: 'separator' },
+        {
           label: 'Appearance',
           submenu: appearanceItems.map(({ label, value }) => ({
             label,

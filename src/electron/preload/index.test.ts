@@ -733,6 +733,7 @@ it('delivers only supported tab menu commands, removes the exact listener and fo
     'toggle-pin-tab',
     'previous-tab',
     'next-tab',
+    'toggle-sidebar',
     'tree',
     '',
     null,
@@ -741,11 +742,17 @@ it('delivers only supported tab menu commands, removes the exact listener and fo
   ])
     handler({}, value)
   remove?.()
-  const state = { available: true, multiple: true, pinned: false }
+  const state = { available: true, multiple: true, pinned: false, sidebarHidden: false }
   await treeApi.setTabMenuState(state)
 
   expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:tab-menu-command')
-  expect(listener.mock.calls).toEqual([['close-tab'], ['toggle-pin-tab'], ['previous-tab'], ['next-tab']])
+  expect(listener.mock.calls).toEqual([
+    ['close-tab'],
+    ['toggle-pin-tab'],
+    ['previous-tab'],
+    ['next-tab'],
+    ['toggle-sidebar'],
+  ])
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, handler)
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-tab-menu-state', state)
 })

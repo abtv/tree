@@ -32,6 +32,35 @@ it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing t
   expect(f.node('a').text).toBe('XAlpha')
 })
 
+// @requirement PRODUCT.md §27.4
+it('hides and shows the tab column with Ctrl+Cmd+S, keeping Vim Insert and the hidden column for a new tab', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
+  })
+  const activeInput = () => document.activeElement as HTMLElement
+  const sidebar = { metaKey: true, ctrlKey: true, code: 'KeyS' }
+  f.store.openWorkspaceTab(0)
+  await settleApp()
+  const mode = screen.getByLabelText('Vim mode')
+  await f.press(activeInput(), 'i')
+
+  await f.press(activeInput(), 's', sidebar)
+
+  expect(screen.queryByRole('tablist')).toBeNull()
+  expect(mode).toHaveTextContent('INSERT')
+
+  f.store.openWorkspaceTab(0)
+  await settleApp()
+
+  expect(screen.queryByRole('tablist')).toBeNull()
+
+  await f.press(activeInput(), 's', sidebar)
+
+  expect(screen.getAllByRole('tab')).toHaveLength(3)
+  expect(f.store.isTabColumnHidden()).toBe(false)
+})
+
 // @requirement PRODUCT.md §16
 // @requirement PRODUCT.md §26
 it('keeps the active tab while quit or an update holds the input lock', async () => {

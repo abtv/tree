@@ -40,6 +40,7 @@ export interface PersistedState {
       }[]
     }
     tabColumnWidth?: number
+    tabColumnHidden?: true
   }
 }
 

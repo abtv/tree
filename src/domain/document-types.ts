@@ -55,6 +55,8 @@ export interface PersistedView {
   readonly workspaceTabs?: PersistedWorkspaceTabs
   /** The width in CSS pixels the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4). */
   readonly tabColumnWidth?: number
+  /** The user hid the workspace tab column (`docs/PRODUCT.md` §27.4); absent while it is shown. */
+  readonly tabColumnHidden?: true
 }
 
 /**

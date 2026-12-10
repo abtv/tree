@@ -12,11 +12,15 @@ export interface ShortcutModifierEvent {
   getModifierState?: ((key: 'AltGraph') => boolean) | undefined
 }
 
-/** A shortcut as data: the key and whether Shift joins the primary modifier. */
+/**
+ * A shortcut as data: the key, whether Shift joins the primary modifier, whether Control replaces it, and
+ * whether Control joins it.
+ */
 export interface ShortcutLabelSource {
   key: string
   shift?: boolean
   control?: boolean
+  withControl?: boolean
 }
 
 export interface ShortcutProfile {
@@ -52,8 +56,11 @@ export const APPLE_SHORTCUTS: ShortcutProfile = {
   primaryArrowToLineEdge: true,
   isContextMenuClick: (event) => event.ctrlKey,
   isWordMotion: (event) => event.altKey,
-  format: (shortcut) =>
-    `${shortcut.shift === true ? '⇧' : ''}${shortcut.control ? '⌃' : '⌘'}${shortcut.key.toUpperCase()}`,
+  // Modifiers in the macOS order: Control, Shift, Command.
+  format: (shortcut) => {
+    const modifiers = `${shortcut.withControl === true ? '⌃' : ''}${shortcut.shift === true ? '⇧' : ''}`
+    return `${modifiers}${shortcut.control ? '⌃' : '⌘'}${shortcut.key.toUpperCase()}`
+  },
 }
 
 export const OTHER_SHORTCUTS: ShortcutProfile = {
@@ -66,7 +73,10 @@ export const OTHER_SHORTCUTS: ShortcutProfile = {
   primaryArrowToLineEdge: false,
   isContextMenuClick: () => false,
   isWordMotion: (event) => event.ctrlKey,
-  format: (shortcut) => `Ctrl+${shortcut.shift === true ? 'Shift+' : ''}${shortcut.key.toUpperCase()}`,
+  format: (shortcut) => {
+    const modifiers = `${shortcut.withControl === true ? 'Super+' : ''}${shortcut.shift === true ? 'Shift+' : ''}`
+    return `Ctrl+${modifiers}${shortcut.key.toUpperCase()}`
+  },
 }
 
 /**

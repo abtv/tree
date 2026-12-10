@@ -80,6 +80,7 @@ export function useCommandPanel(options: {
   const activeTabClosable = useSyncExternalStore(store.subscribeWorkspaceTabs, () =>
     canCloseWorkspaceTab(store.getWorkspaceTabs()),
   )
+  const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
@@ -146,9 +147,21 @@ export function useCommandPanel(options: {
       starred,
       marked,
       tabPinned: activeTabPinned,
+      tabColumnHidden,
     }
     return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
-  }, [workspaceTabs, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, activeTabPinned])
+  }, [
+    workspaceTabs,
+    commands,
+    alwaysOnTop,
+    appearance,
+    vimEnabled,
+    lineNumbers,
+    starred,
+    marked,
+    activeTabPinned,
+    tabColumnHidden,
+  ])
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
@@ -461,7 +474,16 @@ export function useCommandPanel(options: {
     bindInput,
     matches,
     total: commands.length,
-    context: { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabPinned: activeTabPinned },
+    context: {
+      alwaysOnTop,
+      appearance,
+      vimEnabled,
+      lineNumbers,
+      starred,
+      marked,
+      tabPinned: activeTabPinned,
+      tabColumnHidden,
+    },
     runFileCommand: (name: 'export-notes' | 'import-notes'): Promise<void> => {
       // The browser picker must be opened on the same trusted key event, without deferring.
       return run(

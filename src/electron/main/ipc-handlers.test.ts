@@ -1198,13 +1198,17 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
   const event = { senderFrame: { url: rendererUrl } }
 
   const states = [false, true].flatMap((available) =>
-    [false, true].flatMap((multiple) => [false, true].map((pinned) => ({ available, multiple, pinned }))),
+    [false, true].flatMap((multiple) =>
+      [false, true].flatMap((pinned) =>
+        [false, true].map((sidebarHidden) => ({ available, multiple, pinned, sidebarHidden })),
+      ),
+    ),
   )
   for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
   expect(setTabMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  const valid = { available: true, multiple: false, pinned: false }
-  const missing = { available: true, multiple: false }
+  const valid = { available: true, multiple: false, pinned: false, sidebarHidden: false }
+  const missing = { available: true, multiple: false, pinned: false }
   for (const value of [
     undefined,
     null,
@@ -1212,16 +1216,17 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
     2,
     'single',
     '',
-    [true, false, false],
+    [true, false, false, false],
     {},
     missing,
     { ...valid, extra: true },
-    { available: true, multiple: false, extra: false },
+    { available: true, multiple: false, pinned: false, extra: false },
     { ...valid, pinned: 'false' },
     { ...valid, multiple: 1 },
     { ...valid, available: null },
-    // Three own keys with the fields inherited.
-    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true }),
+    { ...valid, sidebarHidden: 'true' },
+    // Four own keys with the fields inherited.
+    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true, d: true }),
   ]) {
     expect(() => invoke(event, value)).toThrow('Invalid tab menu state.')
   }

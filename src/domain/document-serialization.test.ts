@@ -490,6 +490,12 @@ const cases: PersistedStateCase[] = [
     state: { ...validState, version: 7, view: { expandedIds: [], tabColumnWidth } },
     decision: 'accept',
   })),
+  // The same holds for the hidden tab column flag (ARCHITECTURE.md §13.5.7).
+  ...[true, false, 'true', null, { hidden: true }].map((tabColumnHidden): PersistedStateCase => ({
+    name: `accepts the tab column flag ${JSON.stringify(tabColumnHidden)}`,
+    state: { ...validState, version: 7, view: { expandedIds: [], tabColumnHidden } },
+    decision: 'accept',
+  })),
 ]
 
 function workspaceTabsState(workspaceTabs: unknown): unknown {

@@ -12,7 +12,7 @@ export interface RendererWindow {
 }
 
 const NO_NOTES_MENU: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-const UNAVAILABLE_TAB_MENU: TabMenuState = { available: false, multiple: false, pinned: false }
+const UNAVAILABLE_TAB_MENU: TabMenuState = { available: false, multiple: false, pinned: false, sidebarHidden: false }
 
 /**
  * The main process's copy of what the current renderer reports (`docs/architecture/electron.md` §16.4): the notes
@@ -68,7 +68,12 @@ export class RendererState {
   /** Stores a reported tab menu state; false when it equals the stored one, so the menu needs no rebuild. */
   public setTabMenu(value: TabMenuState): boolean {
     const current = this.tabs
-    if (current.available === value.available && current.multiple === value.multiple && current.pinned === value.pinned)
+    if (
+      current.available === value.available &&
+      current.multiple === value.multiple &&
+      current.pinned === value.pinned &&
+      current.sidebarHidden === value.sidebarHidden
+    )
       return false
     this.tabs = value
     return true

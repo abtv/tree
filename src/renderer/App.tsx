@@ -125,6 +125,7 @@ export function App({
   const treeToday = localToday()
   const search = useSyncExternalStore(store.search.subscribe, store.search.session.getSnapshot)
   const searchResult = useSyncExternalStore(store.search.subscribe, store.search.getResult)
+  const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
   const searchQuery = search.visible ? (search.draft ?? search.confirmed) : ''
   useEffect(() => () => store.disposeSearch(), [store])
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
@@ -344,9 +345,14 @@ export function App({
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
-    // Pinning changes neither the place nor the document, so it leaves Find, Visual and pending edits alone.
+    // Pinning and hiding the column change neither the place nor the document, so they leave Find, Visual
+    // and pending edits alone.
     if (action === 'pin') {
       store.toggleWorkspaceTabPin()
+      return
+    }
+    if (action === 'sidebar') {
+      store.toggleTabColumn()
       return
     }
     const cursor = prepareForPlaceChange() ?? current.focus.cursor
@@ -360,6 +366,7 @@ export function App({
     canChange: canChangeWorkspaceTab,
     vimCommandState: vimTextCommandState.commandState,
     vim: { enabled: vimEnabled, mode: vimMode, helpOpen: vimHelpOpen },
+    sidebarHidden: tabColumnHidden,
     run: runWorkspaceTabAction,
     registerMenuCommands: registerTabCommands,
     onMenuStateChange: onTabMenuStateChange,
@@ -723,8 +730,9 @@ export function App({
     else if (command === 'cycle-appearance') cycleAppearance()
   }
 
-  // The tab column shows two or more tabs; Vim help hides it, as it hides the location bar (`docs/PRODUCT.md` §27.4).
-  const showsTabColumn = workspaceTabs.tabs.length > 1 && !vimHelpOpen
+  // The tab column shows two or more tabs unless the user hid it; Vim help hides it, as it hides the location
+  // bar (`docs/PRODUCT.md` §27.4).
+  const showsTabColumn = workspaceTabs.tabs.length > 1 && !tabColumnHidden && !vimHelpOpen
 
   return (
     <main

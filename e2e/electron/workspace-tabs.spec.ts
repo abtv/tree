@@ -262,6 +262,14 @@ function pinMenu(app: ElectronApplication): Promise<Array<string | boolean | und
   })
 }
 
+function sidebarMenu(app: ElectronApplication): Promise<Array<string | boolean | undefined>> {
+  return app.evaluate(({ Menu }) => {
+    const view = Menu.getApplicationMenu()?.items.find((entry) => entry.label === 'View')
+    const item = view?.submenu?.items.find((entry) => entry.label === 'Hide Sidebar' || entry.label === 'Show Sidebar')
+    return [item?.label, item?.enabled]
+  })
+}
+
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.5
 // @requirement PRODUCT.md §20.14.7
@@ -492,6 +500,65 @@ test(
 
     await expect(node(second.window, 1)).toBeFocused()
     await expect(node(second.window, 1)).toHaveValue('Alpha')
+  },
+)
+
+// @requirement PRODUCT.md §27.4
+test(
+  'hides and shows the tab column from the View menu and Ctrl+Cmd+S and reopens it hidden after a restart',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, seed)
+    const first = await launchTree(userDataDir, { vimPreference: false })
+    const column = (window: Page) => window.locator('.workspace-tab-column')
+    await node(first.window, 1).click()
+
+    await expect.poll(() => sidebarMenu(first.app)).toEqual(['Hide Sidebar', false])
+
+    await visitSearch(first.window, 'Alpha one')
+
+    await expect(tabs(first.window)).toHaveCount(2)
+    await expect.poll(() => sidebarMenu(first.app)).toEqual(['Hide Sidebar', true])
+
+    await clickApplicationMenuItem(first.app, 'View', 'Hide Sidebar')
+
+    await expect(column(first.window)).toHaveCount(0)
+    await expect.poll(() => sidebarMenu(first.app)).toEqual(['Show Sidebar', true])
+    // The tree takes the column's width back.
+    expect((await node(first.window, 1).boundingBox())!.x).toBeLessThan(100)
+
+    // A tab opened while the column is hidden keeps it hidden.
+    await visitSearch(first.window, 'Beta one')
+
+    await expect(parent(first.window)).toHaveValue('Beta')
+    await expect(column(first.window)).toHaveCount(0)
+    await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])
+
+    await first.window.keyboard.press('Control+Meta+s')
+
+    await expect(tabs(first.window)).toHaveCount(3)
+    await expect.poll(() => sidebarMenu(first.app)).toEqual(['Hide Sidebar', true])
+    await expect(node(first.window, 1)).toBeFocused()
+
+    await first.window.keyboard.press('Control+Meta+s')
+
+    await expect(column(first.window)).toHaveCount(0)
+    await expect(node(first.window, 1)).toBeFocused()
+
+    await closeApp(first.app)
+
+    expect(readPersisted(userDataDir).view?.tabColumnHidden).toBe(true)
+
+    const second = await launchTree(userDataDir, { vimPreference: false })
+
+    await expect(parent(second.window)).toHaveValue('Beta')
+    await expect(column(second.window)).toHaveCount(0)
+    await expect.poll(() => sidebarMenu(second.app)).toEqual(['Show Sidebar', true])
+
+    await clickApplicationMenuItem(second.app, 'View', 'Show Sidebar')
+
+    await expect(tabs(second.window)).toHaveCount(3)
+    expect(await activeIndex(second.window)).toBe(2)
   },
 )
 

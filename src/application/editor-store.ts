@@ -188,6 +188,7 @@ export class EditorStore {
   private nextWorkspaceTabId = 1
   private workspaceTabLeaves = 0
   private readonly workspaceTabListeners = new Set<() => void>()
+  private readonly tabColumnListeners = new Set<() => void>()
   private readonly workspaceTabActivationListeners = new Set<() => void>()
   private visibleRowsCache:
     | {
@@ -246,6 +247,7 @@ export class EditorStore {
   private readSelectedRowTop: (() => number | undefined) | undefined
   private readWorkspaceViewportTop: (() => number | undefined) | undefined
   private tabColumnWidth: number | undefined
+  private tabColumnHidden = false
   public constructor(
     private readonly services: EditorServices,
     private readonly createId: () => string,
@@ -275,6 +277,7 @@ export class EditorStore {
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
             ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
             ...(this.tabColumnWidth === undefined ? {} : { tabColumnWidth: this.tabColumnWidth }),
+            ...(this.tabColumnHidden ? { tabColumnHidden: true as const } : {}),
           }
           return { document: state.document, location: state.location, view }
         },
@@ -470,6 +473,25 @@ export class EditorStore {
     if (this.services.workspaceTabs !== true || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
     this.tabColumnWidth = width
     this.markPersistedChange()
+  }
+
+  /** Whether the user hid the workspace tab column (`docs/PRODUCT.md` §27.4). */
+  public isTabColumnHidden = (): boolean => this.tabColumnHidden
+
+  public subscribeTabColumn = (listener: () => void): (() => void) => {
+    this.tabColumnListeners.add(listener)
+    return () => this.tabColumnListeners.delete(listener)
+  }
+
+  /**
+   * Hides or shows the workspace tab column. The choice holds for tabs opened later and waits for the next
+   * ordinary save, like a tab move (§27.1). Only hosts with workspace tabs keep it.
+   */
+  public toggleTabColumn(): void {
+    if (this.services.workspaceTabs !== true) return
+    this.tabColumnHidden = !this.tabColumnHidden
+    this.markPersistedChange()
+    this.tabColumnListeners.forEach((listener) => listener())
   }
 
   /** Moves a workspace tab to another position; the same tab stays active. */
@@ -992,6 +1014,7 @@ export class EditorStore {
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
       // As with the tabs, a host without workspace tabs drops the saved column width on its next save.
       this.tabColumnWidth = this.services.workspaceTabs === true ? parsed.view?.tabColumnWidth : undefined
+      this.tabColumnHidden = this.services.workspaceTabs === true && parsed.view?.tabColumnHidden === true
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,

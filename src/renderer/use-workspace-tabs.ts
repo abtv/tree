@@ -19,8 +19,8 @@ const TEXT_ENTRY_SURFACES = '.command-input-line, .search-controls, .search-inpu
 
 /**
  * Routes workspace tab shortcuts, Vim `gt`/`gT` and the native tab menu to `run`, and reports whether the
- * menu's per-tab commands apply (`docs/PRODUCT.md` §27). Keys are read in the capture phase so a focused
- * editor cannot consume them first. A held next or previous tab shortcut is paced with rendering
+ * menu's per-tab commands apply and whether the tab column is hidden (`docs/PRODUCT.md` §27). Keys are read in
+ * the capture phase so a focused editor cannot consume them first. A held next or previous tab shortcut is paced with rendering
  * (`repeat-pacer.ts`); releasing a key, another press, a pointer press, a wheel, composition or leaving the
  * window discards its pending switch. Hosts without tabs (the browser version) pass `available: false`.
  */
@@ -31,6 +31,7 @@ export function useWorkspaceTabs({
   canChange,
   vimCommandState,
   vim,
+  sidebarHidden,
   run,
   registerMenuCommands,
   onMenuStateChange,
@@ -40,6 +41,8 @@ export function useWorkspaceTabs({
   available: boolean
   /** Whether the editor can change tabs now; the menu commands are disabled otherwise. */
   canChange: boolean
+  /** Whether the user hid the tab column (§27.4), which the View menu reports as Show Sidebar. */
+  sidebarHidden: boolean
   vimCommandState: VimCommandState
   vim: { readonly enabled: boolean; readonly mode: VimMode; readonly helpOpen: boolean }
   run: (action: WorkspaceTabAction) => void
@@ -103,6 +106,8 @@ export function useWorkspaceTabs({
       // or Visual.
       if (action === 'close' && !canCloseWorkspaceTab(current)) return
       if (typeof action === 'object' && action.select === current.active) return
+      // A held `Ctrl+Cmd+S` hides or shows the column once, as a held `Ctrl+L` toggles line numbers once.
+      if (action === 'sidebar' && event.repeat) return
       perform(action)
     }
     window.addEventListener('keydown', keydown, true)
@@ -135,12 +140,12 @@ export function useWorkspaceTabs({
 
   const multiple = tabs.tabs.length > 1
   const pinned = tabs.tabs[tabs.active]?.pinned === true
-  // The effect depends on the three fields, so an unchanged state is reported once, as a string state was.
+  // The effect depends on the four fields, so an unchanged state is reported once, as a string state was.
   useEffect(() => {
     if (!available) return
-    const menuState: TabMenuState = { available: canChange, multiple, pinned }
+    const menuState: TabMenuState = { available: canChange, multiple, pinned, sidebarHidden }
     onMenuStateChange?.(menuState)
-  }, [available, canChange, multiple, pinned, onMenuStateChange])
+  }, [available, canChange, multiple, pinned, sidebarHidden, onMenuStateChange])
 
   return tabs
 }

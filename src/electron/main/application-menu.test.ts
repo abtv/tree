@@ -53,7 +53,7 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
-    tabs: { available: true, multiple: true, pinned: false } as TabMenuState,
+    tabs: { available: true, multiple: true, pinned: false, sidebarHidden: false } as TabMenuState,
     ...overrides,
   }
 }
@@ -74,6 +74,7 @@ const TAB_ITEMS = [
   ['File', 'Close Tab', 'CommandOrControl+W', 'close-tab'],
   ['Window', 'Show Previous Tab', 'CommandOrControl+Shift+[', 'previous-tab'],
   ['Window', 'Show Next Tab', 'CommandOrControl+Shift+]', 'next-tab'],
+  ['View', 'Hide Sidebar', 'Control+Command+S', 'toggle-sidebar'],
 ] as const
 
 function appearanceItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
@@ -136,7 +137,10 @@ describe('application menu template', () => {
     'enables the tab commands for available $available, multiple $multiple, pinned $pinned, modal $modalOpen',
     ({ available, multiple, pinned, modalOpen }) => {
       const actions = createActions()
-      const template = applicationMenuTemplate(state({ tabs: { available, multiple, pinned }, modalOpen }), actions)
+      const template = applicationMenuTemplate(
+        state({ tabs: { available, multiple, pinned, sidebarHidden: false }, modalOpen }),
+        actions,
+      )
       const pin = menuItem(template, 'File', pinned ? 'Unpin Tab' : 'Pin Tab')
       const usable = available && !modalOpen
 
@@ -147,6 +151,7 @@ describe('application menu template', () => {
         usable && multiple && !pinned,
         usable && multiple,
         usable && multiple,
+        usable && multiple,
       ])
       expect(actions.tabCommand.mock.calls).toEqual([['toggle-pin-tab']])
     },
@@ -155,7 +160,7 @@ describe('application menu template', () => {
   // @requirement PRODUCT.md §27.2
   it('keeps the Window tab commands enabled while the active tab is pinned', () => {
     const template = applicationMenuTemplate(
-      state({ tabs: { available: true, multiple: true, pinned: true } }),
+      state({ tabs: { available: true, multiple: true, pinned: true, sidebarHidden: false } }),
       createActions(),
     )
 
@@ -163,6 +168,22 @@ describe('application menu template', () => {
       true,
       true,
     ])
+  })
+
+  // @requirement PRODUCT.md §27.4
+  it('offers Show Sidebar while the tab column is hidden and routes it to the same command', () => {
+    const actions = createActions()
+    const template = applicationMenuTemplate(
+      state({ tabs: { available: true, multiple: true, pinned: false, sidebarHidden: true } }),
+      actions,
+    )
+    const show = menuItem(template, 'View', 'Show Sidebar')
+
+    clickWithChecked(show, false)
+
+    expect([show.enabled, show.accelerator, show.registerAccelerator]).toEqual([true, 'Control+Command+S', false])
+    expect(submenuItems(template, 'View').some((item) => item.label === 'Hide Sidebar')).toBe(false)
+    expect(actions.tabCommand.mock.calls).toEqual([['toggle-sidebar']])
   })
 
   // @requirement PRODUCT.md §27.1
@@ -373,7 +394,11 @@ describe('application menu template', () => {
       undefined,
       'Vim Editing',
     ])
-    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual(['Appearance'])
+    expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual([
+      'Hide Sidebar',
+      'separator',
+      'Appearance',
+    ])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
     expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
       'Show Previous Tab',

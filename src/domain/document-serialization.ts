@@ -56,6 +56,7 @@ export interface ViewState {
   /** An inactive tab's place may no longer apply to the document; it is saved as §27.3 would show it. */
   readonly workspaceTabs?: PersistedWorkspaceTabs
   readonly tabColumnWidth?: number
+  readonly tabColumnHidden?: true
 }
 
 /** Starred views as the running session keeps them, or as a parsed file holds them. */
@@ -104,6 +105,7 @@ export function serializeState(
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
       ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
       ...(isTabColumnWidth(view.tabColumnWidth) ? { tabColumnWidth: view.tabColumnWidth } : {}),
+      ...(view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),
     },
   }
 }
@@ -368,6 +370,8 @@ function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>,
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
     ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
     ...(isTabColumnWidth(tabColumnWidth) ? { tabColumnWidth } : {}),
+    // As with the width, another value is dropped rather than rejecting the file (ARCHITECTURE.md §13.5.7).
+    ...(value.view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),
   }
 }
 

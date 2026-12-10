@@ -26,8 +26,8 @@ export interface CommandCapabilities {
   workspaceTabs?: boolean
 }
 
-/** The workspace tab actions of the File and Window menus. */
-export type WorkspaceTabCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab'
+/** The workspace tab actions of the File, View and Window menus. */
+export type WorkspaceTabCommand = 'close-tab' | 'toggle-pin-tab' | 'previous-tab' | 'next-tab' | 'toggle-sidebar'
 
 export interface CommandServices {
   toggleStarNode?(): Promise<void>
@@ -52,6 +52,8 @@ export interface CommandContext {
   marked?: boolean
   /** The active workspace tab is pinned (`docs/PRODUCT.md` §27.5). */
   tabPinned?: boolean
+  /** The user hid the workspace tab column (`docs/PRODUCT.md` §27.4). */
+  tabColumnHidden?: boolean
   alwaysOnTop: boolean
   appearance: CommandAppearance
   vimEnabled: boolean
@@ -62,7 +64,10 @@ export interface CommandContext {
 export interface CommandShortcut {
   key: string
   shift?: boolean
+  /** Control in place of the primary modifier. */
   control?: boolean
+  /** Control together with the primary modifier, as in `Ctrl+Cmd+S`. */
+  withControl?: boolean
 }
 
 export interface ApplicationCommand {
@@ -167,6 +172,17 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: (context) => context.tabPinned === true,
     run: async (services) => {
       await services.workspaceTab?.('toggle-pin-tab')
+    },
+  },
+  {
+    name: 'toggle-sidebar',
+    aliases: [],
+    description: 'Hide or show the tab sidebar',
+    shortcut: { key: 'S', withControl: true },
+    requires: 'workspaceTabs',
+    active: (context) => context.tabColumnHidden === true,
+    run: async (services) => {
+      await services.workspaceTab?.('toggle-sidebar')
     },
   },
   {
@@ -280,6 +296,8 @@ export function actionLabel(command: ApplicationCommand, context: CommandContext
       return context.lineNumbers ? 'Hide line numbers' : 'Show line numbers'
     case 'toggle-pin-tab':
       return context.tabPinned ? 'Unpin tab' : 'Pin tab'
+    case 'toggle-sidebar':
+      return context.tabColumnHidden ? 'Show sidebar' : 'Hide sidebar'
     case 'toggle-always-on-top':
       return context.alwaysOnTop ? 'Stop floating window' : 'Float window on top'
     default:

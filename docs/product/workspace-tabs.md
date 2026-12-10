@@ -14,9 +14,9 @@ The tab commands are available while the notes are open. They do nothing while a
 * A tab's close button and a middle click close that tab, unless it is pinned (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active.
 * With Vim editing enabled, choosing another tab, opening a tab or closing the active tab returns to Normal mode before the new tab becomes active. A command that leaves the active tab unchanged keeps the current mode.
-* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5), in a tab column of the saved width (§27.4). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
+* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab and pins (§27.5), in a tab column of the saved width that stays hidden when the user hid it (§27.4). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place that no longer applies is replaced as §27.3 states.
 * Notes saved while a tab showed a keyword view, which left the product (§20.16), reopen that tab at its saved Tree place.
-* Opening, closing, moving, pinning and unpinning a tab, and changing the tab column's width, are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
+* Opening, closing, moving, pinning and unpinning a tab, and changing the tab column's width or hiding and showing it, are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
 ### 27.2 Choosing a Tab
 
@@ -48,6 +48,8 @@ While two or more tabs are open, the tabs are listed one per row in a column at 
 * The width is saved with the notes and kept after a restart, also while one tab is open. Like a tab move, a width change waits for the next save (§27.1).
 * Pressing the column never takes focus from the editor. The column outside the tabs and its right edge, including its top inset and the empty area below the last tab, drags the window, and the window controls keep their standard behavior. A popup or dialog drawn over the column takes its own clicks there; the column under it does not drag the window.
 * Search (§20.14) and the command panel (§20.2.28) open centered over the whole window, column included. Find (§20.2.26) opens over the content and never covers the column.
+* **View > Hide Sidebar**, `Ctrl+Cmd+S` and the `toggle-sidebar` command (§20.2.30) hide the column, and the window's content takes its width, as with one tab. The menu item then reads **Show Sidebar**, the command panel shows the command as active, and the same commands show the column again. They need two or more tabs, like Show Next Tab (§27.2); with one tab the menu item is disabled and `Ctrl+Cmd+S` does nothing. Holding `Ctrl+Cmd+S` hides or shows the column once. Hiding or showing the column changes no place, so it leaves Find, Vim modes and pending edits as they are.
+* A hidden column stays hidden while tabs open and close, until the user shows it again. The choice is saved with the notes (§27.1), and the column reopens hidden after a restart.
 
 ### 27.5 Pinned Tabs
 

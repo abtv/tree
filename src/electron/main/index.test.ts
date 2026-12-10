@@ -1670,17 +1670,21 @@ describe('desktop entry wiring', () => {
   // @requirement PRODUCT.md §27
   it('publishes tab availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()
-    expect(state().tabs).toEqual({ available: false, multiple: false, pinned: false })
+    const unavailable = { available: false, multiple: false, pinned: false, sidebarHidden: false }
+    const shown = { available: true, multiple: true, pinned: false, sidebarHidden: false }
+    expect(state().tabs).toEqual(unavailable)
 
-    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
+    ipc.setTabMenuState!(shown)
 
-    expect(state().tabs).toEqual({ available: true, multiple: true, pinned: false })
+    expect(state().tabs).toEqual(shown)
     const rebuilds = mocks.menu.mock.calls.length
     // An equal state in a new object, as every IPC message delivers, does not rebuild the menu.
-    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
+    ipc.setTabMenuState!({ ...shown })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
-    ipc.setTabMenuState!({ available: true, multiple: true, pinned: true })
+    ipc.setTabMenuState!({ ...shown, pinned: true })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
+    ipc.setTabMenuState!({ ...shown, pinned: true, sidebarHidden: true })
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 2)
     vi.mocked(window.webContents.send).mockClear()
 
     actions().tabCommand('next-tab')
@@ -1689,13 +1693,13 @@ describe('desktop entry wiring', () => {
 
     window.webContents.emit('did-start-navigation', {}, 'url', false, true)
 
-    expect(state().tabs).toEqual({ available: false, multiple: false, pinned: false })
+    expect(state().tabs).toEqual(unavailable)
   })
 
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false })
+    ipc.setTabMenuState!({ available: true, multiple: true, pinned: false, sidebarHidden: false })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()

@@ -942,3 +942,68 @@ describe('the tab column width across a restart', () => {
     expect(saves.at(-1)?.view).not.toHaveProperty('tabColumnWidth')
   })
 })
+
+// @requirement PRODUCT.md §27.4
+describe('the hidden tab column across a restart', () => {
+  it('notifies only its own subscribers and saves the choice by the next ordinary save', async () => {
+    const first = await open({ workspaceTabs: true })
+    await first.store.flushPersistence()
+    const before = first.saves.length
+    const column = vi.fn()
+    const tabs = vi.fn()
+    first.store.subscribeTabColumn(column)
+    first.store.subscribeWorkspaceTabs(tabs)
+
+    first.store.toggleTabColumn()
+    await Promise.resolve()
+
+    expect(first.store.isTabColumnHidden()).toBe(true)
+    expect(column).toHaveBeenCalledOnce()
+    expect(tabs).not.toHaveBeenCalled()
+    expect(first.saves).toHaveLength(before)
+
+    await first.store.flushPersistence()
+
+    expect(first.saves).toHaveLength(before + 1)
+    expect(first.saves.at(-1)?.view?.tabColumnHidden).toBe(true)
+
+    const second = await open({ workspaceTabs: true, loaded: first.saves.at(-1)! })
+    // Reopening with the column hidden is not a change to save.
+    await second.store.flushPersistence()
+
+    expect(second.saves).toHaveLength(0)
+    expect(second.store.isTabColumnHidden()).toBe(true)
+
+    second.store.openWorkspaceTab(0)
+
+    expect(second.store.isTabColumnHidden()).toBe(true)
+
+    second.store.toggleTabColumn()
+    await second.store.flushPersistence()
+
+    expect(second.store.isTabColumnHidden()).toBe(false)
+    expect(second.saves.at(-1)?.view).not.toHaveProperty('tabColumnHidden')
+  })
+
+  it('keeps and saves no hidden column on a host without workspace tabs', async () => {
+    const loaded: PersistedEditorState = {
+      version: 7,
+      document,
+      location: { currentParentId: null, selectedNodeId: 'a' },
+      view: { expandedIds: [], tabColumnHidden: true },
+    }
+    const column = vi.fn()
+
+    const { store, saves } = await open({ loaded })
+    store.subscribeTabColumn(column)
+    store.toggleTabColumn()
+
+    expect(store.isTabColumnHidden()).toBe(false)
+    expect(column).not.toHaveBeenCalled()
+
+    store.selectNode('other', 0)
+    await store.flushPersistence()
+
+    expect(saves.at(-1)?.view).not.toHaveProperty('tabColumnHidden')
+  })
+})

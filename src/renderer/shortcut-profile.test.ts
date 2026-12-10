@@ -51,6 +51,12 @@ describe('apple shortcut profile', () => {
   it('labels the line-number shortcut with Control', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'l', control: true })).toBe('⌃L')
   })
+
+  // @requirement PRODUCT.md §27.4
+  it('labels Control with Command in the macOS modifier order', () => {
+    expect(APPLE_SHORTCUTS.format({ key: 's', withControl: true })).toBe('⌃⌘S')
+    expect(APPLE_SHORTCUTS.format({ key: 's', withControl: true, shift: true })).toBe('⌃⇧⌘S')
+  })
 })
 
 describe('other shortcut profile', () => {
@@ -88,6 +94,7 @@ describe('other shortcut profile', () => {
   it('formats shortcut labels with Ctrl', () => {
     expect(OTHER_SHORTCUTS.format({ key: 'Q' })).toBe('Ctrl+Q')
     expect(OTHER_SHORTCUTS.format({ key: 'p', shift: true })).toBe('Ctrl+Shift+P')
+    expect(OTHER_SHORTCUTS.format({ key: 's', withControl: true })).toBe('Ctrl+Super+S')
   })
 })
 

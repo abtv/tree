@@ -187,6 +187,7 @@ describe('command registry', () => {
       ['close-tab', { key: 'W' }],
       ['show-previous-tab', { key: '[', shift: true }],
       ['show-next-tab', { key: ']', shift: true }],
+      ['toggle-sidebar', { key: 'S', withControl: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
     ])
@@ -195,7 +196,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab']
+    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-pin-tab', 'toggle-sidebar']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
@@ -204,11 +205,19 @@ describe('command registry', () => {
       await desktop.find((command) => command.name === name)!.run({ workspaceTab } as never, {} as never)
     }
 
-    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames)
+    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames.slice(0, 4))
+    expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
     expect(matchCommands('tab', tabNames, browser)).toEqual([])
+    expect(matchCommands('sidebar', tabNames, browser)).toEqual([])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
     expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
-    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['next-tab'], ['previous-tab'], ['toggle-pin-tab']])
+    expect(workspaceTab.mock.calls).toEqual([
+      ['close-tab'],
+      ['next-tab'],
+      ['previous-tab'],
+      ['toggle-pin-tab'],
+      ['toggle-sidebar'],
+    ])
   })
 
   // @requirement PRODUCT.md §27.5
@@ -223,6 +232,21 @@ describe('command registry', () => {
 
     expect(command.active(context)).toBe(false)
     expect(command.active({ ...context, tabPinned: true })).toBe(true)
+  })
+
+  // @requirement PRODUCT.md §27.4
+  it('marks toggle-sidebar active and offers Show sidebar while the tab column is hidden', () => {
+    const command = commandRegistry.find(({ name }) => name === 'toggle-sidebar')!
+    const context = {
+      alwaysOnTop: false,
+      appearance: 'system',
+      vimEnabled: true,
+      lineNumbers: false,
+    } as const
+    const hidden = { ...context, tabColumnHidden: true }
+
+    expect([command.active(context), actionLabel(command, context)]).toEqual([false, 'Hide sidebar'])
+    expect([command.active(hidden), actionLabel(command, hidden)]).toEqual([true, 'Show sidebar'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -263,6 +287,7 @@ describe('command registry', () => {
         'toggle-line-numbers',
         'toggle-mark-node',
         'toggle-pin-tab',
+        'toggle-sidebar',
         'toggle-star-node',
         'toggle-vim-editing',
       ],
@@ -305,6 +330,7 @@ describe('command registry', () => {
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-pin-tab',
+      'toggle-sidebar',
       'toggle-star-node',
       'toggle-vim-editing',
     ])

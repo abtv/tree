@@ -9,12 +9,16 @@ import type { WorkspaceTabCommand } from '../application/command-registry'
 import type { VimPendingCommand } from './vim-keyboard-types'
 import type { ShortcutProfile } from './shortcut-profile'
 
-/** A workspace tab request from a key, a menu item or the tab column (`docs/PRODUCT.md` §27). */
-export type WorkspaceTabAction = 'close' | 'pin' | { readonly select: number }
+/**
+ * A workspace tab request from a key, a menu item or the tab column (`docs/PRODUCT.md` §27). `sidebar` hides
+ * or shows the tab column (§27.4).
+ */
+export type WorkspaceTabAction = 'close' | 'pin' | 'sidebar' | { readonly select: number }
 
 /**
- * The action of a menu or command panel tab command. Close and the previous/next commands need two tabs,
- * as their disabled menu items do, and Close also an unpinned active tab; otherwise they give undefined.
+ * The action of a menu or command panel tab command. Close, the previous/next commands and the sidebar
+ * command need two tabs, as their disabled menu items do, and Close also an unpinned active tab; otherwise
+ * they give undefined.
  */
 export function workspaceTabCommandAction(
   command: WorkspaceTabCommand,
@@ -22,6 +26,7 @@ export function workspaceTabCommandAction(
 ): WorkspaceTabAction | undefined {
   if (command === 'toggle-pin-tab') return 'pin'
   if (tabs.tabs.length < 2) return undefined
+  if (command === 'toggle-sidebar') return 'sidebar'
   if (command === 'close-tab') return canCloseWorkspaceTab(tabs) ? 'close' : undefined
   return { select: steppedWorkspaceTab(tabs, command === 'next-tab' ? 'next' : 'previous') }
 }
@@ -54,8 +59,9 @@ export function workspaceTabStep(
 }
 
 /**
- * The action of an application shortcut (`docs/PRODUCT.md` §27.1, §27.2), or undefined when the key is
- * not a tab shortcut. `Cmd+1`…`Cmd+9` for a missing tab give undefined, so the key keeps its other use.
+ * The action of an application shortcut (`docs/PRODUCT.md` §27.1, §27.2, §27.4), or undefined when the key
+ * is not a tab shortcut. `Cmd+1`…`Cmd+9` for a missing tab give undefined, so the key keeps its other use, and
+ * so does `Ctrl+Cmd+S` with one tab.
  */
 export function workspaceTabShortcut(
   event: WorkspaceTabKeyEvent,
@@ -64,6 +70,7 @@ export function workspaceTabShortcut(
 ): WorkspaceTabAction | undefined {
   const step = workspaceTabStep(event, shortcuts)
   if (step !== undefined) return { select: steppedWorkspaceTab(tabs, step) }
+  if (isSidebarShortcut(event)) return tabs.tabs.length > 1 ? 'sidebar' : undefined
   if (event.isComposing || event.altKey || event.shiftKey || !shortcuts.isPrimary(event)) return undefined
   const key = event.key.toLowerCase()
   if (key === 'w') return 'close'
@@ -71,6 +78,17 @@ export function workspaceTabShortcut(
   if (digit === undefined) return undefined
   const index = workspaceTabForDigit(tabs, Number(digit))
   return index === undefined ? undefined : { select: index }
+}
+
+/**
+ * `Ctrl+Cmd+S`, the macOS shortcut that hides or shows a sidebar (`docs/PRODUCT.md` §27.4). A layout without
+ * Latin letters, such as Russian, reports another character, so the physical S key counts there, as macOS
+ * key equivalents do.
+ */
+function isSidebarShortcut(event: WorkspaceTabKeyEvent): boolean {
+  if (!event.metaKey || !event.ctrlKey || event.shiftKey || event.altKey || event.isComposing) return false
+  const key = event.key.toLowerCase()
+  return key === 's' || (!/^[a-z]$/.test(key) && event.code === 'KeyS')
 }
 
 /**

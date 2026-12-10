@@ -96,6 +96,38 @@ describe('tab commands with a pinned tab', () => {
   })
 })
 
+// @requirement PRODUCT.md §27.4
+describe('the sidebar command', () => {
+  it.each([
+    ['Ctrl+Cmd+S', key({ key: 's', code: 'KeyS', metaKey: true, ctrlKey: true })],
+    ['Ctrl+Cmd+S on a Russian layout', key({ key: 'ы', code: 'KeyS', metaKey: true, ctrlKey: true })],
+    // A Latin layout such as Dvorak keeps its own S.
+    ['Ctrl+Cmd+S on Dvorak', key({ key: 's', code: 'KeyO', metaKey: true, ctrlKey: true })],
+  ])('%s hides or shows the column with two or more tabs', (_, event) => {
+    expect(workspaceTabShortcut(event, APPLE_SHORTCUTS, three)).toBe('sidebar')
+    expect(workspaceTabShortcut(event, APPLE_SHORTCUTS, tabs(1, 0))).toBeUndefined()
+  })
+
+  it.each([
+    ['Cmd+S', key({ key: 's', code: 'KeyS', metaKey: true })],
+    ['Ctrl+S', key({ key: 's', code: 'KeyS', ctrlKey: true })],
+    ['Ctrl+Cmd+Shift+S', key({ key: 'S', code: 'KeyS', metaKey: true, ctrlKey: true, shiftKey: true })],
+    ['Ctrl+Cmd+Option+S', key({ key: 'ß', code: 'KeyS', metaKey: true, ctrlKey: true, altKey: true })],
+    ['Ctrl+Cmd+O on Dvorak', key({ key: 'o', code: 'KeyS', metaKey: true, ctrlKey: true })],
+    ['a composing Ctrl+Cmd+S', key({ key: 's', code: 'KeyS', metaKey: true, ctrlKey: true, isComposing: true })],
+  ])('%s is not the sidebar shortcut', (_, event) => {
+    expect(workspaceTabShortcut(event, APPLE_SHORTCUTS, three)).toBeUndefined()
+  })
+
+  it('runs from the menu or panel only with two or more tabs, pinned or not', () => {
+    const pinned: WorkspaceTabs = { ...three, tabs: three.tabs.map((tab) => ({ ...tab, pinned: true as const })) }
+
+    expect(workspaceTabCommandAction('toggle-sidebar', three)).toBe('sidebar')
+    expect(workspaceTabCommandAction('toggle-sidebar', pinned)).toBe('sidebar')
+    expect(workspaceTabCommandAction('toggle-sidebar', tabs(1, 0))).toBeUndefined()
+  })
+})
+
 // @requirement PRODUCT.md §27.2
 describe('Vim tab commands', () => {
   const g = (count = ''): VimPendingCommand => ({ prefix: 'g', count, motionCount: '' })
