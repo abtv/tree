@@ -386,6 +386,21 @@ it('repeats from the live caret when it differs from the last Find arrival', asy
   expect(onJump).toHaveBeenCalledOnce()
 })
 
+// @requirement PRODUCT.md §20.2.26
+it('repeats from the live node when the caret moved to another node at the offset of the last arrival', async () => {
+  const { store, state } = await setup()
+  store.search.begin({ nodeId: 'a', offset: 6 })
+  store.search.edit('apple')
+  store.search.confirm()
+  await vi.runAllTimersAsync()
+  expect(state().focus).toMatchObject({ nodeId: 'b', cursor: 0 })
+
+  store.search.navigate({ nodeId: 'c', offset: 0 }, 1, 1)
+  await vi.runAllTimersAsync()
+
+  expect(state().focus).toMatchObject({ nodeId: 'd', cursor: 0 })
+})
+
 it('applies every identical queued repeat and then accepts another jump', async () => {
   const { store, state } = await setup()
   const origin = { nodeId: 'a', offset: 0 }

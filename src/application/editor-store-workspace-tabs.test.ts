@@ -267,6 +267,45 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 0 })
   })
 
+  // @requirement PRODUCT.md §20.14.7
+  it.each([
+    ['a Search result', (store: EditorStore) => store.openSearchResult('b', 0)],
+    ['Top level', (store: EditorStore) => store.showRootTab(0)],
+    ['a keyword view', (store: EditorStore) => store.openKeywordSearchResult('alex', 0)],
+  ])('marks the rows changed when a new tab opens at %s', async (_destination, show) => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 100)
+    store.selectNode('x', 0)
+    const before = ready(store).structuralVersion
+
+    show(store)
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(store).structuralVersion).toBeGreaterThan(before)
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('reuses the most recently left of two tabs that show a result, with the caret that tab kept', async () => {
+    const { store } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 7,
+        document: { roots: [node('a', [node('b', [node('c')], 'branch text')]), node('other')] },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      },
+    })
+    store.openSearchResult('b', 0)
+    store.openWorkspaceTab(2)
+    store.switchWorkspaceTab(0, 5)
+
+    store.openSearchResult('b', 0)
+
+    expect(store.getWorkspaceTabs().active).toBe(2)
+    expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'b' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'b', cursor: 5 })
+  })
+
   // @requirement PRODUCT.md §20.14
   it('saves the selection that Search changes in the active tab, and nothing when it selects the same node', async () => {
     const { store, saves, measure } = await open({ workspaceTabs: true })

@@ -8,6 +8,8 @@ import {
   closeWorkspaceTab,
   moveWorkspaceTab,
   openWorkspaceTab,
+  recentWorkspacePlace,
+  restoredWorkspaceTabs,
   SINGLE_WORKSPACE_TAB,
   steppedWorkspaceTab,
   switchWorkspaceTab,
@@ -94,6 +96,24 @@ describe('choosing a workspace tab', () => {
 
   it.each([0, 3, -1, 1.5])('ignores the active tab and missing tab %s', (index) => {
     expect(switchWorkspaceTab(tabs(3, 0), index, place('here'))).toBeUndefined()
+  })
+
+  it('finds the most recently left matching tab, counting an unstamped place as the oldest', () => {
+    const left = (id: number, leftOrder?: number) => ({
+      id,
+      place: { ...place('shared'), ...(leftOrder === undefined ? {} : { leftOrder }) },
+    })
+    const state: WorkspaceTabs = {
+      tabs: [left(0), left(1, 0), { id: 2 }, left(3, 2), left(4, 1), { id: 5, place: place('other') }],
+      active: 2,
+    }
+    const shared = (candidate: WorkspaceTabPlace) => candidate.location.selectedNodeId === 'shared'
+
+    expect(recentWorkspacePlace(state, shared)).toBe(3)
+    expect(recentWorkspacePlace({ tabs: [left(0), { id: 1 }, left(2, 0)], active: 1 }, shared)).toBe(2)
+    expect(recentWorkspacePlace({ tabs: [left(0, 4), { id: 1 }, left(2, 4)], active: 1 }, shared)).toBe(0)
+    expect(recentWorkspacePlace({ tabs: [{ id: 0 }, left(1), left(2)], active: 0 }, shared)).toBe(1)
+    expect(recentWorkspacePlace(state, (candidate) => candidate.location.selectedNodeId === 'missing')).toBeUndefined()
   })
 
   it.each([
@@ -270,6 +290,26 @@ it('returns every tab to the place it was left at and keeps one active tab witho
     }),
     { numRuns: propertyRuns(200) },
   )
+})
+
+// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §27.1
+it('reopens saved inactive places at the start of the text and stores no place for the active tab', () => {
+  const at = (selectedNodeId: string) => ({ currentParentId: null, selectedNodeId })
+
+  const restored = restoredWorkspaceTabs(
+    { active: 1, list: [{ location: at('first'), selectedRowTop: 40, pinned: true }, {}, { location: at('third') }] },
+    () => undefined,
+  )
+
+  expect(restored.active).toBe(1)
+  expect(restored.tabs[1]).toEqual({ id: 1 })
+  expect(restored.tabs[0]).toMatchObject({
+    id: 0,
+    pinned: true,
+    place: { location: at('first'), rowTop: 40, cursor: 0 },
+  })
+  expect(restored.tabs[2]).toMatchObject({ id: 2, place: { location: at('third'), cursor: 0 } })
 })
 
 // @requirement PRODUCT.md §27.5

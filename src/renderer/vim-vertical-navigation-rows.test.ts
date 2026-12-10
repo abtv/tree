@@ -148,8 +148,25 @@ describe('Normal-mode vertical motion between rows', () => {
 
     expect(vim.applyCaretState).toHaveBeenCalledWith('b', { cursor: 2, imageActive: false }, true)
     expect(visualLineCursor).not.toHaveBeenCalled()
+    expect(visualTextGeometry).not.toHaveBeenCalled()
+    expect(unmountedNodeGeometry).not.toHaveBeenCalled()
     expect(vim.commandState.verticalGoal).toBeUndefined()
     expect(vim.revealVerticalCaret).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §4.3
+  it('keeps the starting column through a shorter row in a counted motion', async () => {
+    const shortMiddle = [node('a', 'abcdefgh'), node('b', 'ij'), node('c', 'qrstuvwx')]
+    const f = await createRealStoreHarness({ document: { roots: shortMiddle } })
+    const input = boxed(document.createElement('textarea'), 200)
+    document.body.append(input)
+    const vim = vimFixture()
+
+    navigateNormalRows({ store: f.store, input, node: shortMiddle[0]!, cursor: 6, direction: 'down', count: 2, vim })
+
+    expect(vim.applyCaretState).toHaveBeenCalledWith('b', { cursor: 1, imageActive: false }, true)
+    expect(vim.applyCaretState).toHaveBeenLastCalledWith('c', { cursor: 6, imageActive: false }, true)
+    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'c', cursor: 6, left: 6 * CELL })
   })
 
   it('records no goal while the window has no measurable width', async () => {
@@ -342,6 +359,25 @@ describe('Normal-mode vertical motion details', () => {
     expect(visualLineCursor).toHaveBeenCalledWith('ijklmnop', expect.any(Function), expect.any(Number), 'down', 0, true)
     expect(vim.applyCaretState).toHaveBeenLastCalledWith('b', { cursor: 0, imageActive: false }, true)
     expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'b', cursor: 0, left: inset })
+  })
+
+  // @requirement PRODUCT.md §4.3
+  it('starts the first column after leaving an image onto a row that has no layout to measure', async () => {
+    const first = { ...node('a', 'abcdefgh'), attachment: IMAGE }
+    const { f, input } = await pairFixture(first, node('b', 'ijklmnop'))
+    const row = document.createElement('div')
+    row.dataset.nodeId = 'b'
+    row.append(Object.assign(boxed(document.createElement('textarea'), 0), { className: 'node-input' }))
+    document.body.append(row)
+    const vim = { ...vimFixture(), getCaretState: vi.fn(() => ({ cursor: 8, imageActive: true })) }
+
+    expect(() =>
+      navigateNormalRows({ store: f.store, input, node: first, cursor: 8, direction: 'down', count: 1, vim }),
+    ).not.toThrow()
+
+    expect(f.snapshot().location.selectedNodeId).toBe('b')
+    expect(vim.applyCaretState).toHaveBeenLastCalledWith('b', expect.objectContaining({ imageActive: false }), true)
+    expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'b', left: 0 })
   })
 
   it('measures an unmounted destination at the depth of its visible row', async () => {
