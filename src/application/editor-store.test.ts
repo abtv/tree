@@ -3663,6 +3663,42 @@ describe('EditorStore', () => {
     if (state.status === 'ready') expect(state.operationError).toBeUndefined()
   })
 
+  // @requirement PRODUCT.md §10
+  it('records typing after a late cut as its own undo step', async () => {
+    let release: (() => void) | undefined
+    const services = loadedState(
+      {
+        roots: [
+          { id: 'root', text: 'abc', children: [] },
+          { id: 'other', text: '', children: [] },
+        ],
+      },
+      { currentParentId: null, selectedNodeId: 'root' },
+    )
+    services.writeClipboard = () =>
+      new Promise<void>((resolve) => {
+        release = resolve
+      })
+    const store = new EditorStore(services, ids('unused'))
+    await store.initialize()
+    const pending = store.cut('root', 1, 2)
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    store.editText('other', 'x')
+    store.interruptPendingClipboardEdits('other')
+    release!()
+    await pending
+
+    store.editText('other', 'xy')
+    store.undo()
+
+    // The cut is a boundary (§10): it neither absorbs the typing after it nor joins the session before it.
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'ac' }, { text: 'x' }] } })
+
+    store.undo()
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abc' }, { text: 'x' }] } })
+  })
+
   it('does not cut after the target node is deleted during the clipboard write', async () => {
     let release: (() => void) | undefined
     const services = loadedState(

@@ -306,7 +306,6 @@ export class EditorStore {
     const target = this.starTarget
     if (target === undefined) return false
     this.finishPendingEdits()
-    this.endTextSession()
     const state = this.runtime.ready()
     this.applyStructural(toggleStarNode(state.document, target.id), state.location, state.focus)
     return true
@@ -317,7 +316,6 @@ export class EditorStore {
     const target = this.starTarget
     if (target === undefined) return false
     this.finishPendingEdits()
-    this.endTextSession()
     const state = this.runtime.ready()
     this.applyStructural(toggleMarkNode(state.document, target.id), state.location, state.focus)
     return true
@@ -343,7 +341,6 @@ export class EditorStore {
     const node = locateNode(state.document, nodeId)?.node
     const phrase = node === undefined ? undefined : keywordPhraseAt(node.text, start, end)
     if (phrase === undefined) return undefined
-    this.endTextSession()
     const toggled = toggleKeyword(state.document, phrase)
     if (toggled === undefined || !this.applyStructural(toggled.document, state.location, state.focus)) return undefined
     return { keyword: toggled.keyword, added: toggled.added }
@@ -825,7 +822,6 @@ export class EditorStore {
         expansion = expandNode(expansion, next.id)
         pending.push(...next.children)
       }
-      this.endTextSession()
       this.applyStructural(document, state.location, state.focus, expansion)
       if (answer.usage !== undefined)
         this.showAgentNotice(agentUsageSummary(answer.usage), AGENT_USAGE_MILLISECONDS, tabId)
@@ -1237,7 +1233,6 @@ export class EditorStore {
     // The synchronous lookup above and deleteLink use the same link-end predicate
     // on the same immutable document. Undefined is therefore an internal defense.
     if (next === undefined) return false
-    this.endTextSession()
     this.applyStructural(next, state.location, this.runtime.newFocus(nodeId, linkStart))
     return true
   }
@@ -1308,10 +1303,8 @@ export class EditorStore {
   }
 
   public endTextSession(): void {
-    // Structural commands close typing explicitly. For commands that focus a fresh ID
-    // (creation/put) or remove the edited ID (deletion), the next supported typing
-    // event also begins a new session: its node differs, and selection ends typing.
-    // Case conversion and reordering retain IDs, so their explicit boundary matters.
+    // `applyStructural` ends typing for every structural change. Commands call this for the other
+    // boundaries of `docs/PRODUCT.md` §10, and a clipboard command also at the moment it is invoked.
     this.textSession.end()
   }
 
@@ -1525,7 +1518,6 @@ export class EditorStore {
       this.reportError(new Error(transition.message))
       return false
     }
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1538,7 +1530,6 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const transition = this.openTransition(state, position)
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1574,7 +1565,6 @@ export class EditorStore {
       this.reportError(new Error(transition.message))
       return false
     }
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1591,7 +1581,6 @@ export class EditorStore {
     // malformed default link entries are discarded by domain normalization.
     const document =
       text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, [])
-    this.endTextSession()
     this.applyStructural(
       document,
       transition.location,
@@ -1614,7 +1603,6 @@ export class EditorStore {
     // normalization also drops malformed default link entries.
     const document =
       text === '' ? transition.document : editNodeContent(transition.document, transition.focus.nodeId, text, [])
-    this.endTextSession()
     this.applyStructural(document, transition.location, this.runtime.newFocus(transition.focus.nodeId, text.length))
     // Empty text adds no words; applyStructural already marks the change pending.
     if (text !== '') this.noteChange(countInsertedWords('', text), false)
@@ -1625,7 +1613,6 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return false
     const transition = deleteSelectedTransition(state.document, state.location, this.createId)
     if (transition === undefined) return false
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1646,7 +1633,6 @@ export class EditorStore {
     const result = deleteSiblingRangeTransition(state.document, state.location, count, this.createId)
     if (result === undefined) return undefined
     const { transition, removed } = result
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1715,7 +1701,6 @@ export class EditorStore {
       this.reportError(new Error(transition.message))
       return false
     }
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1754,7 +1739,6 @@ export class EditorStore {
       return undefined
     }
     if (result.kind === 'yank') return result.register
-    this.endTextSession()
     this.applyStructural(
       result.transition.document,
       result.transition.location,
@@ -1796,7 +1780,6 @@ export class EditorStore {
       this.reportError(new Error(result.message))
       return 0
     }
-    this.endTextSession()
     const expansion = result.expandIds.reduce(expandNode, state.expansion)
     this.applyStructural(
       result.transition.document,
@@ -1831,7 +1814,6 @@ export class EditorStore {
       this.reportError(new Error(result.message))
       return 0
     }
-    this.endTextSession()
     this.applyStructural(
       result.transition.document,
       result.transition.location,
@@ -1852,7 +1834,6 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return false
     const document = toggleStrikethrough(state.document, anchorId, focusId)
     if (document === undefined) return false
-    this.endTextSession()
     this.applyStructural(document, state.location, state.focus)
     return true
   }
@@ -1865,7 +1846,6 @@ export class EditorStore {
         state.expansion.expandedIds.has(id),
       ) ?? joinPreviousTextTransition(state.document, state.location, cursor)
     if (transition === undefined) return false
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1881,7 +1861,6 @@ export class EditorStore {
       state.expansion.expandedIds.has(id),
     )
     if (transition === undefined) return
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1904,7 +1883,6 @@ export class EditorStore {
     const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
     const transition = moveNodeTransition(state.document, state.location, nodeId, insertionIndex, cursor)
     if (transition === undefined) return
-    this.endTextSession()
     this.applyStructural(
       transition.document,
       transition.location,
@@ -1931,7 +1909,6 @@ export class EditorStore {
       this.reportError(new Error(result.message))
       return false
     }
-    this.endTextSession()
     const expansion = result.expandIds.reduce(expandNode, state.expansion)
     this.applyStructural(
       result.transition.document,
@@ -2042,7 +2019,6 @@ export class EditorStore {
         const latest = this.pasteTarget(paste)
         if (latest === undefined) return
         const transition = imagePasteTransition(latest.document, latest.location, nodeId, attachment, this.createId)
-        this.endTextSession()
         const applied = this.applyStructural(
           transition.document,
           transition.location,
@@ -2067,7 +2043,6 @@ export class EditorStore {
     const position = Math.max(0, Math.min(cursor, node.text.length))
     // At position 0 the index -1 also reads as undefined, so the position guard only documents intent.
     const insertedWords = countPastedWords(clipboard.text, position > 0 ? node.text[position - 1] : undefined)
-    this.endTextSession()
     const applied = this.applyStructural(
       transition.document,
       transition.location,
@@ -2145,6 +2120,9 @@ export class EditorStore {
     focus: FocusIntent,
     expansion: ExpansionState = this.runtime.ready().expansion,
   ): boolean {
+    // A structural change ends typing (`docs/PRODUCT.md` §10). Ending it where the change applies also covers
+    // a change that applies after an await, so typing in another node meanwhile stays out of its undo step.
+    this.textSession.end()
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     if (this.history.begin(state.document, document)) this.queueAttachmentCleanup()
