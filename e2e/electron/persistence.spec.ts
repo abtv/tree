@@ -348,7 +348,7 @@ test.describe('persistence of the selection', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
   // @requirement PRODUCT.md §16
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.4
   // @requirement PRODUCT.md §18
   test(
     'restores the document, current parent, and selected node after restart',

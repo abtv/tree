@@ -341,7 +341,7 @@ describe('EditorSaveScheduler failure lifecycle', () => {
 })
 
 describe('EditorSaveScheduler cleanup retry', () => {
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.4
   it('arms the idle save when the first scroll follows a failed cleanup', async () => {
     const { clock, save, cleanupAttachments, scheduler, report } = createHarness()
     const error = new Error('unlink')
@@ -411,7 +411,7 @@ describe('EditorSaveScheduler cleanup retry', () => {
     expect(cleanupAttachments).toHaveBeenCalledTimes(3)
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it('still saves pending changes at the idle interval when a cleanup retry is scheduled meanwhile', async () => {
     const { clock, save, cleanupAttachments, scheduler } = createHarness()
     let reject: (error: Error) => void = () => undefined

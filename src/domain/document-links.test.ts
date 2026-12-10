@@ -41,7 +41,7 @@ describe('link normalization and edit outcomes', () => {
   const url = 'https://a.test'
   const link = { start: 0, end: url.length, url }
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it.each([
     [`${url} remove this`, 0],
     [`remove this ${url}`, 'remove this '.length],
@@ -52,7 +52,7 @@ describe('link normalization and edit outcomes', () => {
     expect(result).toEqual({ links: [link], createsNewLink: false })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it('requests an immediate save when deletion creates a second link with the same URL', () => {
     const start = url.length + 1
 
@@ -61,7 +61,7 @@ describe('link normalization and edit outcomes', () => {
     expect(result).toEqual({ links: [link, { start, end: start + url.length, url }], createsNewLink: true })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it('requests an immediate save when deletion creates a different URL at the same range', () => {
     const nextUrl = `${url.slice(0, -2)}AB`
 
@@ -70,7 +70,7 @@ describe('link normalization and edit outcomes', () => {
     expect(result).toEqual({ links: [{ ...link, url: nextUrl }], createsNewLink: true })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it('still requests an immediate save when a replacement contains a URL at the old range', () => {
     const originalLink = { start: 4, end: 4 + url.length, url }
 

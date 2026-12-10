@@ -54,6 +54,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   // each one. The oldest format, the written format and the format of the removed Agenda (ADR 0040) keep the
   // real file, header-read IPC, quit and restart path.
   for (const version of [1, 7, 8]) {
+    // @requirement PRODUCT.md §16.1.3
     test(`opens format ${version} directly and preserves the notes on save`, async ({ userDataDir }) => {
       seedDocument(userDataDir, historicalNotes(version))
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
@@ -147,6 +148,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
 
   // Candidate ordering, validation and promotion rules use real files in `file-services.test.ts`; this
   // case keeps one real startup recovery, its missing-image display and a usable editor.
+  // @requirement PRODUCT.md §16.1.3
   test('opens a recovery document whose image is missing', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -250,7 +252,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(`${initialText}${recoveryText}`)
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.2
   test('saves typing during emoji-history persistence before menu quit and restart', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'root', text: '', children: [] }] },

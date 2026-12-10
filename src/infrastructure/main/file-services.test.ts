@@ -524,7 +524,7 @@ describe('file services', () => {
     await expect(readFile(join(directory, 'document.json.tmp'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.3
   it('keeps the primary when a clock set back gives a retained generation a later write time', async () => {
     const { directory, services } = await servicesForTest()
     const before = stateWithoutImage('Saved before the clock change')
@@ -542,7 +542,7 @@ describe('file services', () => {
     expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(before)
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.3
   it('recovers an interrupted save whose write time is earlier than a retained generation', async () => {
     const { directory, services } = await servicesForTest()
     const previous = stateWithoutImage('Previous')
@@ -557,7 +557,7 @@ describe('file services', () => {
     expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(previous)
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.3
   it('recovers the latest generation when a clock set back gives an earlier one a later write time', async () => {
     const { directory, services } = await servicesForTest()
     const earlier = stateWithoutImage('Earlier')
@@ -572,7 +572,7 @@ describe('file services', () => {
     expect(JSON.parse(await readFile(join(directory, 'document.1.json'), 'utf8'))).toEqual(earlier)
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.3
   it('retains the generation saved after a clock set back instead of pruning it first', async () => {
     const { directory, services } = await servicesForTest()
     for (let index = 1; index <= 20; index += 1) {

@@ -8,6 +8,8 @@ There is no Save button.
 
 ### 16.1 Automatic Save Policy
 
+#### 16.1.1 Save Triggers
+
 The application does not save on every keystroke.
 
 A save is performed when:
@@ -24,6 +26,8 @@ Changes that do not insert content — creating, splitting, deleting, reordering
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
+#### 16.1.2 Quit and Save Failures
+
 Every pending change is flushed before a normal quit completes. A pending Replace-mode replacement counts as a pending change: it is completed as one edit before that flush, so quitting or closing the window saves it.
 
 Editing remains available while a normal quit waits for saves. Edits made while emoji history is being saved also finish saving before quit completes. A failure saving those late edits keeps the application open under the same rules as any other save failure.
@@ -34,16 +38,16 @@ If a save for quit or an app update times out, the user can start a new editing 
 
 If a save fails, the pending changes are retained and the failure is surfaced (§20.15). The application retries at the next idle interval. After three consecutive failed save attempts, the application enters the locked save-failure state defined in §16.2. A later successful save clears the error.
 
-The document must persist between application restarts.
-
-Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them. An Agenda tab reopens as a Tree tab at its saved place (§27.1).
-
-The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
-
 When the user quits, the application waits for queued automatic saves to finish. If saving cannot finish within five seconds or reports an error, the application remains open and displays the failure so the user can retry without silently losing changes. In the locked save-failure state, the user can also explicitly confirm quitting without saving, as defined in §16.2. A terminated renderer process is the exception defined in §21.
 If a Find jump completes during saving, the final save includes its destination and the folds that Escape would leave (§20.2.31). A jump still pending when the final save completes cannot move the selection afterward.
 
 Pending cut and paste operations, including image attachment writes, must finish and their resulting document changes must be saved before quit completes. Successful attachment cleanup does not resolve a failed document save; that failure remains visible and blocks quit until a document save succeeds.
+
+#### 16.1.3 Stored Documents and Recovery
+
+The document must persist between application restarts.
+
+Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them. An Agenda tab reopens as a Tree tab at its saved place (§27.1).
 
 The application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
 
@@ -58,6 +62,10 @@ A primary file containing JSON `null` is invalid stored data, not a first launch
 If the primary file declares a newer document format, Tree shows the load error and preserves the primary and its recovery files through an update attempt.
 Tree also preserves a newer-format interrupted save whose modification time is equal to or later than the candidate that would load. It keeps all attachments until a compatible version can open the notes. A strictly newer readable candidate can still recover an older interrupted save.
 
+#### 16.1.4 Persisted State
+
+The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
+
 The following state must be persisted:
 
 * the ordered root nodes with their subtrees;
@@ -66,7 +74,8 @@ The following state must be persisted:
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
 * the scroll position, as where the selected node's row sits in the window;
-* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's place with its row position (§27.1).
+* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's place with its row position (§27.1);
+* on desktop, the tab column's width and whether the user hid it (§27.4).
 
 When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.
 

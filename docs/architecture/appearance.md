@@ -26,7 +26,7 @@ The desktop renderer starts one bundled-font request in parallel with its startu
 
 #### 8.11.4 Native Window Surface
 
-The native window surface is the exception to renderer color ownership: `src/electron/main/window.ts` mirrors the document background colors for Electron's `backgroundColor` at construction, follows `nativeTheme` updates with `setBackgroundColor`, and removes the listener on `closed`. The real-Electron appearance tests compare the native surface with the renderer in all appearances to prevent these values drifting.
+The document background is the exception to renderer color ownership: `appearanceBackgroundColor` in `src/shared/appearance.ts` repeats each palette's `--color-background` value for the two surfaces that the stylesheets do not paint. `src/electron/main/window.ts` uses it for Electron's `backgroundColor` at construction, follows `nativeTheme` updates with `setBackgroundColor`, and removes the listener on `closed`. `src/web/appearance.ts` writes it to the browser's `theme-color` meta elements each time it applies an appearance. The real-Electron appearance tests compare the native surface with the renderer in all appearances to prevent these values drifting; `e2e/web/installability.spec.mts` and `e2e/web/theme.spec.mts` check the `theme-color` value after an appearance change in a real browser.
 
 #### 8.11.5 Startup Reads of Vim and Float on Top
 

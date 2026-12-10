@@ -607,7 +607,7 @@ describe('workspace tabs in the editor', () => {
   })
 })
 
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.4
 // @requirement PRODUCT.md §27.3
 describe('the Tree place recorded', () => {
   const origin = { currentParentId: null, selectedNodeId: 'other' }
@@ -640,7 +640,7 @@ describe('the Tree place recorded', () => {
   })
 })
 
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.1
 describe('the actions that mark a pending change', () => {
   const places: Document = {
     roots: [
@@ -761,7 +761,7 @@ describe('the active workspace tab and its place', () => {
 
 const savedTabs = (saves: readonly PersistedEditorState[]) => saves.at(-1)?.view?.workspaceTabs
 
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.4
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.5
 describe('workspace tabs across a restart', () => {

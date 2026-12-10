@@ -212,7 +212,7 @@ async function lockEditor(
 
 describe('EditorStore', () => {
   // @requirement PRODUCT.md §10
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   describe('navigation command outcomes', () => {
     const document = {
       roots: [{ id: 'root', text: 'Root', children: [{ id: 'child', text: 'Child', children: [] }] }],
@@ -600,7 +600,7 @@ describe('EditorStore', () => {
     })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   // @requirement PRODUCT.md §16.2
   describe('move to another parent', () => {
     const image = { id: 'image', mimeType: 'image/png' as const }
@@ -977,7 +977,7 @@ describe('EditorStore', () => {
     })
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   // @requirement PRODUCT.md §20.2.19
   describe('text-bearing structural creation', () => {
     // Opaque text may equal a mutation placeholder; it must still be inserted and counted.
@@ -4370,7 +4370,7 @@ describe('EditorStore', () => {
   })
 
   describe('late edits during emoji persistence', () => {
-    // @requirement PRODUCT.md §16.1
+    // @requirement PRODUCT.md §16.1.2
     it.each(['text', 'buffered', 'pending-paste', 'immediate'] as const)(
       'waits for a late %s edit and its document save',
       async (edit) => {
@@ -5653,7 +5653,7 @@ describe('EditorStore', () => {
   })
 
   // @requirement PRODUCT.md §16
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   it('does not save on every keystroke and saves when ten words have been inserted', async () => {
     const services = createServices()
     const store = new EditorStore(services, ids('root'))
@@ -6696,7 +6696,7 @@ describe('EditorStore', () => {
     expect(recovered.status === 'ready' && recovered.saveError).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   // @requirement PRODUCT.md §16.2
   it('saves a change typed during a failing cleanup at the idle interval, not only at the next edit', async () => {
     const services = loadedState(

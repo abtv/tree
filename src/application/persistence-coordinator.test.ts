@@ -7,7 +7,7 @@ const state = {
 }
 
 describe('PersistenceCoordinator', () => {
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.2
   it('retains a cleanup requested while an earlier cleanup is failing', async () => {
     let reject!: (error: Error) => void
     const cleanupAttachments = vi

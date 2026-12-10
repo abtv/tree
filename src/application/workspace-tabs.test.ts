@@ -278,7 +278,7 @@ it('returns every tab to the place it was left at and keeps one active tab witho
   )
 })
 
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.4
 // @requirement PRODUCT.md §27.1
 it('reopens saved inactive places at the start of the text and stores no place for the active tab', () => {
   const at = (selectedNodeId: string) => ({ currentParentId: null, selectedNodeId })

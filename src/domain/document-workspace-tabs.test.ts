@@ -9,7 +9,7 @@ const document: Document = {
 }
 const location = { currentParentId: null, selectedNodeId: 'a' }
 
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.4
 // @requirement PRODUCT.md §27.1
 describe('saved workspace tabs', () => {
   it('saves the order, the active tab, pins and each inactive Tree place with its row position', () => {

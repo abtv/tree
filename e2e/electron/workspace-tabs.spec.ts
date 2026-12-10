@@ -413,7 +413,7 @@ test(
 )
 
 // @requirement PRODUCT.md §9.3
-// @requirement PRODUCT.md §16.1
+// @requirement PRODUCT.md §16.1.4
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
 // @requirement PRODUCT.md §27.5

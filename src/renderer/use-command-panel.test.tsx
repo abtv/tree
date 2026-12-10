@@ -124,7 +124,7 @@ async function setup(
 }
 
 describe('command panel owner', () => {
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.2
   it('drains queued command history before normal quit', async () => {
     const { editor, historyWrite, store, save } = await setup()
     let release!: (value: undefined) => void

@@ -91,7 +91,7 @@ Each visible node receives one number, starting at 1 in the current view and
 following its displayed order, including expanded descendants. Wrapped text and
 image-only nodes each receive one number. Collapsed descendants are excluded;
 scrolling and list virtualization do not restart numbering. The parent
-heading is not numbered. Changing view, scope or folds
+heading is not numbered. Changing view, location or folds
 recomputes the numbers for that view.
 
 Numbering stays independent of wrapping. In Vim Normal, `j`/`k` still follow
@@ -109,7 +109,7 @@ hidden. Its width fits the number of digits in the full visible list, with a
 two-digit minimum; virtualization does not size it from only the mounted rows.
 Changing the preference hides or shows numbers without moving text, disclosure
 controls or bullets, changing text width, or changing wrapping. Adding rows or
-changing scope or folds may change the width when another digit is needed.
+changing location or folds may change the width when another digit is needed.
 
 The column begins 4px from the leading edge. Before hierarchy indentation, text
 begins 40px after its right edge. Number, disclosure, bullet and text remain

@@ -86,7 +86,7 @@ test.describe('external hyperlinks (mode-independent)', () => {
 test.describe('external hyperlinks (standard editing)', () => {
   test.use({ editingMode: 'standard' })
 
-  // @requirement PRODUCT.md §16.1
+  // @requirement PRODUCT.md §16.1.1
   test(
     'saves a deletion beside an unchanged link at idle, not immediately',
     { tag: '@boundary' },
