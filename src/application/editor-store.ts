@@ -2714,10 +2714,8 @@ export class EditorStore {
     if (keywordView !== undefined) {
       // Undo and Redo stay in the keyword view: the change site is selected when it is listed.
       const site = changeSiteFocus(state.document, document, state.location, () => true)
-      const restored = site === undefined ? reconciled.selectedNodeId : site.focus.nodeId
-      const inTree = (id: NodeId): boolean => locateNode(document, id) !== undefined
-      const selectedNodeId = inTree(restored) ? restored : state.location.selectedNodeId
-      const fallback = inTree(selectedNodeId) ? selectedNodeId : document.roots[0]!.id
+      // Both the change site and the reconciled location name a node of the restored document.
+      const selectedNodeId = site === undefined ? reconciled.selectedNodeId : site.focus.nodeId
       // Restored nodes that were listed are still members; history lists nothing new.
       return this.settleKeywordView(
         state,
@@ -2726,11 +2724,11 @@ export class EditorStore {
           document,
           expansion,
           keywordView,
-          location: { currentParentId: null, selectedNodeId: fallback },
+          location: { currentParentId: null, selectedNodeId },
           focus:
-            site !== undefined && site.focus.nodeId === fallback
-              ? this.historyFocus(fallback, site.focus.cursor)
-              : this.runtime.newFocus(fallback, 0),
+            site === undefined
+              ? this.runtime.newFocus(selectedNodeId, 0)
+              : this.historyFocus(selectedNodeId, site.focus.cursor),
         },
         false,
       )

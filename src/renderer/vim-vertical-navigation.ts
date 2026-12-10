@@ -192,12 +192,7 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
       count,
       applyCaretState: (nodeId, caret, fromFocus) => {
         const state = store.getSnapshot()
-        if (
-          canMeasureLines &&
-          state.status === 'ready' &&
-          fromFocus &&
-          (preferredLeft === undefined || (previousCaret.imageActive && !caret.imageActive))
-        )
+        if (canMeasureLines && state.status === 'ready' && fromFocus && previousCaret.imageActive && !caret.imageActive)
           preferredLeft =
             geometry(requireNode(state.document, nodeId).node)?.position(caret.cursor).left ?? preferredLeft
         previousCaret = caret
