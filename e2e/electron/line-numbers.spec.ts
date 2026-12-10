@@ -1,7 +1,7 @@
 // @editing-modes: both
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Locator } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import {
   closeApp,
   describeForEachEditingMode,
@@ -55,7 +55,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
           return [input.selectionStart, input.selectionEnd]
         })
       const before = await selection()
-      const beforeNumbers = await outlineGeometry(window.locator('.node-row'))
+      const beforeNumbers = await outlineGeometry(window)
       await setFixedToday(window)
 
       await window.keyboard.press('Control+l')
@@ -63,7 +63,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await expect(window.locator('.line-number')).toHaveText(['1', '2'])
       await expect(editor).toBeFocused()
       expect(await selection()).toEqual(before)
-      expect(await outlineGeometry(window.locator('.node-row'))).toEqual(beforeNumbers)
+      expect(await outlineGeometry(window)).toEqual(beforeNumbers)
       await expect
         .poll(() => JSON.parse(readFileSync(join(userDataDir, 'data', 'line-numbers.json'), 'utf8')))
         .toBe(true)
@@ -71,19 +71,18 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
       await window.getByRole('button', { name: 'Expand node 1', exact: true }).click()
 
       await expect(window.locator('.line-number')).toHaveText(['1', '2', '3'])
-      await expectCompactNumbering(window.locator('.node-row'))
+      await expectCompactNumbering(window)
 
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-light.png'))
       await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
       await window.emulateMedia({ colorScheme: 'dark' })
       await expect(window.locator('.node-list')).toHaveScreenshot(screenshotName('line-numbers-tree-dark.png'))
       await editor.focus()
-      const rows = window.locator('.node-row')
-      const expandedGeometry = await outlineGeometry(rows)
+      const expandedGeometry = await outlineGeometry(window)
       await window.keyboard.press('Control+l')
 
       await expect(window.locator('.line-number')).toHaveCount(0)
-      expect(await outlineGeometry(rows)).toEqual(expandedGeometry)
+      expect(await outlineGeometry(window)).toEqual(expandedGeometry)
 
       await window.keyboard.press('Control+l')
       await fireIdleSave(window)
@@ -132,14 +131,14 @@ test.describe('windowed line numbers', () => {
     })
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
     await node(window, 8501).focus()
-    const treeGeometry = await outlineGeometry(window.locator('.node-row'))
+    const treeGeometry = await outlineGeometry(window)
 
     await window.keyboard.press('Control+l')
 
     await expect(window.locator('[data-node-id="n8500"] .line-number')).toHaveText('8501')
-    expect(await outlineGeometry(window.locator('.node-row'))).toEqual(treeGeometry)
+    expect(await outlineGeometry(window)).toEqual(treeGeometry)
     expect(await window.locator('.line-number').count()).toBeLessThan(150)
-    await expectCompactNumbering(window.locator('.node-row'))
+    await expectCompactNumbering(window)
 
     await window.keyboard.press('G')
 
@@ -155,9 +154,11 @@ test.describe('windowed line numbers', () => {
   })
 })
 
-async function expectCompactNumbering(rows: Locator): Promise<void> {
-  const geometry = await rows.evaluateAll((elements) =>
-    elements.map((row) => {
+// The helpers find and measure the rows in one page evaluation. `evaluateAll` queries the rows and evaluates them
+// in two steps, between which the windowed list can unmount a row; a detached row measures as an empty box at 0.
+async function expectCompactNumbering(window: Page): Promise<void> {
+  const geometry = await window.evaluate(() =>
+    [...document.querySelectorAll('.node-row')].map((row) => {
       const number = row.querySelector('.line-number')!.getBoundingClientRect()
       const editor = row.querySelector('.node-input')!
       const text = editor.getBoundingClientRect()
@@ -197,9 +198,9 @@ async function expectCompactNumbering(rows: Locator): Promise<void> {
   }
 }
 
-async function outlineGeometry(rows: Locator) {
-  return rows.evaluateAll((elements) =>
-    elements.map((row) => {
+async function outlineGeometry(window: Page) {
+  return window.evaluate(() =>
+    [...document.querySelectorAll('.node-row')].map((row) => {
       const editor = row.querySelector('.node-input') ?? row
       const text = editor.getBoundingClientRect()
       return {
