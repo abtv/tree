@@ -14,7 +14,7 @@ If the editor reloads while a save or open panel is open, Tree discards the pane
 
 ### 25.2 Export
 
-Export Notes… opens a save panel named `Tree Notes YYYY-MM-DD.zip` with the local date. Cancelling the panel changes nothing. After a location is chosen, Tree saves pending edits, as Quit does, and exports the last saved version that opens (§16.1) with every referenced image. Export never changes the stored notes.
+Export Notes… opens a save panel named `Tree Notes YYYY-MM-DD.zip` with the local date. Cancelling the panel changes nothing. After a location is chosen, Tree saves pending edits, as Quit does, and exports the live notes from the last saved version that opens (§16.1), with every image they reference. Export omits Trash (§27.6) and never changes the stored notes.
 
 Export otherwise follows §24.3: it runs in the background while editing remains available, shows its progress, Cancel and result in the bottom status bar, leaves out and counts missing or unusable images, and produces no file in the listed failure cases. The archive takes its name only when it is complete: Cancel, a failure or quitting leaves no archive and leaves an existing file of that name unchanged. A file that cannot be written gives `Export failed. The archive could not be saved: <reason>`.
 

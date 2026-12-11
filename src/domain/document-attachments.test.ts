@@ -12,6 +12,7 @@ import {
   removeTextRange,
   pasteText,
   editNodeText,
+  retainedAttachmentSummary,
   type Document,
   type TreeNode,
 } from './document'
@@ -19,6 +20,37 @@ import { seedEmptyAttachmentSummary } from './document-attachments'
 import { requireNode } from './document-index'
 
 describe('derived attachment accounting', () => {
+  // @requirement PRODUCT.md §22.1
+  it('does not revisit a retained branch when editing live text or deleting another node', () => {
+    let reads = 0
+    const photo: TreeNode = {
+      id: 'photo',
+      text: '',
+      attachment: { id: 'image', mimeType: 'image/png' },
+      get children() {
+        reads += 1
+        return []
+      },
+    }
+    const document: Document = {
+      roots: [
+        { id: 'root', text: 'Live', children: [] },
+        { id: 'remove', text: 'Remove', children: [] },
+      ],
+      trash: [{ id: 'branch', text: 'Archived', children: [photo] }],
+    }
+    const previous = retainedAttachmentSummary(document)
+    const before = reads
+
+    const edited = editNodeText(document, 'root', 'Edited')
+    const deleted = deleteNode(edited, 'remove', true)
+
+    expect(retainedAttachmentSummary(edited)).toBe(previous)
+    expect(retainedAttachmentSummary(deleted)).toBe(previous)
+    expect(previous).toEqual(new Map([['image', 1]]))
+    expect(reads).toBe(before)
+  })
+
   // @requirement PRODUCT.md §22.1
   it.each([false, true])('caches replacement counts (shared old ID: %s)', (sharedOldId) => {
     let reads = 0

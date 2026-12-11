@@ -26,8 +26,7 @@ function singleLineHeight(): number {
 }
 
 /** The visible content area in window coordinates: below the toolbar, above the window bottom. */
-export function viewportBounds(): { top: number; bottom: number } {
-  const element = viewportScroller()
+export function viewportBounds(element = viewportScroller()): { top: number; bottom: number } {
   if (element === undefined) return { top: 0, bottom: globalThis.innerHeight }
   const { top, bottom } = element.getBoundingClientRect()
   // An element that is not laid out has no visible area to measure against.
@@ -35,8 +34,7 @@ export function viewportBounds(): { top: number; bottom: number } {
   return { top, bottom }
 }
 
-export function scrollViewportBy(deltaY: number): void {
-  const element = viewportScroller()
+export function scrollViewportBy(deltaY: number, element = viewportScroller()): void {
   if (element === undefined || typeof element.scrollBy !== 'function') globalThis.scrollBy(0, deltaY)
   else element.scrollBy(0, deltaY)
 }
@@ -59,11 +57,10 @@ export function alignRowAt(row: Element, top: number): void {
 }
 
 /** A shrinking extent can clamp native scroll before the measured layout's commit effect runs. */
-export function scrollViewportAfterMeasurement(deltaY: number, beforeTop: number): void {
-  const element = viewportScroller()
+export function scrollViewportAfterMeasurement(deltaY: number, beforeTop: number, element = viewportScroller()): void {
   const maximum = element === undefined ? beforeTop : Math.max(0, element.scrollHeight - element.clientHeight)
   // Correct only the known clamp. Current scroll minus the snapshot can also include user input.
-  scrollViewportBy(deltaY + Math.max(0, beforeTop - maximum))
+  scrollViewportBy(deltaY + Math.max(0, beforeTop - maximum), element)
 }
 
 /**
@@ -199,9 +196,9 @@ export function onViewportLayout(listener: () => void): () => void {
 }
 
 /** Subscribes to scrolling of the content area only; returns the unsubscribe function. */
-export function onViewportScroll(listener: () => void): () => void {
+export function onViewportScroll(listener: () => void, scroller = viewportScroller): () => void {
   const onElementScroll = (event: Event): void => {
-    if (event.target === viewportScroller()) listener()
+    if (event.target === scroller()) listener()
   }
   // Element scroll events do not bubble, so a capturing listener on the document sees the content
   // area; the window listener covers the page-level fallback when there is no content area.

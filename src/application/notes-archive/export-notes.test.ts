@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { serializeState, type PersistedEditorState, type TreeNode } from '../../domain/document'
+import { serializeState, validatePersistedState, type PersistedEditorState, type TreeNode } from '../../domain/document'
 import { ARCHIVE_LIMITS, ArchiveBudget, attachmentEntryName, NotesArchiveError } from './archive-policy'
 import {
   ARCHIVE_TOO_LARGE_MESSAGE,
@@ -104,6 +104,49 @@ describe('notes archive export', () => {
 
     expect(entries.map((entry) => entry.name)).toEqual(['document.json'])
     expect(summary.imageCount).toBe(0)
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('omits the active Trash tab and its branches and retains images shared with live notes', async () => {
+    const live = stateWithImages(['shared'])
+    const shared = live.document.roots[1]!
+    const next = { currentParentId: null, selectedNodeId: shared.id }
+    const head = serializeState(
+      {
+        ...live.document,
+        trash: [
+          { ...shared, id: 'deleted-shared' },
+          { ...shared, id: 'deleted-only', attachment: { id: 'deleted-image', mimeType: 'image/png' } },
+        ],
+      },
+      live.location,
+      {
+        expandedIds: [],
+        selectedRowTop: 14,
+        workspaceTabs: {
+          active: 1,
+          list: [{ location: live.location, leftOrder: 2 }, { trash: true }, { location: next, selectedRowTop: 27 }],
+        },
+      },
+    )
+    const images = source(head, { shared: png(2) })
+    const { writer, entries } = recordingWriter()
+
+    const summary = await exportNotesArchive(images, writer)
+    const exported = validatePersistedState(JSON.parse(new TextDecoder().decode(entries[0]!.bytes)))
+
+    expect(images.reads).toEqual(['shared'])
+    expect(summary).toMatchObject({ imageCount: 1, missingImageCount: 0 })
+    expect(exported).toEqual({
+      version: 7,
+      document: live.document,
+      location: next,
+      view: {
+        expandedIds: [],
+        selectedRowTop: 27,
+        workspaceTabs: { active: 1, list: [{ location: live.location, leftOrder: 0 }, {}] },
+      },
+    })
   })
 
   it('skips and counts referenced images that are missing or unusable', async () => {

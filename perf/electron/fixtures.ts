@@ -269,7 +269,7 @@ export function datedSeed(count: number, today = new Date()): Seed & { document:
   }
 }
 
-export function largeSeed(roots: number, perRoot: number): Seed {
+export function largeSeed(roots: number, perRoot: number): Seed & { document: { roots: BuiltNode[] } } {
   const rootNodes: BuiltNode[] = Array.from({ length: roots }, (_, rootIndex) => ({
     id: `r${rootIndex}`,
     text: `Root ${rootIndex}`,

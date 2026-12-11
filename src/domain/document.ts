@@ -37,7 +37,12 @@ export type { CaseChange, LinkedTextEdit } from './document-links'
 
 export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode } from './document-index'
 
-export { attachmentSummary, collectAttachmentIds, isValidAttachmentId } from './document-attachments'
+export {
+  attachmentSummary,
+  collectAttachmentIds,
+  retainedAttachmentSummary,
+  isValidAttachmentId,
+} from './document-attachments'
 
 export {
   attachImage,

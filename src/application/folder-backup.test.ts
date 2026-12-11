@@ -63,6 +63,28 @@ export function setup() {
 afterEach(() => vi.useRealTimers())
 
 describe('folder backup', () => {
+  // @requirement PRODUCT.md §27.6
+  it('copies a preserved Trash branch and its image alongside the live notes', async () => {
+    const run = setup()
+    const original = head()
+    const saved = {
+      version: 9,
+      document: {
+        roots: [{ id: 'live', text: 'Live', children: [] }],
+        trash: original.document.roots,
+      },
+      location: { currentParentId: null, selectedNodeId: 'live' },
+      view: original.view,
+    }
+    run.setHead(saved)
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(run.source.readImage).toHaveBeenCalledWith('image')
+    expect(run.destination.writeImage).toHaveBeenCalledWith('image.png', new Uint8Array([1]))
+    expect(run.destination.writeDocument).toHaveBeenCalledWith(JSON.stringify(saved))
+  })
+
   it('does not read the next image after stopping during the previous image write', async () => {
     const run = setup()
     const first = head()

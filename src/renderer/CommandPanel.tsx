@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { isNodeAction, type ApplicationCommand, type CommandContext } from '../application/command-registry'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
+import { TrashIcon } from './TrashIcon'
 
 export function CommandPanel({
   matches,
@@ -47,6 +48,8 @@ export function CommandPanel({
                     <span className="node-mark" />
                   ) : command.name === 'toggle-star-node' ? (
                     '☆'
+                  ) : command.name === 'show-trash' ? (
+                    <TrashIcon />
                   ) : null}
                 </span>
               )}

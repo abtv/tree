@@ -13,6 +13,42 @@ import {
   seedImageNodes,
 } from './data-helpers.mts'
 
+// @requirement PRODUCT.md §27.6
+test('browser deletion has ordinary undo and creates no Trash entry in a folder backup', async ({ newContext }) => {
+  const context = await newContext()
+  await installBackupPicker(context)
+  const page = await context.newPage()
+  await page.goto('/')
+  await ready(page)
+
+  await page.keyboard.press(`${primaryKey}+Shift+p`)
+  await page.getByRole('combobox', { name: 'Command' }).fill('Trash')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press(`${primaryKey}+;`)
+  await page.getByRole('searchbox').fill('Trash')
+  await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByRole('option', { name: 'Trash', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  const png = await noisePng(page, 16)
+  await seedImageNodes(page, [{ id: 'removed-photo', bytes: png }])
+  const branch = page.locator('.node-input').filter({ hasText: 'Seeded images' })
+  await branch.click()
+  await page.keyboard.press(`${primaryKey}+Backspace`)
+  await expect(branch).toHaveCount(0)
+  await chooseMenuItem(page, 'Back Up to Folder…')
+  await expect(page.locator('#backup-status')).toHaveText('Backed up to “Tree Backup”.')
+
+  const files = await readBackup(page)
+  expect(JSON.parse(files['document.json']).document.trash).toBeUndefined()
+  expect(files['document.json']).not.toContain('Seeded images')
+  expect(files['attachments/removed-photo.png']).toBeUndefined()
+  await page.locator('.node-input').first().focus()
+  await page.keyboard.press(`${primaryKey}+z`)
+  await expect(branch).toBeVisible()
+})
+
 test('folder handles persist and a same-origin module worker can write through them', async ({ newContext }) => {
   const context = await newContext()
   const page = await context.newPage()

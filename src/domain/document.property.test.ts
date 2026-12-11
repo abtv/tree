@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
+import { TRASH_LIMIT } from './document-types'
 import {
   assertDocument,
   attachImage,
@@ -1100,6 +1101,38 @@ describe('document invariants', () => {
           expect(link.start).toBeGreaterThanOrEqual(index === 0 ? 0 : nextLinks[index - 1]!.end)
         }
       }),
+    )
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('retains the latest deleted roots in command order without splitting their subtrees', () => {
+    fc.assert(
+      fc.property(forest, fc.array(fc.nat(30), { minLength: 2, maxLength: 12 }), (raw, selections) => {
+        const survivor = { id: 'keep', text: 'Still here', children: [] }
+        const archived = Array.from({ length: TRASH_LIMIT }, (_, index) => ({
+          id: `already-deleted-${index}`,
+          text: '',
+          children: [],
+        }))
+        let expected: readonly TreeNode[] = archived
+        let document: Document = { roots: [...materialize(raw).roots, survivor], trash: archived }
+
+        for (const seed of selections) {
+          const count = document.roots.length - 1
+          if (count === 0) break
+          const first = seed % count
+          const size = Math.min(1 + (seed % 3), count - first)
+          const removed = document.roots.slice(first, first + size)
+          document = replaceSiblingRange(document, removed[0]!.id, size, [], true)
+          expected = [...removed, ...expected].slice(0, TRASH_LIMIT)
+          expect(document.trash).toEqual(expected)
+          expect(locateNode(document, removed[0]!.id)).toBeUndefined()
+        }
+
+        const saved = serializeState(document, { currentParentId: null, selectedNodeId: survivor.id })
+        expect(parsePersistedState(JSON.parse(JSON.stringify(saved))).document).toEqual(document)
+      }),
+      { numRuns: propertyRuns(30) },
     )
   })
 

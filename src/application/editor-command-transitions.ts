@@ -380,13 +380,14 @@ export function deleteSelectedTransition(
   document: Document,
   location: Location,
   createId: () => string,
+  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   const parentIsSelected = location.currentParentId === selected.node.id
   if (parentIsSelected) return undefined
   const nextSibling = selected.siblings[selected.index + 1]
   const previousSibling = selected.siblings[selected.index - 1]
-  let nextDocument = deleteNode(document, selected.node.id)
+  let nextDocument = deleteNode(document, selected.node.id, retainDeleted)
   let nextLocation: Location
 
   if (nextSibling !== undefined || previousSibling !== undefined) {
@@ -417,13 +418,14 @@ export function deleteSiblingRangeTransition(
   location: Location,
   count: number,
   createId: () => string,
+  retainDeleted = false,
 ): { transition: StructuralTransition; removed: readonly TreeNode[] } | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (location.currentParentId === selected.node.id) return undefined
   const removed = selected.siblings.slice(selected.index, selected.index + Math.max(1, count))
   const following = selected.siblings[selected.index + removed.length]
   const preceding = selected.siblings[selected.index - 1]
-  let nextDocument = replaceSiblingRange(document, selected.node.id, removed.length, [])
+  let nextDocument = replaceSiblingRange(document, selected.node.id, removed.length, [], retainDeleted)
   let nextLocation: Location
   const destination = following ?? preceding
   if (destination !== undefined) nextLocation = { ...location, selectedNodeId: destination.id }
@@ -479,6 +481,7 @@ export function deletePreviousEmptyTransition(
   location: Location,
   cursor: number,
   isExpanded: (id: NodeId) => boolean = () => false,
+  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (cursor !== 0 || selected.node.text === '' || selected.node.id === location.currentParentId) return undefined
@@ -487,7 +490,7 @@ export function deletePreviousEmptyTransition(
   const previous = lastVisibleDescendant(sibling, isExpanded)
   if (previous.text !== '' || previous.attachment !== undefined || previous.children.length > 0) return undefined
   return {
-    document: deleteNode(document, previous.id),
+    document: deleteNode(document, previous.id, retainDeleted),
     location,
     focus: { nodeId: selected.node.id, cursor: 0 },
   }
@@ -497,13 +500,14 @@ export function deleteEmptySelectedTransition(
   document: Document,
   location: Location,
   isExpanded: (id: NodeId) => boolean = () => false,
+  retainDeleted = false,
 ): StructuralTransition | undefined {
   const selected = requireNode(document, location.selectedNodeId)
   if (selected.node.id === location.currentParentId || selected.node.text !== '') return undefined
   const sibling = selected.siblings[selected.index - 1]
   const previous = sibling === undefined ? undefined : lastVisibleDescendant(sibling, isExpanded)
   const next = selected.siblings[selected.index + 1]
-  const nextDocument = deleteNode(document, selected.node.id)
+  const nextDocument = deleteNode(document, selected.node.id, retainDeleted)
   if (previous !== undefined) {
     return {
       document: nextDocument,

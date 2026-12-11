@@ -248,18 +248,20 @@ it('keeps every group divider while selection moves through the desktop list', (
     )
   const selected = (): string | null => screen.getByRole('option', { selected: true }).textContent
 
-  // Top level opens the list; each starred node has its own parent.
-  expect(dividers()).toEqual([false, true, true])
+  // Destinations share one group; each starred node has its own parent.
+  expect(dividers()).toEqual([false, false, true, true])
 
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  expect(selected()).toBe('Trash')
   fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(selected()).toContain('First')
-  expect(dividers()).toEqual([false, true, true])
+  expect(dividers()).toEqual([false, false, true, true])
 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(selected()).toContain('Second')
-  expect(dividers()).toEqual([false, true, true])
+  expect(dividers()).toEqual([false, false, true, true])
 })
 
 function setupDestinations(workspaceTabsAvailable: boolean) {

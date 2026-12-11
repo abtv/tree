@@ -1,0 +1,301 @@
+// @editing-modes: both
+// @requirement PRODUCT.md §27.6
+import type { Page } from '@playwright/test'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { readArchive } from '../../src/infrastructure/archive/zip-test-utils'
+import {
+  attachmentPath,
+  clickApplicationMenuItem,
+  closeApp,
+  describeForEachEditingMode,
+  expect,
+  launchTree,
+  node,
+  seedDocument,
+  setMainWindowBounds,
+  test,
+} from './fixtures'
+import { solidPng } from './solid-png'
+
+const note = (id: string, text: string) => ({ id, text, children: [] })
+const archived = note('older', 'Previous outline')
+const notebook = note('notebook', 'Project notebook')
+const fieldNotes = {
+  ...note('field', 'Field notes'),
+  children: [
+    note('site', 'North entrance'),
+    {
+      ...note('image', 'Reference image'),
+      attachment: { id: 'retained-photo', mimeType: 'image/png', width: 40, height: 24 },
+    },
+  ],
+}
+const outline = (page: Page) => page.getByRole('region', { name: 'Trash (read only)' })
+const trashTab = (page: Page) => page.getByRole('tab', { name: 'Trash', exact: true })
+const topLevel = (page: Page) => page.getByRole('tab', { name: 'Top level', exact: true })
+
+async function openTrash(page: Page) {
+  await page.keyboard.press('Meta+Shift+p')
+  await page.getByRole('combobox', { name: 'Command' }).fill('Trash')
+  await expect(page.getByRole('option', { name: 'Open Trash', exact: true }).locator('svg')).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(outline(page)).toBeVisible()
+}
+
+async function searchForTrash(page: Page) {
+  await page.keyboard.press('Meta+t')
+  await page.getByRole('searchbox').fill('Trash')
+  const results = page.getByRole('listbox', { name: 'Search results' })
+  await expect(results).toHaveAttribute('aria-busy', 'false')
+  await expect(results.getByRole('option', { name: 'Trash', exact: true, selected: true }).locator('svg')).toBeVisible()
+  await page.keyboard.press('Enter')
+}
+
+describeForEachEditingMode('Trash history and persistence', (mode) => {
+  test(
+    'saves a deleted branch and its image across restart and exports from the Trash tab',
+    {
+      tag: ['@boundary', '@render'],
+    },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [archived, fieldNotes, notebook] },
+        location: { currentParentId: null, selectedNodeId: archived.id },
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+      const first = await launchTree(userDataDir, { initialMode: 'normal' })
+      const page = first.window
+      await openTrash(page)
+      await expect(outline(page).getByText('Trash is empty.')).toBeVisible()
+      await page.keyboard.press('Meta+w')
+      await node(page, 1).focus()
+      await page.keyboard.press('Meta+Backspace')
+      await expect(node(page, 1)).toHaveValue('Field notes')
+      await page.keyboard.press('Meta+Backspace')
+      await expect(node(page, 1)).toHaveValue('Project notebook')
+
+      await openTrash(page)
+      const rows = outline(page).locator('.node-row .node-text')
+      await expect(rows).toHaveText(['Field notes', 'Previous outline'])
+      await page.keyboard.press('Meta+Backspace')
+      await expect(rows).toHaveCount(2)
+      await page.keyboard.press('Meta+z')
+      await expect(topLevel(page)).toHaveAttribute('aria-selected', 'true')
+      await expect(node(page, 1)).toBeFocused()
+      await expect(node(page, 1)).toHaveValue('Field notes')
+      await openTrash(page)
+      await expect(rows).toHaveText(['Previous outline'])
+      await page.keyboard.press('Meta+Shift+z')
+      await expect(topLevel(page)).toHaveAttribute('aria-selected', 'true')
+      await expect(node(page, 1)).toHaveValue('Project notebook')
+      await openTrash(page)
+      await closeApp(first.app)
+
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await setMainWindowBounds(app, { width: 720, height: 540 })
+      const list = outline(window)
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(trashTab(window).locator('.workspace-tab-title svg')).toBeVisible()
+      await expect(list.getByText('North entrance')).toHaveCount(0)
+      await window.keyboard.press('Meta+z')
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await list.getByRole('button', { name: 'Expand node 1' }).click()
+      await expect(list.getByText('North entrance')).toBeVisible()
+      const image = list.getByRole('img', { name: 'Attached image' })
+      await expect(image).toBeVisible()
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(40)
+      await window.mouse.move(520, 260)
+
+      if (mode.mode === 'vim')
+        for (const appearance of ['white', 'light', 'gray', 'dark'] as const) {
+          await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
+          await window.emulateMedia({ colorScheme: appearance === 'dark' ? 'dark' : 'light' })
+          await expect(window.locator('html')).toHaveAttribute('data-appearance', appearance)
+          await expect(window).toHaveScreenshot(mode.screenshotName(`trash-${appearance}.png`), {
+            clip: { x: 0, y: 0, width: 720, height: 250 },
+          })
+        }
+
+      const path = join(userDataDir, 'Notes.zip')
+      await app.evaluate(({ dialog }, destination) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination })
+      }, path)
+      await clickApplicationMenuItem(app, 'File', 'Export Notes…')
+
+      await expect(window.locator('.data-activity')).toContainText('Exported')
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      const entries = readArchive(new Uint8Array(readFileSync(path)))
+      expect([...entries.keys()]).toEqual(['document.json'])
+      const exported = JSON.parse(new TextDecoder().decode(entries.get('document.json')))
+      expect(exported.document).toEqual({ roots: [notebook] })
+      expect(exported.view.workspaceTabs).toBeUndefined()
+    },
+  )
+})
+
+test.describe('Trash in standard editing', () => {
+  test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.2.26
+  // @requirement PRODUCT.md §20.2.28
+  test(
+    'keeps focus for repeated Find and returns to the archive row after closing the command panel',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [notebook], trash: [fieldNotes, archived] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      const { window } = await launchTree(userDataDir)
+      await openTrash(window)
+      const find = window.getByRole('region', { name: 'Find in current view' })
+      const input = find.getByRole('textbox', { name: 'Search' })
+      const count = find.getByRole('status')
+      const older = outline(window).locator('[data-help-node="older"]')
+      const command = window.getByRole('combobox', { name: 'Command' })
+
+      await window.keyboard.press('Meta+f')
+      await input.fill('l')
+      await window.keyboard.press('Enter')
+      await expect(count).toHaveText('1 / 2')
+      await expect(input).toBeFocused()
+      await window.keyboard.press('Enter')
+      await expect(count).toHaveText('2 / 2')
+      await expect(input).toBeFocused()
+
+      await input.fill('North entrance')
+      await window.keyboard.press('Meta+Shift+p')
+      await expect(command).toBeFocused()
+      await window.keyboard.press('Escape')
+
+      await expect(older).toBeFocused()
+      await expect(input).toHaveValue('l')
+      await find.getByRole('button', { name: 'Close search' }).click()
+      await expect(find).toHaveCount(0)
+      await expect(older).toBeFocused()
+    },
+  )
+})
+
+test.describe('Trash Vim navigation', () => {
+  test.use({ editingMode: 'vim' })
+  test(
+    'uses Vim navigation, tab switching and shared history in a long deleted branch',
+    {
+      tag: ['@input', '@render'],
+    },
+    async ({ userDataDir }) => {
+      const children = Array.from({ length: 5_000 }, (_, index) => note(`child-${index}`, `Line ${index + 1}`))
+      seedDocument(userDataDir, {
+        document: { roots: [{ ...fieldNotes, children }, notebook] },
+        location: { currentParentId: null, selectedNodeId: fieldNotes.id },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await node(window, 1).focus()
+      await window.keyboard.press('Meta+Backspace')
+      await openTrash(window)
+      const list = outline(window)
+      const command = window.getByRole('combobox', { name: 'Command' })
+      const vimMode = window.locator('.status-controls .vim-mode')
+      await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
+
+      await window.keyboard.type('v:')
+      await expect(vimMode).toHaveText('VISUAL')
+      await expect(command).toHaveCount(0)
+      await window.keyboard.press('Meta+Shift+p')
+      await expect(command).toBeFocused()
+      await window.keyboard.press('Escape')
+      await expect(vimMode).toHaveText('VISUAL')
+      await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
+      await window.keyboard.press('Escape')
+      await window.keyboard.press(':')
+      await expect(command).toBeFocused()
+      await window.keyboard.press('Escape')
+
+      await window.keyboard.type('za2')
+      await window.keyboard.press('Meta+Shift+p')
+      await expect(command).toBeFocused()
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('j')
+      await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
+      await window.keyboard.press('G')
+
+      await expect(list.getByText('Line 5000', { exact: true })).toBeFocused()
+      await expect(list.getByText('Line 5000', { exact: true })).toBeInViewport()
+      expect(await list.locator('.node-row').count()).toBeLessThan(120)
+      await window.keyboard.press('/')
+      await window.getByRole('textbox', { name: 'Search', exact: true }).fill('Line 4000')
+      await window.keyboard.press('Enter')
+      const match = list.locator('[data-help-node="child-3999"]')
+      await expect(match).toHaveText('Line 4000')
+      await expect(match).toBeFocused()
+      await expect(match).toBeInViewport()
+      await window.keyboard.type('gt')
+      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await window.keyboard.type('gt')
+      await expect(match).toBeFocused()
+      await expect(match).toBeInViewport()
+      await expect(window.getByLabel('Find in Trash')).toHaveCount(0)
+      await window.keyboard.type('2u')
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await window.keyboard.press('u')
+      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveValue('Field notes')
+
+      await searchForTrash(window)
+      await expect(trashTab(window)).toHaveCount(1)
+      await expect(list.getByText('Trash is empty.')).toBeVisible()
+      const help = window.getByRole('region', { name: 'Vim shortcuts (read only)' })
+      await window.keyboard.type(' hh')
+      await expect(help).toBeVisible()
+      await searchForTrash(window)
+      await expect(help).toHaveCount(0)
+      await expect(list.getByText('Trash is empty.')).toBeFocused()
+      await window.keyboard.press('Control+r')
+      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(node(window, 1)).toHaveValue('Project notebook')
+
+      await searchForTrash(window)
+      await window.keyboard.type(' hh')
+      await expect(help).toBeVisible()
+      await window.keyboard.type(' r')
+      await expect(help).toHaveCount(0)
+      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(node(window, 1)).toBeFocused()
+    },
+  )
+
+  // @requirement PRODUCT.md §20.2.26
+  test(
+    'shows the search count cap and closes Find when Vim is disabled',
+    { tag: ['@input', '@boundary'] },
+    async ({ userDataDir }, testInfo) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [notebook],
+          trash: Array.from({ length: 101 }, (_, index) => note(`archive-${index}`, `Deleted note ${index + 1}`)),
+        },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await openTrash(window)
+      const vimFind = window.getByLabel('Find in Trash')
+      const match = outline(window).locator('[data-help-node="archive-1"]')
+
+      await window.keyboard.press('/')
+      await vimFind.getByRole('textbox', { name: 'Search' }).fill('Deleted')
+      await window.keyboard.press('Enter')
+      await expect(match).toBeFocused()
+      await expect(vimFind.getByRole('status')).toHaveText('100+')
+      await window.screenshot({ path: testInfo.outputPath('trash-vim-find-count.png') })
+      await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
+
+      await expect(vimFind).toHaveCount(0)
+      await expect(window.getByRole('region', { name: 'Find in current view' })).toHaveCount(0)
+      await expect(match).toBeFocused()
+    },
+  )
+})

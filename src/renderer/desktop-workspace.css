@@ -188,11 +188,11 @@
   /* Leave room for accents and descenders inside labels that truncate horizontally. */
   line-height: 1.4;
 }
-.workspace-tab-root {
+.workspace-tab-icon {
   display: flex;
   flex: none;
 }
-.workspace-tab-root svg {
+.workspace-tab-icon svg {
   width: 15px;
   height: 15px;
   fill: none;

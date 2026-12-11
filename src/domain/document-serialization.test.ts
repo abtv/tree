@@ -33,8 +33,7 @@ const rootLocation = { currentParentId: null, selectedNodeId: 'root' }
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
   const written = serializeState(validState.document, validState.location).version
-  // Version 8 stored the removed Agenda. It stays readable, so it is not a newer version (ADR 0040).
-  const newestReadable = 8
+  const newestReadable = 9
   const newer = newestReadable + 1
 
   expect(written).toBe(7)
@@ -42,12 +41,49 @@ it('distinguishes a newer document version from malformed recovery metadata', ()
   for (const value of [
     null,
     { version: written },
+    { version: 8 },
     { version: newestReadable },
     { version: newer + 0.5 },
     { version: String(newer) },
   ]) {
     expect(hasNewerDocumentVersion(value)).toBe(false)
   }
+})
+
+// @requirement PRODUCT.md §27.6
+it('round trips the Trash forest and tab without adding their nodes to the saved live view', () => {
+  const child = { id: 'child', text: 'Child', children: [] }
+  const deleted = { id: 'deleted', text: 'Deleted', children: [child] }
+  const document = { ...validState.document, trash: [deleted] }
+  const workspaceTabs = { active: 1, list: [{ location: rootLocation }, { trash: true as const }] }
+
+  const saved = serializeState(document, rootLocation, { expandedIds: ['root', 'deleted'], workspaceTabs })
+  const loaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+
+  expect(saved.version).toBe(9)
+  expect(loaded).toEqual(saved)
+  expect(loaded.view?.expandedIds).toEqual(['root'])
+  expect(serializeState(validState.document, rootLocation, { expandedIds: [], workspaceTabs }).version).toBe(9)
+})
+
+it.each([
+  [validState.document.roots, 'Node IDs must be unique.'],
+  [
+    Array.from({ length: 501 }, (_, index) => ({ id: `archived-${index}`, text: '', children: [] })),
+    'The saved Trash is invalid.',
+  ],
+  [[{ id: 'broken', text: '', children: null }], 'Node children must be an array.'],
+])('rejects malformed Trash before saving or loading (%s)', (trash, message) => {
+  const saved = {
+    ...validState,
+    version: 9,
+    view: { expandedIds: [] },
+    document: { ...validState.document, trash },
+  }
+
+  expect(() => validatePersistedState(saved)).toThrow(message)
+  expect(() => parsePersistedState(saved)).toThrow(message)
+  expect(() => assertDocument(saved.document as Parameters<typeof assertDocument>[0])).toThrow(message)
 })
 
 // @requirement PRODUCT.md §15.1
@@ -172,7 +208,7 @@ const cases: PersistedStateCase[] = [
   },
   {
     name: 'rejects an unsupported version',
-    state: { ...validState, version: 9, view: { expandedIds: [] } },
+    state: { ...validState, version: 10, view: { expandedIds: [] } },
     decision: 'reject',
     error: 'The saved document has an unsupported format.',
   },

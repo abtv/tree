@@ -1,4 +1,11 @@
-import { collectAttachmentIds, validatePersistedState, type AttachmentId } from '../../domain/document'
+import {
+  attachmentSummary,
+  EMPTY_PERSISTED_VIEW,
+  isValidLocation,
+  validatePersistedState,
+  type AttachmentId,
+  type PersistedEditorState,
+} from '../../domain/document'
 import {
   ARCHIVE_LIMITS,
   ArchiveBudget,
@@ -7,6 +14,44 @@ import {
   attachmentEntryName,
   type ArchiveLimits,
 } from './archive-policy'
+
+/** Export only the live notes and the places that can reopen in them. */
+function withoutTrash(saved: PersistedEditorState): PersistedEditorState {
+  const { trash, ...document } = saved.document
+  const { workspaceTabs: tabs, selectedRowTop, ...view } = saved.view ?? EMPTY_PERSISTED_VIEW
+  const hasTrashTab = tabs?.list.some((tab) => tab.trash) === true
+  if (trash === undefined && !hasTrashTab) return saved
+  const live = { ...saved, version: 7 as const, document }
+  if (!hasTrashTab) return live
+
+  const remaining = tabs.list.flatMap((tab, index) => (tab.trash ? [] : [{ tab, index }]))
+  if (remaining.length === 0) return { ...live, view }
+
+  // If Trash was active, choose the same neighboring notes tab as Close Tab.
+  const next = remaining.findIndex(({ index }) => index >= tabs.active)
+  const active = next < 0 ? remaining.length - 1 : next
+  const destination = remaining[active]!.tab
+  const savedPlace = destination.location
+  const validPlace = savedPlace !== undefined && isValidLocation(document, savedPlace)
+  const rowTop = savedPlace === undefined ? selectedRowTop : validPlace ? destination.selectedRowTop : undefined
+  const orders = [
+    ...new Set(remaining.flatMap(({ tab }) => (tab.leftOrder === undefined ? [] : [tab.leftOrder]))),
+  ].sort((a, b) => a - b)
+  const ranks = new Map(orders.map((order, rank) => [order, rank]))
+  const list = remaining.map(({ tab }, index) => {
+    if (index === active) return tab.pinned ? { pinned: true as const } : {}
+    return tab.leftOrder === undefined ? tab : { ...tab, leftOrder: ranks.get(tab.leftOrder)! }
+  })
+  return {
+    ...live,
+    location: validPlace ? savedPlace : saved.location,
+    view: {
+      ...view,
+      ...(rowTop === undefined ? {} : { selectedRowTop: rowTop }),
+      ...(list.length === 1 ? {} : { workspaceTabs: { active, list } }),
+    },
+  }
+}
 
 /** Reads the saved notes. Each call reads one value, so a caller holds at most one image. */
 export interface NotesArchiveSource {
@@ -57,13 +102,16 @@ export async function exportNotesArchive(
   const head = await source.readHead()
   if (head === undefined) throw new NotesArchiveError(NO_NOTES_MESSAGE)
   let ids: AttachmentId[]
+  let exported: PersistedEditorState
   try {
-    ids = [...collectAttachmentIds(validatePersistedState(head).document)].sort()
+    const saved = validatePersistedState(head)
+    ids = [...attachmentSummary(saved.document).keys()].sort()
+    exported = withoutTrash(saved)
   } catch {
     throw new NotesArchiveError(INVALID_NOTES_MESSAGE)
   }
   if (ids.length >= limits.entries) throw new NotesArchiveError(TOO_MANY_IMAGES_MESSAGE)
-  const documentBytes = new TextEncoder().encode(JSON.stringify(head))
+  const documentBytes = new TextEncoder().encode(JSON.stringify(exported))
   if (documentBytes.byteLength > limits.documentBytes) throw new NotesArchiveError(DOCUMENT_TOO_LARGE_MESSAGE)
 
   const budget = new ArchiveBudget(limits)

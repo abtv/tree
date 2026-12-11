@@ -84,7 +84,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       const popup = window.getByRole('dialog', { name: 'Search' })
       const markedRows = popup.locator('.recent-node-entry:not([data-search-destination])')
       await expect(popup.getByText('Marked', { exact: true })).toBeVisible()
-      await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(markedRows.locator('.recent-node-text')).toHaveText([
         'Write the report',
         'Collect figures\nSecond line',
@@ -183,6 +183,9 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
 
     const third = await launchTree(userDataDir)
     await third.window.keyboard.press('Meta+;')
-    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText(['Top level'])
+    await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText([
+      'Top level',
+      'Trash',
+    ])
   })
 })

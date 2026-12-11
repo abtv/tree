@@ -59,3 +59,13 @@ While two or more tabs are open or the only tab is starred or marked, the tabs a
 * Starred and marked tabs have no close button. Middle click, the close command and `Cmd+W` leave them open and preserve editing and Find. The ordinary close rules apply once the flag is removed.
 * Search, Enter, Back and the location path activate an existing tab for the destination. For a new ordinary destination, Tree uses the active ordinary tab, otherwise the first ordinary tab in sidebar order. It creates one only when none exists. Starred and marked source tabs keep their place. When several older tabs show the same destination, Tree uses the most recently visited one. This preference survives restart.
 * Tree reads notes saved with manual tab pins. Their places survive and their current nodes determine the groups.
+
+### 27.6 Trash
+
+On desktop, deleting whole nodes keeps their complete branches in Trash, including their images. The newest deletion appears first, using the order in which commands changed the notes. Branches removed by one command keep their prior sibling order. Trash keeps at most 500 deleted roots and drops the oldest complete branches to stay within that limit. Descendants count as part of their root. Joining nodes or editing their text keeps the ordinary editing behavior without adding Trash entries. Browser deletions do not add Trash entries.
+
+**Open Trash** in the command panel and **Trash** in Global Search open the same workspace tab, or select it when it is already open. The tab uses the ordinary tab controls and shows a bin icon with the title `Trash`. It shows deleted roots collapsed on first opening. A user can expand and enter branches, find and copy text, and view images. Vim navigation and folds work when Vim is enabled. The outline is read-only and offers no command to restore a chosen entry. Global Search returns live notes and desktop destinations (§20.14).
+
+Undo and Redo invoked in Trash act on the shared session history (§10), including changes to Trash. A successful command shows the change in a notes tab. A command with no history entry leaves Trash active. Opening a live Search result or choosing the top-level breadcrumb also switches to a notes tab. Local Find closes when leaving the tab.
+
+Trash and its tab marker save with the notes and survive a restart (§16.1). A copy of the desktop data folder includes the removed branches and their images. Export Notes omits the Trash branches, images referenced only by them, and the Trash tab (§25.1). The browser offers no Trash tab. A folder backup copies any preserved Trash data already in the saved document under the ordinary backup rules (§24.5).

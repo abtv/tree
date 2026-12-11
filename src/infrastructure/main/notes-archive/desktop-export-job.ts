@@ -1,7 +1,7 @@
 import { readFileSync, writeSync } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
-import { collectAttachmentIds, validatePersistedState } from '../../../domain/document'
+import { attachmentSummary, validatePersistedState } from '../../../domain/document'
 import { archiveNotSavedMessage, exportFailureMessage } from '../../../application/notes-archive/archive-messages'
 import { NotesArchiveError } from '../../../application/notes-archive/archive-policy'
 import {
@@ -31,7 +31,7 @@ export async function runDesktopExport(task: ExportTask, channel: ArchiveWorkerC
         if ('error' in newest) throw new NotesArchiveError(INVALID_NOTES_MESSAGE)
         let ids: string[]
         try {
-          ids = [...collectAttachmentIds(validatePersistedState(newest.value).document)]
+          ids = [...attachmentSummary(validatePersistedState(newest.value).document).keys()]
         } catch {
           throw new NotesArchiveError(INVALID_NOTES_MESSAGE)
         }

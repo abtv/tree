@@ -25,7 +25,7 @@ export interface PersistedNode {
 
 export interface PersistedState {
   version: number
-  document: { roots: PersistedNode[] }
+  document: { roots: PersistedNode[]; trash?: PersistedNode[] }
   location: { currentParentId: string | null; selectedNodeId: string }
   view?: {
     expandedIds: string[]
@@ -37,6 +37,7 @@ export interface PersistedState {
         location?: { currentParentId: string | null; selectedNodeId: string }
         selectedRowTop?: number
         pinned?: true
+        trash?: true
       }[]
     }
     tabColumnWidth?: number

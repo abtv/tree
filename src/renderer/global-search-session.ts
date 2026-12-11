@@ -1,7 +1,7 @@
 import type { NodeResult } from '../application/node-result'
 import { moveSuggestionIndex } from './completion-controller'
 
-export type SearchDestination = 'root'
+export type SearchDestination = 'root' | 'trash'
 export type GlobalSearchItem = NodeResult & { readonly destination?: SearchDestination }
 
 interface SearchSource {

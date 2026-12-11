@@ -72,12 +72,10 @@ export function navigateVimHelp({
   }
   const viewportMove = (motion: Parameters<typeof viewportMotionTarget>[3]): void => {
     const bounds = viewport.getBoundingClientRect()
-    const viewRows = rows.flatMap((row) => {
-      const element = rowElement(row.id)
-      if (element === null) return []
-      const { top, bottom } = element.getBoundingClientRect()
-      return [{ nodeId: row.id, top, bottom }]
-    })
+    const viewRows = Array.from(viewport.querySelectorAll<HTMLElement>('.node-row'), (row) => {
+      const { top, bottom } = row.getBoundingClientRect()
+      return { nodeId: row.dataset.nodeId, top, bottom }
+    }).sort((a, b) => a.top - b.top)
     const target = viewportMotionTarget(viewRows, bounds, node.id, motion, count)
     if (target !== undefined) position(target, firstNonWhitespace(requireNode(state.document, target).node.text))
   }

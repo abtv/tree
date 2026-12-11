@@ -6,12 +6,14 @@ export function LocationBar({
   onNavigate,
   dropParentId,
   rootLabel = 'Top level',
+  section,
 }: {
   path: readonly TreeNode[]
   currentParentId: string | null
   onNavigate: (parentId: string | null) => void
   dropParentId?: string | null | undefined
   rootLabel?: string
+  section?: { title: string; onSelect(): void } | undefined
 }): React.JSX.Element {
   return (
     <header className="location-bar" aria-label="Current location">
@@ -25,6 +27,18 @@ export function LocationBar({
       >
         <OutlineRootIcon />
       </button>
+      {section && (
+        <span className="location-segment">
+          <span className="location-separator">›</span>
+          {currentParentId === null ? (
+            <span className="location-current">{section.title}</span>
+          ) : (
+            <button className="location-link" type="button" onClick={section.onSelect}>
+              {section.title}
+            </button>
+          )}
+        </span>
+      )}
       {path.map((node) => (
         <span
           data-breadcrumb-id={node.id}

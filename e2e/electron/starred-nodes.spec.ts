@@ -83,7 +83,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       expect(
         await starredRows.evaluateAll((entries) => entries.map((entry) => getComputedStyle(entry, '::before').content)),
       ).toEqual(['none', 'none', 'none'])
-      await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
+      await expect(popup.getByLabel('Result position')).toHaveText('1 / 5')
       await expect(popup).toHaveScreenshot(`star-search-${appearance}.png`)
     })
   }

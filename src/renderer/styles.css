@@ -226,6 +226,10 @@ textarea {
   outline: none;
 }
 
+.tree-app-tab-column .vim-help-view {
+  inset-inline-start: var(--tab-column-width);
+}
+
 .vim-help-view .current-parent-input {
   margin: 0;
 }

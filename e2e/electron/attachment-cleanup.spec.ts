@@ -2,15 +2,18 @@
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { TRASH_LIMIT } from '../../src/domain/document-types'
 import {
   attachmentFiles,
   attachmentPath,
   documentGenerations,
   expect,
+  fireIdleSave,
   firePaste,
   launchTree,
   node,
   readPersisted,
+  seedDocument,
   test,
   tryReadPersisted,
   typeInto,
@@ -43,15 +46,31 @@ function readCleanupCount(app: ElectronApplication): Promise<number> {
 
 test.describe('attachment cleanup', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §17
-  test('retains a deleted image while a recovery generation references it and removes it afterwards', async ({
+  test('retains a deleted image in Trash and recovery generations and removes it after both release it', async ({
     userDataDir,
   }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'notes', text: 'Notes', children: [] },
+          { id: 'image', text: '', children: [] },
+          {
+            id: 'bulk',
+            text: 'Bulk deletion',
+            children: Array.from({ length: TRASH_LIMIT }, (_, index) => ({
+              id: `bulk-${index}`,
+              text: `Draft ${index}`,
+              children: [],
+            })),
+          },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'image' },
+    })
     const { app, window } = await launchTree(userDataDir)
 
     await countCleanups(app)
 
-    await typeInto(node(window, 1), 'keep')
-    await window.keyboard.press('Enter')
     await node(window, 2).focus()
 
     await writeClipboardImage(app)
@@ -69,21 +88,29 @@ test.describe('attachment cleanup', { tag: '@boundary' }, () => {
     // Delete the image-bearing node through the UI and trigger a volume save.
     await node(window, 2).press('Backspace')
 
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(1)
+    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(2)
 
     const cleanupsBefore = await readCleanupCount(app)
 
     await typeInto(node(window, 1), ' one two three four five six seven eight nine ten')
 
-    await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots.length ?? 0).toBe(1)
-    await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots[0]?.attachment).toBeUndefined()
+    await expect.poll(() => tryReadPersisted(userDataDir)?.document.roots.length ?? 0).toBe(2)
+    expect(readPersisted(userDataDir).document.trash?.[0]?.attachment?.id).toBe(attachmentId)
 
-    // The automatic cleanup that follows the save retains the file because the undo history and a
-    // recovery generation still reference the attachment.
+    // The automatic cleanup retains the attachment while its branch is in Trash.
     await expect.poll(() => readCleanupCount(app)).toBeGreaterThan(cleanupsBefore)
     expect(attachmentFiles(userDataDir)).toContain(`${attachmentId}.png`)
 
-    // A retained recovery generation still references the attachment, so explicit cleanup retains it.
+    await window.clock.install()
+    await node(window, 2).press('Meta+.')
+    await window.keyboard.press('Escape')
+    await window.keyboard.type(`${TRASH_LIMIT}dd`)
+    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveCount(0)
+    await fireIdleSave(window)
+
+    await expect.poll(() => tryReadPersisted(userDataDir)?.document.trash?.length).toBe(TRASH_LIMIT)
+    expect(readPersisted(userDataDir).document.trash?.some((branch) => branch.id === 'image')).toBe(false)
+    // The renderer supplies no references here. Main still protects the image in a saved generation.
     await cleanupAttachments(window, [])
 
     expect(attachmentFiles(userDataDir)).toContain(`${attachmentId}.png`)

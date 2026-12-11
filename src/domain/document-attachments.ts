@@ -11,7 +11,57 @@ export function isValidAttachmentId(value: string): boolean {
 const attachmentCountCache = new WeakMap<Document, ReadonlyMap<AttachmentId, number>>()
 
 export function collectAttachmentIds(document: Document): Set<AttachmentId> {
-  return new Set(attachmentCountsFor(document).keys())
+  return new Set(retainedAttachmentSummary(document).keys())
+}
+
+const trashImages = new WeakMap<readonly TreeNode[], AttachmentSummary>()
+const retainedImages = new WeakMap<AttachmentSummary, WeakMap<AttachmentSummary, AttachmentSummary>>()
+
+function trashAttachmentSummary(roots: readonly TreeNode[]): AttachmentSummary {
+  const cached = trashImages.get(roots)
+  if (cached !== undefined) return cached
+  const counts = countAttachmentIdsByTraversal(roots)
+  trashImages.set(roots, counts)
+  return counts
+}
+
+/** Update from the added and evicted branches without revisiting the rest of Trash. */
+export function updateTrashAttachmentSummary(
+  from: readonly TreeNode[],
+  to: readonly TreeNode[],
+  added: AttachmentSummary,
+  evicted: readonly TreeNode[],
+): void {
+  const previous = trashAttachmentSummary(from)
+  const removed = countAttachmentIdsByTraversal(evicted)
+  if (added.size === 0 && removed.size === 0) {
+    trashImages.set(to, previous)
+    return
+  }
+  const next = new Map(previous)
+  subtractAttachmentCounts(next, removed)
+  for (const [id, count] of added) next.set(id, (next.get(id) ?? 0) + count)
+  trashImages.set(to, next)
+}
+
+// Text edits share both inputs, so recording undo reuses the combined summary.
+export function retainedAttachmentSummary(document: Document): AttachmentSummary {
+  const live = attachmentCountsFor(document)
+  if (!document.trash?.length) return live
+  const deleted = trashAttachmentSummary(document.trash)
+  if (deleted.size === 0) return live
+  if (live.size === 0) return deleted
+  let byLive = retainedImages.get(deleted)
+  if (byLive === undefined) {
+    byLive = new WeakMap()
+    retainedImages.set(deleted, byLive)
+  }
+  const previous = byLive.get(live)
+  if (previous) return previous
+  const combined = new Map(live)
+  for (const [id, count] of deleted) combined.set(id, (combined.get(id) ?? 0) + count)
+  byLive.set(live, combined)
+  return combined
 }
 
 export function attachmentSummary(document: Document): AttachmentSummary {
@@ -60,12 +110,16 @@ export function removeAttachmentIds(from: Document, to: Document, removed: Reado
     return
   }
   const counts = new Map(attachmentCountsFor(from))
+  subtractAttachmentCounts(counts, removed)
+  attachmentCountCache.set(to, counts)
+}
+
+function subtractAttachmentCounts(counts: Map<AttachmentId, number>, removed: AttachmentSummary): void {
   for (const [id, count] of removed) {
     const remaining = (counts.get(id) ?? 0) - count
     if (remaining > 0) counts.set(id, remaining)
     else counts.delete(id)
   }
-  attachmentCountCache.set(to, counts)
 }
 
 export function countAttachmentIdsByTraversal(nodes: readonly TreeNode[]): Map<AttachmentId, number> {

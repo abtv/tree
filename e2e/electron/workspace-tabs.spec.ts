@@ -305,7 +305,7 @@ test(
     await window.keyboard.press('Meta+t')
 
     await expect(input).toBeFocused()
-    await expect(popup.getByRole('option')).toHaveText(['Top level'])
+    await expect(popup.getByRole('option')).toHaveText(['Top level', 'Trash'])
     await expect(tabs(window)).toHaveCount(0)
     await window.keyboard.press('Escape')
     await expect(node(window, 1)).toBeFocused()

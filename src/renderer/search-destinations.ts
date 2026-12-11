@@ -3,6 +3,7 @@ import type { GlobalSearchItem } from './global-search-session'
 
 export const SEARCH_DESTINATIONS: readonly GlobalSearchItem[] = [
   { id: 'root', destination: 'root', text: 'Top level', path: null },
+  { id: 'trash', destination: 'trash', text: 'Trash', path: null },
 ]
 
 function matches(text: string, query: string): boolean {

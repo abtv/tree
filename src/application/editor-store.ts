@@ -1,5 +1,5 @@
 import {
-  attachmentSummary,
+  retainedAttachmentSummary,
   collectAttachmentIds,
   createInitialDocument,
   displayedNodes,
@@ -231,7 +231,7 @@ export class EditorStore {
     (next, previous) => this.searchOwner.closeFoldsLeavingScope(next, previous),
   )
   // History records only the published document, so departing owners come from the published views.
-  private readonly history = new EditorHistory(attachmentSummary, (recorded, replacement) =>
+  private readonly history = new EditorHistory(retainedAttachmentSummary, (recorded, replacement) =>
     departedViewOwners(this.runtime.ready().expansion, recorded, replacement),
   )
   private readonly imageToTextQueue = new ImageToTextQueue()
@@ -401,19 +401,27 @@ export class EditorStore {
    * Opens a workspace tab at the current place, after the active tab, and activates it
    * (`docs/PRODUCT.md` §27.1). `cursor` is the live caret of the tab being left.
    */
-  public openWorkspaceTab(cursor: number): void {
-    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openWorkspaceTab(leaving))) return
+  public openWorkspaceTab(cursor: number, view?: 'trash'): void {
+    if (view === 'trash' && !this.services.workspaceTabs) return
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openWorkspaceTab(leaving, view))) return
+    if (view === 'trash') {
+      const existing = this.workspaceTabs.tabs.findIndex((tab) => tab.trash)
+      if (existing >= 0) {
+        this.switchWorkspaceTab(existing, cursor)
+        return
+      }
+    }
     this.finishPendingEdits()
     this.endTextSession()
     const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
-    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving)
+    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving, view === 'trash')
     this.publishWorkspaceTabs(next, { returnPositions: this.returnPositions.copy() })
   }
 
   public showRootTab(cursor: number): void {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showRootTab(leaving))) return
     const state = this.runtime.ready()
-    if (showsTreeRoot(state)) return
+    if (!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && showsTreeRoot(state)) return
 
     const existing = recentWorkspacePlace(this.workspaceTabs, (place) =>
       showsTreeRoot({ document: state.document, location: place.location }),
@@ -1526,8 +1534,8 @@ export class EditorStore {
     if (found === undefined) return
     const hasOwnTab =
       tabs &&
-      (state.location.currentParentId === nodeId ||
-        this.workspaceTabs.tabs.some((tab) => tab.place?.location.currentParentId === nodeId))
+      ((!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && state.location.currentParentId === nodeId) ||
+        this.workspaceTabs.tabs.some((tab) => !tab.trash && tab.place?.location.currentParentId === nodeId))
     const location =
       found.node.children.length || hasOwnTab
         ? { currentParentId: nodeId, selectedNodeId: nodeId }
@@ -1540,7 +1548,7 @@ export class EditorStore {
       // A place shows the target only where Search would put it: at the target itself for a node with
       // children, at its parent for a leaf.
       const showsTarget = (shown: Location): boolean => shown.currentParentId === location.currentParentId
-      if (showsTarget(current.location)) {
+      if (!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && showsTarget(current.location)) {
         const destination = { ...current.location, selectedNodeId: nodeId }
         this.runtime.replaceReady(this.revealSearchSelection(current, destination, leavingCursor))
         if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
@@ -1774,7 +1782,12 @@ export class EditorStore {
   public deleteSelected(): boolean {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
-    const transition = deleteSelectedTransition(state.document, state.location, this.createId)
+    const transition = deleteSelectedTransition(
+      state.document,
+      state.location,
+      this.createId,
+      this.services.workspaceTabs,
+    )
     if (transition === undefined) return false
     this.applyStructural(
       transition.document,
@@ -1793,7 +1806,13 @@ export class EditorStore {
   public deleteSiblingRange(count: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return undefined
-    const result = deleteSiblingRangeTransition(state.document, state.location, count, this.createId)
+    const result = deleteSiblingRangeTransition(
+      state.document,
+      state.location,
+      count,
+      this.createId,
+      this.services.workspaceTabs,
+    )
     if (result === undefined) return undefined
     const { transition, removed } = result
     this.applyStructural(
@@ -1895,6 +1914,7 @@ export class EditorStore {
       !this.isPersistenceLocked(),
       this.createId,
       repeat,
+      this.services.workspaceTabs,
     )
     if (result.kind === 'none') return undefined
     if (result.kind === 'rejected') {
@@ -2005,8 +2025,12 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return false
     const transition =
-      deletePreviousEmptyTransition(state.document, state.location, cursor, (id) =>
-        state.expansion.expandedIds.has(id),
+      deletePreviousEmptyTransition(
+        state.document,
+        state.location,
+        cursor,
+        (id) => state.expansion.expandedIds.has(id),
+        this.services.workspaceTabs,
       ) ?? joinPreviousTextTransition(state.document, state.location, cursor)
     if (transition === undefined) return false
     this.applyStructural(
@@ -2020,8 +2044,11 @@ export class EditorStore {
   public deleteEmptySelected(): void {
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
-    const transition = deleteEmptySelectedTransition(state.document, state.location, (id) =>
-      state.expansion.expandedIds.has(id),
+    const transition = deleteEmptySelectedTransition(
+      state.document,
+      state.location,
+      (id) => state.expansion.expandedIds.has(id),
+      this.services.workspaceTabs,
     )
     if (transition === undefined) return
     this.applyStructural(
@@ -2268,7 +2295,8 @@ export class EditorStore {
   /** If a structural edit removes the active tab's node, prefer the tab already showing the new location. */
   private installStructuralChange(previous: ReadySnapshot, next: ReadySnapshot, historyCursor?: number): void {
     const oldParent = previous.location.currentParentId
-    if (this.services.workspaceTabs === true && oldParent !== next.location.currentParentId) {
+    const historyFromTrash = historyCursor !== undefined && this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash
+    if (this.services.workspaceTabs === true && (historyFromTrash || oldParent !== next.location.currentParentId)) {
       const sourceGone = oldParent !== null && !locateNode(next.document, oldParent)
       if (!sourceGone && historyCursor === undefined && !this.workspaceTabs.tabs[this.workspaceTabs.active]!.flag) {
         this.runtime.replaceReady(next, true)

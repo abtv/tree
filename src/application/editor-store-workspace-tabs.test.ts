@@ -50,6 +50,37 @@ async function open({
 
 const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
 
+// @requirement PRODUCT.md §27.6
+it('applies history in the live tab even when the Trash tab has the same underlying place', async () => {
+  const { store, saves } = await open({ workspaceTabs: true })
+  expect(store.deleteSelected()).toBe(true)
+  store.openWorkspaceTab(0, 'trash')
+
+  store.undo()
+  expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+  expect(store.getWorkspaceTabs().active).toBe(0)
+  expect(ready(store).document.trash).toBeUndefined()
+  store.openWorkspaceTab(0, 'trash')
+  store.redo()
+  await store.flushPersistence()
+
+  expect(store.getWorkspaceTabs().active).toBe(0)
+  expect(saves.at(-1)?.document.trash).toEqual([document.roots[0]])
+  expect(saves.at(-1)?.view?.workspaceTabs?.list).toHaveLength(2)
+})
+
+it('keeps ordinary history and no deletion archive on the browser host', async () => {
+  const { store } = await open()
+
+  expect(store.deleteSiblingRange(1)).toEqual([document.roots[0]])
+  store.openWorkspaceTab(0, 'trash')
+  expect(ready(store).document.trash).toBeUndefined()
+  expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+  store.undo()
+
+  expect(ready(store).document).toEqual(document)
+})
+
 function enter(store: EditorStore, measure: (top: number) => void, nodeId: string, top: number): void {
   store.selectNode(nodeId, 0)
   measure(top)

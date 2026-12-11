@@ -1,8 +1,10 @@
 import {
   MAX_DOCUMENT_DEPTH,
   type AttachmentReference,
+  type AttachmentSummary,
   type BuildNode,
   type Document,
+  TRASH_LIMIT,
   type LinkRange,
   type LocatedNode,
   type Location,
@@ -18,6 +20,7 @@ import {
   removeAttachmentIds,
   seedEmptyAttachmentSummary,
   setAttachmentSummary,
+  updateTrashAttachmentSummary,
 } from './document-attachments'
 import { locateNode, requireNode, shareIndex } from './document-index'
 import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, splitLinks } from './document-links'
@@ -36,11 +39,17 @@ export function createInitialDocument(id: NodeId, keywords?: readonly string[]):
 /** Replaces an emptied root list with one empty node; the document's keywords stay (§20.16). */
 export function ensureRoot(document: Document, id: NodeId): Document {
   if (document.roots.length > 0) return document
-  return createInitialDocument(id, document.keywords)
+  const next = { ...document, roots: [{ id, text: '', children: [] }] }
+  seedEmptyAttachmentSummary(next)
+  return next
 }
 
 export function cloneDocument(document: Document): Document {
-  return { ...document, roots: document.roots.map(cloneNode) }
+  return {
+    ...document,
+    roots: document.roots.map(cloneNode),
+    ...(document.trash === undefined ? {} : { trash: document.trash.map(cloneNode) }),
+  }
 }
 
 export function cloneNode(node: TreeNode): TreeNode {
@@ -346,6 +355,7 @@ export function replaceSiblingRange(
   nodeId: NodeId,
   count: number,
   replacements: readonly TreeNode[],
+  retainDeleted = false,
 ): Document {
   const located = requireNode(document, nodeId)
   if (wouldExceedMaximumDepth(document, nodeId, replacements)) {
@@ -356,9 +366,11 @@ export function replaceSiblingRange(
   const removed = located.siblings.slice(located.index, located.index + boundedCount)
   const siblings = located.siblings.slice()
   siblings.splice(located.index, boundedCount, ...replacements)
-  const next = copyToRoot(document, located, siblings)
+  const replaced = copyToRoot(document, located, siblings)
+  const removedImages = countAttachmentIdsByTraversal(removed)
+  const next = retainDeleted ? withDeletedNodes(replaced, removed, removedImages) : replaced
   const counts = new Map(attachmentSummary(document))
-  for (const [id, amount] of countAttachmentIdsByTraversal(removed)) {
+  for (const [id, amount] of removedImages) {
     const remaining = (counts.get(id) ?? 0) - amount
     if (remaining > 0) counts.set(id, remaining)
     else counts.delete(id)
@@ -410,14 +422,32 @@ export function splitNode(document: Document, nodeId: NodeId, cursor: number, ne
   return next
 }
 
-export function deleteNode(document: Document, nodeId: NodeId): Document {
+export function deleteNode(document: Document, nodeId: NodeId, retainDeleted = false): Document {
   const located = requireNode(document, nodeId)
   const removed = countAttachmentIdsByTraversal([located.node])
   const siblings = located.siblings.slice()
   siblings.splice(located.index, 1)
-  const next = copyToRoot(document, located, siblings)
+  const withoutNode = copyToRoot(document, located, siblings)
+  const next = retainDeleted ? withDeletedNodes(withoutNode, [located.node], removed) : withoutNode
   removeAttachmentIds(document, next, removed)
   return next
+}
+
+const EMPTY_TRASH: readonly TreeNode[] = []
+
+function withDeletedNodes(
+  document: Document,
+  deleted: readonly TreeNode[],
+  removedImages: AttachmentSummary,
+): Document {
+  if (deleted.length === 0) return document
+  const previous = document.trash ?? EMPTY_TRASH
+  const added = deleted.slice(0, TRASH_LIMIT)
+  const kept = TRASH_LIMIT - added.length
+  const trash = added.concat(previous.slice(0, kept))
+  const addedImages = added.length === deleted.length ? removedImages : countAttachmentIdsByTraversal(added)
+  updateTrashAttachmentSummary(previous, trash, addedImages, previous.slice(kept))
+  return { ...document, trash }
 }
 
 export function moveSibling(document: Document, nodeId: NodeId, destinationIndex: number): Document {

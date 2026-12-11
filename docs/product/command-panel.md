@@ -84,6 +84,7 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `set-appearance-gray` | — | Use the gray appearance | Gray | — | Same as View > Appearance > Gray |
 | `set-appearance-white` | — | Use the white appearance | White | — | Same as View > Appearance > White |
 | `export-notes` | — | Export Notes… | — | — | Same as Export Notes in the desktop File menu or browser Data block (§24–25) |
+| `show-trash` | — | Open Trash | — | — | Opens or selects the desktop Trash tab (§27.6) |
 | `import-notes` | — | Import Notes… | — | — | Same as Import Notes in the desktop File menu or browser Data block (§24–25) |
 | `back-up-to-folder` | — | Back Up to Folder… | — | — | Same as the browser Data action when folder backup is off (§24.5) |
 | `stop-backing-up` | — | Stop Backing Up | — | — | Same as the browser Data action when folder backup is active (§24.5) |

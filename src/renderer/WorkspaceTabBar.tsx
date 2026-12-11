@@ -8,6 +8,7 @@ import {
   type WorkspaceTabTitle,
 } from '../application/workspace-tabs'
 import { OutlineRootIcon } from './LocationBar'
+import { TrashIcon } from './TrashIcon'
 import { tabColumnWidth, workspaceTabDragStep } from './workspace-tab-drag'
 import { autoScrollStep, computeListWindow, shouldWindow, WINDOW_OVERSCAN } from './list-window'
 
@@ -208,10 +209,12 @@ export function WorkspaceTabBar({
         {tabs.tabs.slice(start, end).map((tab, offset) => {
           const index = start + offset
           const selected = index === tabs.active
-          const title = workspaceTabTitle(
-            document,
-            selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },
-          )
+          const title: WorkspaceTabTitle = tab.trash
+            ? { kind: 'text', text: 'Trash' }
+            : workspaceTabTitle(
+                document,
+                selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },
+              )
           const dragged = dragOffset?.id === tab.id
           const closable = canCloseWorkspaceTab(tabs, index)
           return (
@@ -252,9 +255,9 @@ export function WorkspaceTabBar({
               )}
               {tab.flag === 'marked' && <span className="node-mark" aria-hidden="true" />}
               <span className="workspace-tab-title">
-                {title.kind === 'root' ? (
-                  <span className="workspace-tab-root">
-                    <OutlineRootIcon />
+                {tab.trash || title.kind === 'root' ? (
+                  <span className={tab.trash ? 'workspace-tab-icon' : 'workspace-tab-icon workspace-tab-root'}>
+                    {tab.trash ? <TrashIcon /> : <OutlineRootIcon />}
                   </span>
                 ) : null}
                 <span className="workspace-tab-text">{titleLabel(title)}</span>

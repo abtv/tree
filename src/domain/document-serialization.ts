@@ -1,6 +1,7 @@
 import {
   EMPTY_PERSISTED_VIEW,
   MAX_DOCUMENT_DEPTH,
+  TRASH_LIMIT,
   type AttachmentReference,
   type BuildNode,
   type Document,
@@ -24,16 +25,20 @@ import { buildNodeIndex, locateNode } from './document-index'
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
 const validatedDocuments = new WeakSet<Document>()
 
-/** The version every save writes. */
+/** Base write version. Trash data and the Trash tab require version 9. */
 const writtenVersion = 7
 
 /**
- * The newest version a file may have. Version 8 added `document.agendaDays`, the notes of the removed
+ * Version 9 stores deleted branches in the document. Version 8 added `document.agendaDays`, the notes of the removed
  * Agenda, with `view.agendaFolds` and an `agenda` flag on a workspace tab. Both readers accept such a
  * file and ignore those fields without checking them, so a file that an earlier build saved never
  * becomes an invalid candidate; parsing drops them (ADR 0040).
  */
-const newestReadableVersion = 8
+const newestReadableVersion = 9
+
+function versionFor(document: Document, tabs: PersistedWorkspaceTabs | undefined): 7 | 9 {
+  return document.trash?.length || tabs?.list.some((tab) => tab.trash) ? 9 : writtenVersion
+}
 
 export function hasNewerDocumentVersion(value: unknown): boolean {
   return (
@@ -96,7 +101,7 @@ export function serializeState(
   const workspaceTabs =
     view.workspaceTabs === undefined ? undefined : settledWorkspaceTabs(document, view.workspaceTabs)
   return {
-    version: writtenVersion,
+    version: versionFor(document, workspaceTabs),
     document,
     location: { ...location },
     view: {
@@ -128,7 +133,10 @@ function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs):
   return {
     active: tabs.active,
     list: tabs.list.map((tab, index): PersistedWorkspaceTab => {
-      const flags = tab.pinned === true ? { pinned: true as const } : {}
+      const flags = {
+        ...(tab.pinned === true ? { pinned: true as const } : {}),
+        ...(tab.trash === true ? { trash: true as const } : {}),
+      }
       if (index === tabs.active || tab.location === undefined) return flags
       const location = settledTabLocation(document, tab.location)
       const kept = location === tab.location && tab.selectedRowTop !== undefined
@@ -215,10 +223,12 @@ function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
   if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
   const { active, list } = value
   if (typeof active !== 'number' || !Number.isInteger(active) || active < 0 || active >= list.length) return false
+  let hasTrashTab = false
   return list.every((tab: unknown, index) => {
     if (
       !isRecord(tab) ||
       (tab.pinned !== undefined && tab.pinned !== true) ||
+      (tab.trash !== undefined && tab.trash !== true) ||
       (tab.leftOrder !== undefined &&
         (typeof tab.leftOrder !== 'number' ||
           !Number.isInteger(tab.leftOrder) ||
@@ -227,6 +237,10 @@ function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
       (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
     )
       return false
+    if (tab.trash === true) {
+      if (hasTrashTab) return false
+      hasTrashTab = true
+    }
     return index === active
       ? tab.location === undefined && tab.selectedRowTop === undefined && tab.leftOrder === undefined
       : isLocationShape(tab.location)
@@ -261,7 +275,6 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
   }
   assertView(value)
   assertKeywords(value.document.keywords)
-
   const roots = value.document.roots
   // walkNodes repeats this array check with the same error before reading any root.
   if (!Array.isArray(roots)) {
@@ -289,6 +302,8 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
   if (!isLocationReachable(selectedFound, currentParentFound, currentParentId, selectedNodeId, parentOf)) {
     throw new Error('The saved document location does not match its tree.')
   }
+  const trash = trashRoots(value.document.trash)
+  if (trash !== undefined) walkNodes(trash, nodeIds, false)
   return value as unknown as PersistedEditorState
 }
 
@@ -335,8 +350,10 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   const nodeIds = new Set<NodeId>()
   const keywords = parseKeywords(value.document.keywords)
   const roots = parseNodes(value.document.roots, nodeIds)
+  const trash = trashRoots(value.document.trash)
   const document: Document = {
     roots,
+    ...(trash?.length ? { trash: parseNodes(trash, nodeIds) } : {}),
     ...(keywords.length === 0 ? {} : { keywords }),
   }
   if (document.roots.length === 0) {
@@ -352,17 +369,19 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
     throw new Error('The saved document location does not match its tree.')
   }
   validatedDocuments.add(document)
+  const view = parseView(value, document)
   return {
-    version: writtenVersion,
+    version: versionFor(document, view.workspaceTabs),
     document,
     location,
-    view: parseView(value, nodeIds, document),
+    view,
   }
 }
 
-function parseView(value: Record<string, unknown>, nodeIds: ReadonlySet<NodeId>, document: Document): PersistedView {
+function parseView(value: Record<string, unknown>, document: Document): PersistedView {
   if (!hasView(value.version) || !isRecord(value.view)) return EMPTY_PERSISTED_VIEW
-  const exists = (id: NodeId): boolean => nodeIds.has(id)
+  const index = buildNodeIndex(document)
+  const exists = (id: NodeId): boolean => index.has(id)
   const expandedIds = (value.view.expandedIds as string[]).filter(exists)
   const savedStarredViews = value.view.starredExpandedIds as Record<NodeId, NodeId[]> | undefined
   const starredExpandedIds = starredViews(document, starredViewEntries(savedStarredViews), exists)
@@ -385,12 +404,20 @@ export function assertDocument(document: Document): void {
   assertDocumentIds(document)
 }
 
+function trashRoots(value: unknown): unknown[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > TRASH_LIMIT) throw new Error('The saved Trash is invalid.')
+  return value
+}
+
 function assertDocumentIds(document: Document): Set<NodeId> {
   if (!Array.isArray(document.roots) || document.roots.length === 0) {
     throw new Error('A document must contain at least one root node.')
   }
   const nodeIds = new Set<NodeId>()
   walkNodes(document.roots, nodeIds, false)
+  const trash = trashRoots(document.trash)
+  if (trash !== undefined) walkNodes(trash, nodeIds, false)
   return nodeIds
 }
 

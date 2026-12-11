@@ -62,13 +62,29 @@ interface ReadOnlyNodeListProps {
   onEnter: (node: TreeNode) => void
   focusedNodeId?: string | undefined
   renderText?: (node: TreeNode) => ReactNode
+  windowIn?: () => HTMLElement | undefined
+  visibleRows?: readonly VisibleRow[]
+  structuralVersion?: number
 }
 
 const NEVER_EXPANDED = (): boolean => false
 const renderReadOnlyText = (node: TreeNode): ReactNode => <span className="node-text">{node.text}</span>
+const ignoreDrag = (): void => {}
+const readOnlyDrag: NodeDragCaretFreeze = { begin: ignoreDrag, end: ignoreDrag }
 
 export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): React.JSX.Element {
-  if (!props.readOnly) return <EditableNodeList {...props} />
+  if (!props.readOnly) return <WindowedNodeList {...props} />
+  if (props.windowIn !== undefined) {
+    return (
+      <WindowedNodeList
+        {...props}
+        renderInput={(node) => (props.renderText ?? renderReadOnlyText)(node)}
+        onDrop={ignoreDrag}
+        dragFreeze={readOnlyDrag}
+        locked
+      />
+    )
+  }
 
   const {
     nodes,
@@ -104,7 +120,9 @@ export function NodeList(props: EditableNodeListProps | ReadOnlyNodeListProps): 
   )
 }
 
-function EditableNodeList({
+function WindowedNodeList({
+  readOnly = false,
+  windowIn,
   lineNumbers = false,
   lineNumberDigits: suppliedLineNumberDigits,
   nodes,
@@ -124,7 +142,10 @@ function EditableNodeList({
   locked = false,
   breadcrumbTargets,
   onBreadcrumbTarget,
-}: EditableNodeListProps): React.JSX.Element {
+}: Omit<EditableNodeListProps, 'readOnly'> & {
+  readOnly?: boolean
+  windowIn?: () => HTMLElement | undefined
+}): React.JSX.Element {
   const listRef = useRef<HTMLElement | null>(null)
   const heightsRef = useRef(new Map<string, number>())
   const observedElementsRef = useRef(new Map<string, HTMLElement>())
@@ -154,16 +175,18 @@ function EditableNodeList({
     const correction = layoutState.correction
     if (correction === undefined || appliedCorrection.current === correction) return
     appliedCorrection.current = correction
-    scrollViewportAfterMeasurement(correction.delta, correction.beforeTop)
+    scrollViewportAfterMeasurement(correction.delta, correction.beforeTop, windowIn?.())
     setLayoutState((current) => (current.correction === correction ? { ...current, correction: undefined } : current))
-  }, [layoutState.correction])
+  }, [layoutState.correction, windowIn])
 
   const publishMeasurements = useCallback(() => {
     // External measurement publication is synchronous; layout effects also finish before input.
-    setMeasurementScrollTop(listRef.current?.closest('.scroll-viewport')?.scrollTop ?? globalThis.scrollY)
+    setMeasurementScrollTop(
+      windowIn?.()?.scrollTop ?? listRef.current?.closest('.scroll-viewport')?.scrollTop ?? globalThis.scrollY,
+    )
     setMeasuredHeights(new Map(heightsRef.current))
     setMeasureRevision((revision) => revision + 1)
-  }, [])
+  }, [windowIn])
 
   const measureRow = useCallback((nodeId: string, element: HTMLElement | null) => {
     if (element === null) {
@@ -276,28 +299,28 @@ function EditableNodeList({
     const element = listRef.current
     if (element === null) return
     const { top } = element.getBoundingClientRect()
-    const bounds = viewportBounds()
+    const bounds = viewportBounds(windowIn?.())
     const start = Math.max(0, bounds.top - top)
     const end = Math.max(0, bounds.bottom - top)
     setViewport((previous) => (previous.start === start && previous.end === end ? previous : { start, end }))
-  }, [])
+  }, [windowIn])
 
   useLayoutEffect(() => {
-    notifyViewportLayout()
+    if (!readOnly) notifyViewportLayout()
     // Revealing a grown row can scroll synchronously; anchor to that resulting position.
     // Keep the ordinary list ready for its first transition to a window too.
     updateViewport()
-  }, [layoutState.key, measureRevision, structuralVersion, updateViewport, windowed])
+  }, [layoutState.key, measureRevision, readOnly, structuralVersion, updateViewport, windowed])
 
   useEffect(() => {
     // Commit the rows and their anchored offset together when native scroll is delivered.
-    const unsubscribe = onViewportScroll(() => flushSync(updateViewport))
+    const unsubscribe = onViewportScroll(() => flushSync(updateViewport), windowIn)
     globalThis.addEventListener('resize', updateViewport)
     return () => {
       unsubscribe()
       globalThis.removeEventListener('resize', updateViewport)
     }
-  }, [updateViewport])
+  }, [updateViewport, windowIn])
 
   const {
     freeze,
@@ -367,6 +390,7 @@ function EditableNodeList({
     pinnedOffset = 0,
   ): React.JSX.Element => (
     <NodeRow
+      readOnly={readOnly}
       depth={depth}
       colorDepth={depth + colorDepthOffset}
       dragging={freeze?.nodeId === node.id}
@@ -384,8 +408,7 @@ function EditableNodeList({
       {...(onActivate === undefined ? {} : { onActivate })}
       onEnter={onEnter}
       {...(onToggleExpansion === undefined ? {} : { onToggleExpansion })}
-      onPointerDown={onRowPointerDown}
-      onPointerLeave={onRowPointerLeave}
+      {...(readOnly ? {} : { onPointerDown: onRowPointerDown, onPointerLeave: onRowPointerLeave })}
       pinned={pinned}
       pinnedOffset={pinnedOffset}
       renderInput={renderInput}
@@ -412,11 +435,11 @@ function EditableNodeList({
       <div
         style={{ position: 'relative', ...(listWindow === undefined ? {} : { top: windowOffset - viewport.start }) }}
       >
-        <DropZone index={0} start />
+        {!readOnly && <DropZone index={0} start />}
         {listWindow === undefined
           ? visibleRows.map((row, index) => renderRow(row.node, row.depth, index))
           : renderWindowed(listWindow)}
-        <DropZone end index={visibleRows.length} />
+        {!readOnly && <DropZone end index={visibleRows.length} />}
       </div>
     </NodeListFrame>
   )

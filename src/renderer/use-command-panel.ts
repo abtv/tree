@@ -13,8 +13,7 @@ import {
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
 import { canCloseWorkspaceTab, hasWorkspaceTabColumn } from '../application/workspace-tabs'
-import type { VimMode } from './vim-editing'
-import type { VimCommandState } from './vim-command-state'
+import type { VimTextCommandState } from './vim-session-finish'
 import { clearPending, hasLiveVimLeader } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
 import { captureFocusRestoration, nodeText } from './editor-dom'
@@ -29,14 +28,15 @@ function selectedCommandIndex(matches: readonly ApplicationCommand[], name: stri
 
 export function useCommandPanel(options: {
   blocked?: boolean
+  readOnly?: boolean
   showAbout?: (() => void) | undefined
+  showTrash?: () => void
   searchCommand?: (command: 'find' | 'next' | 'previous' | 'all') => void
   store: EditorStore
   vimEnabled: boolean
   vimAvailable?: boolean
   alwaysOnTopAvailable?: boolean
-  vimMode: VimMode
-  commandState: VimCommandState
+  getVimState(): Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined
   isEditorComposing(target: EventTarget | null): boolean
   alwaysOnTop: boolean
   toggleAlwaysOnTop(): Promise<void>
@@ -57,7 +57,7 @@ export function useCommandPanel(options: {
    */
   workspaceTabs?: { readonly ready: boolean; run(command: WorkspaceTabCommand): void } | undefined
 }) {
-  const { store, vimEnabled, vimMode, commandState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
+  const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
   const blocked = options.blocked ?? false
   const { lineNumbers, applyLineNumbers, toggleKeyword } = options
@@ -65,6 +65,7 @@ export function useCommandPanel(options: {
   const { isEditorComposing } = options
   const searchCommand = options.searchCommand
   const showAbout = options.showAbout
+  const showTrash = options.showTrash
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
   const workspaceTabs = options.workspaceTabs
@@ -95,7 +96,7 @@ export function useCommandPanel(options: {
   const starTarget = store.starTarget
   const starred = starTarget?.starred === true
   const marked = starTarget?.marked === true
-  const canStar = starTarget !== undefined
+  const canStar = starTarget !== undefined && !options.readOnly
   const imageToTextAvailable = store.imageToTextAvailable === true
   const commands = useMemo(
     () =>
@@ -106,15 +107,20 @@ export function useCommandPanel(options: {
           imageToText: imageToTextAvailable,
           workspaceTabs: workspaceTabs !== undefined,
         }).map((command) =>
-          command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
-            ? { ...command, enabled: canStar }
-            : command.name === 'close-tab'
-              ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
-              : command.name === 'toggle-sidebar'
-                ? { ...command, enabled: workspaceTabsReady && hasTabColumn }
-                : command.requires === 'workspaceTabs'
-                  ? { ...command, enabled: workspaceTabsReady && workspaceTabCount > 1 }
-                  : command,
+          options.readOnly && command.name === 'toggle-keyword'
+            ? { ...command, enabled: false }
+            : command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
+              ? { ...command, enabled: canStar }
+              : command.name === 'close-tab'
+                ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
+                : command.name === 'toggle-sidebar'
+                  ? { ...command, enabled: workspaceTabsReady && hasTabColumn }
+                  : command.requires === 'workspaceTabs'
+                    ? {
+                        ...command,
+                        enabled: workspaceTabsReady && (command.name === 'show-trash' || workspaceTabCount > 1),
+                      }
+                    : command,
         ),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
@@ -124,6 +130,7 @@ export function useCommandPanel(options: {
       imageToTextAvailable,
       menuEntries,
       canStar,
+      options.readOnly,
       workspaceTabs,
       workspaceTabsReady,
       workspaceTabCount,
@@ -238,6 +245,7 @@ export function useCommandPanel(options: {
               if (text !== undefined) setMessage(text)
             },
             reindexAllImages: async () => store.reindexAllImages(),
+            showTrash: async () => showTrash?.(),
             showAbout: async () => {
               showAbout?.()
             },
@@ -277,6 +285,7 @@ export function useCommandPanel(options: {
       marked,
       searchCommand,
       showAbout,
+      showTrash,
       input,
       alwaysOnTop,
       appearance,
@@ -296,7 +305,8 @@ export function useCommandPanel(options: {
 
   const openPanel = useCallback(() => {
     if (blocked || open || store.getSnapshot().status === 'loading') return
-    clearPending(commandState)
+    const vim = getVimState()
+    if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
     const active = document.activeElement
     const target = store.starTarget
@@ -315,7 +325,7 @@ export function useCommandPanel(options: {
     setSelectedName(undefined)
     panelAccepted.current = false
     setOpen(true)
-  }, [blocked, open, store, commandState, beforeOpen])
+  }, [blocked, open, store, getVimState, beforeOpen])
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
@@ -347,6 +357,7 @@ export function useCommandPanel(options: {
         return
       }
       const target = event.target
+      const vim = getVimState()
       const shortcut =
         event.key.toLowerCase() === 'p' &&
         event.shiftKey &&
@@ -359,11 +370,11 @@ export function useCommandPanel(options: {
         !event.ctrlKey &&
         !event.altKey &&
         vimEnabled &&
-        vimMode === 'normal' &&
+        vim?.mode === 'normal' &&
         !isEditorComposing(target) &&
         !(target instanceof Element && target.closest('.search-input-line')) &&
         // This listener runs before the Leader handler, which discards an unmatched continuation.
-        !hasLiveVimLeader(commandState, event.timeStamp)
+        !hasLiveVimLeader(vim.commandState, event.timeStamp)
       if (
         (!shortcut && !colon) ||
         event.isComposing ||
@@ -388,8 +399,7 @@ export function useCommandPanel(options: {
     close,
     message,
     vimEnabled,
-    vimMode,
-    commandState,
+    getVimState,
     isEditorComposing,
     store,
     shortcuts,

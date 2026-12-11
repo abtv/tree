@@ -3,6 +3,7 @@ export type AttachmentId = string
 export type AttachmentSummary = ReadonlyMap<AttachmentId, number>
 
 export const MAX_DOCUMENT_DEPTH = 20
+export const TRASH_LIMIT = 500
 
 export interface AttachmentReference {
   readonly id: AttachmentId
@@ -34,6 +35,7 @@ export interface TreeNode {
 
 export interface Document {
   readonly roots: readonly TreeNode[]
+  readonly trash?: readonly TreeNode[]
   /** Normalized keyword phrases in the spelling of their first marking; absent when there are none. */
   readonly keywords?: readonly string[]
 }
@@ -69,6 +71,7 @@ export interface PersistedWorkspaceTabs {
 }
 
 export interface PersistedWorkspaceTab {
+  readonly trash?: true
   /** An inactive tab's Tree place. */
   readonly location?: Location
   /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
@@ -80,7 +83,7 @@ export interface PersistedWorkspaceTab {
 
 export interface PersistedEditorState {
   /** Version 8 is read only: it stored the removed Agenda days, which parsing drops (ADR 0040). */
-  readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+  readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
   readonly document: Document
   readonly location: Location
   readonly view?: PersistedView

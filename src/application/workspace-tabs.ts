@@ -26,6 +26,7 @@ export interface WorkspaceTabPlace {
 /** The active tab has no stored place; every inactive tab has one. */
 export interface WorkspaceTab {
   readonly id: number
+  readonly trash?: true
   readonly place?: WorkspaceTabPlace
   /** Derived from the node named by the tab, including for the active tab. */
   readonly flag?: NodeFlag
@@ -44,8 +45,9 @@ export function workspaceTabGroup(tab: WorkspaceTab): number {
 
 /** The active ordinary tab has priority when removing flags has left several ordinary tabs open. */
 export function ordinaryWorkspaceTab(state: WorkspaceTabs): number {
-  if (!state.tabs[state.active]!.flag) return state.active
-  return state.tabs.findIndex((tab) => !tab.flag)
+  const ordinary = (tab: WorkspaceTab): boolean => !tab.flag && !tab.trash
+  if (ordinary(state.tabs[state.active]!)) return state.active
+  return state.tabs.findIndex(ordinary)
 }
 
 export function hasWorkspaceTabColumn(state: WorkspaceTabs): boolean {
@@ -66,7 +68,7 @@ export function groupWorkspaceTabs(
   const tabs: WorkspaceTab[] = []
   const activeId = state.tabs[state.active]!.id
   state.tabs.forEach((tab, index) => {
-    const parent = index === state.active ? activeParent : tab.place?.location.currentParentId
+    const parent = tab.trash ? undefined : index === state.active ? activeParent : tab.place?.location.currentParentId
     if (index !== state.active && parent != null && !buildNodeIndex(document).has(parent)) {
       changed = true
       return
@@ -100,10 +102,15 @@ export function groupWorkspaceTabs(
 }
 
 /** Opens a tab right after the active one and activates it; the left tab keeps `leaving`. */
-export function openWorkspaceTab(state: WorkspaceTabs, id: number, leaving: WorkspaceTabPlace): WorkspaceTabs {
+export function openWorkspaceTab(
+  state: WorkspaceTabs,
+  id: number,
+  leaving: WorkspaceTabPlace,
+  trash = false,
+): WorkspaceTabs {
   const tabs = [...state.tabs]
   tabs[state.active] = { ...tabs[state.active]!, place: leaving }
-  tabs.splice(state.active + 1, 0, { id })
+  tabs.splice(state.active + 1, 0, trash ? { id, trash: true } : { id })
   return { tabs, active: state.active + 1 }
 }
 
@@ -120,7 +127,7 @@ export function switchWorkspaceTab(
   const target = state.tabs[index]!
   const tabs = [...state.tabs]
   tabs[state.active] = { ...tabs[state.active]!, place: leaving }
-  tabs[index] = { id: target.id }
+  tabs[index] = target.trash ? { id: target.id, trash: true } : { id: target.id }
   return { tabs: { tabs, active: index }, show: target.place! }
 }
 
@@ -147,7 +154,8 @@ export function closeWorkspaceTab(
 
   const active = Math.min(index, tabs.length - 1)
   const show = tabs[active]!.place!
-  tabs[active] = { id: tabs[active]!.id }
+  const target = tabs[active]!
+  tabs[active] = target.trash ? { id: target.id, trash: true } : { id: target.id }
   return { tabs: { tabs, active }, show }
 }
 
@@ -156,7 +164,7 @@ export function closeWorkspaceTab(
  * tab, which the saved location alone describes.
  */
 export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspaceTabs | undefined {
-  if (state.tabs.length === 1) return undefined
+  if (state.tabs.length === 1 && !state.tabs[0]!.trash) return undefined
   const seen = new Set<NodeId | null>()
   const duplicates = new Set<NodeId | null>()
   for (const { place } of state.tabs) {
@@ -169,12 +177,13 @@ export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspace
     .filter(({ place }) => place?.leftOrder !== undefined && duplicates.has(place.location.currentParentId))
     .sort((a, b) => a.place!.leftOrder! - b.place!.leftOrder!)
   const ranks = new Map(ordered.map((tab, rank) => [tab.id, rank]))
-  const list = state.tabs.map(({ id, place }, index): PersistedWorkspaceTab => {
-    if (index === state.active || place === undefined) return {}
+  const list = state.tabs.map(({ id, place, trash }, index): PersistedWorkspaceTab => {
+    const kind = trash ? { trash } : {}
+    if (index === state.active || place === undefined) return kind
     // Rounded and kept non-negative as the active tab's row position is, so the save validators accept it.
     const rowTop = place.rowTop === undefined ? {} : { selectedRowTop: Math.max(0, Math.round(place.rowTop)) }
     const leftOrder = ranks.get(id)
-    return { location: place.location, ...rowTop, ...(leftOrder === undefined ? {} : { leftOrder }) }
+    return { ...kind, location: place.location, ...rowTop, ...(leftOrder === undefined ? {} : { leftOrder }) }
   })
   return { active: state.active, list }
 }
@@ -184,11 +193,13 @@ export function persistedWorkspaceTabs(state: WorkspaceTabs): PersistedWorkspace
  * positions and with the caret at the start of the text (`docs/PRODUCT.md` §16.1).
  */
 export function restoredWorkspaceTabs(saved: PersistedWorkspaceTabs): WorkspaceTabs {
-  const tabs = saved.list.map(({ location, selectedRowTop, leftOrder }, id): WorkspaceTab => {
-    if (id === saved.active || location === undefined) return { id }
+  const tabs = saved.list.map(({ location, selectedRowTop, leftOrder, trash }, id): WorkspaceTab => {
+    const kind = trash ? { trash } : {}
+    if (id === saved.active || location === undefined) return { id, ...kind }
     const shown = { location, ...(selectedRowTop === undefined ? {} : { rowTop: selectedRowTop }) }
     return {
       id,
+      ...kind,
       place: {
         ...shown,
         ...(leftOrder === undefined ? {} : { leftOrder }),
@@ -221,8 +232,8 @@ export function recentWorkspacePlace(
   matches: (place: WorkspaceTabPlace) => boolean,
 ): number | undefined {
   let found: { readonly index: number; readonly order: number } | undefined
-  state.tabs.forEach(({ place }, index) => {
-    if (place === undefined || !matches(place)) return
+  state.tabs.forEach(({ place, trash }, index) => {
+    if (trash || place === undefined || !matches(place)) return
     const order = place.leftOrder ?? -1
     if (found === undefined || order > found.order) found = { index, order }
   })

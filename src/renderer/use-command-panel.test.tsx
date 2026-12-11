@@ -68,8 +68,7 @@ async function setup(
     const panel = useCommandPanel({
       store,
       vimEnabled: enabled,
-      vimMode: mode,
-      commandState,
+      getVimState: () => ({ mode, commandState }),
       isEditorComposing: () => false,
       alwaysOnTop: false,
       toggleAlwaysOnTop: async () => undefined,

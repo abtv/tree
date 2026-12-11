@@ -192,7 +192,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-sidebar']
+    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'show-trash', 'toggle-sidebar']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
@@ -252,7 +252,7 @@ describe('command registry', () => {
     ['dark', ['set-appearance-dark']],
     ['vim', ['toggle-vim-editing']],
     ['editing', ['toggle-vim-editing']],
-    ['show', ['show-next-tab', 'show-previous-tab']],
+    ['show', ['show-next-tab', 'show-previous-tab', 'show-trash']],
     ['tree', ['about-tree']],
     ['about', ['about-tree']],
     [
@@ -300,6 +300,7 @@ describe('command registry', () => {
       'set-appearance-white',
       'show-next-tab',
       'show-previous-tab',
+      'show-trash',
       'toggle-always-on-top',
       'toggle-keyword',
       'toggle-line-numbers',
