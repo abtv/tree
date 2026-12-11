@@ -347,15 +347,9 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   }
   assertView(value)
 
-  const nodeIds = new Set<NodeId>()
-  const keywords = parseKeywords(value.document.keywords)
-  const roots = parseNodes(value.document.roots, nodeIds)
-  const trash = trashRoots(value.document.trash)
-  const document: Document = {
-    roots,
-    ...(trash?.length ? { trash: parseNodes(trash, nodeIds) } : {}),
-    ...(keywords.length === 0 ? {} : { keywords }),
-  }
+  // Domain documents are immutable and already normalized, so one validated in memory is kept, not copied.
+  const known = value.document as unknown as Document
+  const document = validatedDocuments.has(known) ? known : parseDocument(value.document)
   if (document.roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -375,6 +369,18 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
     document,
     location,
     view,
+  }
+}
+
+function parseDocument(value: Record<string, unknown>): Document {
+  const nodeIds = new Set<NodeId>()
+  const keywords = parseKeywords(value.keywords)
+  const roots = parseNodes(value.roots, nodeIds)
+  const trash = trashRoots(value.trash)
+  return {
+    roots,
+    ...(trash?.length ? { trash: parseNodes(trash, nodeIds) } : {}),
+    ...(keywords.length === 0 ? {} : { keywords }),
   }
 }
 

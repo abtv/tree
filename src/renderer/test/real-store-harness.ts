@@ -29,10 +29,13 @@ export async function createRealStoreHarness(options: RealStoreOptions = {}) {
   const usedIds = new Set(allIds(document))
   const nextId = freshIds('generated-')
   const services = createServices(
-    serializeState(document, location, {
-      expandedIds: new Set(),
-      ...(options.selectedRowTop === undefined ? {} : { selectedRowTop: options.selectedRowTop }),
-    }),
+    // A clone, as the desktop renderer receives the saved state over IPC, so loading parses and normalizes it.
+    structuredClone(
+      serializeState(document, location, {
+        expandedIds: new Set(),
+        ...(options.selectedRowTop === undefined ? {} : { selectedRowTop: options.selectedRowTop }),
+      }),
+    ),
     () => clipboard.current,
   )
   const store = new EditorStore(

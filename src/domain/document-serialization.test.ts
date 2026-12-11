@@ -66,6 +66,21 @@ it('round trips the Trash forest and tab without adding their nodes to the saved
   expect(serializeState(validState.document, rootLocation, { expandedIds: [], workspaceTabs }).version).toBe(9)
 })
 
+// @requirement PRODUCT.md §22.1
+it('keeps an in-memory document it validated instead of rebuilding it', () => {
+  const document = {
+    roots: [{ id: 'deleted', text: 'Deleted', children: [{ id: 'child', text: 'Child', children: [] }] }],
+  }
+  const saved = serializeState(document, { currentParentId: null, selectedNodeId: 'deleted' })
+
+  const reopened = parsePersistedState(saved)
+  const fromFile = parsePersistedState(JSON.parse(JSON.stringify(saved)))
+
+  expect(reopened.document).toBe(document)
+  expect(fromFile.document).not.toBe(document)
+  expect(fromFile.document).toEqual(document)
+})
+
 it.each([
   [validState.document.roots, 'Node IDs must be unique.'],
   [
@@ -602,7 +617,7 @@ function removedKeywordViewCases(): PersistedStateCase[] {
 describe('persisted state validator conformance', () => {
   // @requirement PRODUCT.md §22.1
   it('reuses parsing validation for the first save of the same immutable document', () => {
-    const parsed = parsePersistedState(validState)
+    const parsed = parsePersistedState(JSON.parse(JSON.stringify(validState)))
     const root = parsed.document.roots[0]!
     const text = root.text
     let reads = 0

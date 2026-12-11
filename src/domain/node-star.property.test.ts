@@ -26,9 +26,8 @@ it('toggles only the target and preserves identity, content, descendants and unr
       expect(changed.roots[0]!.children[0]).toBe(child)
       expect(changed.roots[1]).toBe(other)
       expect(toggleStarNode(changed, 'root')).toEqual(document)
-      expect(
-        parsePersistedState(serializeState(changed, { currentParentId: null, selectedNodeId: 'root' })).document,
-      ).toEqual(changed)
+      const saved = serializeState(changed, { currentParentId: null, selectedNodeId: 'root' })
+      expect(parsePersistedState(JSON.parse(JSON.stringify(saved))).document).toEqual(changed)
     }),
     { numRuns: propertyRuns(100) },
   )
