@@ -435,17 +435,24 @@ export function deleteNode(document: Document, nodeId: NodeId, retainDeleted = f
 
 const EMPTY_TRASH: readonly TreeNode[] = []
 
+/** An empty leaf has nothing to recover, so Trash does not keep it (`docs/PRODUCT.md` §27.6). */
+function hasRetainedContent(node: TreeNode): boolean {
+  return node.text !== '' || node.attachment !== undefined || node.children.length > 0
+}
+
 function withDeletedNodes(
   document: Document,
   deleted: readonly TreeNode[],
   removedImages: AttachmentSummary,
 ): Document {
-  if (deleted.length === 0) return document
+  const retained = deleted.filter(hasRetainedContent)
+  if (retained.length === 0) return document
   const previous = document.trash ?? EMPTY_TRASH
-  const added = deleted.slice(0, TRASH_LIMIT)
+  const added = retained.slice(0, TRASH_LIMIT)
   const kept = TRASH_LIMIT - added.length
   const trash = added.concat(previous.slice(0, kept))
-  const addedImages = added.length === deleted.length ? removedImages : countAttachmentIdsByTraversal(added)
+  // Empty leaves hold no image, so the removed images are those of the retained branches unless the limit cut some.
+  const addedImages = added.length === retained.length ? removedImages : countAttachmentIdsByTraversal(added)
   updateTrashAttachmentSummary(previous, trash, addedImages, previous.slice(kept))
   return { ...document, trash }
 }

@@ -69,6 +69,37 @@ it('applies history in the live tab even when the Trash tab has the same underly
   expect(saves.at(-1)?.view?.workspaceTabs?.list).toHaveLength(2)
 })
 
+// @requirement PRODUCT.md §27.6
+it('removes empty rows with Backspace without adding them to Trash', async () => {
+  const emptyParent = node('empty-parent', [node('kid', [], 'Kid')], '')
+  const { store } = await open({
+    workspaceTabs: true,
+    loaded: {
+      version: 7,
+      document: {
+        roots: [
+          node('first', [], 'First'),
+          node('blank', [], ''),
+          node('next', [], 'Next'),
+          node('end', [], ''),
+          emptyParent,
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'next' },
+      view: { expandedIds: [] },
+    },
+  })
+
+  expect(store.backspaceAtStart(0)).toBe(true)
+  store.selectNode('end', 0)
+  store.deleteEmptySelected()
+  store.selectNode('empty-parent', 0)
+  store.deleteEmptySelected()
+
+  expect(ready(store).document.roots.map(({ id }) => id)).toEqual(['first', 'next'])
+  expect(ready(store).document.trash).toEqual([emptyParent])
+})
+
 it('keeps ordinary history and no deletion archive on the browser host', async () => {
   const { store } = await open()
 

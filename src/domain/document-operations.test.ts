@@ -23,6 +23,7 @@ import {
   normalizeVisibleLocation,
   removeTextRange,
   replaceSiblingRange,
+  retainedAttachmentSummary,
   shiftSiblingRange,
   splitNode,
   toggleMarkNode,
@@ -53,6 +54,24 @@ it('keeps the mark on the original node and the keywords in the document after e
     ['follow-up', undefined],
   ])
   expect(split.keywords).toEqual(['Task'])
+})
+
+// @requirement PRODUCT.md §27.6
+it('retains deleted branches with content but not empty leaves', () => {
+  const photo: TreeNode = { id: 'photo', text: '', attachment, children: [] }
+  const emptyParent: TreeNode = { id: 'empty-parent', text: '', children: [{ id: 'kid', text: 'Kid', children: [] }] }
+  const document: Document = {
+    roots: [{ id: 'keep', text: 'Keep', children: [] }, { id: 'blank', text: '', children: [] }, photo, emptyParent],
+    trash: [{ id: 'older', text: 'Older', children: [] }],
+  }
+
+  const range = replaceSiblingRange(document, 'blank', 3, [], true)
+  const single = deleteNode(document, 'blank', true)
+
+  expect(range.trash?.map(({ id }) => id)).toEqual(['photo', 'empty-parent', 'older'])
+  expect(retainedAttachmentSummary(range)).toEqual(new Map([['shared-image', 1]]))
+  expect(single.roots.map(({ id }) => id)).toEqual(['keep', 'photo', 'empty-parent'])
+  expect(single.trash).toBe(document.trash)
 })
 
 describe('document operation content and retention outcomes', () => {

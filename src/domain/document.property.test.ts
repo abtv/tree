@@ -1124,7 +1124,8 @@ describe('document invariants', () => {
           const size = Math.min(1 + (seed % 3), count - first)
           const removed = document.roots.slice(first, first + size)
           document = replaceSiblingRange(document, removed[0]!.id, size, [], true)
-          expected = [...removed, ...expected].slice(0, TRASH_LIMIT)
+          const retained = removed.filter((node) => node.text || node.attachment || node.children.length)
+          expected = [...retained, ...expected].slice(0, TRASH_LIMIT)
           expect(document.trash).toEqual(expected)
           expect(locateNode(document, removed[0]!.id)).toBeUndefined()
         }
