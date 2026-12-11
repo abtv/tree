@@ -9,7 +9,7 @@ The tab commands are available while the notes are open. They do nothing while a
 ### 27.1 Opening and Closing Tabs
 
 * `Cmd+T` opens Search (§20.14). It creates no tab until the user chooses a destination that needs one. A new tab opens after the active tab within the group order of §27.5 and becomes active.
-* Global Search activates a tab that already shows the location its result opens, or opens a new tab at the result (§20.14.7).
+* Global Search activates a tab that already shows the location its result opens, or shows the result in the ordinary tab (§20.14.7).
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A starred or marked tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, when its node is ordinary (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active.
@@ -30,7 +30,7 @@ The tab commands are available while the notes are open. They do nothing while a
 
 Each tab keeps its own place: the current parent, the selected node, the caret offset, the selected row's position in the window, and the return positions of Back (§7.1).
 
-All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; Undo and Redo show the change in its branch. If the branch differs from the active one, Tree keeps the source place and reuses or opens a tab at the change. Deleting a branch removes its tabs. Undo recreates tabs for restored starred and marked nodes.
+All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; Undo and Redo show the change in its branch. If the branch differs from the active one, Tree shows the change using the destination rules of §27.5. Deleting a branch removes its tabs. Undo recreates tabs for restored starred and marked nodes.
 
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
 * Find (§20.2.26) belongs to the place it searched, so a tab change closes it and focus stays in the editor.
@@ -55,7 +55,7 @@ While two or more tabs are open or the only tab is starred or marked, the tabs a
 
 * The sidebar lists starred nodes first, marked nodes next and other open places last. A star or teal dot precedes the corresponding title. Assistive technology announces the flag with the title.
 * Adding a star or mark anywhere in the notes, including inside a collapsed branch, reuses an open tab for that node or adds one in the background. A new background tab starts at the node heading. The current selection, focus and active tab stay in place.
-* Grouping is stable. A new background tab goes at the end of its group. Removing a flag keeps the same tab and place among the ordinary tabs. Changing between star and mark moves the same tab to its new group. Dragging can reorder tabs only within their group.
+* Grouping is stable. A new background tab goes at the end of its group. Removing a star or mark keeps the same tab and place, even when another ordinary tab is already open. Changing between star and mark moves the same tab to its new group. Dragging can reorder tabs only within their group.
 * Starred and marked tabs have no close button. Middle click, the close command and `Cmd+W` leave them open and preserve editing and Find. The ordinary close rules apply once the flag is removed.
-* Enter, Back and the location path activate an existing tab for the destination. If none exists, a starred or marked source keeps its place and Tree opens a new tab. An ordinary source navigates in place. When several older tabs show the same destination, Tree uses the most recently visited one. This preference survives restart.
+* Search, Enter, Back and the location path activate an existing tab for the destination. For a new ordinary destination, Tree uses the active ordinary tab, otherwise the first ordinary tab in sidebar order. It creates one only when none exists. Starred and marked source tabs keep their place. When several older tabs show the same destination, Tree uses the most recently visited one. This preference survives restart.
 * Tree reads notes saved with manual tab pins. Their places survive and their current nodes determine the groups.

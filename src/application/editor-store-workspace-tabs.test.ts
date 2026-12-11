@@ -60,9 +60,11 @@ function enter(store: EditorStore, measure: (top: number) => void, nodeId: strin
 // @requirement PRODUCT.md §27.3
 describe('workspace tabs in the editor', () => {
   // @requirement PRODUCT.md §20.14.7
-  it('opens Top level beside a focused branch and reuses that tab with its live selection and caret', async () => {
+  it('opens Top level beside a starred branch and reuses that tab with its live selection and caret', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 100)
+    store.selectNode('a', 0)
+    store.toggleStarNode()
     store.selectNode('x', 0)
 
     store.showRootTab(3)
@@ -142,13 +144,8 @@ describe('workspace tabs in the editor', () => {
       store.openSearchResult('x', cursor)
 
       expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
-      expect(store.getWorkspaceTabs().tabs).toHaveLength(workspaceTabs ? 2 : 1)
-      if (!workspaceTabs) return
-
-      store.switchWorkspaceTab(0, 0)
-
-      // The tab that Search left records the caret the renderer supplied, or else the last focus caret.
-      expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: cursor ?? 1 })
+      expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
+      expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0 })
     })
   })
 
@@ -176,6 +173,39 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 3 })
   })
 
+  it.each(['toggleMarkNode', 'toggleStarNode'] as const)(
+    'keeps the extra ordinary place after %s and reuses ordinary tabs for unopened destinations',
+    async (toggle) => {
+      const { store } = await open({ workspaceTabs: true })
+      store[toggle]()
+      store.selectNode('other', 0)
+      store.toggleStarNode()
+      store.selectNode('a', 0)
+      store[toggle]()
+
+      const original = store.getWorkspaceTabs()
+      const ids = original.tabs.map((tab) => tab.id)
+      expect(original.active).toBe(2)
+      expect(original.tabs.map((tab) => tab.flag)).toEqual(['starred', undefined, undefined])
+
+      store.openSearchResult('c')
+
+      expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+      expect(store.getWorkspaceTabs().active).toBe(2)
+      expect(store.getWorkspaceTabs().tabs[1]!.place?.location.currentParentId).toBe('a')
+
+      store.openSearchResult('other')
+      store.showRootTab(3)
+
+      const reused = store.getWorkspaceTabs()
+      expect(reused.tabs.map((tab) => tab.id)).toEqual(ids)
+      expect(reused.active).toBe(1)
+      expect(ready(store).location.currentParentId).toBeNull()
+      expect(reused.tabs[2]!.place?.location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+      expect(reused.tabs[0]!.place?.cursor).toBe(3)
+    },
+  )
+
   // @requirement PRODUCT.md §20.14.7
   it('selects a leaf in the tab that has its parent open, and a top-level leaf in the root tab', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
@@ -196,9 +226,11 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14.7
-  it('enters a node with children in a new tab beside its open parent, then reuses the tab that shows it', async () => {
+  it('enters a node with children in a new tab beside its marked parent, then reuses the tab that shows it', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 200)
+    store.selectNode('a', 0)
+    store.toggleMarkNode()
 
     store.openSearchResult('b', 0)
 
@@ -223,7 +255,7 @@ describe('workspace tabs in the editor', () => {
   it.each([
     ['a Search result', (store: EditorStore) => store.openSearchResult('b', 0)],
     ['Top level', (store: EditorStore) => store.showRootTab(0)],
-  ])('marks the rows changed when a new tab opens at %s', async (_destination, show) => {
+  ])('marks the rows changed when the ordinary tab navigates to %s', async (_destination, show) => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 100)
     store.selectNode('x', 0)
@@ -231,7 +263,7 @@ describe('workspace tabs in the editor', () => {
 
     show(store)
 
-    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(store.getWorkspaceTabs().active).toBe(0)
     expect(ready(store).structuralVersion).toBeGreaterThan(before)
   })
 
@@ -246,6 +278,7 @@ describe('workspace tabs in the editor', () => {
         view: { expandedIds: [] },
       },
     })
+    store.openWorkspaceTab(0)
     store.openSearchResult('b', 0)
     store.openWorkspaceTab(2)
     store.switchWorkspaceTab(0, 5)
@@ -278,7 +311,7 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  it('finishes pending edits and opens a Tree result that no tab shows in a new tab', async () => {
+  it('finishes pending edits and opens a Tree result in the active ordinary tab', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 100)
     let finished = 0
@@ -290,7 +323,7 @@ describe('workspace tabs in the editor', () => {
     store.openSearchResult('other', 0)
 
     expect(finished).toBe(1)
-    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
     expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
   })
 
@@ -700,6 +733,8 @@ describe('the active workspace tab and its place', () => {
       ])
     }
 
+    store.openWorkspaceTab(0)
+    expect(observations.splice(0)).toEqual([{ active: 1, selected: 'b' }])
     store.showRootTab(0)
     expectPlace(1, 'a')
 
@@ -710,7 +745,7 @@ describe('the active workspace tab and its place', () => {
     expectPlace(0, 'a')
   })
 
-  it('publishes a new Search tab at its destination, never at the place it left', async () => {
+  it('publishes a Search destination in the active ordinary tab', async () => {
     const { store, measure } = await open({ workspaceTabs: true })
     enter(store, measure, 'a', 0)
     const observations = observeWorkspace(store)
@@ -718,8 +753,8 @@ describe('the active workspace tab and its place', () => {
     store.openSearchResult('other', 0)
 
     expect(observations).toEqual([
-      { active: 1, selected: 'other' },
-      { active: 1, selected: 'other' },
+      { active: 0, selected: 'other' },
+      { active: 0, selected: 'other' },
     ])
   })
 
@@ -751,6 +786,31 @@ describe('the active workspace tab and its place', () => {
     expect(store.getWorkspaceTabs().active).toBe(1)
   })
 
+  it.each([false, true])('keeps the active place on an outdent unless its source is protected: %s', async (starred) => {
+    const { store } = await open({
+      workspaceTabs: true,
+      loaded: {
+        version: 7,
+        document: {
+          roots: document.roots.map((root) => (starred && root.id === 'a' ? { ...root, starred: true } : root)),
+        },
+        location: { currentParentId: 'a', selectedNodeId: 'x' },
+        view: {
+          expandedIds: [],
+          workspaceTabs: { active: 0, list: [{}, { location: { currentParentId: null, selectedNodeId: 'other' } }] },
+        },
+      },
+    })
+
+    store.shiftNodeVisual('out', 'x', 'x')
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'x' })
+    const tabs = store.getWorkspaceTabs()
+    expect(tabs.active).toBe(starred ? 1 : 0)
+    expect(tabs.tabs).toHaveLength(2)
+    expect(tabs.tabs[1 - tabs.active]!.place?.location.currentParentId).toBe(starred ? 'a' : null)
+  })
+
   it('keeps the current tab when Undo reveals a change in another branch', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.selectNode('x', 0)
@@ -759,7 +819,7 @@ describe('the active workspace tab and its place', () => {
 
     store.undo()
 
-    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
     expect(ready(store).location.currentParentId).toBe('a')
     expect(ready(store).document.roots[0]!.children[1]!.text).toBe('x text')
   })
@@ -774,6 +834,7 @@ describe('workspace tabs across a restart', () => {
   it('first publishes the restored active tab with its place already installed', async () => {
     const first = await open({ workspaceTabs: true })
     enter(first.store, first.measure, 'a', 0)
+    first.store.openWorkspaceTab(0)
     first.store.showRootTab(0)
     first.store.selectNode('other', 0)
     await first.store.flushPersistence()

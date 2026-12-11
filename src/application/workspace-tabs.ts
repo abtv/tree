@@ -42,6 +42,12 @@ export function workspaceTabGroup(tab: WorkspaceTab): number {
   return tab.flag === 'starred' ? 0 : tab.flag === 'marked' ? 1 : 2
 }
 
+/** The active ordinary tab has priority when removing flags has left several ordinary tabs open. */
+export function ordinaryWorkspaceTab(state: WorkspaceTabs): number {
+  if (!state.tabs[state.active]!.flag) return state.active
+  return state.tabs.findIndex((tab) => !tab.flag)
+}
+
 export function hasWorkspaceTabColumn(state: WorkspaceTabs): boolean {
   return state.tabs.length > 1 || state.tabs[0]?.flag !== undefined
 }

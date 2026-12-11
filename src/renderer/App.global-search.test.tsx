@@ -153,7 +153,7 @@ it('combines literal terms through ancestors and highlights them in each result 
   await f.press(input, 'Enter')
 
   expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
-  expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ id: 0 }, { id: 1 }] })
+  expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
   expect(ready(f).location).toEqual({ currentParentId: 'fourth', selectedNodeId: 'leaf' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="leaf"] .node-input'))
 })

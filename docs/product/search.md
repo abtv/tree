@@ -175,11 +175,11 @@ Query preparation and matching retain only the current terms, result list and an
 
 #### 20.14.7 Opening and Dismissing Results
 
-* Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, it opens the root in a new tab after the current tab within the group order (§27.5). The source tab keeps its place.
+* Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, Search uses the ordinary tab rule (§27.5).
 
 * Enter or clicking a result (or a browser group heading) closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself, including when it reuses an open workspace tab. Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). A desktop leaf with its own open tab opens there. For other leaves, Tree shows the parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
 * On desktop, Search reuses a tab that already shows the location this rule opens: the target’s own tab for a branch or a leaf that already has one, otherwise its parent for a leaf. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab, it keeps its caret.
-* Without a matching tab, the result opens in a new active tab after the current tab within the group order (§27.5). A tab left by Search keeps its place under §27.3. The browser opens results in place.
+* Without a matching tab, Search shows the result in the ordinary tab specified by §27.5. The browser opens results in place.
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
 * From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in the Tree view. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
 * Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.

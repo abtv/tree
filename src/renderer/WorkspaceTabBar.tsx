@@ -117,6 +117,7 @@ export function WorkspaceTabBar({
   const pressTab = (event: React.PointerEvent<HTMLDivElement>, id: number, index: number, closable: boolean): void => {
     if (!canChange()) return
     if (event.button === 1) {
+      event.preventDefault()
       if (closable) onClose(index)
       return
     }

@@ -17,7 +17,18 @@ export function tabSeed(): ReturnType<typeof datedSeed> {
       children: [],
     }))
   }
-  return seed
+  const view = {
+    expandedIds: [],
+    workspaceTabs: {
+      active: 0,
+      list: [
+        {},
+        { location: { currentParentId: seed.document.roots[0]!.id, selectedNodeId: 'branch-0' } },
+        { location: { currentParentId: seed.document.roots[1]!.id, selectedNodeId: 'second-0' } },
+      ],
+    },
+  }
+  return { ...seed, version: 7, view }
 }
 
 export const activeTab = (window: Page): Promise<number> =>
@@ -25,7 +36,7 @@ export const activeTab = (window: Page): Promise<number> =>
     .locator('.workspace-tab')
     .evaluateAll((tabs) => tabs.findIndex((tab) => tab.classList.contains('workspace-tab-active')))
 
-/** Opens the tabs of `tabPlaces` from a window launched at the top level of `tabSeed`; the last stays active. */
+/** Visits the saved tabs of `tabPlaces` from a window launched at the top level of `tabSeed`; the last stays active. */
 export async function openPlaceTabs(window: Page): Promise<void> {
   await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeFocused()
   for (const [query, id] of [

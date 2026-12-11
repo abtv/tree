@@ -74,7 +74,7 @@ The following state must be persisted:
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
 * the scroll position, as where the selected node's row sits in the window;
-* on desktop, the workspace tabs in order, the active tab, each pin, and each other tab's place with its row position (§27.1);
+* on desktop, the workspace tabs in order, the active tab, and each other tab's place with its row position (§27.1);
 * on desktop, the tab column's width and whether the user hid it (§27.4).
 
 When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.

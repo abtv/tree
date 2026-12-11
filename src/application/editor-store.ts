@@ -117,6 +117,7 @@ import {
   groupWorkspaceTabs,
   moveWorkspaceTab,
   openWorkspaceTab,
+  ordinaryWorkspaceTab,
   persistedWorkspaceTabs,
   recentWorkspacePlace,
   restoredWorkspaceTabs,
@@ -177,7 +178,7 @@ interface WorkspaceTabDestination {
 
 interface WorkspaceTabActivation {
   readonly returnPositions: ReturnPositions
-  readonly destination: WorkspaceTabDestination | undefined
+  readonly destination?: WorkspaceTabDestination
 }
 
 export class EditorStore {
@@ -399,7 +400,9 @@ export class EditorStore {
   public openWorkspaceTab(cursor: number): void {
     this.finishPendingEdits()
     this.endTextSession()
-    this.openWorkspaceTabFrom(this.runtime.ready(), cursor)
+    const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
+    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving)
+    this.publishWorkspaceTabs(next, { returnPositions: this.returnPositions.copy() })
   }
 
   public showRootTab(cursor: number): void {
@@ -419,21 +422,36 @@ export class EditorStore {
     const current = this.runtime.ready()
     const origin = current.location
     const location = ancestorNavigationTransition(current.document, origin, null)?.location ?? origin
-    this.openWorkspaceTabFrom(current, cursor, {
+    this.showWorkspaceDestination(current, cursor, {
       state: this.searchResultState(current, location),
       changedStructure: true,
       persistLocation: true,
     })
   }
 
-  private openWorkspaceTabFrom(
+  private showWorkspaceDestination(
     state: ReadySnapshot,
     cursor: number,
-    destination?: WorkspaceTabDestination,
+    destination: WorkspaceTabDestination,
     returnPositions = this.returnPositions.copy(),
   ): void {
-    const leaving = this.captureWorkspacePlace(state, cursor)
-    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving)
+    const tabs = this.workspaceTabs
+    const parent = destination.state.location.currentParentId
+    // Undo can restore a flagged node before its background tab exists.
+    const restored =
+      destination.state.document !== state.document && parent !== null
+        ? locateNode(destination.state.document, parent)?.node
+        : undefined
+    const ordinary = restored?.starred || restored?.marked ? -1 : ordinaryWorkspaceTab(tabs)
+    let next = tabs
+    if (ordinary !== tabs.active) {
+      const leaving = this.captureWorkspacePlace(state, cursor)
+      next =
+        ordinary < 0
+          ? openWorkspaceTab(tabs, this.nextWorkspaceTabId++, leaving)
+          : switchWorkspaceTab(tabs, ordinary, leaving)!.tabs
+    }
+
     this.publishWorkspaceTabs(next, { returnPositions, destination })
   }
 
@@ -1437,7 +1455,7 @@ export class EditorStore {
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
    * selected as the editable parent heading; a leaf is selected within its parent unless it has a flagged desktop tab. An
-   * open tab that already shows that location is reused before opening a new tab; `cursor` is the live caret
+   * open tab that already shows that location takes priority over the ordinary tab; `cursor` is the live caret
    * that the place being left records. Without tabs `cursor` is unused.
    */
   public openSearchResult(nodeId: NodeId, cursor?: number): void {
@@ -1488,7 +1506,7 @@ export class EditorStore {
         return
       }
 
-      this.openWorkspaceTabFrom(current, leavingCursor, {
+      this.showWorkspaceDestination(current, leavingCursor, {
         state: this.searchResultState(current, location),
         changedStructure: true,
         persistLocation: true,
@@ -1564,7 +1582,7 @@ export class EditorStore {
         : this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor)
     const next = { ...state, location: transition.location, focus }
     if (keepSource) {
-      this.openWorkspaceTabFrom(
+      this.showWorkspaceDestination(
         state,
         leavingCursor,
         { state: next, changedStructure: true, persistLocation: true },
@@ -2176,7 +2194,7 @@ export class EditorStore {
     const oldParent = previous.location.currentParentId
     if (this.services.workspaceTabs === true && oldParent !== next.location.currentParentId) {
       const sourceGone = oldParent !== null && !locateNode(next.document, oldParent)
-      if (!sourceGone && historyCursor === undefined) {
+      if (!sourceGone && historyCursor === undefined && !this.workspaceTabs.tabs[this.workspaceTabs.active]!.flag) {
         this.runtime.replaceReady(next, true)
         return
       }
@@ -2184,8 +2202,8 @@ export class EditorStore {
         this.workspaceTabs,
         (place) => place.location.currentParentId === next.location.currentParentId,
       )
-      if (historyCursor !== undefined && existing === undefined) {
-        this.openWorkspaceTabFrom(previous, historyCursor, {
+      if ((historyCursor !== undefined || !sourceGone) && existing === undefined) {
+        this.showWorkspaceDestination(previous, historyCursor ?? previous.focus.cursor, {
           state: next,
           changedStructure: true,
           persistLocation: true,

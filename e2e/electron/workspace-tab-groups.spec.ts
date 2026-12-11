@@ -244,6 +244,17 @@ test('search opens each flagged leaf in its own existing tab', { tag: '@input' }
   await window.getByRole('searchbox').fill('Budget note')
   await window.getByRole('option', { name: 'Budget note', exact: true }).click()
   await expect(window.getByRole('tab', { name: 'Budget note', exact: true })).toHaveAttribute('aria-selected', 'true')
+
+  // Removing the mark left two ordinary tabs. Search replaces the active one first.
+  await window.keyboard.press('Meta+t')
+  await window.getByRole('option', { name: 'Top level', exact: true }).click()
+  await expect(window.locator('.workspace-tab-text')).toHaveText(['Design note', 'Top level', 'Projects'])
+  await window.getByRole('tab', { name: 'Design note, starred' }).click()
+  await window.keyboard.press('Meta+t')
+  await window.getByRole('searchbox').fill('Budget note')
+  await window.getByRole('option', { name: 'Budget note', exact: true }).click()
+  await expect(window.getByRole('tab', { name: 'Projects', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
 })
 
 test(

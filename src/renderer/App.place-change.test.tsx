@@ -7,7 +7,7 @@ import { createAppHarness, settleApp } from './test/app-harness'
 // Every change of place prepares the editor, Find and Search the same way before it happens (`docs/PRODUCT.md`
 // §20.7): a workspace tab change, a Search result and the Search destination `Top level` on desktop, and the
 // in-place Search result of the browser. Find belongs to the place it searched (§27.3). A desktop tab change returns
-// to Normal mode (§27.2); the browser changes its place in the window, where Insert mode stays active as it does when
+// to Normal mode (§27.2); in-place navigation keeps Insert mode, as it does when
 // the user enters or leaves a node (§20.2.5).
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
@@ -26,13 +26,15 @@ const document_: Document = {
   ],
 }
 
-type Platform = 'desktop' | 'browser'
+type Platform = 'desktop' | 'desktop starred' | 'browser'
 type Entry = 'tab shortcut' | 'Search result' | 'Search Top level'
 
 const entries: [Platform, Entry][] = [
   ['desktop', 'tab shortcut'],
   ['desktop', 'Search result'],
   ['desktop', 'Search Top level'],
+  ['desktop starred', 'Search result'],
+  ['desktop starred', 'Search Top level'],
   ['browser', 'Search result'],
 ]
 
@@ -44,7 +46,10 @@ async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> 
   const f = await createAppHarness({
     vimEnabled,
     browser: platform === 'browser',
-    document: document_,
+    document:
+      platform === 'desktop starred'
+        ? { roots: document_.roots.map((node) => (node.id === 'project' ? { ...node, starred: true } : node)) }
+        : document_,
     location: { currentParentId: 'project', selectedNodeId: 'one' },
   })
   await f.focus(editor('one'), 0)
@@ -134,7 +139,8 @@ it.each(
   await changePlace(f, entry as Entry)
 
   expectPlaceChanged(f, entry as Entry)
-  expect(vimMode()).toBe(mode === 'INSERT' && platform === 'browser' ? 'INSERT' : 'NORMAL')
+  const switchesTabs = entry === 'tab shortcut' || platform === 'desktop starred'
+  expect(vimMode()).toBe(mode === 'INSERT' && !switchesTabs ? 'INSERT' : 'NORMAL')
   if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
 })
 
