@@ -253,21 +253,6 @@ it('restores on native dismissal that temporarily focuses the body', async () =>
   expect(getSelectionEndpoints(f.editor)).toEqual({ anchor: 4, focus: 4 })
 })
 
-it('restores a Vim help row after native dismissal without creating an editor selection', async () => {
-  const f = fixture()
-  const row = document.createElement('div')
-  row.className = 'vim-help-node'
-  row.tabIndex = 0
-  document.body.append(row)
-  row.focus()
-  f.open()
-
-  f.menu.hidePopover()
-  await Promise.resolve()
-
-  expect(document.activeElement).toBe(row)
-})
-
 it('restores before an outside press and leaves its explicit destination focused', async () => {
   const f = fixture()
   const outside = document.createElement('button')

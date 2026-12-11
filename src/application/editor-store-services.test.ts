@@ -277,7 +277,8 @@ it('starts a new typing undo entry after opening the same node from Search', asy
   expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ id: 'root', text: 'Typed' }, { id: 'other' }] } })
 })
 
-// @requirement PRODUCT.md §20.2.32
+// @requirement PRODUCT.md §2.6
+// @requirement PRODUCT.md §2.7
 it.each(['starred', 'marked'] as const)('finishes pending text before toggling %s', async (flag) => {
   vi.useFakeTimers()
   const store = await setup()

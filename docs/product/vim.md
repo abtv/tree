@@ -192,7 +192,7 @@ Normal mode also supports:
 * When Insert, Replace or a register put makes multiple copies, their combined text may contain up to 1,048,576 UTF-16 code units. A repeated subtree put may copy up to 10,000 nodes, including descendants. For Normal and Visual puts, `gp`/`gP`, and counted dot replays of these edits, Tree checks the entire request first. An oversized put or dot consumes the command and preserves the document, register, selection, mode, history and saved change. A single copy has its ordinary behavior.
 * `0` remains the beginning-of-line motion when no count is pending for that part of the command. For example, `2d0` deletes to the line start, and `d10w` deletes with a motion count of ten.
 * Counts do not extend in-node text edits across nodes. They apply to the Normal commands described above and to Normal `gJ` (§20.2.14). In whole-node Visual mode, counts apply to `>`, `<`, `p`, `P`, `j`, `k`, `J`, and `K` (§20.2.23). Sibling creation and fold commands do not take a count.
-* In editable rows and in the read-only rows of the Leader reference (§20.2.32), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` do not accept a count. Each of them discards a command that is still being assembled — a pending count, operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. Leader follows its own interruption rules (§20.2.32). A command awaiting a character takes plain `u` as that character instead. In an editable row, a pending `g` takes plain `u` as the `gu` operator.
+* In editable rows and in the read-only rows of Trash (§27.6), `u`, `Ctrl+r`, `Ctrl+o`, `Ctrl+d`, and `Ctrl+u` do not accept a count. Each of them discards a command that is still being assembled — a pending count, operator, prefix, or a command awaiting a character — without scrolling, moving the caret, or applying undo or redo. A command awaiting a character takes plain `u` as that character instead. In an editable row, a pending `g` takes plain `u` as the `gu` operator.
 * Word-motion deletion and yanking stop at the next word start. From non-whitespace, `cw` and `cW` change through the word or WORD end. The last step of a counted change skips whitespace, including empty lines, when it needs to reach that end. If no word follows, it ends at the end of the node's text. The `$`, `e`, and `E` ranges include the character at their far end. The `ge` range also includes the character under the caret, as in Vim, and `ge` from the first character makes no change.
 * A yank leaves the caret on the first yanked character, as in Vim, so `yiw`, `yb`, `y0`, and `yF{character}` move it back while `yw` and `y$` leave it in place.
 * Text operators affect only the current node's text, preserving the node, children, hyperlinks outside the edited range, and attachment.
@@ -319,32 +319,6 @@ Normal mode also supports:
 * The caret placement that follows a completed composition does not override a newer native caret movement.
 * Reading a text selection's offsets preserves its endpoints and direction, including backward selections in rich text editors.
 
-#### 20.2.32 Leader Commands
-
-In Vim Normal and character Visual modes, `Space` is Tree's Leader. A Leader command started in character Visual mode follows the rule of §20.2.6 for application commands: `<Leader>tk` acts on the selection and returns to Normal mode (§20.16.1), while a command that neither replaces the selection nor reaches another node, such as Search, a mark or star toggle or `<Leader>e`, keeps character Visual mode with its selection. These sequences work when focus is on a node editor:
-
-* `<Leader>s` opens Global Search (§20.14). There are no separate Leader lists for marked or starred nodes.
-* `<Leader>r` goes to the Tree root, using the destination of the root breadcrumb (§7.1). It retains the selection and caret if that location is already the root. At the Tree root it does nothing.
-* `<Leader>tm` toggles the selected node's mark (§2.7), and `<Leader>ts` toggles its star (§2.6). `<Leader>tk` toggles a keyword (§20.16.1).
-* `<Leader>q` quits Tree like the `quit` command (§20.2.30), including save-before-quit; in the browser it uses that command's save-and-close behavior.
-* `<Leader>e` toggles the selected node's fold (§2.4), with the same behavior as `Cmd+E`.
-* `<Leader>ha` opens About Tree (§9.4) and returns focus to the same editor when closed.
-* `<Leader>hh` opens a read-only outline of Leader shortcuts in the same window, with all branches expanded. Tree navigation, folding, text selection and copy work on the reference, without editing it or the notes. Press `<Leader>hh` again in Normal mode to return to the originating selection. Escape clears pending keys, exits Visual or dismisses Find before returning. `Cmd+P` does nothing there.
-* `<Leader>fe` starts Export Notes… and `<Leader>fi` starts Import Notes… (§24.3, §24.4, §25). Each uses the same availability, file selection and confirmation as its menu action.
-* `<Leader>tf` toggles Float on Top in the desktop app (§2.2, §9.3). In the browser this sequence does nothing.
-* `<Leader>tt` selects the next Appearance choice from lightest to darkest: White → Light → Gray → Dark → White. Automatic is not in this cycle; from Automatic, the first press selects White. Automatic stays available in View > Appearance and the command panel. It uses the same saved setting as View > Appearance (§20.5). A newer menu choice is not replaced by the reply to an earlier Leader read.
-
-Mark and star have the same target and availability as the corresponding command-panel actions (§20.2.30). Leader commands do not enter the command-panel history or replace the edit remembered for dot repeat.
-
-* Press the keys separately. Key auto-repeat does not advance a sequence or extend its deadline. A key consumed by Leader does not repeat as an edit or type into a popup it just opened.
-* If more than two seconds pass between presses, the unfinished sequence is discarded and the next key is handled normally.
-* An unmatched continuation cancels the sequence and is discarded with it. For example, `Space a` and `Space t a` do nothing when pressed within the timeout, and `Space Tab` does not move a node. `Space a t` still leaves Vim waiting for the character after an ordinary `t`.
-* Escape, a pointer press, or loss of editor focus also cancels an unfinished sequence. A shortcut that uses Control, Command or Option cancels it too and then runs as usual.
-
-Leader starts only when no Vim command is pending, so a command such as `f` or `r` can still take a space as its character. Outside Normal and character Visual modes, in popups, and on other controls, Space retains its existing behavior.
-
-On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the current reference scope. `<Leader>s` opens the ordinary notes Search (§20.14), not a search of the reference. `<Leader>r` leaves the reference and goes to the Tree root from the underlying view. `<Leader>e` toggles the selected reference branch. About, Export Notes, Float on Top where supported, Appearance and quitting keep their usual effects. Mark, star, keyword and Import Notes via Leader require returning to the notes.
-
 #### 20.2.33 Lines Inside a Node and Special Keys
 
 * A node's text can hold line breaks. As in Vim, line-wise commands then act on the caret's logical line: `0`, `^`, `$`, `I`, `A`, `D`, `C`, `Y`, `cc`, `S`, `guu`, `gUU`, and `g~~` use that line, and `f`, `F`, `t`, `T`, `;` and `,` search only within it.
@@ -352,5 +326,5 @@ On a focused reference row in Normal mode, `/` and `Cmd+F` find text in the curr
 * A text that ends with a line break has no Normal position on its empty final line: the caret stays on the last character of the line before it, as on any line break.
 * `w`, `W`, `b`, `B` and `ge` stop on an empty line, an operator `w` that reaches the next line ends at the last word of the caret's line, and word objects stay on the caret's line.
 * The Normal caret never rests on the line break that ends a nonempty line. `h` and `l` cross it like Vim's `whichwrap+=h,l`, `Escape` from Insert at a line start stays on that line, and `p` on an empty line puts its text on that line.
-* As in Vim, in Normal and character Visual mode `ArrowLeft` and `ArrowRight` act as `h` and `l`, `Shift+ArrowLeft` and `Shift+ArrowRight` as `b` and `w`, `Home` as `0` (ignoring a typed count), `End` as `$`, and `Backspace` as `h`, including after an operator.
-* `Delete` acts as `x`; while a count is being typed it removes the count's last digit instead. A key awaited after `f`, `t`, or `r`, and a key after a `g`, `z`, text-object or Leader prefix, keeps its own meaning, so an arrow there cancels the command. Deleting the final command-count digit returns to idle. Deleting the final motion-count digit keeps its operator.
+* As in Vim, in Normal and character Visual mode in a node editor `ArrowLeft` and `ArrowRight` act as `h` and `l`, `Shift+ArrowLeft` and `Shift+ArrowRight` as `b` and `w`, `Home` as `0` (ignoring a typed count), `End` as `$`, and `Backspace` as `h` and `Space` as `l`, including after an operator. Tree has no Leader key.
+* `Delete` acts as `x`; while a count is being typed it removes the count's last digit instead. A key awaited after `f`, `t`, or `r`, and a key after a `g`, `z` or text-object prefix, keeps its own meaning, so an arrow there cancels the command and `f` followed by `Space` finds a space. Deleting the final command-count digit returns to idle. Deleting the final motion-count digit keeps its operator.

@@ -14,6 +14,15 @@ const document_: Document = {
 
 const ready = (f: { store: { getSnapshot(): unknown } }): ReadySnapshot => f.store.getSnapshot() as ReadySnapshot
 
+type Harness = Awaited<ReturnType<typeof createAppHarness>>
+
+async function toggleKeyword(f: Harness): Promise<void> {
+  await f.press(screen.getByRole('textbox', { name: 'Node 1' }), 'p', { metaKey: true, shiftKey: true })
+  const command = screen.getByRole('combobox', { name: 'Command' })
+  fireEvent.change(command, { target: { value: 'toggle-keyword' } })
+  await f.press(command, 'Enter')
+}
+
 // @requirement PRODUCT.md §20.16.1
 it('marks the full phrase when a Visual text object ends with a keycap character', async () => {
   const f = await createAppHarness({
@@ -23,25 +32,26 @@ it('marks the full phrase when a Visual text object ends with a keycap character
   })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
 
-  for (const key of ['0', 'v', 'i', ')', ' ', 't', 'k']) await f.press(input, key)
+  for (const key of ['0', 'v', 'i', ')']) await f.press(input, key)
+  await toggleKeyword(f)
 
   expect(ready(f).document.keywords).toEqual(['go 1️⃣'])
 })
 
 // @requirement PRODUCT.md §20.16
 // @requirement PRODUCT.md §20.16.1
-it('marks the word under the Normal caret with Leader t k, reports each change and draws no keyword', async () => {
+it('marks the word under the Normal caret, reports each change and draws no keyword', async () => {
   const f = await createAppHarness({ vimEnabled: true, document: document_ })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 6)
 
-  for (const key of [' ', 't', 'k']) await f.press(input, key)
+  await toggleKeyword(f)
 
   expect(ready(f).document.keywords).toEqual(['Carol'])
   expect(screen.getByText('Added keyword “Carol”.')).toHaveAttribute('role', 'status')
   expect(screen.getByRole('textbox', { name: 'Node 1' }).querySelector('strong, b, .keyword-text')).toBeNull()
 
-  for (const key of [' ', 't', 'k']) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
+  await toggleKeyword(f)
 
   expect(ready(f).document.keywords).toBeUndefined()
   expect(screen.getByText('Removed keyword “Carol”.')).toBeInTheDocument()
@@ -49,7 +59,7 @@ it('marks the word under the Normal caret with Leader t k, reports each change a
 })
 
 // @requirement PRODUCT.md §20.16.1
-it('shows no message when Leader t k finds no word to mark', async () => {
+it('shows no message when toggle-keyword finds no word to mark', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { roots: [{ id: 'a', text: '-- --', children: [] }] },
@@ -58,43 +68,10 @@ it('shows no message when Leader t k finds no word to mark', async () => {
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 2)
 
-  for (const key of [' ', 't', 'k']) await f.press(input, key)
+  await toggleKeyword(f)
 
   expect(ready(f).document.keywords).toBeUndefined()
   expect(screen.queryByText(/keyword “/)).toBeNull()
-})
-
-// @requirement PRODUCT.md §20.16.1
-// @requirement PRODUCT.md §20.2.32
-it('starts Leader from character Visual and marks the selection extended to whole words', async () => {
-  const f = await createAppHarness({ vimEnabled: true, document: document_ })
-  const input = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input, 6)
-
-  await f.press(input, 'v')
-  for (const key of ['l', 'l', 'l', 'l', 'l']) await f.press(input, key)
-  for (const key of [' ', 't', 'k']) await f.press(input, key)
-
-  expect(ready(f).document.keywords).toEqual(['Carol now'])
-  expect(screen.getByText('Added keyword “Carol now”.')).toBeInTheDocument()
-  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
-})
-
-// @requirement PRODUCT.md §20.2.6
-// @requirement PRODUCT.md §20.2.32
-it.each([
-  ['t m', [' ', 't', 'm']],
-  ['e', [' ', 'e']],
-])('keeps character Visual mode after Leader %s, which does not act on the selection', async (_name, keys) => {
-  const f = await createAppHarness({ vimEnabled: true, document: document_ })
-  const input = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input, 5)
-  await f.press(input, 'v')
-  await f.press(input, 'l')
-
-  for (const key of keys) await f.press(screen.getByRole('textbox', { name: 'Node 1' }), key)
-
-  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('VISUAL')
 })
 
 // @requirement PRODUCT.md §20.16.1
@@ -103,10 +80,7 @@ it('removes a keyword with the toggle-keyword command in standard editing and re
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   await f.focus(input, 7)
 
-  await f.press(input, 'p', { metaKey: true, shiftKey: true })
-  const command = screen.getByRole('combobox', { name: 'Command' })
-  fireEvent.change(command, { target: { value: 'toggle-keyword' } })
-  await f.press(command, 'Enter')
+  await toggleKeyword(f)
 
   expect(ready(f).document.keywords).toEqual(['Bob'])
   expect(screen.getByText('Removed keyword “Carol”.')).toHaveAttribute('role', 'status')

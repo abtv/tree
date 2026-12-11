@@ -11,14 +11,6 @@ const appearanceCommands = [
 
 export type CommandAppearance = (typeof appearanceCommands)[number][1]
 
-// From lightest to darkest; `system` is not in the cycle, and the cycle starts from `white`.
-const appearanceCycle: readonly CommandAppearance[] = ['white', 'light', 'gray', 'dark']
-
-export function nextAppearance(current: CommandAppearance): CommandAppearance {
-  const index = appearanceCycle.indexOf(current)
-  return appearanceCycle[(index + 1) % appearanceCycle.length]!
-}
-
 export interface CommandCapabilities {
   imageToText?: boolean
   alwaysOnTop: boolean

@@ -138,7 +138,7 @@ test(
 
     // Search and the command panel drawn over the column take their own areas out of the column's drag region.
     const region = (element: Element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')
-    await window.keyboard.press('Meta+t')
+    await window.keyboard.press('Meta+;')
     const search = window.locator('.global-search-popup')
     const searchBox = (await search.boundingBox())!
 
@@ -294,15 +294,18 @@ function sidebarMenu(app: ElectronApplication): Promise<Array<string | boolean |
 // @requirement PRODUCT.md §20.14.5
 // @requirement PRODUCT.md §20.14.7
 test(
-  'opens one desktop Search with both shortcuts and reuses the Top level tab',
+  'opens desktop Search only with Cmd+; and reuses the Top level tab',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, { ...seed, location: { currentParentId: 'a', selectedNodeId: 'a1' } })
     const { window } = await launchTree(userDataDir, { vimPreference: false })
     const popup = window.getByRole('dialog', { name: 'Search', exact: true })
     const input = popup.getByRole('searchbox')
-
     await window.keyboard.press('Meta+t')
+    await expect(popup).toHaveCount(0)
+    await expect(node(window, 1)).toBeFocused()
+
+    await window.keyboard.press('Meta+;')
 
     await expect(input).toBeFocused()
     await expect(popup.getByRole('option')).toHaveText(['Top level', 'Trash'])
@@ -312,7 +315,7 @@ test(
     await expect(parent(window)).toHaveValue('Alpha')
 
     await visitSearch(window, 'Top level')
-    await visitSearch(window, 'Beta one', () => window.keyboard.press('Meta+t'))
+    await visitSearch(window, 'Beta one')
     await visitSearch(window, 'Top level')
 
     await expect(tabs(window)).toHaveCount(0)
@@ -346,7 +349,7 @@ test(
     await window.keyboard.press('End')
     await window.keyboard.press('ArrowLeft')
 
-    await visitSearch(window, 'Beta one', () => window.keyboard.press('Meta+t'))
+    await visitSearch(window, 'Beta one')
 
     await expect(tabs(window)).toHaveCount(3)
     expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Top level'])

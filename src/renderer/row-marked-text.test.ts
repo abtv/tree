@@ -12,7 +12,7 @@ const link = (text: string): TreeNode => ({
 })
 
 describe('Read-only row text marks in rich text', () => {
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('leaves the markup unchanged when there are no marks', () => {
     const node = link('go! https then')
 
@@ -20,7 +20,7 @@ describe('Read-only row text marks in rich text', () => {
     expect(richTextHtml(node)).toBe('go!<a href="https://x.test" rel="noreferrer" target="_blank"> http</a>s then')
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('nests a block mark inside a link and keeps the text and link intact', () => {
     const node = link('go! https then')
     const html = richTextHtml(node, [], caretMarks({ key: 'k', anchor: 4, focus: 4 }, node.text, 'normal'))
@@ -35,7 +35,7 @@ describe('Read-only row text marks in rich text', () => {
     expect(container.textContent).toBe(node.text)
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('draws a thin caret at the end of text that ends with a link or a decoration', () => {
     const node: TreeNode = {
       id: 'n',
@@ -57,7 +57,7 @@ describe('Read-only row text marks in rich text', () => {
     expect(decorated).toBe('<span class="date-text">2026-10-14</span><span class="row-caret"></span>')
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('shows the block on an empty text and splits a decoration around a selection', () => {
     const empty: TreeNode = { id: 'n', text: '', children: [] }
 

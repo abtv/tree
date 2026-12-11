@@ -26,7 +26,7 @@ it('marks and copies complete emoji in read-only rows and clamps restored offset
 })
 
 describe('Read-only row caret', () => {
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('clamps to the last character in Normal and Visual, the end elsewhere', () => {
     expect(maxOffset('x'.repeat(5), 'normal')).toBe(4)
     expect(maxOffset('x'.repeat(5), 'visual')).toBe(4)
@@ -54,7 +54,7 @@ describe('Read-only row caret', () => {
     })
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('includes both end characters of a Visual selection and copies the block character in Normal', () => {
     expect(selectionRange({ key: 'k', anchor: 4, focus: 1 }, 'x'.repeat(6), 'visual')).toEqual({ start: 1, end: 5 })
     expect(selectionRange({ key: 'k', anchor: 5, focus: 5 }, 'x'.repeat(6), 'visual')).toEqual({ start: 5, end: 6 })
@@ -64,7 +64,7 @@ describe('Read-only row caret', () => {
     expect(copyRange({ key: 'k', anchor: 0, focus: 0 }, 'x'.repeat(0), 'normal')).toEqual({ start: 0, end: 0 })
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('draws a block, a thin caret, a selection, or nothing by mode, and an end caret for empty text', () => {
     const caret = { key: 'k', anchor: 2, focus: 2 }
 
@@ -85,7 +85,7 @@ describe('Read-only row caret', () => {
     expect(caretMarks(caret, 'x'.repeat(6), 'hidden')).toEqual([])
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('keeps every offset in range and every piece list equal to the text, with one caret at most', () => {
     fc.assert(
       fc.property(
@@ -123,7 +123,7 @@ describe('Read-only row caret', () => {
     )
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §27.6
   it('places an empty mark in exactly one region of a split text', () => {
     const marks = caretMarks({ key: 'k', anchor: 4, focus: 4 }, 'x'.repeat(8), 'insert')
     const first = markedPieces('abcdefgh', 0, 4, marks, false)

@@ -110,15 +110,6 @@ type VimPrefixPending = {
   awaiting?: never
 }
 
-export type VimLeaderPrefix = 'leader' | 'leader-toggle' | 'leader-help' | 'leader-file'
-
-type VimLeaderPending = {
-  prefix: VimLeaderPrefix
-  deadline?: number | undefined
-  operator?: never
-  awaiting?: never
-}
-
 type VimCharacterPending = {
   awaiting: 'f' | 'F' | 't' | 'T' | 'r'
   operator?: VimPendingOperator
@@ -127,7 +118,7 @@ type VimCharacterPending = {
 
 /** Existing payload fields discriminate local assembly variants; undefined pending means idle. */
 export type VimPendingCommand = VimCommandCounts &
-  (VimCountPending | VimOperatorPending | VimPrefixPending | VimLeaderPending | VimCharacterPending)
+  (VimCountPending | VimOperatorPending | VimPrefixPending | VimCharacterPending)
 
 /**
  * The fold transitions the `z` keys request (`docs/PRODUCT.md` §20.2.15). The per-node commands act

@@ -302,18 +302,22 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
       ${editorText}(input) === ${JSON.stringify(treeChild)})`)
 
   // The empty query lists saved categories, not the matches from a text search.
-  const runToggle = async (key: 'm' | 's' | 'k') => {
-    await restored.press(focused, 'Space')
-    await restored.press(focused, 't')
-    await restored.press(focused, key)
+  const runToggle = async (name: 'toggle-mark-node' | 'toggle-star-node' | 'toggle-keyword') => {
+    await restored.press(focused, ':')
+    await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)})`)
+    await restored.type(commandInput, name)
+    await restored.waitFor(`return document.querySelector('.command-panel [aria-selected="true"] .command-name')
+      ?.textContent === ${JSON.stringify(name)}`)
+    await restored.press(commandInput, 'Enter')
+    await restored.waitFor(`return !document.querySelector('.command-panel') && !!document.querySelector('${focused}')`)
   }
   const keyword = 'Vim'
-  await runToggle('m')
+  await runToggle('toggle-mark-node')
   await restored.press(focused, 'j')
   await restored.waitFor(selectedText(treeChild))
-  await runToggle('s')
+  await runToggle('toggle-star-node')
   await restored.press(focused, '0')
-  await runToggle('k')
+  await runToggle('toggle-keyword')
   // Marking reports the keyword in the status bar.
   await restored.waitFor(`return document.querySelector('.command-error[role="status"]')?.textContent ===
     ${JSON.stringify(`Added keyword “${keyword}”.`)}`)

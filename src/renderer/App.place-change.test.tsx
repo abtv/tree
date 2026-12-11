@@ -144,31 +144,30 @@ it.each(
   if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
 })
 
-// @requirement PRODUCT.md §20.2.32
 // @requirement PRODUCT.md §20.2.26
-it.each(['desktop', 'browser'] as const)(
-  'closes visible Find before Leader goes to the root on %s',
-  async (platform) => {
-    const f = await setUp(platform, true)
-    await f.press(editor('one'), '/')
-    const prompt = screen.getByRole('textbox', { name: 'Search' })
-    fireEvent.change(prompt, { target: { value: 'apple' } })
-    await f.press(prompt, 'Enter')
-    const match = document.activeElement as HTMLElement
-    expect(f.store.search.session.getSnapshot().visible).toBe(true)
-    expect(match).toHaveClass('node-input')
+it.each([
+  ['desktop', 'Search Top level'],
+  ['browser', 'Search result'],
+] as const)('closes visible Find from a focused Vim match on %s %s', async (platform, entry) => {
+  const f = await setUp(platform, true)
+  await f.press(editor('one'), '/')
+  const prompt = screen.getByRole('textbox', { name: 'Search' })
+  fireEvent.change(prompt, { target: { value: 'apple' } })
+  await f.press(prompt, 'Enter')
+  const match = document.activeElement as HTMLElement
+  expect(f.store.search.session.getSnapshot().visible).toBe(true)
+  expect(match).toHaveClass('node-input')
 
-    for (const key of [' ', 'r']) await f.press(match, key)
+  await changePlace(f, entry)
 
-    expect(f.snapshot().location.currentParentId).toBeNull()
-    expect(f.store.search.session.getSnapshot().visible).toBe(false)
-    expect(vimMode()).toBe('NORMAL')
-    expect(document.activeElement?.closest('.node-input')).not.toBeNull()
-  },
-)
+  expect(f.snapshot().location.currentParentId).toBeNull()
+  expect(f.store.search.session.getSnapshot().visible).toBe(false)
+  expect(vimMode()).toBe('NORMAL')
+  expect(document.activeElement?.closest('.node-input')).not.toBeNull()
+})
 
 // @requirement PRODUCT.md §20.2.31
-it('closes a branch that Find opened when Leader goes to the root, as Escape would', async () => {
+it('closes a branch that Find opened when Search goes to the top level, as Escape would', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
@@ -193,34 +192,10 @@ it('closes a branch that Find opened when Leader goes to the root, as Escape wou
   expect(f.snapshot().location.selectedNodeId).toBe('deep')
   expect(f.snapshot().expansion.expandedIds.has('branch')).toBe(true)
   await f.press(document.activeElement as HTMLElement, 'n')
-  const match = document.activeElement as HTMLElement
   expect(f.snapshot().location.selectedNodeId).toBe('one')
 
-  for (const key of [' ', 'r']) await f.press(match, key)
+  await changePlace(f, 'Search Top level')
 
   expect(f.snapshot().location.currentParentId).toBeNull()
   expect(f.snapshot().expansion.expandedIds.has('branch')).toBe(false)
-})
-
-// @requirement PRODUCT.md §20.2.32
-it('leaves the shortcut reference over the root list and ends character Visual there', async () => {
-  const f = await createAppHarness({
-    vimEnabled: true,
-    document: document_,
-    location: { currentParentId: null, selectedNodeId: 'other' },
-  })
-  const input = editor('other')
-  await f.focus(input, 0)
-  await f.press(input, 'v')
-  await f.press(input, 'l')
-  for (const key of [' ', 'h', 'h']) await f.press(input, key)
-  const help = screen.getByRole('heading', { name: 'Vim shortcuts' })
-  expect(help).toHaveFocus()
-
-  for (const key of [' ', 'r']) await f.press(help, key)
-
-  expect(screen.queryByRole('heading', { name: 'Vim shortcuts' })).toBeNull()
-  expect(f.snapshot().location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
-  expect(vimMode()).toBe('NORMAL')
-  expect(editor('other')).toHaveFocus()
 })

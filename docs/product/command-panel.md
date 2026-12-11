@@ -77,7 +77,7 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
 | `toggle-star-node` | — | Star or unstar the selected node | Selected node starred | — | Toggle the star of the selected real node (§2.6) |
 | `toggle-mark-node` | — | Mark or unmark the selected node | Selected node marked | — | Toggle the mark of the selected real node (§2.7) |
-| `toggle-keyword` | — | Mark or unmark the word or selection as a keyword | — | — | Same as `<Leader>tk` at the editor's caret or selection (§20.16.1) |
+| `toggle-keyword` | — | Mark or unmark the word or selection as a keyword | — | — | Mark or unmark at the editor's caret or selection (§20.16.1) |
 | `set-appearance-auto` | — | Follow the system appearance | Automatic | — | Same as View > Appearance > Automatic (§20.5) |
 | `set-appearance-light` | — | Use the light appearance | Light | — | Same as View > Appearance > Light |
 | `set-appearance-dark` | — | Use the dark appearance | Dark | — | Same as View > Appearance > Dark |

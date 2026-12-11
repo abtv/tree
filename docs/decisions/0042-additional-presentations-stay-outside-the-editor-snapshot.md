@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-10
 
+Note: [ADR 0043](0043-remove-vim-leader-and-help.md) removed Vim help. Trash (`ReadOnlyOutline.tsx`) is now the model for a read-only presentation.
+
 ## Context
 
 Agenda ([ADR 0040](0040-remove-agenda.md)) and the keyword view ([ADR 0041](0041-reduce-keywords-to-completion.md)) each displayed rows that were not the children of the displayed place, under a heading that was not the current-parent heading. Both were optional fields of the ready editor snapshot, `agendaNotebook` and `keywordView`, and Agenda also added a second node forest, `agendaDays`, to the document.

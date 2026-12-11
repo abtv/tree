@@ -4,9 +4,10 @@ import { setCaret } from './editor-dom'
 import { renderApp } from './test/browser-harness'
 
 // Trusted keys reach a real textarea here, so a Vim Normal key that loses its preventDefault lets Chrome also
-// move the caret or delete text: native End would leave the caret after the last character, and native Delete
-// would remove a second character.
-it('moves with the arrow keys, Home and End and deletes with Delete in Normal mode', async () => {
+// move the caret or edit text: native End would leave the caret after the last character, native Space would
+// type a space, and native Delete would remove a second character.
+// @requirement PRODUCT.md §20.2.33
+it('moves with the arrow keys, Space, Home and End and deletes with Delete in Normal mode', async () => {
   const { container } = await renderApp({
     vimEnabled: true,
     document: {
@@ -30,6 +31,11 @@ it('moves with the arrow keys, Home and End and deletes with Delete in Normal mo
   await userEvent.keyboard('{ArrowLeft}')
 
   await expect.poll(() => editor(2).selectionStart).toBe(3)
+
+  await userEvent.keyboard(' ')
+
+  await expect.poll(() => editor(2).selectionStart).toBe(4)
+  expect(editor(2).value).toBe('foo bar')
 
   await userEvent.keyboard('{End}')
 

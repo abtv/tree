@@ -4,7 +4,6 @@ import {
   availableCommands,
   actionLabel,
   matchCommands,
-  nextAppearance,
   normalizeCommandHistory,
   rememberCommand,
   type ApplicationCommand,
@@ -14,7 +13,7 @@ import {
 import type { EditorStore } from '../application/editor-store'
 import { canCloseWorkspaceTab, hasWorkspaceTabColumn } from '../application/workspace-tabs'
 import type { VimTextCommandState } from './vim-session-finish'
-import { clearPending, hasLiveVimLeader } from './vim-command-state'
+import { clearPending } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
 import { captureFocusRestoration, nodeText } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
@@ -27,7 +26,6 @@ function selectedCommandIndex(matches: readonly ApplicationCommand[], name: stri
 }
 
 export function useCommandPanel(options: {
-  blocked?: boolean
   readOnly?: boolean
   showAbout?: (() => void) | undefined
   showTrash?: () => void
@@ -59,7 +57,6 @@ export function useCommandPanel(options: {
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
-  const blocked = options.blocked ?? false
   const { lineNumbers, applyLineNumbers, toggleKeyword } = options
   const beforeOpen = options.beforeOpen
   const { isEditorComposing } = options
@@ -86,7 +83,6 @@ export function useCommandPanel(options: {
   const historyUpdates = useRef<Promise<string[]> | undefined>(undefined)
   const [appearance, setAppearance] = useState<CommandAppearance>('system')
   const appearanceRevision = useRef(0)
-  const appearanceCycle = useRef(Promise.resolve())
   const restore = useRef<() => void>(() => undefined)
   const inputRef = useRef<HTMLInputElement>(null)
   const bindInput = useCallback((element: HTMLInputElement | null): void => {
@@ -200,34 +196,19 @@ export function useCommandPanel(options: {
     [observeAppearance],
   )
 
-  const cycleAppearance = useCallback((): void => {
-    // Read the latest choice, including native menu changes. Consecutive mappings must each
-    // advance from the last completed write, not from a render or a stale preference read.
-    appearanceCycle.current = appearanceCycle.current
-      .then(async () => {
-        const revision = appearanceRevision.current
-        const appearance = await window.treeApi.getAppearance()
-        if (appearanceRevision.current === revision) await applyAppearance(nextAppearance(appearance))
-      })
-      .catch((error: unknown) => store.reportError(error))
-  }, [applyAppearance, store])
-
   const run = useCallback(
-    async (command: ApplicationCommand | undefined, source: 'panel' | 'leader' = 'panel') => {
-      const fromPanel = source === 'panel'
-      if (fromPanel && panelAccepted.current) return
+    async (command: ApplicationCommand | undefined) => {
+      if (panelAccepted.current) return
       if (command?.enabled === false) return
       if (command !== undefined && menuEntries.some((entry) => entry.name === command?.name)) {
         const current = menuCommands.getSnapshot().find((entry) => entry.name === command?.name)
         if (current === undefined || current.enabled === false || current.description !== command?.description) return
         command = current
       }
-      if (fromPanel) {
-        panelAccepted.current = true
-        close()
-      }
+      panelAccepted.current = true
+      close()
       if (command === undefined) {
-        if (fromPanel) setMessage(`Not a command: ${input.trim()}`)
+        setMessage(`Not a command: ${input.trim()}`)
         return
       }
       try {
@@ -265,7 +246,7 @@ export function useCommandPanel(options: {
           },
           { alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked },
         )
-        if (fromPanel && command.name !== 'quit') {
+        if (command.name !== 'quit') {
           const name = command.name
           const next = (historyUpdates.current ?? Promise.resolve([])).then((previous) => {
             const updated = rememberCommand(previous, name)
@@ -304,7 +285,7 @@ export function useCommandPanel(options: {
   )
 
   const openPanel = useCallback(() => {
-    if (blocked || open || store.getSnapshot().status === 'loading') return
+    if (open || store.getSnapshot().status === 'loading') return
     const vim = getVimState()
     if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
@@ -325,11 +306,10 @@ export function useCommandPanel(options: {
     setSelectedName(undefined)
     panelAccepted.current = false
     setOpen(true)
-  }, [blocked, open, store, getVimState, beforeOpen])
+  }, [open, store, getVimState, beforeOpen])
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
-      if (blocked) return
       if (event.target instanceof Element && event.target.closest('dialog[open]')) return
       if (message !== undefined) setMessage(undefined)
       if (open) {
@@ -372,9 +352,7 @@ export function useCommandPanel(options: {
         vimEnabled &&
         vim?.mode === 'normal' &&
         !isEditorComposing(target) &&
-        !(target instanceof Element && target.closest('.search-input-line')) &&
-        // This listener runs before the Leader handler, which discards an unmatched continuation.
-        !hasLiveVimLeader(vim.commandState, event.timeStamp)
+        !(target instanceof Element && target.closest('.search-input-line'))
       if (
         (!shortcut && !colon) ||
         event.isComposing ||
@@ -390,7 +368,6 @@ export function useCommandPanel(options: {
     document.addEventListener('keydown', keydown, true)
     return () => document.removeEventListener('keydown', keydown, true)
   }, [
-    blocked,
     open,
     input,
     selected,
@@ -456,13 +433,10 @@ export function useCommandPanel(options: {
   return {
     targetTitle,
     openPanel,
-    cycleAppearance,
     open,
     input,
     selected,
     message,
-    /** Shows command feedback on the left of the status bar until the next key press or two seconds pass. */
-    showMessage: setMessage,
     bindInput,
     matches,
     total: commands.length,
@@ -474,13 +448,6 @@ export function useCommandPanel(options: {
       starred,
       marked,
       tabColumnHidden,
-    },
-    runFileCommand: (name: 'export-notes' | 'import-notes'): Promise<void> => {
-      // The browser picker must be opened on the same trusted key event, without deferring.
-      return run(
-        menuCommands.getSnapshot().find((entry) => entry.name === name),
-        'leader',
-      )
     },
     changeInput: (value: string) => {
       setInput(value)

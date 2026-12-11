@@ -1,5 +1,5 @@
 /**
- * The caret and selection of a read-only row, such as a row of the Vim shortcut reference. Such a row has
+ * The caret and selection of a read-only row, such as a Trash row. Such a row has
  * no native text control, so its caret is state kept here and drawn as markup. Pure: no DOM, React or store.
  */
 

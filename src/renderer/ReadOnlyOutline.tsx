@@ -19,17 +19,9 @@ import { SearchPrompt } from './SearchPrompt'
 import { useSearchDecorations } from './search-decorations'
 import type { ShortcutProfile } from './shortcut-profile'
 import { useLocalSearch } from './use-local-search'
-import {
-  cancelVimLeader,
-  clearCommandAssembly,
-  createVimCommandState,
-  type VimLeaderCommand,
-} from './vim-command-state'
-import { navigateVimHelp } from './vim-help-navigation'
-import type { VimLeaderRouter } from './vim-leader-keys'
+import { clearCommandAssembly, createVimCommandState } from './vim-command-state'
+import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { VimTextCommandState } from './vim-session-finish'
-
-type HelpAppLeaderCommand = Exclude<VimLeaderCommand, 'toggle-fold'>
 
 export interface ReadOnlyOutlineControls {
   vim: Pick<VimTextCommandState, 'mode' | 'commandState'>
@@ -39,7 +31,7 @@ export interface ReadOnlyOutlineControls {
   disableVim(): void
 }
 
-const isHelpRow = (target: Element): boolean => target.matches('.vim-help-node')
+const isOutlineRow = (target: Element): boolean => target.matches('.read-only-node')
 
 export interface ReadOnlyOutlineProps {
   store: EditorStore
@@ -54,8 +46,6 @@ export interface ReadOnlyOutlineProps {
   shortcuts: ShortcutProfile
   statusTarget: HTMLElement | null
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
-  routeLeader: VimLeaderRouter
-  onLeaderCommand(command: HelpAppLeaderCommand): void
   onClose(): void
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
@@ -96,8 +86,6 @@ function ReadyReadOnlyOutline({
   shortcuts,
   statusTarget,
   controlsRef,
-  routeLeader,
-  onLeaderCommand,
   onClose,
   onHistory,
   handleTabKey,
@@ -129,7 +117,7 @@ function ReadyReadOnlyOutline({
   const viewportElement = useCallback(() => view.current ?? undefined, [])
   const lastParentId = useRef(currentParentId)
   const rowElement = useCallback(
-    (id: string) => view.current?.querySelector<HTMLElement>(`[data-help-node="${CSS.escape(id)}"]`) ?? null,
+    (id: string) => view.current?.querySelector<HTMLElement>(`[data-read-only-node="${CSS.escape(id)}"]`) ?? null,
     [],
   )
   const search = useSyncExternalStore(store.search.subscribe, store.search.session.getSnapshot)
@@ -256,29 +244,17 @@ function ReadyReadOnlyOutline({
         onNavigate={goTo}
       />
       <section
-        className={`vim-help-view vim-state-${mode}`}
+        className={`read-only-outline vim-state-${mode}`}
         aria-label={`${title} (read only)`}
         data-editor-focus-borrow
         ref={view}
-        onBlurCapture={(event) => {
-          if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
-            cancelVimLeader(commandState)
-        }}
-        onPointerDownCapture={() => cancelVimLeader(commandState)}
         onKeyDown={(event) => {
           const target = event.target
           if (event.defaultPrevented || event.nativeEvent.isComposing || !(target instanceof Element)) return
-          const onRow = isHelpRow(target)
+          const onRow = isOutlineRow(target)
           if (onRow && vimEnabled && mode === 'normal' && handleTabKey?.(event.nativeEvent, commandState.pending)) {
             resetAssembly()
             event.preventDefault()
-            return
-          }
-          const leader = onRow && vimEnabled ? routeLeader(event, { vim, isTarget: isHelpRow }) : undefined
-          if (leader !== undefined) {
-            store.search.interruptNavigation()
-            if (leader === 'toggle-fold') store.applyFold('toggle', selectedNodeId)
-            else if (leader !== 'consumed') onLeaderCommand(leader)
             return
           }
           if (event.key === 'Escape') {
@@ -307,7 +283,7 @@ function ReadyReadOnlyOutline({
             }
           }
           if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) return
-          navigateVimHelp({
+          navigateReadOnlyOutline({
             event,
             store,
             node: selected,
@@ -432,8 +408,8 @@ function OutlineNodeText({
   const Tag = parent ? 'h1' : 'span'
   return (
     <Tag
-      className={`node-text vim-help-node${node.struckThrough ? ' node-text-struck' : ''}${parent ? ' current-parent-input' : ''}`}
-      data-help-node={node.id}
+      className={`node-text read-only-node${node.struckThrough ? ' node-text-struck' : ''}${parent ? ' current-parent-input' : ''}`}
+      data-read-only-node={node.id}
       tabIndex={selected ? 0 : -1}
       onClick={(event) => {
         const text = document.getSelection()

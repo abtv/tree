@@ -22,12 +22,12 @@ function setup({
   state = tabs(3, 1),
   available = true,
   canChange = true,
-  vim = { enabled: false, mode: 'normal' as VimMode, helpOpen: false },
+  vim = { enabled: false, mode: 'normal' as VimMode, readOnlyOpen: false },
 }: {
   state?: WorkspaceTabs
   available?: boolean
   canChange?: boolean
-  vim?: { enabled: boolean; mode: VimMode; helpOpen: boolean }
+  vim?: { enabled: boolean; mode: VimMode; readOnlyOpen: boolean }
 } = {}) {
   const run = vi.fn()
   const onMenuStateChange = vi.fn()
@@ -134,7 +134,7 @@ describe('workspace tab keys', () => {
   })
 
   it('runs Vim gt and gT in Normal mode and clears the pending g', () => {
-    const { run, vimCommandState } = setup({ vim: { enabled: true, mode: 'normal', helpOpen: false } })
+    const { run, vimCommandState } = setup({ vim: { enabled: true, mode: 'normal', readOnlyOpen: false } })
 
     vimCommandState.pending = { prefix: 'g', count: '', motionCount: '' }
     press({ key: 't' })
@@ -150,9 +150,9 @@ describe('workspace tab keys', () => {
   })
 
   it.each([
-    ['Vim is off', { enabled: false, mode: 'normal' as VimMode, helpOpen: false }],
-    ['Insert mode', { enabled: true, mode: 'insert' as VimMode, helpOpen: false }],
-    ['Vim help is open', { enabled: true, mode: 'normal' as VimMode, helpOpen: true }],
+    ['Vim is off', { enabled: false, mode: 'normal' as VimMode, readOnlyOpen: false }],
+    ['Insert mode', { enabled: true, mode: 'insert' as VimMode, readOnlyOpen: false }],
+    ['Trash is open', { enabled: true, mode: 'normal' as VimMode, readOnlyOpen: true }],
   ])('leaves t after g to the editor when %s', (_, vim) => {
     const { run, vimCommandState } = setup({ vim })
     vimCommandState.pending = { prefix: 'g', count: '', motionCount: '' }
@@ -168,7 +168,7 @@ describe('workspace tab keys', () => {
     const input = document.createElement('input')
     input.className = 'command-input-line'
     document.body.append(input)
-    const { run, vimCommandState } = setup({ vim: { enabled: true, mode: 'normal', helpOpen: false } })
+    const { run, vimCommandState } = setup({ vim: { enabled: true, mode: 'normal', readOnlyOpen: false } })
     vimCommandState.pending = { prefix: 'g', count: '', motionCount: '' }
 
     press({ key: 't' }, input)

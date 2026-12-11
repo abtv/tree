@@ -1,15 +1,11 @@
 import { serializeState, type Location, type TreeNode } from '../domain/document'
 import { EditorStore } from './editor-store'
 
-export function createOutlineStore(
-  roots: readonly TreeNode[],
-  location: Location,
-  expandedIds: readonly string[] = [],
-): EditorStore {
+export function createOutlineStore(roots: readonly TreeNode[], location: Location): EditorStore {
   return new EditorStore(
     {
       readOnly: true,
-      load: async () => serializeState({ roots }, location, { expandedIds }),
+      load: async () => serializeState({ roots }, location, { expandedIds: [] }),
       save: async () => undefined,
       cleanupAttachments: async () => undefined,
       writeAttachment: async () => undefined,

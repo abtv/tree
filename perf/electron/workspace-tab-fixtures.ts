@@ -43,7 +43,7 @@ export async function openPlaceTabs(window: Page): Promise<void> {
     ['Branch item 0', 'branch-0'],
     ['Second item 0', 'second-0'],
   ] as const) {
-    await window.keyboard.press('Meta+t')
+    await window.keyboard.press('Meta+;')
     await window.getByRole('searchbox', { name: 'Search query' }).fill(query)
     await window.locator(`[data-result-id="${id}"] [role="option"]`).last().click()
     await expect(window.locator(`.node-row[data-node-id="${id}"]`)).toBeVisible()

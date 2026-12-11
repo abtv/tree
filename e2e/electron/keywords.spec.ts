@@ -1,4 +1,5 @@
 // @editing-modes: independent
+import type { Page } from '@playwright/test'
 import {
   test,
   expect,
@@ -9,6 +10,12 @@ import {
   setMainWindowBounds,
   setCursor,
 } from './fixtures'
+
+async function toggleKeyword(window: Page): Promise<void> {
+  await window.keyboard.press('Meta+Shift+p')
+  await window.getByRole('combobox', { name: 'Command' }).fill('toggle-keyword')
+  await window.keyboard.press('Enter')
+}
 
 const roots = [
   { id: 'meet', text: 'Meet Alex   and Top  Bob today', children: [] },
@@ -29,7 +36,6 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
   // @requirement PRODUCT.md §20.16
   // @requirement PRODUCT.md §20.16.1
   // @requirement PRODUCT.md §20.16.5
-  // @requirement PRODUCT.md §20.2.32
   test('marks and unmarks keywords with a status message, keeps the text plain and keeps them after a restart', async ({
     userDataDir,
   }) => {
@@ -41,21 +47,22 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     const status = window.locator('.command-error[role="status"]')
 
     await setCursor(meet, 6)
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await toggleKeyword(window)
     await expect(status).toHaveText('Added keyword “Alex”.')
 
-    // The Leader key clears the message, so each toggle shows its own.
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    // The panel shortcut clears the message, so each toggle shows its own.
+    await toggleKeyword(window)
     await expect(status).toHaveText('Removed keyword “Alex”.')
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await toggleKeyword(window)
     await expect(status).toHaveText('Added keyword “Alex”.')
 
     // Character Visual over `Top  B` marks the whole words `Top  Bob`, stored with one space.
     await setCursor(meet, 16)
     await window.keyboard.press('v')
     for (let step = 0; step < 5; step += 1) await window.keyboard.press('l')
-    for (const key of ['Space', 't', 'k']) await window.keyboard.press(key)
+    await toggleKeyword(window)
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect(meet).toBeFocused()
     await expect(status).toHaveText('Added keyword “Top Bob”.')
     await expect(meet).toHaveText('Meet Alex   and Top  Bob today')
 
@@ -65,7 +72,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     await expect(window).toHaveScreenshot('keywords-tree.png')
 
     // Search lists the notes that mention a keyword, never the keyword itself.
-    for (const key of ['Space', 's']) await window.keyboard.press(key)
+    await window.keyboard.press('Meta+;')
     const search = window.getByRole('dialog', { name: 'Search' })
     await search.getByRole('searchbox', { name: 'Search query' }).fill('alex')
     await expect(search.getByRole('option')).toHaveCount(3)
@@ -89,29 +96,6 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     await second.window.keyboard.press('Enter')
     await expect(plan).toHaveText('Tree project Alex')
     await expect(plan.locator('strong, b, [class*="keyword"]')).toHaveCount(0)
-  })
-
-  // The panel takes focus from the editor and restores it before the command reads the Visual range.
-  // App.application-commands.test.tsx compares the panel with Leader in each mode.
-  // @requirement PRODUCT.md §20.16.1
-  // @requirement PRODUCT.md §20.2.28
-  test('marks the character Visual selection from the command panel and returns to Normal mode', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, { document: { roots }, location: { currentParentId: null, selectedNodeId: 'meet' } })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const meet = window.locator('.node-row[data-node-id="meet"] .node-input')
-    await setCursor(meet, 16)
-    await window.keyboard.press('v')
-    for (let step = 0; step < 5; step += 1) await window.keyboard.press('l')
-
-    await window.keyboard.press('Meta+Shift+p')
-    await window.getByRole('combobox', { name: 'Command' }).fill('toggle-keyword')
-    await window.keyboard.press('Enter')
-
-    await expect(window.locator('.command-error[role="status"]')).toHaveText('Added keyword “Top Bob”.')
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await expect(meet).toBeFocused()
   })
 })
 

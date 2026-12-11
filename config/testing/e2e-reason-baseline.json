@@ -25,7 +25,6 @@
   "e2e/electron/strikethrough.spec.ts": 4,
   "e2e/electron/tab-structure.spec.ts": 1,
   "e2e/electron/tree-date-visualization.spec.ts": 2,
-  "e2e/electron/vim-leader.spec.ts": 2,
   "e2e/electron/vim-search.spec.ts": 3,
   "e2e/electron/windowed-list.spec.ts": 1
 }

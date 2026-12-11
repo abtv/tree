@@ -23,11 +23,12 @@ export function isNeutralKeydown(key: string): boolean {
 
 /**
  * The Vim command a special key stands for in Normal and character Visual mode (`:help <Left>`,
- * `<S-Right>`, `<Home>`, `<End>`, `<BS>`, `<Del>`), so these keys reuse the command they name.
+ * `<S-Right>`, `<Home>`, `<End>`, `<BS>`, `<Space>`, `<Del>`), so these keys reuse the command they name.
  */
 function aliasFor(key: string, shiftKey: boolean): string | undefined {
   if (key === 'ArrowLeft') return shiftKey ? 'b' : 'h'
   if (key === 'ArrowRight') return shiftKey ? 'w' : 'l'
+  if (key === ' ') return 'l'
   if (key === 'Home') return '0'
   if (key === 'End') return '$'
   if (key === 'Backspace') return 'h'
@@ -52,7 +53,7 @@ export function aliasVimKeyEvent<E extends { key: string; shiftKey: boolean }>(
   if (alias === undefined || state === undefined) return event
   const pending = state.pending
   if (pending?.awaiting !== undefined) return event
-  // After a prefix (`g`, `z`, a text-object `i`/`a`, or Leader) a special key is not a command, so
+  // After a prefix (`g`, `z`, or a text-object `i`/`a`) a special key is not a command, so
   // the raw key cancels it as in Vim.
   if (pending?.prefix !== undefined) return event
   if (event.key === 'Delete' && removeVimCountDigit(state)) return undefined

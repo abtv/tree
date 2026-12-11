@@ -311,7 +311,7 @@ function TabColumnResizer({ onResize }: { onResize: (width: number) => void }): 
     current.root.style.setProperty(TAB_COLUMN_WIDTH_PROPERTY, `${shown}px`)
     onResize(shown)
   }
-  // The column can close during a drag, when a tab closes or Vim help opens; the drag then changes nothing.
+  // The column can close during a drag, when a tab closes or the column is hidden; the drag then changes nothing.
   useEffect(
     () => () => {
       if (resize.current) restoreColumnWidth(resize.current)

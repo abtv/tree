@@ -1,7 +1,7 @@
 // An open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an
-// `aria-modal` dialog (Global Search, the image preview) takes the keyboard from the notes. The command panel and Vim
-// help are not blocking surfaces here: the listeners that must yield to them receive them as `blocked` props, and
-// `runWorkspaceTabAction` in `App.tsx` checks them for the tab actions.
+// `aria-modal` dialog (Global Search, the image preview) takes the keyboard from the notes. The command panel and
+// Trash are not blocking surfaces here: the listeners that must yield to them receive them as `blocked` props, and
+// `runWorkspaceTabAction` in `App.tsx` checks the command panel for the tab actions.
 // `docs/architecture/interaction.md` §8.12 records which listener yields to which surface.
 const BLOCKING_SURFACE = 'dialog[open], [role="dialog"][aria-modal="true"]'
 

@@ -14,6 +14,7 @@ describe('Vim special-key aliases', () => {
     ['Home', false, '0'],
     ['End', false, '$'],
     ['Backspace', false, 'h'],
+    [' ', false, 'l'],
     ['Delete', false, 'x'],
   ] as const)('dispatches %s (Shift %s) as %s in Normal and Visual mode', (key, shiftKey, alias) => {
     expect(aliasVimKeyEvent(event(key, shiftKey), 'normal', {})?.key).toBe(alias)
@@ -37,7 +38,6 @@ describe('Vim special-key aliases', () => {
 
   it.each([
     ['an awaited character', { count: '', motionCount: '', awaiting: 'f' }],
-    ['a Leader continuation', { count: '', motionCount: '', prefix: 'leader' }],
     ['a text-object prefix', { count: '', motionCount: '', operator: 'd', prefix: 'i' }],
     ['a g prefix', { count: '2', motionCount: '', prefix: 'g' }],
     ['a z prefix', { count: '', motionCount: '', prefix: 'z' }],
@@ -45,6 +45,21 @@ describe('Vim special-key aliases', () => {
     const original = event('ArrowLeft')
 
     expect(aliasVimKeyEvent(original, 'normal', { pending } as VimCommandState)).toBe(original)
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  it('keeps Space as the character that f, t and r await', () => {
+    const original = event(' ')
+
+    for (const awaiting of ['f', 't', 'r'] as const)
+      expect(aliasVimKeyEvent(original, 'normal', { pending: { count: '', motionCount: '', awaiting } })).toBe(original)
+  })
+
+  // @requirement PRODUCT.md §20.2.33
+  it('gives Space to an operator as l, so d Space deletes one character', () => {
+    const state: VimCommandState = { pending: { count: '', motionCount: '', operator: 'd' } }
+
+    expect(aliasVimKeyEvent(event(' '), 'normal', state)?.key).toBe('l')
   })
 
   it('removes the last typed count digit with Delete', () => {

@@ -107,7 +107,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
 ### 20.14 Search
 
-`Cmd+;` opens the same Search in Tree and Vim Help (§20.2.32), in standard editing and every Vim mode. On desktop `Cmd+T` opens that same Search instead of immediately creating a workspace tab (§27.1). Vim also opens Search with `<Leader>s`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same Search in Tree and in Trash (§27.6), in standard editing and every Vim mode. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3. Keywords (§20.16) are not results; their occurrences are ordinary node text. Results update as the input changes.
@@ -182,7 +182,7 @@ Query preparation and matching retain only the current terms, result list and an
 * On desktop, Search reuses a tab that already shows the location this rule opens: the target’s own tab for a branch or a leaf that already has one, otherwise its parent for a leaf. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab, it keeps its caret.
 * Without a matching tab, Search shows the result in the ordinary tab specified by §27.5. The browser opens results in place.
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
-* From Vim Help, dismissal restores the reference selection. Opening a result dismisses Help and opens the note in the Tree view. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
+* From Trash, dismissal restores the selected Trash row. Opening a note result leaves Trash and opens the note in its tab. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
 * Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.
 * IME composition in the search field owns its keys. Tab during composition does not move focus out of Search. Escape during composition neither clears the search field nor closes Search. Using the field's clear button ends composition and restores ordinary Search keys.
 * Opening, closing and list changes have no animation.

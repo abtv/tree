@@ -50,7 +50,8 @@ export function useWorkspaceTabs({
   /** Whether the user hid the tab column (§27.4), which the View menu reports as Show Sidebar. */
   sidebarHidden: boolean
   vimCommandState: VimCommandState
-  vim: { readonly enabled: boolean; readonly mode: VimMode; readonly helpOpen: boolean }
+  /** `readOnlyOpen`: Trash handles its own Vim tab keys (`gt`, `gT`). */
+  vim: { readonly enabled: boolean; readonly mode: VimMode; readonly readOnlyOpen: boolean }
   run: (action: WorkspaceTabAction) => void
   registerMenuCommands?: ((run: (command: TabMenuCommand) => void) => () => void) | undefined
   onMenuStateChange?: ((state: TabMenuState) => void) | undefined
@@ -91,7 +92,7 @@ export function useWorkspaceTabs({
       if (
         vimState.enabled &&
         vimState.mode === 'normal' &&
-        !vimState.helpOpen &&
+        !vimState.readOnlyOpen &&
         !target?.closest(TEXT_ENTRY_SURFACES)
       ) {
         const selected = workspaceTabVimCommand(event, vimCommandState.pending, current)

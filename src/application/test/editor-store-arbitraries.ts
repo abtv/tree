@@ -329,7 +329,7 @@ export async function applyCommand(
       store.toggleMarkNode()
       break
     case 'keyword': {
-      // `<Leader>tk` on a caret or a short Visual range anywhere in some node's text.
+      // `toggle-keyword` on a caret or a short Visual range anywhere in some node's text.
       const node = nodes[action.a % nodes.length]!
       const start = action.b % (node.text.length + 1)
       store.toggleKeyword(node.id, start, start + (action.text.length % 4))

@@ -35,7 +35,7 @@ When leaving the window closes the focused surface, as it cancels unconfirmed se
 
 `Cmd+Q` quits the application, including when focus is in an editable node.
 
-If the application rejects the quit request, the application stays open and the reason appears as an operation error (§20.15). This applies to `Cmd+Q` in an editor, the `quit` command (§20.2.30) and `<Leader>q` (§20.2.32).
+If the application rejects the quit request, the application stays open and the reason appears as an operation error (§20.15). This applies to `Cmd+Q` in an editor and the `quit` command (§20.2.30).
 
 ### 9.2 Window Close
 

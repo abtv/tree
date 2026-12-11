@@ -4,11 +4,11 @@
 
 The desktop window holds one or more workspace tabs. A workspace tab is a separate place in the same notes, as a tab in a code editor is a separate view of the same project: every tab shows the one document, so a change made in one tab appears in every other tab. The browser version has no workspace tabs (§1.4); the browser keeps its own tab shortcuts.
 
-The tab commands are available while the notes are open. They do nothing while a dialog, an image preview, the command panel or the Vim help is open; their menu items are then disabled.
+The tab commands are available while the notes are open. They do nothing while a dialog, an image preview or the command panel is open; their menu items are then disabled.
 
 ### 27.1 Opening and Closing Tabs
 
-* `Cmd+T` opens Search (§20.14). It creates no tab until the user chooses a destination that needs one. A new tab opens after the active tab within the group order of §27.5 and becomes active.
+* Global Search (§20.14) opens a tab only when the user chooses a destination that needs one. A new tab opens after the active tab within the group order of §27.5 and becomes active. Tree has no `Cmd+T` shortcut: it opens no empty tab, so the key does nothing.
 * Global Search activates a tab that already shows the location its result opens, or shows the result in the ordinary tab (§20.14.7).
 * `Cmd+W` and **File > Close Tab** close the active tab. The tab to its right becomes active, or the tab to its left when the closed tab was the last one. With one tab, `Cmd+W` does nothing and never closes the window; Close Tab is disabled. This deliberately differs from the macOS convention (§1.3): closing the main window quits Tree (§9.2), so a repeated `Cmd+W` must not end the application. A starred or marked tab does not close (§27.5).
 * A tab's close button and a middle click close that tab, when its node is ordinary (§27.5). Closing an inactive tab keeps the active tab and its place.
@@ -37,7 +37,7 @@ All tabs share the document, Undo and Redo history (§10) and node folds (§2.4)
 
 ### 27.4 Tab Column
 
-While two or more tabs are open or the only tab is starred or marked, the tabs are listed one per row in a column at the left edge of the window, as in a macOS sidebar. The column runs the full height of the window, and the location bar in the window's top strip (§20.5), the content and the status bar start at its right edge. A single ordinary tab uses the full window. While the Vim help is open, it hides the column as it hides the location bar.
+While two or more tabs are open or the only tab is starred or marked, the tabs are listed one per row in a column at the left edge of the window, as in a macOS sidebar. The column runs the full height of the window, and the location bar in the window's top strip (§20.5), the content and the status bar start at its right edge. A single ordinary tab uses the full window.
 
 * The window controls sit at the top of the column, level with the location path. The tabs start right below them.
 * The tab title is the text of the tab's current parent. At the top level it is the outline root icon followed by `Top level`. A current parent without text is titled `Untitled`. A long title ends with an ellipsis, and the full title appears in a tooltip.
@@ -64,7 +64,7 @@ While two or more tabs are open or the only tab is starred or marked, the tabs a
 
 On desktop, deleting whole nodes keeps their complete branches in Trash, including their images. The newest deletion appears first, using the order in which commands changed the notes. Branches removed by one command keep their prior sibling order. Trash keeps at most 500 deleted roots and drops the oldest complete branches to stay within that limit. Descendants count as part of their root. Deleting an empty node without an image or children adds no Trash entry. Joining nodes or editing their text keeps the ordinary editing behavior without adding Trash entries. Browser deletions do not add Trash entries.
 
-**Open Trash** in the command panel and **Trash** in Global Search open the same workspace tab, or select it when it is already open. The tab uses the ordinary tab controls and shows a bin icon with the title `Trash`. It shows deleted roots collapsed on first opening. A user can expand and enter branches, find and copy text, and view images. Vim navigation and folds work when Vim is enabled. The outline is read-only and offers no command to restore a chosen entry. Global Search returns live notes and desktop destinations (§20.14).
+**Open Trash** in the command panel and **Trash** in Global Search open the same workspace tab, or select it when it is already open. The tab uses the ordinary tab controls and shows a bin icon with the title `Trash`. It shows deleted roots collapsed on first opening. A user can expand and enter branches, find and copy text, and view images. Vim navigation and folds work when Vim is enabled; `Space` and `Backspace` do nothing on a Trash row. The outline is read-only and offers no command to restore a chosen entry. Global Search returns live notes and desktop destinations (§20.14).
 
 Undo and Redo invoked in Trash act on the shared session history (§10), including changes to Trash. A successful command shows the change in a notes tab. A command with no history entry leaves Trash active. Opening a live Search result or choosing the top-level breadcrumb also switches to a notes tab. Local Find closes when leaving the tab.
 

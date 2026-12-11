@@ -22,7 +22,7 @@ it('keeps the location toolbar outside the scrolling content area, with an opaqu
   document.head.append(sheet)
   document.body.append(viewport)
   try {
-    for (const className of ['scroll-viewport', 'vim-help-view']) {
+    for (const className of ['scroll-viewport', 'read-only-outline']) {
       viewport.className = className
       const computed = getComputedStyle(viewport)
       expect(computed.overflowY).toBe('auto')

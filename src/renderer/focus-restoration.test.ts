@@ -107,9 +107,9 @@ it('ignores a disconnected origin and leaves the new focus destination alone', (
   expect(document.activeElement).toBe(destination)
 })
 
-it('restores a read-only Vim help heading without projecting an editor selection', () => {
+it('restores a read-only Trash heading without projecting an editor selection', () => {
   const heading = document.createElement('div')
-  heading.className = 'node-text vim-help-node current-parent-input'
+  heading.className = 'node-text read-only-node current-parent-input'
   heading.tabIndex = 0
   document.body.append(heading)
   const restore = captureFocusRestoration(heading)

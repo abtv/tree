@@ -38,9 +38,9 @@ interface KeyboardContext {
   openFind(): void
 }
 
-// Help uses the Tree motion algorithms and the text commands of read-only rows.
+// A read-only outline (Trash) uses the Tree motion algorithms and the text commands of read-only rows.
 // It never dispatches a document edit or passes a key to the editable Tree handler.
-export function navigateVimHelp({
+export function navigateReadOnlyOutline({
   event,
   store,
   node,

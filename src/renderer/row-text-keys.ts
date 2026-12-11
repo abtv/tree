@@ -31,8 +31,8 @@ export function rowCaretMode(vim: VimTextCommandState | undefined): RowCaretMode
 }
 
 /**
- * Caret motion, selection and copy over the text of a read-only row, such as a row of the Vim shortcut
- * reference (`docs/PRODUCT.md` §20.2.32). It never changes the document: every other key stays inert there.
+ * Caret motion, selection and copy over the text of a read-only row, such as a Trash row (`docs/PRODUCT.md`
+ * §27.6). It never changes the document: every other key stays inert there.
  * Returns whether the key was consumed; the caller prevents the default action either way.
  */
 export function handleRowTextKey(context: RowTextKeyContext): boolean {

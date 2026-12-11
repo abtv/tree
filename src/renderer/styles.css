@@ -204,7 +204,7 @@ textarea {
 }
 
 .scroll-viewport,
-.vim-help-view {
+.read-only-outline {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -220,21 +220,21 @@ textarea {
   scroll-timeline: none;
 }
 
-.vim-help-view {
+.read-only-outline {
   position: absolute;
   inset: var(--location-bar-height) 0 var(--status-bar-height);
   outline: none;
 }
 
-.tree-app-tab-column .vim-help-view {
+.tree-app-tab-column .read-only-outline {
   inset-inline-start: var(--tab-column-width);
 }
 
-.vim-help-view .current-parent-input {
+.read-only-outline .current-parent-input {
   margin: 0;
 }
 
-.vim-help-node:focus {
+.read-only-node:focus {
   outline: none;
 }
 
@@ -737,7 +737,7 @@ body:not(.node-drag-active) .location-link:hover {
   content: '';
 }
 
-.vim-help-view .node-enter-control[aria-hidden='true'] {
+.read-only-outline .node-enter-control[aria-hidden='true'] {
   pointer-events: none;
 }
 

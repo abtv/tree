@@ -48,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A node row with its editor, or with `synthetic`, a read-only Vim help heading with drawn caret and selection marks. */
+/** A node row with its editor, or with `synthetic`, a read-only Trash heading with drawn caret and selection marks. */
 function fixture(synthetic = false) {
   const root = document.createElement('main')
   root.className = 'tree-app vim-state-normal'
@@ -57,7 +57,7 @@ function fixture(synthetic = false) {
   // A heading without a native editor measures its whole row.
   row.style.lineHeight = '20px'
   const input = document.createElement('div')
-  input.className = synthetic ? 'node-text vim-help-node current-parent-input' : 'node-input'
+  input.className = synthetic ? 'node-text read-only-node current-parent-input' : 'node-input'
   input.tabIndex = 0
   input.textContent = 'First line second line third line'
   input.style.lineHeight = '20px'

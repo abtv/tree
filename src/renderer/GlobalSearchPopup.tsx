@@ -325,11 +325,9 @@ export function GlobalSearchPopup({
       return
     }
     beforeVisit()
-    // From Help the notes editor takes focus back only in `beforeVisit`.
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
-    // The store decides whether workspace tabs apply. A result records the live caret, which leaving Help may
-    // have restored.
+    // The store decides whether workspace tabs apply. A result records the live caret of the place being left.
     store.openSearchResult(target.id, caret ?? openingCaret.current)
   }
 
@@ -384,7 +382,7 @@ export function GlobalSearchPopup({
         !event.shiftKey &&
         !event.altKey &&
         !shortcuts.hasNonPrimaryCtrl(event) &&
-        (event.key === ';' || (workspaceTabsAvailable && event.key.toLowerCase() === 't'))
+        event.key === ';'
       if (items !== undefined) {
         if (searchShortcut) {
           event.preventDefault()

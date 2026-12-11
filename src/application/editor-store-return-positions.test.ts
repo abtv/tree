@@ -173,7 +173,7 @@ describe('return positions when leaving a node', () => {
     expect(returnRowTop(store)).toBe(300)
   })
 
-  // @requirement PRODUCT.md §20.2.32
+  // @requirement PRODUCT.md §7.1
   it('restores the entered root row when navigating directly to the root from a deeper level', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 300)

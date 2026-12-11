@@ -44,7 +44,7 @@ async function openTrash(page: Page) {
 }
 
 async function searchForTrash(page: Page) {
-  await page.keyboard.press('Meta+t')
+  await page.keyboard.press('Meta+;')
   await page.getByRole('searchbox').fill('Trash')
   const results = page.getByRole('listbox', { name: 'Search results' })
   await expect(results).toHaveAttribute('aria-busy', 'false')
@@ -153,7 +153,7 @@ test.describe('Trash in standard editing', () => {
       const find = window.getByRole('region', { name: 'Find in current view' })
       const input = find.getByRole('textbox', { name: 'Search' })
       const count = find.getByRole('status')
-      const older = outline(window).locator('[data-help-node="older"]')
+      const older = outline(window).locator('[data-read-only-node="older"]')
       const command = window.getByRole('combobox', { name: 'Command' })
 
       await window.keyboard.press('Meta+f')
@@ -228,7 +228,7 @@ test.describe('Trash Vim navigation', () => {
       await window.keyboard.press('/')
       await window.getByRole('textbox', { name: 'Search', exact: true }).fill('Line 4000')
       await window.keyboard.press('Enter')
-      const match = list.locator('[data-help-node="child-3999"]')
+      const match = list.locator('[data-read-only-node="child-3999"]')
       await expect(match).toHaveText('Line 4000')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
@@ -247,24 +247,104 @@ test.describe('Trash Vim navigation', () => {
 
       await searchForTrash(window)
       await expect(trashTab(window)).toHaveCount(1)
-      await expect(list.getByText('Trash is empty.')).toBeVisible()
-      const help = window.getByRole('region', { name: 'Vim shortcuts (read only)' })
-      await window.keyboard.type(' hh')
-      await expect(help).toBeVisible()
-      await searchForTrash(window)
-      await expect(help).toHaveCount(0)
       await expect(list.getByText('Trash is empty.')).toBeFocused()
       await window.keyboard.press('Control+r')
       await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
       await expect(node(window, 1)).toHaveValue('Project notebook')
+    },
+  )
 
-      await searchForTrash(window)
-      await window.keyboard.type(' hh')
-      await expect(help).toBeVisible()
-      await window.keyboard.type(' r')
-      await expect(help).toHaveCount(0)
+  // @requirement PRODUCT.md §20.2.26
+  // @requirement PRODUCT.md §20.14
+  test(
+    'finds deleted rows with n and N and opens notes Search from the native menu over a Find draft',
+    { tag: ['@input', '@boundary'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [notebook],
+          trash: [note('kept', 'Kept row'), note('alpha', 'Deleted alpha'), note('beta', 'Deleted beta')],
+        },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await openTrash(window)
+      const list = outline(window)
+      const find = window.getByRole('textbox', { name: 'Search', exact: true })
+      const search = window.getByRole('searchbox', { name: 'Search query' })
+      const first = list.locator('[data-read-only-node="alpha"]')
+      const next = list.locator('[data-read-only-node="beta"]')
+      await expect(list.locator('[data-read-only-node="kept"]')).toBeFocused()
+
+      await window.keyboard.press('/')
+      await find.fill('Deleted')
+      await window.keyboard.press('Enter')
+      await expect(first).toBeFocused()
+      await expect(list.locator('.search-match-current')).toHaveText('Deleted')
+      await window.keyboard.press('n')
+      await expect(next).toBeFocused()
+      await window.keyboard.press('N')
+      await expect(first).toBeFocused()
+
+      await window.keyboard.press('Meta+f')
+      await expect(find).toHaveValue('Deleted')
+      await find.fill('unconfirmed draft')
+      await clickApplicationMenuItem(app, 'Edit', 'Search…')
+
+      await expect(search).toBeFocused()
+      await expect(find).toHaveCount(0)
+      await search.fill('Project notebook')
+      const result = window.getByRole('dialog', { name: 'Search' }).getByText('Project notebook', { exact: true })
+      await expect(result).toBeVisible()
+      await window.keyboard.press('Escape')
+      await expect(first).toBeFocused()
+      await window.keyboard.press('Meta+f')
+      await expect(find).toHaveValue('Deleted')
+      await window.keyboard.press('Escape')
+      await expect(first).toBeFocused()
+
+      await window.keyboard.press('Meta+;')
+      await search.fill('Project notebook')
+      await expect(result).toBeVisible()
+      await window.keyboard.press('Enter')
       await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
       await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveValue('Project notebook')
+    },
+  )
+
+  // @requirement PRODUCT.md §20.14
+  test(
+    'lets the Trash Find input finish composition before a native Search menu command',
+    { tag: ['@boundary', '@input'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [notebook], trash: [archived] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await openTrash(window)
+      const row = outline(window).locator('[data-read-only-node="older"]')
+      const find = window.getByRole('textbox', { name: 'Search', exact: true })
+      const search = window.getByRole('searchbox', { name: 'Search query' })
+      await expect(row).toBeFocused()
+      await window.keyboard.press('/')
+      const ime = await window.context().newCDPSession(window)
+      await ime.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 })
+      await expect(find).toHaveValue('日')
+
+      await clickApplicationMenuItem(app, 'Edit', 'Search…')
+
+      await expect(find).toBeFocused()
+      await expect(find).toHaveValue('日')
+      await expect(search).toHaveCount(0)
+      await ime.send('Input.insertText', { text: '日本' })
+      await expect(find).toHaveValue('日本')
+      await clickApplicationMenuItem(app, 'Edit', 'Search…')
+      await expect(search).toBeFocused()
+      await window.keyboard.press('Escape')
+      await expect(row).toBeFocused()
+      await ime.detach()
     },
   )
 
@@ -283,7 +363,7 @@ test.describe('Trash Vim navigation', () => {
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await openTrash(window)
       const vimFind = window.getByLabel('Find in Trash')
-      const match = outline(window).locator('[data-help-node="archive-1"]')
+      const match = outline(window).locator('[data-read-only-node="archive-1"]')
 
       await window.keyboard.press('/')
       await vimFind.getByRole('textbox', { name: 'Search' }).fill('Deleted')

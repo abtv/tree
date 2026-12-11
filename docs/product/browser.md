@@ -17,7 +17,7 @@ button when present. It opens the About dialog, which §9.4 defines.
 
 The browser Tree menu temporarily borrows editing focus. Closing it with Escape,
 its trigger, or a setting action returns focus to the previous connected node
-editor or Vim Help row, keeping the caret, selection
+editor, keeping the caret, selection
 direction and editing mode/session.
 Vim toggles apply their own documented result.
 
@@ -134,7 +134,7 @@ An archive holds at most 65,535 entries (`document.json` and 65,534 images). `do
 
 ### 24.3 Export
 
-**Export Notes…** is available in every supported browser, including via `<Leader>fe` when Vim Normal applies (§20.2.32). It is disabled in the locked save-failure state (§16.2) and while another export or an import (§24.4) runs.
+**Export Notes…** is available in every supported browser. It is disabled in the locked save-failure state (§16.2) and while another export or an import (§24.4) runs.
 
 Choosing it closes the menu and first saves pending edits, as Quit does. It then exports the saved document and every referenced image in browser storage. Stored images that the document does not reference are not exported. Export never changes the stored notes.
 
@@ -163,7 +163,7 @@ In a browser that supports folder backup (§24.5), an archive-limit refusal adds
 
 Desktop import uses the same archive validation with the replacement behavior of §25.
 
-**Import Notes…** is available in every supported browser, including via `<Leader>fi` when Vim Normal applies (§20.2.32). It is disabled in the locked save-failure state (§16.2) and while an export or another import runs. It stays available when the stored document cannot be opened, so an archive can replace invalid stored notes.
+**Import Notes…** is available in every supported browser. It is disabled in the locked save-failure state (§16.2) and while an export or another import runs. It stays available when the stored document cannot be opened, so an archive can replace invalid stored notes.
 
 Choosing it closes the menu and opens the browser's file chooser. After a file is chosen, Tree saves pending edits, as Quit does, and checks the archive in the background while editing remains available. The panel of §24.3 shows `Importing Notes…`, then `Importing Notes… 3 of 120 images`, with **Cancel**.
 

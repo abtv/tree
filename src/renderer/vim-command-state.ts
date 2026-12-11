@@ -1,10 +1,4 @@
-import type {
-  VimFindCommand,
-  VimLeaderPrefix,
-  VimPendingCommand,
-  VimRepeatChange,
-  VimStructuralChange,
-} from './vim-keyboard-types'
+import type { VimFindCommand, VimPendingCommand, VimRepeatChange, VimStructuralChange } from './vim-keyboard-types'
 import { parseCount } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
 
@@ -78,117 +72,9 @@ export function discardUnfinishedCommand(state: VimCommandState): boolean {
   return true
 }
 
-export type VimLeaderCommand =
-  | 'global-search'
-  | 'go-to-root'
-  | 'quit'
-  | 'toggle-mark'
-  | 'toggle-keyword'
-  | 'toggle-star'
-  | 'toggle-fold'
-  | 'show-about'
-  | 'show-vim-help'
-  | 'export-notes'
-  | 'import-notes'
-  | 'toggle-always-on-top'
-  | 'cycle-appearance'
-
-const VIM_LEADER_TIMEOUT_MS = 2_000
-
-function isVimLeaderPending(
-  pending: VimPendingCommand | undefined,
-): pending is Extract<VimPendingCommand, { prefix: VimLeaderPrefix }> {
-  return (
-    pending?.prefix === 'leader' ||
-    pending?.prefix === 'leader-toggle' ||
-    pending?.prefix === 'leader-help' ||
-    pending?.prefix === 'leader-file'
-  )
-}
-
-function leaderGroup(key: string): VimLeaderPrefix | undefined {
-  if (key === 't') return 'leader-toggle'
-  if (key === 'h') return 'leader-help'
-  if (key === 'f') return 'leader-file'
-  return undefined
-}
-
-export function hasPendingVimLeader(state: VimCommandState): boolean {
-  return isVimLeaderPending(state.pending)
-}
-
-export function cancelVimLeader(state: VimCommandState): void {
-  if (hasPendingVimLeader(state)) clearPending(state)
-}
-
-/**
- * Whether a Leader sequence is still unfinished at `timeStamp`. The deadline is checked only when a
- * key arrives, so every reader that decides a key's owner asks here and an expired sequence is
- * discarded instead of holding that key back.
- */
-export function hasLiveVimLeader(state: VimCommandState, timeStamp?: number): boolean {
-  const pending = state.pending
-  if (!isVimLeaderPending(pending)) return false
-  if (pending.deadline === undefined || timeStamp === undefined || timeStamp <= pending.deadline) return true
-
-  clearPending(state)
-  return false
-}
-
-/** Resolve Tree's Normal-mode Leader mappings without stealing a Vim command's awaited key. */
-export function advanceVimLeader(
-  state: VimCommandState,
-  key: string,
-  repeat: boolean,
-  timeStamp?: number,
-): VimLeaderCommand | 'consumed' | undefined {
-  // Expire before classifying this key so an expired prefix cannot swallow ordinary Vim input.
-  hasLiveVimLeader(state, timeStamp)
-
-  const pending = state.pending
-  const deadline = timeStamp === undefined ? undefined : timeStamp + VIM_LEADER_TIMEOUT_MS
-  if (!isVimLeaderPending(pending)) {
-    if (pending !== undefined || key !== ' ') return undefined
-    if (!repeat) {
-      state.pending = { count: '', motionCount: '', prefix: 'leader', deadline }
-      state.verticalGoal = undefined
-    }
-    return 'consumed'
-  }
-  if (repeat) return 'consumed'
-  const { prefix } = pending
-  const group = prefix === 'leader' ? leaderGroup(key) : undefined
-  if (group !== undefined) {
-    state.pending = { count: '', motionCount: '', prefix: group, deadline }
-    return 'consumed'
-  }
-
-  clearPending(state)
-  if (prefix === 'leader-help') {
-    if (key === 'a') return 'show-about'
-    return key === 'h' ? 'show-vim-help' : 'consumed'
-  }
-  if (prefix === 'leader-file') {
-    if (key === 'e') return 'export-notes'
-    return key === 'i' ? 'import-notes' : 'consumed'
-  }
-  if (prefix === 'leader-toggle') {
-    if (key === 'm') return 'toggle-mark'
-    if (key === 'k') return 'toggle-keyword'
-    if (key === 's') return 'toggle-star'
-    if (key === 't') return 'cycle-appearance'
-    return key === 'f' ? 'toggle-always-on-top' : 'consumed'
-  }
-  if (key === 's') return 'global-search'
-  if (key === 'r') return 'go-to-root'
-  if (key === 'q') return 'quit'
-  if (key === 'e') return 'toggle-fold'
-  return 'consumed'
-}
-
 /**
  * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
- * Read-only rows (the shortcut reference) deliberately recognize zero from the
+ * Read-only rows (Trash) deliberately recognize zero from the
  * command count only and restart a non-operator assembly; editable text retains its assembly.
  * Callers resolve awaited characters and their surface-specific prefixes before offering digits.
  */

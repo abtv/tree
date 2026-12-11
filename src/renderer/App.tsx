@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { flushSync } from 'react-dom'
 import type { TextMatch } from '../domain/text-search'
 import { EditorStore } from '../application/editor-store'
 import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from '../domain/document'
@@ -12,7 +11,7 @@ import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
 import { LocalSearchPanel } from './LocalSearchPanel'
-import { quitTree, toggleKeywordAtCaret, toggleSelectedFold } from './application-commands'
+import { toggleKeywordAtCaret } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { createOutlineStore } from '../application/read-only-outline'
@@ -20,9 +19,6 @@ import { ReadOnlyOutline, type ReadOnlyOutlineControls } from './ReadOnlyOutline
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
-import { cancelVimLeader, type VimLeaderCommand } from './vim-command-state'
-import { useVimLeaderRouting } from './vim-leader-keys'
-import { VimHelpView } from './VimHelpView'
 import { prepareVimCommand } from './vim-session-finish'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
@@ -51,7 +47,7 @@ import { useLineNumbers } from './use-line-numbers'
 import { BooleanPreference, type EditingPreferences } from './editing-preferences'
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
-import { captureFocusRestoration, getCaret } from './editor-dom'
+import { getCaret } from './editor-dom'
 import { StatusBar } from './StatusBar'
 import { TAB_COLUMN_WIDTH_PROPERTY, WorkspaceTabBar } from './WorkspaceTabBar'
 import { tabColumnWidth } from './workspace-tab-drag'
@@ -168,21 +164,8 @@ export function App({
   const appliedVim = useRef(vimEnabled)
   usePopupNavigation(vimEnabled)
   const [vimMode, setVimMode] = useState<VimMode>(vimEnabled ? 'normal' : 'insert')
-  const [vimHelpOpen, setVimHelpOpen] = useState(false)
-  const [vimHelpStatusTarget, setVimHelpStatusTarget] = useState<HTMLDivElement | null>(null)
+  const [outlineStatusTarget, setOutlineStatusTarget] = useState<HTMLDivElement | null>(null)
   const outlineControls = useRef<ReadOnlyOutlineControls | undefined>(undefined)
-  const returnFromVimHelp = useRef<(() => void) | undefined>(undefined)
-  const closeVimHelp = useCallback((): void => setVimHelpOpen(false), [])
-  useLayoutEffect(() => {
-    if (vimHelpOpen) return
-    const restore = returnFromVimHelp.current
-    returnFromVimHelp.current = undefined
-    restore?.()
-  }, [vimHelpOpen])
-  const restoreNotesBeforeViewChange = useCallback((): void => {
-    // A change of place captures the live Tree caret. Release the inert notes and restore that caret first.
-    if (vimHelpOpen) flushSync(closeVimHelp)
-  }, [closeVimHelp, vimHelpOpen])
   const richEditingEnabled = !deferRichEditing || !vimEnabled || vimMode === 'insert' || vimMode === 'replace'
   const [nodeVisualSelection, setNodeVisualSelection] = useState<{ anchorId: string; focusId: string }>()
   const leftCommandKeyPressed = useLeftCommandKey(shortcuts)
@@ -253,7 +236,6 @@ export function App({
     onFoldCommand: applyFoldCommand,
     shortcuts,
   })
-  const routeVimLeaderKey = useVimLeaderRouting(vimTextCommandState)
   const applyVimEnabled = useCallback(
     async (nextValue: boolean): Promise<void> => {
       preferences.vim.set(nextValue)
@@ -279,11 +261,10 @@ export function App({
     )
   }, [vimTextCommandState])
   // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, going to the
-  // root, and a Search result or destination. It leaves the shortcut reference, prepares the
-  // editor as a view change does, and closes Find, which belongs to the place it searched (§27.3), with focus back
-  // in the editor. Returns the caret of the place being left, read from the live editor, when one has focus.
+  // root, and a Search result or destination. It prepares the editor as a view change does, and closes Find, which
+  // belongs to the place it searched (§27.3), with focus back in the editor. Returns the caret of the place being
+  // left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
-    restoreNotesBeforeViewChange()
     if (trashOpen) {
       outlineControls.current?.closeFind()
       return undefined
@@ -306,11 +287,7 @@ export function App({
   )
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
   const showTrash = (): void => {
-    if (!workspaceTabsAvailable || state.status !== 'ready') return
-    if (trashOpen) {
-      restoreNotesBeforeViewChange()
-      return
-    }
+    if (!workspaceTabsAvailable || state.status !== 'ready' || trashOpen) return
     const cursor = prepareForPlaceChange() ?? state.focus.cursor
     store.openWorkspaceTab(cursor, 'trash')
   }
@@ -319,10 +296,9 @@ export function App({
     const current = store.getSnapshot()
     if (current.status === 'ready') store.showRootTab(cursor ?? current.focus.cursor)
   }
-  const readOnlyOpen = vimHelpOpen || trashOpen
-  // Tab commands need no open dialog, Vim help, update block or command panel (`docs/PRODUCT.md` §27). The panel
-  // runs its tab commands after it closes, so it checks the rest.
-  const workspaceTabsReady = state.status === 'ready' && !updateBlocked && !vimHelpOpen
+  // Tab commands need no open dialog, update block or command panel (`docs/PRODUCT.md` §27). The panel runs its tab
+  // commands after it closes, so it checks the rest.
+  const workspaceTabsReady = state.status === 'ready' && !updateBlocked
   const workspaceTabCommand = useRef<(command: WorkspaceTabCommand) => void>(() => undefined)
   const panelWorkspaceTabs = useMemo(
     () =>
@@ -331,12 +307,7 @@ export function App({
         : undefined,
     [workspaceTabsAvailable, workspaceTabsReady],
   )
-  const {
-    bindInput: bindCommandInput,
-    cycleAppearance,
-    ...commandPanel
-  } = useCommandPanel({
-    blocked: vimHelpOpen,
+  const { bindInput: bindCommandInput, ...commandPanel } = useCommandPanel({
     readOnly: trashOpen,
     showTrash,
     showAbout,
@@ -350,7 +321,7 @@ export function App({
     shortcuts,
     store,
     vimEnabled,
-    getVimState: () => (readOnlyOpen ? outlineControls.current?.vim : vimTextCommandState),
+    getVimState: () => (trashOpen ? outlineControls.current?.vim : vimTextCommandState),
     isEditorComposing,
     alwaysOnTop,
     toggleAlwaysOnTop: requestAlwaysOnTopToggle,
@@ -404,7 +375,7 @@ export function App({
     available: workspaceTabsAvailable,
     canChange: canChangeWorkspaceTab && !globalSearchOpen,
     vimCommandState: vimTextCommandState.commandState,
-    vim: { enabled: vimEnabled, mode: vimMode, helpOpen: readOnlyOpen },
+    vim: { enabled: vimEnabled, mode: vimMode, readOnlyOpen: trashOpen },
     sidebarHidden: tabColumnHidden,
     run: runWorkspaceTabAction,
     registerMenuCommands: registerTabCommands,
@@ -424,7 +395,7 @@ export function App({
     completionOpen: completionPopup !== undefined,
     store,
     shortcuts,
-    blocked: commandPanel.open || previewAttachmentId !== undefined || readOnlyOpen,
+    blocked: commandPanel.open || previewAttachmentId !== undefined || trashOpen,
     readEditorCaret: readSearchCaret,
     restoreEditor: restoreSearchFocus,
     beforeOpen: () => {
@@ -456,12 +427,12 @@ export function App({
   useLayoutEffect(() => {
     searchAction.current = (command) => {
       if (command === 'all') openGlobalSearch.current?.()
-      else if (readOnlyOpen) outlineControls.current?.find(command)
+      else if (trashOpen) outlineControls.current?.find(command)
       else if (command === 'find') localSearch.open()
       else if (command === 'restore-editor') restoreSearchFocus()
       else localSearch.navigate(command === 'next' ? 1 : -1)
     }
-  }, [localSearch, restoreSearchFocus, readOnlyOpen])
+  }, [localSearch, restoreSearchFocus, trashOpen])
   useEffect(() => window.treeApi.onFindMenuCommand?.((command) => searchAction.current(command)), [])
   useEffect(() => registerSearchCommands?.((command) => searchAction.current(command)), [registerSearchCommands])
   useLayoutEffect(() => {
@@ -471,7 +442,7 @@ export function App({
       appliedVim.current = nextValue
       // Disabling Vim hides visible search as Escape does; folds that a text click left to search stay open
       // (§20.2.31). A focused `/` prompt unmounts with it, so the editor takes focus back first.
-      if (!nextValue && trashOpen && !vimHelpOpen) outlineControls.current?.disableVim()
+      if (!nextValue && trashOpen) outlineControls.current?.disableVim()
       if (!nextValue && store.search.session.getSnapshot().visible) {
         const active = document.activeElement
         const prompted = active instanceof Element && active.closest('.search-input-line') !== null
@@ -483,7 +454,7 @@ export function App({
     const remove = preferences.vim.subscribe(apply)
     apply()
     return remove
-  }, [preferences, setVimEditing, store, trashOpen, vimHelpOpen])
+  }, [preferences, setVimEditing, store, trashOpen])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
   useScrollRestoration(store, state.status === 'ready')
   useLayoutEffect(() => {
@@ -724,59 +695,7 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
 
-  const dispatchLeaderCommand = (command: VimLeaderCommand | 'consumed', fromHelp = false): void => {
-    if (fromHelp) {
-      // A reference row is not a note. Never send document-changing commands to the hidden editor.
-      if (
-        command === 'toggle-mark' ||
-        command === 'toggle-star' ||
-        command === 'toggle-keyword' ||
-        command === 'import-notes'
-      )
-        return
-    } else store.search.interruptNavigation()
-    if (command === 'global-search') openGlobalSearch.current?.()
-    else if (command === 'go-to-root') {
-      const current = store.getSnapshot()
-      if (updateBlocked || current.status !== 'ready') return
-      if (trashOpen) {
-        closeTrashView()
-        return
-      }
-      // At the Tree root the command does nothing; from Help it still leaves the reference (§20.2.32).
-      if (showsTreeRoot(current)) {
-        if (fromHelp) {
-          // No place changes, so Find stays. Leaving the reference still ends character Visual.
-          restoreNotesBeforeViewChange()
-          beforeViewChange()
-        }
-        return
-      }
-      store.navigateToRoot(prepareForPlaceChange())
-    } else if (command === 'quit') void quitTree(store)
-    else if (command === 'toggle-mark') store.toggleMarkNode()
-    else if (command === 'toggle-keyword') {
-      const text = toggleKeywordAtCaret(store, vimTextCommandState)
-      if (text !== undefined) commandPanel.showMessage(text)
-    } else if (command === 'toggle-star') store.toggleStarNode()
-    else if (command === 'show-about') showAbout?.()
-    else if (command === 'show-vim-help') {
-      if (updateBlocked) return
-      if (fromHelp) closeVimHelp()
-      else {
-        returnFromVimHelp.current = captureFocusRestoration(document.activeElement, 'native')
-        setVimHelpOpen(true)
-      }
-    } else if (command === 'export-notes' || command === 'import-notes') {
-      if (!updateBlocked) void commandPanel.runFileCommand(command)
-    } else if (command === 'toggle-always-on-top') {
-      if (alwaysOnTopAvailable && !updateBlocked) toggleAlwaysOnTop()
-    } else if (command === 'toggle-fold') toggleSelectedFold(store, vimTextCommandState)
-    else if (command === 'cycle-appearance') cycleAppearance()
-  }
-
-  // Help hides the tab column together with the location bar (§27.4).
-  const showsTabColumn = hasWorkspaceTabColumn(workspaceTabs) && !tabColumnHidden && !vimHelpOpen
+  const showsTabColumn = hasWorkspaceTabColumn(workspaceTabs) && !tabColumnHidden
 
   return (
     <main
@@ -788,25 +707,7 @@ export function App({
       onMouseDown={(event) => blankPress.press(event.nativeEvent)}
       onContextMenu={() => blankPress.contextMenu()}
       onMouseUp={() => blankPress.settle()}
-      onBlurCapture={() => cancelVimLeader(vimTextCommandState.commandState)}
-      onPointerDownCapture={() => cancelVimLeader(vimTextCommandState.commandState)}
-      onKeyDownCapture={(event) => {
-        blankPress.settle()
-        if (vimHelpOpen) {
-          const target = event.target
-          if (!(target instanceof Element) || target.closest('dialog, [role="dialog"]')) return
-          if (event.key === 'Escape' && !target.closest('.vim-help-view, .vim-search-line')) {
-            event.preventDefault()
-            event.stopPropagation()
-            closeVimHelp()
-          }
-          return
-        }
-        if (trashOpen) return
-        if (!vimEnabled || isEditorComposing(event.target)) return
-        const command = routeVimLeaderKey(event)
-        if (command !== undefined) dispatchLeaderCommand(command)
-      }}
+      onKeyDownCapture={() => blankPress.settle()}
       onKeyDown={(event) => {
         // Cmd+P asks Claude in a node editor (`docs/PRODUCT.md` §28.1); elsewhere it does nothing.
         // Tree has no print command, so the shortcut never opens the browser's Print dialog.
@@ -830,18 +731,7 @@ export function App({
           }}
         />
       ) : null}
-      {vimHelpOpen ? (
-        <VimHelpView
-          showFloatOnTop={alwaysOnTopAvailable}
-          lineNumbers={lineNumbers}
-          shortcuts={shortcuts}
-          statusTarget={vimHelpStatusTarget}
-          controlsRef={outlineControls}
-          routeLeader={routeVimLeaderKey}
-          onLeaderCommand={(command) => dispatchLeaderCommand(command, true)}
-          onClose={closeVimHelp}
-        />
-      ) : trashOpen && trashStore ? (
+      {trashOpen && trashStore ? (
         <ReadOnlyOutline
           key={deletedRoots?.[0]?.id ?? 'empty'}
           store={trashStore}
@@ -854,17 +744,8 @@ export function App({
           onPreview={setPreviewAttachmentId}
           lineNumbers={lineNumbers}
           shortcuts={shortcuts}
-          statusTarget={vimHelpStatusTarget}
+          statusTarget={outlineStatusTarget}
           controlsRef={outlineControls}
-          routeLeader={routeVimLeaderKey}
-          onLeaderCommand={(command) => {
-            if (command === 'go-to-root') {
-              closeTrashView()
-            } else if (command === 'show-vim-help') {
-              returnFromVimHelp.current = captureFocusRestoration(document.activeElement, 'native')
-              setVimHelpOpen(true)
-            } else dispatchLeaderCommand(command, true)
-          }}
           onClose={closeTrashView}
           onHistory={(action) => {
             store[action]()
@@ -896,7 +777,7 @@ export function App({
         blocked={commandPanel.open || state.quitWithoutSavingPrompt === true}
         isEditorComposing={(target) => isEditorComposing(target) || findPromptComposition.owns(target)}
         beforeOpen={() => {
-          if (readOnlyOpen) {
+          if (trashOpen) {
             outlineControls.current?.prepareOverlay()
             return
           }
@@ -913,14 +794,12 @@ export function App({
             showTrash()
             return
           }
-          // A destination leaves the shortcut reference even when its view is already shown.
-          restoreNotesBeforeViewChange()
           const current = store.getSnapshot()
           if (current.status !== 'ready' || (!trashOpen && showsTreeRoot(current))) return
           store.showRootTab(prepareForPlaceChange() ?? current.focus.cursor)
         }}
       />
-      <div className={SCROLL_VIEWPORT_CLASS} inert={readOnlyOpen}>
+      <div className={SCROLL_VIEWPORT_CLASS} inert={trashOpen}>
         <section
           onClick={(event) => {
             if (
@@ -1001,7 +880,7 @@ export function App({
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />
       {commandOverlay}
-      {!readOnlyOpen && search.visible && !commandPanel.open && !vimEnabled ? (
+      {!trashOpen && search.visible && !commandPanel.open && !vimEnabled ? (
         <LocalSearchPanel
           store={store}
           search={search}
@@ -1037,8 +916,8 @@ export function App({
           {dataOperations === undefined ? null : <DesktopDataActivity operations={dataOperations} />}
           {platformStatus}
         </div>
-        <div className="status-controls" ref={readOnlyOpen ? setVimHelpStatusTarget : undefined}>
-          {!readOnlyOpen && vimEnabled && search.visible && !commandPanel.open ? (
+        <div className="status-controls" ref={trashOpen ? setOutlineStatusTarget : undefined}>
+          {!trashOpen && vimEnabled && search.visible && !commandPanel.open ? (
             <div className="vim-search-line" aria-label="Find in current view" data-editor-focus-borrow>
               {search.draft !== undefined ? (
                 <SearchPrompt
@@ -1055,7 +934,7 @@ export function App({
               <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
             </div>
           ) : null}
-          {workspaceTabsAvailable && !vimEnabled && !vimHelpOpen && !commandPanel.open && (
+          {workspaceTabsAvailable && !vimEnabled && !commandPanel.open && (
             <button
               className="open-actions"
               data-editor-focus-borrow=""
@@ -1081,7 +960,7 @@ export function App({
           ) : (
             <UpdateStatus hidden={commandPanel.open || commandPanel.message !== undefined} />
           )}
-          {vimEnabled && !readOnlyOpen ? (
+          {vimEnabled && !trashOpen ? (
             <div className={`vim-mode vim-mode-${vimMode}`} aria-label="Vim mode">
               {vimMode === 'visual-node' ? 'VISUAL NODE' : vimMode.toUpperCase()}
             </div>
