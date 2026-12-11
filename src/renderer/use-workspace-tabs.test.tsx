@@ -99,7 +99,7 @@ describe('workspace tab keys', () => {
     expect(editorKeys).not.toHaveBeenCalled()
   })
 
-  it('consumes a shortcut for the active tab without running it, and leaves other keys alone', () => {
+  it('passes an explicit selection of the active tab to the store and leaves missing tabs alone', () => {
     const { run } = setup()
 
     const active = press({ key: '2', code: 'Digit2', metaKey: true })
@@ -107,7 +107,7 @@ describe('workspace tab keys', () => {
 
     expect(active.defaultPrevented).toBe(true)
     expect(missing.defaultPrevented).toBe(false)
-    expect(run).not.toHaveBeenCalled()
+    expect(run.mock.calls).toEqual([[{ select: 1 }]])
   })
 
   it('consumes Cmd+W on the last tab without running it', () => {

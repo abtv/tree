@@ -130,6 +130,7 @@ export function App({
   const searchQuery = search.visible ? (search.draft ?? search.confirmed) : ''
   useEffect(() => () => store.disposeSearch(), [store])
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const updateBlocked =
     previewAttachmentId !== undefined || (state.status === 'ready' && state.quitWithoutSavingPrompt === true)
   useEffect(() => {
@@ -343,6 +344,13 @@ export function App({
   // Dialogs are not React state here, so each tab command also checks for an open one.
   const workspaceTabsChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) && !blockingSurfaceOpen()
+  const tabPreparation = useRef<(fromPanel: boolean) => number | undefined | false>(() => false)
+  useLayoutEffect(() => {
+    tabPreparation.current = (fromPanel) => workspaceTabsChangeable(fromPanel) && prepareForPlaceChange()
+    return () => {
+      tabPreparation.current = () => false
+    }
+  })
   const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
     const current = store.getSnapshot()
     if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
@@ -350,15 +358,15 @@ export function App({
       store.toggleTabColumn()
       return
     }
-    const cursor = prepareForPlaceChange() ?? current.focus.cursor
-    if (action === 'close') store.closeWorkspaceTab()
-    else store.switchWorkspaceTab(action.select, cursor)
+    const prepare = () => tabPreparation.current(fromPanel)
+    if (action === 'close') store.closeWorkspaceTab(undefined, prepare)
+    else store.switchWorkspaceTab(action.select, readSearchCaret(), prepare)
   }
   const workspaceTabs = useWorkspaceTabs({
     store,
     shortcuts,
     available: workspaceTabsAvailable,
-    canChange: canChangeWorkspaceTab,
+    canChange: canChangeWorkspaceTab && !globalSearchOpen,
     vimCommandState: vimTextCommandState.commandState,
     vim: { enabled: vimEnabled, mode: vimMode, helpOpen: vimHelpOpen },
     sidebarHidden: tabColumnHidden,
@@ -766,12 +774,11 @@ export function App({
           document={state.document}
           tabs={workspaceTabs}
           active={{ currentParentId: state.location.currentParentId }}
-          onSelect={(index) => {
-            if (index !== store.getWorkspaceTabs().active) runWorkspaceTabAction({ select: index })
-          }}
+          onSelect={(index) => runWorkspaceTabAction({ select: index })}
           onMove={(from, to) => store.moveWorkspaceTab(from, to)}
           onResize={(width) => store.setTabColumnWidth(width)}
           getTabs={store.getWorkspaceTabs}
+          onActivation={store.onWorkspaceTabActivation}
           canChange={workspaceTabsChangeable}
           onClose={(index) => {
             if (index === store.getWorkspaceTabs().active) runWorkspaceTabAction('close')
@@ -800,6 +807,7 @@ export function App({
       )}
       <GlobalSearchPopup
         openRef={openGlobalSearch}
+        onOpenChange={workspaceTabsAvailable ? setGlobalSearchOpen : undefined}
         workspaceTabsAvailable={workspaceTabsAvailable}
         store={store}
         attachmentImages={attachmentImages}

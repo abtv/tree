@@ -482,6 +482,7 @@ test(
     })
     await first.window.keyboard.press('Meta+;')
     await expect(first.window.getByRole('dialog', { name: 'Search' })).toBeVisible()
+    await expect.poll(() => tabMenuEnabled(first.app)).toEqual([false, false, false])
     await clickApplicationMenuItem(first.app, 'File', 'Close Tab')
     await clickApplicationMenuItem(first.app, 'Window', 'Show Previous Tab')
 
@@ -492,6 +493,7 @@ test(
     await first.window.keyboard.press('Escape')
 
     await expect(first.window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
+    await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])
 
     // A dragged column width is saved with the tabs (§27.4).
     await setMainWindowBounds(first.app, { width: 1000, height: 640 })

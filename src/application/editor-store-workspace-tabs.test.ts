@@ -59,6 +59,56 @@ function enter(store: EditorStore, measure: (top: number) => void, nodeId: strin
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.3
 describe('workspace tabs in the editor', () => {
+  it('finishes a paste before closing the requested tabs and honors the latest selection', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.openWorkspaceTab(0)
+    store.openWorkspaceTab(0)
+    let release!: (value: { kind: 'text'; text: string }) => void
+    const clipboard = new Promise<{ kind: 'text'; text: string }>((resolve) => {
+      release = resolve
+    })
+    const paste = store.paste('a', 0, () => clipboard)
+
+    store.closeWorkspaceTab()
+    store.closeWorkspaceTab(0)
+    store.switchWorkspaceTab(1, 0)
+    expect(store.getWorkspaceTabs().tabs.map((tab) => tab.id)).toEqual([0, 1, 2, 3])
+    release({ kind: 'text', text: 'X' })
+    await paste
+
+    const { tabs, active } = store.getWorkspaceTabs()
+    expect(tabs.map((tab) => tab.id)).toEqual([1, 2])
+    expect(tabs[active]!.id).toBe(1)
+    expect(ready(store).document.roots[0]?.text).toBe('Xa')
+  })
+
+  it.each(['move', 'close', 'stay', 'replace'] as const)(
+    'settles a clipboard failure before the latest tab choice after %s',
+    async (change) => {
+      const { store } = await open({ workspaceTabs: true })
+      store.openWorkspaceTab(0)
+      store.openWorkspaceTab(0)
+      let reject!: (error: Error) => void
+      const promise = new Promise<never>((_resolve, fail) => {
+        reject = fail
+      })
+      const paste = store.paste('a', 0, () => promise)
+      store.switchWorkspaceTab(0, 1)
+
+      if (change === 'move') store.moveWorkspaceTab(0, 1)
+      if (change === 'close') store.closeWorkspaceTab(0)
+      if (change === 'stay') store.switchWorkspaceTab(2, 1)
+      if (change === 'replace') store.switchWorkspaceTab(1, 1)
+      reject(new Error('Clipboard unavailable'))
+      await expect(paste).rejects.toThrow('Clipboard unavailable')
+
+      const { tabs, active } = store.getWorkspaceTabs()
+      expect(tabs[active]!.id).toBe(change === 'move' ? 0 : change === 'replace' ? 1 : 2)
+      if (tabs[active]!.id !== 2) expect(tabs.find((tab) => tab.id === 2)?.place?.cursor).toBe(1)
+    },
+  )
+
   // @requirement PRODUCT.md §20.14.7
   it('opens Top level beside a starred branch and reuses that tab with its live selection and caret', async () => {
     const { store, measure } = await open({ workspaceTabs: true })

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Document, NodeId } from '../domain/document'
 import {
   canCloseWorkspaceTab,
@@ -41,6 +41,7 @@ export function WorkspaceTabBar({
   onMove,
   onResize,
   getTabs,
+  onActivation,
   canChange,
 }: {
   document: Document
@@ -53,6 +54,7 @@ export function WorkspaceTabBar({
   onResize: (width: number) => void
   /** The live tab order: several pointer moves can arrive before the next render. */
   getTabs: () => WorkspaceTabs
+  onActivation: (listener: () => void) => () => void
   /** Whether tabs can change now; a press while they cannot selects, closes and drags nothing. */
   canChange: () => boolean
 }): React.JSX.Element {
@@ -81,6 +83,15 @@ export function WorkspaceTabBar({
       })
     : { start: 0, end: tabs.tabs.length }
   const [scrollStep, setScrollStep] = useState(0)
+  const cancelDrag = useCallback(() => {
+    const current = drag.current
+    if (!current) return
+    drag.current = undefined
+    if (list.current?.hasPointerCapture?.(current.pointerId)) list.current.releasePointerCapture(current.pointerId)
+    setScrollStep(0)
+    setDragOffset(undefined)
+  }, [])
+  useLayoutEffect(() => onActivation(cancelDrag), [onActivation, cancelDrag])
   useEffect(() => {
     const element = list.current
     if (!element || scrollStep === 0) return
@@ -123,6 +134,8 @@ export function WorkspaceTabBar({
     }
     if (event.button !== 0) return
     onSelect(index)
+    const selected = getTabs()
+    if (selected.tabs[selected.active]?.id !== id) return
     list.current?.setPointerCapture(event.pointerId)
     // A slot is a tab and the gap after it, so the dragged tab stays under the pointer as it passes neighbors.
     const gap = list.current === null ? 0 : Number.parseFloat(getComputedStyle(list.current).rowGap) || 0
@@ -171,9 +184,7 @@ export function WorkspaceTabBar({
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (drag.current?.pointerId !== event.pointerId) return
-    drag.current = undefined
-    setScrollStep(0)
-    setDragOffset(undefined)
+    cancelDrag()
   }
 
   return (

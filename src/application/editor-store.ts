@@ -181,6 +181,8 @@ interface WorkspaceTabActivation {
   readonly destination?: WorkspaceTabDestination
 }
 
+type PrepareTabChange = () => number | false | undefined
+
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
   // Each workspace tab keeps its own return positions; the active tab's are here (`docs/PRODUCT.md` §27.3).
@@ -246,6 +248,8 @@ export class EditorStore {
   private readonly pendingClipboardEdits = new Set<PendingClipboardEdit>()
   private clipboardEditOrder = 0
   private readonly pendingEdits = new Set<Promise<void>>()
+  private afterClipboardEdits: (() => void) | undefined
+  private readonly tabsToClose = new Map<number, PrepareTabChange | undefined>()
   private readonly editSeals = new Set<AbortSignal>()
   // Where the selected row sits in the window lives outside the snapshot: it changes on every scroll
   // frame and no rendered state depends on it. The renderer measures it; the store reads it when it
@@ -398,6 +402,7 @@ export class EditorStore {
    * (`docs/PRODUCT.md` §27.1). `cursor` is the live caret of the tab being left.
    */
   public openWorkspaceTab(cursor: number): void {
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openWorkspaceTab(leaving))) return
     this.finishPendingEdits()
     this.endTextSession()
     const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
@@ -406,6 +411,7 @@ export class EditorStore {
   }
 
   public showRootTab(cursor: number): void {
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showRootTab(leaving))) return
     const state = this.runtime.ready()
     if (showsTreeRoot(state)) return
 
@@ -458,13 +464,20 @@ export class EditorStore {
   /**
    * Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab and tabs for starred or marked nodes stay; a refused close leaves pending edits and the text session untouched.
    */
-  public closeWorkspaceTab(index = this.workspaceTabs.active): boolean {
+  public closeWorkspaceTab(index = this.workspaceTabs.active, prepare?: PrepareTabChange): boolean {
     if (!canCloseWorkspaceTab(this.workspaceTabs, index)) return false
+    const id = this.workspaceTabs.tabs[index]!.id
+    if (this.pendingEdits.size > 0 && this.services.workspaceTabs === true) {
+      this.tabsToClose.set(id, prepare)
+      return true
+    }
     if (index === this.workspaceTabs.active) {
+      if (prepare?.() === false) return false
       this.finishPendingEdits()
       this.endTextSession()
     }
-    const closed = closeWorkspaceTab(this.workspaceTabs, index)
+    const position = this.workspaceTabs.tabs[index]?.id === id ? index : this.workspaceTabIndex(id)
+    const closed = closeWorkspaceTab(this.workspaceTabs, position)
     if (closed === undefined) return false
     if (closed.show === undefined) this.publishWorkspaceTabs(closed.tabs)
     else this.enterWorkspaceTab(this.runtime.ready(), closed.tabs, closed.show)
@@ -472,14 +485,60 @@ export class EditorStore {
   }
 
   /** Activates another workspace tab (`docs/PRODUCT.md` §27.2). `cursor` is the live caret of the tab being left. */
-  public switchWorkspaceTab(index: number, cursor: number): void {
-    if (index === this.workspaceTabs.active || index < 0 || index >= this.workspaceTabs.tabs.length) return
+  public switchWorkspaceTab(index: number, cursor: number, prepare?: PrepareTabChange): void {
+    const target = this.workspaceTabs.tabs[index]
+    if (!target) return
+    if (index === this.workspaceTabs.active) {
+      this.afterClipboardEdits = undefined
+      return
+    }
+    const id = target.id
+    if (
+      this.deferWorkspaceNavigation(cursor, (leaving) =>
+        this.activateWorkspaceTab(this.workspaceTabIndex(id), leaving, prepare, true),
+      )
+    )
+      return
+    this.activateWorkspaceTab(index, cursor, prepare, false)
+  }
+
+  private activateWorkspaceTab(
+    index: number,
+    cursor: number,
+    prepare: PrepareTabChange | undefined,
+    afterEdit: boolean,
+  ): void {
+    const target = this.workspaceTabs.tabs[index]
+    if (!target || index === this.workspaceTabs.active) return
+    const prepared = prepare?.()
+    if (prepared === false) return
     this.finishPendingEdits()
     this.endTextSession()
     const state = this.runtime.ready()
-    const switched = switchWorkspaceTab(this.workspaceTabs, index, this.captureWorkspacePlace(state, cursor))
+    const position = this.workspaceTabs.tabs[index]?.id === target.id ? index : this.workspaceTabIndex(target.id)
+    const switched = switchWorkspaceTab(
+      this.workspaceTabs,
+      position,
+      // The clipboard edit has published its caret before React paints it in the source field.
+      this.captureWorkspacePlace(state, afterEdit ? cursor : (prepared ?? cursor)),
+    )
     if (switched === undefined) return
     this.enterWorkspaceTab(state, switched.tabs, switched.show)
+  }
+
+  private workspaceTabIndex(id: number): number {
+    return this.workspaceTabs.tabs.findIndex((tab) => tab.id === id)
+  }
+
+  /** Keep only the latest requested destination while a cut or paste can still publish its place and caret. */
+  private deferWorkspaceNavigation(cursor: number | undefined, navigate: (cursor: number) => void): boolean {
+    if (this.services.workspaceTabs !== true || this.pendingEdits.size === 0) return false
+    const token = this.runtime.ready().focus.token
+    this.afterClipboardEdits = () => {
+      const focus = this.runtime.ready().focus
+      navigate(cursor !== undefined && focus.token === token ? cursor : focus.cursor)
+    }
+    return true
   }
 
   /** The width the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
@@ -1459,6 +1518,7 @@ export class EditorStore {
    * that the place being left records. Without tabs `cursor` is unused.
    */
   public openSearchResult(nodeId: NodeId, cursor?: number): void {
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving))) return
     const tabs = this.services.workspaceTabs === true
     if (tabs) this.finishPendingEdits()
     const state = this.runtime.ready()
@@ -1559,6 +1619,14 @@ export class EditorStore {
 
   private navigateLevel(transition: LocationTransition | undefined, direction: 'up' | 'down', cursor?: number): void {
     if (transition === undefined) return
+    const parent = transition.location.currentParentId
+    if (
+      this.deferWorkspaceNavigation(cursor, (leaving) => {
+        if (direction === 'up') this.navigateToAncestor(parent, leaving)
+        else if (parent !== null && locateNode(this.runtime.ready().document, parent)) this.enter(leaving, parent)
+      })
+    )
+      return
     const leavingCursor = cursor ?? this.runtime.ready().focus.cursor
     if (this.switchToOpenPlace(transition.location.currentParentId, leavingCursor)) return
     const active = this.workspaceTabs.tabs[this.workspaceTabs.active]!
@@ -2067,7 +2135,15 @@ export class EditorStore {
       await operation
     } finally {
       this.pendingEdits.delete(operation)
-      if (this.pendingEdits.size === 0) this.services.onPendingEditsChanged?.(false)
+      if (this.pendingEdits.size === 0) {
+        const navigate = this.afterClipboardEdits
+        this.afterClipboardEdits = undefined
+        const closings = [...this.tabsToClose]
+        this.tabsToClose.clear()
+        for (const [id, prepare] of closings) this.closeWorkspaceTab(this.workspaceTabIndex(id), prepare)
+        navigate?.()
+        this.services.onPendingEditsChanged?.(false)
+      }
     }
   }
 

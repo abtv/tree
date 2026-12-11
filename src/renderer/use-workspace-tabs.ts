@@ -8,6 +8,7 @@ import {
 } from '../application/workspace-tabs'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 import { createRepeatPacer } from './repeat-pacer'
+import { RENDERER_INPUT_LOCKED } from './renderer-input-lock'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { VimMode } from './vim-editing'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -98,7 +99,7 @@ export function useWorkspaceTabs({
           clearPending(vimCommandState)
           event.preventDefault()
           event.stopPropagation()
-          if (selected !== null && selected !== current.active) perform({ select: selected })
+          if (selected !== null) perform({ select: selected })
           return
         }
       }
@@ -110,7 +111,6 @@ export function useWorkspaceTabs({
       // `Cmd+W` on the last tab or a tab for a flagged node does nothing at all: it neither closes the window nor ends Find
       // or Visual.
       if (action === 'close' && !canCloseWorkspaceTab(current)) return
-      if (typeof action === 'object' && action.select === current.active) return
       // A held `Ctrl+Cmd+S` hides or shows the column once, as a held `Ctrl+L` toggles line numbers once.
       if (action === 'sidebar' && event.repeat) return
       perform(action)
@@ -121,6 +121,7 @@ export function useWorkspaceTabs({
     window.addEventListener('wheel', stop, { capture: true, passive: true })
     window.addEventListener('compositionstart', stop, true)
     window.addEventListener('blur', stop)
+    window.addEventListener(RENDERER_INPUT_LOCKED, stop)
     document.addEventListener('visibilitychange', stop)
     return () => {
       steps.stop()
@@ -130,6 +131,7 @@ export function useWorkspaceTabs({
       window.removeEventListener('wheel', stop, true)
       window.removeEventListener('compositionstart', stop, true)
       window.removeEventListener('blur', stop)
+      window.removeEventListener(RENDERER_INPUT_LOCKED, stop)
       document.removeEventListener('visibilitychange', stop)
     }
   }, [available, shortcuts, store, vimCommandState])

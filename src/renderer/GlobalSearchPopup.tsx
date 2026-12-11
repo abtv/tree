@@ -198,6 +198,7 @@ export function GlobalSearchPopup({
   blocked,
   isEditorComposing,
   beforeOpen,
+  onOpenChange,
   beforeVisit,
   visitDestination,
   workspaceTabsAvailable = false,
@@ -209,6 +210,7 @@ export function GlobalSearchPopup({
   blocked: boolean
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
+  onOpenChange?: ((open: boolean) => void) | undefined
   beforeVisit(): void
   visitDestination?(destination: SearchDestination): void
   workspaceTabsAvailable?: boolean
@@ -275,6 +277,11 @@ export function GlobalSearchPopup({
   }, [items, store, workspaceTabsAvailable])
   const input = useRef<HTMLInputElement>(null)
   const open = items !== undefined
+  useLayoutEffect(() => {
+    if (!open) return
+    onOpenChange?.(true)
+    return () => onOpenChange?.(false)
+  }, [open, onOpenChange])
   const popup = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelSize = useRef({ width: 0, height: 0 })

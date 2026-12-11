@@ -1,3 +1,5 @@
+export const RENDERER_INPUT_LOCKED = 'tree-renderer-input-locked'
+
 /**
  * Desktop quit and update can overlap. Restore the editor only after the last lock releases.
  *
@@ -19,6 +21,7 @@ export function createRendererInputLock(root: HTMLElement): () => () => void {
     if (holders++ === 0) {
       previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
       root.inert = true
+      window.dispatchEvent(new Event(RENDERER_INPUT_LOCKED))
     }
     let released = false
     return () => {

@@ -26,6 +26,9 @@ const tabs: WorkspaceTabs = {
 function renderBar(state: WorkspaceTabs = tabs, canChange = true) {
   const handlers = { onSelect: vi.fn(), onClose: vi.fn(), onMove: vi.fn(), onResize: vi.fn() }
   let live = state
+  handlers.onSelect.mockImplementation((index: number) => {
+    live = { ...live, active: index }
+  })
   handlers.onMove.mockImplementation((from: number, to: number) => {
     live = moveWorkspaceTab(live, from, to)
   })
@@ -36,6 +39,7 @@ function renderBar(state: WorkspaceTabs = tabs, canChange = true) {
         tabs={state}
         active={{ currentParentId: 'a' }}
         getTabs={() => live}
+        onActivation={() => () => undefined}
         canChange={() => canChange}
         {...handlers}
       />

@@ -4,6 +4,37 @@ import { expect, it } from 'vitest'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
+// @requirement PRODUCT.md §27.3
+it.each([true, false])(
+  'closes Find only on actual activation after a paste (withdraw choice: %s)',
+  async (withdraw) => {
+    const f = await createAppHarness({
+      vimEnabled: false,
+      document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
+    })
+    f.store.openWorkspaceTab(0)
+    await settleApp()
+    let finish!: (value: { kind: 'text'; text: string }) => void
+    const clipboard = new Promise<{ kind: 'text'; text: string }>((resolve) => {
+      finish = resolve
+    })
+    const paste = f.store.paste('a', 0, () => clipboard)
+    const key = (value: string, code: string) =>
+      f.press(document.activeElement as HTMLElement, value, { code, metaKey: true })
+
+    await key('1', 'Digit1')
+    await key('f', 'KeyF')
+    if (withdraw) await key('2', 'Digit2')
+    expect(f.store.search.session.getSnapshot().visible).toBe(true)
+    finish({ kind: 'text', text: '' })
+    await paste
+    await settleApp()
+
+    expect(f.store.getWorkspaceTabs().active).toBe(withdraw ? 1 : 0)
+    expect(f.store.search.session.getSnapshot().visible).toBe(withdraw)
+  },
+)
+
 // @requirement PRODUCT.md §27.2
 it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing tabs through the %s', async (path) => {
   const f = await createAppHarness({
