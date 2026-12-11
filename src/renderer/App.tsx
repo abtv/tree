@@ -736,7 +736,6 @@ export function App({
           key={deletedRoots?.[0]?.id ?? 'empty'}
           store={trashStore}
           title="Trash"
-          section
           empty={!deletedRoots?.length}
           vimEnabled={vimEnabled}
           searchBlocked={commandPanel.open || updateBlocked}

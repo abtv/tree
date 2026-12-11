@@ -36,9 +36,8 @@ const isOutlineRow = (target: Element): boolean => target.matches('.read-only-no
 export interface ReadOnlyOutlineProps {
   store: EditorStore
   title: string
-  section?: boolean
   empty?: boolean
-  vimEnabled?: boolean
+  vimEnabled: boolean
   searchBlocked?: boolean
   images?: AttachmentImageCache
   onPreview?: (id: string) => void
@@ -80,7 +79,6 @@ function ReadyReadOnlyOutline({
   store,
   state,
   title,
-  section,
   empty,
   lineNumbers,
   shortcuts,
@@ -89,7 +87,7 @@ function ReadyReadOnlyOutline({
   onClose,
   onHistory,
   handleTabKey,
-  vimEnabled = true,
+  vimEnabled,
   images,
   onPreview,
   searchBlocked = false,
@@ -191,7 +189,7 @@ function ReadyReadOnlyOutline({
   const place = (next: RowCaret): void => {
     const before = store.getSnapshot()
     if (before.status !== 'ready') return
-    if (before.location.selectedNodeId !== next.key || (section && before.focus.cursor !== next.focus))
+    if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
       store.selectNode(next.key, next.focus)
     const after = store.getSnapshot()
     if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
@@ -239,8 +237,8 @@ function ReadyReadOnlyOutline({
       <LocationBar
         path={path}
         currentParentId={currentParentId}
-        rootLabel={section ? 'Top level' : 'Back to notes (Esc)'}
-        section={section ? { title, onSelect: () => store.navigateToRoot() } : undefined}
+        rootLabel="Top level"
+        section={{ title, onSelect: () => store.navigateToRoot() }}
         onNavigate={goTo}
       />
       <section
@@ -265,7 +263,7 @@ function ReadyReadOnlyOutline({
             else if (search.visible) {
               store.hideSearch()
               restoreRow()
-            } else if (!section) onClose()
+            }
             return
           }
           if (!onRow) return
@@ -300,7 +298,7 @@ function ReadyReadOnlyOutline({
           })
         }}
       >
-        <div className={section && !current ? 'editor-shell editor-shell-top-level' : 'editor-shell'}>
+        <div className={current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
           {current === undefined ? null : (
             <div className="current-parent" data-color-depth={path.length - 1}>
               {renderText(current, true)}
@@ -311,13 +309,9 @@ function ReadyReadOnlyOutline({
           ) : (
             <NodeList
               readOnly
-              {...(section
-                ? {
-                    windowIn: viewportElement,
-                    visibleRows: store.getVisibleRows(),
-                    structuralVersion: state.structuralVersion,
-                  }
-                : {})}
+              windowIn={viewportElement}
+              visibleRows={store.getVisibleRows()}
+              structuralVersion={state.structuralVersion}
               lineNumbers={lineNumbers}
               nodes={displayedNodes(state.document, currentParentId)}
               colorDepthOffset={path.length}
