@@ -139,25 +139,6 @@ Browser use with images whose text should be searchable.
 
 The Product Owner decides when to start. A browser recognition approach then needs research and an architecture decision, since it may add a dependency or a service.
 
-## PD-015: Standard editing as fast as Vim mode
-
-Kind: product
-Status: Idea
-
-### Question
-
-Product Owner statement (2026-11-28): Vim mode is superior to standard editing. Later, standard editing needs simple shortcuts with one modifier key, so that it is as fast as Vim mode. Which commands need such shortcuts, and which keys are free in both the Electron and the browser versions?
-
-From the same discussion: the Product Owner rejected shortcuts that use both `Ctrl` and `Cmd` as hard to press. Agent inference, unverified: `Cmd+M` minimizes the window in macOS browsers before the page receives it, and `Cmd+M` and `Cmd+S` conflict with the macOS conventions of `docs/PRODUCT.md` §1.3.
-
-### What we are watching
-
-Commands used often in Vim mode through single keys that need several steps or the command panel in standard editing.
-
-### What would settle it
-
-A list of those commands, and for each a single-modifier shortcut checked to be free in macOS, the Electron menu and the main browsers, or an accepted alternative such as a mode switch inside an open popup.
-
 ## PD-017: A colon after f, F, t, T or r in Vim Normal mode
 
 Kind: product
