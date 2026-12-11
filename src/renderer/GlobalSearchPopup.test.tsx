@@ -635,6 +635,7 @@ it.each([
   ['Cmd+;', { key: ';', code: 'Semicolon' }],
   ['Shift+Cmd+F', { key: 'F', code: 'KeyF', shiftKey: true }],
   ['Option+Cmd+F', { key: 'ƒ', code: 'KeyF', altKey: true }],
+  ['Shift+Cmd+F on Dvorak', { key: 'F', code: 'KeyY', shiftKey: true }],
 ])('opens Search with %s', (_name, keys) => {
   setup()
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
@@ -651,6 +652,8 @@ it.each([
   ['Shift+Option+Cmd+F', { key: 'Ï', code: 'KeyF', shiftKey: true, altKey: true }],
   ['Shift+Cmd+;', { key: ':', code: 'Semicolon', shiftKey: true }],
   ['Ctrl+Cmd+F', { key: 'f', code: 'KeyF', ctrlKey: true }],
+  // On Dvorak the physical F key types U; the letter decides, so Shift+Cmd+U stays free.
+  ['Shift+Cmd+U on Dvorak', { key: 'U', code: 'KeyF', shiftKey: true }],
 ])('leaves %s to other commands', (_name, keys) => {
   setup()
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
