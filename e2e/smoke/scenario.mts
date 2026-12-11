@@ -326,7 +326,16 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
 
   await restored.press(focused, 'Primary+;')
   // A keyword is never a Search result.
-  const expectedEntries = [...(desktop ? [[null, 'Top level']] : []), ['Marked', parentText], ['Starred', treeChild]]
+  const expectedEntries = [
+    ...(desktop
+      ? [
+          [null, 'Top level'],
+          [null, 'Trash'],
+        ]
+      : []),
+    ['Marked', parentText],
+    ['Starred', treeChild],
+  ]
   await restored.waitFor(`return document.querySelector('${query}')?.value === '' &&
     JSON.stringify(Array.from(document.querySelectorAll('${popup} .recent-node-row'), row => [
       row.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
