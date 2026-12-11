@@ -294,7 +294,7 @@ function sidebarMenu(app: ElectronApplication): Promise<Array<string | boolean |
 // @requirement PRODUCT.md §20.14.5
 // @requirement PRODUCT.md §20.14.7
 test(
-  'opens desktop Search only with Cmd+; and reuses the Top level tab',
+  'opens desktop Search with Cmd+;, Shift+Cmd+F and Option+Cmd+F but not Cmd+T, and reuses the Top level tab',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, { ...seed, location: { currentParentId: 'a', selectedNodeId: 'a1' } })
@@ -304,6 +304,15 @@ test(
     await window.keyboard.press('Meta+t')
     await expect(popup).toHaveCount(0)
     await expect(node(window, 1)).toBeFocused()
+
+    // The alternates leave the note text unchanged; Option would otherwise type `ƒ`.
+    for (const shortcut of ['Shift+Meta+f', 'Alt+Meta+f']) {
+      await window.keyboard.press(shortcut)
+      await expect(input).toBeFocused()
+      await window.keyboard.press('Escape')
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveValue('Alpha one')
+    }
 
     await window.keyboard.press('Meta+;')
 

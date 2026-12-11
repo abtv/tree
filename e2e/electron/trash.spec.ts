@@ -73,7 +73,8 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
       await node(page, 1).focus()
       await page.keyboard.press('Meta+Backspace')
       await expect(node(page, 1)).toHaveValue('Field notes')
-      await page.keyboard.press('Meta+Backspace')
+      // Shift+Cmd+Backspace deletes a node as Cmd+Backspace does (PRODUCT §8.1).
+      await page.keyboard.press('Shift+Meta+Backspace')
       await expect(node(page, 1)).toHaveValue('Project notebook')
 
       await openTrash(page)

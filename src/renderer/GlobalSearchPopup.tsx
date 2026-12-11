@@ -10,11 +10,12 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
+import { commandRegistry } from '../application/command-registry'
 import type { SearchImageExcerpt } from '../application/node-result'
 import type { TextMatch } from '../domain/text-search'
 import { resultExcerpt } from './search-result-excerpt'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
-import type { ShortcutProfile } from './shortcut-profile'
+import { matchesShortcut, type ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import { blockingSurfaceOpen } from './blocking-surface'
 import {
@@ -42,6 +43,9 @@ import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
 const DESTINATIONS = SEARCH_DESTINATIONS
+const searchCommand = commandRegistry.find(({ name }) => name === 'search-all-nodes')
+// `Cmd+;` and the alternates familiar from other editors, `Shift+Cmd+F` and `Option+Cmd+F` (`docs/PRODUCT.md` §20.14).
+const SEARCH_SHORTCUTS = [searchCommand!.shortcut!, ...(searchCommand!.alternateShortcuts ?? [])]
 
 function updateResultEdges(element: HTMLElement): void {
   element.toggleAttribute('data-scroll-before', element.scrollTop > 1)
@@ -377,12 +381,7 @@ export function GlobalSearchPopup({
         return
       }
       if (event.isComposing || queryComposing) return
-      const searchShortcut =
-        shortcuts.isPrimary(event) &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !shortcuts.hasNonPrimaryCtrl(event) &&
-        event.key === ';'
+      const searchShortcut = SEARCH_SHORTCUTS.some((shortcut) => matchesShortcut(shortcuts, event, shortcut))
       if (items !== undefined) {
         if (searchShortcut) {
           event.preventDefault()

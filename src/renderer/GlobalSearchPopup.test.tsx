@@ -630,6 +630,36 @@ it('cancels obsolete searches, restores the initial list on clear and starts emp
   expect(screen.getByRole('searchbox')).toHaveFocus()
 })
 
+// @requirement PRODUCT.md §20.14
+it.each([
+  ['Cmd+;', { key: ';', code: 'Semicolon' }],
+  ['Shift+Cmd+F', { key: 'F', code: 'KeyF', shiftKey: true }],
+  ['Option+Cmd+F', { key: 'ƒ', code: 'KeyF', altKey: true }],
+])('opens Search with %s', (_name, keys) => {
+  setup()
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+  expect(screen.queryByRole('searchbox')).toBeNull()
+
+  fireEvent.keyDown(document, { ...keys, metaKey: true })
+
+  expect(screen.getByRole('searchbox')).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §20.14
+it.each([
+  ['Cmd+F', { key: 'f', code: 'KeyF' }],
+  ['Shift+Option+Cmd+F', { key: 'Ï', code: 'KeyF', shiftKey: true, altKey: true }],
+  ['Shift+Cmd+;', { key: ':', code: 'Semicolon', shiftKey: true }],
+  ['Ctrl+Cmd+F', { key: 'f', code: 'KeyF', ctrlKey: true }],
+])('leaves %s to other commands', (_name, keys) => {
+  setup()
+  fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+
+  fireEvent.keyDown(document, { ...keys, metaKey: true })
+
+  expect(screen.queryByRole('searchbox')).toBeNull()
+})
+
 it.each(['#', '#work'])(
   'closes Search on the first Escape for the literal query %s and restores selection',
   (query) => {

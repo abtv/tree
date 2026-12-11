@@ -107,7 +107,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
 ### 20.14 Search
 
-`Cmd+;` opens the same Search in Tree and in Trash (§27.6), in standard editing and every Vim mode. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same Search in Tree and in Trash (§27.6), in standard editing and every Vim mode. `Shift+Cmd+F` and `Option+Cmd+F`, the search-everywhere keys of other editors, open it too; the menu and the command panel show only `Cmd+;`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3. Keywords (§20.16) are not results; their occurrences are ordinary node text. Results update as the input changes.

@@ -228,7 +228,12 @@ describe('Tab structure state matrix', () => {
 
 // @requirement PRODUCT.md §8.1
 describe('Cmd+Backspace node deletion', () => {
-  it.each([false, true])('deletes a middle sibling and focuses the next sibling (Vim %s)', async (vimEnabled) => {
+  it.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('deletes a middle sibling and focuses the next sibling (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
     const f = await createAppHarness({
       vimEnabled,
       document: { roots: [leaf('A', 'A'), leaf('B', 'B'), leaf('C', 'C')] },
@@ -236,7 +241,7 @@ describe('Cmd+Backspace node deletion', () => {
     })
     await f.focus(inputOf('B'), 0)
 
-    await f.press(focused(), 'Backspace', { metaKey: true })
+    await f.press(focused(), 'Backspace', { metaKey: true, shiftKey })
 
     expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['A', 'C'])
     expect(f.snapshot().location.selectedNodeId).toBe('C')

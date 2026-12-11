@@ -60,6 +60,8 @@ export interface CommandShortcut {
   control?: boolean
   /** Control together with the primary modifier, as in `Ctrl+Cmd+S`. */
   withControl?: boolean
+  /** Option (Alt) together with the primary modifier, as in `Option+Cmd+F`. */
+  alt?: boolean
 }
 
 export interface ApplicationCommand {
@@ -68,6 +70,11 @@ export interface ApplicationCommand {
   aliases: readonly string[]
   description: string
   shortcut?: CommandShortcut
+  /**
+   * Further shortcuts that run the command, familiar from other editors (`docs/PRODUCT.md` §20.14). The menu and
+   * the command panel show only `shortcut`.
+   */
+  alternateShortcuts?: readonly CommandShortcut[]
   requires?: keyof CommandCapabilities
   enabled?: boolean
   active(context: CommandContext): boolean
@@ -144,6 +151,14 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     description,
     aliases: [],
     shortcut: { key, shift },
+    ...(name === 'search-all-nodes'
+      ? {
+          alternateShortcuts: [
+            { key: 'F', shift: true },
+            { key: 'F', alt: true },
+          ],
+        }
+      : {}),
     active: () => false,
     run: async (services) => {
       await services[service]?.()

@@ -175,6 +175,19 @@ describe('command registry', () => {
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
     ])
+    expect(
+      commandRegistry
+        .filter((command) => command.alternateShortcuts !== undefined)
+        .map((command) => [command.name, command.alternateShortcuts]),
+    ).toEqual([
+      [
+        'search-all-nodes',
+        [
+          { key: 'F', shift: true },
+          { key: 'F', alt: true },
+        ],
+      ],
+    ])
   })
 
   // @requirement PRODUCT.md §20.2.28

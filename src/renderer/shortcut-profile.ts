@@ -92,6 +92,31 @@ export function isMappedPrimaryKey(key: string): boolean {
   return ['a', 'c', 'x', 'v', 'z', 'y', 'e', 'p', 'q', '0', '.', ',', 'enter', 'backspace'].includes(key.toLowerCase())
 }
 
+/** The keydown parts that `matchesShortcut` reads. */
+export interface ShortcutKeyEvent extends ShortcutModifierEvent {
+  key: string
+  code: string
+  shiftKey: boolean
+  altKey: boolean
+}
+
+/**
+ * Whether a keydown presses a primary-modifier shortcut with exactly its Shift and Option (Alt). A letter also
+ * matches by its physical key, because Option changes the character that macOS reports (`Option+F` gives `ƒ`).
+ */
+export function matchesShortcut(
+  profile: ShortcutProfile,
+  event: ShortcutKeyEvent,
+  shortcut: ShortcutLabelSource & { alt?: boolean },
+): boolean {
+  if (shortcut.control === true || shortcut.withControl === true) return false
+  if (!profile.isPrimary(event) || profile.hasNonPrimaryCtrl(event)) return false
+  if (event.shiftKey !== (shortcut.shift === true) || event.altKey !== (shortcut.alt === true)) return false
+  const key = shortcut.key.toLowerCase()
+
+  return event.key.toLowerCase() === key || (/^[a-z]$/.test(key) && event.code === `Key${key.toUpperCase()}`)
+}
+
 export function shortcutProfile(platform: ShortcutPlatform): ShortcutProfile {
   return platform === 'apple' ? APPLE_SHORTCUTS : OTHER_SHORTCUTS
 }
