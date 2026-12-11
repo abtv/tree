@@ -392,7 +392,10 @@ export function createEditorKeyDownHandler({
       store.leave(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key === 'Backspace') {
+      // Cmd+Backspace and Shift+Cmd+Backspace delete the node (`docs/PRODUCT.md` §8.1). Every other Cmd-modified
+      // Backspace is claimed too, so it cannot fall through to the plain Backspace of an empty node.
       event.preventDefault()
+      if (event.altKey) return
       prepareVimCommand(vim, 'navigation', event.currentTarget)
       store.deleteSelected()
     } else if (primary && event.key.toLowerCase() === 'z') {

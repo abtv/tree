@@ -274,7 +274,7 @@ At the root level:
 
 ### 8.1 Cmd+Backspace
 
-`Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same.
+`Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same. With Option added, the shortcut does nothing, so a mistyped modifier cannot delete a branch.
 
 This is different from normal `Backspace`, which is ordinary text editing except when the node is empty or the caret is at its beginning (see §8.2–§8.3).
 

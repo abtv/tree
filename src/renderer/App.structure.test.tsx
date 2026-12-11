@@ -248,6 +248,26 @@ describe('Cmd+Backspace node deletion', () => {
     expect(inputOf('C')).toHaveFocus()
   })
 
+  // An empty node also checks that the press does not fall through to the plain Backspace of an empty node.
+  it.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('keeps the node when Option joins the shortcut (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
+    const f = await createAppHarness({
+      vimEnabled,
+      document: { roots: [leaf('A', 'A'), leaf('B', ''), leaf('C', 'C')] },
+      location: { currentParentId: null, selectedNodeId: 'B' },
+    })
+    await f.focus(inputOf('B'), 0)
+
+    await f.press(focused(), 'Backspace', { metaKey: true, altKey: true, shiftKey })
+
+    expect(f.snapshot().document.roots.map(({ id }) => id)).toEqual(['A', 'B', 'C'])
+    expect(inputOf('B')).toHaveFocus()
+  })
+
   it.each([false, true])('replaces the only root with a focused empty root (Vim %s)', async (vimEnabled) => {
     const f = await createAppHarness({
       vimEnabled,
