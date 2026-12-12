@@ -673,6 +673,7 @@ export async function launchTree(
         options.windows !== undefined ||
         options.shortcut !== undefined ||
         options.expectReady === false ||
+        options.appUpdates !== undefined ||
         options.appearance !== undefined ||
         options.initialDeviceScaleFactor !== undefined ||
         options.vimPreference === 'saved')
