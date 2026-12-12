@@ -8,7 +8,7 @@ This document is the index of the architecture description. It holds no architec
 
 <a id="desktop-notes-replacement"></a>
 
-ADR 0024 links to the former heading "Desktop notes replacement" of this file. That text is §13.12 in [desktop-data.md](architecture/desktop-data.md).
+Older links to “Desktop notes replacement” land here. [ADR 0024](decisions/0024-desktop-notes-archive.md) points directly to [§13.12 Desktop Notes Replacement](architecture/desktop-data.md#1312-desktop-notes-replacement).
 
 ## Writing Rules
 

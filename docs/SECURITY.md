@@ -166,10 +166,14 @@ implemented in `src/web/services.ts`.
   archives, unknown methods, names other than `document.json` and
   `attachments/<id>.png` (so no traversal, absolute, nested, directory or
   case-colliding names), sizes above the limits of PRODUCT §24.2, and entries
-  outside the file or overlapping each other or the central directory. Reading an
-  entry checks that its local header repeats the central record, feeds Deflate
-  data in 16 KiB slices, stops at the declared size and requires that size and the
-  CRC-32 to match, so a Deflate bomb allocates at most its declared, limited size.
+  outside the file or overlapping each other or the central directory.
+  For each entry it reads, Tree compares the local name, flags and compression
+  method with the central record. It compares the local sizes and CRC-32 too,
+  unless the data descriptor flag is set. Tree feeds Deflate data to the inflater
+  in 16 KiB slices. It rejects any chunk that would overflow the declared output
+  size before copying it, then verifies the final size and CRC-32 against the
+  central record. The size limit bounds the destination buffer. The inflater
+  allocates temporary chunks separately, before Tree can check them.
   The document must pass the same validation as loading; each referenced image
   passes the PNG byte, structure and dimension limits and the browser decoder, one
   image at a time. UTF-8 decoding preserves any leading byte-order mark. Entry-name
@@ -238,8 +242,10 @@ failure cannot establish that permission boundary and stops publication.
 A separate gated source job uses OIDC/Sigstore to attest the exact manifest bytes.
 The manifest commits to every current and retained file's size and SHA256. Old
 assets are admitted only after verifying their previous detached attestation and
-bytes; target-provided unsigned hashes never become signing inputs. Cumulative
-bounds apply before fetching retained assets. The target independently verifies
+bytes. Target-provided unsigned hashes never become signing inputs.
+The hosting adapter first fetches the commit with Git. Cumulative bounds apply
+before the release script reads retained asset bytes from that local Git tree.
+The target independently verifies
 the signature's repository, workflow, main ref, source digest and hosted runner,
 plus current source run/attempt/gate and every package byte. The publisher replaces
 the whole site tree, and the verifier rejects all unlisted files. Approved static
@@ -364,7 +370,7 @@ local tests do not establish those controls.
 | Browser external-link opener and referrer isolation | `src/renderer/node-input-pointer-handlers.test.ts`, `src/renderer/editor-input-handlers.test.ts` | `e2e/web/external-links.spec.mts` against the built package |
 | Signed publication and publisher permissions | `scripts/web-release/*.test.mts` | Source release, target signature/package and hosted-byte checks; target `rejection_probe` rejects a corrupted isolated copy without deployment |
 | Desktop draft ownership, credentials and packaging policy | `scripts/release-draft.test.mts`, `scripts/release-guard.test.mts`, `scripts/release-security.test.mts` | `publish-macos-release.yml`: packaged fuse readback, CDP smoke, Developer ID signatures, notarization tickets and Gatekeeper checks before upload; complete GitHub asset set matched against original signer digests before automatic publication |
-| Renderer isolation | `src/electron/main/window.test.ts` | every `e2e/electron/*.spec.ts` launch |
+| Renderer isolation | `src/electron/main/window.test.ts` checks the window settings | `e2e/electron/fixtures.ts` launches Electron with `--no-sandbox` on Linux CI. Those runs cannot verify sandbox enforcement. |
 | Restricted navigation and external links | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts`, `e2e/electron/hyperlink.spec.ts` |
 | Renderer session permission requests, checks and device permissions | `src/electron/main/window.test.ts` | No dedicated Electron E2E case. |
 | Renderer network egress | `src/electron/main/window.test.ts` | `e2e/electron/csp.spec.ts` checks rejection of an external request. |

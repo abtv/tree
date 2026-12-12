@@ -64,7 +64,7 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | Name | Alias | Description | Active state | Shortcut | Effect |
 | --- | --- | --- | --- | --- | --- |
 | `find` | — | Find in the current view | — | `⌘F` | Open local Find (§20.2.26) |
-| `reindex-all-images` | — | Reindex English text from all images | — | — | Refresh hidden search text for all document images (§15.1) |
+| `reindex-all-images` | — | Reindex English text from all images | — | — | Refresh hidden search text for all images in live notes (§15.1) |
 | `find-next` | — | Find next match | — | `⌘G` | Navigate to the next local match (§20.2.26) |
 | `find-previous` | — | Find previous match | — | `⌘Shift+G` | Navigate to the previous local match (§20.2.26) |
 | `search-all-nodes` | — | Search (browser: Search all nodes) | — | `⌘;` | Open global Search (§20.14); `⇧⌘F` and `⌥⌘F` also open it but are not shown |

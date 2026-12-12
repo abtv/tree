@@ -27,7 +27,7 @@ The application automatically saves changes.
 The product holds four standing commitments. Their details are owned elsewhere; this section records what they are and which one yields when two of them cannot both be satisfied.
 
 * **Durability.** The user's work is never silently lost. Owned by §16 and its save, recovery, and failure behavior.
-* **Privacy.** The user's content stays on their machine, and the application is safe to run without expecting anything to leave it. Owned by [SECURITY.md](../SECURITY.md).
+* **Privacy.** Tree keeps the user's content on their machine by default and never uploads notes or attachments in the background. The user can share text by choosing Search with Google or asking Claude about a node. [Security](../SECURITY.md#network-egress-and-content-disclosure) describes what each action shares.
 * **Vim fidelity.** While Vim editing is enabled, editing text inside a node behaves as Vim does, and every deliberate divergence is recorded with its reason. Owned by §20.2 and [VIM_CONFORMANCE.md](../VIM_CONFORMANCE.md).
 * **Responsiveness.** The application feels immediate, and ordinary editing never develops noticeable pauses. Owned by §20.4 and §22.
 

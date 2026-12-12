@@ -1107,7 +1107,8 @@ Tests should cover:
 * preserving the current parent;
 * preserving the selected node;
 * preserving remembered inline expansion and the scroll position;
-* preserving the workspace tabs, the active tab, pins, and the tab column width and hidden state;
+* preserving workspace tabs, the active tab, and the tab column width and hidden state;
+* restoring the places of tabs with legacy pins and grouping them by their current nodes (PRODUCT.md §27.5);
 * schema version handling;
 * attachment references;
 * attachment cleanup where applicable.

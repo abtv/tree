@@ -130,7 +130,7 @@ A notes archive is one ZIP file with the layout of the desktop data directory:
 
 Extracting an archive produces a folder that the desktop application opens as its data directory.
 
-An archive holds at most 65,535 entries (`document.json` and 65,534 images). `document.json` is at most 256 MiB, each image at most 25 MiB (the attachment limit of §17), and the complete archive at most 2,147,483,647 bytes. Archives never use ZIP64 records.
+An archive holds at most 65,535 entries (`document.json` and 65,534 images). `document.json` is at most 256 MiB, each image at most 25 MiB (the attachment limit of §17), and the complete ZIP file at most 2,147,483,647 bytes. Import applies the same byte limit to the sum of the uncompressed entry sizes. Archives never use ZIP64 records.
 
 ### 24.3 Export
 
@@ -157,7 +157,9 @@ Export produces no file and leaves the notes unchanged when:
 
 A failure activity stays until **OK**. It remains visible alongside the save-failure message of §16.2 in the bottom status bar.
 
-In a browser that supports folder backup (§24.5), an archive-limit refusal adds `Use Back Up to Folder… instead.`
+In a browser that supports folder backup (§24.5), an archive-limit refusal adds `Use Back Up to Folder… instead.` Folder backup can write more data than Restore from Folder (§24.6) accepts. Restore still checks the document size, image count, individual image sizes and combined size of the files it reads.
+
+**Known limitation.** Export can produce a ZIP within the size limit whose uncompressed entries exceed it. Both platforms reject that ZIP on import, contrary to §25.
 
 ### 24.4 Import
 
@@ -172,7 +174,7 @@ Tree accepts only an archive as export writes it (§24.2):
 * The ZIP end record is the last part of the file. Comments, extra fields, ZIP64 records, split archives and encryption reject the archive.
 * Each entry is Stored or Deflate and named exactly `document.json` or `attachments/<id>.png`, without a byte-order mark. The ID has at most 251 characters (the file-name limit of the desktop data directory) and uses only letters, digits, underscores and hyphens.
 * Any other name rejects the archive, as do directory entries and two names that differ only in letter case. An archive that the Finder or another tool re-packed, for example with an added folder level, `__MACOSX` or `.DS_Store`, is therefore rejected.
-* The limits of §24.2 apply to the declared sizes and to the bytes actually produced. Each entry must match its declared size and CRC-32, and its local header must repeat its central-directory record.
+* The limits of §24.2 apply to the declared sizes and to the bytes actually produced. Each entry must match the size and CRC-32 in the central directory. The local header must repeat the name, flags and compression method. It must also repeat the sizes and CRC-32 unless the ZIP data descriptor flag is set.
 * `document.json` must be a saved document, without a byte-order mark, that opens as described in §16.1.
 * Each image that the document references must be a PNG within the attachment limits of §17 that the browser can decode.
 
@@ -233,7 +235,11 @@ Tree reads only `document.json` and the `attachments/<id>.png` files that it ref
 * The confirmation names the folder and the total size of the files read: `“Tree Backup” (2.5 MB) contains 1,234 nodes and 56 images.` It says `Restoring replaces them`, and missing images are reported as not in the folder.
 * A failure shows `Restore failed. <reason>` until **OK**. Besides the reasons of §24.4, a folder without `document.json` gives `“Tree Backup” does not contain document.json. Choose the folder that Tree backed up to.`; a folder that cannot be read gives `The folder could not be read: <reason>`; a browser storage failure gives `The notes could not be restored: <reason>`; a picker that fails gives `The folder could not be opened: <reason>`; and a stopped background check gives `The restore stopped unexpectedly.`
 
-Cancel and failures reported before storage replacement keep the current notes unchanged and remove the images that the restore stored, as in §24.4. An unknown result after replacement was requested reloads as in §24.4. Restore does not change the backup choice. An active backup keeps running and, after the reload, copies the restored notes to its folder as its next version. An active backup trails the saved notes by seconds and keeps no earlier versions, so restoring from its own folder returns the latest saved notes, not an earlier state.
+Cancel and failures reported before storage replacement keep the current notes unchanged and remove the images that the restore stored, as in §24.4. An unknown result after replacement was requested reloads as in §24.4. Restore does not change the backup choice. An active backup keeps running and, after the reload, copies the restored notes to its folder as its next version.
+
+Restoring from the active backup folder must return the latest saved notes. The folder keeps only one version (§24.5).
+
+**Known limitation.** The active backup can lag behind saved notes. Tree currently restores the copy it read before confirmation, even if the folder updates while the dialog is open. After reload, the backup can overwrite the newer copy in the folder with the restored one.
 
 ### 24.7 Offline Access and App Updates
 

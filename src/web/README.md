@@ -99,6 +99,12 @@ format, limits and messages are defined in
 Keep exported archives somewhere other than the browser profile so they survive
 clearing site data.
 
+**Large backups.** Import checks both the ZIP size and the total size of its
+uncompressed entries against the [archive limit](../../docs/product/browser.md#242-notes-archive).
+Export can succeed when only the ZIP fits. In that case neither the browser nor
+the desktop app can import the file. **Restore from Folder…** also limits the
+combined size of the document and the images it reads.
+
 **Import Notes…** replaces the notes in this browser with an exported archive,
 after a confirmation that compares both. It accepts only archives as Tree exports
 them; one that the Finder re-packed is rejected, so keep the original file.
@@ -114,6 +120,12 @@ requires an explicit choice to replace the backup, restore its notes through the
 import confirmation, or choose another folder. Restore does not enable backup.
 **Restore from Folder…** reads a backup folder, for example after site data was
 cleared, and replaces the notes after the same confirmation as import.
+If you choose the active backup folder, you can lose recent edits. Tree restores
+the copy it read before asking for confirmation, even if the backup finishes
+saving a newer copy while the dialog is open. After the page reloads, the
+active backup can overwrite that newer copy too. If you need the current
+notes, cancel the restore and keep a separate copy before proceeding.
+
 Permission is checked without prompting at startup; a paused backup requires a
 **Resume Backing Up…** click. In Chrome on macOS, a natively chosen folder kept its
 write permission across a full browser restart and backup resumed without a click

@@ -57,7 +57,7 @@ Discussion, investigation, prototyping, and implementation describe the kind of 
 * “Show me the README text you propose.” — show a draft in the conversation. “Edit the README, but let me review before committing” authorizes file edits with a review condition.
 * “Implement the agreed Vim changes.” — deliver a task or propose an initiative, depending on the scope and coordination needed.
 
-Concrete defect reports authorize investigation and a correction within the recorded behavior. A tentative observation such as “rendering might be slow” starts by clarifying the scenario; “investigate it” authorizes measurement, and “fix it” authorizes correction of the confirmed problem. The agent chooses based on the requested result and remaining uncertainty, rather than on whether the word “bug” appears.
+Concrete defect reports authorize investigation and a correction within the recorded behavior. For a tentative observation such as “rendering might be slow”, the agent first clarifies the scenario. “Investigate it” authorizes analysis of code and existing measurements. “Measure it” authorizes a scoped experiment. “Fix it” authorizes correction of the confirmed problem. The agent uses the requested outcome and remaining uncertainty to decide how to proceed, even when you never use the word “bug”.
 
 ### Ideas, Questions, and Plans
 

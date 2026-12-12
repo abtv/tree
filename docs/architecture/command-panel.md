@@ -10,6 +10,8 @@
 
 The command-panel owner (§8.6.1) derives one available registry for matching and counts from the host's Float on Top, Vim and workspace-tab availability and the store's image-to-text availability. The browser entry disables Float on Top and workspace tabs and supplies device-specific Vim availability; in Electron all three are available. The panel merges the menu entries with the available registry and rechecks current availability before execution. On desktop the owner also gives each entry a state-aware `label` from `actionLabel`; `matchCommands` matches it as a case-insensitive substring and, for an empty query, lists the node actions (`isNodeAction`) first among the remaining matches. Filtering does not modify saved history.
 
+Two desktop menu actions lack matching panel commands despite PRODUCT.md §20.2.28. `application-menu.ts` defines **Claude Answers (Experimental)** and **Claude Tool Access** (PRODUCT.md §28). Neither `command-registry.ts` nor `menu-commands.ts` supplies an entry for them.
+
 Performance assessment (PRODUCT.md §22.1): alphabetical order is prepared when the available entries change. Each input change scans the registry entries and the bounded history (§13.4): command filtering is linear in registry entries plus the bounded history and independent of document size. Each panel owner holds one memoized, registry-sized array, plus its labeled copy on desktop. Filtering does no document work, disk writes or syncs, and its retained state does not grow.
 
 #### 7.2.2 Focus Capture and Restoration

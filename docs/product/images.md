@@ -52,7 +52,7 @@ image is limited to 25 MiB and the pixel limits of §17. Native work times out a
 60 seconds; results are limited to 1 MiB and 1,000 entries.
 
 `reindex-all-images` in the command panel repeats hidden English text recognition for
-every unique image in the document, including images with completed results. It is
+each distinct image in live notes, including images with completed results. It is
 available on the platforms above. It uses the same sequential queue,
 does not duplicate pending image requests, and creates no children or Undo steps.
 Existing hidden text stays usable until recognition succeeds; failures retain it.

@@ -2,7 +2,7 @@
 
 ### 20.16 Keywords
 
-A keyword is a word or phrase that the user marks once so that node editors offer it as a completion (§20.16.5). Keywords change no note text and have no presentation in the notes or in Search: an occurrence of a keyword is ordinary text. Keywords are part of the document: they are saved, exported and restored with the notes (§16, §24, §25), and an edit that adds or removes one is one undoable change (§10).
+A keyword is a word or phrase that the user marks once so that node editors offer it as a completion (§20.16.5). A keyword appears as ordinary text in notes and Search. Keywords are part of the document: they are saved, exported and restored with the notes (§16, §24, §25), and an edit that adds or removes one is one undoable change (§10).
 
 A keyword stays in the document when no node mentions it any more. It leaves only when the user removes it.
 
@@ -19,7 +19,7 @@ A keyword stays in the document when no node mentions it any more. It leaves onl
 * The stored phrase is normalized: Unicode NFC, surrounding whitespace removed, and every inner run of spaces, tabs or other whitespace collapsed to one space.
 * Keywords are case-insensitive by Unicode simple case folding, the same in marking and completion: Greek final sigma counts as `σ` and the long `ſ` as `s`, while `ß` stays distinct from `ss` and the dotless `ı` from `i`. Marking `Foo  Bar` and then `foo bar` removes the keyword `Foo Bar`, and a saved list that holds two spellings of one keyword loads as one.
 * Canonically equivalent spellings, such as a precomposed `é` and `e` followed by a combining acute accent, or a partly composed `ệ`, are one keyword too.
-* Marking and completion change no note text.
+* Marking or unmarking a keyword and displaying suggestions leave the note text intact. Accepting a suggestion replaces the typed fragment (§20.16.5).
 
 #### 20.16.5 Completion
 
