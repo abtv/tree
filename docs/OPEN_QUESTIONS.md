@@ -163,12 +163,9 @@ Status: Idea
 
 ### Question
 
-Repository fact, found in a review on 2026-12-08 and not reproduced:
-- While an update save holds the renderer input lock, the native Window menu's tab commands stay enabled. `canPinTab` in `src/electron/main/application-menu.ts` does not read `updateApplying`.
-- `runWorkspaceTabAction` does not check the lock, so a tab change from the menu may still run.
-- Quit is not affected, because `confirmingQuit` disables the menu.
+Review observation (2026-12-08, never reproduced): the reviewer suspected that the Window menu could still switch tabs during an update save because neither the tab menu condition nor `runWorkspaceTabAction` checked the input lock directly. The review distinguished Quit, which disabled the menu.
 
-PRODUCT §26 does not say whether input stays closed while Tree prepares to restart. Should the menu's tab commands be unavailable then, as the keyboard shortcuts are?
+PRODUCT §26 blocks editing during installation. Should the Window menu's tab commands also be unavailable while Tree saves and prepares to restart?
 
 ### What we are watching
 
@@ -176,7 +173,11 @@ A tab change from the Window menu during Restart and Install.
 
 ### What would settle it
 
-The Product Owner's choice. If tab commands should be unavailable, §26 then says so, and the menu state and the tab action both read the lock. Otherwise, the current behavior is recorded in §26.
+The Product Owner chooses the intended behavior for §26. Check the menu and tab action during an update save against that choice.
+
+### Evidence
+
+2026-12-12 — Repository fact from source inspection: `AppUpdates.request` in `src/electron/main/app-updates.ts` enters `awaiting-save` and signals a change before requesting the save. `src/electron/main/index.ts` rebuilds the menu with `modalOpen` set while `isApplying()` is true. In `src/electron/main/application-menu.ts`, that flag disables both Window tab commands through `canChangeTab`. The native interaction remains unverified.
 
 ## TD-006: Search reveals as a runtime overlay over expansion
 

@@ -135,8 +135,9 @@ implemented in `src/web/services.ts`.
   apply inside a worker: the packaged archive worker is same-origin code from the
   verified publication, makes no network requests and evaluates no received code
   ([ADR 0022](decisions/0022-notes-archive-format-and-worker.md)).
-* **Notes export.** **Export Notes…** reads the stored document and referenced
-  images in a module worker and hands the archive to the browser as a download.
+* **Notes export.** **Export Notes…** builds a ZIP in a module worker and hands
+  it to the browser as a download. It omits deleted branches and images used
+  only by them ([PRODUCT §27.6](product/workspace-tabs.md#276-deleted-nodes)).
   Nothing is uploaded. The downloaded archive is unencrypted: anyone who can read
   that file can read the notes, and copying it to a synchronized folder sends it
   to that service.
@@ -144,8 +145,10 @@ implemented in `src/web/services.ts`.
   saved under `backup-folder` in the existing preferences store. Startup queries
   permission without prompting; only a Resume click requests it again. The
   same-origin backup worker reads IndexedDB and writes missing images before
-  replacing `document.json`; it never deletes files. Stopping forgets the handle
-  and terminates the worker. The page meta CSP does not apply inside worker
+  replacing `document.json`. This copy includes any deleted branches still in
+  the saved document and their available images. The worker never deletes files.
+  Stopping forgets the handle and terminates the worker.
+  The page meta CSP does not apply inside worker
   scripts: the packaged backup worker makes no network requests and evaluates no
   received code. Folder contents are unencrypted; choosing a synchronized folder
   lets that service transfer them. Use one folder for one profile on one computer;
@@ -204,8 +207,9 @@ updates (PRODUCT §24.7). Installation verifies each file against the build's di
 this detects incomplete or mixed deployments, not a malicious publisher. Cached app
 files and their update requests contain no notes. A complete version waits for safe
 activation, and cache cleanup touches only Tree's scope-specific application caches.
-The package has no recovery generations. It has a web app manifest and requests
-persistent storage once per page load (PRODUCT §24.1).
+The package has no recovery generations. It has a web app manifest. Where
+supported, Tree requests persistent storage once per page load if the browser
+reports that storage is unprotected (PRODUCT §24.1).
 Persistent storage, when granted, protects only against eviction under storage
 pressure. Clearing site data, deleting the profile or, without persistent
 storage, browser storage eviction can remove notes; force termination can
@@ -241,8 +245,11 @@ plus current source run/attempt/gate and every package byte. The publisher repla
 the whole site tree, and the verifier rejects all unlisted files. Approved static
 asset extensions exclude HTML/SVG. Root files other than `index.html`,
 `.nojekyll` and the exact Service Worker name `sw.js` are limited to four exact installable-app names (manifest and three
-PNG icons); HTML may reference only those root names and current assets. No
-archive extraction is used.
+PNG icons). The verifier checks parsed HTML `src` and `href` values against
+those four files and current assets. It exempts only HTML anchor links to the
+exact [repository](https://github.com/abtv/tree) and
+[license](https://github.com/abtv/tree/blob/main/LICENSE) URLs.
+No archive extraction is used.
 
 Read-only verification uploads the authenticated artifact. A separate job with
 Pages/OIDC write executes only SHA-pinned Actions and protected inline head checks;
@@ -331,11 +338,11 @@ The protections differ by tool:
 | Tool and role | Mechanically enforced boundary | Prompt-only boundary |
 | --- | --- | --- |
 | Codex primary | `workspace-write`, approval-on-request, and configured network access; the sandbox limits filesystem scope but does not restrict individual shell commands | repository workflow, command safety, and role behavior |
-| Codex planner/reviewer | read-only sandbox configured in role defaults; actual session permissions may override those defaults | inspection-only shell fallback, no edits and no tests; web research is allowed for the planner and forbidden for the reviewer; see `AGENT_ROLES.md` for observed runtime limits |
-| Codex product verifier | project-scoped `workspace-write` with network disabled; the sandbox does not restrict which command runs | documented test and build command list and no-edits rule |
+| Codex planner, reviewer and product researcher | Role defaults specify a read-only sandbox. Session permissions can override it. | Inspection only, no edits or tests. The planner and product researcher may use web research. The reviewer may not. |
+| Codex product verifier | Role defaults specify project-scoped `workspace-write` with network disabled. The sandbox does not restrict which command runs. | Documented test and build command list and no-edits rule |
 | Claude Code primary and subagents | configured macOS sandbox for ordinary Bash commands, restricted network domains and selected secret environment variables; explicitly excluded workflows run outside the sandbox under permission rules | shared role behavior, no-edits rules for read-only roles, and restrictions beyond the configured sandbox and permission patterns |
 
-These boundaries reduce accidental access and unsafe tool use; they do not make execution of malicious repository code safe. The primary agent remains responsible for reviewing the repository, validation commands, and generated changes before commit.
+Check the actual session permissions before relying on role defaults. See [known limitations](AGENT_ROLES.md#7-known-limitations) for observed overrides. These boundaries reduce accidental access and unsafe tool use. They do not make execution of malicious repository code safe. The primary agent remains responsible for reviewing the repository, validation commands, and generated changes before commit.
 
 ## Verification
 

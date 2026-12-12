@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-09-13
 
+The version 2 payload and traversal counts below describe the original implementation. Desktop now sends encoded JSON and still validates it in the main process. See [Save payload encoding and validation reuse](../architecture/persistence.md#1393-save-payload-encoding-and-validation-reuse).
+
 ## Context
 
 The save path performed several full-document passes. The renderer built and discarded a validation tree, deep-cloned the document for `serializeState`, and the main process rebuilt a fresh document with `parsePersistedState` at the untrusted IPC boundary before `JSON.stringify` wrote it. Earlier state and persistence work deliberately deferred removing the `serializeState` clone and main-process re-parse until the domain immutability invariant and IPC validation contract could support the change safely.

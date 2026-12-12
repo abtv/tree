@@ -47,7 +47,7 @@ Document
 └── Root Node
 ```
 
-The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `keywords` phrase list (§13.5.6).
+The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `keywords` phrase list (§13.5.6) and the optional `trash` forest of deleted subtrees (§13.5.9).
 
 A node contains:
 
@@ -85,7 +85,7 @@ Attachment references may contain the optional image size `width` and `height`; 
 
 Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors, local search, date recognition, or title highlights.
 
-Automatic OCR after image paste uses the OCR queue and its native service (§17.1). It publishes metadata without a history entry and enriches retained undo/redo documents using one temporary node/document memo, preserving attachment summaries and subtree sharing. Removing an attachment removes its search text; canceled jobs cannot restore it. Automatic queued entries contain identities only and canceled pending entries are pruned. `reindex-all-images` scans the document once to enqueue unique image identities through the hidden OCR path. A reindex job can transfer to another node referencing the same image when its original node disappears; removal of the last owner cancels it permanently.
+Automatic OCR after image paste uses the OCR queue and its native service (§17.1). It publishes metadata without a history entry and enriches retained undo/redo documents using one temporary node/document memo, preserving attachment summaries and subtree sharing. Removing an attachment removes its search text; canceled jobs cannot restore it. Automatic queued entries contain identities only and canceled pending entries are pruned. `reindex-all-images` scans the live nodes once to enqueue unique image identities through the hidden OCR path. A reindex job can transfer to another live node referencing the same image when its original node disappears; removal of the last live owner cancels it permanently.
 
 Performance assessment (PRODUCT.md §22.1): recognition causes one ordinary autosave change and no search-time writes or syncs. Enrichment work reuses image positions only after checking their identity and multiplicity in each snapshot, otherwise locating them again. It copies only affected ancestor arrays and shares replacements across snapshots; its memo is released after completion. Hidden text adds storage proportional to recognized text and search work proportional to that text, under the yielding search executor.
 
@@ -99,7 +99,7 @@ The domain invariant `MAX_DOCUMENT_DEPTH` enforces the product depth limit defin
 
 ### 5.5 Parent Index
 
-Lookups use a derived, in-memory parent index rather than a persisted field. `buildNodeIndex` maps every node id to its parent id (`null` for top-level roots); the same single traversal also records each node's index within its sibling list. `locateNode` walks the parent chain and then descends each level by direct sibling index, so a lookup costs O(depth) once the index exists. Building a missing index takes O(N) for N nodes. The index is memoized in a weak map keyed by the immutable document object, so a document keeps its index across text edits and renders. When the editor replaces a document snapshot, it releases the replaced document's cache entry, so history snapshots retain only the document rather than one full index each; restoring a snapshot rebuilds its index on the next lookup. The index is never part of the document object or the persisted JSON.
+Lookups use a derived, in-memory parent index rather than a persisted field. `buildNodeIndex` traverses `document.roots` and records each live node's parent ID (`null` for root nodes) and sibling index. Deleted Nodes has its own index (§13.5.9). `locateNode` walks the parent chain and then descends each level by direct sibling index, so a lookup costs O(depth) once the index exists. Building a missing index takes O(N) for N nodes. The index is memoized in a weak map keyed by the immutable document object, so a document keeps its index across text edits and renders. When the editor replaces a document snapshot, it releases the replaced document's cache entry, so history snapshots retain only the document rather than one full index each; restoring a snapshot rebuilds its index on the next lookup. The index is never part of the document object or the persisted JSON.
 
 ---
 
@@ -147,7 +147,7 @@ The application maintains:
 
 Entering a node changes the current parent.
 
-Leaving a node moves up one parent level and selects the node just left (PRODUCT.md §7.1).
+Leaving a node moves up one parent level. On desktop, an existing destination tab restores its selection. Otherwise the node just left becomes selected (PRODUCT.md §7.1, §27.5).
 
 `ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. The store measures rows in the Tree view for entry and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
 
@@ -183,6 +183,6 @@ For cross-parent movement, the comparison first matches stable IDs removed from 
 
 ### 11.3 Attachment Summary and History Reachability
 
-Each derived document carries an in-memory attachment summary, held through a weak map keyed by document identity. The summary is an immutable map from attachment ID to the number of node references to that ID. Operations propagate it to the document they return, adding an inserted attachment, subtracting a deleted subtree's references, or sharing it unchanged. `collectAttachmentIds` returns a defensive `Set` copy for callers; a separate internal read-only accessor exposes the summary itself. The summary is derived state: it is not part of the document object, is never serialized, and is discarded with the document.
+`attachmentSummary` in `document-attachments.ts` counts live node references by attachment ID. A weak map caches the summary by document. Operations propagate it to the document they return, adding inserted references, subtracting removed ones or sharing the summary unchanged. `retainedAttachmentSummary` also includes Deleted Nodes (§13.5.9). It reuses the nonempty summary when the other is empty and otherwise caches the combined counts by the pair of summaries. `collectAttachmentIds` returns a defensive `Set` of the retained IDs. These summaries are derived in memory and never serialized.
 
-The history retains a reference to each snapshot's summary instead of copying its IDs. It counts how many retained entries use each summary and updates the union's per-ID counts only when a summary first becomes retained or finally ceases to be retained. Retaining or releasing repeated entries whose attachment membership is unchanged therefore performs no per-entry ID enumeration; only a new or changed summary costs O(A) for A distinct attachments. The counts used for per-node attachment multiplicity and for history reachability serve different purposes: duplicate references within a document and overlapping IDs across distinct summaries are preserved, and removing one reference never releases an ID that another retained summary still references. Reading the retained attachment set returns the maintained union without re-traversing snapshots, so attachment cleanup does not scale with history depth.
+`EditorStore` supplies `retainedAttachmentSummary` to `EditorHistory`, which retains each snapshot's summary by reference. It counts how many retained entries use each summary and updates the union's per-ID counts only when a summary first becomes retained or finally ceases to be retained. Retaining or releasing repeated entries whose attachment membership is unchanged therefore performs no per-entry ID enumeration; only a new or changed summary costs O(A) for A distinct attachments. The counts used for per-node attachment multiplicity and for history reachability serve different purposes: duplicate references within a document and overlapping IDs across distinct summaries are preserved, and removing one reference never releases an ID that another retained summary still references. Reading the retained attachment set returns the maintained union without re-traversing snapshots, so attachment cleanup does not scale with history depth.

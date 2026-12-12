@@ -24,7 +24,7 @@ The same outline, focused on “Plan the first meetup”: the node text and expa
 
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree search in the dark appearance, with two matches for book highlighted in the meetup branch.">
 
-Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches for nodes throughout the document. On desktop, it reuses a matching workspace tab or opens a new one. In the browser, it opens results in the same browser tab. Vim Normal also supports `/`, `n` and `N` for local search.
+Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches all live notes, including collapsed subtrees. On desktop, Search first looks for a tab showing the result’s location. Otherwise it reuses an ordinary tab or opens one if none is available. In the browser, it opens results in the same browser tab. Vim Normal also supports `/`, `n` and `N` for local search.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 
@@ -35,10 +35,10 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Nested outlines.** Edit text inline, expand branches, or enter a node to focus on its children.
 * **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, Visual, and Replace modes.
 * **Easy organization.** Use `Tab` and `Shift+Tab` to move a node and its subtree one level in or out. Drag nodes to reorder them or move them to another parent. Undo or redo edits.
-* **Keywords.** Mark a word or phrase once with the `toggle-keyword` command; after two letters, node editors offer it as a completion.
+* **Keywords.** Mark a word or phrase with `toggle-keyword`. In standard editing or Vim Insert, type the first two characters to see suggestions.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. The desktop application can automatically recover from retained document versions.
-* **Notes export and import.** Export notes and their images to a ZIP archive, or import an archive from either the desktop or browser version. Import replaces the current notes after confirmation.
+* **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive from either the desktop or browser version. The archive excludes [Deleted Nodes](docs/product/workspace-tabs.md#276-deleted-nodes). Import replaces the current notes after confirmation.
 * **Appearances.** Choose Light, Dark, Gray, or White, or follow the system appearance.
 
 Tree has no cloud document service and sends no telemetry. The desktop updater and the hosted browser version download application updates without sending your notes. Opening external links, searching with Google, using macOS Look Up, and asking Claude about a node (experimental and off by default) can contact external services at your request; see the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).

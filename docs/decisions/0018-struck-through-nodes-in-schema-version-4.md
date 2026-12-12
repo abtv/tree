@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-10-05
 
+The shortcut below is historical. [`Cmd+Enter` toggles strikethrough](../product/tree-model.md#25-struck-through-nodes) and [`Cmd+Y` previews an image](../product/images.md#171-inline-presentation-and-preview). The storage decision stands.
+
 ## Context
 
 The Product Owner asked for nodes that can be struck through with `Cmd+Y` (`docs/PRODUCT.md` §2.5) and approved storing that state per node in the document. The persisted document was schema version 3.

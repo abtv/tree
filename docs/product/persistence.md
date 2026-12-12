@@ -17,7 +17,7 @@ A save is performed when:
 * an image is inserted;
 * a hyperlink is inserted;
 * ten words have been inserted since the last successful save;
-* no document change has occurred for ten seconds while changes are pending.
+* changes are pending and the document has stayed unchanged for the idle interval. This interval is ten seconds on desktop and shorter in the browser (§1.4).
 
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
@@ -49,9 +49,11 @@ The document must persist between application restarts.
 
 Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them. An Agenda tab reopens as a Tree tab at its saved place (§27.1).
 
-The application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
+The browser keeps a single saved document per profile and origin (§1.4, §24).
 
-On load, the last saved document that can be parsed and validated becomes the document, whether it is the primary file, a retained generation, or an interrupted save. The application must open that document rather than start empty or refuse to start. Unreadable or invalid candidates are skipped while older candidates are considered, and the loaded candidate becomes the primary file. Retained generations count as references during attachment cleanup, so recovery remains possible after the newest document is damaged.
+The desktop application keeps recent document generations. Each save preserves the document it replaces as a retained generation. When a generation written more than 30 seconds ago exists, Tree retains the newest such generation and the generations written after it. An abrupt termination can lose only work newer than the newest surviving generation. Spreading generations over time reduces the chance that a power loss removes every copy, but it does not guarantee it: a power loss can still lose recently flushed data because the storage device's own cache is not forced to stable media.
+
+On desktop, the last saved document that can be parsed and validated becomes the document, whether it is the primary file, a retained generation, or an interrupted save. The application must open that document rather than start empty or refuse to start. Unreadable or invalid candidates are skipped while older candidates are considered, and the loaded candidate becomes the primary file. Retained generations count as references during attachment cleanup, so recovery remains possible after the newest document is damaged.
 
 A document opens even when an attachment file it references is missing; the affected image shows the image error instead of preventing the document from opening.
 
@@ -66,11 +68,12 @@ Tree also preserves a newer-format interrupted save whose modification time is e
 
 #### 16.1.4 Persisted State
 
-The main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
+On desktop, the main window's size and position must persist between application restarts. On the next launch, the application restores the last saved size and position. If no valid window geometry has been saved, the application uses its default window size and position.
 
 The following state must be persisted:
 
 * the ordered root nodes with their subtrees;
+* the document's keywords (§20.16) and any retained deleted subtrees (§27.6);
 * stable node IDs;
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;

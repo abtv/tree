@@ -2,7 +2,7 @@
 
 ## 27. Workspace Tabs
 
-The desktop window holds one or more workspace tabs. A workspace tab is a separate place in the same notes, as a tab in a code editor is a separate view of the same project: every tab shows the one document, so a change made in one tab appears in every other tab. The browser version has no workspace tabs (§1.4); the browser keeps its own tab shortcuts.
+The desktop window holds one or more workspace tabs. Notes tabs show different places in the same document. An edit applies across all notes tabs. The Deleted Nodes tab shows the deleted branches of that document (§27.6). The browser version has no workspace tabs (§1.4); the browser keeps its own tab shortcuts.
 
 The tab commands are available while the notes are open. They do nothing while a dialog, an image preview or the command panel is open; their menu items are then disabled.
 
@@ -14,7 +14,7 @@ The tab commands are available while the notes are open. They do nothing while a
 * A tab's close button and a middle click close that tab, when its node is ordinary (§27.5). Closing an inactive tab keeps the active tab and its place.
 * Pending edits finish under the shared editing rules before a tab opens, closes or becomes active. If a cut or paste is still waiting for the clipboard or an attachment, choosing a tab waits for the edit to finish. The latest choice applies if that tab still exists.
 * With Vim editing enabled, choosing another tab, opening a tab or closing the active tab returns to Normal mode before the new tab becomes active. A command that leaves the active tab unchanged keeps the current mode.
-* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab, in a tab column of the saved width that stays hidden when the user hid it (§27.4). The saved location (§16) is that of the active tab. Each other tab reopens at its own place: its current parent, selected node and the selected row's position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place with a missing parent reopens at the top level. A missing selection follows §27.3.
+* The tabs are saved with the notes and reopen after a restart in the same order, with the same active tab, in a tab column of the saved width that stays hidden when the user hid it (§27.4). The saved location (§16) belongs to the live notes even when Deleted Nodes is active (§27.6). Each notes tab reopens at its own current parent, selected node and row position in the window. As at any launch, the caret starts at the start of the selected text, and Back has no positions yet (§16.1). A saved place with a missing parent reopens at the top level. A missing selection follows §27.3.
 * Notes saved while a tab showed a keyword view, which left the product (§20.16), reopen that tab at its saved Tree place.
 * Opening, closing or moving a tab, and changing the tab column's width or hiding and showing it, are pending changes like a selection change: the next save writes them, and none of them saves on its own (§16.1).
 
@@ -28,9 +28,9 @@ The tab commands are available while the notes are open. They do nothing while a
 
 ### 27.3 Tab Places and Shared State
 
-Each tab keeps its own place: the current parent, the selected node, the caret offset, the selected row's position in the window, and the return positions of Back (§7.1).
+Each notes tab keeps its own place: the current parent, the selected node, the caret offset, the selected row's position in the window, and the return positions of Back (§7.1).
 
-All tabs share the document, Undo and Redo history (§10) and node folds (§2.4). Undo in one tab can therefore undo a change made in another tab; Undo and Redo show the change in its branch. If the branch differs from the active one, Tree shows the change using the destination rules of §27.5. Deleting a branch removes its tabs. Undo recreates tabs for restored starred and marked nodes.
+All tabs share the document and Undo and Redo history (§10). Notes tabs share node folds (§2.4). Deleted Nodes keeps its own folds and follows §27.6 for Undo and Redo. An edit in one notes tab can be undone in another. Tree shows the affected subtree using the destination rules of §27.5. Deleting a subtree removes its tabs. Undo recreates tabs for restored starred and marked nodes.
 
 * When a tab becomes active, it shows its place as the user left it. When another tab changed the document or the folds meanwhile, a place that no longer applies is replaced: a selected node that left the tab's current parent leaves the tab at that parent with its heading selected, and a selected node that a fold now hides gives the selection to its nearest displayed ancestor (§2.4). The caret is then at the start of the selected text.
 * Find (§20.2.26) belongs to the place it searched, so a tab change closes it and focus stays in the editor.
@@ -53,11 +53,11 @@ While two or more tabs are open or the only tab is starred or marked, the tabs a
 
 ### 27.5 Starred, Marked and Ordinary Tabs
 
-* The sidebar lists starred nodes first, marked nodes next and other open places last. A star or teal dot precedes the corresponding title. Assistive technology announces the flag with the title.
+* The tab column lists starred nodes first, marked nodes next and other open places last. A star or teal dot precedes the corresponding title. Assistive technology announces the flag with the title.
 * Adding a star or mark anywhere in the notes, including inside a collapsed branch, reuses an open tab for that node or adds one in the background. A new background tab starts at the node heading. The current selection, focus and active tab stay in place.
 * Grouping is stable. A new background tab goes at the end of its group. Removing a star or mark keeps the same tab and place, even when another ordinary tab is already open. Changing between star and mark moves the same tab to its new group. Dragging can reorder tabs only within their group.
 * Starred and marked tabs have no close button. Middle click, the close command and `Cmd+W` leave them open and preserve editing and Find. The ordinary close rules apply once the flag is removed.
-* Search, Enter, Back and the location path activate an existing tab for the destination. For a new ordinary destination, Tree uses the active ordinary tab, otherwise the first ordinary tab in sidebar order. It creates one only when none exists. Starred and marked source tabs keep their place. When several older tabs show the same destination, Tree uses the most recently visited one. This preference survives restart.
+* Search, Enter, Back and the location path activate an existing tab for the destination. For a new ordinary destination, Tree uses the active ordinary tab, otherwise the first ordinary tab in the list. It creates one only when none exists. Starred and marked source tabs keep their place. When several older tabs show the same destination, Tree uses the most recently visited one. This preference survives restart.
 * Tree reads notes saved with manual tab pins. Their places survive and their current nodes determine the groups.
 
 ### 27.6 Deleted Nodes
@@ -80,4 +80,4 @@ Undo and Redo use the shared session history (§10). When invoked in Deleted Nod
 
 Opening a live Search result or choosing the top-level breadcrumb switches to a notes tab. Local Find closes when leaving the tab.
 
-Deleted branches and the tab marker save with the notes and survive a restart (§16.1). A copy of the desktop data folder includes the removed branches and their images. Export Notes omits the deleted branches, images referenced only by them, and the Deleted Nodes tab (§25.1). The browser offers no Deleted Nodes tab. A folder backup copies any preserved deleted branches already in the saved document under the ordinary backup rules (§24.5).
+Deleted branches and the tab marker save with the notes and survive a restart (§16.1). A copy of the desktop data folder includes the removed branches and their images. Export Notes omits the deleted branches, images referenced only by them, and the Deleted Nodes tab (§24.3, §25.2). The browser offers no Deleted Nodes tab. A folder backup copies any preserved deleted branches already in the saved document under the ordinary backup rules (§24.5).

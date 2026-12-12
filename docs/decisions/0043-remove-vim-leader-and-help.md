@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-11
 
+The outline called Trash below is now [Deleted Nodes](../product/workspace-tabs.md#276-deleted-nodes). [ADR 0044](0044-deleted-nodes-outline.md) describes its read-only text and branch cut command.
+
 ## Context
 
 Vim editing used `Space` as a Leader key (`PRODUCT.md` §20.2.32, now retired). About a dozen sequences repeated commands that already had a menu item, a shortcut or a command-panel entry: Search, go to the root, mark, star, keyword, fold, quit, About, export, import, Float on Top and an Appearance cycle. `<Leader>hh` opened Vim Help, a read-only outline that listed those sequences. On desktop `Cmd+T` opened Global Search, the same as `Cmd+;`.

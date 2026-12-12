@@ -99,8 +99,8 @@ Outside Apple platforms, every Cmd shortcut in this document runs on Ctrl with t
 | `Ctrl+0` | Does nothing while a node has focus, like `Cmd+0`; the browser zoom reset is unavailable there. |
 | `Ctrl+Y` | Previews an image; it does not redo. Redo is `Ctrl+Shift+Z`. |
 | `Ctrl+Backspace` | Deletes the node; it does not delete a word. Undo restores it. |
-| `Ctrl+P` | Follows `Cmd+P` (§28.1); it never opens Print. |
-| `Ctrl+N` | Cycles suggestions when delivered. Chrome assigns it to a new window, so it may not reach the page. Arrow keys remain available. |
+| `Ctrl+P` | Selects the previous suggestion or command while its list is open. Otherwise it follows `Cmd+P` (§28.1). Tree never opens Print. |
+| `Ctrl+N` | Selects the next suggestion or command when delivered. Chrome assigns it to a new window, so it may not reach the page. Arrow keys remain available. |
 
 ## 24. Browser Data Safety
 
@@ -124,7 +124,7 @@ The ellipsis menu shows the result below the save status: `Storage is protected 
 
 A notes archive is one ZIP file with the layout of the desktop data directory:
 
-* `document.json` is the first entry. It holds the saved document in the stored schema as compact JSON, compressed with Deflate.
+* `document.json` is the first entry. It holds the saved notes in the document schema as compact JSON, compressed with Deflate. Export omits Deleted Nodes (§27.6).
 * Each referenced image follows as `attachments/<id>.png`, in ascending order of attachment ID, stored without further compression.
 * The archive contains no other entries, no directory entries and no preferences.
 
@@ -136,7 +136,7 @@ An archive holds at most 65,535 entries (`document.json` and 65,534 images). `do
 
 **Export Notes…** is available in every supported browser. It is disabled in the locked save-failure state (§16.2) and while another export or an import (§24.4) runs.
 
-Choosing it closes the menu and first saves pending edits, as Quit does. It then exports the saved document and every referenced image in browser storage. Stored images that the document does not reference are not exported. Export never changes the stored notes.
+Choosing it closes the menu and first saves pending edits, as Quit does. It then exports the live notes from that save and the images they reference in browser storage. Export excludes unreferenced images and images used only by deleted subtrees (§27.6). Export never changes the stored notes.
 
 Export runs in the background, and editing remains available. Changes made after the export started are not part of the archive.
 
@@ -186,7 +186,7 @@ Before anything is replaced, a dialog **Replace Current Notes?** compares the ar
 
 The dialog's buttons are **Export Current Notes First**, **Replace Notes** and **Cancel**. Cancel is the default button, and Escape also cancels, because replacing the notes is destructive (§1.3). Export Current Notes First runs the export of §24.3 with the dialog still open and shows its progress and result in the dialog; it is hidden when there are no valid stored notes.
 
-**Replace Notes** shows `Replacing Notes…` in the dialog and disables its buttons and Escape. It saves pending edits, then replaces the stored document in one step and reloads the page, which opens the imported notes. The replaced document is not kept elsewhere; Export Current Notes First keeps a copy. Import does not change preferences.
+**Replace Notes** shows `Replacing Notes…` in the dialog and disables its buttons and Escape. It saves pending edits, then replaces the stored document in one step and reloads the page, which opens the imported notes. Import keeps no previous version. Export Current Notes First saves the live notes under §24.3. Import does not change preferences.
 
 If the background import stops while those pending edits are still being saved, the import fails without reloading and the current notes remain writable. Finishing that save later must not resume the failed import or affect a new attempt. If the background import stops after storage replacement has been requested, its result may be unknown; Tree reloads to open the document that storage contains.
 

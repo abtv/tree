@@ -122,13 +122,16 @@ administration permission is granted to the publisher.
 **Before publishing:** localhost and the HTTPS destination have separate browser
 storage. Existing localhost notes stay there and do not move automatically. Do
 not clear that site's storage. There is no account, synchronization or automatic
-migration in this version. **Export Notes…** in the localhost menu downloads a
-copy of those notes as a ZIP archive; keep it before relying on the new site.
-**Import Notes…** on the new site replaces its notes with that archive.
+migration in this version. **Export Notes…** in the localhost menu downloads
+the live notes as a ZIP archive. Keep it before relying on the new site.
+The ZIP omits deleted branches and images used only by them. **Import Notes…**
+on the new site replaces its notes with that archive after confirmation.
 In Chromium, **Back Up to Folder…** can keep a separate folder copy; its handle
 and permissions belong to that profile and origin. Changing origins does not
 transfer the backup choice; **Restore from Folder…** on the new site reads such
-a folder. Use one folder for one profile on one computer;
+a folder. A [folder backup](../../docs/product/workspace-tabs.md#276-deleted-nodes)
+also copies any deleted branches already stored in the document, even though
+the browser has no Deleted Nodes tab. Use one folder for one profile on one computer;
 sharing a writable backup through iCloud Drive can cause conflicting writers.
 
 After access setup, push the intended source commits to main. In source Actions,

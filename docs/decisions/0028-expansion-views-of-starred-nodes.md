@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-11-19
 
+[ADR 0040](0040-remove-agenda.md) removed Agenda and its folds. The [expansion views for notes](../product/tree-model.md#24-inline-expansion) still follow this decision.
+
 ## Context
 
 ADR 0017 kept one expansion set for the whole document, so a node showed the same fold wherever it was displayed. The Product Owner asked for different views for different parent locations and one root view: for example, a compact overview at the top level and an expanded project after entering it. Remembering a view for every visited location needed an eviction policy, such as least recently used, that would silently discard a view the user had arranged. The Product Owner chose to give views only to starred nodes, which keeps their number under the user's control.

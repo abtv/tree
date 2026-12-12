@@ -2,8 +2,8 @@
 
 #### 20.2.7 Mode Indicator and Status Bar
 
-* A persistent indicator displays `INSERT`, `REPLACE`, `NORMAL`, `VISUAL`, or `VISUAL NODE`.
-* The indicator sits at the right end of a status bar fixed at the bottom of the window, immediately to the left of the always-on-top pin toggle (§2.2). It remains visible while the command input or feedback occupies the left side (§20.2.28).
+* In notes with Vim editing enabled, a persistent indicator displays `INSERT`, `REPLACE`, `NORMAL`, `VISUAL`, or `VISUAL NODE`. The badge in Deleted Nodes follows §27.6.
+* The indicator sits at the right end of a status bar fixed at the bottom of the window. On desktop it sits immediately to the left of the always-on-top pin toggle (§2.2). It remains visible while the command input or feedback occupies the left side (§20.2.28).
 * The indicator is not editable text, so the pointer over it shows the default arrow cursor (§20).
 * The content scrolls above the status bar, which never covers it, and the scrollbar ends where the status bar begins.
 * Operation status messages, including save failures, export/import and folder backup, appear in the bottom status bar. Messages in the bar share one row with the controls on the right; the ordinary bar height stays 27px when they fit. Persistent save, operation and backup failures remain visible alongside other operations and while the command panel is open. Messages and actions may wrap when space is insufficient, increasing the bar height; the content and popups remain above it. The status-bar placement of operation status messages does not apply to confirmation dialogs. App update feedback follows the priority rules of §26.
@@ -25,9 +25,9 @@ The browser uses the following docked presentation:
 
 * The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty, as the standard Find panel shows `Find` (§20.2.26). The prompt follows the editing mode, not the opening key.
 * At narrow widths, status messages wrap above the command controls as needed to keep the input visible and editable alongside the count and mode indicator.
-* Its right end shows `<matching> of <total>`, then the persistent mode indicator and pin toggle.
+* Its right end shows `<matching> of <total>`, followed by the mode indicator when Vim editing is enabled. The browser has no window pin.
 * Command feedback also occupies the left side without hiding the mode indicator.
-* Long feedback truncates to leave the mode and toggles visible.
+* Long feedback truncates to leave room for the mode indicator.
 * A full-width panel directly above the status bar overlays the document without moving it or changing its scroll position.
 * Its height follows the number of rows, up to eight; further rows scroll within the panel.
 * Each row shows its name, a short description in secondary text color, a check mark when active, and a shortcut label when available.
@@ -101,6 +101,6 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
 
-Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Its file is written once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
+Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Tree writes this preference once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 
 **Vim divergence.** This panel lists application commands and runs the selected row, whereas Vim runs typed command-line text. Up/Down select rows rather than recalling history; history instead orders the list. This keyboard-first model is the deliberate platform difference under §1.3.

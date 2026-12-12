@@ -90,7 +90,9 @@ the last transferred web release. Only one tab may
 edit at a time.
 
 **Export Notes…** in the Data block downloads one ZIP archive with the saved
-document and its referenced images, in the layout of the desktop data directory.
+live notes and their images, in the layout of the desktop data directory.
+It omits [Deleted Nodes](../../docs/product/workspace-tabs.md#276-deleted-nodes)
+and images used only by those subtrees.
 A module worker writes the archive, so editing continues meanwhile. The archive
 format, limits and messages are defined in
 [the browser data-safety requirements](../../docs/product/browser.md#24-browser-data-safety).
@@ -100,11 +102,12 @@ clearing site data.
 **Import Notes…** replaces the notes in this browser with an exported archive,
 after a confirmation that compares both. It accepts only archives as Tree exports
 them; one that the Finder re-packed is rejected, so keep the original file.
-**Export Current Notes First** in the confirmation keeps a copy of the notes that
-will be replaced. Import also replaces stored notes that can no longer be opened.
+**Export Current Notes First** in the confirmation uses the same ZIP export.
+Import can also replace stored notes that can no longer be opened.
 
 In Chromium-based browsers, **Back Up to Folder…** copies saved notes and images
-to a chosen folder in the desktop data-directory layout. It runs in a worker;
+to a chosen folder in the desktop data-directory layout. It includes any deleted
+subtrees and their images already present in the saved document. It runs in a worker;
 the bottom status bar reports success, permission needs or failure. **Stop Backing Up**
 forgets the folder choice and leaves its files intact. An existing `document.json`
 requires an explicit choice to replace the backup, restore its notes through the
@@ -158,8 +161,9 @@ Tree's Quit command saves pending edits and then requests window closure without
 a successful-save dialog. If the browser refuses scripted closure, close the
 saved page with the browser's own controls. A failed save keeps the editor open.
 
-Data stays in the browser unless the user exports it or chooses a backup folder. There is no device
-synchronization. Clearing site data or deleting the profile removes the
+Tree stores notes locally without device synchronization. Export and folder backup
+create independent copies. [Clipboard use and external links](../../docs/SECURITY.md#network-egress-and-content-disclosure)
+can share content outside Tree. Clearing site data or deleting the profile removes the
 notes stored in the browser and the offline package. The first visit needs Internet.
 This version has no recovery generations. Once per page load, Tree checks whether storage
 is already persistent. If needed and supported, it asks the browser to protect the notes

@@ -130,7 +130,7 @@ Below the root level, the bar displays the location path, beginning with the out
 
 The location path represents the current parent/location, not the selected child. The outline-root glyph and each ancestor segment are clickable navigation controls. Clicking the outline-root glyph returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
 
-When navigation moves to an ancestor through the location path, the direct child on the path from the destination to the previous location becomes selected and its caret is placed at the beginning. Clicking the current-parent segment does nothing.
+When the user clicks an ancestor in the location path, Tree restores the destination tab's selection if that place is already open on desktop (§27.5). Otherwise Tree selects the direct child on the path back to the previous location and places the caret at the beginning of its text. Clicking the current-parent segment does nothing.
 
 During a node drag, the root glyph below root level and every ancestor segment accept the dragged subtree as their last child (the last root for the glyph). The current-parent segment and the glyph at root level do not accept drops. Each segment's hit region spans its width and the bar's full height; an accepting segment shows the ordinary hover-surface color without animation or layout shift. Targets in the location bar take precedence over row targets; whitespace in the bar is invalid, and hovering the bar does not auto-scroll the list. A successful drop displays the destination's children and selects the moved node.
 
@@ -138,7 +138,7 @@ The location bar is confined to a single line. When space is limited, shorter se
 
 The location bar is sticky: it stays fixed at the top of the window while the content scrolls beneath it, and the content never shows through it. The scrollbar belongs to the content area below the bar and never overlaps it.
 
-* The pin toggle sits at the right end of the status bar fixed at the bottom of the window (§20.2). When Vim editing is enabled, the mode indicator sits immediately to its left. There is no Vim editing toggle in the status bar. The location bar does not contain the pin.
+* On desktop, the pin toggle sits at the right end of the status bar fixed at the bottom of the window (§20.2.7). When Vim editing is enabled, the mode indicator sits immediately to its left. There is no Vim editing toggle in the status bar. The location bar does not contain the pin.
 * When enabled, the application window stays above other application windows, including after another application receives focus. The setting persists across application restarts.
 * Each pin toggle reverses the current choice, including while an earlier change is awaiting confirmation. A late reply does not reverse a newer choice.
 * The toggle has a visually distinct active state and a tooltip naming its current action (`Pin window on top` or `Unpin window from top`), shown above the toggle while the pointer is over it or it has keyboard focus. The tooltip is drawn by the application, because native `title` tooltips do not appear in the application window.
@@ -183,6 +183,7 @@ Expansion choices are kept when the location changes: entering a node shows its 
 * Every fold change in a location — the disclosure chevron, `Cmd+E`, the Vim fold commands, and the folds that Find, a drop, a shift, `o` or a put opens — changes only that location's view. At the root level, `zM` closes every fold of the root view and leaves the starred nodes' views unchanged.
 * A starred node receives its own view the first time it governs the displayed location: a copy of the view its locations would use without the star — the nearest starred ancestor's view, or the root view — limited to the node's descendants. Its rows therefore look as they would without the star.
 * When a star is removed, the node's locations use the view of its nearest starred ancestor, or the root view. If that view hides the selected node, its nearest displayed ancestor becomes selected with the caret at the beginning of its text. Undo restores the star and its view; starring the node again in the same session also restores the view. A view is saved only while its node is starred.
+
 If a collapse hides the node containing the caret, the collapsing node becomes selected with its caret at the beginning of its text. Collapsing a branch that does not contain the caret leaves selection and caret unchanged.
 
 When the application opens with a selected node that a collapsed ancestor hides, for example a document saved before expansion was remembered, the nearest displayed ancestor is selected instead, with its caret at the beginning of its text.
@@ -223,7 +224,7 @@ Struck-through nodes are always shown in the Tree view and in Find and Search, i
 
 A starred node also has its own expansion view for the locations below it (§2.4).
 
-On desktop, both flags also list the node in the workspace sidebar (§27.5).
+On desktop, either flag gives the node a place in the tab column (§27.5).
 
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 

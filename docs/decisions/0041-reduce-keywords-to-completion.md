@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-10
 
+[ADR 0043](0043-remove-vim-leader-and-help.md) later removed `<Leader>tk`. Use [`toggle-keyword`](../product/keywords.md#20161-marking) in the command panel.
+
 ## Context
 
 [ADR 0032](0032-document-keywords-in-schema-version-7.md) added keywords: a document-level list of phrases that the editor recognized wherever they occurred in note text. Recognition (`KeywordMatcher`) drew each occurrence bold, underlined a word that touched one, listed keywords as Search results and opened a keyword view, a read-only heading over every node that mentioned the keyword, from a Search row or `Cmd+click` on an occurrence. [ADR 0038](0038-workspace-tabs-in-the-document-view.md) later saved such a view with its workspace tab. The view added a second presentation to the editor store, search, history, workspace tabs, Back positions and the Vim key handling, and recognition settled overlapping keywords, Unicode composition and hyperlinks on every displayed row.

@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-09
 
+[ADR 0044](0044-deleted-nodes-outline.md) later introduced [format 9 for Deleted Nodes](../architecture/persistence.md#1359-deleted-nodes-in-schema-version-9). The format 7 write rule below describes the build that removed Agenda.
+
 ## Context
 
 Agenda was a second view of the notes document: a week of calendar days, each with its own editable note subtree ([ADR 0035](0035-persist-agenda-day-subtrees.md)), with remembered day folds ([ADR 0030](0030-persisted-agenda-fold-choices.md)) and, on desktop, its own workspace tab ([ADR 0038](0038-workspace-tabs-in-the-document-view.md)). It added a second node forest to the document model, a second presentation to the editor store, search, history, workspace tabs and the Vim key handling, and a read-only heading row with its own caret and keys.
