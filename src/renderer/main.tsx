@@ -113,7 +113,7 @@ const menuCommands = installUpdateCommands(window.treeApi, dataOperations.menuCo
   store.reportError(error),
 )
 const stopDataFeedback = dataOperations.subscribe(() => {
-  if ('text' in dataOperations.getSnapshot()) menuCommands.feedback.dismissError()
+  menuCommands.feedback.setNotesActivity('text' in dataOperations.getSnapshot())
 })
 window.addEventListener('pagehide', stopDataFeedback, { once: true })
 window.addEventListener('pagehide', () => menuCommands.dispose(), { once: true })

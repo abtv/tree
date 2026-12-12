@@ -24,11 +24,12 @@ function messageFor(status: AppUpdateStatus): Message | null {
 /** A menu refresh repeats the current state. Only a transition produces a new message. */
 export class UpdateFeedback {
   private status: AppUpdateStatus = null
+  private notesActivity = false
   private message: Message | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly listeners = new Set<() => void>()
 
-  getSnapshot = () => this.message
+  getSnapshot = () => (this.notesActivity ? null : this.message)
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -50,10 +51,16 @@ export class UpdateFeedback {
     if (this.message?.error) this.show(null)
   }
 
+  setNotesActivity(active: boolean): void {
+    if (active === this.notesActivity) return
+    this.notesActivity = active
+    this.show(this.message)
+  }
+
   private show(message: Message | null): void {
     clearTimeout(this.timer)
-    this.message = message
-    if (message?.error) this.timer = setTimeout(this.dismissError, 15_000)
+    this.message = this.notesActivity && message?.error ? null : message
+    if (this.message?.error) this.timer = setTimeout(this.dismissError, 15_000)
     for (const listener of this.listeners) listener()
   }
 }

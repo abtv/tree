@@ -130,10 +130,11 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §25
   // @requirement PRODUCT.md §25.1
   // @requirement PRODUCT.md §25.2
+  // @requirement PRODUCT.md §26
   test('flushes, exports in the background and shows running, done and failed panels', async ({ userDataDir }) => {
     seed(userDataDir)
     const destination = join(userDataDir, 'Notes.zip')
-    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false, appUpdates: true })
     const panel = window.getByRole('complementary', { name: 'Notes activity' })
     const capture = async (state: 'running' | 'done' | 'failed', order: readonly ('light' | 'dark')[]) => {
       for (const appearance of order) {
@@ -150,11 +151,25 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
     await window.clock.install()
     await choosePath(app, destination)
     await node(window, 1).fill('The latest notes before export')
+    type Download = { available(): void; finishDownload(): void }
+    const updates = await app.evaluateHandle(() => (globalThis as unknown as { __treeUpdates: Download }).__treeUpdates)
+    await updates.evaluate((probe) => probe.available())
+    await clickApplicationMenuItem(app, 'Tree', 'Download Update 1.2.4')
+    const status = window.locator('.update-status')
+    await expect(status).toHaveText('Downloading update… 0%')
+
     await holdExport(app)
     await startExport(app)
     await waitForExport(app)
 
     await expect(panel).toContainText('Exporting Notes…')
+    await expect(status).toHaveCount(0)
+    await window.locator('.status-bar').screenshot({ path: test.info().outputPath('during-export.png') })
+    await updates.evaluate((probe) => probe.finishDownload())
+    await expect
+      .poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('update-app')?.label))
+      .toBe('Restart and Install 1.2.4')
+    await expect(status).toHaveCount(0)
     expect(existsSync(destination)).toBe(false)
     expect(await availability(app)).toEqual([false, false])
 
@@ -173,6 +188,7 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
     await app.evaluate(() => globalThis.__treeArchiveWorkers.release())
 
     await expect(panel).toContainText('Exported “Notes.zip”.')
+    await expect(status).toHaveCount(0)
     expect(exportedText(destination)).toBe('The latest notes before export')
     await expect(panel.getByRole('button', { name: 'OK' })).toHaveCount(0)
     await capture('done', ['dark', 'light'])
@@ -180,6 +196,8 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
     await window.clock.fastForward(5000)
 
     await expect(panel).toHaveCount(0)
+    await expect(status).toHaveText('Update ready')
+    await window.locator('.status-bar').screenshot({ path: test.info().outputPath('after-export.png') })
 
     await blockSaves(app)
     allowRendererError(exactMessage('Changes could not be saved: save blocked'))

@@ -107,6 +107,32 @@ it('keeps newer events over a late snapshot and restores progress after feedback
   expect(stop).toHaveBeenCalledOnce()
 })
 
+// @requirement PRODUCT.md §26
+it('restores the latest update after notes activity without replaying errors in either order', () => {
+  const feedback = new UpdateFeedback()
+  feedback.update(42)
+  render(<UpdateStatus feedback={feedback} hidden={false} />)
+
+  act(() => feedback.setNotesActivity(true))
+  expect(screen.queryByRole('status')).toBeNull()
+
+  act(() => feedback.update('ready'))
+  expect(screen.queryByRole('status')).toBeNull()
+
+  act(() => feedback.setNotesActivity(false))
+  expect(screen.getByRole('status').textContent).toBe('Update ready')
+
+  act(() => feedback.update('failed'))
+  act(() => feedback.setNotesActivity(true))
+  act(() => feedback.setNotesActivity(false))
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  act(() => feedback.setNotesActivity(true))
+  act(() => feedback.update('download-failed'))
+  act(() => feedback.setNotesActivity(false))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 it('keeps an installation error through rollback and expires it while the package stays ready', () => {
   vi.useFakeTimers()
   const feedback = new UpdateFeedback()

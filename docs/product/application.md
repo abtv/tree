@@ -133,8 +133,10 @@ text `Downloading update… <percent>%`. Once the package is downloaded it shows
 `Update ready`, without a button or click action. Installation remains available
 through the Tree menu and its command-panel equivalent. When a version is available but
 not downloaded, the status reads `Update available. Choose Download Update.` Neither
-state opens a window, including after a manual check. Command input, command
-feedback and current-action status messages take priority over this indicator.
+state opens a window, including after a manual check.
+
+Command input, command feedback and current-action status messages, including import and export progress
+and results, take priority over this indicator.
 Downloading continues while the indicator is hidden; dismissing higher-priority
 content restores the current download status.
 
