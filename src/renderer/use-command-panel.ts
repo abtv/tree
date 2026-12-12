@@ -351,6 +351,7 @@ export function useCommandPanel(options: {
         !event.altKey &&
         vimEnabled &&
         vim?.mode === 'normal' &&
+        vim.commandState.pending?.awaiting === undefined &&
         !isEditorComposing(target) &&
         !(target instanceof Element && target.closest('.search-input-line'))
       if (

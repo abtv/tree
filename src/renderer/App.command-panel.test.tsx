@@ -7,6 +7,36 @@ const vimMode = () => screen.getByLabelText('Vim mode').textContent
 
 // @requirement PRODUCT.md §20.2.28
 it.each([
+  ['f', 0, 2, 'ab:cd:ef'],
+  ['F', 7, 5, 'ab:cd:ef'],
+  ['t', 0, 1, 'ab:cd:ef'],
+  ['T', 7, 6, 'ab:cd:ef'],
+  ['r', 3, 3, 'ab::d:ef'],
+  ['f', 7, 7, 'ab:cd:ef'],
+  ['2f', 0, 5, 'ab:cd:ef'],
+  ['d2f', 0, 0, 'ef'],
+] as const)('passes a colon to %s at offset %i without opening the panel', async (keys, start, target, text) => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text: 'ab:cd:ef', children: [] }] },
+  })
+  const editor = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(editor, 0)
+  for (let i = 0; i < start; i++) await f.press(editor, 'l')
+
+  for (const key of keys) await f.press(editor, key)
+  await f.press(editor, 'Shift', { shiftKey: true })
+  await f.press(editor, ':', { shiftKey: true })
+
+  expect(screen.queryByRole('combobox', { name: 'Command' })).toBeNull()
+  expect(editor).toHaveFocus()
+  expect(editor).toHaveValue(text)
+  expect(f.selection(editor)).toMatchObject({ start: target, end: target + 1 })
+  expect(vimMode()).toBe('NORMAL')
+})
+
+// @requirement PRODUCT.md §20.2.28
+it.each([
   ['INSERT', 'i', 'NORMAL'],
   ['VISUAL NODE', 'V', 'VISUAL NODE'],
 ])('opens from %s and keeps the resulting mode after cancellation', async (mode, key, result) => {

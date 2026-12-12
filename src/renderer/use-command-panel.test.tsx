@@ -468,6 +468,16 @@ describe('command panel owner', () => {
     expect((editor as HTMLTextAreaElement).selectionDirection).toBe('backward')
   })
 
+  it('still opens with Cmd+Shift+P while Vim awaits a character', async () => {
+    const { editor, commandState } = await setup()
+    commandState.pending = { count: '', motionCount: '', awaiting: 'f' }
+
+    fireEvent.keyDown(editor, { key: 'P', metaKey: true, shiftKey: true })
+
+    expect(screen.getByLabelText('Command')).toBe(document.activeElement)
+    expect(commandState.pending).toBeUndefined()
+  })
+
   it('drops pending assembly, restores selection on cancellation and does no per-key preference or document writes', async () => {
     const { editor, commandState, historyWrite, save } = await setup()
     ;(editor as HTMLTextAreaElement).setSelectionRange(2, 3)

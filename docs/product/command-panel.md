@@ -11,7 +11,7 @@
 
 #### 20.2.28 Command Panel
 
-`Cmd+Shift+P` opens the command panel in standard editing and every Vim mode. With Vim editing enabled, `:` also opens it in Normal mode; in other modes `:` retains its ordinary key behavior. Opening discards any pending count or unfinished command. From Insert, opening ends the typing session and enters Normal at the current caret before the panel takes focus. Closing the panel does not resume Insert. Other modes retain their selection and edit session.
+`Cmd+Shift+P` opens the command panel in standard editing and every Vim mode. In Vim Normal mode, `:` also opens the panel unless `f`, `F`, `t`, `T` or `r` is waiting for a character. In that case the command consumes `:` as its character, including in counted and operator motions. In other modes `:` retains its ordinary key behavior. Opening discards any pending count or unfinished command. From Insert, opening ends the typing session and enters Normal at the current caret before the panel takes focus. Closing the panel does not resume Insert. Other modes retain their selection and edit session.
 
 Opening also dismisses the current five-second export-success notice (§24.3, §25.2). Closing the panel does not restore it. Archive progress and results that require acknowledgement, including errors and missing-image warnings, remain visible under §20.2.7.
 

@@ -139,23 +139,6 @@ Browser use with images whose text should be searchable.
 
 The Product Owner decides when to start. A browser recognition approach then needs research and an architecture decision, since it may add a dependency or a service.
 
-## PD-017: A colon after f, F, t, T or r in Vim Normal mode
-
-Kind: product
-Status: Idea
-
-### Question
-
-Repository fact: the `:` handler in `src/renderer/use-command-panel.ts` opens the command panel in Vim Normal mode without checking whether `f`, `F`, `t`, `T` or `r` awaits a character (`pending.awaiting` in `src/renderer/vim-command-state.ts`). No test covers that sequence. PRODUCT §20.2.28 says `:` opens the panel in Normal mode and that opening discards an unfinished command. In Vim, `f:` moves to the next colon and `r:` replaces a character with a colon. Agent inference, from reading only: `f:` opens the panel here. Should a command that awaits a character take `:` as Vim does?
-
-### What we are watching
-
-Notes with colons, such as times and labels, where `f:` or `r:` is the natural motion or edit.
-
-### What would settle it
-
-First, a focused test of `f:` in Normal mode confirms or refutes the inference. If it is confirmed, the Product Owner chooses: following Vim makes the awaited character take `:`, and §20.2.28 then names that exception. Keeping the current behavior records it as a Vim divergence in `docs/VIM_CONFORMANCE.md`.
-
 ## PD-018: Window menu tab commands while an update save locks input
 
 Kind: product

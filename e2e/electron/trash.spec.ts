@@ -18,6 +18,7 @@ import {
   launchTree,
   lockSystemClipboard,
   node,
+  pressShifted,
   seedDocument,
   setMainWindowBounds,
   test,
@@ -251,6 +252,38 @@ test.describe('Trash in standard editing', () => {
 
 test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §20.2.28
+  test('routes a shifted colon to the active Vim editor or deleted row', { tag: '@input' }, async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [note('one', 'At 10:30')], trash: [note('old', 'At 11:45')] },
+      location: { currentParentId: null, selectedNodeId: 'one' },
+    })
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const editor = node(window, 1)
+    const command = window.getByRole('combobox', { name: 'Command' })
+    await editor.focus()
+
+    await window.keyboard.type('0f')
+    await pressShifted(window, 'Semicolon')
+
+    await expect(editor).toBeFocused()
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(5)
+
+    await openTrash(window)
+    const list = outline(window)
+    await window.keyboard.type('0f')
+    await pressShifted(window, 'Semicolon')
+
+    await expect(list.locator('.row-caret')).toHaveText(':')
+    await expect(command).toHaveCount(0)
+
+    await pressShifted(window, 'Semicolon')
+    await expect(command).toBeFocused()
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('l')
+    await expect(list.locator('.row-caret')).toHaveText('4')
+  })
 
   // @requirement PRODUCT.md §17
   test('keeps a cut image after history and backups release it', { tag: '@boundary' }, async ({ userDataDir }) => {
