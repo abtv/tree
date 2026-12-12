@@ -100,15 +100,28 @@ it('prioritizes exact names and prefixes while finding English abbreviations wit
 })
 
 // @requirement PRODUCT.md §20.12
-it.each(Array.from({ length: Math.ceil(Object.keys(catalog).length / 50) }, (_, batch) => batch))(
-  'keeps every catalog shortcode reachable through each typed prefix (catalog batch %i)',
-  (batch) => {
-    for (const [shortcode, emoji] of Object.entries(catalog).slice(batch * 50, (batch + 1) * 50)) {
-      for (let length = 1; length <= shortcode.length; length++) {
-        const text = `Plan :${shortcode.slice(0, length)}`
+// Each query exercises the full catalog. Check every alias that shares a prefix against that one result.
+const prefixes = new Map<string, { shortcode: string; emoji: string }[]>()
+for (const [shortcode, emoji] of Object.entries(catalog)) {
+  for (let length = 1; length <= shortcode.length; length++) {
+    const prefix = shortcode.slice(0, length)
+    const expected = prefixes.get(prefix) ?? []
+    expected.push({ shortcode, emoji })
+    prefixes.set(prefix, expected)
+  }
+}
 
-        expect(suggestEmoji(text, text.length)?.suggestions).toContainEqual({ shortcode, emoji })
-      }
+const queries = [...prefixes]
+const batchSize = 300
+it.each(Array.from({ length: Math.ceil(queries.length / batchSize) }, (_, batch) => batch))(
+  'keeps every catalog shortcode reachable through each typed prefix (prefix batch %i)',
+  (batch) => {
+    for (const [prefix, expected] of queries.slice(batch * batchSize, (batch + 1) * batchSize)) {
+      const text = `Plan :${prefix}`
+
+      const suggestions = suggestEmoji(text, text.length)?.suggestions
+
+      for (const entry of expected) expect(suggestions, prefix).toContainEqual(entry)
     }
   },
 )
