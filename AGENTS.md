@@ -75,7 +75,9 @@ Keep business logic out of React components, hooks, JSX and UI-specific code. UI
 
 ## 8. Plans and Architecture Decisions
 
-For contained work use a concise conversation plan. Use a fresh configured planner for multi-session initiatives, major architecture or interacting owners or material choices needing independent planning. Keep `WORKING_PLAN.md` only for context needed across fresh roles, multiple state or process owners or a long task. Keep it current and delete it before the final task commit.
+Use a fresh configured planner for a major architecture decision, complex dependencies between components, competing viable designs with material tradeoffs, or a large independent investigation. Known steps alone need no planner, even across sessions. For contained work use a concise conversation plan.
+
+Keep `WORKING_PLAN.md` only for context needed across fresh roles, multiple state or process owners or a long task. Keep it current and delete it before the final task commit.
 
 Record initiatives and review batches under `plans/`. Preserve approval scope, budgets and the exact next task. Three or more substantive tasks require explicit final owner acceptance before closure. Commit validated tasks and retain the plan and index as `Awaiting owner acceptance` at that gate. Review batches also require confirmation that no tasks remain.
 

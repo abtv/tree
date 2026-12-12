@@ -22,7 +22,9 @@ Iterate from feedback, keeping any review and no-commit conditions in force. Whe
 
 ### Agent and Model Routing
 
-Follow [tool and model boundaries](../AGENTS.md#agent-and-model-routing). Read the shared inspection rules, primary role and selected role in [Agent Roles](AGENT_ROLES.md). Check relevant tool limits before relying on a capability. §§5, 8 and 13 determine when roles are needed.
+Follow [tool and model boundaries](../AGENTS.md#agent-and-model-routing). Read the shared inspection rules, primary role and selected role in [Agent Roles](AGENT_ROLES.md). Check relevant tool limits before relying on a capability.
+
+Before delegating, name the independent result each role should provide and the decision it could change. Include both in the assignment. Share relevant evidence in the order required by the role. Skip optional work that would only repeat an existing result. Required passes under §§5, 8 and 13 still apply.
 
 ---
 
@@ -116,7 +118,9 @@ The two directions are not symmetric. A divergence while editing text inside a n
 
 `docs/OPEN_QUESTIONS.md` holds the questions the project has not answered yet, product and technical alike. It is not a backlog, specification, or source of implementation authority. An answered question leaves it: settled product behavior belongs in `docs/PRODUCT.md`, a settled technical decision in an ADR.
 
-For work on an open question, agents, including the product researcher of `docs/AGENT_ROLES.md` §5 for a `Kind: product` entry, may:
+Use the [product researcher](AGENT_ROLES.md#5-product-researcher) for an owner-selected `Kind: product` question when independent analysis of alternatives or evidence could change the owner's choice. The primary handles listing and recording questions, documenting owner decisions and investigating technical questions.
+
+Within the authorized investigation, agents may:
 
 * record observations and Product Owner statements without changing their meaning;
 * frame hypotheses and counter-hypotheses;
@@ -146,7 +150,7 @@ See `AGENTS.md` §7.
 
 ## 8. Plans and Architecture Decisions
 
-Use the planning triggers in [AGENTS.md §8](../AGENTS.md#8-plans-and-architecture-decisions). Review independent plans against the request and requirements. Share a concise plan or progress update and proceed within authorization. Exclude deferred work. For continuation and review batches see “Initiative records and continuation” below.
+Use the planning triggers in [AGENTS.md §8](../AGENTS.md#8-plans-and-architecture-decisions). Request only the unresolved part of a plan or investigation. Check the result against the request and requirements. Share a concise plan or progress update and proceed within authorization. Exclude deferred work. Initiative records and approval rules apply even when the primary plans alone.
 
 ### Initiative approval
 

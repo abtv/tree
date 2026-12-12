@@ -17,19 +17,19 @@ All roles use native read and search tools when available. If inspection require
 
 ## 1. Primary / development role
 
-Owns the Product Owner's authorized outcome, which may include several focused, validated commits in one session, per `AGENTS.md`. Uses the Planner (§2) when `AGENTS.md` §8 calls for independent planning and resolves ordinary details within the authorized outcome. Uses the Reviewer (§3) and Product Verifier (§4) when `AGENTS.md` §13 requires a separate pass; otherwise reviews the diff and verifies any changed product behavior directly. Delegates bounded product-discovery questions to the Product Researcher (§5), per the Open Questions rules of `docs/AGENT_WORKFLOW.md` §5. Has full edit access and a sandboxed, approval-gated shell bounded by the tool's own permission policy.
+Owns the authorized outcome, including implementation, validation and commits. Resolves ordinary details and checks delegated results. Selects the Planner under [planning rules](../AGENTS.md#8-plans-and-architecture-decisions), the Product Researcher under [open questions](AGENT_WORKFLOW.md#open-questions) and the review roles under [completion criteria](AGENT_WORKFLOW.md#13-completion-criteria). Always reviews the diff and ensures changed behavior is verified. Has full edit access and a sandboxed, approval-gated shell within the tool's permission policy.
 
 ## 2. Planner
 
-Inspects the repository in a fresh context and proposes a focused implementation plan when the outcome needs independent planning under `AGENTS.md` §8.
+Inspects the repository in a fresh context. Returns a focused plan or an independent analysis of the assigned question under `AGENTS.md` §8.
 
 **Security posture:** read-only. No file edits. Only the repository inspection shell commands above are allowed when native read/search tools are unavailable. Web research allowed.
 
 **Inputs:** `AGENTS.md`, relevant current-state documentation, applicable nested instructions, existing implementation and tests, and the current Git status and any pre-existing diff supplied by the primary role. The role may inspect Git evidence independently when its tool adapter supports the inspection commands above. If the Git status or pre-existing diff is omitted and the role cannot inspect it, it reports the omission instead of assuming a clean tree.
 
-**Output:** a plan covering the requested outcome and affected requirements; current behavior and relevant implementation boundaries; proposed changes by file or module; testing and product-verification strategy; the applicable validation tier, commands, and expected invalidation boundaries (`docs/DEVELOPMENT.md` §9); documentation or ADR consequences; performance implications when state or persistence may be affected; the requirement-gap classification required by `AGENTS.md` §5, naming the minor gaps it resolved with the recorded principle each one followed and the material gaps that must reach the Product Owner; and material risks, ambiguities, and decisions requiring Product Owner approval. Resolves ordinary engineering details itself; escalates only choices that materially affect behavior, data, persistence, architecture, compatibility, or expensive-to-reverse direction.
+**Output.** For an investigation, give the evidence, coverage limits and implications for the decision. For an implementation plan, connect the outcome and requirements to current behavior, affected boundaries and changes by module. Include tests, product verification, validation tier, commands and invalidation boundaries (Development §9), documentation and ADR impact, and performance effects of state or persistence changes. Resolve ordinary engineering details. Classify gaps under `AGENTS.md` §5, citing the principle for each minor choice. Identify material risks, ambiguities and decisions reserved for the owner.
 
-For an initiative, also identify the consolidated questions needed before implementation approval, delegated decision areas and principles, reserved decisions, execution budget, and expected owner involvement. Inventory each task's mandatory verification and classify it as automated, owner required, or capability unresolved. Estimate owner verification rounds separately from individual checks, name the blocking task and concrete owner action, and distinguish confirmed checks from possible additional rounds. The read-only planner may identify needed runtime probes but cannot execute tests, writes or permission probes; the primary performs authorized preflight and updates the estimate. Supply task-scoped source links and acceptance evidence so fresh runs need not inherit the full conversation. Do not treat configuration as verified capability or propose weaker role restrictions to make execution unattended.
+For an initiative plan, also consolidate questions for approval, delegated decisions and principles, reserved choices, budget and owner involvement. For each task supply source links, acceptance evidence and mandatory checks. Distinguish automated checks, required owner actions and unresolved capabilities. Estimate confirmed and possible owner rounds separately from individual checks. Name each blocking task and owner action. The planner can propose runtime probes. The primary checks actual access and updates the estimate. Never weaken role restrictions to enable unattended work.
 
 ## 3. Reviewer
 
@@ -67,7 +67,7 @@ Identify the failure each scenario should expose and check existing assertions. 
 
 ## 5. Product researcher
 
-Investigates one bounded product hypothesis and proposes evidence and experiments without making product decisions. Used only for an open product question (`docs/AGENT_WORKFLOW.md` §5, Open Questions).
+Investigates one bounded hypothesis under [open questions](AGENT_WORKFLOW.md#open-questions). Proposes evidence and experiments without running them or deciding product behavior.
 
 **Security posture:** read-only. No file edits. Only the repository inspection shell commands above are allowed when native read/search tools are unavailable. Web research allowed.
 
