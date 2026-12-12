@@ -17,8 +17,9 @@ export function refreshViewportContext(): void {
 
 function singleLineHeight(): number {
   if (contextUnit === undefined) {
+    const style = getComputedStyle(document.documentElement)
     const value = Number.parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--node-row-min-height'),
+      style.getPropertyValue('--note-row-height') || style.getPropertyValue('--node-row-min-height'),
     )
     contextUnit = Number.isFinite(value) && value > 0 ? value : ROW_HEIGHT_ESTIMATE
   }

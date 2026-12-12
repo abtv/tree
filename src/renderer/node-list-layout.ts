@@ -67,25 +67,29 @@ type KeyedRow = VisibleRow | { readonly key: string }
 // only identities and uniform estimates are cached, never DOM measurements or document content.
 const estimatedLayouts = new WeakMap<
   readonly KeyedRow[],
-  { layout: ListLayout; indices: Map<string, number>; indexedCount: number }
+  { layout: ListLayout; height: number; indices: Map<string, number>; indexedCount: number }
 >()
 
 function rowKey(row: KeyedRow): string {
   return 'key' in row ? row.key : row.node.id
 }
 
-export function buildLayout(rows: readonly KeyedRow[], heights: ReadonlyMap<string, number>): ListLayout {
+export function buildLayout(
+  rows: readonly KeyedRow[],
+  heights: ReadonlyMap<string, number>,
+  estimate = ROW_HEIGHT_ESTIMATE,
+): ListLayout {
   let estimated = estimatedLayouts.get(rows)
-  if (estimated === undefined) {
+  if (estimated?.height !== estimate) {
     const offsets = new Float64Array(rows.length + 1)
-    const indices = new Map<string, number>()
     for (let index = 0; index < rows.length; index++) {
-      offsets[index + 1] = (index + 1) * ROW_HEIGHT_ESTIMATE
+      offsets[index + 1] = (index + 1) * estimate
     }
     estimated = {
-      layout: { offsets, total: rows.length * ROW_HEIGHT_ESTIMATE, count: rows.length },
-      indices,
-      indexedCount: 0,
+      layout: { offsets, total: rows.length * estimate, count: rows.length },
+      height: estimate,
+      indices: estimated?.indices ?? new Map<string, number>(),
+      indexedCount: estimated?.indexedCount ?? 0,
     }
     estimatedLayouts.set(rows, estimated)
   }
@@ -94,7 +98,7 @@ export function buildLayout(rows: readonly KeyedRow[], heights: ReadonlyMap<stri
   // must not hash every row key just to place its first mounted window.
   const missing = new Set<string>()
   for (const [key, height] of heights) {
-    if (height !== ROW_HEIGHT_ESTIMATE && !estimated.indices.has(key)) missing.add(key)
+    if (height !== estimate && !estimated.indices.has(key)) missing.add(key)
   }
   // Retain the scanned prefix so later measurements never rescan the same row identities.
   while (estimated.indexedCount < rows.length && missing.size > 0) {
@@ -107,8 +111,7 @@ export function buildLayout(rows: readonly KeyedRow[], heights: ReadonlyMap<stri
   const changes: { index: number; delta: number }[] = []
   for (const [key, height] of heights) {
     const index = estimated.indices.get(key)
-    if (index !== undefined && height !== ROW_HEIGHT_ESTIMATE)
-      changes.push({ index, delta: height - ROW_HEIGHT_ESTIMATE })
+    if (index !== undefined && height !== estimate) changes.push({ index, delta: height - estimate })
   }
   if (changes.length === 0) return estimated.layout
   changes.sort((left, right) => left.index - right.index)
@@ -138,10 +141,11 @@ export function measureElement(
   element: HTMLElement,
   heights: Map<string, number>,
   setMeasureRevision: Dispatch<SetStateAction<number>>,
+  estimate = ROW_HEIGHT_ESTIMATE,
 ): void {
   const height = element.getBoundingClientRect().height
   if (height <= 0 || heights.get(nodeId) === height) return
-  const previous = heights.get(nodeId) ?? ROW_HEIGHT_ESTIMATE
+  const previous = heights.get(nodeId) ?? estimate
   heights.set(nodeId, height)
   // Confirming an estimate adds a real measurement, but does not change any offset.
   if (previous !== height) setMeasureRevision((revision) => revision + 1)

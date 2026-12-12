@@ -38,9 +38,9 @@ The answer's Markdown becomes an outline:
 
 Each question starts a new Claude session. Claude does not know the earlier questions and answers of the list, so a question must be complete on its own. Tree continues no session because Claude Code would have to store its transcript, with the text of every document that a tool returned, in a plain-text file.
 
-* A list, the nodes under one parent or the top-level nodes, answers one question at a time. `Cmd+P` in a list whose request is pending sends nothing and shows "Claude is still answering in this list." for 5 seconds.
-* At most four requests run in the whole application. A fifth sends nothing and shows "At most 4 agent requests can run at once." for 5 seconds.
-* `Cmd+Option+P` on the waiting question, even after it moved to another list, or on any node of the list it was sent from stops that request. No answer is inserted, and "Claude request canceled." shows for 5 seconds.
+* A list, the nodes under one parent or the top-level nodes, answers one question at a time. `Cmd+P` in a list whose request is pending sends nothing and shows "Claude is still answering in this list." for 15 seconds.
+* At most four requests run in the whole application. A fifth sends nothing and shows "At most 4 agent requests can run at once." for 15 seconds.
+* `Cmd+Option+P` on the waiting question, even after it moved to another list, or on any node of the list it was sent from stops that request. No answer is inserted, and "Claude request canceled." shows for 15 seconds.
 * A request that has not finished after 10 minutes stops and reports the failure.
 
 ### 28.4 Tool Access
@@ -100,5 +100,5 @@ Each workspace tab (§27) shows only the requests sent from it and their notices
 
 * While a request runs, the status bar shows `Claude · 0:42 · Atlassian: searchConfluence: query · ⌥⌘P stops`: the time since the request was sent and what Claude reports doing, such as `starting`, `waiting for the model`, an MCP tool with its search query, `reading tool results`, `thinking`, `writing the answer` or, after `Cmd+Option+P`, `canceling`. With several requests in the tab it shows the newest one, as `Claude (3) · …`.
 * The bullet of each question that waits for an answer shows as a ring, in every tab that shows the question.
-* After an answer, the status bar shows what it used for 10 seconds, such as `Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied`. A value Claude Code does not report is left out.
-* A failure shows `Claude: ` and the reason for 10 seconds.
+* After an answer, the status bar shows what it used for 15 seconds, such as `Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied`. A value Claude Code does not report is left out.
+* A failure shows `Claude: ` and the reason for 15 seconds.

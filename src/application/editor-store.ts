@@ -154,9 +154,7 @@ const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
 
 /** Claude requests of the whole application at once (`docs/PRODUCT.md` §28.3). */
 const MAX_AGENT_REQUESTS = 4
-const AGENT_NOTICE_MILLISECONDS = 5000
-/** Usage summaries and errors stay longer: they carry more to read. */
-const AGENT_USAGE_MILLISECONDS = 10_000
+const AGENT_NOTICE_MILLISECONDS = 15_000
 
 // Document nodes are immutable. Retain their text and links without retaining the subtree.
 function pasteContent({ text, links = [] }: TreeNode) {
@@ -960,7 +958,7 @@ export class EditorStore {
       const answer = await askAgent(prompt, conversation)
       // Main may have sent the answer before the cancel reached it.
       if (this.agentCanceled.has(conversation)) {
-        this.showAgentNotice('Claude request canceled.', undefined, tabId)
+        this.showAgentNotice('Claude request canceled.', tabId)
         return
       }
       if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
@@ -981,12 +979,11 @@ export class EditorStore {
         pending.push(...next.children)
       }
       this.applyStructural(document, state.location, state.focus, expansion)
-      if (answer.usage !== undefined)
-        this.showAgentNotice(agentUsageSummary(answer.usage), AGENT_USAGE_MILLISECONDS, tabId)
+      if (answer.usage !== undefined) this.showAgentNotice(agentUsageSummary(answer.usage), tabId)
     } catch (error) {
       // Results go to the tab that asked, even when another tab is active now.
-      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.', undefined, tabId)
-      else this.showAgentNotice(`Claude: ${messageOf(error)}`, AGENT_USAGE_MILLISECONDS, tabId)
+      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.', tabId)
+      else this.showAgentNotice(`Claude: ${messageOf(error)}`, tabId)
     } finally {
       this.agentRequests.delete(conversation)
       this.agentCanceled.delete(conversation)
@@ -1022,11 +1019,7 @@ export class EditorStore {
   }
 
   /** Shows a short status notice in one workspace tab; it clears itself. */
-  private showAgentNotice(
-    message: string,
-    milliseconds = AGENT_NOTICE_MILLISECONDS,
-    tabId = this.activeWorkspaceTabId(),
-  ): void {
+  private showAgentNotice(message: string, tabId = this.activeWorkspaceTabId()): void {
     if (this.runtime.snapshot.status !== 'ready') return
     const notices = { ...this.runtime.snapshot.agentNotices, [tabId]: message }
     this.runtime.snapshot = { ...this.runtime.snapshot, agentNotices: notices }
@@ -1045,7 +1038,7 @@ export class EditorStore {
         else delete next.agentNotices
         this.runtime.snapshot = next
         this.runtime.emit()
-      }, milliseconds),
+      }, AGENT_NOTICE_MILLISECONDS),
     )
   }
 

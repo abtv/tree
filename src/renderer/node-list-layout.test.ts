@@ -50,6 +50,11 @@ it('does not index unmeasured rows when opening a large list', () => {
   expect(confirmed).toBe(initial)
   expect(initial.total).toBe(100000 * ROW_HEIGHT_ESTIMATE)
 
+  const enlarged = buildLayout(rows, new Map([['row-99999', 48]]), 48)
+
+  expect(enlarged.total).toBe(100000 * 48)
+  expect(reads).toBe(0)
+
   const measured = buildLayout(rows, new Map([['row-1', 40]]))
 
   expect(reads).toBe(2)

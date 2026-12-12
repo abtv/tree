@@ -50,7 +50,8 @@ import { BooleanPreference, type EditingPreferences } from './editing-preference
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
 import { getCaret } from './editor-dom'
-import { StatusBar } from './StatusBar'
+import { NoteSizeStatus, StatusBar } from './StatusBar'
+import { NOTE_SIZE_COMMAND } from './note-size'
 import { TAB_COLUMN_WIDTH_PROPERTY, WorkspaceTabBar } from './WorkspaceTabBar'
 import { tabColumnWidth } from './workspace-tab-drag'
 import { useWorkspaceTabs } from './use-workspace-tabs'
@@ -239,6 +240,16 @@ export function App({
     onFoldCommand: applyFoldCommand,
     shortcuts,
   })
+  useEffect(() => {
+    const resetColumn = () => {
+      vimTextCommandState.commandState.verticalGoal = undefined
+      const outline = outlineControls.current
+      if (outline) outline.vim.commandState.verticalGoal = undefined
+    }
+    window.addEventListener(NOTE_SIZE_COMMAND, resetColumn)
+    return () => window.removeEventListener(NOTE_SIZE_COMMAND, resetColumn)
+  }, [vimTextCommandState])
+
   const applyVimEnabled = useCallback(
     async (nextValue: boolean): Promise<void> => {
       preferences.vim.set(nextValue)
@@ -346,7 +357,7 @@ export function App({
       const findFocused = active instanceof Element && active.closest('.local-search-panel') !== null
       const drafting = store.search.session.getSnapshot().draft !== undefined
       if (drafting) store.search.cancelDraft()
-      if (drafting || findFocused || active?.matches('.open-actions')) restoreSearchFocus()
+      if (drafting || findFocused) restoreSearchFocus()
       if (vimEnabled && vimTextCommandState.mode === 'insert') {
         // Interrupt typing without recording a dot repeat, then capture the Normal block for dismissal.
         beforeViewChange()
@@ -924,6 +935,7 @@ export function App({
       ) : null}
       <StatusBar>
         <div className="status-notifications">
+          {workspaceTabsAvailable && <NoteSizeStatus shortcuts={shortcuts} />}
           {state.saveError === undefined ? null : (
             <span className="save-error" role="status">
               {SAVE_ERROR_PREFIX} {state.saveError}
@@ -965,18 +977,6 @@ export function App({
               <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
             </div>
           ) : null}
-          {workspaceTabsAvailable && !vimEnabled && !commandPanel.open && (
-            <button
-              className="open-actions"
-              data-editor-focus-borrow=""
-              type="button"
-              title={`Find an action (${shortcuts.format({ key: 'P', shift: true })})`}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={commandPanel.openPanel}
-            >
-              Actions…
-            </button>
-          )}
           {commandPanel.open && !desktopPalette ? (
             commandInput
           ) : commandPanel.message !== undefined ? (

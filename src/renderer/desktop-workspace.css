@@ -11,6 +11,9 @@
   --workspace-match-ink: #31291c;
   --color-grid-dot: transparent;
   --workspace-row-gap: 5px;
+  --note-size: 15px;
+  --note-line: calc(var(--note-row-height, 25px) - var(--workspace-row-gap));
+  --heading-line: calc(var(--note-size) * 2);
   --chrome-inset: 9px;
   --window-button-inset: 16px;
   --window-button-size: 14px;
@@ -294,7 +297,43 @@
 }
 .editor-shell-top-level {
   /* Keep root rows level with children below a one-line focused heading. */
-  padding-top: calc(10px + 30px + var(--workspace-row-gap));
+  padding-top: calc(10px + var(--heading-line) + var(--workspace-row-gap));
+}
+.note-size-status {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.node-row :is(.node-input, .node-text, .node-rule-text) {
+  font-size: var(--note-size);
+}
+.node-row :is(.node-input:not(.node-input-image-only), .node-text, .node-rule-text, .line-number) {
+  line-height: var(--note-line);
+}
+.node-rule,
+.vim-state-insert .node-input-image-only:focus {
+  height: var(--note-line);
+  line-height: var(--note-line);
+}
+.node-rule {
+  --rule-ink: linear-gradient(var(--color-location-border), var(--color-location-border));
+  --rule-line: var(--rule-ink) 0 calc(var(--note-line) / 2) / 100% 1px no-repeat;
+}
+.node-disclosure-triangle,
+.node-enter-control,
+.node-focus-marker {
+  translate: 0 calc((var(--note-line) - 20px) / 2);
+}
+.current-parent-input {
+  font-size: calc(var(--note-size) * 1.6);
+  line-height: var(--heading-line);
+}
+.vim-state-insert .current-parent-input.node-input-image-only:focus {
+  height: var(--heading-line);
+  line-height: var(--heading-line);
+}
+.current-parent::before {
+  translate: 0 calc((var(--heading-line) - 30px) / 2);
 }
 .node-input,
 .node-text {
@@ -304,8 +343,7 @@
 .node-rule-text {
   opacity: 0.7;
 }
-.workspace-tab:focus-visible,
-.open-actions:focus-visible {
+.workspace-tab:focus-visible {
   outline: 2px solid var(--color-node-mark-focus);
   outline-offset: -2px;
 }
@@ -573,13 +611,4 @@
 }
 .action-palette .command-count {
   margin: 0 auto 0 0;
-}
-.open-actions {
-  margin-right: auto;
-  border: 0;
-  background: transparent;
-  color: var(--color-shell-text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
 }

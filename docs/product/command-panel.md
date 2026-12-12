@@ -17,7 +17,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 `Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the editor focus, node, mode and selection captured when the panel took focus, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
 
-Desktop opens a compact action palette centered above the status bar. Standard editing also offers an `Actions…` button. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
+Desktop opens a compact action palette centered above the status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
 
 In Deleted Nodes, the disabled node actions use the heading `Node actions`. They show no title, mark or star from the notes tab, even when the deleted list is empty.
 
@@ -43,7 +43,7 @@ Every action in the desktop menu bar or browser Tree menu must also be available
 
 Temporarily disabled menu actions remain listed, visibly dimmed and marked disabled for assistive technology; Enter or clicking them does nothing and leaves the panel open. Availability updates while the panel is open. Opening the panel is also possible when the document cannot be opened, so Import Notes remains reachable under the availability rules of §25.1. Loading still prevents opening the panel.
 
-An input change selects the first row. `↓`/`↑` and `Ctrl+N`/`Ctrl+P` select the next/previous row with wrapping, as in completion lists (§20.9). `Enter` or clicking a row runs the listed selection, even for a partial query such as `qui`; there is no separate prefix-abbreviation execution. With no matches, `Enter` closes the panel and displays `Not a command: <input>` at the left of the status bar for two seconds, or until the next key press if sooner. Expiry restores the ordinary status-bar content without changing editor focus, selection or mode.
+An input change selects the first row. `↓`/`↑` and `Ctrl+N`/`Ctrl+P` select the next/previous row with wrapping, as in completion lists (§20.9). `Enter` or clicking a row runs the listed selection, even for a partial query such as `qui`; there is no separate prefix-abbreviation execution. With no matches, `Enter` closes the panel and displays `Not a command: <input>` at the left of the status bar for five seconds, or until the next key press if sooner. Expiry restores the ordinary status-bar content without changing editor focus, selection or mode.
 
 The available commands and their history rules are specified in §20.2.30.
 

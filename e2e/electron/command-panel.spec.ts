@@ -156,7 +156,7 @@ test.describe('Normal command panel', () => {
       await expect(window.locator('.command-error')).toHaveText('Not a command: unknown')
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-      await window.clock.runFor(1999)
+      await window.clock.runFor(4999)
 
       await expect(window.locator('.command-error')).toHaveText('Not a command: unknown')
 
@@ -560,7 +560,7 @@ test.describe('Normal command panel', () => {
 test.describe('Command panel application shortcut', () => {
   // @requirement PRODUCT.md §20.2.28
   test(
-    'returns typing to the editor after keyboard activation of Actions',
+    'returns typing to the editor after running and dismissing actions with the shortcut',
     { tag: '@input' },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -571,16 +571,15 @@ test.describe('Command panel application shortcut', () => {
       const editor = node(window, 1)
       await editor.focus()
       await setCursor(editor, 6)
-      const actions = window.getByRole('button', { name: 'Actions…' })
+      await expect(window.getByRole('button', { name: 'Actions…' })).toHaveCount(0)
 
-      await actions.focus()
-      await window.keyboard.press('Space')
+      await window.keyboard.press('Meta+Shift+p')
       const palette = window.getByRole('dialog', { name: 'Actions' })
       await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
       await palette.getByRole('combobox').fill('Mark node')
       await expect(palette.getByRole('option', { selected: true })).toContainText('Mark node')
       await window.keyboard.press('Enter')
-      await actions.click()
+      await window.keyboard.press('Meta+Shift+p')
       await palette.getByRole('combobox').fill('Remove mark')
       await expect(palette.getByRole('option')).toContainText('Remove mark')
       await window.keyboard.press('Escape')

@@ -6,6 +6,7 @@ import type { TextMatch } from '../domain/text-search'
 import type { SearchDestination } from '../application/search-executor'
 import { buildVisibleRows, selectedSubtreeRowRange, type VisibleRow } from '../application/visible-rows'
 import { NodeRow } from './NodeRow'
+import { NOTE_SIZE_COMMAND, noteRowHeight } from './note-size'
 import type { NodeDragCaretFreeze } from './drag-caret-freeze'
 import { computeListWindow, shouldWindow, WINDOW_OVERSCAN, type ListWindow } from './list-window'
 import {
@@ -153,6 +154,7 @@ function WindowedNodeList({
   const observerRef = useRef<ResizeObserver | undefined>(undefined)
   const widthRef = useRef(typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 0)
   const [measureRevision, setMeasureRevision] = useState(0)
+  const [estimatedHeight, setEstimatedHeight] = useState(noteRowHeight)
   const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(EMPTY_HEIGHTS)
   const [measurementScrollTop, setMeasurementScrollTop] = useState(0)
   const committedStructuralVersion = useRef(structuralVersion)
@@ -165,7 +167,7 @@ function WindowedNodeList({
   const lineNumberDigits = suppliedLineNumberDigits ?? Math.max(2, String(visibleRows.length).length)
   const [layoutState, setLayoutState] = useState<LayoutState>(() => ({
     key: `initial:${visibleRows.length}`,
-    layout: shouldWindow(visibleRows.length) ? buildLayout(visibleRows, EMPTY_HEIGHTS) : EMPTY_LAYOUT,
+    layout: shouldWindow(visibleRows.length) ? buildLayout(visibleRows, EMPTY_HEIGHTS, estimatedHeight) : EMPTY_LAYOUT,
     structuralVersion,
     correction: undefined,
   }))
@@ -211,9 +213,15 @@ function WindowedNodeList({
     for (const nodeId of pendingMeasurementsRef.current) {
       const element = observedElementsRef.current.get(nodeId)
       if (element !== undefined)
-        measureElement(nodeId, element, heightsRef.current, () => {
-          changed = true
-        })
+        measureElement(
+          nodeId,
+          element,
+          heightsRef.current,
+          () => {
+            changed = true
+          },
+          estimatedHeight,
+        )
     }
     pendingMeasurementsRef.current.clear()
     if (changed) publishMeasurements()
@@ -246,23 +254,30 @@ function WindowedNodeList({
   }, [publishMeasurements])
 
   useEffect(() => {
-    const onResize = (): void => {
+    const onResize = (event: Event): void => {
       const width = globalThis.innerWidth
-      if (widthRef.current === width) return
+      if (widthRef.current === width && !(event instanceof CustomEvent && event.detail === true)) return
       widthRef.current = width
       heightsRef.current.clear()
       for (const id of observedElementsRef.current.keys()) pendingMeasurementsRef.current.add(id)
-      flushSync(publishMeasurements)
+      flushSync(() => {
+        setEstimatedHeight(noteRowHeight())
+        publishMeasurements()
+      })
     }
     globalThis.addEventListener('resize', onResize)
-    return () => globalThis.removeEventListener('resize', onResize)
+    globalThis.addEventListener(NOTE_SIZE_COMMAND, onResize)
+    return () => {
+      globalThis.removeEventListener('resize', onResize)
+      globalThis.removeEventListener(NOTE_SIZE_COMMAND, onResize)
+    }
   }, [publishMeasurements])
 
   // Resolve the new offsets before committing its window. An effect would first commit a
   // window based on the previous (possibly empty) layout and remount still-visible editors.
   const layoutKey = `${structuralVersion}:${measureRevision}:${visibleRows.length}`
   if (layoutState.key !== layoutKey) {
-    const layout = windowed ? buildLayout(visibleRows, measuredHeights) : EMPTY_LAYOUT
+    const layout = windowed ? buildLayout(visibleRows, measuredHeights, estimatedHeight) : EMPTY_LAYOUT
     const compatible =
       windowed && layoutState.structuralVersion === structuralVersion && layoutState.layout.count === layout.count
     const pending = layoutState.correction?.delta ?? 0

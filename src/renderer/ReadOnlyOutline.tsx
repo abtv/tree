@@ -151,7 +151,7 @@ function ReadyReadOnlyOutline({
       prepareOverlay() {
         resetAssembly()
         store.search.interruptNavigation()
-        const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line, .open-actions') != null
+        const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line') != null
         const drafting = store.search.session.getSnapshot().draft !== undefined
         if (drafting) store.search.cancelDraft()
         if (drafting || fromFind) restoreRow()

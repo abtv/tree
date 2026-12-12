@@ -48,6 +48,10 @@ Desktop uses the proportional system font for notes, paths, and action names. Ke
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
+In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. The size starts at 15 px on launch or reload and stays between 10 and 32 px. All tabs share the size. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+
+The left side of the status bar shows `Font size 22 px` with the current size for five seconds after the last press, including at either limit.
+
 Text is drawn character by character: the typeface's ligatures and contextual alternates are disabled, so every typed or stored character appears exactly as it is, and a sequence such as `://` never changes the visible position or shape of its characters.
 
 ### 20.4 Immediate Interaction
@@ -135,7 +139,7 @@ Undo and redo reveal the change site as specified in §10. Tree local Find (§20
 #### Context
 
 * After a keyboard command that reveals a node, the selected node lies at least one context away from the top and bottom edge of the content area, so a node that fits between those contexts never sits in the scroll-edge fades (§20.6) and the next `j` or `k` does not have to scroll first.
-* The context is the height of one single-line node (25 px), not the height of the selected node, so a node that wraps over several lines does not enlarge it. It is capped at a quarter of the content area.
+* The context is the height of one single-line node at the current note size (25 px by default), not the height of the selected node, so a node that wraps over several lines does not enlarge it. It is capped at a quarter of the content area.
 * A keyboard command moves the content by the smallest distance that restores the context, so `j` and `k` at the edge of the window move it by about one node instead of re-centering it, and the stop positions at the top and at the bottom are mirror images.
 * A node already clear of both edges never causes scrolling.
 * A node taller than the content area minus both contexts shows its start below the top context; its bottom may clip and enter the bottom fade. A node whose start is already at that position does not scroll again.

@@ -165,7 +165,7 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.5
-  it('shows the usage of an answer for ten seconds', async () => {
+  it('shows the usage of an answer for fifteen seconds', async () => {
     const f = await setup()
 
     const asking = f.store.evaluateWithAgent('beta-child')
@@ -174,7 +174,7 @@ describe('Claude answers in the editor store', () => {
 
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
 
-    await vi.advanceTimersByTimeAsync(9999)
+    await vi.advanceTimersByTimeAsync(14_999)
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
 
     await vi.advanceTimersByTimeAsync(1)
@@ -212,7 +212,7 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.3
-  it('answers one question at a time in a list and says so for five seconds', async () => {
+  it('answers one question at a time in a list and says so for fifteen seconds', async () => {
     const f = await setup()
     void f.store.evaluateWithAgent('alpha')
 
@@ -221,7 +221,7 @@ describe('Claude answers in the editor store', () => {
     expect(f.askAgent).toHaveBeenCalledOnce()
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
 
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(15_000)
     expect(ready(f.store).agentNotices).toBeUndefined()
   })
 
@@ -262,7 +262,7 @@ describe('Claude answers in the editor store', () => {
     expect(ready(f.store).agentRequests).toBeUndefined()
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
 
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(15_000)
     expect(ready(f.store).agentNotices).toBeUndefined()
   })
 
@@ -349,18 +349,18 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.3
-  it('shows a repeated notice for five seconds from its last appearance', async () => {
+  it('shows a repeated notice for fifteen seconds from its last appearance', async () => {
     const f = await setup()
     void f.store.evaluateWithAgent('alpha')
     await f.store.evaluateWithAgent('beta')
-    await vi.advanceTimersByTimeAsync(3000)
+    await vi.advanceTimersByTimeAsync(13_000)
 
     await f.store.evaluateWithAgent('beta')
     await vi.advanceTimersByTimeAsync(3000)
 
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
 
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(12_000)
 
     expect(ready(f.store).agentNotices).toBeUndefined()
   })
@@ -376,6 +376,12 @@ describe('Claude answers in the editor store', () => {
 
     expect(f.store.getWorkspaceTabs().active).toBe(1)
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 0)]: 'Claude: Claude Code was not found.' })
+
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(ready(f.store).agentNotices).toBeDefined()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(ready(f.store).agentNotices).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.2
@@ -469,7 +475,7 @@ describe('Claude answers in the editor store', () => {
       [tabId(f.store, 1)]: 'Claude is still answering in this list.',
     })
 
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(12_000)
 
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 1)]: 'Claude is still answering in this list.' })
     expect(published).toBe(1)

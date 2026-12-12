@@ -23,6 +23,7 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/GlobalSearchPopup.tsx', registrations: 1, role: 'owner', covers: 'Global Search' },
   { module: 'renderer/use-local-search.ts', registrations: 1, role: 'owner', covers: 'Find' },
   { module: 'renderer/use-line-numbers.ts', registrations: 1, role: 'owner', covers: 'Ctrl+L' },
+  { module: 'renderer/note-size.ts', registrations: 1, role: 'owner', covers: 'desktop note size' },
   { module: 'renderer/QuitWithoutSavingPrompt.tsx', registrations: 1, role: 'owner', covers: 'the quit prompt' },
   { module: 'renderer/AttachmentPreview.tsx', registrations: 2, role: 'owner', covers: 'the image preview' },
   { module: 'renderer/use-image-preview-transform.ts', registrations: 1, role: 'owner', covers: 'preview zoom' },

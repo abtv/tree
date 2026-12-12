@@ -16,7 +16,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 ## Terms
 
-**Action palette** (product) — The desktop presentation of the command panel: a compact list centered above the status bar that shows each application command as an action with a state-aware name. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette. *UI:* `Actions…`, `Find an action…`. *In code:* `action-palette`, `actionLabel`.
+**Action palette** (product) — The desktop presentation of the command panel: a compact list centered above the status bar that shows each application command as an action with a state-aware name. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette. *UI:* `Find an action…`. *In code:* `action-palette`, `actionLabel`.
 
 **Appearance** (product) — The color scheme that the user chooses for the window. `PRODUCT.md §20.5`. *Avoid:* theme. *In code:* `src/shared/appearance.ts`.
 

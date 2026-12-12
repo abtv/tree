@@ -5,6 +5,7 @@ import {
   node,
   screenshotContentSize,
   seedDocument,
+  setCursor,
   setMainWindowContentSize,
   test,
   typeInto,
@@ -15,6 +16,58 @@ import {
 // names they had under the per-mode helper.
 test.describe('typography (standard editing)', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
+
+  // @requirement PRODUCT.md §20.3
+  test('resizes notes across tabs without moving the caret or scaling controls', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          {
+            id: 'trip',
+            text: 'Weekend in Lisbon',
+            starred: true,
+            children: [
+              { id: 'walk', text: 'Walk along the river from the old market to the ferry terminal.', children: [] },
+              { id: 'coffee', text: 'Coffee at the station', children: [] },
+            ],
+          },
+        ],
+      },
+      location: { currentParentId: 'trip', selectedNodeId: 'walk' },
+    })
+    const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
+    await window.emulateMedia({ colorScheme: 'light' })
+    await setMainWindowContentSize(app, { width: 820, height: 360 })
+    const editor = node(window, 1)
+    const status = window.locator('.note-size-status')
+    await setCursor(editor, 5)
+    await expect(editor).toHaveCSS('font-size', '15px')
+    await expect(status).toHaveCount(0)
+
+    await window.keyboard.press('Meta+Shift+Equal')
+    for (let i = 0; i < 6; i++) await window.keyboard.press('Meta+=')
+
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveCSS('font-size', '22px')
+    await expect(node(window, 2)).toHaveCSS('font-size', '22px')
+    await expect(window.locator('.current-parent-input')).toHaveCSS('font-size', '35.2px')
+    await expect(status).toHaveText('Font size 22 px')
+    await expect(window.locator('.status-bar')).toHaveCSS('height', '27px')
+    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(5)
+    const marker = (await window.locator('.node-enter-control').first().boundingBox())!
+    const text = (await editor.boundingBox())!
+    expect(text.height).toBe(60)
+    expect(marker.y + marker.height / 2).toBeCloseTo(text.y + 15, 0)
+    await expect(window).toHaveScreenshot('larger-notes.png')
+
+    await window.keyboard.press('Meta+t')
+    await expect(window.locator('.node-input:focus')).toHaveCSS('font-size', '22px')
+    await window.keyboard.press('Meta+-')
+    await window.keyboard.press('Meta+w')
+
+    await expect(editor).toHaveCSS('font-size', '21px')
+    await expect(status).toHaveText('Font size 21 px')
+  })
 
   // @requirement PRODUCT.md §20.3
   test('typed URL characters render as typed, without font ligatures', async ({ userDataDir }) => {

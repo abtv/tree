@@ -11,6 +11,7 @@ import type { VimMode } from './vim-editing'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { keepsEditorFocusOnPress } from './blank-press-focus'
 import type { EditorComposition } from './editor-composition'
+import { NOTE_SIZE_COMMAND } from './note-size'
 
 export function useCompletion(
   store: EditorStore,
@@ -104,6 +105,7 @@ export function useCompletion(
     document.addEventListener('selectionchange', observe)
     document.addEventListener('pointerdown', closeOnBlankPress, true)
     globalThis.addEventListener('blur', close)
+    globalThis.addEventListener(NOTE_SIZE_COMMAND, close)
     globalThis.addEventListener('resize', observe)
     document.addEventListener('scroll', observeEditorScroll, true)
     return () => {
@@ -111,6 +113,7 @@ export function useCompletion(
       document.removeEventListener('selectionchange', observe)
       document.removeEventListener('pointerdown', closeOnBlankPress, true)
       globalThis.removeEventListener('blur', close)
+      globalThis.removeEventListener(NOTE_SIZE_COMMAND, close)
       globalThis.removeEventListener('resize', observe)
       document.removeEventListener('scroll', observeEditorScroll, true)
     }

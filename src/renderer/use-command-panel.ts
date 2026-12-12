@@ -151,7 +151,7 @@ export function useCommandPanel(options: {
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
     if (message === undefined) return
-    const timer = window.setTimeout(() => setMessage(undefined), 2000)
+    const timer = window.setTimeout(() => setMessage(undefined), 5_000)
     return () => window.clearTimeout(timer)
   }, [message])
   const observeAppearance = useCallback((value: CommandAppearance): void => {
@@ -432,7 +432,6 @@ export function useCommandPanel(options: {
 
   return {
     targetTitle,
-    openPanel,
     open,
     input,
     selected,

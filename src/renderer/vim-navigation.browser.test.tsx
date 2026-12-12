@@ -62,6 +62,23 @@ it('remembers the desired column through short nodes and resets it after pointer
 
   await expect.poll(() => caretOffset(row(1))).toBe(20)
 
+  // A size command starts the next motion at the clamped character, not the previous pixel column.
+  await userEvent.keyboard('j{Meta>}={/Meta}')
+  try {
+    await focusedOn(() => row(2))
+    expect(caretOffset(row(2))).toBe(3)
+
+    await userEvent.keyboard('j')
+    await focusedOn(() => row(3))
+    expect(caretOffset(row(3))).toBe(3)
+  } finally {
+    document.documentElement.style.removeProperty('--note-size')
+    document.documentElement.style.removeProperty('--note-row-height')
+  }
+
+  await userEvent.keyboard('kk')
+  setCaret(row(1), 20)
+
   // A text motion resets the column to the caret it leaves.
   await userEvent.keyboard('jhj')
 

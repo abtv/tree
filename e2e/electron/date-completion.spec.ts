@@ -49,8 +49,19 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
       }
 
       await setCursor(input, 5)
-      await window.keyboard.type('next wee')
+      await window.keyboard.type('tomorrow')
       const popup = window.getByRole('listbox', { name: 'Date suggestions' })
+      await expect(popup).toBeVisible()
+
+      await window.keyboard.press('MetaRight+=')
+
+      await expect(input).toHaveCSS('font-size', '16px')
+      await expect(popup).toHaveCount(0)
+      await expect(input).toHaveValue('Plan tomorrow')
+      await window.keyboard.press('Meta+-')
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type('Plan ')
+      await window.keyboard.type('next wee')
 
       await expect(popup.getByRole('option')).toHaveCount(7)
 

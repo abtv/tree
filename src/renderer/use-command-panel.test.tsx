@@ -391,7 +391,7 @@ describe('command panel owner', () => {
     expect(selection.focusOffset).toBe(1)
   })
   // @requirement PRODUCT.md §20.2.28
-  it('expires unknown-command feedback after two seconds and cancels old deadlines on key dismissal', async () => {
+  it('expires unknown-command feedback after five seconds and cancels old deadlines on key dismissal', async () => {
     const { editor } = await setup()
     vi.useFakeTimers()
     const unknown = (query: string): void => {
@@ -405,7 +405,7 @@ describe('command panel owner', () => {
 
     expect(screen.getByRole('status').textContent).toBe('Not a command: unknown')
 
-    act(() => vi.advanceTimersByTime(1999))
+    act(() => vi.advanceTimersByTime(4999))
 
     expect(screen.getByRole('status').textContent).toBe('Not a command: unknown')
 
@@ -414,7 +414,7 @@ describe('command panel owner', () => {
     expect(screen.queryByRole('status')).toBeNull()
 
     unknown('first')
-    act(() => vi.advanceTimersByTime(1000))
+    act(() => vi.advanceTimersByTime(4000))
     fireEvent.keyDown(editor, { key: 'h' })
 
     expect(screen.queryByRole('status')).toBeNull()
@@ -424,7 +424,7 @@ describe('command panel owner', () => {
 
     expect(screen.getByRole('status').textContent).toBe('Not a command: second')
 
-    act(() => vi.advanceTimersByTime(1000))
+    act(() => vi.advanceTimersByTime(4000))
 
     expect(screen.queryByRole('status')).toBeNull()
     expect(document.activeElement).toBe(editor)

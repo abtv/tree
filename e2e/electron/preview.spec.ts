@@ -95,6 +95,8 @@ describeForEachEditingMode('image preview', ({ mode, screenshotName }) => {
       await window.keyboard.press('Meta+=')
 
       await expect.poll(async () => (await image.boundingBox())!.width).toBeCloseTo(initial.width * 1.25, 0)
+      await expect(window.locator('.note-size-status')).toHaveCount(0)
+      await expect(node(window, 1)).toHaveCSS('font-size', '15px')
 
       const zoomed = (await image.boundingBox())!
 
