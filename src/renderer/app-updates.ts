@@ -12,6 +12,7 @@ interface UpdateAttempt {
 export function startAppUpdates(
   store: RendererLifecycleStore,
   api: TreeApi,
+  installationFailed: (message: string) => void,
   lockInput = createRendererInputLock(document.getElementById('root')!),
 ): () => void {
   let attempt: UpdateAttempt | undefined
@@ -48,7 +49,7 @@ export function startAppUpdates(
   })
   const removeFinished = api.onAppUpdateFinished?.((message) => {
     unlock()
-    if (message !== null) store.reportError(new Error(message))
+    if (message !== null) installationFailed(message)
   })
   const online = () => {
     void api.checkAppUpdate?.().catch((error: unknown) => store.reportError(error))

@@ -8,6 +8,7 @@ import { QUIT_WITHOUT_SAVING_PROMPT, SAVE_LOCKED_MESSAGE } from '../domain/produ
 import { attachmentImageCache } from '../infrastructure/renderer/electron-services'
 import './test/setup'
 import { App } from './App'
+import { UpdateFeedback } from './update-feedback'
 import { HOLD_ACTIVATION_MS } from './node-drag'
 import { getSelectionEndpoints, setSelectionRange } from './editor-dom'
 
@@ -401,9 +402,10 @@ it('keeps update progress visible in the status bar', async () => {
       selectedNodeId: 'root',
     },
   )
-  window.treeApi.getUpdateCommands = async () => ({ 'check-for-updates': false, 'update-app': false, status: 42 })
+  const feedback = new UpdateFeedback()
+  feedback.update(42)
 
-  renderReact(<App store={store} initialVimEnabled={true} />)
+  renderReact(<App store={store} initialVimEnabled={true} updateFeedback={feedback} />)
 
   expect(await screen.findByText('Downloading update… 42%')).toBeInTheDocument()
 })

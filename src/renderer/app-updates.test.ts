@@ -38,7 +38,7 @@ it.each([false, true])('flushes before acknowledging an update and restores inpu
     },
     confirmAppUpdate: confirm,
   } as unknown as TreeApi
-  const cleanup = startAppUpdates(store, api)
+  const cleanup = startAppUpdates(store, api, vi.fn())
   onTestFinished(cleanup)
 
   request('update-1')
@@ -112,9 +112,10 @@ function updateHarness() {
     },
     confirmAppUpdate: confirm,
   } as unknown as TreeApi
-  const cleanup = startAppUpdates(store, api)
+  const installationFailed = vi.fn()
+  const cleanup = startAppUpdates(store, api, installationFailed)
   onTestFinished(cleanup)
-  return { store, confirm, request, finished, cleanup, removeRequest, removeFinished }
+  return { store, confirm, request, finished, installationFailed, cleanup, removeRequest, removeFinished }
 }
 
 it.each(['resolve', 'reject'] as const)('ignores an earlier negative acknowledgment that later %ss', async (ending) => {
@@ -211,7 +212,8 @@ it.each(['resolve', 'reject'] as const)('ignores a timed-out save that later %ss
 
   expect(document.getElementById('root')!.inert).toBe(true)
   expect(h.confirm).toHaveBeenCalledTimes(1)
-  expect(h.store.reportError.mock.calls).toEqual([[new Error('Saving took too long.')]])
+  expect(h.installationFailed).toHaveBeenCalledExactlyOnceWith('Saving took too long.')
+  expect(h.store.reportError).not.toHaveBeenCalled()
 
   h.finished(null)
 

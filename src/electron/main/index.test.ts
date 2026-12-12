@@ -804,13 +804,8 @@ describe('packaged desktop update wiring', () => {
     await f.updates.checkManually()
 
     expect(f.updater.downloadUpdate).not.toHaveBeenCalled()
-    expect(f.electron.dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-      f.window,
-      expect.objectContaining({
-        message: 'An update is available.',
-        detail: 'Choose Tree > Download Update 1.2.4 to download it.',
-      }),
-    )
+    expect(f.electron.dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(f.ipc.getUpdateCommands!()).toMatchObject({ status: 'available', version: '1.2.4' })
   })
 
   it('allows retry after native staging fails and restores window creation after rollback', async () => {
@@ -1070,20 +1065,15 @@ describe('packaged desktop update wiring', () => {
 
     await f.updates.checkManually()
 
+    if (result === 'ready') {
+      expect(f.electron.dialog.showMessageBox).not.toHaveBeenCalled()
+      expect(f.ipc.getUpdateCommands!()).toMatchObject({ status: 'ready', version: '1.2.4' })
+      return
+    }
     expect(f.electron.dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(f.window, {
       type: result === 'failed' ? 'warning' : 'info',
-      message:
-        result === 'ready'
-          ? 'An update is ready to install.'
-          : result === 'failed'
-            ? 'Could not check for updates.'
-            : 'Tree is up to date.',
-      detail:
-        result === 'ready'
-          ? 'Choose Tree > Restart and Install 1.2.4 to save your work and restart with the new version.'
-          : result === 'failed'
-            ? 'Check your Internet connection and try again.'
-            : 'You are using Tree 1.2.3.',
+      message: result === 'failed' ? 'Could not check for updates.' : 'Tree is up to date.',
+      detail: result === 'failed' ? 'Check your Internet connection and try again.' : 'You are using Tree 1.2.3.',
       buttons: ['OK'],
       defaultId: 0,
       cancelId: 0,

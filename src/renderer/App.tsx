@@ -91,6 +91,7 @@ interface AppProps {
   /** Decoded attachment images; the browser adapter supplies a smaller memory budget. */
   attachmentImages?: AttachmentImageCache
   dataOperations?: DesktopDataOperations
+  updateFeedback?: import('./update-feedback').UpdateFeedback
 }
 
 /** The saved tab column width as the custom property the stylesheet reads, or no style for the default width. */
@@ -118,6 +119,7 @@ export function App({
   shortcutPlatform = 'apple',
   attachmentImages = attachmentImageCache,
   dataOperations,
+  updateFeedback,
   menuCommands,
   onQuitDialogChange,
 }: AppProps): React.JSX.Element {
@@ -330,6 +332,7 @@ export function App({
     lineNumbers,
     applyLineNumbers,
     beforeOpen: () => {
+      updateFeedback?.dismissError()
       dataOperations?.dismissTransientStatus()
       dismissTransientStatus?.()
       if (trashOpen) {
@@ -655,6 +658,23 @@ export function App({
         <p>Loading document…</p>
       </main>
     )
+  const updateStatus = updateFeedback ? (
+    <UpdateStatus
+      feedback={updateFeedback}
+      hidden={
+        commandPanel.open ||
+        commandPanel.message !== undefined ||
+        state.operationError !== undefined ||
+        (state.status === 'ready' &&
+          (state.saveError !== undefined ||
+            persistenceLocked ||
+            state.agentNotices?.[tabs.tabs[tabs.active]!.id] !== undefined ||
+            state.agentRequests?.some((request) => request.tabId === tabs.tabs[tabs.active]!.id) === true))
+      }
+    />
+  ) : (
+    <span aria-hidden="true" className="status-bar-spacer" />
+  )
   const operationError =
     state.operationError === undefined ? null : (
       <span className="save-error" role="alert">
@@ -686,7 +706,9 @@ export function App({
               <span className="command-count">
                 {commandPanel.matches.length} of {commandPanel.total}
               </span>
-            ) : null}
+            ) : (
+              updateStatus
+            )}
           </div>
         </StatusBar>
       </div>
@@ -967,7 +989,7 @@ export function App({
               {commandPanel.matches.length} of {commandPanel.total}
             </span>
           ) : (
-            <UpdateStatus hidden={commandPanel.open || commandPanel.message !== undefined} />
+            updateStatus
           )}
           {vimEnabled && !trashOpen ? (
             <div className={`vim-mode vim-mode-${vimMode}`} aria-label="Vim mode">

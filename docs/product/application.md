@@ -132,7 +132,8 @@ During a download, the left side of the desktop status bar shows the noninteract
 text `Downloading update… <percent>%`. Once the package is downloaded it shows
 `Update ready`, without a button or click action. Installation remains available
 through the Tree menu and its command-panel equivalent. When a version is available but
-not downloaded, the status reads `Update available. Choose Download Update.` Command input, command
+not downloaded, the status reads `Update available. Choose Download Update.` Neither
+state opens a window, including after a manual check. Command input, command
 feedback and current-action status messages take priority over this indicator.
 Downloading continues while the indicator is hidden; dismissing higher-priority
 content restores the current download status.
@@ -142,7 +143,9 @@ update or a failure in the status bar.
 
 Failed checks show `Update failed. Check for Updates to retry.` Failed downloads show
 `Download failed. Try Download Update again.` and do not retry automatically.
-Finding the same version on a later check does not dismiss the download failure.
+Show these errors in red for at most 15 seconds. A new status message replaces the
+error immediately. Repeated menu refreshes neither extend the deadline nor bring
+back a dismissed error. Dismissal does not remove the offer to download or install.
 Saving and preparing installation show
 `Preparing to restart…`. These messages have the same low priority as download progress.
 Progress is published only when the whole percentage changes, uses bounded memory,
@@ -154,9 +157,9 @@ next action is `Download Update <version>` when there is an undownloaded update,
 shows disabled **Restart and Install Update**. The panel exposes these actions as
 `download-update` and `update-app`, with the same labels and availability as the menu.
 
-Check for Updates fetches release information and shows a native result dialog.
-It reports that Tree is up to date, an update is available to download, a package is
-ready to install, or the check failed. The dialog never starts a download. Manual
+Check for Updates fetches release information. A manual check replaces a previous
+error with its result, even when it finds the same version. Only an up-to-date
+result or a failed manual check opens a native dialog. Manual
 and background checks share one in-flight request; repeated manual requests show
 at most one result dialog. Both commands are disabled while checking, downloading,
 applying, or displaying a modal. Development builds disable both commands.
@@ -191,7 +194,8 @@ Ordinary Quit does not initiate installation of an update the user has not reque
 Closing the window or choosing Quit while macOS is still preparing the package uses the ordinary
 save-and-quit path. Once preparation succeeds, Tree closes the saved editor window before asking
 the installer to quit and restart. If installation fails while the document cannot open, both
-errors remain visible.
+errors appear together. Installation and preparation errors follow the same red
+text and dismissal rules as check errors. Document errors retain their own lifetime.
 
 Update checks add no document writes or document traversal. Explicit installation
 uses the persistence flush of §16.1. Download/cache storage is proportional to the

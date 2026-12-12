@@ -14,7 +14,7 @@ function harness() {
     finished: vi.fn(),
     changed: vi.fn(),
     progressChanged: vi.fn(),
-    notifyCheck: vi.fn<(result: 'available' | 'ready' | 'current' | 'failed') => Promise<void>>(async () => undefined),
+    notifyCheck: vi.fn<(result: 'current' | 'failed') => Promise<void>>(async () => undefined),
   }
   const updates = new AppUpdates(ports)
   const request = () => {
@@ -314,7 +314,23 @@ describe('desktop app updates', () => {
   })
 
   // @requirement PRODUCT.md §26
-  it('restores the download failure when a later check finds the same version after a check failure', async () => {
+  it('does not replay a previous download error while manually checking the same release', async () => {
+    const { updates, ports } = harness()
+    updates.available('1.2.4')
+    ports.download.mockRejectedValueOnce(new Error('offline'))
+    await updates.requestDownload()
+    expect(updates.getStatus()).toBe('download-failed')
+    const statuses: unknown[] = []
+    ports.changed.mockImplementation(() => statuses.push(updates.getStatus()))
+    ports.check.mockImplementationOnce(async () => updates.available('1.2.4'))
+
+    await updates.checkManually()
+
+    expect(statuses).not.toContain('download-failed')
+    expect(statuses.at(-1)).toBe('available')
+  })
+
+  it('replaces both failures with the manual check result without retrying the download', async () => {
     const { updates, ports } = harness()
     ports.download.mockRejectedValueOnce(new Error('transfer interrupted'))
     ports.check
@@ -328,8 +344,8 @@ describe('desktop app updates', () => {
     expect(updates.getStatus()).toBe('failed')
     await updates.checkManually()
 
-    expect(ports.notifyCheck).toHaveBeenCalledExactlyOnceWith('available')
-    expect(updates.getStatus()).toBe('download-failed')
+    expect(ports.notifyCheck).not.toHaveBeenCalled()
+    expect(updates.getStatus()).toBe('available')
     expect(ports.download).toHaveBeenCalledOnce()
   })
 
@@ -348,7 +364,8 @@ describe('desktop app updates', () => {
     updates.available('1.2.4')
 
     await updates.checkManually()
-    expect(ports.notifyCheck).toHaveBeenCalledWith('available')
+    expect(ports.notifyCheck).not.toHaveBeenCalled()
+    expect(updates.getStatus()).toBe('available')
     expect(ports.download).not.toHaveBeenCalled()
     ports.changed.mockImplementation(() => states.push([updates.getStatus(), updates.getDownloadVersion()]))
     const pending = updates.requestDownload()
@@ -455,9 +472,9 @@ describe('desktop app updates', () => {
           close = resolve
         }),
     )
-    updates.downloaded()
     const pending = updates.checkManually()
     await vi.waitFor(() => expect(ports.notifyCheck).toHaveBeenCalledOnce())
+    updates.downloaded()
 
     expect(updates.isChecking()).toBe(true)
     expect(updates.isNotifying()).toBe(true)
@@ -710,7 +727,8 @@ describe('desktop app updates', () => {
     expect(ports.notifyCheck).toHaveBeenLastCalledWith('current')
     updates.downloaded()
     await updates.checkManually()
-    expect(ports.notifyCheck).toHaveBeenLastCalledWith('ready')
+    expect(ports.notifyCheck).toHaveBeenCalledTimes(2)
+    expect(updates.getStatus()).toBe('ready')
     expect(ports.check).toHaveBeenCalledTimes(3)
     expect(ports.install).not.toHaveBeenCalled()
   })

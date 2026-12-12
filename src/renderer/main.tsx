@@ -112,6 +112,10 @@ dataOperations.start()
 const menuCommands = installUpdateCommands(window.treeApi, dataOperations.menuCommands, (error) =>
   store.reportError(error),
 )
+const stopDataFeedback = dataOperations.subscribe(() => {
+  if ('text' in dataOperations.getSnapshot()) menuCommands.feedback.dismissError()
+})
+window.addEventListener('pagehide', stopDataFeedback, { once: true })
 window.addEventListener('pagehide', () => menuCommands.dispose(), { once: true })
 window.addEventListener('pagehide', () => dataOperations.dispose(), { once: true })
 const lockInput = createRendererInputLock(rootElement)
@@ -125,7 +129,7 @@ startRendererLifecycle(store, window.treeApi, () => {
     syncModal()
   }
 })
-startAppUpdates(store, window.treeApi, lockInput)
+startAppUpdates(store, window.treeApi, menuCommands.feedback.installationFailed, lockInput)
 
 const registerTabCommands = (run: (command: TabMenuCommand) => void) => window.treeApi.onTabMenuCommand!(run)
 const reportTabMenuState = (state: TabMenuState): void => {
@@ -152,6 +156,7 @@ void Promise.all([
           store={store}
           dataOperations={dataOperations}
           menuCommands={menuCommands}
+          updateFeedback={menuCommands.feedback}
           registerTabCommands={registerTabCommands}
           onTabMenuStateChange={reportTabMenuState}
         />

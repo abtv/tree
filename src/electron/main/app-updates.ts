@@ -39,7 +39,7 @@ export class AppUpdates {
       finished(message: string | null): void
       changed(): void
       progressChanged?(): void
-      notifyCheck?(result: 'available' | 'ready' | 'current' | 'failed'): Promise<void>
+      notifyCheck?(result: 'current' | 'failed'): Promise<void>
     },
   ) {}
 
@@ -58,6 +58,7 @@ export class AppUpdates {
   public getStatus(): AppUpdateStatus {
     if (this.isApplying()) return 'installing'
     if (this.package.phase === 'downloading') return this.package.percent
+    if (this.manualCheck === 'waiting') return null
     if (this.backgroundCheck.result === 'failed') return 'failed'
     if (this.package.phase === 'available' && this.package.downloadFailed) return 'download-failed'
     return this.package.phase === 'unavailable' ? null : this.package.phase
@@ -156,6 +157,7 @@ export class AppUpdates {
       .then(
         () => undefined,
         () => {
+          if (this.package.phase === 'available') this.package.downloadFailed = false
           this.backgroundCheck = { ...this.backgroundCheck, result: 'failed' }
         },
       )
@@ -176,17 +178,13 @@ export class AppUpdates {
     this.ports.changed()
     try {
       await this.check()
+      if (this.backgroundCheck.result === 'success' && this.package.phase !== 'unavailable') {
+        if (this.package.phase === 'available') this.package.downloadFailed = false
+        return
+      }
       this.manualCheck = 'notifying'
       this.ports.changed()
-      await this.ports.notifyCheck?.(
-        this.backgroundCheck.result === 'failed'
-          ? 'failed'
-          : this.isReady()
-            ? 'ready'
-            : this.package.phase === 'available'
-              ? 'available'
-              : 'current',
-      )
+      await this.ports.notifyCheck?.(this.backgroundCheck.result === 'failed' ? 'failed' : 'current')
     } finally {
       this.manualCheck = 'idle'
       this.publishOrRecheck()

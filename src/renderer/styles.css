@@ -1346,6 +1346,12 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   white-space: nowrap;
 }
 
+.update-status[role='alert'] {
+  color: var(--color-save-error);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .vim-mode {
   flex-shrink: 0;
   margin-right: 12px;

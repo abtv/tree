@@ -14,6 +14,7 @@ import {
   pressKeyThatQuits,
   readPersisted,
   seedDocument,
+  setMainWindowBounds,
   test,
 } from './fixtures'
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
@@ -123,7 +124,6 @@ for (const file of ['document.json', 'document.json.tmp']) {
         app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('update-app')!.enabled)
       await expect.poll(enabled).toBe(true)
 
-      allowRendererError(/Update failed\. Try Restart and Install again/)
       await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
       await expect
         .poll(() =>
@@ -296,7 +296,6 @@ test(
     const { app, window } = await launchTree(userDataDir, { appUpdates: true, vimPreference: false })
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
     allowRendererError(/retry save blocked/)
-    allowRendererError(/Update failed/)
     await app.evaluate(() => {
       const runtime = globalThis as typeof globalThis & {
         __treeUpdateRetry: UpdateRetryProbe
@@ -402,7 +401,6 @@ for (const timing of ['during', 'after'] as const) {
         ;(globalThis as unknown as { __treeUpdates: { downloaded(): void } }).__treeUpdates.downloaded()
         return status
       })
-      allowRendererError(/Update preparation took too long/)
       await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
       await expect.poll(() => handoff.evaluate((status) => status.starts)).toBe(1)
       const recovered = app.waitForEvent('window')
@@ -460,6 +458,13 @@ test(
   'recovers through ordinary quit and reopen when native installation never responds',
   { tag: '@boundary' },
   async ({ userDataDir }) => {
+    const location = { currentParentId: null, selectedNodeId: 'note' }
+    seedDocument(userDataDir, {
+      version: 7,
+      document: { roots: [{ id: 'note', text: '', children: [] }] },
+      location,
+      view: { expandedIds: [], tabColumnWidth: 280, workspaceTabs: { active: 1, list: [{ location }, {}] } },
+    })
     const launched = await launchTree(userDataDir, { appUpdates: true, vimPreference: false })
     const { app } = launched
     let { window } = launched
@@ -490,7 +495,6 @@ test(
       ;(globalThis as unknown as { __treeUpdates: { downloaded(): void } }).__treeUpdates.downloaded()
       return status
     })
-    allowRendererError(/Update preparation took too long/)
     for (const attempt of [1, 2]) {
       const text = `Edit before attempt ${attempt}`
       await window.locator('.node-input').first().fill(text)
@@ -509,7 +513,15 @@ test(
       expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(text)
     }
     expect(await status.evaluate((value) => value.handoffs)).toBe(1)
-    await expect(window.getByRole('alert')).toContainText(/quit and reopen Tree/i)
+    await window.emulateMedia({ colorScheme: 'light' })
+    await setMainWindowBounds(app, { width: 640, height: 480 })
+    const bar = window.locator('.status-bar')
+    const error = bar.getByRole('alert')
+    await expect(bar).toHaveCSS('width', '360px')
+    await expect(error).toContainText(/quit and reopen Tree/i)
+    expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await expect(bar).toHaveScreenshot('update-timeout-narrow.png')
+
     await window.locator('.node-input').first().fill('Edit after the installer stopped responding')
     const closed = app.waitForEvent('close')
     await clickApplicationMenuQuit(app)
@@ -528,6 +540,60 @@ test(
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('Edit after the installer stopped responding')
   },
 )
+
+// @requirement PRODUCT.md §26
+test('offers the new version without a dialog or download', { tag: '@boundary' }, async ({ userDataDir }) => {
+  const { app, window } = await launchTree(userDataDir, { appUpdates: true, appearance: 'light' })
+  await window.emulateMedia({ colorScheme: 'light' })
+  type Check = { checkFails: boolean; nextVersion: string; messages: string[]; downloads: number }
+  const probe = await app.evaluateHandle(() => (globalThis as unknown as { __treeUpdates: Check }).__treeUpdates)
+  const status = window.locator('.update-status')
+  await window.clock.install()
+  await probe.evaluate((updates) => {
+    updates.checkFails = true
+  })
+  await window.evaluate(() => globalThis.window.dispatchEvent(new Event('online')))
+  await expect(status).toHaveText('Update failed. Check for Updates to retry.')
+  await expect(status).toHaveCSS('color', 'rgb(180, 35, 24)')
+  await expect(window.locator('.status-bar')).toHaveScreenshot('update-error-light.png')
+
+  await probe.evaluate((updates) => {
+    updates.checkFails = false
+    updates.nextVersion = '1.2.4'
+  })
+  await clickApplicationMenuItem(app, 'Tree', 'Check for Updates…')
+  await expect(status).toHaveText('Update available. Choose Download Update.')
+  await window.clock.fastForward(15_000)
+
+  await expect(status).toHaveText('Update available. Choose Download Update.')
+  expect(await probe.evaluate(({ messages, downloads }) => ({ messages, downloads }))).toEqual({
+    messages: [],
+    downloads: 0,
+  })
+})
+
+// @requirement PRODUCT.md §26
+test('a download error expires without removing the retry action', { tag: '@boundary' }, async ({ userDataDir }) => {
+  const { app, window } = await launchTree(userDataDir, { appUpdates: true, appearance: 'dark' })
+  await window.emulateMedia({ colorScheme: 'dark' })
+  type Download = { available(): void; finishDownload(failed: boolean): void }
+  const probe = await app.evaluateHandle(() => (globalThis as unknown as { __treeUpdates: Download }).__treeUpdates)
+  await window.clock.install()
+  await probe.evaluate((updates) => updates.available())
+  await clickApplicationMenuItem(app, 'Tree', 'Download Update 1.2.4')
+  await probe.evaluate((updates) => updates.finishDownload(true))
+  const status = window.locator('.update-status')
+  await expect(status).toHaveText('Download failed. Try Download Update again.')
+  await expect(status).toHaveCSS('color', 'rgb(220, 163, 163)')
+  await expect(window.locator('.status-bar')).toHaveScreenshot('update-error-dark.png')
+
+  await window.clock.fastForward(15_000)
+  await expect(status).toHaveCount(0)
+  await clickApplicationMenuItem(app, 'Tree', 'Download Update 1.2.4')
+  await expect(status).toHaveText('Downloading update… 0%')
+  await probe.evaluate((updates) => updates.finishDownload(false))
+  await expect(status).toHaveText('Update ready')
+})
 
 // @requirement PRODUCT.md §26
 test(
@@ -588,10 +654,15 @@ test(
     await window.keyboard.press('Enter')
     await expect
       .poll(() =>
-        app.evaluate(() => (globalThis as unknown as { __treeUpdates: { messages: string[] } }).__treeUpdates.messages),
+        app.evaluate(() => (globalThis as unknown as { __treeUpdates: { checks: number } }).__treeUpdates.checks),
       )
-      .toEqual(['An update is ready to install.'])
+      .toBe(2)
     await expect(input).not.toBeVisible()
+    await expect(window.locator('.update-status')).toHaveText('Update ready')
+    const messages = await app.evaluate(
+      () => (globalThis as unknown as { __treeUpdates: { messages: string[] } }).__treeUpdates.messages,
+    )
+    expect(messages).toEqual([])
   },
 )
 
@@ -608,8 +679,8 @@ test(
       probe.fail = true
       probe.downloaded()
     })
-    allowRendererError(/Update failed/)
     await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
+    await expect(window.locator('.update-status')).toHaveText('Update failed. Try Restart and Install again.')
     await expect.poll(() => readPersisted(userDataDir).document.roots[0]?.text).toBe('Saved before update')
     await expect.poll(() => window.evaluate(() => document.getElementById('root')!.inert)).toBe(false)
     await editor.fill('Edited after failed update')
@@ -655,7 +726,6 @@ test(
       probe.nextVersion = '1.2.4'
       return state
     })
-    allowRendererError(/Update failed\. Try Restart and Install again/)
     const editor = window.locator('.node-input').first()
     await editor.fill('Saved before the first attempt')
     await clickApplicationMenuItem(app, 'Tree', 'Check for Updates…')

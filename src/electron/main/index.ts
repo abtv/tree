@@ -367,22 +367,11 @@ bootstrapApplication({
           if (!mainWindow || mainWindow.isDestroyed() || quitControl.isQuitting()) return
           await dialog.showMessageBox(mainWindow, {
             type: result === 'failed' ? 'warning' : 'info',
-            message:
-              result === 'ready'
-                ? 'An update is ready to install.'
-                : result === 'available'
-                  ? 'An update is available.'
-                  : result === 'failed'
-                    ? 'Could not check for updates.'
-                    : 'Tree is up to date.',
+            message: result === 'failed' ? 'Could not check for updates.' : 'Tree is up to date.',
             detail:
-              result === 'ready'
-                ? `Choose Tree > Restart and Install ${appUpdates?.getVersion()} to save your work and restart with the new version.`
-                : result === 'available'
-                  ? `Choose Tree > Download Update ${appUpdates?.getDownloadVersion()} to download it.`
-                  : result === 'failed'
-                    ? 'Check your Internet connection and try again.'
-                    : `You are using Tree ${app.getVersion()}.`,
+              result === 'failed'
+                ? 'Check your Internet connection and try again.'
+                : `You are using Tree ${app.getVersion()}.`,
             buttons: ['OK'],
             defaultId: 0,
             cancelId: 0,
