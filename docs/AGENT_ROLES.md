@@ -9,7 +9,9 @@ This document is the single formal definition of every agent role used to develo
 
 **Changing role behavior:** edit this document once; every tool's adapter file already defers to it.
 
-**Repository inspection for the primary role and all four subagent roles:** use native file-read and search tools when available. When a tool provides file inspection only through shell execution, the role may use `cat`, `head`, `tail`, read-only `sed` (no in-place editing, write, or execute commands), `rg`, `grep`, and `git status`, `git diff`, `git show`, or `git log` to inspect the authorized task's repository files and history. Use direct commands with read-only arguments; do not use output redirection, command substitution, shell chains, scripts, or options that write files, execute other commands, or launch external helpers. This fallback does not authorize tests, builds, file changes, network access, or additional shell commands; separately authorized role capabilities remain unchanged. Follow the tool's current permissions and never use the fallback to bypass a denial. A subagent adapter may omit shell access when native read/search tools cover inspection; the primary role then supplies Git evidence. In Codex, the command restriction is instruction-enforced; sandbox scope is a separate control and does not enforce this command list.
+### Repository inspection
+
+All roles use native read and search tools when available. If inspection requires a shell, use only `cat`, `head`, `tail`, read-only `sed`, `rg`, `grep`, `git status`, `git diff`, `git show` or `git log` on the authorized repository files and history. Use direct read-only arguments. No redirection, substitution, chains, scripts, writes, command execution through options or external helpers. Respect actual permissions and denials. Other operations, including tests, builds and network access, need separate role authorization. The primary supplies Git evidence to roles without a shell. In Codex this command list is instruction-enforced, independent of sandbox scope.
 
 ---
 
@@ -86,9 +88,19 @@ When a default changes, update its native configuration and this table. Subagent
 
 ## 7. Known limitations
 
+Check live permissions for the capability in use. Historical observations below are reference material for troubleshooting and do not establish current access.
+
+### Codex sandbox
+
 * **Codex role defaults do not establish the live sandbox policy.** A role's TOML may declare `sandbox_mode = "read-only"` while the spawned session's runtime permissions declare `workspace-write`, as observed in the planner inspection probe on 2026-10-04. Parent runtime overrides can take precedence over role defaults ([OpenAI subagent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents)). In explicitly authorized probes that day, the Planner, Reviewer, and Product Researcher each created and immediately deleted a synthetic file in `/private/tmp` through `apply_patch`; the runtime permitted temporary writes despite the role default. No repository writes were attempted, so repository write protection remains untested. Treat successful file reading as evidence of inspection access only; check the actual session permissions before claiming a role has a mechanically enforced read-only sandbox.
+
+### Verifier restrictions
+
 * **No adapter configures a verifier-specific shell allowlist.** Codex's filesystem sandbox is separate from command permissions. Claude Code grants the verifier Bash, subject to the shared sandbox, permission patterns and hooks, but does not configure a verifier-specific implementation of the complete §4 command list. Follow that list and the no-edits rule as role instructions; do not infer their enforcement from a tool grant or sandbox mode.
   * **Claude hook support must be distinguished from historical reports.** The March 2026 report [anthropics/claude-code#34692](https://github.com/anthropics/claude-code/issues/34692) describes missing subagent hooks in version 2.1.76. The [current hooks reference](https://code.claude.com/docs/en/hooks#hook-locations), checked on 2026-11-03, documents tool hooks for subagent calls with agent identity fields. The old report does not establish that enforcement is impossible in current versions. This repository has not verified a verifier-specific hook policy in a live Claude session; test the installed client before claiming that boundary works.
+
+### Session defaults and past capability checks
+
 * **Claude Code's primary/development role is pinned via `.claude/settings.json`'s `model` field**, matching Codex's top-level `model`. You can still override it for a session with `/model` — the pin only sets what a fresh session starts with.
 * **Codex web access depends on the session's available tools.** On 2026-10-04, the configured Planner and Product Researcher each successfully used `web__run` to search and open official documentation without adding web-search flags to the repository configuration. This establishes access in that session, not in every Codex client or future session. A page can still be unreadable because it requires JavaScript, as observed on Apple's Accessibility page; report that source limitation separately from tool access. Verify actual search and retrieval when a task needs external evidence. Do not enable web access session-wide as a fallback without checking the Reviewer and Product Verifier's no-web restrictions.
 * **Codex Product Verifier execution and manual UI access are separate capabilities.** The configured verifier successfully executed build, focused unit-test, and focused real Electron E2E commands on 2026-10-04 without approval prompts. Playwright's fixture-owned Electron page supports automated UI interaction even when the session exposes no dedicated application or desktop interaction tool. Hidden-window E2E checks do not establish manual visual inspection; report a missing interaction tool when manual verification requires one and select the documented visible-renderer workflow when visual evidence is required.

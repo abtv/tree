@@ -2,27 +2,17 @@
 
 <!-- workflow-policy-reference: AGENTS.md -->
 
-These are the binding detailed procedures of [AGENTS.md](../AGENTS.md), which remains the workflow policy owner. Read only the sections that the core requires for the current action. Section numbers match the core; paths in code spans are relative to the repository root. This document is live policy, not a historical archive. Keep detailed rules here and concise obligations and routing in the core. Validation commands and execution mechanics belong to `docs/DEVELOPMENT.md`.
+[AGENTS.md](../AGENTS.md) owns policy and routes to these binding procedures. Section numbers match. Read the introduction of the relevant section and the subsections for the actions and risks involved. Paths in code spans are repository-relative. [Development](DEVELOPMENT.md) owns validation mechanics.
 
 ---
 
 ## 1. Project Role
 
-Apply the role, autonomy, and communication rules in [AGENTS.md §1](../AGENTS.md#1-project-role). The procedures below explain how to interpret requests and handle prototypes.
-
-### Discussion
-
-Not every message asks for a change. The Product Owner also thinks out loud: asking what the agent makes of an idea, whether the current process holds together, how two options compare, or where the repository already covers something. Recognize that from the request itself — "what do you think", "let's discuss", "analyze this", "is this a good idea", "compare these" — and treat it as a discussion rather than a task.
-
-Apply the discussion write boundary in [AGENTS.md §1](../AGENTS.md#discussion). Explain which parts are already covered and where, and recommend whether anything needs to change.
+Use the [owner guide](WORKING_WITH_AGENT.md) for examples. Follow [discussion boundaries](../AGENTS.md#discussion) when the requested outcome is unclear. Ask only when ambiguity changes authorization, product behavior or a material choice.
 
 ### Interpreting work requests
 
-The Product Owner-facing vocabulary and examples are in [Working with the Coding Agent](WORKING_WITH_AGENT.md). Infer the kind of work and whether it needs a task or initiative from the request; the Product Owner does not need to supply a formal work type. State the interpretation before substantial work, and ask only when ambiguity affects authorization, product behavior, or a material choice.
-
-A concrete defect report is a request to investigate and correct the defect within recorded requirements. Follow the defect-first workflow, required validation, and commit policy when the defect is confirmed. A concrete usability problem with a clear result, such as an existing icon being hard to see, likewise authorizes a focused correction consistent with recorded intent; §5 still governs material choices. A tentative concern or an aesthetic preference without a clear result starts with discussion. A request to investigate authorizes evidence gathering, not implementation of newly proposed behavior. A comparison, specification draft, or proposed file text shown in the conversation changes no repository files.
-
-Explicit requests to edit files while withholding a commit authorize edits and preserve that review condition across sessions. Do not treat a request for a draft in the conversation as authorization to edit its file. A request to record an agreed discussion or create a plan authorizes the corresponding documentation work, not the planned runtime implementation.
+An investigation authorizes evidence gathering. Explain what already exists and recommend whether anything should change. A draft in conversation leaves files untouched. A concrete defect report authorizes investigation and correction of confirmed behavior under §§5 and 9. Preserve explicit review-before-commit conditions across sessions and when work changes hands.
 
 ### Prototyping
 
@@ -32,7 +22,7 @@ Iterate from feedback, keeping any review and no-commit conditions in force. Whe
 
 ### Agent and Model Routing
 
-Apply the standing delegation authorization and tool/model boundaries in [AGENTS.md §1](../AGENTS.md#agent-and-model-routing). Read [Agent Roles](AGENT_ROLES.md) before delegation; §§5, 8, and 13 determine when the roles are needed.
+Follow [tool and model boundaries](../AGENTS.md#agent-and-model-routing). Read the shared inspection rules, primary role and selected role in [Agent Roles](AGENT_ROLES.md). Check relevant tool limits before relying on a capability. §§5, 8 and 13 determine when roles are needed.
 
 ---
 
@@ -50,19 +40,33 @@ See `AGENTS.md` §3.
 
 ## 4. General Working Rules
 
-Apply the scope, preservation, permission, and simplicity rules in [AGENTS.md §4](../AGENTS.md#4-general-working-rules). Execution details follow. In Codex, also follow the Codex execution rules of [Development Reference §3](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration). In Claude Code, the sandbox and permission configuration is described in the same section.
+Use direct commands from the repository root with supported arguments. Run commands separately without chains (`&&`, `||`, `;`), shell loops or wrappers. Use a tool's repeat option or separate calls. Use the [shared inspection fallback](AGENT_ROLES.md#repository-inspection) only when native read/search tools are unavailable. Never edit files through shell scripts, interpreters or in-place stream editing, even if a tool suggests doing so. Report conflicts.
 
-* Use an approved command directly whenever it can complete the task. Start with its exact approved prefix from the repository root. Use supported trailing arguments or a separate file copy to preserve results. Do not prepend environment assignments or wrappers, or insert options such as `npm --prefix <path>`, when the direct command suffices. Check current permissions before requesting another approval.
-* Before creating a task-specific script for a routine check or manual review launch, check whether an existing approved workflow provides the needed behavior, including profile isolation and native interaction. Use that workflow when it meets the task's requirements. Create a new script only when the existing workflows are insufficient; explain the missing capability and why a new permission is needed before requesting it. This preference does not authorize weakening validation, using personal data instead of an isolated profile, broadening permissions, or bypassing a denied action.
-* Run the full built-browser suite in a Linux Chromium container with `npm run test:web:chromium`, without arguments, following [Development Reference, Chromium container tests](DEVELOPMENT_REFERENCE.md#chromium-container-tests). Do not replace it with ad-hoc Docker commands or broaden the approval to Docker generally. Only the Product Owner runs dependency-image preparation (`make setup`). Agents must not run this target, build or pull replacement images, or install dependencies for this workflow. If preparation is missing or stale, stop the container-validation stage and report the owner's required command; continue independent work.
-* Before stopping a process, inspect current process information and verify that the target was launched or is explicitly owned by the current task. Use the standalone `kill -INT <pid>` command for interruption. Do not send Ctrl+C or its control character through terminal input tools such as `write_stdin`, even when that mechanism is available. If SIGINT cannot be used, report the blocker rather than switching to terminal input. Use `kill -TERM <pid>` only for authorized cleanup after verifying ownership again. Do not use the kill permissions of `docs/DEVELOPMENT_REFERENCE.md` §3 for unrelated processes, process groups, or system-wide cleanup. A denied or canceled interruption remains blocked; do not use another mechanism to bypass that decision.
-* Use `npm run test:e2e -- <spec>` for focused E2E runs, `npm run test:e2e:visible -- <spec>` for visible runs and `npm run test:e2e:diagnose -- --shared-reset=reload --json-output=.scratch/<task>/report.json <spec> --reporter=list,json` for E2E diagnostics (options in `docs/DEVELOPMENT.md` §8) instead of shell environment assignments. Inspect task processes with the standalone `ps -axo pid=,ppid=,command=` command and inspect its returned output; do not add a shell pipeline that needs another approval. These are reusable project rules, not permission to run arbitrary shell commands. Each tool keeps its own permission configuration; another tool’s success does not prove access.
-* In both tools, place agent-created temporary work materials (notes, reports, diagnostic scripts, intermediate results, and evidence retained for comparison) under the repository's `.scratch/<task>/` directory. Choose a distinct task directory, with separate agent subdirectories when sharing a task, and use the project's file-editing tools for manual writes. This rule applies regardless of which external directories are available, including `/tmp`, `/private/tmp`, `$TMPDIR`, or home-directory caches. Keep tool-managed output, application profiles, and library-managed temporary directories under their existing owners. Honor an explicit user destination; when a tool requires an external destination, explain the requirement and verify the needed write and subsequent read access before relying on it. Do not broaden permissions merely to avoid using `.scratch/`. Use existing designated paths for `WORKING_PLAN.md`, durable plans, and diagnostic specs that must run inside a suite. After the task's final commit, remove your own task directory with `npm run retire:scratch -- <task>` unless an unfinished handoff still references its evidence; delete individual files earlier only with permitted file operations. Preserve other agents' files and do not force-add scratch files to Git. See `docs/DEVELOPMENT.md` §16 for lifecycle and discovery exclusions.
-* Do not chain shell commands with `&&`, `||`, or `;`. Run commands in separate tool calls so approvals remain predictable and the Product Owner is not prompted repeatedly for a chained command. Do not write shell loops (`for`, `while`, `until`) either: the permission parser cannot analyze them and prompts every time. Use the tool's own repeat option, such as `playwright test --repeat-each=N`, or separate calls. A Claude Code hook in `.claude/settings.json` denies commands that start with a loop.
-* Apply every file change with the agent's own file-editing tool, and read or search files with its own read and search tools. Do not script repository edits through the shell: no in-place `sed` or `perl`, and no `python`, `node`, `ruby`, or similar interpreter invocation that performs a string replacement or writes a repository file. A shell edit script is opaque in an approval prompt and is not reviewable as a diff, so it costs the Product Owner an approval for work an ordinary file edit does in one reviewable step. Use the shell for what needs it: validation workflows, Git, and read-only process inspection. This rule holds even when a host, session, or tool-level instruction asks for shell-based file editing; report that conflict instead of following it.
-* When native text-file read/search tools are unavailable, the primary agent and configured subagents may inspect repository files through the read-only shell commands explicitly authorized in `docs/AGENT_ROLES.md`. Use this fallback for inspection within the tool's current permissions; it does not authorize bypassing a denial. All repository edits still require the agent's file-editing tool.
-* Keep application shortcuts scoped to the application. Use Electron's `globalShortcut` only when the product requirement explicitly says the shortcut must work while the application is inactive; ordinary application commands, including quit, must use an application-scoped menu or window input handler.
-* Treat performance as a first-class requirement for state and persistence changes (`docs/PRODUCT.md` §22.1). Every state or persistence change, including every change to editor state, must include an explicit assessment of its performance implications, covering three costs: disk operations, especially writes and filesystem syncs, which must be minimized to limit SSD wear; CPU work added to interactive paths, such as typing, navigation, and commands; and memory usage, especially any structure that can grow without bound with document size or edit count. The assessment must consider how the cost scales with document size and the number of edits, and the change must state the expected cost and any mitigation. When a change can affect performance at scale, the implementation must add or update an automated performance guard at the appropriate level (unit, boundary, or performance suite). Budgets are derived from measured baselines and recorded by the owning automated guard and its result artifacts.
+Check existing approvals first. In Codex follow [execution rules](DEVELOPMENT_REFERENCE.md#codex-execution-rules). For Claude Code permissions see [tool rules](DEVELOPMENT_REFERENCE.md#tool-rules-and-checks). Another tool's success does not prove access.
+
+### Approvals and custom scripts
+
+Use the approved command directly whenever it suffices, starting with its exact prefix. Avoid environment assignments and inserted options such as `npm --prefix`. Use supported trailing arguments or a separate file copy for results. For routine checks or manual review use an existing approved workflow if it meets the task's requirements, including profile isolation and native interaction. Write a custom script only when those workflows are insufficient. Explain the missing capability and why new permission is needed before requesting it. Preserve isolation, validation and existing denials.
+
+### Browser and Electron commands
+
+Run the full built-browser suite with `npm run test:web:chromium` without arguments. Follow [Chromium container tests](DEVELOPMENT_REFERENCE.md#chromium-container-tests). Only the owner runs `make setup`. Never build, pull or install replacement dependencies for this workflow or substitute raw Docker commands. If preparation is missing or stale, report the required owner action and continue independent work.
+
+In Codex request host execution from the first invocation for this container suite and Electron E2E. Use `npm run test:e2e -- <spec>` for focused runs, `npm run test:e2e:visible -- <spec>` for visible runs and the [diagnostic workflow](DEVELOPMENT.md#e2e-diagnostics-and-fixtures) for diagnostics.
+
+### Process cleanup
+
+Inspect `ps -axo pid=,ppid=,command=` without a pipeline. Verify current ownership by this task before each signal. Use standalone `kill -INT <pid>`, never terminal Ctrl+C or control characters. Only for authorized cleanup after rechecking ownership use `kill -TERM <pid>`. Never target unrelated processes, groups or all processes. An unavailable, denied or canceled interruption remains blocked. See [signal permissions](DEVELOPMENT_REFERENCE.md#process-interruption-permissions).
+
+### Temporary files
+
+Use `.scratch/<task>/` for notes, reports, probes and evidence, with separate subdirectories for agents sharing a task. Preserve existing tool-managed outputs, application profiles, suite-owned specs, plans and explicit owner destinations. Do not use home caches, `/tmp` or `$TMPDIR` for convenience. If a tool requires an external destination, explain why and verify write and read access. Never broaden permissions for convenience or force-add scratch files.
+
+After the final task commit retire your directory with `npm run retire:scratch -- <task>` unless an unfinished handoff depends on it. Use permitted file operations for earlier individual cleanup. Preserve others' work. See [generated files](DEVELOPMENT.md#16-generated-files-and-temporary-files).
+
+### State and persistence
+
+For every state or persistence change, including editor state, assess writes and filesystem syncs, interactive CPU cost and memory growth with document size and edit count. Minimize disk operations for SSD wear. State expected costs and mitigations. When performance at scale can change, add or update a unit, boundary or performance guard using measured budgets recorded with its results (`docs/PRODUCT.md` §22.1).
 
 ---
 
@@ -142,9 +146,9 @@ See `AGENTS.md` §7.
 
 ## 8. Plans and Architecture Decisions
 
-Exclude owner-deferred work from ready-task selection and continuation below.
+Use the planning triggers in [AGENTS.md §8](../AGENTS.md#8-plans-and-architecture-decisions). Review independent plans against the request and requirements. Share a concise plan or progress update and proceed within authorization. Exclude deferred work. For continuation and review batches see “Initiative records and continuation” below.
 
-For a contained change with a clear outcome and one existing owner, make a concise plan in the conversation and proceed without a planner subagent or temporary plan file. Use the configured planner subagent in a fresh context when the outcome requires a multi-session initiative, changes major architecture, or has several interacting owners or material design choices that benefit from independent planning. Review its plan against the Product Owner's request and repository requirements, resolve ordinary engineering details, and share a concise plan or progress update. Continue without a separate approval pause within the authorized outcome. Ask for a decision before implementing a material unresolved choice or expanding product behavior or major architecture.
+### Initiative approval
 
 For a new initiative, investigate first, collect the necessary questions in one batch, and present the resulting scope, priorities, delegated decisions, reserved decisions, task sequence, validation, expected owner-verification rounds and checks, unresolved capabilities, and budget. Count the execution budget in tasks and the recovery budget in fix cycles, not in sessions; a fix cycle is one repair followed by the rerun of the checks it invalidated. Owner-required checks include the real-keyboard check of input handling and the Retina check of rendering scale (`docs/DEVELOPMENT.md` §9). Obtain explicit authorization to implement that initiative before starting implementation. A request to investigate or record a plan is not implementation authorization. When the Product Owner has already explicitly authorized the presented outcome and boundaries, record that approval rather than asking again. Initiative-wide approval covers its in-scope tasks and required review corrections; closure is subject to the owner acceptance rule below. It does not authorize a different initiative, publishing, or scope expansion. Task-by-task authorization and explicit prototype or no-commit conditions remain valid when the Product Owner chooses them.
 
@@ -156,7 +160,9 @@ Complete, validate and commit authorized tasks autonomously, then retain the pla
 
 Waiting for final owner acceptance must not consume the implementation allowance. Preserve its remaining allowance and recovery history; do not reset either on rejection or restart. Agree a separate small closure allowance during planning. Changes that affect the reviewed result invalidate its acceptance. Check the accepted commit and relevant inputs before closing; unrelated changes must be preserved and must not be included in closure. Keep existing pre-commit owner checks where required: final initiative acceptance is a separate post-implementation gate. Initiatives below the threshold retain their existing closure rules; review batches still require confirmation that no tasks remain.
 
-Keep a temporary working plan at `WORKING_PLAN.md` only when the task's working context will not survive on its own: it crosses several interaction-state owners or process boundaries, it needs review roles that begin from a clean context, or it is long enough that a context summary could drop something the task depends on. Its purpose is to carry working context between those readers, not to record project history, and the Product Owner is not its audience. A task one session can hold in view — including most individual tasks of an initiative — uses a concise plan in the conversation instead. Keep it current when authorized scope changes, make it available to any review roles, and delete it before the final commit for that task.
+### Initiative records and continuation
+
+Use the working-plan criteria in `AGENTS.md` §8. Share that file with independent roles when required.
 
 For work spanning multiple sessions, keep a durable initiative plan under `plans/` and link it from `plans/README.md`. The initiative plan records the authorized objective, boundaries, ordered logical tasks, acceptance criteria, current status, decisions, and exact next task. It is a coordination record, not a product requirement or authorization to implement unrequested behavior. Record whether authorization covers the whole initiative or only named tasks. Within initiative-wide approval, continue ready tasks automatically while the approved budget and capabilities permit; a fresh run does not require another owner message. Otherwise, a request to continue authorizes the next ready task within the recorded scope. Ask about reserved decisions or scope expansion. An automatic run must name its initiative and task; it must not select another initiative when blocked. For an ambiguous human continuation request, resolve it from `plans/README.md`: when exactly one active plan has a next task that is ready and authorized, take it; when several do, ask which one before starting; when none does, say so instead of inferring work. State the selected initiative and task in the first reply. Use `WORKING_PLAN.md` for a task's temporary implementation and validation evidence when the working-context criteria above require it. Update the initiative plan as part of each completed task's commit so another session can resume from repository state. See `docs/DEVELOPMENT.md` §11 for the format and resume procedure.
 
@@ -177,25 +183,15 @@ Git history is sufficient for completed implementation plans. Do not create or m
 
 Before marking a plan complete or retiring it, review its temporary continuation references under §11. Move lasting conclusions and decisions into their durable owners and retain any required reusable tooling in Git. Do not close the plan while understanding its result still requires scratch files.
 
-Use Architecture Decision Records (ADRs) for important technical or architectural decisions that are worth preserving for future development.
+### Architecture decisions
 
-ADRs belong in:
-
-```text
-docs/decisions/
-```
-
-Every ADR records a `Status` of `Accepted` or `Superseded by ADR NNNN`, and `docs/decisions/README.md` indexes every ADR. `npm run check:docs` enforces both.
-
-Plans and ADRs must not be used to silently introduce or change product requirements.
-
-If a plan or architectural decision would affect product behavior, the Product Owner must approve the relevant product change first.
+Record important technical decisions in `docs/decisions/`. Set `Status` to `Accepted` or `Superseded by ADR NNNN` and index each ADR in `docs/decisions/README.md`. The documentation check enforces both. Plans and ADRs cannot silently change requirements. Obtain approval for affected product behavior first.
 
 ---
 
 ## 9. Tests
 
-Tests are part of the implementation contract.
+Use “Selecting the test level” for coverage changes. Also apply the subsections for navigation and carets, visual changes, reported defects and real boundaries when those risks are present.
 
 Before implementing a behavior change, find its setup and assertions across `src/`, `e2e/` (Electron, browser, and smoke), `perf/`, and relevant tests under `scripts/`. Search by the affected behavior, commands, selectors, and fixtures; nearby tests and import-based selection alone do not establish the affected scope. Check expectations against the requirements, update stale expectations, and add missing coverage. Record the affected scenarios and gaps in existing task evidence; no separate inventory document is required.
 
@@ -229,6 +225,8 @@ Follow the project-wide navigation and caret matrix and invariant in `docs/DEVEL
 
 ### Visual-regression workflow
 
+Use the [visual record](DEVELOPMENT.md#visual-evidence). Apply [scale checks](DEVELOPMENT.md#screenshot-rendering-scale) for screenshot work and [wrapping and window checks](DEVELOPMENT.md#wrapping-and-window-appearance) when those paths change.
+
 For a change that can alter rendered pixels — including stylesheet, layout, typography, color, caret, selection, focus, drag-feedback, or contenteditable rendering — DOM, CSS-class, and computed-style assertions are not sufficient visual evidence. Select the smallest representative set of affected states, run it in the real Electron renderer, and inspect its screenshot before the delivery report. Include light and dark appearances only when the change or affected styling differs by appearance. Adding an appearance requires checking the shared semantic presentation rules of `docs/PRODUCT.md` §20.5 in that appearance; the owner must not have to discover and request separate fixes for each surface.
 
 Treat visual requirements in `docs/PRODUCT.md` as hard acceptance criteria. When a requirement specifies relative placement or alignment, add a real-renderer geometry assertion for that relationship where practical; a screenshot baseline alone can preserve an already-misaligned result. For focus or selection indicators, cover the selected row, an unfocused neighbor, and focus moving between them when the state persists across rows.
@@ -245,7 +243,7 @@ Record the inspected states, command, and artifact location separately from auto
 
 When fixing a reported defect:
 
-1. Run `npm run fix:history` (`docs/DEVELOPMENT.md` §10) and report a possible shared cause under §12. Reproduce the defect before changing the implementation. When the suites missed an owner-reported defect, name the test level that should have caught it (`docs/DEVELOPMENT.md` §9).
+1. Run `npm run fix:history` (`docs/DEVELOPMENT.md` §10) and report a possible shared cause under §12. Reproduce the defect before changing the implementation. For a missed owner report apply the [coverage and native-input checks](DEVELOPMENT.md#missed-defects-and-input-changes).
 2. Add or extend a regression test that fails because of the defect, at the lowest level that reproduces it. An Electron E2E regression also records why lower levels cannot.
 3. Implement the fix.
 4. Confirm that the regression test passes.
@@ -274,7 +272,11 @@ End-to-end and performance fixtures must own the Electron processes they launch.
 
 ## 10. Validation
 
-Select functional validation by the highest applicable risk tier in `docs/DEVELOPMENT.md` §9. The matrix defines the required commands. Focused checks remain the preferred development loop.
+Use the highest applicable [risk tier](DEVELOPMENT.md#risk-based-validation). For all changes apply “Validation evidence” below and the [result record](DEVELOPMENT.md#validation-evidence-and-reuse). For documentation alone use the Minimal Risk row, record that no runtime costs changed and skip runtime procedures. Otherwise apply “Test scheduling and audits” for tests or audits and “Selecting performance checks” for affected costs. Check [local E2E rules](DEVELOPMENT.md#local-affected-spec-e2e-validation) for runtime changes and changed specs, including web changes. For failures use “Validation failures” and [failure handling](DEVELOPMENT.md#failure-handling).
+
+### Test scheduling and audits
+
+For standard and full checks, audits or shared UI changes, follow [command scope](DEVELOPMENT.md#standard-and-full-commands), including production dependency checks for audit exceptions and the affected smoke scenarios for shared flows.
 
 Run E2E and performance suites without any other test suite running on the same
 machine. This includes unit, coverage, property, browser, Electron, and container
@@ -307,7 +309,7 @@ Record the affected cost and selected scenarios, or a brief reason why no Electr
 
 Record each validation result with its exact command and scope, pass/fail/blocked status, the tested repository snapshot, and relevant environment or generated-artifact assumptions. Keep this record in the handoff (§12).
 
-Select local E2E scope using [Development Guide §9, Local affected-spec E2E validation](DEVELOPMENT.md#local-affected-spec-e2e-validation), including production-coverage inventory, empty-selection handling, and full-suite requirements.
+For changed validation tooling or tests, apply the relevant [suite mechanics](DEVELOPMENT.md#9-full-validation) for the checks involved.
 
 For a visual-regression workflow, record the inspected states, command, screenshot artifact, and outcome as visual evidence; a passing DOM, CSS, or computed-style assertion does not substitute for this record.
 
@@ -317,19 +319,19 @@ A passing result may be reused only for the same command and scope while its rep
 
 Edits invalidate only checks whose inputs or exercised behavior may have changed. Documentation-only edits do not invalidate runtime suites. Source edits invalidate affected static checks, tests, builds, and suites using prior build output. Test, fixture, dependency, build-tool, test-runner, or agent-policy changes invalidate their affected stages. Read-only review and verification do not invalidate results. After a fix, rerun the affected checks and their dependencies; repeat full validation only when required by the risk matrix or when a substantial, architectural, high-risk, or materially scope-changing fix invalidated it.
 
-If validation fails, fix the problem before considering the task complete.
+### Validation failures
 
-For an unexpected or intermittent failure, preserve the failing evidence and determine whether its cause is a product defect, a stale expectation, setup or synchronization, or measurement or environment effects before changing assertions, timeouts, retries, or budgets. Check dates, focus, and completion conditions when relevant. A passing rerun alone does not identify the cause; apply the bounded recovery rules in §12 if it remains unresolved.
+Investigate failures before claiming completion. Report unrelated failures explicitly. A suite unable to launch the application or exercise its boundary is blocked. Report the suite and required environment.
 
-When correcting a measurement, state what it measures and excludes. Keep the workload and limits unchanged unless evidence justifies changing them. Check a normal workload and an available deliberate-failure control to verify that the corrected measurement still detects the intended failure.
+Preserve evidence for unexpected or intermittent failures. Determine whether the cause is a defect, stale expectation, setup, synchronization, measurement or environment before changing assertions, timeouts, retries or budgets. A passing rerun alone does not establish the cause. Use bounded recovery in §12.
 
-If a failure is unrelated to the current task, report it explicitly rather than hiding or ignoring it.
-
-A test suite that cannot launch the application or execute the relevant boundary is not considered passed. If validation is blocked by the environment, report the exact blocked suite, identify the supported environment required to run it, and do not claim full validation.
+When correcting a measurement, describe what it measures and excludes. Keep workload and limits unless evidence justifies changes. Verify the correction with a normal workload and an available deliberate-failure control.
 
 ---
 
 ## 11. Documentation
+
+Update the owning document when behavior, architecture, development workflow or important decisions change. Avoid duplicate rules. Apply “Temporary evidence and durable documentation” when citing temporary materials or closing plans, “README Screenshots” for capture-dependent flows or major new capabilities and “Workflow rules” for agent instructions.
 
 ### Temporary evidence and durable documentation
 
@@ -347,14 +349,7 @@ For a major new capability or a separate screen, ask the Product Owner during in
 
 Capture only from the committed synthetic demo document, in a new isolated application data directory. Never use a personal document or the normal application profile. The overview and focused-branch images must show the same node identities, text, order, and expansion state within the focused branch; navigation, appearance, and editing mode may differ. The capture and publication are described in `docs/DEVELOPMENT_REFERENCE.md` under README Screenshot Maintenance.
 
-Update documentation when a change affects:
-
-* product behavior;
-* architecture;
-* development workflow;
-* important technical decisions.
-
-Do not duplicate the same information across multiple documents unless there is a clear reason.
+### Workflow rules
 
 Before adding a rule after a defect or a process failure, check whether a test, check script, hook or permission rule can detect that failure. If one can, add it first and write prose only for what it cannot detect. `npm run check:docs` holds `AGENTS.md`, this document and `docs/AGENT_ROLES.md` to one byte budget: a new rule replaces or shortens existing text, and only the Product Owner raises the budget.
 
@@ -373,13 +368,9 @@ Keep each document focused on its responsibility:
 
 ## 12. Git
 
-Use Git throughout development.
+Inspect pre-existing changes before editing and work around them. Preserve user changes and append-only history. Keep unrelated refactoring separate. Prefer one logical task per commit. After required checks and review, inspect `git status` and `git diff`, stage only intended files and commit unless the owner withheld approval.
 
-Prefer one logical task per commit.
-
-Commit each completed logical change once its required validation passes; do not wait for the Product Owner to ask. Before committing, confirm the change is complete and validated at the applicable risk tier, review `git status` and `git diff`, and stage only the intended files.
-
-Git history is append-only. Never amend, rebase, reset, replace commits, force-push, or otherwise rewrite history. Every follow-up fix is a separate commit.
+Use “Commit messages” when committing, “Immediate follow-up fixes” for a failed latest fix, “Session boundaries” for continuation or recovery, “Delivery reports” when handing off and “New-session prompts” only on request. When another authorized task follows in this session, give only a brief progress update.
 
 ### Commit messages
 
@@ -392,12 +383,6 @@ Every new `feat`, `fix`, and `perf` commit must include exactly one single-line 
 For an internal change, use `Release-Note: none: <reason>` and explain why users need no note. Do not use `none` for a breaking change. The Git hook and CI reject missing, empty or duplicate fields and unexplained omissions; these checks establish format and presence, not factual accuracy. Repair a rejected local message before committing. If CI finds an already committed omission, preserve append-only history and report the blocked check rather than bypassing it or rewriting history.
 
 Release notes are generated when reserving a macOS draft and stored in GitHub Releases; no generated changelog is committed. The generator uses explicit fields and retains subject-based fallback for legacy commits. See [macOS releases](releasing.md).
-
-Do not mix unrelated refactoring with a feature unless the refactoring is required for that feature.
-
-Do not rewrite or discard existing user changes unless explicitly instructed.
-
-Before modifying files with existing uncommitted changes, inspect those changes and preserve them, working around them when possible.
 
 ### Immediate follow-up fixes
 
@@ -449,17 +434,7 @@ Before sending, check the prompt against the relevant conversation: can the next
 
 ## 13. Completion Criteria
 
-A task is complete only when:
-
-* the requested behavior is implemented;
-* every affected `docs/PRODUCT.md` behavior has coverage at the appropriate level under §9, including real E2E evidence for boundary wiring where required;
-* existing coverage is assessed and relevant tests are added or updated where needed;
-* documentation is updated when necessary;
-* the highest applicable validation tier in `docs/DEVELOPMENT.md` §9 passes;
-* no required end-to-end test is skipped because of the environment;
-* no unrelated behavior was changed;
-* every change to user-visible behavior was checked against Apple's Human Interface Guidelines, the platform convention of `docs/PRODUCT.md` §1.3, and a conflict that is not already recorded in `docs/PRODUCT.md` as a deliberate difference was reported to the Product Owner under §14 instead of being settled silently;
-* the repository remains in a coherent state.
+Check scope, repository coherence and the highest applicable passing validation tier. Resolve missing coverage, documentation, required real-boundary tests and blocked checks. For every user-visible change check Apple's Human Interface Guidelines and the platform convention in `docs/PRODUCT.md` §1.3. Report unrecorded conflicts under §14.
 
 When a working plan is required, satisfy it and extract durable knowledge before deleting it.
 

@@ -5,189 +5,102 @@
 
 ## Session Bootstrap
 
-Your coding tool loads this core at session start; reread it only after a context compaction. It owns workflow policy. [Agent Workflow Procedures](docs/AGENT_WORKFLOW.md) contains its binding details; read the relevant section **before** the action listed below. A link alone does not load a file. Do not load every procedure for every task. Keep this core at most 24 KiB in UTF-8; move details to their owning section instead of increasing the limit.
+This core owns workflow policy. The coding tool loads it at startup. Reread it only after context compaction. Check Git state and any `WORKING_PLAN.md`. Preserve existing changes, authorization limits and review or no-commit conditions. For initiatives and ambiguous continuation, read [Active Plans](plans/README.md) and the relevant plan. Exclude deferred work.
 
-1. Inspect Git state and any `WORKING_PLAN.md` for unfinished authorized work. For an initiative or an ambiguous continuation, read `plans/README.md` and the relevant plan. Preserve unrelated changes and review/no-commit conditions. Deferred work is not ready work.
-2. Read only the product and architecture sections the task depends on. Read nested `AGENTS.md` before work in its source directory. Read `docs/OPEN_QUESTIONS.md` only for work on a question, a task that references one, or the no-ready-plan delivery report in procedure §5.
-3. Before substantial work, use `docs/DEVELOPMENT.md` §10 to identify and check only capabilities the task needs. Reuse successful operations from this session. Configuration does not prove runtime access. Report a missing capability, its effect, and the supported next action early; continue independent authorized work.
-4. Recover context and select required procedures yourself. The owner need not choose commands, provide record IDs, repeat instructions, or supervise the workflow.
+Read nested `AGENTS.md` before work in its source directory. Before substantial work, use the [capability check](docs/DEVELOPMENT.md#task-capability-check) for the operations needed. Reuse successful operations in this session. Configuration alone proves no runtime access. Report a missing capability, impact and supported next action early. Continue independent work.
 
-| Before this action | Read these binding details |
+[Agent Workflow Procedures](docs/AGENT_WORKFLOW.md) is binding. Before each action read the linked section introduction and **only the applicable subsections**. Links do not load text. Reuse sections already in context. Keep this core within 24 KiB.
+
+| Action | Required details |
 | --- | --- |
-| Interpreting an ambiguous request, prototyping, or delegating | [Procedures §1](docs/AGENT_WORKFLOW.md#1-project-role); `docs/AGENT_ROLES.md` before delegation |
-| Editing files, running commands, requesting permissions, or managing processes/artifacts | [Procedures §4](docs/AGENT_WORKFLOW.md#4-general-working-rules) |
-| Planning or implementing product behavior, resolving gaps, or handling open questions | [Procedures §5](docs/AGENT_WORKFLOW.md#5-product-changes) |
-| Planning an initiative, handling a review batch, writing an ADR, or resuming work (`continue`, `status`) | [Procedures §8](docs/AGENT_WORKFLOW.md#8-plans-and-architecture-decisions) |
-| Fixing a defect or changing implementation/tests | [Procedures §9](docs/AGENT_WORKFLOW.md#9-tests) |
-| Selecting or reporting validation | [Procedures §10](docs/AGENT_WORKFLOW.md#10-validation); `docs/DEVELOPMENT.md` §9 |
-| Changing documentation or README imagery | [Procedures §11](docs/AGENT_WORKFLOW.md#11-documentation) |
-| Committing, resuming unfinished work, or handing off | [Procedures §12](docs/AGENT_WORKFLOW.md#12-git) |
-| Preparing a release | [macOS releases](docs/releasing.md) |
-| Claiming completion or selecting review roles | [Procedures §13](docs/AGENT_WORKFLOW.md#13-completion-criteria) |
-| Asking for an owner decision | [Procedures §14](docs/AGENT_WORKFLOW.md#14-when-to-ask-the-product-owner) |
+| Interpret ambiguous requests, prototype or delegate | [§1](docs/AGENT_WORKFLOW.md#1-project-role). Before delegation also read the shared and applicable [role rules](docs/AGENT_ROLES.md). |
+| Run commands, edit files, request permissions or handle processes and artifacts | [§4](docs/AGENT_WORKFLOW.md#4-general-working-rules) |
+| Plan or change behavior, resolve gaps or work on open questions | [§5](docs/AGENT_WORKFLOW.md#5-product-changes) |
+| Plan an initiative, handle a review batch, write an ADR or resume work (`continue`, `status`) | [§8](docs/AGENT_WORKFLOW.md#8-plans-and-architecture-decisions) |
+| Change implementation or tests, including fixes | [§9](docs/AGENT_WORKFLOW.md#9-tests) |
+| Select or report validation | [§10](docs/AGENT_WORKFLOW.md#10-validation) and [risk matrix](docs/DEVELOPMENT.md#risk-based-validation) with applicable §9 mechanics |
+| Change documentation or README imagery | [§11](docs/AGENT_WORKFLOW.md#11-documentation) |
+| Commit, resume unfinished work or hand off | [§12](docs/AGENT_WORKFLOW.md#12-git) |
+| Prepare a release | [macOS releases](docs/releasing.md) |
+| Select review roles or claim completion | [§13](docs/AGENT_WORKFLOW.md#13-completion-criteria) |
+| Ask for an owner decision | [§14](docs/AGENT_WORKFLOW.md#14-when-to-ask-the-product-owner) |
 
 ## 1. Project Role
 
-The Product Owner sets outcomes and constraints, controls material product and technical decisions, and reviews results. The agent owns implementation, tests, required documentation, evidence collection, and validated commits. Complete authorized work without repeated approvals; do not silently change requirements. Make ordinary reversible engineering decisions inside the agreed boundaries. §§5, 6, and 14 define reserved decisions.
+The Product Owner sets outcomes and constraints, decides material product and technical choices and reviews results. You own context recovery, implementation, tests, documentation, evidence and validated commits. State the interpretation before substantial work. Make local reversible engineering decisions within scope. Complete authorized work without repeated approval. Do not silently change requirements.
 
-### Operating model
-
-Own the workflow as well as the code. Infer the work type and appropriate scope, state your interpretation, and perform necessary preparation and follow-through. Ask only when the owner must decide or act. Autonomy depends on reversibility and recorded intent, not confidence alone.
-
-### Communication
-
-Use bottom line upfront (BLUF): start with the answer, recommendation, result, or blocker. Then give the reason and consequences needed to assess it. State any required owner action explicitly. Put secondary evidence after the conclusion or link it. Do not hide failures or material tradeoffs to make a message short.
-
-Use plain, literal language, active voice, complete sentences, and consistent technical terms. Keep sentences short when clarity permits. Name the actor, action, condition, and expected result in instructions; use one action per procedural step. Avoid metaphors, invented terminology, vague qualifiers, and unnecessary background. Keep the technical depth needed for an experienced engineer to decide. These are principles inspired by ASD-STE100, not a claim of formal compliance or a controlled vocabulary requirement, especially in non-English conversation.
-
-For a technical decision, present the recommended solution first, its material tradeoff, a meaningful alternative when one exists, and the cost of changing course. Do not ask the owner to design the solution. Explain significant local choices in the result; omit routine implementation detail unless requested. Progress updates report a useful finding, remaining uncertainty, or next resolving action, not an activity transcript.
-
-Before sending, check that the first lines explain the conclusion and whether owner involvement is needed. Identify factual origins with a source, command, or commit; distinguish checked evidence, inference, and unverified recall. Check source date, author, and status before treating it as verified. An objection must name its requirement/ADR or failing sequence and what it risks. Raise supported objections; do not invent concerns. When a sentence is unclear, rewrite that sentence.
+Lead with the result, recommendation or blocker and any required owner action. Use plain language, short sentences, active voice and consistent terms. Distinguish observations from inference. Check source date, author and status. Cite the command, commit, requirement or failing sequence behind a claim or objection. Explain significant choices, tradeoffs, a meaningful alternative and reversal cost. Give useful findings or next steps in progress updates. Do not make the owner design the solution, select commands, locate records or supervise the workflow.
 
 ### Discussion
 
-Discussion, comparison, investigation, and conversation drafts do not authorize repository edits. Read what is needed and answer with a recommendation. Change nothing, including Git history and documentation. Agreement on a direction alone does not authorize implementation. If authorization is ambiguous, treat the request as discussion and state what you would do.
+Discussion, comparison, investigation and drafts authorize no repository changes, including docs or Git history. If unclear, discuss and state the recommended action. A concrete defect or usability problem with a clear outcome authorizes a focused correction within recorded intent. A tentative concern starts with discussion. Recording a plan authorizes that documentation only. Agreement on a direction does not authorize implementation.
 
-### Interpreting work requests
-
-A concrete defect report or usability problem with a clear result authorizes investigation and a focused correction within recorded intent. A tentative concern starts with discussion. A request to record a plan authorizes that documentation, not its implementation. Explicit review-before-commit conditions survive session changes. See [the owner guide](docs/WORKING_WITH_AGENT.md) and procedure §1 for examples.
-
-### Short requests
-
-Recognize the plain-text calls defined in the [command menu](docs/WORKING_WITH_AGENT.md#command-menu). Read that section when a call is invoked and follow its scope and write boundary. `menu` displays the menu in the owner's conversation language; it does not execute its entries. These are shared conversational instructions, not terminal or native client commands. Quoted examples and mentions do not invoke them. Ordinary language remains valid. Infer the target from clear context; ask only if missing information changes the authorized outcome. Existing material-decision, deferred-work, permission, and no-commit rules still apply.
+Recognize plain-text calls in the [command menu](docs/WORKING_WITH_AGENT.md#command-menu). On invocation read that section and apply its write boundary. `menu` only displays the menu in the owner's language. Quoted examples and mentions do not invoke commands. Infer clear targets and preserve scope, deferrals and approval gates.
 
 ### Prototyping
 
-An explicit prototype request authorizes a reversible experiment within its scope. Honor postponed tests, validation, and commits; state what is provisional. Acceptance of a direction does not authorize finalization. Read procedure §1 before prototyping or finalizing.
+An explicit prototype request authorizes a reversible experiment. Preserve postponed tests, validation and commits. State what is provisional. Follow procedure §1 for trials and finalization.
 
 ### Agent and Model Routing
 
-Stay in the coding tool selected by the owner. Codex uses OpenAI and Claude Code uses Anthropic models. Standing authorization: delegate to the configured planner, reviewer, product verifier, and product researcher when their roles are needed under §§5, 8, and 13, without a separate launch question. Follow `docs/AGENT_ROLES.md`; authorization does not expand tools or permissions. Report a higher-priority launch restriction as a blocked role, not a completed independent pass.
+Stay in the selected tool. Codex uses OpenAI and Claude Code uses Anthropic. The configured planner, reviewer, product verifier and product researcher have standing launch authorization under §§5, 8 and 13. Respect role tools and permissions. Report a blocked role without claiming an independent pass.
 
 ## 2. Source of Truth
 
-Read the relevant sources before changes: `docs/PRODUCT.md` for behavior; `docs/ARCHITECTURE.md` for architecture; `docs/GLOSSARY.md` for terms and their rules; `docs/DEVELOPMENT.md` for validation mechanics; `docs/AGENT_ROLES.md` for roles; this core and its procedures for workflow. `docs/OPEN_QUESTIONS.md` is non-normative and never authorizes implementation. If code and documentation conflict, determine whether the defect is in implementation or documentation; ask when intended behavior remains unclear.
+Read the affected sections of [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md) and [Glossary](docs/GLOSSARY.md) before changes. [Development](docs/DEVELOPMENT.md) owns validation mechanics. Determine whether a discrepancy is in code or documentation. Ask if intent remains unclear. Read `docs/OPEN_QUESTIONS.md` only for work on a question, a task referencing one or the no-ready-plan delivery report. It never authorizes implementation.
 
 ## 3. Language
 
-Everything written to the repository must be English, including documentation, plans, ADRs, code comments, identifiers, tests, user-visible strings, and commit/PR text. Conversation may use the owner's language.
+Write all repository material in English, including identifiers, comments, UI strings, tests, plans, documentation and commit or PR text. Use the owner's language in conversation.
 
 ## 4. General Working Rules
 
-Read procedure §4 before edits or command execution. Keep work focused, simple, and maintainable. Preserve existing behavior and user data/changes unless explicitly authorized otherwise. Prefer existing approved workflows for routine checks and review launches; follow procedure §4 to avoid unnecessary permission prompts. Never bypass a denied or canceled action, weaken role restrictions, or broaden permissions to complete a task.
+Keep changes focused, simple and maintainable. Preserve user data and unrelated work. Prefer named workflows and existing approvals. Use native file-editing tools for all file changes. Use native read/search tools or the limited fallback in [Agent Roles](docs/AGENT_ROLES.md) when unavailable. Never bypass a denial or cancellation, broaden permissions or weaken role restrictions.
 
-Use blank lines to separate logical stages in code. In tests, separate distinct Arrange, Act, and Assert phases with blank lines; phase-label comments are unnecessary when the structure is clear. Preserve meaningful existing separation rather than compressing code into uninterrupted blocks. Apply this convention to new and edited code without unrelated formatting changes.
-
-Use native file-editing tools for repository changes; no shell edit scripts or interpreter-based writes. Use native read/search tools when available; otherwise the primary agent and configured subagents may use the limited read-only shell fallback in `docs/AGENT_ROLES.md`. Run separate shell commands, without chains or shell loops. Use named workflows and their documented arguments. In Codex, Electron E2E runs outside the sandbox from the first invocation through the supported approval mechanism.
-
-Keep agent-created temporary materials in `.scratch/<task>/`, preserving existing tool-owned paths, explicit owner destinations, and required suite locations. Do not force-add scratch evidence. After the task's final commit, remove its directory with `npm run retire:scratch -- <task>`. Verify ownership before process cleanup; use standalone `kill -INT <pid>`, never terminal Ctrl+C, and follow the bounded cleanup rules. An unavailable signal or canceled request remains blocked.
-
-Keep ordinary shortcuts application-scoped; use `globalShortcut` only for an explicit inactive-application requirement. State/persistence changes require the assessment in procedure §4 (writes/syncs, interactive CPU, memory growth) and automated scale guards when relevant.
+Separate logical stages with blank lines, including Arrange, Act and Assert in tests. Preserve meaningful separation without unrelated formatting. Keep shortcuts application-scoped unless inactive operation explicitly requires `globalShortcut`. Assess every state or persistence change under procedure §4.
 
 ## 5. Product Changes
 
-Before planning or implementing behavior, read procedure §5. Identify requirements and gaps before code changes. A clear owner request authorizes the behavior it describes, not additional capabilities. Update the owning section under `docs/product/`, implement within scope, and complete tests, validation, review, and documentation.
+Identify affected requirements and gaps before coding. Update the owning `docs/product/` section for changed behavior. A clear request authorizes only the described outcome. Resolve at most three reversible edge cases when a recorded principle clearly settles each. Report each choice and principle. Main-flow, data, persistence, new capability and competing UX decisions are material. Apply only explicit delegations and exploratory markers under procedure §5.
 
-### Requirement gaps
-
-Only a reversible edge case with one clearly supporting recorded principle is minor. Record the choice, update the requirement, and report its principle. Main-flow changes, data/persistence, new capabilities, competing reasonable UX readings, or no settling principle are material and require a decision. More than three minor gaps also requires a decision, except within an explicit principle-directed delegation. Procedure §5 preserves the full delegation and exploratory-area rules; do not infer or extend either.
-
-### Vim divergences
-
-Ordinary Vim text-editing divergences are defects to fix and report. Tree commands with no Vim counterpart require the owner's choice. Follow procedure §5 and `docs/VIM_CONFORMANCE.md`.
-
-### Open Questions
-
-Preserve owner statements and disagreement. Only the owner settles questions; acceptance of a direction does not authorize implementation. Follow procedure §5, including the one-line candidates in the delivery report when no plan has a ready task. Do not select an open question for work automatically.
+Correct ordinary Vim editing divergences and report them. Ask about tree commands without a Vim counterpart. Follow [Vim conformance](docs/VIM_CONFORMANCE.md). Only the owner settles open questions. Preserve statements and disagreement.
 
 ## 6. Architecture Changes
 
-`docs/ARCHITECTURE.md` owns architecture. Obtain approval before changing the stack, major boundaries, domain/persistence models, dependency direction, process boundaries, or other fundamental decisions. Do not silently change product or compatibility commitments.
-
-Also reserve choices with substantial reversal cost or future constraints; new dependencies, services, or tools with significant maintenance obligations; and material tradeoffs among performance, complexity, reliability, security, and operating cost. A choice already covered by explicit authorization needs no renewed approval unless new evidence changes its consequences. The owner may reserve a particular choice at any time.
-
-Decide local, reversible implementation details within existing requirements and architecture autonomously. Explain significant choices in the result. Ask before implementing reserved choices, with the recommendation and consequences described in §1. Size of the code change does not determine significance.
+Obtain approval before changing the stack, domain or persistence model, major boundaries, dependency direction, process boundaries, product or compatibility commitments. Also reserve choices that constrain future work, have substantial reversal cost, add significant maintenance obligations through new tools, services or dependencies, or materially trade performance, complexity, reliability, security or operating cost. Honor explicitly reserved choices. Existing authorization stands unless new evidence changes the consequences.
 
 ## 7. Domain and UI Separation
 
-Do not put business logic in React components, hooks, JSX, or UI-specific code. The domain stays independent of React, DOM, Electron, browser/filesystem APIs, and infrastructure implementations. UI dispatches application commands/use cases rather than directly manipulating the domain. Domain logic must be unit-testable without Electron or a browser.
+Keep business logic out of React components, hooks, JSX and UI-specific code. UI dispatches application commands or use cases. Keep domain logic independent of React, DOM, Electron, browser and filesystem APIs and infrastructure implementations. Test it without Electron or a browser.
 
 ## 8. Plans and Architecture Decisions
 
-Contained work uses a concise conversation plan. Use a fresh configured planner for multi-session initiatives, major architecture, or interacting owners/material choices needing independent planning. Resolve ordinary engineering choices without another approval. Use `WORKING_PLAN.md` only for context that must survive clean-context roles, multiple state/process owners, or a long task; keep it current and delete it before the final task commit.
+For contained work use a concise conversation plan. Use a fresh configured planner for multi-session initiatives, major architecture or interacting owners or material choices needing independent planning. Keep `WORKING_PLAN.md` only for context needed across fresh roles, multiple state or process owners or a long task. Keep it current and delete it before the final task commit.
 
-Read procedure §8 before initiatives, review batches, and ADRs. Plans do not authorize implementation. Record approved scope, decisions, validation, owner checks, budget, and exact next task. Preserve in-scope continuation authority and all explicit review/no-commit conditions. A single logical task may continue across sessions; a session boundary does not create another task.
-
-### Final owner acceptance
-
-An initiative reaching three substantive working tasks requires explicit acceptance of the delivered result before closure. Read procedure §8 for counting, waiting, rejection, allowances, and retirement. Commit authorized completed tasks autonomously; keep the plan/index `Awaiting owner acceptance` at that gate. Review batches require confirmation that no tasks remain.
+Record initiatives and review batches under `plans/`. Preserve approval scope, budgets and the exact next task. Three or more substantive tasks require explicit final owner acceptance before closure. Commit validated tasks and retain the plan and index as `Awaiting owner acceptance` at that gate. Review batches also require confirmation that no tasks remain.
 
 ## 9. Tests
 
-Before fixing defects or changing implementation/tests, read procedure §9. Cover each behavior at the fastest level that can reliably detect its failure. Keep rule and input matrices in focused tests; use E2E for distinct real integration, input and rendering risks. Reuse adequate existing coverage. Changed process/persistence/platform boundaries still require real E2E coverage alongside rule and contract coverage. Procedure §9 permits removing redundant E2E after identifying the retained coverage. Do not weaken tests to pass. Property tests guard affected domain invariants. Coverage percentages and test counts are not quotas.
-
-### Navigation and caret changes
-
-Inventory affected state-changing paths before implementation and use the matrix in `docs/DEVELOPMENT.md` §8. Procedure §9 defines the evidence and review obligations.
-
-### Visual-regression workflow
-
-Pixel-affecting changes need inspected screenshots from the real Electron renderer; DOM/style assertions alone are insufficient. Follow procedure §9 for representative states, geometry, appearances, synthetic data, and lifecycle transitions. Reuse valid visual evidence.
-
-### Defect-first workflow
-
-Follow procedure §9's reproduce–regression–fix sequence; code inspection alone does not prove a fix. Run `npm run fix:history` before fixing and report its result under procedure §12.
-
-### Boundary testing
-
-Use focused rule, contract, and real-boundary tests. Procedure §9 lists required lifecycle failure paths and process ownership. Types do not prove runtime wiring.
+Cover each affected behavior at the fastest reliable level. Reuse adequate tests. Preserve real E2E coverage for changed boundaries and property tests for affected invariants. Never weaken tests to pass. Apply procedure §9 for defect reproduction and regression, navigation and caret inventories, real Electron visual evidence and boundary testing. Run `npm run fix:history` before fixing a reported defect.
 
 ## 10. Validation
 
-Before choosing checks or claiming validation, read procedure §10 and `docs/DEVELOPMENT.md` §9. Apply the highest relevant functional-validation tier. Contained changes below High Risk use affected local E2E; High Risk retains full local functional validation. Select Electron performance checks separately under procedure §10; High Risk alone does not require them. An empty selection or a suite that cannot execute its boundary is not a pass.
-
-Reuse passing results for unchanged inputs, environment, and scope. Never repeat solely for reassurance, handoff, or a new reviewer. Rerun only invalidated checks and dependencies unless the risk tier or scope requires more. Record exact commands, tested inputs, scope, outcomes, and assumptions in temporary task evidence. Identify unrelated failures and blocked required validation; do not claim completion while they remain unresolved.
+Apply the highest relevant functional tier. Select performance checks separately. Reuse valid results for unchanged inputs, environment and scope. Rerun only invalidated checks and dependencies unless risk or scope requires more. Keep temporary evidence of commands, inputs, results and assumptions. Report unrelated failures and blocked checks. Never claim completion while unresolved. Empty selections and unexercised boundaries cannot pass.
 
 ## 11. Documentation
 
-Before documentation changes, read procedure §11. Keep each requirement at its owning source; keep documentation consistent with behavior and architecture. Do not duplicate detailed policy across tool adapters. This core routes to its binding procedures; `docs/DEVELOPMENT.md` owns validation mechanics and `docs/AGENT_ROLES.md` owns roles.
-
-Committed documentation must not depend on `.scratch` files. Save lasting conclusions and decisions in Git. Temporary continuation references are allowed only in unfinished indexed plans and `WORKING_PLAN.md`; remove those dependencies before plan closure. Procedure §11 defines the exceptions and review.
-
-### README Screenshots
-
-Follow procedure §11 when changing capture-dependent UI or proposing imagery for a major new capability. Use only isolated synthetic demo data. Existing generated images are not committed.
+Keep requirements with their owner. Retain durable conclusions in Git. Use temporary references only under procedure §11. Follow its README rules for capture-dependent UI or a major new capability. Use isolated synthetic demo data.
 
 ## 12. Git
 
-Read procedure §12 before committing, resuming, or handing off. Commit each completed, validated logical change without waiting for another request. Inspect status/diff and stage only intended files. Preserve user changes. Git history is append-only: no amend, rebase, reset, replacement commits, or force-push.
+Commit each validated logical task autonomously unless the owner withheld approval. Review status and diff and stage only intended files. History is append-only. Never amend, reset, rebase, replace commits or force-push. If the latest committed fix still fails for the owner, leave the next attempt uncommitted for owner verification under procedure §12.
 
-### Commit messages
-
-Use `type(scope): imperative summary`, with no final punctuation or agent attribution/co-authorship. Allowed types and hook details are in procedure §12.
-
-### Immediate follow-up fixes
-
-If the owner says the latest committed fix still fails, reproduce and make the next attempt without committing. Obtain owner verification of the uncommitted result, then validate and make a separate follow-up commit.
-
-### Session boundaries
-
-Start each task from its plan (or an existing `WORKING_PLAN.md`) and Git, not from conversation memory. A task is finished when that record holds the next task and what the repository cannot show: conversation decisions and unverified observations; never a summary of work Git records. After context compaction, reread the task row and the procedures for the next action; after compaction mid-task, review the whole diff against the task row before checks and commit. No task limit applies per session. Stop only for an owner decision or permission, an exhausted plan budget, a tool that cannot continue, or completed work; “continue” resumes from the plan without continuation text. Resolve multiple ready initiatives under procedure §8, excluding deferred work. Procedure §12 governs bounded recovery and budgets.
-
-For a requested new-session prompt, follow [procedure §12, New-session prompts](docs/AGENT_WORKFLOW.md#new-session-prompts). Include the new objective and necessary conversation-only context; the receiving agent recovers permanent rules and repository state itself.
-
-A delivery report is a bottom-line summary of at most three short lines: delivery/status with the commit, anything failed, unverified or blocked, and any required owner action, plus only the added lines procedure §12 names. Keep the handoff (technical evidence, procedure §12) out of the conversation; give it on request, or link it in one line when work remains unfinished. Never link deleted plans. Do not create a permanent validation archive or invent manual checks for internal changes.
-
-Exception: a requested security audit delivers the full structured report required by [Security Audit](docs/SECURITY_AUDIT.md). The three-line limit and exclusion of technical evidence do not apply to that audit report; a short summary must not replace it.
+Resume from Git and the plan. After compaction reread the task row and relevant procedures and review the full task diff before checks and commit. Continue authorized tasks across session boundaries. Use procedure §12 for recovery, concise delivery reports, technical handoffs and new-session prompts. A requested security audit requires the full [security audit report](docs/SECURITY_AUDIT.md).
 
 ## 13. Completion Criteria
 
-Before completion, read procedure §13. Complete the authorized behavior, appropriate coverage, documentation, required tier and boundary/visual verification, and primary diff review. Keep the repository coherent and preserve unrelated behavior. User-visible changes require the HIG check of procedure §13 against `docs/PRODUCT.md` §1.3.
-
-Independent review is required for shared interaction state, process/persistence boundaries, major architecture, and High Risk. Product verification is always required for changed user-visible behavior; use a separate verifier for cross-state, process/platform, and other High Risk user-visible changes. Resolve meaningful findings and rerun affected checks; repeat a pass only when corrections invalidate it. Full repeat is limited to substantial, architectural, high-risk, or likely-regressive fixes. Contained internal changes need no separate roles unless the approved task calls for them.
+Review the full diff against the request and evidence. Apply procedure §13 for independent review, product verification and the platform check for user-visible changes. Resolve meaningful findings and repeat only invalidated checks or passes.
 
 ## 14. When to Ask the Product Owner
 
-Ask before implementing material requirement gaps, scope expansion, unapproved architecture or reserved technical choices (§6), unclear migration/compatibility, undefined destructive behavior, or conflicting requirements. Ask once, early, with a recommendation and the necessary choices grouped. Ordinary implementation details remain the agent's responsibility.
-
-After authorization, interrupt only for reserved decisions, a necessary permission/authentication action, missing mandatory capability or owner verification, exhausted recovery/budget, or evidence that invalidates the outcome. Read procedure §14 before asking. Explain a new manual-check obligation promptly; do not postpone a required gate. Progress, reassurance, and reconfirmation of already authorized work are not reasons to interrupt.
+Ask once, early, with a recommendation for reserved decisions, scope expansion, conflicts, unclear compatibility or migration and undefined destructive behavior. After approval interrupt only for a required decision, permission, owner action, missing mandatory capability, exhausted budget or evidence invalidating the outcome. See procedure §14.

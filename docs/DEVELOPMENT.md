@@ -506,6 +506,10 @@ A new spec file picks its category when it is created. Choose `both` when it con
 
 ## 9. Full Validation
 
+Start with [risk-based validation](#risk-based-validation) and the [result record](#validation-evidence-and-reuse). For documentation-only changes, those two sections and [reuse rules](#reusing-results) cover the normal path. Use the subsections below for the suites, visual evidence, failures or boundaries involved. [Workflow §10](AGENT_WORKFLOW.md#10-validation) owns policy.
+
+### Standard and full commands
+
 The repository must provide:
 
 ```bash
@@ -581,7 +585,11 @@ Use the highest applicable functional-validation tier. Select Electron performan
 
 When categories overlap or the tier is uncertain, use the higher tier. A suite that cannot execute its real boundary is blocked, not passed.
 
-For selected Electron performance scenarios, use `npm run test:perf -- <specs>` and optionally `--grep <pattern>`. Use `npm run test:perf -- --project=electron` for the full Electron performance suite; `npm run test:perf` also runs the browser scenarios of §12. The serial runner and measurement mechanics are described in §12. Record the selected scope and performance rationale with the functional-validation evidence; no Electron performance run is needed when there is no concrete performance trigger under procedure §10. `npm run check` includes functional and bounded-memory guards; timing guards run separately through `npm run test:performance` when selected under procedure §10.
+Use [changed formatting](#changed-formatting) for scoped formatting and [performance commands](#performance-commands) when a cost is affected. Classify the complete diff. A workflow edit that changes validation scripts or their tests reaches at least Low Risk.
+
+### Performance commands
+
+For selected Electron performance scenarios, use `npm run test:perf -- <specs>` and optionally `--grep <pattern>`. Use `npm run test:perf -- --project=electron` for the full Electron performance suite. Without the project filter the runner also includes the browser scenarios of §12. Record the affected cost and scenario selection or why timing checks are unnecessary. Run selected serial timing guards through `npm run test:performance`. `npm run check` includes functional and bounded-memory guards only.
 
 ### Local affected-spec E2E validation
 
@@ -593,9 +601,7 @@ Browser E2E has no affected-spec selection. A change to `src/web/`, `e2e/web/`, 
 
 Shared fixture or interaction infrastructure, startup/shutdown, process/IPC, filesystem/persistence, clipboard/attachments, native shortcuts, security, dependencies/toolchain and scale-sensitive changes still require both local and system functional validation under the High Risk row. Unbounded functional impact also requires broader coverage. Electron performance scope is selected separately. `test:e2e:changed` filters neither CI nor the serial visible performance suite. A regression outside the locally exercised scope may first appear in the next weekly, manual or release-candidate CI run. Screenshot comparisons are the exception: the hosted macOS job skips them ([Screenshot Rendering Scale](#screenshot-rendering-scale)), so a pixel regression outside the locally exercised specs appears only in the next full local run. Run the full local suite when a pixel-affecting change cannot be bounded to selected specs.
 
-For a contained change, use a concise conversation plan, a focused development loop, the tier's required validation, and a primary-agent diff review. Add a working plan, independent reviewer, or separate product verifier only under the triggers in `AGENTS.md` §§8 and 13. A user-visible change still needs product verification by the primary agent when no separate verifier is required. Keep defect-first regressions, boundary tests, and visual evidence whenever their specific triggers in `AGENTS.md` §9 apply.
-
-Classify the complete change, not only its purpose. For example, a workflow-documentation change that also modifies a validation script or its tests is Low Risk because executable validation tooling changed.
+### Changed formatting
 
 `npm run format:check:changed` is the canonical scoped formatting check. It checks supported staged, unstaged, and non-ignored untracked files relative to `HEAD`, excludes deleted files and symbolic links, safely passes filenames without shell interpolation, and succeeds with an explicit message when there are no eligible files. Changed source files remain eligible even when another path links to them. The full-repository `npm run format:check` remains part of broader validation.
 
@@ -648,7 +654,11 @@ For each result, use this compact record:
   Invalidation notes: <stages retained or invalidated by later changes, or none>
 ```
 
-For a rendering-sensitive change as defined by the visual-regression workflow of procedure §9 (`docs/AGENT_WORKFLOW.md`), add a separate visual-evidence record after the command results:
+Use [reuse rules](#reusing-results) for existing evidence. See [visual evidence](#visual-evidence) for rendering, [missed defects and input changes](#missed-defects-and-input-changes) for coverage and keyboard checks, [failure handling](#failure-handling) for blocked suites and [boundary checks](#boundary-checks) for platform, security and persistence changes.
+
+### Visual evidence
+
+For rendering-sensitive changes under [workflow §9](AGENT_WORKFLOW.md#visual-regression-workflow), add a separate record after command results:
 
 ```text
 - Visual evidence: <affected states inspected>
@@ -660,21 +670,33 @@ For a rendering-sensitive change as defined by the visual-regression workflow of
 
 The smallest representative state set is preferred. For focus, caret, selection, or mode styling, that set must include an equivalent focused and unfocused element, plus the transition between them when the state can persist across components. This includes neighboring or repeated components when styling could leak from the active one. The geometry-assertion and evidence-reuse rules are in procedure §9. Automated DOM, CSS-class, computed-style, geometry, and screenshot tests complement one another: a passing non-image assertion does not establish visual correctness, and a screenshot baseline must be deliberately inspected when it is created or updated. Inspecting means answering one question for every text run in the image: does each character appear exactly as stored, in the stored order, without a joined, shifted, missing, or substituted glyph? Read the stored text from the test's own seed or typed input and compare it with the picture character by character; a baseline that merely looks plausible is not inspected. A baseline of text drawn by the bundled typeface is the case this question exists for: before the fix in `c085f1e`, committed baselines showed `https: //example` because the typeface joined `://` into a ligature, and the tests had accepted it. `e2e/electron/text-fidelity.spec.ts` compares risky character sequences with a character-by-character reference, and `src/renderer/typed-input.browser.test.tsx` types realistic lines key by key in both editing modes; add a string to the first when a new sequence draws oddly, and a line to the second when typing a new kind of text matters. `e2e/electron/typed-input.spec.ts` keeps one Electron typing run that owns the shared Insert typography baseline.
 
-When the Product Owner reports a defect that the suites did not catch, name in the handoff the test level that should have caught it (domain, hook or component, browser component, Electron end to end, screenshot, performance, or manual native-keyboard check) and the reason it did not, and add the missing coverage at that level together with the fix. Choose the lowest level that reproduces the defect. An Electron regression needs the E2E admission tag of §8 and a stated reason why App, hook, store and browser component tests cannot reproduce it. Keystroke dispatch through Playwright is not native macOS text input: input-method composition, system autocorrection, and key repeat are not exercised, so the Product Owner also checks a change to input handling by hand in `npm run dev` with the real keyboard.
+### Missed defects and input changes
+
+For an owner-reported defect missed by existing suites, name in the handoff the level that should have caught it (domain, hook or component, browser component, Electron E2E, screenshot, performance or manual native-keyboard check) and why it did not. Add coverage at the lowest level that reproduces the defect. For Electron give the admission tag (§8) and why App, hook, store and browser tests cannot reproduce it.
+
+Playwright keys do not exercise native macOS input-method composition, system autocorrection or key repeat. Input-handling changes also require the owner to check the real keyboard in `npm run dev`.
+
+### Wrapping and window appearance
 
 When inline rich text can wrap or fragment across lines, include deterministic synthetic content that wraps and inspect the affected line fragments and caret or selection boundary in the real renderer.
 
 For changes to appearance, window creation, renderer loading or reloading, or closing, verify `docs/PRODUCT.md` §20.5 in both light and dark appearances. Run `npm run test:e2e:visible -- e2e/electron/window-appearance.spec.ts --workers=1` for the native background regression and inspect the affected lifecycle transitions with a visible Electron window. Include startup and closing when window lifecycle or appearance changes; include reload and system appearance switching when those paths are affected. Observe the transition itself, using a screen recording when needed to inspect brief flashes. A screenshot of the loaded editor, a computed CSS color, or a native background value at a checkpoint cannot establish that a transition is free of flashes. Record the observed transitions, appearance, command, and outcome as visual evidence, and identify any transition that could not be observed as unverified. Reuse still-valid evidence under the rules below; documentation-only changes do not require a new visual run.
 
-Apply the evidence reuse and invalidation rules in [Agent Workflow Procedures §10](AGENT_WORKFLOW.md#10-validation). For the commands here, `npm run check:full` subsumes the `npm run check`, E2E, and performance stages it contains; `npm run check` subsumes its listed stages. Documentation-only edits require documentation and formatting checks, plus the agent permission check when agent workflow files change, as specified by the risk matrix.
+### Reusing results
 
-If an aggregate command fails or is blocked after some stages pass, record the aggregate command's actual result; never relabel it as passed. Its completed successful stages remain reusable when their inputs are still valid. Run every failed, blocked, or not-run required stage separately on the same snapshot. The required tier is then satisfied by composed stage evidence, recorded as the aggregate attempt plus the supplemental commands. A later edit invalidates only the affected evidence under the rules above.
+Apply [workflow §10](AGENT_WORKFLOW.md#10-validation). A broader command covers only its actual stages. Share valid results with review roles. Rerun for an uncovered scenario, stale or incomplete evidence, or a finding that requires it.
 
-Pass the validation record to review roles. They consume still-valid results and run an automated check again only for an uncovered scenario, stale or incomplete evidence, or a finding that requires it. Reruns after a fix follow procedure §10.
+### Failure handling
+
+For a macOS crash dialog or a full suite failing at launch, follow the [fixture cleanup and rerun procedure](#boundary-checks).
+
+If an aggregate command fails or is blocked, retain its actual result. Reuse completed successful stages while their inputs remain valid. Run each failed, blocked or outstanding required stage on the same snapshot. The combined evidence satisfies the tier once all required stages pass. Record the aggregate attempt and supplemental results together. After edits rerun invalidated checks and dependencies.
 
 An E2E suite that cannot launch Electron or execute the relevant boundary is not a passing validation result. Report the exact environment failure and rerun the suite on supported macOS hardware with an available display before claiming full validation.
 
-Security-sensitive changes must also verify the Electron boundary tests, including IPC validation, renderer navigation restrictions, attachment validation, and the production content security policy. Run `npm audit` when the network is available; a registry connectivity failure must be reported rather than treated as a clean audit result.
+### Boundary checks
+
+Security-sensitive changes must also verify the Electron boundary tests, including IPC validation, renderer navigation restrictions, attachment validation, and the production content security policy. Run `npm audit` when the network is available. Report registry connectivity failures.
 
 Shutdown and attachment changes should also verify that queued renderer saves are flushed before quit and that non-PNG or malformed image bytes are rejected at the main-process boundary.
 
@@ -694,7 +716,7 @@ File-service diagnostics identify `load`, `save`, `writeAttachment`, `readAttach
 
 ### Shared agent instructions
 
-`AGENTS.md` is the compact workflow core and policy owner. Its action table requires relevant sections of [Agent Workflow Procedures](AGENT_WORKFLOW.md) before those actions; a link does not load a section automatically. The supplement retains the matching section numbers. This guide owns validation mechanics, while `docs/AGENT_ROLES.md` owns role contracts. Keep shared behavior in these sources rather than copying it into the tool adapters. `npm run check:docs` checks the core size (at most 24 KiB), routing links, the supplement as a live document, and one shared byte budget (`AGENT_RULES_MAX_BYTES` in `scripts/check-docs.mts`) for `AGENTS.md`, `docs/AGENT_WORKFLOW.md` and `docs/AGENT_ROLES.md`. These checks establish document structure, not model compliance or actual client loading.
+[AGENTS.md](../AGENTS.md) owns policy and routes to the relevant parts of [Agent Workflow Procedures](AGENT_WORKFLOW.md). Read only the applicable subsections before acting. This guide owns validation mechanics and [Agent Roles](AGENT_ROLES.md) owns role contracts. Keep common rules out of tool adapters. `npm run check:docs` checks core size (24 KiB), procedure routing and the shared byte budget for these three agent rule files (`AGENT_RULES_MAX_BYTES` in `scripts/check-docs.mts`). It does not establish client loading or compliance.
 
 ### Task capability check
 
@@ -702,7 +724,7 @@ At bootstrap, apply the capability policy in `AGENTS.md` to the selected task. I
 
 For each needed capability, distinguish **configured** (declared by settings or exposed tools), **verified in this session** (a successful operation with the relevant scope), and **unavailable** (a missing tool or observed denial/failure). Record the operation or limitation in the conversation plan, or in `WORKING_PLAN.md` when one is required. Update the record when ordinary task operations provide new evidence. Do not repeat a successful check unless the relevant session, permissions, environment, or scope changes.
 
-During initiative planning, inventory mandatory verification for every task before estimating owner involvement. Record automated checks, owner-required checks and unresolved capabilities separately. For each potential owner check, name the task, requirement, why available automation is insufficient, the concrete interaction and expected result, and its pre-commit or milestone timing. Count verification rounds separately from checks; group compatible checks only when their completion gates permit it. Publish confirmed counts and possible additional rounds before implementation approval. The primary performs any authorized bounded runtime preflight that the read-only planner cannot perform. Unknown capabilities remain unknown until checked; revise the estimate promptly when evidence changes it.
+For initiatives also read [verification planning](#verification-planning). For reported defects follow [fix history](#fix-history).
 
 Use inspection and the first necessary operation as evidence rather than launching full suites or all roles merely to probe access. Confirm required role availability before implementation and its actual access on its first authorized invocation. An exposed editing tool is configured until an authorized edit succeeds; do not write disposable files just to test permissions. A successful command establishes access to that command and scope only. Automated Electron interaction, screenshot inspection, and manual native input are distinct capabilities.
 
@@ -710,9 +732,13 @@ When access is missing, use an already authorized supported alternative if it sa
 
 Per-tool configuration of Claude Code and Codex, including the mutation-testing and Safari allowances, is in [Development Reference §3, Agent Tool Configuration](DEVELOPMENT_REFERENCE.md#3-agent-tool-configuration).
 
-Before fixing a reported defect, run `npm run fix:history` — with no arguments it inspects the fix at `HEAD` or the working-tree diff, and it takes repository-relative paths otherwise — to see the earlier `fix` commits in the same production files, and when it reports a possible shared design cause include the proposed structural initiative or the reason none is needed in the handoff.
+### Verification planning
 
-The delivery report and the handoff are defined in procedure §12. A commit followed by another authorized task in the same session needs only a brief progress update.
+Inventory mandatory verification for each task. Separate automated checks, owner actions and unresolved capabilities. For each possible owner action name the task, requirement, automation gap, interaction, expected result and pre-commit or milestone timing. Report confirmed and possible rounds separately from individual checks before approval. Group compatible checks without postponing a gate. The primary performs authorized preflight and updates estimates as evidence changes.
+
+### Fix history
+
+Before fixing a reported defect, run `npm run fix:history`. With no arguments it inspects the fix at `HEAD` or the working-tree diff. Otherwise it takes repository-relative paths. For a possible shared design cause, include a proposed structural initiative or the reason none is needed in the handoff under procedure §12.
 
 ---
 
