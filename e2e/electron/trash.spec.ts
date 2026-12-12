@@ -19,6 +19,7 @@ import {
   lockSystemClipboard,
   node,
   pressShifted,
+  readPersisted,
   seedDocument,
   setMainWindowBounds,
   test,
@@ -283,6 +284,39 @@ test.describe('Trash Vim navigation', () => {
     await window.keyboard.press('Escape')
     await window.keyboard.press('l')
     await expect(list.locator('.row-caret')).toHaveText('4')
+  })
+
+  // @requirement PRODUCT.md §16.1.4
+  // Only Electron lays out the hidden notes viewport while the quit flush captures its position.
+  test('saves the notes heading while Deleted Nodes scrolls', { tag: '@boundary' }, async ({ userDataDir }, info) => {
+    const children = Array.from({ length: 100 }, (_, i) => note(`old-${i}`, `Archived row ${i + 1}`))
+    const location = { currentParentId: notebook.id, selectedNodeId: notebook.id }
+    seedDocument(userDataDir, {
+      document: {
+        roots: [{ ...notebook, children: [note('live', 'Current row')] }],
+        trash: [{ ...archived, children }],
+      },
+      location,
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const headingTop = (page: Page) =>
+      page.locator('.scroll-viewport .current-parent').evaluate((row) => Math.round(row.getBoundingClientRect().top))
+    const top = await headingTop(window)
+
+    await openTrash(window)
+    await window.keyboard.press('Enter')
+    await expect(outline(window).getByText('Archived row 1', { exact: true })).toBeFocused()
+    await outline(window).evaluate((list) => list.scrollTo(0, list.scrollHeight))
+    await expect(outline(window).locator('.current-parent')).not.toBeInViewport()
+    await closeApp(app)
+
+    expect(readPersisted(userDataDir)).toMatchObject({ location, view: { selectedRowTop: top } })
+    const next = await launchTree(userDataDir, { initialMode: 'normal' })
+    await expect(trashTab(next.window)).toHaveAttribute('aria-selected', 'true')
+    await next.window.getByRole('tab', { name: notebook.text }).click()
+    await expect(next.window.locator('.scroll-viewport .current-parent-input')).toBeFocused()
+    expect(await headingTop(next.window)).toBe(top)
+    await next.window.screenshot({ path: info.outputPath('notes-heading.png') })
   })
 
   // @requirement PRODUCT.md §17

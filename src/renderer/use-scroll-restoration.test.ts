@@ -121,6 +121,26 @@ describe('useScrollRestoration', () => {
     expect(g.position.top).toBe(100)
   })
 
+  // @requirement PRODUCT.md §16.1.4
+  // @requirement PRODUCT.md §27.6
+  it('saves the notes heading even when a deleted heading comes first', async () => {
+    const f = await createRealStoreHarness({
+      location: { currentParentId: 'node', selectedNodeId: 'node' },
+      services: { workspaceTabs: true },
+    })
+    geometry({ heading: true, top: 40 })
+    const viewport = document.createElement('div')
+    viewport.className = 'scroll-viewport'
+    document.body.append(viewport)
+    viewport.append(geometry({ heading: true, top: 90 }).row.parentElement!)
+    renderHook(() => useScrollRestoration(f.store, true))
+
+    f.store.openWorkspaceTab(0, 'trash')
+    await f.store.flushPersistence()
+
+    expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: 90 } })
+  })
+
   it('retains the pending measurement for a missing row and aligns when it appears', async () => {
     const f = await createRealStoreHarness({ selectedRowTop: 70 }),
       observer = resizeObserver()

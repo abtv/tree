@@ -9,9 +9,11 @@ function selectedRowElement(store: EditorStore, nodeId?: string): HTMLElement | 
   const state = store.getSnapshot()
   if (state.status !== 'ready') return undefined
   const selectedNodeId = nodeId ?? state.location.selectedNodeId
+  // Deleted Nodes can show its own heading and rows beside the hidden notes viewport.
+  const notes = viewportContent()
   if (selectedNodeId === state.location.currentParentId)
-    return document.querySelector<HTMLElement>('.current-parent') ?? undefined
-  for (const row of document.querySelectorAll<HTMLElement>('.node-list [data-node-id]'))
+    return notes.querySelector<HTMLElement>('.current-parent') ?? undefined
+  for (const row of notes.querySelectorAll<HTMLElement>('.node-list [data-node-id]'))
     if (row.dataset.nodeId === selectedNodeId) return row
   return undefined
 }
