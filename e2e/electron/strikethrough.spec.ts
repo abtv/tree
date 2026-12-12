@@ -130,16 +130,6 @@ test.describe('struck-through nodes (one editing mode)', () => {
 
 // @requirement PRODUCT.md §2.5
 test.describe('struck-through nodes: Vim editing only', () => {
-  test('toggles in Normal mode and keeps Normal mode', async ({ userDataDir }) => {
-    seedDocument(userDataDir, tasksSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(node(window, 1)).toHaveClass(/node-input-struck/)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
-
   // Committed light and dark baselines.
   test(
     'draws a struck row inside the whole-node Visual highlight with the highlight colors',
@@ -180,87 +170,4 @@ test.describe('struck-through nodes: Vim editing only', () => {
       await window.emulateMedia({ colorScheme: 'light' })
     },
   )
-
-  test('keeps a Normal-mode select-all highlighted across a toggle', async ({ userDataDir }) => {
-    seedDocument(userDataDir, tasksSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await window.keyboard.press('Meta+a')
-
-    await expect(node(window, 1)).toHaveClass(/node-input-text-selected/)
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(node(window, 1)).toHaveClass(/node-input-struck/)
-    await expect(node(window, 1)).toHaveClass(/node-input-text-selected/)
-    expect(await node(window, 1).evaluate((element) => (element as HTMLTextAreaElement).selectionEnd)).toBe(5)
-  })
-
-  test('commits a pending Replace edit before toggling and returns to Normal mode', async ({ userDataDir }) => {
-    seedDocument(userDataDir, tasksSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await pressShifted(window, 'R')
-    await window.keyboard.type('Ze')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(node(window, 1)).toHaveClass(/node-input-struck/)
-    await expect(node(window, 1)).toHaveValue('Zepha')
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    // The replacement is one edit of its own: undo removes the toggle first, then the replacement.
-    await window.keyboard.press('u')
-
-    await expect(node(window, 1)).not.toHaveClass(/node-input-struck/)
-    await expect(node(window, 1)).toHaveValue('Zepha')
-
-    await window.keyboard.press('u')
-
-    await expect(node(window, 1)).toHaveValue('Alpha')
-  })
-
-  test('toggles the whole-node Visual range and the current node in character Visual mode', async ({ userDataDir }) => {
-    seedDocument(userDataDir, tasksSeed())
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await node(window, 2).focus()
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(node(window, 2)).toHaveClass(/node-input-struck/)
-
-    // A mixed range becomes struck through; the same range again returns to normal.
-    await node(window, 1).focus()
-
-    await pressShifted(window, 'V')
-    await window.keyboard.press('j')
-    await window.keyboard.press('j')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    for (const index of [1, 2, 3]) await expect(node(window, index)).toHaveClass(/node-input-struck/)
-
-    await pressShifted(window, 'V')
-    await window.keyboard.press('k')
-    await window.keyboard.press('k')
-    await window.keyboard.press('Meta+Enter')
-
-    for (const index of [1, 2, 3]) await expect(node(window, index)).not.toHaveClass(/node-input-struck/)
-
-    await window.keyboard.press('v')
-    await window.keyboard.press('l')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
-
-    await window.keyboard.press('Meta+Enter')
-
-    await expect(node(window, 1)).toHaveClass(/node-input-struck/)
-    await expect(node(window, 2)).not.toHaveClass(/node-input-struck/)
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
-  })
 })

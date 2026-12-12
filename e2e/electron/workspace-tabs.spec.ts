@@ -886,50 +886,6 @@ test('closes Find when the tab changes and keeps focus in the editor', { tag: '@
   await expect(window.locator('.node-input:focus')).toHaveCount(1)
 })
 
-// @requirement PRODUCT.md §20.2.9
-// @requirement PRODUCT.md §27.2
-test('chooses tabs with Vim gt and gT', { tag: '@input' }, async ({ userDataDir }) => {
-  const gamma = { id: 'c', text: 'Gamma', children: [{ id: 'c1', text: 'Gamma one', children: [] }] }
-  seedDocument(userDataDir, {
-    ...seed,
-    ...savedPlaces(null, 'a', 'b', 'c'),
-    document: { roots: [...seed.document.roots, gamma] },
-  })
-  const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
-  await visitSearch(window, 'Alpha one')
-  await visitSearch(window, 'Beta one')
-  await visitSearch(window, 'Gamma one')
-
-  expect(await activeIndex(window)).toBe(3)
-
-  await window.keyboard.type('gt')
-
-  expect(await activeIndex(window)).toBe(0)
-
-  await window.keyboard.type('gT')
-
-  expect(await activeIndex(window)).toBe(3)
-
-  await window.keyboard.type('2gt')
-
-  expect(await activeIndex(window)).toBe(1)
-
-  await window.keyboard.type('3gT')
-
-  expect(await activeIndex(window)).toBe(2)
-
-  await window.keyboard.type('9gt')
-
-  expect(await activeIndex(window)).toBe(2)
-  await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-  // The consumed `t` leaves no pending command: the next key is an ordinary Normal command.
-  const before = await node(window, 1).inputValue()
-  await window.keyboard.type('x')
-
-  await expect.poll(async () => (await node(window, 1).inputValue()).length).toBe(before.length - 1)
-})
-
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
 test(

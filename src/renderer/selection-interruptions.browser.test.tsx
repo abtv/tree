@@ -2,21 +2,13 @@ import { expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { nodeText, setCaret } from './editor-dom'
 import { renderApp } from './test/browser-harness'
+import { syntheticImage } from './test/synthetic-image'
 
 // Moved from e2e/electron/selection-interruptions.spec.ts, which keeps the native window focus, application hide and
 // quit-dialog interruptions. The image preview is a renderer overlay: a trusted Cmd+Y or click moves real focus into it
 // and back to the rich editor, where the Visual selection must continue from its endpoints. App.test.tsx "continues
 // Visual motions after closing an image preview" checks the keyboard round trip in a plain textarea with synthetic
 // events.
-/** A synthetic gray 200 × 150 PNG, encoded by the browser. */
-async function syntheticImage(): Promise<Uint8Array> {
-  const canvas = new OffscreenCanvas(200, 150)
-  const context = canvas.getContext('2d')!
-  context.fillStyle = '#808080'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
-}
-
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
 function labelled(container: HTMLElement, label: string): HTMLElement {

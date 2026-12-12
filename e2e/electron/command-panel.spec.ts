@@ -44,39 +44,6 @@ async function run(page: Page, query: string): Promise<void> {
 
 test.describe('Normal command panel', () => {
   test.use({ editingMode: 'vim' })
-  // @requirement PRODUCT.md §1.4
-  test('a host menu can borrow focus without finishing a Replace session', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'one' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    await editor.focus()
-
-    await setCursor(editor, 2)
-    await window.keyboard.press('R')
-    await window.keyboard.type('X')
-    await window.evaluate(() => {
-      const button = document.createElement('button')
-      button.textContent = 'Synthetic host menu'
-      button.setAttribute('data-editor-focus-borrow', '')
-      button.style.cssText = 'position:fixed;right:16px;top:70px;z-index:100'
-      document.body.append(button)
-    })
-    await window.getByRole('button', { name: 'Synthetic host menu' }).click()
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-
-    await editor.focus()
-
-    await window.keyboard.type('Y')
-    await window.keyboard.press('Escape')
-
-    await expect(editor).toHaveValue('alXYa beta')
-
-    await window.evaluate(() => document.querySelector('[data-editor-focus-borrow]')!.remove())
-  })
   // @requirement PRODUCT.md §20.2.28
   test(
     'filters, wraps selection, cancels pending commands and restores native text focus and caret',
@@ -463,36 +430,6 @@ test.describe('Normal command panel', () => {
     },
   )
 
-  // @requirement PRODUCT.md §20.2.28
-  test('opens on a rich editor and restores its selection', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'one',
-            text: '2026-10-17 https://example.com',
-            links: [{ start: 11, end: 30, url: 'https://example.com' }],
-            children: [],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'one' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    await editor.focus()
-
-    await window.keyboard.press('l')
-    const selected = () => window.evaluate(() => globalThis.getSelection()?.toString())
-    const before = await selected()
-
-    await open(window)
-    await window.keyboard.press('Escape')
-
-    await expect(editor).toBeFocused()
-    expect(await selected()).toBe(before)
-  })
-
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.2.28
     test(
@@ -697,113 +634,6 @@ test.describe('Command panel application shortcut', () => {
       await expect(editor).toHaveValue('alphaY')
       await window.keyboard.press('u')
       await expect(editor).toHaveValue('alphaXY')
-    })
-
-    for (const [mode, key] of [
-      ['REPLACE', 'R'],
-      ['VISUAL', 'v'],
-    ] as const) {
-      // @requirement PRODUCT.md §20.2.28
-      test(`resumes ${mode} and its selection after shortcut cancellation`, async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-          location: { currentParentId: null, selectedNodeId: 'one' },
-        })
-        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 2)
-        await window.keyboard.press(key)
-        if (mode === 'REPLACE') await window.keyboard.type('X')
-        if (mode === 'VISUAL') await window.keyboard.press('l')
-        const visibleTitle = await editor.inputValue()
-        const selection = () =>
-          editor.evaluate((element) => {
-            const input = element as HTMLTextAreaElement
-            return [input.selectionStart, input.selectionEnd]
-          })
-        const before = await selection()
-
-        await window.keyboard.press('Meta+Shift+p')
-
-        await expect(window.getByRole('combobox')).toBeFocused()
-        await expect(window.locator('.action-group').first()).toHaveText(visibleTitle)
-
-        await window.keyboard.press('Escape')
-
-        await expect(window.getByLabel('Vim mode')).toHaveText(mode)
-        await expect(editor).toBeFocused()
-        expect(await selection()).toEqual(before)
-
-        if (mode === 'REPLACE') {
-          await window.keyboard.type('Z')
-          await window.keyboard.press('Escape')
-
-          await expect(editor).toHaveValue('alXZa beta')
-        } else if (mode === 'VISUAL') {
-          await window.keyboard.press('l')
-          const after = await selection()
-
-          expect(after[1]! - after[0]!).toBe(before[1]! - before[0]! + 1)
-        }
-      })
-    }
-
-    // @requirement PRODUCT.md §20.2.28
-    test('preserves a rich Visual selection and a rich Replace buffer while open', async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'one',
-              text: '2026-10-17 https://example.com',
-              links: [{ start: 11, end: 30, url: 'https://example.com' }],
-              children: [],
-            },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'one' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const editor = node(window, 1)
-      await editor.focus()
-
-      await setCursor(editor, 5)
-      await window.keyboard.press('v')
-      await window.keyboard.press('h')
-      const directionalSelection = () =>
-        window.evaluate(() => {
-          const selection = globalThis.getSelection()!
-          return [selection.anchorOffset, selection.focusOffset, selection.toString()]
-        })
-      const backward = await directionalSelection()
-
-      await window.keyboard.press('Meta+Shift+p')
-      await window.keyboard.press('Escape')
-
-      expect(await directionalSelection()).toEqual(backward)
-
-      await window.keyboard.press('Escape')
-      await setCursor(editor, 11)
-      await window.keyboard.press('R')
-      await window.keyboard.type('X')
-      await window.keyboard.press('Meta+Shift+p')
-
-      await expect(window.getByRole('combobox')).toBeFocused()
-
-      await window.keyboard.press('Escape')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-      await expect(editor).toBeFocused()
-
-      await window.keyboard.press('Escape')
-
-      await expect(editor).toHaveText('2026-10-17 Xttps://example.com')
-
-      await window.keyboard.press('u')
-
-      await expect(editor).toHaveText('2026-10-17 https://example.com')
     })
   })
 })

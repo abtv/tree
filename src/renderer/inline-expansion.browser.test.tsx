@@ -19,10 +19,10 @@ const nested: TreeNode[] = [
   { id: 'b', text: 'Bravo', children: [] },
 ]
 
-async function renderNested(vimEnabled: boolean) {
+async function renderNested(vimEnabled: boolean, roots = nested) {
   const rendered = await renderApp({
     vimEnabled,
-    document: { roots: nested },
+    document: { roots },
     location: { currentParentId: null, selectedNodeId: 'a' },
   })
   const { container } = rendered
@@ -164,4 +164,239 @@ it('keeps the outer ring and disclosure triangle distinguishable from the light 
   expect(triangle).not.toBeNull()
   expect(ratio(getComputedStyle(ring!).backgroundColor, surface)).toBeGreaterThanOrEqual(1.25)
   expect(ratio(getComputedStyle(triangle!, '::before').borderLeftColor, surface)).toBeGreaterThanOrEqual(2.5)
+})
+
+it('windows on the flattened visible row count once inline descendants push past the threshold', async () => {
+  const roots = Array.from({ length: 100 }, (_, i) => ({
+    id: `t${i}`,
+    text: `Top ${i}`,
+    children: i < 10 ? [0, 1].map((n) => ({ id: `t${i}c${n}`, text: `Child ${n}`, children: [] })) : [],
+  }))
+  const { container } = await renderApp({ vimEnabled: true, document: { roots } })
+  await expect.poll(() => container.querySelectorAll('.node-row').length).toBe(100)
+  const windowed = () => container.querySelector('.node-list')!.classList.contains('node-list-windowed')
+  expect(windowed()).toBe(false)
+
+  for (let i = 0; i < 10; i++) {
+    container.querySelector<HTMLElement>(`[data-node-id="t${i}"] .node-disclosure-triangle`)!.click()
+  }
+
+  await expect.poll(windowed).toBe(true)
+  expect(container.querySelectorAll('.node-row').length).toBeLessThan(120)
+})
+
+// @requirement PRODUCT.md §20.2.9
+it('moves through expanded rows on j and k, including entering and leaving branches', async () => {
+  const { row, button, focusedOn } = await renderNested(true)
+  await userEvent.click(button('Expand node 1'))
+  await userEvent.click(button('Expand node 2'))
+  await userEvent.click(row(1))
+
+  for (const [key, target] of [
+    ['j', 2],
+    ['j', 3],
+    ['j', 4],
+    ['j', 5],
+    ['k', 4],
+  ] as const) {
+    await userEvent.keyboard(key)
+
+    await focusedOn(target)
+  }
+
+  await userEvent.click(row(1))
+  await userEvent.keyboard('2j')
+
+  await focusedOn(3)
+
+  await userEvent.keyboard('2k')
+
+  await focusedOn(1)
+})
+
+it('keeps gg on the first displayed root while G reaches the last visible row', async () => {
+  const { row, button, focusedOn } = await renderNested(true)
+  await userEvent.click(button('Expand node 1'))
+  await userEvent.click(row(2))
+  await focusedOn(2)
+
+  await userEvent.keyboard('gg')
+
+  await focusedOn(1)
+  expect(row(1).value).toBe('Alpha')
+
+  await userEvent.click(row(2))
+  await userEvent.keyboard('G')
+
+  await focusedOn(4)
+  expect(row(4).value).toBe('Bravo')
+
+  await userEvent.keyboard('3gg')
+
+  await focusedOn(3)
+
+  await userEvent.keyboard('gk')
+
+  await focusedOn(2)
+})
+
+// @requirement PRODUCT.md §20.2.10
+// @requirement PRODUCT.md §20.2.19
+it('keeps o and its dot replay before a following sibling at the empty node level', async () => {
+  const { row, button, focusedOn, texts } = await renderNested(true, [
+    {
+      id: 'a',
+      text: 'Inbox',
+      children: [
+        { id: 'blank', text: '', children: [] },
+        { id: 'next', text: 'Next task', children: [] },
+      ],
+    },
+  ])
+  await userEvent.click(button('Expand node 1'))
+  row(2).focus()
+
+  await userEvent.keyboard('o')
+
+  await focusedOn(3)
+  expect(texts()).toEqual(['Inbox', '', '', 'Next task'])
+  expect(row(3).selectionStart).toBe(0)
+  expect(vimMode()).toBe('INSERT')
+
+  await userEvent.keyboard('Inserted{Escape}')
+  row(2).focus()
+  await userEvent.keyboard('.')
+
+  await focusedOn(3)
+  expect(texts()).toEqual(['Inbox', '', 'Inserted', 'Inserted', 'Next task'])
+  expect(vimMode()).toBe('NORMAL')
+
+  await userEvent.keyboard('u')
+
+  await expect.poll(texts).toEqual(['Inbox', '', 'Inserted', 'Next task'])
+
+  row(4).focus()
+  await userEvent.keyboard('o')
+  await focusedOn(5)
+  await userEvent.keyboard('{Backspace}{Escape}')
+
+  await focusedOn(4)
+
+  await userEvent.keyboard('.')
+
+  await expect.poll(texts).toEqual(['Inbox', '', 'Inserted', 'Next task', 'Inserted'])
+})
+
+it('moves a last empty inline child left with o and stops at the focused boundary', async () => {
+  const { row, button, focusedOn, texts, container } = await renderNested(true, [
+    { id: 'a', text: 'Test', children: [{ id: 'text', text: 'something', children: [] }] },
+  ])
+  const heading = () => container.querySelector<HTMLTextAreaElement>('.current-parent-input')?.value
+  await userEvent.click(button('Expand node 1'))
+  row(2).focus()
+
+  await userEvent.keyboard('o')
+
+  await focusedOn(3)
+  expect(texts()).toEqual(['Test', 'something', ''])
+  const childX = row(3).getBoundingClientRect().x
+
+  await userEvent.keyboard('{Escape}o')
+
+  await focusedOn(3)
+  expect(texts()).toEqual(['Test', 'something', ''])
+  expect(vimMode()).toBe('INSERT')
+  expect(row(3).getBoundingClientRect().x).toBe(row(1).getBoundingClientRect().x)
+  expect(row(3).getBoundingClientRect().x).toBeLessThan(childX)
+
+  await userEvent.keyboard('outside{Escape}')
+
+  expect(row(3).value).toBe('outside')
+
+  row(1).focus()
+  await userEvent.keyboard('gd')
+
+  await expect.poll(heading).toBe('Test')
+
+  row(1).focus()
+  await userEvent.keyboard('o')
+
+  await focusedOn(2)
+  expect(texts()).toEqual(['something', ''])
+  expect(heading()).toBe('Test')
+
+  await userEvent.keyboard('{Escape}o')
+
+  await focusedOn(3)
+  expect(texts()).toEqual(['something', '', ''])
+  expect(heading()).toBe('Test')
+})
+
+it('opens below with o and dot at the visible level without changing folds or location', async () => {
+  const { row, focusedOn, texts, container } = await renderNested(true)
+  const location = () => container.querySelector('[aria-label="Current location"]')!.textContent
+  const before = location()
+  row(1).focus()
+  expect(texts()).toEqual(['Alpha', 'Bravo'])
+
+  await userEvent.keyboard('o')
+
+  await focusedOn(2)
+  expect(texts()).toEqual(['Alpha', '', 'Bravo'])
+  expect(row(2).selectionStart).toBe(0)
+  expect(vimMode()).toBe('INSERT')
+
+  await userEvent.keyboard('New{Escape}')
+
+  expect(texts()).toEqual(['Alpha', 'New', 'Bravo'])
+
+  for (const [keys, expected] of [
+    ['u', ['Alpha', '', 'Bravo']],
+    ['u', ['Alpha', 'Bravo']],
+    ['{Control>}r{/Control}', ['Alpha', '', 'Bravo']],
+    ['{Control>}r{/Control}', ['Alpha', 'New', 'Bravo']],
+  ] as const) {
+    await userEvent.keyboard(keys)
+
+    await expect.poll(texts).toEqual(expected)
+  }
+
+  await userEvent.keyboard('uu')
+  row(1).focus()
+  await userEvent.keyboard('zo.')
+
+  await focusedOn(2)
+  expect(texts()).toEqual(['Alpha', 'New', 'Alpha child one', 'Alpha child two', 'Bravo'])
+  expect(vimMode()).toBe('NORMAL')
+  expect(location()).toBe(before)
+
+  await userEvent.keyboard('u')
+  row(1).focus()
+  await userEvent.keyboard('o')
+
+  await focusedOn(2)
+  expect(row(2).selectionStart).toBe(0)
+  expect(vimMode()).toBe('INSERT')
+  expect(texts()).toEqual(['Alpha', '', 'Alpha child one', 'Alpha child two', 'Bravo'])
+  const depth = (index: number) => Number(row(index).closest('.node-row')?.getAttribute('data-depth'))
+  expect(depth(2)).toBe(depth(3))
+  expect(depth(2)).toBe(depth(1) + 1)
+
+  await userEvent.keyboard('Child{Escape}')
+  row(1).focus()
+  await userEvent.keyboard('zc.')
+
+  expect(texts()).toEqual(['Alpha', 'Child', 'Bravo'])
+  expect(vimMode()).toBe('NORMAL')
+
+  await userEvent.keyboard('u')
+  row(1).focus()
+  await userEvent.keyboard('zo')
+
+  await expect.poll(texts).toEqual(['Alpha', 'Child', 'Alpha child one', 'Alpha child two', 'Bravo'])
+
+  row(5).focus()
+  await userEvent.keyboard('o{Escape}')
+
+  expect(texts()).toEqual(['Alpha', 'Child', 'Alpha child one', 'Alpha child two', 'Bravo', ''])
 })
