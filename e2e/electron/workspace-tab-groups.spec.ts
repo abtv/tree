@@ -75,7 +75,7 @@ test('fades clipped tabs only at scrollable edges', { tag: '@render' }, async ({
 
 test(
   'undo and redo switch to the change and preserve the departing place',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
@@ -114,7 +114,7 @@ test(
 )
 
 for (const flag of ['starred', 'marked'] as const) {
-  test('preserves the ' + flag + ' source place on entry', { tag: '@input' }, async ({ userDataDir }) => {
+  test('preserves the ' + flag + ' source place on entry', { tag: ['@linux', '@input'] }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
       document: {
@@ -160,7 +160,7 @@ for (const flag of ['starred', 'marked'] as const) {
 
 test(
   'drops places in a deleted branch and restores flagged nodes on undo',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
@@ -202,60 +202,64 @@ test(
   },
 )
 
-test('search opens each flagged leaf in its own existing tab', { tag: '@input' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    version: 7,
-    document: {
-      roots: [
-        {
-          id: 'p',
-          text: 'Projects',
-          children: [
-            { id: 'a', text: 'Design note', starred: true, children: [] },
-            { id: 'b', text: 'Budget note', marked: true, children: [] },
-            { id: 'c', text: 'Draft note', children: [] },
-          ],
-        },
-      ],
-    },
-    location: { currentParentId: 'p', selectedNodeId: 'c' },
-  })
-  const { window } = await launchTree(userDataDir, { vimPreference: false })
-  for (const [query, title] of [
-    ['Design note', 'Design note'],
-    ['Budget note', 'Budget note'],
-    ['Draft note', 'Projects'],
-  ] as const) {
-    await window.keyboard.press('Meta+;')
-    await window.getByRole('searchbox').fill(query)
-    await expect(window.getByRole('option', { name: query })).toHaveAttribute('aria-selected', 'true')
+test(
+  'search opens each flagged leaf in its own existing tab',
+  { tag: ['@linux', '@input'] },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      version: 7,
+      document: {
+        roots: [
+          {
+            id: 'p',
+            text: 'Projects',
+            children: [
+              { id: 'a', text: 'Design note', starred: true, children: [] },
+              { id: 'b', text: 'Budget note', marked: true, children: [] },
+              { id: 'c', text: 'Draft note', children: [] },
+            ],
+          },
+        ],
+      },
+      location: { currentParentId: 'p', selectedNodeId: 'c' },
+    })
+    const { window } = await launchTree(userDataDir, { vimPreference: false })
+    for (const [query, title] of [
+      ['Design note', 'Design note'],
+      ['Budget note', 'Budget note'],
+      ['Draft note', 'Projects'],
+    ] as const) {
+      await window.keyboard.press('Meta+;')
+      await window.getByRole('searchbox').fill(query)
+      await expect(window.getByRole('option', { name: query })).toHaveAttribute('aria-selected', 'true')
+      await window.keyboard.press('Enter')
+      await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', title)
+      await expect(window.locator('.workspace-tab-text')).toHaveCount(3)
+      if (query === title) await expect(parent(window)).toBeFocused()
+    }
+    await window.getByRole('tab', { name: 'Budget note, marked' }).click()
+    await parent(window).click()
+    await window.keyboard.press('Meta+Shift+p')
+    await window.getByRole('combobox', { name: 'Command' }).fill('toggle-mark-node')
     await window.keyboard.press('Enter')
-    await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', title)
-    await expect(window.locator('.workspace-tab-text')).toHaveCount(3)
-    if (query === title) await expect(parent(window)).toBeFocused()
-  }
-  await window.getByRole('tab', { name: 'Budget note, marked' }).click()
-  await parent(window).click()
-  await window.keyboard.press('Meta+Shift+p')
-  await window.getByRole('combobox', { name: 'Command' }).fill('toggle-mark-node')
-  await window.keyboard.press('Enter')
-  await window.getByRole('tab', { name: 'Projects', exact: true }).click()
-  await window.keyboard.press('Meta+;')
-  await window.getByRole('searchbox').fill('Budget note')
-  await window.getByRole('option', { name: 'Budget note', exact: true }).click()
-  await expect(window.getByRole('tab', { name: 'Budget note', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await window.getByRole('tab', { name: 'Projects', exact: true }).click()
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox').fill('Budget note')
+    await window.getByRole('option', { name: 'Budget note', exact: true }).click()
+    await expect(window.getByRole('tab', { name: 'Budget note', exact: true })).toHaveAttribute('aria-selected', 'true')
 
-  // Removing the mark left two ordinary tabs. Search replaces the active one first.
-  await window.keyboard.press('Meta+;')
-  await window.getByRole('option', { name: 'Top level', exact: true }).click()
-  await expect(window.locator('.workspace-tab-text')).toHaveText(['Design note', 'Top level', 'Projects'])
-  await window.getByRole('tab', { name: 'Design note, starred' }).click()
-  await window.keyboard.press('Meta+;')
-  await window.getByRole('searchbox').fill('Budget note')
-  await window.getByRole('option', { name: 'Budget note', exact: true }).click()
-  await expect(window.getByRole('tab', { name: 'Projects', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
-})
+    // Removing the mark left two ordinary tabs. Search replaces the active one first.
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('option', { name: 'Top level', exact: true }).click()
+    await expect(window.locator('.workspace-tab-text')).toHaveText(['Design note', 'Top level', 'Projects'])
+    await window.getByRole('tab', { name: 'Design note, starred' }).click()
+    await window.keyboard.press('Meta+;')
+    await window.getByRole('searchbox').fill('Budget note')
+    await window.getByRole('option', { name: 'Budget note', exact: true }).click()
+    await expect(window.getByRole('tab', { name: 'Projects', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(window.locator('[data-node-id="b"] .node-input')).toBeFocused()
+  },
+)
 
 test(
   'groups restored tabs, confines drags and follows stars and marks',
@@ -375,52 +379,58 @@ test(
   },
 )
 
-test('enters the most recently used Projects tab from Top level', { tag: '@input' }, async ({ userDataDir }) => {
-  const place = (selectedNodeId: string) => ({ currentParentId: 'projects', selectedNodeId })
-  seedDocument(userDataDir, {
-    version: 7,
-    document: {
-      roots: [
-        {
-          id: 'projects',
-          text: 'Projects',
-          starred: true,
-          children: [
-            { id: 'tree', text: 'Tree project', children: [] },
-            { id: 'telegram', text: 'Telegram project', children: [] },
-          ],
-        },
-      ],
-    },
-    location: { currentParentId: null, selectedNodeId: 'projects' },
-    view: {
-      expandedIds: [],
-      workspaceTabs: {
-        active: 2,
-        list: [{ pinned: true, location: place('tree') }, { pinned: true, location: place('telegram') }, {}],
+test(
+  'enters the most recently used Projects tab from Top level',
+  { tag: ['@linux', '@input'] },
+  async ({ userDataDir }) => {
+    const place = (selectedNodeId: string) => ({ currentParentId: 'projects', selectedNodeId })
+    seedDocument(userDataDir, {
+      version: 7,
+      document: {
+        roots: [
+          {
+            id: 'projects',
+            text: 'Projects',
+            starred: true,
+            children: [
+              { id: 'tree', text: 'Tree project', children: [] },
+              { id: 'telegram', text: 'Telegram project', children: [] },
+            ],
+          },
+        ],
       },
-    },
-  })
-  const { app, window } = await launchTree(userDataDir, { vimPreference: false })
-  const titles = window.locator('.workspace-tab-text')
-  const row = (id: string) => window.locator('[data-node-id="' + id + '"] .node-input')
-  await window.keyboard.press('Meta+2')
-  await row('telegram').press('End')
-  await window.keyboard.press('Meta+3')
-  await row('projects').press('End')
-  await window.keyboard.press('Meta+.')
-  await expect(titles).toHaveText(['Projects', 'Projects', 'Top level'])
-  await expect(row('telegram')).toBeFocused()
-  expect(await row('telegram').evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe('Telegram project'.length)
-  await window.keyboard.press('Meta+,')
-  await expect(row('projects')).toBeFocused()
-  expect(await row('projects').evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe('Projects'.length)
-  await window.locator('[data-node-id="projects"] .node-enter-control').click()
-  await expect(row('telegram')).toBeFocused()
-  await expect(titles).toHaveText(['Projects', 'Projects', 'Top level'])
-  await window.keyboard.press('Meta+3')
-  await closeApp(app)
-  const reopened = await launchTree(userDataDir, { vimPreference: false })
-  await reopened.window.keyboard.press('Meta+.')
-  await expect(reopened.window.locator('[data-node-id="telegram"] .node-input')).toBeFocused()
-})
+      location: { currentParentId: null, selectedNodeId: 'projects' },
+      view: {
+        expandedIds: [],
+        workspaceTabs: {
+          active: 2,
+          list: [{ pinned: true, location: place('tree') }, { pinned: true, location: place('telegram') }, {}],
+        },
+      },
+    })
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    const titles = window.locator('.workspace-tab-text')
+    const row = (id: string) => window.locator('[data-node-id="' + id + '"] .node-input')
+    await window.keyboard.press('Meta+2')
+    await row('telegram').press('End')
+    await window.keyboard.press('Meta+3')
+    await row('projects').press('End')
+    await window.keyboard.press('Meta+.')
+    await expect(titles).toHaveText(['Projects', 'Projects', 'Top level'])
+    await expect(row('telegram')).toBeFocused()
+    expect(await row('telegram').evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(
+      'Telegram project'.length,
+    )
+    await window.keyboard.press('Meta+,')
+    await expect(row('projects')).toBeFocused()
+    expect(await row('projects').evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe('Projects'.length)
+    await window.locator('[data-node-id="projects"] .node-enter-control').click()
+    await expect(row('telegram')).toBeFocused()
+    await expect(titles).toHaveText(['Projects', 'Projects', 'Top level'])
+    await window.keyboard.press('Meta+3')
+    await closeApp(app)
+    const reopened = await launchTree(userDataDir, { vimPreference: false })
+    await reopened.window.keyboard.press('Meta+.')
+    await expect(reopened.window.locator('[data-node-id="telegram"] .node-input')).toBeFocused()
+  },
+)

@@ -67,7 +67,7 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 // rules, return positions and counts are owned by the focused suites named in docs/VIM_CONFORMANCE.md.
 test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §20.2.9
-  test('moves from the row below to a real image and back to the final displayed text line', async ({
+  test('moves from the row below to a real image and back to the final displayed text line @linux', async ({
     userDataDir,
   }) => {
     const attachment = { id: 'note-image', mimeType: 'image/png' as const }
@@ -443,7 +443,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(picture).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('opens an image immediately after moving up from another image', async ({ userDataDir }) => {
+  test('opens an image immediately after moving up from another image @linux', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1237,7 +1237,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     },
   )
 
-  test('synchronizes text caret destinations after gg and viewport motions', async ({ userDataDir }) => {
+  test('synchronizes text caret destinations after gg and viewport motions @linux', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1365,7 +1365,9 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     },
   )
 
-  test('clears a stale image caret after leaving an attached current parent with Ctrl+o', async ({ userDataDir }) => {
+  test('clears a stale image caret after leaving an attached current parent with Ctrl+o @linux', async ({
+    userDataDir,
+  }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1398,7 +1400,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(root).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('clears a stale image caret when zM closes the folds hiding it', async ({ userDataDir }) => {
+  test('clears a stale image caret when zM closes the folds hiding it @linux', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1450,7 +1452,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(window.locator('.attachment-image-caret')).toHaveCount(0)
   })
 
-  test('moves the image caret to the change that undo and redo apply', async ({ userDataDir }) => {
+  test('moves the image caret to the change that undo and redo apply @linux', async ({ userDataDir }) => {
     const leadIn = 'Before the image\n'.repeat(70)
     seedDocument(userDataDir, {
       document: {
@@ -1492,7 +1494,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(image).toBeInViewport({ ratio: 1 })
   })
 
-  test('retains the image return position when focus-changing commands do nothing', async ({ userDataDir }) => {
+  test('retains the image return position when focus-changing commands do nothing @linux', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -1536,7 +1538,9 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(editor).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('clears a stale image caret after entering a childless attached node with gd', async ({ userDataDir }) => {
+  test('clears a stale image caret after entering a childless attached node with gd @linux', async ({
+    userDataDir,
+  }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [{ id: 'root', text: 'ab', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
@@ -1562,7 +1566,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(parent).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('clears a stale image caret after entering a childless attached node by clicking its enter control', async ({
+  test('clears a stale image caret after entering a childless attached node by clicking its enter control @linux', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -1589,7 +1593,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(parent).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('clears a stale image caret after navigating to an ancestor from the location breadcrumb', async ({
+  test('clears a stale image caret after navigating to an ancestor from the location breadcrumb @linux', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -1632,7 +1636,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(rootRow).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('clears a stale image caret after a whole-node Visual command keeps the same node selected', async ({
+  test('clears a stale image caret after a whole-node Visual command keeps the same node selected @linux', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {
@@ -1659,7 +1663,7 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
     await expect(editor).not.toHaveClass(/node-input-image-caret/)
   })
 
-  test('joins nodes with one image onto the retained node and rejects two images without a change', async ({
+  test('joins nodes with one image onto the retained node and rejects two images without a change @linux', async ({
     userDataDir,
   }) => {
     seedDocument(userDataDir, {

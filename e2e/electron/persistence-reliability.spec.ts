@@ -55,7 +55,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
   // real file, header-read IPC, quit and restart path.
   for (const version of [1, 7, 8]) {
     // @requirement PRODUCT.md §16.1.3
-    test(`opens format ${version} directly and preserves the notes on save`, async ({ userDataDir }) => {
+    test(`opens format ${version} directly and preserves the notes on save @linux`, async ({ userDataDir }) => {
       seedDocument(userDataDir, historicalNotes(version))
       mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
       const image = attachmentPath(userDataDir, 'diagram')

@@ -614,7 +614,7 @@ test(
 // @requirement PRODUCT.md §27.5
 test(
   'reopens a saved Agenda tab at its Tree place and drops the Agenda fields on save',
-  { tag: '@boundary' },
+  { tag: ['@linux', '@boundary'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 8,
@@ -781,7 +781,7 @@ test(
 // @requirement PRODUCT.md §27.3
 test(
   'opens tabs saved with the removed keyword view at their Tree places and saves them without it',
-  { tag: '@boundary' },
+  { tag: ['@linux', '@boundary'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
@@ -821,7 +821,7 @@ test(
 // @requirement PRODUCT.md §20.14
 test(
   'reuses the parent tab and scrolls only for a result outside its viewport',
-  { tag: '@render' },
+  { tag: ['@linux', '@render'] },
   async ({ userDataDir }) => {
     const children = Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, text: `Search row ${i}`, children: [] }))
     seedDocument(userDataDir, {

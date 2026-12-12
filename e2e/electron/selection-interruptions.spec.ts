@@ -35,86 +35,90 @@ async function createNativeFocusSwitch(app: ElectronApplication): Promise<() => 
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §20.2.20
-test('continues a rich Visual selection after native window blur', { tag: '@input' }, async ({ userDataDir }) => {
-  const text = 'alpha\nbeta https://example.com'
-  seedDocument(userDataDir, {
-    document: {
-      roots: [
-        { id: 'one', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
-        { id: 'neighbor', text: 'Unaffected neighbor', children: [] },
-      ],
-    },
-    location: { currentParentId: null, selectedNodeId: 'one' },
-  })
-  // A visible native window is required; Playwright otherwise emulates an always-focused document.
-  // The test therefore needs exclusive macOS activation. Copies that run in parallel compete for
-  // it and fail a focus poll, so repeat this test with `--workers=1`. An ordinary run starts one copy.
-  const { app, window } = await launchTree(userDataDir, {
-    initialMode: 'normal',
-    windows: 'visible',
-    shortcut: 'stub',
-  })
-  const nativeFocus = await window.context().newCDPSession(window)
-  await nativeFocus.send('Emulation.setFocusEmulationEnabled', { enabled: false })
-  const main = await app.browserWindow(window)
-  await main.evaluate((browserWindow) => browserWindow.focus())
-  await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
-  const editor = node(window, 1)
-  const row = window.locator('.node-row[data-node-id="one"]')
-  const neighbor = window.locator('.node-row[data-node-id="neighbor"]')
-  const band = (target: typeof row) =>
-    target.evaluate((element) => {
-      const style = getComputedStyle(element, '::after')
-      return { content: style.content, top: style.top, height: style.height }
+test(
+  'continues a rich Visual selection after native window blur',
+  { tag: ['@native-focus', '@input'] },
+  async ({ userDataDir }) => {
+    const text = 'alpha\nbeta https://example.com'
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'one', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
+          { id: 'neighbor', text: 'Unaffected neighbor', children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'one' },
     })
-  await setCursor(editor, 9)
-  const activeBand = { content: '""', top: '20px', height: '20px' }
-  await expect.poll(() => band(row)).toEqual(activeBand)
-
-  // Focusing another native window preserves Chromium's active editor on return. Calling
-  // BrowserWindow.blur() directly instead resets native focus to the first focusable control.
-  const focusOtherWindow = await createNativeFocusSwitch(app)
-
-  const expectInactiveBand = async (mode: string): Promise<void> => {
-    await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
-    await expect.poll(() => band(row)).toEqual(activeBand)
-    expect((await band(neighbor)).content).toBe('none')
-    await window.screenshot({ path: test.info().outputPath(`inactive-${mode}-line.png`) })
-  }
-  const refocus = async (): Promise<void> => {
+    // A visible native window is required; Playwright otherwise emulates an always-focused document.
+    // The test therefore needs exclusive macOS activation. Copies that run in parallel compete for
+    // it and fail a focus poll, so repeat this test with `--workers=1`. An ordinary run starts one copy.
+    const { app, window } = await launchTree(userDataDir, {
+      initialMode: 'normal',
+      windows: 'visible',
+      shortcut: 'stub',
+    })
+    const nativeFocus = await window.context().newCDPSession(window)
+    await nativeFocus.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    const main = await app.browserWindow(window)
     await main.evaluate((browserWindow) => browserWindow.focus())
     await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
-    await expect(editor).toBeFocused()
-  }
-  await focusOtherWindow()
-  await expectInactiveBand('normal')
-  await refocus()
-  await window.keyboard.press('v')
-  await window.keyboard.press('h')
-  await expect.poll(() => band(row)).toEqual(activeBand)
-  await focusOtherWindow()
-  await expectInactiveBand('visual')
-  await refocus()
+    const editor = node(window, 1)
+    const row = window.locator('.node-row[data-node-id="one"]')
+    const neighbor = window.locator('.node-row[data-node-id="neighbor"]')
+    const band = (target: typeof row) =>
+      target.evaluate((element) => {
+        const style = getComputedStyle(element, '::after')
+        return { content: style.content, top: style.top, height: style.height }
+      })
+    await setCursor(editor, 9)
+    const activeBand = { content: '""', top: '20px', height: '20px' }
+    await expect.poll(() => band(row)).toEqual(activeBand)
 
-  await window.keyboard.press('h')
+    // Focusing another native window preserves Chromium's active editor on return. Calling
+    // BrowserWindow.blur() directly instead resets native focus to the first focusable control.
+    const focusOtherWindow = await createNativeFocusSwitch(app)
 
-  expect(await window.evaluate(() => getSelection()?.toString())).toBe('eta')
+    const expectInactiveBand = async (mode: string): Promise<void> => {
+      await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(false)
+      await expect.poll(() => band(row)).toEqual(activeBand)
+      expect((await band(neighbor)).content).toBe('none')
+      await window.screenshot({ path: test.info().outputPath(`inactive-${mode}-line.png`) })
+    }
+    const refocus = async (): Promise<void> => {
+      await main.evaluate((browserWindow) => browserWindow.focus())
+      await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
+      await expect(editor).toBeFocused()
+    }
+    await focusOtherWindow()
+    await expectInactiveBand('normal')
+    await refocus()
+    await window.keyboard.press('v')
+    await window.keyboard.press('h')
+    await expect.poll(() => band(row)).toEqual(activeBand)
+    await focusOtherWindow()
+    await expectInactiveBand('visual')
+    await refocus()
 
-  await window.keyboard.press('d')
+    await window.keyboard.press('h')
 
-  await expect(editor).toHaveText('alpha\nb https://example.com')
+    expect(await window.evaluate(() => getSelection()?.toString())).toBe('eta')
 
-  await window.keyboard.press('u')
+    await window.keyboard.press('d')
 
-  await expect(editor).toHaveText(text)
-  await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com')
-})
+    await expect(editor).toHaveText('alpha\nb https://example.com')
+
+    await window.keyboard.press('u')
+
+    await expect(editor).toHaveText(text)
+    await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com')
+  },
+)
 
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.2.28
 test(
   'keeps Search and the command panel open while another application is active',
-  { tag: '@input' },
+  { tag: ['@native-focus', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -174,7 +178,7 @@ test(
 // @requirement PRODUCT.md §20.2.20
 test(
   'returns Normal-mode focus after the application is hidden or the window is blurred',
-  { tag: '@input' },
+  { tag: ['@native-focus', '@input'] },
   async ({ userDataDir }) => {
     const text = 'alpha\nbeta https://example.com'
     seedDocument(userDataDir, {

@@ -20,7 +20,7 @@ import { controlPostedTasksWithClock } from '../search-clock'
 test(
   'keeps draft feedback out of persistence and forgets confirmed recall after restart',
   {
-    tag: '@boundary',
+    tag: ['@linux', '@boundary'],
   },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -263,7 +263,7 @@ test(
 
 test(
   'navigates beyond capped counts and mounts highlights after scrolling',
-  { tag: '@render' },
+  { tag: ['@linux', '@render'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -420,7 +420,7 @@ test(
 test(
   'preserves the image caret on canceled and absent searches and replaces it on a same-node match',
   {
-    tag: '@boundary',
+    tag: ['@linux', '@boundary'],
   },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {

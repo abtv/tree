@@ -67,6 +67,15 @@ it('allocates every discovered Electron case with only the declared platform ove
   const linuxKeys = keys(linux)
   const macosKeys = keys(macos)
 
+  // These tests transfer real desktop focus. The quit-confirmation case in the same file stays hidden on Linux.
+  const nativeFocus = full.filter(({ tags }) => tags.includes('@native-focus'))
+  expect(nativeFocus).toHaveLength(3)
+  for (const spec of nativeFocus) {
+    expect(basename(spec.file)).toBe('selection-interruptions.spec.ts')
+    expect(macosKeys.has(spec.key), spec.key).toBe(true)
+    expect(linuxKeys.has(spec.key), spec.key).toBe(false)
+  }
+
   const searchPresentation = full.filter(
     (spec) => basename(spec.file) === 'global-search.spec.ts' && spec.title.startsWith('presents separated results'),
   )

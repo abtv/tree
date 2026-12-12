@@ -439,3 +439,35 @@ The E2E reduction initiative introduced the E2E admission rule and its reason ta
 | After 2 | 746 | 163.9 s | 856.5 s | 755 | 486.8 s | 57.9 s |
 
 Cases fell 39%, launches 36%, and the run means of wall and summed time about 45%. Dual-mode runs fell from 771.8 s to about 270 s summed. Static Electron declarations fell from 853 to 602. The failed baseline case was an intermittent `about-window.spec.ts` text check that passed ten isolated repeats and the second run. These are two local pairs, not a portable saving or a duration budget. The added lower coverage is cheap: in the final `npm run check` the unit suite ran 8300 tests (8219 before) with coverage in 36.4 s, and the browser tier ran 73 tests in 6.4 s including Chrome startup. At closure, 115 of the 602 declarations were untagged legacy cases. The current per-file allowance is recorded in `config/testing/e2e-reason-baseline.json`. On 2026-12-01 the Product Owner deferred migration of those cases to a later initiative and kept the allowance from growing. Most were browser-tier candidates. Several need the browser harness to load attachment images and to switch the colour scheme first. That initiative should also reassess `@input` tags on click-only pointer cases and on row drags, which the cleanup kept by precedent, against trusted `userEvent` clicks and `userEvent.pointer`; a row drag's hold timer runs in real time there. [ADR 0034](decisions/0034-macos-electron-e2e-shards.md) records the hosted shard allocation after this reduction.
+
+### Electron and Chromium allocation (2026-12-12)
+
+The next review moved 48 executions into the Chromium component suite. They cover
+editing, search, command-panel focus, outline navigation, link paste, emoji,
+image-caret motion and tab shortcuts. For example, a DOM paste event can exercise
+link editing with the real store and an in-memory clipboard. Electron still owns
+system reads and writes, native formats and pointer selection.
+
+A local macOS comparison used six workers and the same hidden-window guard in
+both runs. It excluded the same three visible focus cases in
+`selection-interruptions.spec.ts`. Playwright reported no failures or retries.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Hidden Electron cases | 689 | 641 |
+| Electron launches | 703 | 655 |
+| Mean launch time | 0.80 s | 0.88 s |
+| Electron wall time | 183.85 s | 189.13 s |
+| Chromium component cases | 120 | 168 |
+| Chromium component wall time | 7.84 s | 8.23 s |
+
+This single pair shows fewer launches and no measured local wall-time saving.
+Launches alone took 558.96 and 579.05 summed seconds across workers. Compare
+hosted job durations separately when assessing the new Ubuntu checks and Linux
+allocation.
+
+The same review moved 27 remaining functional executions from macOS to Linux
+across saved document formats, Vim image navigation, search and workspace tabs.
+Discovery changed from 692 total (537 macOS, 177 Linux) to 644 total (478 macOS,
+188 Linux). Both allocations include the same 22 shared cases. The local Linux
+arm64 container ran all 188 cases under Xvfb. The desktop focus cases stay on macOS.

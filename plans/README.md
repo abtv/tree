@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Testing review](testing-review.md) | In progress | L, verify Linux allocation |
+| [Testing review](testing-review.md) | Blocked | W, owner decision on visible focus checks |
 | [Deleted Nodes and workspace audit](workspace-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Vim interaction audit](vim-interaction-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 
