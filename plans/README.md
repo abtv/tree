@@ -4,6 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
+| [Testing strategy, second stage](testing-strategy.md) | Awaiting owner acceptance | Owner acceptance of the second stage. Keep the first review separate |
 | [Testing review](testing-review.md) | Awaiting owner acceptance | Owner acceptance and confirmation that no review items remain |
 | [Deleted Nodes and workspace audit](workspace-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Vim interaction audit](vim-interaction-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |

@@ -33,9 +33,12 @@ no host environment overrides are forwarded. The host preserves a unique output 
 under `reports/electron-memory/`; CI also retains sample attachments and failure traces.
 
 `config/testing/electron-platforms.ts` owns the explicit Linux file list and the
-small shared launch/reset/text-clipboard overlap. In mixed specs, `{ tag: '@linux' }`
+shared launch, reset, clipboard, activation and Control-key cases. In mixed specs, `{ tag: '@linux' }`
 selects independent functional cases. New files and untagged cases in mixed files
-default to macOS; tests added to a Linux-owned file inherit that file's ownership.
+default to macOS. Tests added to a Linux-owned file inherit that file's ownership.
+In a shared file only the cases without `@linux` also run on macOS. Preserve
+the failed renderer launch on activation, Ctrl+B undo and Ctrl+A/X counters on
+both platforms. Linux alone cannot exercise those Mac-specific paths.
 Keep image clipboard, native selection, window/updater integration and all screenshot
 comparisons on macOS. A passing Linux run does not establish native macOS behavior.
 The discovered union and exact overlap are checked by
@@ -52,12 +55,12 @@ assertions to move a case.
 
 The complete hidden local command is `npm run test:e2e`. Run the hidden macOS
 complement with `npm run test:e2e -- --config=config/testing/playwright.macos.config.ts`.
-Both commands keep the native focus cases off the local desktop. The macOS
-configuration enables those cases on GitHub Actions, where each shard owns a
-separate desktop. For explicit local observation, see the
-[Development Guide](DEVELOPMENT.md#8-tests). Discovery combines the hidden and
-visible inventories so that both the hidden reset probes and the three
-`@native-focus` cases count towards platform coverage.
+Both commands keep native focus, clipboard shortcuts and global registration off
+the local desktop. Hosted macOS configurations run the native cases on their
+own desktops. For explicit system verification, see the
+[Development Guide](DEVELOPMENT.md#8-tests). Discovery verifies the union of
+the private and system selections, the intentional clipboard/snapshot overlap,
+the hidden reset probes and the three real focus cases.
 
 Linux uses its native scrollbar geometry; the zero-width overlay-scrollbar
 assertion and Apple user-defaults argument remain macOS-only. Both platforms
@@ -94,6 +97,9 @@ static checks and documentation, unit tests with coverage, and browser component
 Playwright's Chromium. Each job installs locked dependencies. The existing `Check code and documentation`
 job requires success from all three, including when a job is skipped or cancelled. Linux/macOS
 smoke starts only after that aggregate and the parallel dependency audit succeed.
+On the disposable Mac, smoke also requires the serial `playwright.system.config.ts`
+selection. The ordinary developer run cannot verify real focus, clipboard and
+global registration without disturbing the desktop.
 After both platform smoke jobs succeed, browser E2E, full Electron coverage across Linux
 and macOS, and Linux Electron memory tests run in parallel when the main push has an
 unpublished release version. A failed smoke job prevents these release suites from starting.
@@ -128,13 +134,13 @@ must remain available; an expired artifact or changed validation attempt fails c
 Full Electron CI runs weekly on Sunday at 02:00 UTC, manually, and for release
 candidates. Two `macos-15` shards run `playwright.macos.config.ts` with
 `--ignore-snapshots`; screenshot baselines are compared only locally
-([Development Guide §9](DEVELOPMENT.md#screenshot-rendering-scale)). One
-`ubuntu-24.04` job runs `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
-three workers; Linux uses four. macOS has a 20-minute job limit; Linux has a
+([Development Guide §9](DEVELOPMENT.md#screenshot-rendering-scale)). Two
+`ubuntu-24.04` shards run `playwright.linux.config.ts` under Xvfb. Each macOS shard uses
+three workers. Each Linux shard uses four. macOS has a 20-minute job limit; Linux has a
 12-minute limit. Linux retains zero retries; macOS retains the regression
 configuration's single CI retry. The stable
 `Require all Electron E2E shards to pass` check requires both platform groups to
-succeed, including every macOS shard. Failure, cancellation and unexpected skips
+succeed, including both shards on each platform. Failure, cancellation and unexpected skips
 fail the gate. Failure artifacts include the platform, shard and run attempt.
 The separate Linux memory workflow also gates release candidates; its scope and
 limitations are described under [What the memory suite can detect](DEVELOPMENT.md#what-the-memory-suite-can-detect).
@@ -475,3 +481,59 @@ across saved document formats, Vim image navigation, search and workspace tabs.
 Discovery changed from 692 total (537 macOS, 177 Linux) to 644 total (478 macOS,
 188 Linux). Both allocations include the same 22 shared cases. The local Linux
 arm64 container ran all 188 cases under Xvfb. The desktop focus cases stay on macOS.
+
+### Desktop isolation and renderer coverage (2026-12-12)
+
+Use the private suite for local work and report system integration separately.
+The original 644 cases included 641 hidden tests, some using the real desktop.
+Separating desktop access first gave 593 private and 55 system cases with four
+intentional overlaps. The system run checks native behavior. The private run
+owns the original Mac pixel comparisons. Moving 124 scenarios to Chromium and
+adding a Vim return-to-typing case left 521 Electron scenarios, 472 private
+and 53 system with the same four overlaps. No comparison thresholds changed.
+
+| Local Mac, six workers, five runs per group | Before moving cases | After moving cases |
+| --- | ---: | ---: |
+| Private Playwright duration, median | 172.07 s | 149.50 s |
+| Range | 163.20–214.69 s | 131.14–157.08 s |
+| Sum of test durations, median | 892.33 s | 802.44 s |
+| Electron launches per run | 612 | 511 |
+| Launch time across workers, median | 512.13 s | 467.17 s |
+| Launch share of summed time, median | 57.4% | 58.2% |
+
+The observed difference was 22.57 s (13.1%). Samples ran in chronological
+groups without concurrent suites, retries or skips. Two earlier samples predated
+the final clipboard key guard. The preceding three runs with that guard ranged
+from 163.20 to 214.69 s. The single pre-isolation run took 161.03 s. The five
+final times increased in sequence. Host load and startup cost can vary.
+The 122 transferred private cases had used 134.77 summed seconds at the median.
+The 471 retained private cases went from 758.77 to 801.03 summed seconds at
+the median. The other two transferred cases came from the system group.
+The extra time outside Playwright, including the build, was 0.90–0.99 s for
+the two timed earlier commands and 0.90–1.00 s for the five later ones.
+The private group excludes system validation. All remaining system cases passed
+in the earlier 55-case serial run in 25.91 s on a free Mac. These timings do
+not measure combined end-to-end validation.
+
+In one focused pair of nine specs covering drag, Vim, expansion, scrolling,
+Find and tabs, Electron went from 216 to 115 cases, 190 to 109 launches and
+51.77 to 37.41 s. The full component suite grew from 168 to 293 cases.
+Local headless Chrome took 9.60 s before and 13.03 s after. An offline Linux
+arm64 experiment took 20.12 s before the final modifier and undo test refinements.
+These results do not predict Ubuntu runner duration.
+
+A 90 s target at six workers allows at most 540 summed test seconds even with
+perfect scheduling. The post-migration median would require at least
+262.44 s less work at the observed costs. Launch time includes process cleanup,
+Electron startup, the first window and readiness assertions. In one four-file
+control, the existing reload groups cut launches from 61 to 41 and wall time
+from 22.85 to 20.21 s. Keep fresh processes as the default. This subset does
+not establish a suite-wide benefit from broader sharing. Native state, session
+caches and media overrides can survive a renderer reload.
+
+CI discovery moved 116 cases from Mac to Linux and restored four Mac branches
+to the shared selection. Mac-only cases fell from 456 to 281. The 307 Mac and
+240 Linux executions overlap on 26 cases. Local Xvfb covered the final Linux
+selection. Two Linux shards use available parallel capacity, with an extra
+setup and build. Compare slowest shard, queue delay and total Mac minutes,
+including the native smoke step, before attributing a hosted saving.
