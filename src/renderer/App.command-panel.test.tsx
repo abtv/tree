@@ -3,17 +3,13 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { createAppHarness } from './test/app-harness'
 
-// The command panel borrows editor focus without ending the Vim mode it interrupts. use-command-panel.test.tsx owns
-// opening and selection restoration per mode with a fixed mode; this real App and store check that the mode itself
-// survives the borrowed focus. e2e/electron/command-panel.spec.ts keeps Replace with its buffer and Visual with a
-// further motion.
 const vimMode = () => screen.getByLabelText('Vim mode').textContent
 
 // @requirement PRODUCT.md §20.2.28
 it.each([
-  ['INSERT', 'i'],
-  ['VISUAL NODE', 'V'],
-])('resumes %s and its selection after the shortcut panel is cancelled', async (mode, key) => {
+  ['INSERT', 'i', 'NORMAL'],
+  ['VISUAL NODE', 'V', 'VISUAL NODE'],
+])('opens from %s and keeps the resulting mode after cancellation', async (mode, key, result) => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
@@ -29,13 +25,15 @@ it.each([
   const command = screen.getByRole('combobox', { name: 'Command' })
 
   expect(command).toHaveFocus()
+  expect(vimMode()).toBe(result)
 
   await f.press(command, 'Escape')
 
   expect(screen.queryByRole('combobox', { name: 'Command' })).toBeNull()
-  expect(vimMode()).toBe(mode)
+  expect(vimMode()).toBe(result)
   expect(editor()).toHaveFocus()
-  expect(f.selection(editor())).toEqual(before)
+  if (mode === 'INSERT') expect(f.selection(editor())).toMatchObject({ start: 2, end: 3 })
+  else expect(f.selection(editor())).toEqual(before)
 })
 
 // @requirement PRODUCT.md §20.2.28

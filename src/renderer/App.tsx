@@ -344,6 +344,11 @@ export function App({
       const drafting = store.search.session.getSnapshot().draft !== undefined
       if (drafting) store.search.cancelDraft()
       if (drafting || findFocused || active?.matches('.open-actions')) restoreSearchFocus()
+      if (vimEnabled && vimTextCommandState.mode === 'insert') {
+        // Interrupt typing without recording a dot repeat, then capture the Normal block for dismissal.
+        beforeViewChange()
+        setVimEditing(true)
+      }
     },
     toggleKeyword: panelToggleKeyword,
   })

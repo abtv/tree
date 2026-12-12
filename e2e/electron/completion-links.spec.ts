@@ -46,7 +46,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
         },
         location: { currentParentId: null, selectedNodeId: 'one' },
       })
-      const { window } = await launchTree(userDataDir)
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       const editor = window.getByRole('textbox', { name: 'Node 1', exact: true })
       const link = editor.locator('a')
       const neighbor = window.getByRole('textbox', { name: 'Node 2', exact: true }).locator('a')
@@ -54,6 +54,8 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
       for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
         await setAppearance(window, appearance)
         await editor.focus()
+        // Opening the panel ends Insert, so each appearance needs a fresh native selection.
+        if (mode === 'vim') await window.keyboard.press('i')
         await window.keyboard.press('Meta+a')
         await expect(editor).toHaveClass(/select-all/)
         const highlight = await link.evaluate((element) => {
@@ -87,6 +89,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
 
         await window.keyboard.press('Escape')
         await expect(editor).toBeFocused()
+        if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
         await setCursor(editor, 0)
         await expect(link).not.toHaveClass(/link-selected/)
         await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')

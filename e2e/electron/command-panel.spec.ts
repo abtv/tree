@@ -667,10 +667,39 @@ test.describe('Command panel application shortcut', () => {
     })
   })
 
-  test.describe('Vim mode suspension', () => {
+  test.describe('Vim mode transitions', () => {
     test.use({ editingMode: 'vim' })
-    // App.command-panel.test.tsx resumes Insert and whole-node Visual through the real App and store. Replace keeps
-    // its pending buffer across the native focus change, and character Visual keeps extending its native selection.
+
+    // @requirement PRODUCT.md §20.2.28
+    test('returns from Insert to a working Normal caret', { tag: '@input' }, async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'one', text: 'alpha', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'one' },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const editor = node(window, 1)
+      await editor.focus()
+      await window.keyboard.press('A')
+      await window.keyboard.type('XY')
+
+      await window.keyboard.press('Meta+Shift+p')
+
+      await expect(window.getByRole('combobox')).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+
+      await window.keyboard.press('h')
+      await window.keyboard.press('x')
+
+      await expect(editor).toHaveValue('alphaY')
+      await window.keyboard.press('u')
+      await expect(editor).toHaveValue('alphaXY')
+    })
+
     for (const [mode, key] of [
       ['REPLACE', 'R'],
       ['VISUAL', 'v'],

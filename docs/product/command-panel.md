@@ -11,11 +11,11 @@
 
 #### 20.2.28 Command Panel
 
-`Cmd+Shift+P` opens the command panel in standard editing and every Vim mode. With Vim editing enabled, `:` also opens it in Normal mode; in other modes `:` retains its ordinary key behavior. Opening discards any pending count or unfinished command, preserving the editing mode, selection and edit session.
+`Cmd+Shift+P` opens the command panel in standard editing and every Vim mode. With Vim editing enabled, `:` also opens it in Normal mode; in other modes `:` retains its ordinary key behavior. Opening discards any pending count or unfinished command. From Insert, opening ends the typing session and enters Normal at the current caret before the panel takes focus. Closing the panel does not resume Insert. Other modes retain their selection and edit session.
 
 Opening also dismisses the current five-second export-success notice (§24.3, §25.2). Closing the panel does not restore it. Archive progress and results that require acknowledgement, including errors and missing-image warnings, remain visible under §20.2.7.
 
-`Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the previous editor focus, node, mode and selection, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
+`Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the editor focus, node, mode and selection captured when the panel took focus, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
 
 Desktop opens a compact action palette centered above the status bar. Standard editing also offers an `Actions…` button. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
 
