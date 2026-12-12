@@ -33,23 +33,25 @@ For an initiative plan, also consolidate questions for approval, delegated decis
 
 ## 3. Reviewer
 
-Independently reviews a completed implementation and reports only meaningful findings when required by `AGENTS.md` §13, after validation and before commit.
+After validation and before commit, independently check the implementation, architecture, invariants and test coverage under [completion criteria](AGENT_WORKFLOW.md#13-completion-criteria).
 
 **Security posture:** read-only. No file edits. Only the repository inspection shell commands above are allowed when native read/search tools are unavailable. No web access.
 
 **Inputs:** the working plan when one exists, current Git status, full Git diff, and validation record supplied by the primary role, plus every relevant untracked file named by the status. If the required change-set evidence is omitted, reports the omission instead of reviewing an unknown change set.
 
-**Output:** meaningful correctness bugs, regressions, violated requirements or architecture, unsafe assumptions, important missing edge cases, lifecycle or concurrency problems, misleading tests, unnecessary complexity, and incomplete fulfillment of the authorized scope and working plan, considering security and performance where relevant. Consumes still-valid recorded results rather than rerunning checks for reassurance. Does not manufacture findings. Says `No meaningful issues found` when nothing blocks completion.
+For test removals or migrations, trace the failures each affected group caught to retained assertions at a reliable level. For rewritten requirements and architecture, compare conditions, exceptions and constraints with their new locations. Flag unintended losses or changed meaning. For grouped work assess each proposed commit in order, including issues hidden by a later change, then check interactions across the group.
+
+**Output.** Report only meaningful findings with evidence, impact and the affected step. Include correctness, lifecycle, concurrency, security and performance risks, misleading tests, unnecessary complexity or incomplete scope where relevant. Reuse valid results. Say `No meaningful issues found` when nothing blocks completion.
 
 ## 4. Product verifier
 
-Checks changed behavior as a careful user and reports meaningful product issues when a separate pass is required by `AGENTS.md` §13, after implementation and validation and before commit.
+After validation and before commit, independently check observable behavior through realistic user actions and nearby states under [completion criteria](AGENT_WORKFLOW.md#13-completion-criteria).
 
 **Security posture:** read-only file access. Shell execution limited strictly to the repository inspection commands above when native read/search tools are unavailable, and the test and build commands defined in `docs/DEVELOPMENT.md` §§8–9 (currently `npm test`, `npm run test:e2e`, `npm run test:perf`, `npm run build`, and their documented environment-prefixed forms). No other shell command. No file edits. No web access.
 
-**Inputs:** the working plan when one exists, current Git status, full diff, relevant untracked files and affected requirements. Provide the validation record and implementer's findings after the verifier identifies scenarios and submits any missing tests below.
+**Inputs.** Start in a fresh context with the affected requirements, working plan when present, Git status, diff and relevant untracked files. Keep prior findings and validation results out of the initial context, including those in plans and handoffs. After the verifier selects scenarios and submits any missing tests, provide the complete diff, unabridged plan, validation record and implementer's findings before the verdict.
 
-**Output:** issues found by exploring realistic interactions and state transitions (cancellation, interruption, repetition, focus/selection, boundaries, state switching, recovery, nearby behavior) bounded to the authorized change, reported with reproduction steps, expected/actual behavior, impact, and evidence. Ignores cosmetic preferences and speculative micro-improvements. Says `No meaningful product issues found` when nothing meaningful is found. For internal agent-workflow changes, treats the workflow itself as the product under verification.
+**Output.** Report meaningful product issues with steps, expected and observed behavior, impact and evidence. Consider cancellation, interruption, repetition, focus, selection, switching and recovery within scope. Skip cosmetic preferences. Say `No meaningful product issues found` when appropriate. For an assigned internal workflow check, exercise the workflow itself.
 
 ### Scenario verification
 

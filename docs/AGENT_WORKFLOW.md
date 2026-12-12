@@ -372,7 +372,7 @@ Keep each document focused on its responsibility:
 
 ## 12. Git
 
-Inspect pre-existing changes before editing and work around them. Preserve user changes and append-only history. Keep unrelated refactoring separate. Prefer one logical task per commit. After required checks and review, inspect `git status` and `git diff`, stage only intended files and commit unless the owner withheld approval.
+Inspect pre-existing changes before editing and work around them. Preserve user changes and append-only history. Keep unrelated refactoring separate. Prefer one logical task per commit. After required checks and review, inspect `git status` and `git diff`, stage only intended files and commit unless the owner withheld approval. When sharing a review under §13, verify each staged change matches its reviewed step before committing it.
 
 Use “Commit messages” when committing, “Immediate follow-up fixes” for a failed latest fix, “Session boundaries” for continuation or recovery, “Delivery reports” when handing off and “New-session prompts” only on request. When another authorized task follows in this session, give only a brief progress update.
 
@@ -442,11 +442,15 @@ Check scope, repository coherence and the highest applicable passing validation 
 
 When a working plan is required, satisfy it and extract durable knowledge before deleting it.
 
-The primary reviews every completed diff against the request, tests, policy and validation evidence, including the affected-test assessment in §9. Require independent code review for shared interaction state, process or persistence boundaries, major architecture and High Risk changes under `docs/DEVELOPMENT.md` §9.
+The primary reviews every completed diff against the request, tests, policy and validation evidence, including the affected-test assessment in §9.
 
-Verify changed user-visible behavior and nearby states. The primary checks contained flows. A separate product verifier checks changes across interaction states or process/platform boundaries and other High Risk user-visible changes. Contained internal changes need neither separate role.
+Use an independent [reviewer](AGENT_ROLES.md#3-reviewer) for shared interaction state, process or persistence boundaries, major architecture and High Risk changes under Development §9. Also require review for bulk test removals or migrations that risk losing coverage and for rewrites that could lose requirements, exceptions or architectural constraints. These risks apply even to Low or Minimal Risk changes.
 
-Share valid validation evidence with review roles. Follow [Agent Roles §4](AGENT_ROLES.md#4-product-verifier) for the verifier's independent scenario selection before sharing results. Use its temporary test procedure only for running interactions without adequate coverage at the appropriate level.
+Verify changed user-visible behavior and nearby states. The primary checks contained flows. A separate [product verifier](AGENT_ROLES.md#4-product-verifier) checks changes across interaction states or process/platform boundaries and other High Risk user-visible changes. Ordinary internal edits outside the review triggers need neither role.
+
+One reviewer pass may cover related, authorized tasks with a common review question. Before the first commit, validate each intended revision and have the reviewer assess each step and their combined effect. For A then B, supply the diff and evidence for A, the incremental diff for B and the cumulative diff and evidence for A+B. Preserve task order, budgets, records, product verification and separate commits. Review separately if a step needs earlier approval, review or commit, or if any intermediate revision cannot be verified.
+
+After validation, the two roles may work in parallel on the same revision in separate contexts if they can avoid contention for files, artifacts and test resources. Keep test runs serial under §10. Give the reviewer the validation record immediately. Follow [Agent Roles §4](AGENT_ROLES.md#4-product-verifier) for the verifier's independent scenario selection and evidence order. Keep the two assessments independent until both report.
 
 Resolve meaningful findings and rerun affected checks. Repeat a pass only when corrections materially invalidate it. A full repeat is required only for substantial, architectural, high-risk or likely-regressive corrections. `No meaningful issues found` and `No meaningful product issues found` are successful outcomes when those roles are used.
 

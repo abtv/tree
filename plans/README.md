@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Agent delegation](agent-delegation.md) | In progress | D2, separate review and verification |
+| [Agent delegation](agent-delegation.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Shared skill review](skill-review.md) | Awaiting owner acceptance | Owner deferred client trials. Retire after confirmation that no items remain |
 | [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Testing strategy, second stage](testing-strategy.md) | Awaiting owner acceptance | Owner acceptance of the second stage. Keep the first review separate |
