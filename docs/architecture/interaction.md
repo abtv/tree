@@ -35,7 +35,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * local search, the search prompt and the global search popup;
 * the image preview and its transform hook;
 * the workspace tabs hook and tab keys;
-* the read-only outline of Deleted Nodes and its navigation.
+* the outline of Deleted Nodes, its navigation and its whole-branch cut command.
 
 A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
 

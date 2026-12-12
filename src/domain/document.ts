@@ -68,6 +68,8 @@ export {
   normalizeVisibleLocation,
   pasteMultilineText,
   pasteText,
+  releaseMovedNodes,
+  removeFromTrash,
   removeTextRange,
   replaceSiblingRange,
   shiftSiblingRange,

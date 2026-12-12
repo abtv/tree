@@ -16,6 +16,8 @@ The shared smoke scenario (`e2e/smoke/scenario.mts`) exercises Insert, Find, his
 
 ## Mode and command families
 
+On desktop, Normal `dd` cuts from notes or Deleted Nodes (§27.6). A put in notes uses the same register across tabs. See `e2e/electron/trash.spec.ts` (“moves cuts between notes and Deleted Nodes”), `src/application/editor-store-workspace-tabs.test.ts` and `src/application/editor-store.property.test.ts` for move identity, counts, history and clipboard coverage.
+
 `Ctrl+L` toggles visible-node line numbers in every editing mode (PRODUCT §2.1.1).
 **Vim divergence:** the owner requested this application shortcut instead of Vim's
 Normal-mode screen redraw. It preserves pending commands, selection and editing

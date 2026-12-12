@@ -20,6 +20,7 @@ import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
+import { cutDeletedNodes } from './vim-structural-repeat'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
@@ -134,11 +135,16 @@ export function App({
   const trashOpen = workspaceTabsAvailable && tabs.tabs[tabs.active]?.trash === true
   const hasTrash = workspaceTabsAvailable && tabs.tabs.some((tab) => tab.trash)
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
-  const trashStore = useMemo(() => {
-    if (!hasTrash) return undefined
+  const [outline, setOutline] = useState<{ roots: readonly TreeNode[] | undefined; store: EditorStore }>()
+  if (!hasTrash && outline) setOutline(undefined)
+  if (hasTrash && (!outline || outline.roots !== deletedRoots)) {
     const roots = deletedRoots?.length ? deletedRoots : [{ id: 'empty-trash', text: '', children: [] }]
-    return createOutlineStore(roots, { currentParentId: null, selectedNodeId: roots[0]!.id })
-  }, [hasTrash, deletedRoots])
+    setOutline({
+      roots: deletedRoots,
+      store: createOutlineStore(roots, { currentParentId: null, selectedNodeId: roots[0]!.id }),
+    })
+  }
+  const trashStore = outline?.store
   const updateBlocked =
     previewAttachmentId !== undefined || (state.status === 'ready' && state.quitWithoutSavingPrompt === true)
   useEffect(() => {
@@ -733,7 +739,6 @@ export function App({
       ) : null}
       {trashOpen && trashStore ? (
         <ReadOnlyOutline
-          key={deletedRoots?.[0]?.id ?? 'empty'}
           store={trashStore}
           title="Deleted Nodes"
           empty={!deletedRoots?.length}
@@ -746,6 +751,11 @@ export function App({
           statusTarget={outlineStatusTarget}
           controlsRef={outlineControls}
           onClose={closeTrashView}
+          onDelete={(count) => {
+            if (!cutDeletedNodes(store, trashStore, vimTextCommandState, count)) return
+            const latest = store.getSnapshot()
+            if (latest.status === 'ready') setOutline({ roots: latest.document.trash, store: trashStore })
+          }}
           onHistory={(action) => {
             store[action]()
             const { tabs, active } = store.getWorkspaceTabs()

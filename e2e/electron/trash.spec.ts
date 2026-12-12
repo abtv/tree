@@ -11,10 +11,12 @@ import {
   describeForEachEditingMode,
   expect,
   launchTree,
+  lockSystemClipboard,
   node,
   seedDocument,
   setMainWindowBounds,
   test,
+  unlockSystemClipboard,
 } from './fixtures'
 import { solidPng } from './solid-png'
 
@@ -31,7 +33,7 @@ const fieldNotes = {
     },
   ],
 }
-const outline = (page: Page) => page.getByRole('region', { name: 'Deleted Nodes (read only)' })
+const outline = (page: Page) => page.getByRole('region', { name: 'Deleted Nodes', exact: true })
 const trashTab = (page: Page) => page.getByRole('tab', { name: 'Deleted Nodes', exact: true })
 const topLevel = (page: Page) => page.getByRole('tab', { name: 'Top level', exact: true })
 
@@ -192,6 +194,71 @@ test.describe('Trash in standard editing', () => {
 
 test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §27.6
+  // @requirement PRODUCT.md §20.2.21
+  test('moves cuts between notes and Deleted Nodes', { tag: '@boundary' }, async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: { roots: [fieldNotes, notebook], trash: [archived] },
+      location: { currentParentId: null, selectedNodeId: fieldNotes.id },
+    })
+    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const rows = outline(window).locator('.node-row .node-text')
+    const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+    await node(window, 1).focus()
+    await lockSystemClipboard()
+
+    await window.keyboard.type('dd')
+    await expect.poll(clipboard).toBe('Field notes')
+    unlockSystemClipboard()
+    await openTrash(window)
+    await expect(rows).toHaveText(['Field notes', 'Previous outline'])
+    await window.keyboard.type('gtp')
+    await expect(node(window, 2)).toHaveValue('Field notes')
+    await window.keyboard.type('gt')
+    await expect(rows).toHaveText(['Previous outline'])
+
+    await window.keyboard.press('u')
+    await expect(node(window, 1)).toHaveValue('Project notebook')
+    await openTrash(window)
+    await window.keyboard.type('zajj')
+    await expect(rows.nth(2)).toBeFocused()
+    await lockSystemClipboard()
+    await window.keyboard.type('dd')
+    await expect.poll(clipboard).toBe('Reference image')
+    unlockSystemClipboard()
+
+    await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
+    await expect(rows.nth(1)).toBeFocused()
+    await expect(window.locator('.status-controls .vim-mode')).toHaveText('NORMAL')
+    await window.screenshot({ path: testInfo.outputPath('after-deleted-cut.png') })
+    await window.keyboard.type('gtP')
+    await expect(node(window, 1)).toHaveValue('Reference image')
+    await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+    await closeApp(app)
+
+    const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
+    await expect(node(restarted.window, 1)).toHaveValue('Reference image')
+    await expect(restarted.window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+    await openTrash(restarted.window)
+    await restarted.window.keyboard.type('za')
+    await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
+      'Field notes',
+      'North entrance',
+      'Previous outline',
+    ])
+    await restarted.window.keyboard.type('2dd')
+    await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+    await restarted.window.keyboard.press('u')
+    await openTrash(restarted.window)
+    await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
+      'Field notes',
+      'Previous outline',
+    ])
+  })
+
   test(
     'uses Vim navigation, tab switching and shared history in a long deleted branch',
     {

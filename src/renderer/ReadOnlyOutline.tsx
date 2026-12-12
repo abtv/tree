@@ -47,6 +47,7 @@ export interface ReadOnlyOutlineProps {
   statusTarget: HTMLElement | null
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
+  onDelete(count: number): void
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
@@ -86,6 +87,7 @@ function ReadyReadOnlyOutline({
   statusTarget,
   controlsRef,
   onClose,
+  onDelete,
   onHistory,
   handleTabKey,
   vimEnabled,
@@ -244,7 +246,7 @@ function ReadyReadOnlyOutline({
       />
       <section
         className={`read-only-outline vim-state-${mode}`}
-        aria-label={`${title} (read only)`}
+        aria-label={title}
         data-editor-focus-borrow
         ref={view}
         onKeyDown={(event) => {
@@ -296,6 +298,9 @@ function ReadyReadOnlyOutline({
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
             openFind,
+            deleteRange: (count) => {
+              if (vimEnabled && !empty) onDelete(count)
+            },
           })
         }}
       >
@@ -368,7 +373,9 @@ function ReadyReadOnlyOutline({
                   <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
                 </div>
               ) : null}
-              <span className={`vim-mode vim-mode-${mode}`}>{mode === 'visual' ? 'VISUAL' : 'READ ONLY'}</span>
+              <span className={`vim-mode vim-mode-${mode}`}>
+                {mode === 'visual' ? 'VISUAL' : vimEnabled && !empty ? 'NORMAL' : 'READ ONLY'}
+              </span>
             </>,
             statusTarget,
           )}

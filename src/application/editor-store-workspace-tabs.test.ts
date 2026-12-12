@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EditorStore, type EditorServices } from './editor-store'
 import type { ReadySnapshot } from './editor-runtime-state'
+import { createOutlineStore } from './read-only-outline'
 import type { Document, PersistedEditorState, PersistedWorkspaceTabs, TreeNode } from '../domain/document'
 
 const node = (id: string, children: TreeNode[] = [], text = id): TreeNode => ({ id, text, children })
@@ -49,6 +50,65 @@ async function open({
 }
 
 const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
+
+// @requirement PRODUCT.md §27.6
+describe('Deleted Nodes cuts', () => {
+  it('retains a cut after a refused put and distinguishes a later deletion of the same node', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const nodes = store.deleteSiblingRange(1)!
+    const source = { nodes, sourceIds: ['a'] }
+
+    expect(store.pasteNodeForest('other', 'after', source, 1_000_000_000)).toBe(false)
+    expect(ready(store).document.trash).toEqual(nodes)
+
+    store.undo()
+    store.selectNode('a', 0)
+    store.deleteSelected()
+    expect(store.pasteNodeForest('other', 'before', source)).toBe(true)
+
+    expect(ready(store).document.trash).toEqual(nodes)
+    expect(ready(store).document.roots[0]!.id).not.toBe('a')
+  })
+
+  it('keeps unrelated deletions and exchanges a Visual selection for the cut only once', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const nodes = store.deleteSiblingRange(1)!
+    const source = { nodes, sourceIds: ['a'] }
+
+    store.applyNodeVisual('p', 'other', 'other', source)
+
+    expect(ready(store).document.trash).toEqual([document.roots[1]])
+    const inserted = ready(store).location.selectedNodeId
+    expect(store.pasteNodeForest(inserted, 'before', source)).toBe(true)
+    expect(ready(store).document.trash).toEqual([document.roots[1]])
+    expect(ready(store).document.roots).toHaveLength(2)
+  })
+
+  it('keeps the heading, rejects stale views and saves a nested cut without changing the live place', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.deleteSelected()
+    const roots = ready(store).document.trash!
+    const outline = createOutlineStore(roots, { currentParentId: 'a', selectedNodeId: 'a' })
+    await outline.initialize()
+
+    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    store.openWorkspaceTab(0, 'trash')
+    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    outline.selectNode('b', 0)
+    expect(store.deleteFromTrash(outline, 9)).toEqual(roots[0]!.children)
+    await store.flushPersistence()
+
+    expect(ready(outline).location).toEqual({ currentParentId: 'a', selectedNodeId: 'a' })
+    expect(ready(store).document.roots).toEqual([document.roots[1]])
+    expect(saves.at(-1)?.document.trash).toEqual([node('a')])
+    store.undo()
+    expect(ready(store).document.trash).toBe(roots)
+    store.openWorkspaceTab(0, 'trash')
+    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    store.redo()
+    expect(ready(store).document.trash).toEqual([node('a')])
+  })
+})
 
 // @requirement PRODUCT.md §27.6
 it('applies history in the live tab even when the Trash tab has the same underlying place', async () => {

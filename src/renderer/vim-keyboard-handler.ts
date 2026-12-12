@@ -1,6 +1,6 @@
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import { canRepeatStructuralChange, copyDeletedNodes } from './vim-structural-repeat'
-import { forestRegister } from './vim-edit-session'
+import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
@@ -392,7 +392,7 @@ export function handleVimKey(
         // One undoable command for the whole range; the register changes only after it succeeded.
         const removed = store.deleteSiblingRange(parseCount(pending.count))
         if (removed !== undefined) {
-          vim.register.current = forestRegister(removed)
+          vim.register.current = cutRegister(removed)
           recordRepeatChange(commandState, { kind: 'structural-delete', span: removed.length })
           copyDeletedNodes(store, removed, imageCaret)
         }

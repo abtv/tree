@@ -2,8 +2,10 @@ import type { EditorStore } from '../application/editor-store'
 import { canRepeatVimForest, canRepeatVimText, MAX_VIM_STRUCTURAL_REPEATS } from '../domain/vim-repeat-limits'
 import { vimNormalClipboardContent } from '../application/vim-clipboard-content'
 import { locateNode, type TreeNode } from '../domain/document'
-import { forestRegister, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
+import { cutRegister, forestRegister, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
+import { recordRepeatChange } from './vim-command-state'
 import type { VimStructuralChange } from './vim-keyboard-types'
+import type { VimTextCommandState } from './vim-session-finish'
 
 interface StructuralRepeatDeps {
   store: EditorStore
@@ -22,6 +24,23 @@ export function copyDeletedNodes(
   void store
     .copyVimContent(vimNormalClipboardContent(removed, imageCaret))
     .catch((error: unknown) => store.reportError(error))
+}
+
+export function cutDeletedNodes(
+  store: EditorStore,
+  outline: EditorStore,
+  { register, commandState }: Pick<VimTextCommandState, 'register' | 'commandState'>,
+  count: number,
+): boolean {
+  if (!register) return false
+  const removed = store.deleteFromTrash(outline, count)
+  if (!removed) return false
+
+  // Undo can restore these entries. A later put must leave the restored archive intact.
+  register.current = forestRegister(removed)
+  recordRepeatChange(commandState, { kind: 'structural-delete', span: removed.length })
+  copyDeletedNodes(store, removed, removed[0]!.text === '' && removed[0]!.attachment !== undefined)
+  return true
 }
 
 /** Check the full counted dot before its first undoable operation. */
@@ -56,7 +75,7 @@ export function repeatStructural(
     if (located === undefined || located.siblings.length - located.index < span) return false
     const removed = store.deleteSiblingRange(span)
     if (removed === undefined) return false
-    session.register = forestRegister(removed)
+    session.register = cutRegister(removed)
     copyDeletedNodes(store, removed, imageCaret ?? (located.node.text === '' && located.node.attachment !== undefined))
     return true
   } else if (change.kind === 'structural-open' || change.kind === 'structural-child-open') {

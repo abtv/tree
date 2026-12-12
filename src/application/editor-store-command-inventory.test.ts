@@ -77,6 +77,7 @@ const exclusions: Record<string, string> = {
   createSiblingWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   createChildWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   deleteSiblingRange: 'Counted subtree deletion needs generated sibling spans; covered by dedicated store tests.',
+  deleteFromTrash: 'Requires a separate Deleted Nodes outline; covered by the workspace tab tests.',
   pasteNodeForest: 'Node-register paste needs generated forest/register state; clipboard paste is generated instead.',
   applyNodeVisual: 'Whole-node Visual commands need generated selection spans and register state.',
   canShiftNodeVisualOutWithinCurrentParent:

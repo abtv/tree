@@ -448,13 +448,36 @@ function withDeletedNodes(
   const retained = deleted.filter(hasRetainedContent)
   if (retained.length === 0) return document
   const previous = document.trash ?? EMPTY_TRASH
-  const added = retained.slice(0, TRASH_LIMIT)
+  // Give each deletion a distinct root identity, even after undo and another deletion of the same node.
+  const added = retained.slice(0, TRASH_LIMIT).map((node) => ({ ...node }))
   const kept = TRASH_LIMIT - added.length
   const trash = added.concat(previous.slice(0, kept))
   // Empty leaves hold no image, so the removed images are those of the retained branches unless the limit cut some.
   const addedImages = added.length === retained.length ? removedImages : countAttachmentIdsByTraversal(added)
   updateTrashAttachmentSummary(previous, trash, addedImages, previous.slice(kept))
   return { ...document, trash }
+}
+
+export function removeFromTrash(
+  document: Document,
+  remaining: readonly TreeNode[],
+  removed: readonly TreeNode[],
+): Document {
+  const { trash, ...live } = document
+  if (!trash || !removed.length) return document
+  const next = remaining.length ? { ...live, trash: remaining } : live
+  if (remaining.length) updateTrashAttachmentSummary(trash, remaining, new Map(), removed)
+  inheritAttachmentIds(document, next)
+  shareIndex(document, next)
+  return next
+}
+
+/** Only the register from this exact cut shares roots with the archive. */
+export function releaseMovedNodes(document: Document, nodes: readonly TreeNode[]): Document {
+  if (!document.trash?.length) return document
+  const archived = new Set(document.trash)
+  const moved = nodes.filter((node) => archived.delete(node))
+  return moved.length ? removeFromTrash(document, [...archived], moved) : document
 }
 
 export function moveSibling(document: Document, nodeId: NodeId, destinationIndex: number): Document {

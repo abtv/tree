@@ -162,6 +162,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     deleteSelected: vi.fn(() => false),
     backspaceAtStart: vi.fn(() => false),
     deleteSiblingRange: vi.fn(() => undefined),
+    deleteFromTrash: vi.fn(() => undefined),
     pasteNodeForest: vi.fn(() => false),
     applyNodeVisual: vi.fn(() => undefined),
     shiftNodeVisual: vi.fn(() => 0),

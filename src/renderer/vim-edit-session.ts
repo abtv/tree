@@ -103,7 +103,7 @@ function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' 
 /**
  * The single owner of the renderer-local Vim register and the one pending Insert or Replace
  * session. The `begin*`/`take*` transitions are the only writers of the pending sessions. A
- * structural register value is a forest: `visualCommandRegister` and `forestRegister` produce it,
+ * structural register value is a forest: `visualCommandRegister`, `cutRegister` and `forestRegister` produce it,
  * and counted `yy` assigns the sibling forest it selected. The text commands assign the yanked or
  * deleted text directly.
  * Every other export here is a pure function. This module must stay free of React, DOM, Electron,
@@ -236,7 +236,12 @@ export function visualCommandRegister(command: NodeVisualCommand, result: NodeFo
   return 'ydxcsp'.includes(command) ? { kind: 'nodes', value: result } : undefined
 }
 
-/** The register entry for yanked or deleted sibling subtrees: copies of them, with their source IDs. */
+/** Keep the immutable roots of a cut so a put can identify its exact archive entries. */
+export function cutRegister(nodes: readonly TreeNode[]): VimRegister {
+  return { kind: 'nodes', value: { nodes, sourceIds: nodes.map((node) => node.id) } }
+}
+
+/** A yank is always a copy. */
 export function forestRegister(nodes: readonly TreeNode[]): VimRegister {
   return { kind: 'nodes', value: { nodes: nodes.map(cloneNode), sourceIds: nodes.map((node) => node.id) } }
 }

@@ -10,6 +10,7 @@ import {
   MAX_DOCUMENT_DEPTH,
   MAX_DOCUMENT_DEPTH_ERROR,
   nodePath,
+  releaseMovedNodes,
   replaceSiblingRange,
   requireNode,
   shiftSiblingRange,
@@ -336,7 +337,7 @@ export function nodeVisualTransition(
   const deletesNodes =
     command === 'd' || command === 'x' || command === 'c' || command === 's' || command === 'p' || command === 'P'
   let nextDocument = replaceSiblingRange(
-    document,
+    command === 'p' || command === 'P' ? releaseMovedNodes(document, source!.nodes) : document,
     first.id,
     selected.length,
     replacements,

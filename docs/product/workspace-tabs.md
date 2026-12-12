@@ -66,7 +66,12 @@ On desktop, deleting whole nodes keeps their complete branches in the Deleted No
 
 **Show Deleted Nodes** in the command panel and **Deleted Nodes** in Global Search open the same workspace tab, or select it when it is already open. The tab uses the ordinary tab controls and shows a bin icon with the title `Deleted Nodes`. It shows deleted roots collapsed on first opening. When the list is empty, a silver bin and the caption `No deleted nodes` below it appear together at the horizontal and vertical center of the content area.
 
-A user can expand and enter branches, find and copy text, and view images. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on a Deleted Nodes row. The outline is read-only and offers no command to restore a chosen entry. Global Search returns live notes and desktop destinations (§20.14).
+A user can expand and enter branches, find and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on a Deleted Nodes row. Global Search returns live notes and desktop destinations (§20.14).
+
+* In notes, Normal `dd` immediately retains deleted branches as above. Successfully putting that cut into notes (§20.2.21, §20.2.23) completes a move. Tree removes the corresponding entries in the same undo step as the put. A failed put, a yank, or another deletion does not complete the move. Without a put, the entries remain under the ordinary retention rules.
+* In Deleted Nodes, Normal `dd` cuts a branch at any level into the same Vim register. Counts, the heading guard, sibling order, selection after deletion and clipboard export follow the notes rules (§20.2.16, §20.2.22). Removing the last branch leaves the empty view selected. The command adds no new entry. Use `p` or `P` in notes to put the cut there. Closing the app clears the register and undo history.
+* After a cut in Deleted Nodes, `.` in notes repeats the deletion with the actual number of branches cut (§20.2.19). Undo restores the deleted branches in Deleted Nodes. A subsequent put in notes leaves those restored branches in place.
+* The mode badge shows `NORMAL` on a branch with Vim enabled, `VISUAL` during text selection, and otherwise `READ ONLY`. Standard editing cannot delete from this tab.
 
 Undo and Redo invoked in Deleted Nodes act on the shared session history (§10), including changes to deleted branches. A successful command shows the change in a notes tab. A command with no history entry leaves Deleted Nodes active. Opening a live Search result or choosing the top-level breadcrumb also switches to a notes tab. Local Find closes when leaving the tab.
 

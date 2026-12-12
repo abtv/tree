@@ -176,7 +176,7 @@ Query preparation and matching retain only the current terms, result list and an
 #### 20.14.7 Opening and Dismissing Results
 
 * Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, Search uses the ordinary tab rule (§27.5).
-* Choosing `Deleted Nodes` on desktop opens or selects its read-only tab (§27.6).
+* Choosing `Deleted Nodes` on desktop opens or selects its tab (§27.6).
 
 * Enter or clicking a result (or a browser group heading) closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself, including when it reuses an open workspace tab. Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). A desktop leaf with its own open tab opens there. For other leaves, Tree shows the parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
 * On desktop, Search reuses a tab that already shows the location this rule opens: the target’s own tab for a branch or a leaf that already has one, otherwise its parent for a leaf. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab, it keeps its caret.

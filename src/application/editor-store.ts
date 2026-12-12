@@ -11,6 +11,8 @@ import {
   locateNode,
   normalizeVisibleLocation,
   parsePersistedState,
+  releaseMovedNodes,
+  removeFromTrash,
   replaceLinkedText,
   replaceLinkedTextRanges,
   replayLinkedTextSplices,
@@ -1824,6 +1826,39 @@ export class EditorStore {
     return removed
   }
 
+  public deleteFromTrash(outline: EditorStore, count: number): readonly TreeNode[] | undefined {
+    const state = this.runtime.ready()
+    const view = outline.getSnapshot()
+    if (
+      this.isPersistenceLocked() ||
+      !this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash ||
+      view.status !== 'ready' ||
+      view.document.roots !== state.document.trash
+    )
+      return undefined
+
+    const result = deleteSiblingRangeTransition(view.document, view.location, count, () => 'empty-trash')
+    if (!result) return undefined
+    const { removed, transition } = result
+    const remaining =
+      removed.length === view.document.roots.length && view.document.roots[0] === removed[0]
+        ? []
+        : transition.document.roots
+    const next = removeFromTrash(state.document, remaining, removed)
+    if (!this.applyStructural(next, state.location, state.focus)) return undefined
+    this.queueAttachmentCleanup()
+    outline.runtime.replaceReady(
+      {
+        ...view,
+        document: transition.document,
+        location: transition.location,
+        focus: outline.runtime.newFocus(transition.focus.nodeId, 0),
+      },
+      true,
+    )
+    return removed
+  }
+
   /**
    * Vim `p` follows `o` (`docs/PRODUCT.md` §20.2.13): an expanded branch receives first children;
    * a folded branch receives a sibling after it. `P` keeps the sibling-before insertion.
@@ -1870,7 +1905,7 @@ export class EditorStore {
       return false
     }
     const transition = pasteNodeForestTransition(
-      state.document,
+      releaseMovedNodes(state.document, source.nodes),
       state.location,
       nodeId,
       position,

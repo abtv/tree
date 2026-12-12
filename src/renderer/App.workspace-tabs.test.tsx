@@ -4,6 +4,61 @@ import { expect, it } from 'vitest'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
+async function openDeletedNodes() {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'live', text: 'Live', children: [] }],
+      trash: [
+        { id: 'first', text: 'First match', children: [{ id: 'child', text: 'Child', children: [] }] },
+        { id: 'second', text: 'Second match', children: [] },
+      ],
+    },
+  })
+  f.store.openWorkspaceTab(0, 'trash')
+  await settleApp()
+  const keys = async (sequence: string) => {
+    for (const key of sequence) await f.press(document.activeElement as HTMLElement, key)
+  }
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  return { ...f, keys }
+}
+
+// @requirement PRODUCT.md §27.6
+it.each(['root', 'child'])('keeps an undone archive cut when putting a %s in notes', async (level) => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+  if (level === 'child') await f.press(document.activeElement as HTMLElement, 'Enter')
+
+  await f.keys('ddup')
+
+  expect(f.snapshot().document.roots[1]?.text).toBe(level === 'child' ? 'Child' : 'First match')
+  expect(f.snapshot().document.trash).toEqual(original)
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.26
+it('recounts Find without dismissing it when dd removes the first deleted root', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('/')
+  const prompt = screen.getByRole('textbox', { name: 'Search' })
+  fireEvent.change(prompt, { target: { value: 'match' } })
+  await settleApp()
+  await f.press(prompt, 'Enter')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  expect(document.querySelector('.search-count')).toHaveTextContent('1 / 2')
+
+  await f.keys('dd')
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  expect(screen.getByLabelText('Find in Deleted Nodes')).toHaveTextContent('/match')
+  expect(document.querySelector('.search-count')?.textContent).toBe('1')
+
+  await f.keys('n')
+
+  expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
+})
+
 // @requirement PRODUCT.md §27.3
 it.each([true, false])(
   'closes Find only on actual activation after a paste (withdraw choice: %s)',

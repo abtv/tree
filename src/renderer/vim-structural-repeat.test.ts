@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
 import { createVimEditSessionState } from './vim-edit-session'
-import { canRepeatStructuralChange, repeatStructural } from './vim-structural-repeat'
+import { createVimCommandState } from './vim-command-state'
+import { canRepeatStructuralChange, cutDeletedNodes, repeatStructural } from './vim-structural-repeat'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { createEditorStoreDouble } from './test/editor-store-double'
 
@@ -14,6 +15,60 @@ async function setup(roots: TreeNode[] = [node('a'), node('b'), node('c')]) {
   })
   return { ...real, session: createVimEditSessionState() }
 }
+
+// @requirement PRODUCT.md §27.6
+describe('cutting from Deleted Nodes', () => {
+  // @requirement PRODUCT.md §20.2.19
+  it('records the actual cut span for dot in notes and keeps it when the next cut is refused', () => {
+    const store = createEditorStoreDouble()
+    const outline = createEditorStoreDouble()
+    const register = { current: createVimEditSessionState().register }
+    const vim = { register, commandState: createVimCommandState() }
+    vim.commandState.lastChange = { kind: 'structural-join', span: 2 }
+    vi.mocked(store.deleteFromTrash).mockReturnValueOnce([node('a'), node('b')])
+
+    expect(cutDeletedNodes(store, outline, vim, 4)).toBe(true)
+    expect(vim.commandState.lastChange).toEqual({ kind: 'structural-delete', span: 2 })
+
+    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(false)
+    expect(vim.commandState.lastChange).toEqual({ kind: 'structural-delete', span: 2 })
+  })
+
+  it('preserves both clipboards if the register is absent or the store refuses the cut', () => {
+    const store = createEditorStoreDouble()
+    const outline = createEditorStoreDouble()
+    const previous = { kind: 'text', value: 'keep' } as const
+    const register = { current: previous }
+    const commandState = createVimCommandState()
+
+    expect(cutDeletedNodes(store, outline, { commandState }, 1)).toBe(false)
+    expect(store.deleteFromTrash).not.toHaveBeenCalled()
+    expect(cutDeletedNodes(store, outline, { register, commandState }, 2)).toBe(false)
+
+    expect(store.deleteFromTrash).toHaveBeenCalledWith(outline, 2)
+    expect(register.current).toBe(previous)
+    expect(store.copyVimContent).not.toHaveBeenCalled()
+  })
+
+  it('keeps the branch in the register and exports only the focused text or image', () => {
+    const store = createEditorStoreDouble()
+    const outline = createEditorStoreDouble()
+    const register = { current: createVimEditSessionState().register }
+    const attachment = { id: 'photo', mimeType: 'image/png' } as const
+    const vim = { register, commandState: createVimCommandState() }
+    const branch = { ...node('a', 'Title', [node('child')]), attachment }
+    vi.mocked(store.deleteFromTrash)
+      .mockReturnValueOnce([branch])
+      .mockReturnValueOnce([{ ...branch, text: '' }])
+
+    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(true)
+    expect(register.current).toEqual({ kind: 'nodes', value: { nodes: [branch], sourceIds: ['a'] } })
+    expect(store.copyVimContent).toHaveBeenCalledWith({ kind: 'text', text: 'Title' })
+
+    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(true)
+    expect(store.copyVimContent).toHaveBeenLastCalledWith({ kind: 'image', attachmentId: 'photo' })
+  })
+})
 
 describe('structural repeat replay', () => {
   it('counts one copy per dot for a Visual put recorded without an explicit count', () => {

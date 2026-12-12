@@ -149,6 +149,42 @@ function assertInvariants(store: EditorStore): void {
 }
 
 describe('EditorStore invariants under command sequences', () => {
+  // @requirement PRODUCT.md §27.6
+  it('moves counted cuts with fresh IDs and restores the precise archive on undo', async () => {
+    await fc.assert(
+      fc.asyncProperty(forest, fc.integer({ min: 1, max: 8 }), async (raw, count) => {
+        const roots = materialize(raw).roots
+        const target = { id: 'target', text: 'Target', children: [] }
+        const saved = {
+          version: 9,
+          document: { roots: [...roots, target], trash: [{ ...target, id: 'older' }] },
+          view: { expandedIds: [] },
+          location: { currentParentId: null, selectedNodeId: roots[0]!.id },
+        }
+        const services = createServices(saved, () => ({ kind: 'text', text: '' }))
+        const store = new EditorStore({ ...services, workspaceTabs: true }, freshIds())
+        await store.initialize()
+
+        const nodes = store.deleteSiblingRange(Math.min(count, roots.length))!
+        const cut = (store.getSnapshot() as ReadyState).document
+        const sourceIds = nodes.map((node) => node.id)
+        expect(store.pasteNodeForest('target', 'after', { nodes, sourceIds })).toBe(true)
+
+        const moved = (store.getSnapshot() as ReadyState).document
+        expect(moved.trash).toEqual(saved.document.trash)
+        expect(moved.roots.slice(-nodes.length).map((node) => node.text)).toEqual(nodes.map((node) => node.text))
+        for (const id of sourceIds) expect(locateNode(moved, id)).toBeUndefined()
+        assertInvariants(store)
+
+        store.undo()
+        expect((store.getSnapshot() as ReadyState).document).toEqual(cut)
+        store.redo()
+        expect((store.getSnapshot() as ReadyState).document).toEqual(moved)
+      }),
+      { numRuns: propertyRuns(40) },
+    )
+  })
+
   // @requirement PRODUCT.md §20.2.13
   it('puts fresh forests at the visible-outline destination and undoes them without changing folds', async () => {
     await fc.assert(

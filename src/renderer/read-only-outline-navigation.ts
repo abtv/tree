@@ -36,10 +36,10 @@ interface KeyboardContext {
   place(caret: RowCaret): void
   copy(text: string): void
   openFind(): void
+  deleteRange(count: number): void
 }
 
-// A read-only outline (Trash) uses the Tree motion algorithms and the text commands of read-only rows.
-// It never dispatches a document edit or passes a key to the editable Tree handler.
+// Deleted Nodes keeps text read-only. The notes store handles whole-branch cuts.
 export function navigateReadOnlyOutline({
   event,
   store,
@@ -52,6 +52,7 @@ export function navigateReadOnlyOutline({
   place,
   copy,
   openFind,
+  deleteRange,
 }: KeyboardContext): void {
   const { key } = event
   if (isNeutralKeydown(key) || event.nativeEvent.isComposing || key === 'Tab') return
@@ -134,6 +135,7 @@ export function navigateReadOnlyOutline({
   if (appendVimCount(commands, key, 'read-only-row')) return
   if (pending?.operator !== undefined) {
     clearPending(commands)
+    if (normal && pending.operator === 'd' && key === 'd' && !pending.motionCount) deleteRange(count)
     if (pending.operator !== 'y') return
     if (key === 'y') copy(node.text)
     else if (isTextMotion(key)) {

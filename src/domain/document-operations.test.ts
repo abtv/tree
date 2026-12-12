@@ -21,6 +21,7 @@ import {
   pasteMultilineText,
   pasteText,
   normalizeVisibleLocation,
+  releaseMovedNodes,
   removeTextRange,
   replaceSiblingRange,
   retainedAttachmentSummary,
@@ -35,6 +36,30 @@ import {
 
 const attachment = { id: 'shared-image', mimeType: 'image/png' as const }
 const url = 'https://a.test'
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §22.1
+it('releases only matching cut roots and shares unrelated branches and the live index at capacity', () => {
+  const roots = [{ id: 'keep', text: 'Keep', children: [] }]
+  const trash = Array.from({ length: 500 }, (_, i) => ({
+    id: `root-${i}`,
+    text: 'Identical text',
+    children: [{ id: `child-${i}`, text: '', attachment, children: [] }],
+  }))
+  const document = { roots, trash }
+  const before = retainedAttachmentSummary(document)
+
+  expect(releaseMovedNodes(document, [{ ...trash[0]! }])).toBe(document)
+  const result = releaseMovedNodes(document, [trash[0]!, trash[499]!])
+
+  expect(result.roots).toBe(roots)
+  expect(buildNodeIndex(result)).toBe(buildNodeIndex(document))
+  expect(result.trash).toHaveLength(498)
+  expect(result.trash?.[0]).toBe(trash[1])
+  expect(result.trash?.at(-1)).toBe(trash[498])
+  expect(retainedAttachmentSummary(result).get(attachment.id)).toBe(498)
+  expect(before.get(attachment.id)).toBe(500)
+})
 const link = { start: 0, end: url.length, url }
 
 // @requirement PRODUCT.md §2.7
