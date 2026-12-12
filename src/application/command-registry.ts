@@ -84,9 +84,9 @@ export interface ApplicationCommand {
 export const commandRegistry: readonly ApplicationCommand[] = [
   {
     name: 'show-trash',
-    label: 'Trash',
+    label: 'Deleted Nodes',
     aliases: [],
-    description: 'Open Trash',
+    description: 'Show Deleted Nodes',
     requires: 'workspaceTabs',
     active: () => false,
     run: async (services) => {

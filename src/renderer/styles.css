@@ -234,6 +234,27 @@ textarea {
   margin: 0;
 }
 
+.empty-trash {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--color-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.empty-trash svg {
+  display: block;
+  margin: 0 auto 4px;
+  max-height: 55vh;
+  max-width: 50vw;
+}
+
+:root[data-appearance='dark'] .empty-trash svg {
+  opacity: 0.76;
+}
+
 .read-only-node:focus {
   outline: none;
 }

@@ -35,7 +35,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * local search, the search prompt and the global search popup;
 * the image preview and its transform hook;
 * the workspace tabs hook and tab keys;
-* the read-only outline of Trash and its navigation.
+* the read-only outline of Deleted Nodes and its navigation.
 
 A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
 
@@ -74,7 +74,7 @@ History itself is never walked. Documents that share a node index hold the same 
 No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Eighteen modules register `keydown` listeners on `window`, `document` or `globalThis`, four of them through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`, or `installAppUpdates` in `src/web/app-updates.ts`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
 * `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Find, Ctrl+L, the tab actions and the browser view commands do nothing while it is true. The tab shortcut listener still claims its keys (`preventDefault`) before `runWorkspaceTabAction` refuses the action.
-* The command panel and Trash are not blocking surfaces. Global Search and Find receive the open command panel through `blocked` props, and the notes Find is also blocked while Trash, with its own Find, is shown; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
+* The command panel and Deleted Nodes are not blocking surfaces. Global Search and Find receive the open command panel through `blocked` props, and the notes Find is also blocked while Deleted Nodes, with its own Find, is shown; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
 | Module | Target | Keys it owns |

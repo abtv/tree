@@ -162,10 +162,10 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     expect(await markedEntries()).toEqual([true, false])
     const headingBox = await heading.boundingBox()
     await popup.getByRole('searchbox').fill('l')
-    // `l` also names the Top level destination, so the heading keeps `Destinations`.
+    // Both destinations also match `l`, so the heading keeps `Destinations`.
     await expect(heading.locator('> span')).toHaveText('Destinations')
     expect(await heading.boundingBox()).toEqual(headingBox)
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Zulu', 'Alpha'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Deleted Nodes', 'Zulu', 'Alpha'])
     expect(await markedEntries()).toEqual([true, false])
     // The uppercase `A` is case-sensitive: it finds Alpha, but no lowercase `a`.
     await popup.getByRole('searchbox').fill('A')
@@ -185,7 +185,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await third.window.keyboard.press('Meta+;')
     await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText([
       'Top level',
-      'Trash',
+      'Deleted Nodes',
     ])
   })
 })

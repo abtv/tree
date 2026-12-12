@@ -16,6 +16,7 @@ import type { VimPendingCommand } from './vim-keyboard-types'
 import { NodeList } from './NodeList'
 import { SearchCount } from './SearchCount'
 import { SearchPrompt } from './SearchPrompt'
+import { EmptyTrashIcon } from './TrashIcon'
 import { useSearchDecorations } from './search-decorations'
 import type { ShortcutProfile } from './shortcut-profile'
 import { useLocalSearch } from './use-local-search'
@@ -298,14 +299,17 @@ function ReadyReadOnlyOutline({
           })
         }}
       >
-        <div className={current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
+        <div className={empty ? 'empty-trash' : current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
           {current === undefined ? null : (
             <div className="current-parent" data-color-depth={path.length - 1}>
               {renderText(current, true)}
             </div>
           )}
           {empty ? (
-            renderText(selected)
+            <div className="read-only-node" data-read-only-node={selectedNodeId} tabIndex={0}>
+              <EmptyTrashIcon />
+              No deleted nodes
+            </div>
           ) : (
             <NodeList
               readOnly

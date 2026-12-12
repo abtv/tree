@@ -15,7 +15,7 @@ The feature is experimental and off by default. **Tree > Claude Answers (Experim
 * A held `Cmd+P` sends one request: key repeats send nothing more.
 * Text that starts with `/`, such as a file path, is sent as a question; it never runs a Claude Code command or skill.
 * Text such as `@notes.txt` is sent as text; it attaches no local file to the question.
-* In the find prompt and outside a node editor, including Trash, `Cmd+P` does nothing. This deliberately differs from the macOS convention (§1.3), where `Cmd+P` prints: Tree has no print command, so it uses the shortcut for Claude and never opens Print.
+* In the find prompt and outside a node editor, including Deleted Nodes, `Cmd+P` does nothing. This deliberately differs from the macOS convention (§1.3), where `Cmd+P` prints: Tree has no print command, so it uses the shortcut for Claude and never opens Print.
 
 Tree runs the `claude` command of Claude Code. It looks for the command only in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and the system command directories, not in the user's shell `PATH`. Claude Code must be logged in with a claude.ai subscription; Tree checks the login before every request, and with another login, such as an API key, it refuses the request and reports why. Tree uses the newest Haiku model with medium effort. It passes Claude Code none of the user's environment variables except the account name, home and temporary directories, and does not run the login shell.
 

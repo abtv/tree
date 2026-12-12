@@ -210,7 +210,7 @@ export function WorkspaceTabBar({
           const index = start + offset
           const selected = index === tabs.active
           const title: WorkspaceTabTitle = tab.trash
-            ? { kind: 'text', text: 'Trash' }
+            ? { kind: 'text', text: 'Deleted Nodes' }
             : workspaceTabTitle(
                 document,
                 selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },

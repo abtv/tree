@@ -136,7 +136,7 @@ export function App({
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
   const trashStore = useMemo(() => {
     if (!hasTrash) return undefined
-    const roots = deletedRoots?.length ? deletedRoots : [{ id: 'empty-trash', text: 'Trash is empty.', children: [] }]
+    const roots = deletedRoots?.length ? deletedRoots : [{ id: 'empty-trash', text: '', children: [] }]
     return createOutlineStore(roots, { currentParentId: null, selectedNodeId: roots[0]!.id })
   }, [hasTrash, deletedRoots])
   const updateBlocked =
@@ -735,7 +735,7 @@ export function App({
         <ReadOnlyOutline
           key={deletedRoots?.[0]?.id ?? 'empty'}
           store={trashStore}
-          title="Trash"
+          title="Deleted Nodes"
           empty={!deletedRoots?.length}
           vimEnabled={vimEnabled}
           searchBlocked={commandPanel.open || updateBlocked}

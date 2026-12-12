@@ -22,13 +22,13 @@ test('browser deletion has ordinary undo and creates no Trash entry in a folder 
   await ready(page)
 
   await page.keyboard.press(`${primaryKey}+Shift+p`)
-  await page.getByRole('combobox', { name: 'Command' }).fill('Trash')
+  await page.getByRole('combobox', { name: 'Command' }).fill('Deleted Nodes')
   await expect(page.getByRole('option')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press(`${primaryKey}+;`)
-  await page.getByRole('searchbox').fill('Trash')
+  await page.getByRole('searchbox').fill('Deleted Nodes')
   await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
-  await expect(page.getByRole('option', { name: 'Trash', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: 'Deleted Nodes', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   const png = await noisePng(page, 16)

@@ -107,7 +107,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
 ### 20.14 Search
 
-`Cmd+;` opens the same Search in Tree and in Trash (§27.6), in standard editing and every Vim mode. `Shift+Cmd+F` and `Option+Cmd+F`, the search-everywhere keys of other editors, open it too; the menu and the command panel show only `Cmd+;`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+`Cmd+;` opens the same Search in Tree and in Deleted Nodes (§27.6), in standard editing and every Vim mode. `Shift+Cmd+F` and `Option+Cmd+F`, the search-everywhere keys of other editors, open it too; the menu and the command panel show only `Cmd+;`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3. Keywords (§20.16) are not results; their occurrences are ordinary node text. Results update as the input changes.
@@ -153,7 +153,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 
 #### 20.14.3 Query Terms and Ancestor Context
 
-* On desktop, Search lists matching destinations in `Top level`, `Trash` order, followed by matching marked nodes, matching starred nodes, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
+* On desktop, Search lists matching destinations in `Top level`, `Deleted Nodes` order, followed by matching marked nodes, matching starred nodes, then other matching nodes. A destination matches when every query term is a literal substring of its name, using the same per-term smart case as nodes; a destination has no ancestors, so no other text contributes.
 * A matching destination counts in the result total and uses its icon (§20.14.2), with matches highlighted like node text. When it matches, the main heading reads `Destinations` and the other results follow under a `Results` heading, as in the initial list (§20.14.5). Without a matching destination the main heading reads `Results`. The browser lists no destinations. Choosing one follows §20.14.7.
 * Each node appears once, in document order within its part.
 * Inside each of the marked, starred and ordinary parts, full matches come first, then the other matches, each in document order. A node is a full match when its own text is the whole query: leading and trailing whitespace is ignored, each run of whitespace counts as one space, and smart case applies to the whole query. Term order matters here, so `plan open` does not fully match `open plan`. Text in an ancestor or in a recognized image never makes a full match. Flags keep their priority: a full match in an ordinary node follows every marked and starred match.
@@ -168,7 +168,7 @@ Query preparation and matching retain only the current terms, result list and an
 #### 20.14.5 Initial Results
 
 * With empty input the popup lists marked nodes (§2.7), then starred nodes (§2.6). No other nodes appear, and editing or visiting a node does not add it to this list.
-* On desktop, `Top level` and `Trash` appear first under `Destinations`. The marked and starred rows, when present, follow under their own heading. The browser does not show the destination group.
+* On desktop, `Top level` and `Deleted Nodes` appear first under `Destinations`. The marked and starred rows, when present, follow under their own heading. The browser does not show the destination group.
 * Each node category keeps document order. A node precedes its descendants, and siblings keep their order. Names do not affect the order. Node rows use the path presentation of §20.14.2.
 * The heading for marked and starred rows names the categories present: `Marked and starred`, `Marked` or `Starred`. In the browser an empty list keeps the heading `Marked and starred` and displays `No marked or starred nodes`.
 * Typing replaces the initial list with matching results, including matching destinations (§20.14.3), and changes the main heading to `Results`, or to `Destinations` when a destination matches, in the same heading row. Clearing the query restores the initial list. Titles and paths follow edits and moves.
@@ -176,13 +176,13 @@ Query preparation and matching retain only the current terms, result list and an
 #### 20.14.7 Opening and Dismissing Results
 
 * Choosing `Top level` keeps the active root tab or activates the most recently active root tab, preserving its selection and caret. If no tab shows the root, Search uses the ordinary tab rule (§27.5).
-* Choosing `Trash` on desktop opens or selects its read-only tab (§27.6).
+* Choosing `Deleted Nodes` on desktop opens or selects its read-only tab (§27.6).
 
 * Enter or clicking a result (or a browser group heading) closes the popup and finishes buffered editing. A heading targets its parent node. Search always selects the target itself, including when it reuses an open workspace tab. Tree enters a target with children and selects its editable parent heading, unlike the usual child selection of entering (§6.1). A desktop leaf with its own open tab opens there. For other leaves, Tree shows the parent, or the root list for a top-level leaf. The caret starts at the beginning of a newly selected node.
 * On desktop, Search reuses a tab that already shows the location this rule opens: the target’s own tab for a branch or a leaf that already has one, otherwise its parent for a leaf. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab, it keeps its caret.
 * Without a matching tab, Search shows the result in the ordinary tab specified by §27.5. The browser opens results in place.
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
-* From Trash, dismissal restores the selected Trash row. Opening a note result leaves Trash and opens the note in its tab. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
+* From Deleted Nodes, dismissal restores the selected Deleted Nodes row. Opening a note result leaves Deleted Nodes and opens the note in its tab. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
 * Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.
 * IME composition in the search field owns its keys. Tab during composition does not move focus out of Search. Escape during composition neither clears the search field nor closes Search. Using the field's clear button ends composition and restores ordinary Search keys.
 * Opening, closing and list changes have no animation.

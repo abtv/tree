@@ -31,30 +31,32 @@ const fieldNotes = {
     },
   ],
 }
-const outline = (page: Page) => page.getByRole('region', { name: 'Trash (read only)' })
-const trashTab = (page: Page) => page.getByRole('tab', { name: 'Trash', exact: true })
+const outline = (page: Page) => page.getByRole('region', { name: 'Deleted Nodes (read only)' })
+const trashTab = (page: Page) => page.getByRole('tab', { name: 'Deleted Nodes', exact: true })
 const topLevel = (page: Page) => page.getByRole('tab', { name: 'Top level', exact: true })
 
 async function openTrash(page: Page) {
   await page.keyboard.press('Meta+Shift+p')
-  await page.getByRole('combobox', { name: 'Command' }).fill('Trash')
-  await expect(page.getByRole('option', { name: 'Open Trash', exact: true }).locator('svg')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Command' }).fill('Deleted Nodes')
+  const command = page.getByRole('option', { name: 'Show Deleted Nodes', exact: true })
+  await expect(command.locator('svg')).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(outline(page)).toBeVisible()
 }
 
 async function searchForTrash(page: Page) {
   await page.keyboard.press('Meta+;')
-  await page.getByRole('searchbox').fill('Trash')
+  await page.getByRole('searchbox').fill('Deleted Nodes')
   const results = page.getByRole('listbox', { name: 'Search results' })
   await expect(results).toHaveAttribute('aria-busy', 'false')
-  await expect(results.getByRole('option', { name: 'Trash', exact: true, selected: true }).locator('svg')).toBeVisible()
+  const destination = results.getByRole('option', { name: 'Deleted Nodes', exact: true, selected: true })
+  await expect(destination.locator('svg')).toBeVisible()
   await page.keyboard.press('Enter')
 }
 
 describeForEachEditingMode('Trash history and persistence', (mode) => {
   test(
-    'saves a deleted branch and its image across restart and exports from the Trash tab',
+    'saves a deleted branch and its image across restart and exports from the Deleted Nodes tab',
     {
       tag: ['@boundary', '@render'],
     },
@@ -68,7 +70,15 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
       const first = await launchTree(userDataDir, { initialMode: 'normal' })
       const page = first.window
       await openTrash(page)
-      await expect(outline(page).getByText('Trash is empty.')).toBeVisible()
+      const empty = outline(page).getByText('No deleted nodes', { exact: true })
+      await expect(empty).toBeFocused()
+      await expect(empty.locator('svg')).toBeVisible()
+      const area = (await outline(page).boundingBox())!
+      const group = (await empty.boundingBox())!
+      expect(group.x + group.width / 2).toBeCloseTo(area.x + area.width / 2, 0)
+      expect(group.y + group.height / 2).toBeCloseTo(area.y + area.height / 2, 0)
+      if (mode.mode === 'vim') await expect(empty).toHaveScreenshot(mode.screenshotName('empty-trash.png'))
+
       await page.keyboard.press('Meta+w')
       await node(page, 1).focus()
       await page.keyboard.press('Meta+Backspace')
@@ -238,7 +248,7 @@ test.describe('Trash Vim navigation', () => {
       await window.keyboard.type('gt')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
-      await expect(window.getByLabel('Find in Trash')).toHaveCount(0)
+      await expect(window.getByLabel('Find in Deleted Nodes')).toHaveCount(0)
       await window.keyboard.type('2u')
       await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
       await window.keyboard.press('u')
@@ -248,7 +258,7 @@ test.describe('Trash Vim navigation', () => {
 
       await searchForTrash(window)
       await expect(trashTab(window)).toHaveCount(1)
-      await expect(list.getByText('Trash is empty.')).toBeFocused()
+      await expect(list.getByText('No deleted nodes')).toBeFocused()
       await window.keyboard.press('Control+r')
       await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
       await expect(node(window, 1)).toHaveValue('Project notebook')
@@ -363,7 +373,7 @@ test.describe('Trash Vim navigation', () => {
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await openTrash(window)
-      const vimFind = window.getByLabel('Find in Trash')
+      const vimFind = window.getByLabel('Find in Deleted Nodes')
       const match = outline(window).locator('[data-read-only-node="archive-1"]')
 
       await window.keyboard.press('/')

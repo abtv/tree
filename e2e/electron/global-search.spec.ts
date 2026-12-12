@@ -43,7 +43,8 @@ test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () 
     expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(28)
 
     await input.fill('Node')
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 80')
+    await expect(popup.getByLabel('Result position')).toHaveText('1 / 81')
+    await expect(popup.getByRole('option').first()).toHaveText('Deleted Nodes')
     expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(28)
     const geometry = await popup.evaluate((element) => {
       const box = element.getBoundingClientRect()
@@ -89,7 +90,7 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
     await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
     await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
     await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Trash', 'Alpha', 'Beta'])
+    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Deleted Nodes', 'Alpha', 'Beta'])
     await expect(popup.getByRole('img', { name: 'Top level' })).toHaveCount(2)
     const fontSize = await node(window, 2).evaluate((element) => getComputedStyle(element).fontSize)
     await expect(popup.locator('.recent-node-text').first()).toHaveCSS('font-size', fontSize)
@@ -104,7 +105,7 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
 
     await window.keyboard.press('Meta+;')
     await window.keyboard.press('ArrowDown')
-    await expect(popup.getByRole('option', { selected: true })).toHaveText('Trash')
+    await expect(popup.getByRole('option', { selected: true })).toHaveText('Deleted Nodes')
     await window.keyboard.press('ArrowDown')
     await window.keyboard.press('Enter')
 
@@ -333,7 +334,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveText('Top level')
       await window.keyboard.press('ArrowDown')
-      await expect(selected).toHaveText('Trash')
+      await expect(selected).toHaveText('Deleted Nodes')
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveAccessibleDescription('Project 00')
       await expect(selected.locator('.recent-node-text')).toHaveText('Starred item 0')
@@ -543,7 +544,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
     const { window } = await launchTree(userDataDir)
     await window.keyboard.press('Meta+;')
     const input = window.getByRole('searchbox')
-    await input.fill('nod')
+    await input.fill('res')
     await expect(window.getByLabel('Result position')).toHaveText('1 / 21')
     await input.press('ArrowUp')
     await expect(window.getByLabel('Result position')).toHaveText('21 / 21')
@@ -559,20 +560,20 @@ test.describe('Search popup geometry (mode-independent)', () => {
 
     // A space does not change the effective query or replace its completed results.
     await input.press('Space')
-    await expect(input).toHaveValue('nod ')
+    await expect(input).toHaveValue('res ')
     await expect(results).toHaveAttribute('aria-busy', 'false')
     expect(await scrollTop()).toBe(beforeScroll)
     await expect(last).toHaveAttribute('aria-selected', 'true')
     expect(await last.boundingBox()).toEqual(beforeRow)
     await input.press('Backspace')
-    await expect(input).toHaveValue('nod')
+    await expect(input).toHaveValue('res')
     expect(await scrollTop()).toBe(beforeScroll)
 
     await window.clock.install()
     await window.clock.pauseAt(Date.now() + 1000)
     await controlPostedTasksWithClock(window)
 
-    await input.press('e')
+    await input.press('u')
     await expect(results).toHaveAttribute('aria-busy', 'true')
 
     expect(await popup.boundingBox()).toEqual(before)
@@ -607,7 +608,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       if (message.type() === 'error') rendererErrors.push(message.text())
     })
     await window.keyboard.press('Meta+;')
-    await window.getByRole('searchbox').fill('node')
+    await window.getByRole('searchbox').fill('result')
     await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
 
     // One appearance: the probe checks geometry, scrolling and typography, which no appearance changes.
