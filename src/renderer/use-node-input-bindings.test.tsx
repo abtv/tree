@@ -2412,6 +2412,38 @@ describe('useNodeInputBindings', () => {
     expect(f.store.getVisibleRows().map((row) => row.node.id)).toEqual(['a', 'b'])
   })
 
+  it('uses visible rows for counted Vim boundaries and the heading for gg without editing the document', async () => {
+    const grandchild = node('grand', '  Grand')
+    const parent = node('parent', ' Parent', [node('a', 'Alpha', [grandchild]), node('b', ' Beta')])
+    const f = await fixture({
+      document: { roots: [parent] },
+      location: { currentParentId: 'parent', selectedNodeId: 'parent' },
+    })
+    const before = f.snapshot().document
+    act(() => f.store.toggleExpansion('a'))
+
+    f.press('G')
+
+    expect(f.snapshot().focus).toMatchObject({ nodeId: 'b', cursor: 1 })
+
+    f.press('2')
+    f.press('g')
+    f.press('g')
+
+    expect(f.snapshot().focus).toMatchObject({ nodeId: 'grand', cursor: 2 })
+
+    f.press('9')
+    f.press('G')
+
+    expect(f.snapshot().focus).toMatchObject({ nodeId: 'b', cursor: 1 })
+
+    f.press('g')
+    f.press('g')
+
+    expect(f.snapshot().focus).toMatchObject({ nodeId: 'parent', cursor: 1 })
+    expect(f.snapshot().document).toBe(before)
+  })
+
   it('uses current text and caret for contenteditable input and focus', async () => {
     const f = await fixture({ document: { roots: [node('a', 'Alpha'), node('b', 'Beta')] }, mode: 'insert' })
     const input = document.createElement('div')

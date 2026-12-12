@@ -17,7 +17,6 @@ import {
   collapseSubtree,
   expandForest,
   expandNode,
-  expansionFromIds,
   expansionFromViews,
   expandSubtree,
   governingViewOwner,
@@ -186,7 +185,7 @@ describe('expandForest', () => {
 describe('collapseForest', () => {
   it('forgets every choice under the given nodes and keeps choices elsewhere', () => {
     const first = tree('first', [tree('first-child', [tree('first-grandchild')])])
-    const state = expansionFromIds(['first', 'first-child', 'elsewhere'])
+    const state = expansionFromViews(['first', 'first-child', 'elsewhere'], [])
     const collapsed = collapseForest(state, [first])
 
     expect([...collapsed.expandedIds]).toEqual(['elsewhere'])
@@ -195,10 +194,10 @@ describe('collapseForest', () => {
   })
 })
 
-describe('expansionFromIds', () => {
+describe('expansionFromViews', () => {
   it('builds a state from ids and shares the collapsed state when there are none', () => {
-    expect([...expansionFromIds(['a', 'b', 'a']).expandedIds]).toEqual(['a', 'b'])
-    expect(expansionFromIds([])).toBe(COLLAPSED_EXPANSION_STATE)
+    expect([...expansionFromViews(['a', 'b', 'a'], []).expandedIds]).toEqual(['a', 'b'])
+    expect(expansionFromViews([], [])).toBe(COLLAPSED_EXPANSION_STATE)
   })
 })
 
@@ -229,7 +228,7 @@ describe('expansion views', () => {
   })
 
   it('creates a starred view as a copy of the inherited view limited to the node’s descendants', () => {
-    const root = expansionFromIds(['work', 'project', 'task', 'home', 'garden', 'bed'])
+    const root = expansionFromViews(['work', 'project', 'task', 'home', 'garden', 'bed'], [])
 
     const work = activateExpansionView(root, document, 'project')
 
@@ -240,7 +239,7 @@ describe('expansion views', () => {
 
   // @requirement PRODUCT.md §2.4
   it('skips a deleted branch while inheriting folds and keeps its choice in the original view for undo', () => {
-    const root = expansionFromIds(['project', 'notes'])
+    const root = expansionFromViews(['project', 'notes'], [])
     const afterDeletion = deleteNode(document, 'notes')
     const index = buildNodeIndex(afterDeletion)
     const lookup = index.get.bind(index)
@@ -263,13 +262,13 @@ describe('expansion views', () => {
   })
 
   it('returns the same state while the active view governs the location', () => {
-    const work = activateExpansionView(expansionFromIds(['project']), document, 'work')
+    const work = activateExpansionView(expansionFromViews(['project'], []), document, 'work')
 
     expect(activateExpansionView(work, document, 'task')).toBe(work)
   })
 
   it('keeps each view’s fold changes separate when the location moves between views', () => {
-    const root = expansionFromIds(['work', 'project'])
+    const root = expansionFromViews(['work', 'project'], [])
     const work = collapseNode(activateExpansionView(root, document, 'work'), 'project')
 
     const backAtRoot = activateExpansionView(work, document, null)
@@ -287,7 +286,7 @@ describe('expansion views', () => {
     const nested: Document = {
       roots: [starred('outer', [starred('inner', [tree('task', [tree('step')])])])],
     }
-    const root = expansionFromIds(['outer', 'inner', 'task'])
+    const root = expansionFromViews(['outer', 'inner', 'task'], [])
 
     expect(ids(activateExpansionView(root, nested, 'inner'))).toEqual(['task'])
 
@@ -318,7 +317,7 @@ describe('expansion views', () => {
     const nested: Document = {
       roots: [starred('outer', [starred('middle', [starred('inner', [tree('task', [tree('step')])])])])],
     }
-    const outer = activateExpansionView(expansionFromIds(['task']), nested, 'outer')
+    const outer = activateExpansionView(expansionFromViews(['task'], []), nested, 'outer')
     const middle = collapseNode(activateExpansionView(outer, nested, 'middle'), 'task')
     const unstarred = toggleStarNode(nested, 'middle')
 
@@ -370,7 +369,7 @@ describe('expansion views', () => {
       }
     })
     const large: Document = { roots: [starred('large', leaves)] }
-    const root = expansionFromIds(['large', ...Array.from({ length: 100 }, (_, index) => `${index * 100}`)])
+    const root = expansionFromViews(['large', ...Array.from({ length: 100 }, (_, index) => `${index * 100}`)], [])
     // The editor has already indexed a displayed document; count only the reads activation adds.
     buildNodeIndex(large)
     reads = 0

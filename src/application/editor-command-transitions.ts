@@ -198,7 +198,7 @@ export function moveNodeToParentTransition(
   // The current-parent heading is not a row and never moves.
   if (located === undefined || nodeId === location.currentParentId) return { kind: 'none' }
   const sameParent = (located.parent?.id ?? null) === parentId
-  // Clamped like `moveSibling`, so an index past either end is only a real move when it lands somewhere new.
+  // An index past either end is only a real move when it lands somewhere new.
   if (sameParent && Math.max(0, Math.min(index, located.siblings.length - 1)) === located.index) {
     return { kind: 'none' }
   }
@@ -219,30 +219,6 @@ export function moveNodeToParentTransition(
     },
     expandIds: moved.ancestors.slice(firstBelow).map((node) => node.id),
   }
-}
-
-export function moveNodeTransition(
-  document: Document,
-  location: Location,
-  nodeId: NodeId,
-  insertionIndex: number,
-  cursor = 0,
-): StructuralTransition | undefined {
-  // Drag reordering is scoped to the dragged node's own actual siblings, whatever depth it is
-  // displayed at through inline expansion, so `insertionIndex` is always resolved against them.
-  const located = locateNode(document, nodeId)
-  if (located === undefined) return undefined
-  const sourceIndex = located.index
-  const rawDestination = insertionIndex > sourceIndex ? insertionIndex - 1 : insertionIndex
-  const result = moveNodeToParentTransition(
-    document,
-    location,
-    nodeId,
-    located.parent?.id ?? null,
-    rawDestination,
-    cursor,
-  )
-  return result.kind === 'moved' ? result.transition : undefined
 }
 
 export function moveSelectionTransition(
@@ -281,29 +257,17 @@ export function moveSelectionTransition(
   return target === undefined ? undefined : { nodeId: target.id, cursor: Math.min(cursor, target.text.length) }
 }
 
+/** Vim chooses the row here and places the caret at its first nonblank character in the renderer. */
 export function moveSelectionBoundaryTransition(
-  document: Document,
-  location: Location,
+  currentParentId: NodeId | null,
   visibleRows: readonly VisibleRow[],
-  boundary: 'first' | 'last' | 'parent',
-  cursor: number,
+  boundary: 'last' | 'parent',
   count?: number,
-): FocusTarget | undefined {
-  if (boundary === 'parent' && location.currentParentId !== null) {
-    const parent = requireNode(document, location.currentParentId).node
-    return { nodeId: parent.id, cursor: Math.min(cursor, parent.text.length) }
-  }
-  // `gg` always targets the current-parent heading (handled above) or the first top-level root
-  // (below); it is intentionally not generalized to the focused node's own real parent.
-  if (boundary === 'last') {
-    if (visibleRows.length === 0) return undefined
-    const target = visibleRows[Math.min(visibleRows.length - 1, Math.max(0, (count ?? visibleRows.length) - 1))]!.node
-    const targetCursor = target.attachment !== undefined ? target.text.length : cursor
-    return { nodeId: target.id, cursor: Math.min(targetCursor, target.text.length) }
-  }
-  const target = visibleRows[0]?.node
-  if (target === undefined) return undefined
-  return { nodeId: target.id, cursor: Math.min(cursor, target.text.length) }
+): NodeId | undefined {
+  if (boundary === 'parent') return currentParentId ?? visibleRows[0]?.node.id
+  if (visibleRows.length === 0) return undefined
+  const index = Math.min(visibleRows.length - 1, Math.max(0, (count ?? visibleRows.length) - 1))
+  return visibleRows[index]!.node.id
 }
 
 export function moveHorizontalTransition(

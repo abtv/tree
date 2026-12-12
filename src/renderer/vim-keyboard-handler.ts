@@ -309,8 +309,8 @@ export function handleVimKey(
       commandState.pending = { count: pending.count, motionCount: '', operator: event.key }
     } else if (!visual && pending.operator === undefined && event.key === 'g') {
       // As in Vim, `{count}gg` goes to the counted row like `{count}G`.
-      if (pending.count === '') vim.moveBoundary('parent', cursor)
-      else vim.moveBoundary('last', cursor, count)
+      if (pending.count === '') vim.moveBoundary('parent')
+      else vim.moveBoundary('last', count)
     } else if (
       pending.operator === undefined &&
       (event.key === 'j' || event.key === 'k' || (visual && ['u', 'U', '~'].includes(event.key)))
@@ -746,8 +746,8 @@ export function handleVimKey(
     // digits pending would let the following key be read as a command continuation.
     commandState.pending = { count: pending.count, motionCount: '', prefix: 'z' }
   } else if (!visual && event.key === 'G') {
-    if (pending.count === '') vim.moveBoundary('last', cursor)
-    else vim.moveBoundary('last', cursor, count)
+    if (pending.count === '') vim.moveBoundary('last')
+    else vim.moveBoundary('last', count)
   } else if (!visual && event.key === 'u') {
     if (pending.count !== '') {
       clearPending(commandState)

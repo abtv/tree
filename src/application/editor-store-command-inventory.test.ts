@@ -72,7 +72,6 @@ const exclusions: Record<string, string> = {
   endTextSession: 'History properties call this between commands to separate history entries.',
   markNextTextEditStandalone: 'Text-session grouping is covered by dedicated session tests.',
   setTextSessionHeld: 'Holding the session only removes a pause boundary; dedicated session tests cover it.',
-  moveSelectionBoundary: 'Boundary navigation is covered by navigation and Vim properties; not generated here.',
   createSibling: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
   createChild: 'Explicit structural opening is covered by Vim properties; this generator uses split.',
   createSiblingWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
@@ -84,7 +83,6 @@ const exclusions: Record<string, string> = {
   applyNodeVisual: 'Whole-node Visual commands need generated selection spans and register state.',
   canShiftNodeVisualOutWithinCurrentParent:
     'Read-only Tab shortcut boundary check is covered by focused store, property, and renderer tests.',
-  moveSelectedTo: 'Convenience wrapper around moveNodeTo, which the generator drives directly.',
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
   navigateToRoot: 'Convenience wrapper around navigateToAncestor, which the generator drives directly.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',

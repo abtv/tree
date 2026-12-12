@@ -1,5 +1,4 @@
 import { locateNode, type Location } from '../domain/document'
-import type { SearchScope } from '../domain/search-scope'
 import type { ReadySnapshot } from './editor-runtime-state'
 import { SearchSession } from './search-session'
 import type { SearchDestination, SearchPosition, SearchResult } from './search-executor'
@@ -37,7 +36,6 @@ export class EditorSearch {
   private readonly opened = new Set<string>()
   private state: ReadySnapshot | undefined
   private revision = 0
-  private scope: SearchScope = { parentId: null }
   private navigation: NavigationQueue | undefined
   private applying = false
   private anchor: SearchDestination | undefined
@@ -73,12 +71,11 @@ export class EditorSearch {
     this.cancelNavigation()
     if (changedDocument) this.revision++
     if (changedScope) this.opened.clear()
-    this.scope = { parentId: state.location.currentParentId }
     this.session.replaceContext({
       document: state.document,
       revision: this.revision,
       scopeKey: scopeKeyOf(state),
-      scope: this.scope,
+      scope: { parentId: state.location.currentParentId },
     })
   }
 
@@ -196,13 +193,6 @@ export class EditorSearch {
 
   public recordOpenedFold(key: string): void {
     this.opened.add(key)
-  }
-
-  /** End search ownership, returning only folds that do not contain the current selection. */
-  public takeFoldsToClose(keep: ReadonlySet<string>): string[] {
-    const close = [...this.opened].filter((key) => !keep.has(key))
-    this.opened.clear()
-    return close
   }
 
   /**

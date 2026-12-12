@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPLE_SHORTCUTS, OTHER_SHORTCUTS, isMappedPrimaryKey, isVimCtrlKey, shortcutProfile } from './shortcut-profile'
+import { APPLE_SHORTCUTS, OTHER_SHORTCUTS, isMappedPrimaryKey, shortcutProfile } from './shortcut-profile'
 
 interface Flags {
   metaKey: boolean
@@ -115,14 +115,6 @@ describe('profile Ctrl and arrow rules', () => {
   it('sends primary+Left/Right to the line edge on Apple platforms only', () => {
     expect(APPLE_SHORTCUTS.primaryArrowToLineEdge).toBe(true)
     expect(OTHER_SHORTCUTS.primaryArrowToLineEdge).toBe(false)
-  })
-
-  it.each(['d', 'u', 'o', 'r', 'D', 'R'])('keeps %s a Vim Ctrl key', (key) => {
-    expect(isVimCtrlKey(key)).toBe(true)
-  })
-
-  it.each(['n', 'p', 'a', 'Enter', 'Control'])('does not treat %s as a Vim Ctrl key', (key) => {
-    expect(isVimCtrlKey(key)).toBe(false)
   })
 
   it.each(['a', 'C', 'x', 'v', 'z', 'Z', 'y', 'e', 'p', 'q', '0', '.', ',', 'Enter', 'Backspace'])(

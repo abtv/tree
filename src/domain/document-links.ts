@@ -49,11 +49,6 @@ export function normalizeLinks(
   return result
 }
 
-/** Keep unaffected links and recognize the URL token changed by a native text edit. */
-export function linksAfterTextEdit(text: string, links: readonly LinkRange[], nextText: string): LinkRange[] {
-  return reconcileLinkTextEdit(text, links, nextText).links
-}
-
 export function reconcileLinkTextEdit(
   text: string,
   links: readonly LinkRange[],

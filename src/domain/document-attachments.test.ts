@@ -11,7 +11,7 @@ import {
   deleteLink,
   removeTextRange,
   pasteText,
-  editNodeText,
+  editNodeContent,
   retainedAttachmentSummary,
   type Document,
   type TreeNode,
@@ -42,7 +42,7 @@ describe('derived attachment accounting', () => {
     const previous = retainedAttachmentSummary(document)
     const before = reads
 
-    const edited = editNodeText(document, 'root', 'Edited')
+    const edited = editNodeContent(document, 'root', 'Edited', [])
     const deleted = deleteNode(edited, 'remove', true)
 
     expect(retainedAttachmentSummary(edited)).toBe(previous)
@@ -139,7 +139,7 @@ describe('derived attachment accounting', () => {
     attachmentSummary(document)
     for (const result of [
       deleteLink(document, 'target', url.length)!,
-      editNodeText(document, 'target', 'ordinary'),
+      editNodeContent(document, 'target', 'ordinary', []),
       removeTextRange(document, 'target', 0, 1),
       pasteText(document, 'target', 0, '!'),
       attachImage(document, 'target', { id: 'image', mimeType: 'image/png' }),

@@ -3,20 +3,19 @@ import {
   attachImage,
   attachmentSummary,
   buildNodeIndex,
-  cloneDocument,
+  cloneNode,
   cloneNodeWithNewIds,
   createFirstChild,
   createInitialDocument,
   deleteLink,
   deleteNode,
-  editNodeText,
+  editNodeContent,
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
   insertSubtreeSiblings,
   joinSiblingRange,
   locateNode,
-  moveSibling,
   moveSubtree,
   pasteMultilineText,
   pasteText,
@@ -70,7 +69,7 @@ it('keeps the mark on the original node and the keywords in the document after e
     keywords: ['Task'],
   }
 
-  const edited = editNodeText(document, 'task', 'Task follow-up')
+  const edited = editNodeContent(document, 'task', 'Task follow-up', [])
   const split = splitNode(edited, 'task', 4, 'follow-up')
 
   expect(edited.roots[0]).toMatchObject({ id: 'task', text: 'Task follow-up', marked: true })
@@ -186,6 +185,7 @@ describe('document operation content and retention outcomes', () => {
     const summary = attachmentSummary(document)
 
     const structural = [
+      moveSubtree(document, 'root', null, 1),
       moveSubtree(document, 'other', 'root', 0),
       shiftSiblingRange(document, 'other', 1, 'in'),
       shiftSiblingRange(document, 'nested', 1, 'out'),
@@ -197,7 +197,6 @@ describe('document operation content and retention outcomes', () => {
       createFirstChild(document, 'root', 'child'),
       insertSiblingBefore(document, 'root', 'before'),
       splitNode(document, 'root', 1, 'new'),
-      moveSibling(document, 'root', 1),
       pasteText(document, 'root', 0, '!'),
       pasteMultilineText(document, 'root', 0, ['a', 'b'], ['new']),
       attachImage(document, 'root', attachment),
@@ -287,12 +286,12 @@ describe('document operation content and retention outcomes', () => {
       roots: [{ id: 'root', text: url, links: [link], attachment, marked: true, children: [leaf] }],
     }
 
-    const cloned = cloneDocument(document)
+    const cloned = cloneNode(document.roots[0]!)
 
-    expect(cloned).toEqual(document)
+    expect(cloned).toEqual(document.roots[0])
     for (const [copy, original] of [
-      [cloned.roots[0]!, document.roots[0]!],
-      [cloned.roots[0]!.children[0]!, leaf],
+      [cloned, document.roots[0]!],
+      [cloned.children[0]!, leaf],
     ]) {
       expect(copy).not.toBe(original)
       expect(copy!.links).not.toBe(original!.links)
@@ -336,7 +335,7 @@ describe('document operation content and retention outcomes', () => {
   it('removes old hyperlink ranges when replacing node text with ordinary text', () => {
     const document: Document = { roots: [{ id: 'root', text: url, links: [link], attachment, children: [] }] }
 
-    expect(editNodeText(document, 'root', 'ordinary').roots[0]).toEqual({
+    expect(editNodeContent(document, 'root', 'ordinary', []).roots[0]).toEqual({
       id: 'root',
       text: 'ordinary',
       attachment,
@@ -595,7 +594,7 @@ describe('strikethrough across node operations', () => {
   })
 
   it('keeps it through text edits, link removal, and image attachment', () => {
-    expect(editNodeText(struck, 'task', 'Done').roots[0]).toMatchObject({ text: 'Done', struckThrough: true })
+    expect(editNodeContent(struck, 'task', 'Done', []).roots[0]).toMatchObject({ text: 'Done', struckThrough: true })
     expect(removeTextRange(struck, 'task', 0, 1).roots[0]!.struckThrough).toBe(true)
     expect(pasteText(struck, 'task', 0, url).roots[0]!.struckThrough).toBe(true)
     expect(attachImage(struck, 'task', attachment).roots[0]!.struckThrough).toBe(true)
@@ -611,7 +610,7 @@ describe('strikethrough across node operations', () => {
       struckThrough: true,
       children: [{ id: 'copy-1', text: 'Step', struckThrough: true, children: [] }],
     })
-    expect(cloneDocument(struck)).toEqual(struck)
+    expect(cloneNode(struck.roots[0]!)).toEqual(struck.roots[0])
     expect(
       insertSubtreeSiblings(struck, 'task', 'after', [struck.roots[0]!], () => `put-${next++}`).roots[1],
     ).toMatchObject({ struckThrough: true })

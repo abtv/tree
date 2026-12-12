@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editNodeText, type Document, type NodeId, type TreeNode } from '../domain/document'
+import { editNodeContent, type Document, type NodeId, type TreeNode } from '../domain/document'
 import {
   activateExpansionView,
   COLLAPSED_EXPANSION_STATE,
@@ -39,7 +39,7 @@ describe('departedViewOwners', () => {
   it('lists no owner when the documents share their node index or no view has an owner', () => {
     const state = views(['present', 'nested'])
 
-    expect(departedViewOwners(state, document, editNodeText(document, 'nested', 'edited'))).toEqual([])
+    expect(departedViewOwners(state, document, editNodeContent(document, 'nested', 'edited', []))).toEqual([])
     expect(departedViewOwners(COLLAPSED_EXPANSION_STATE, document, { roots: [tree('other')] })).toEqual([])
   })
 })

@@ -8,7 +8,6 @@ import {
   normalEditCursor,
   parseCount,
   repeatedFindMotion,
-  textDifference,
   textMotion,
 } from './vim-text-commands'
 
@@ -592,17 +591,6 @@ describe('Vim character finds and whole characters', () => {
     expect(calculateTextChange(`${keycap}ab`, 4, { kind: 'delete', motion: 'T1', count: 1 })).toMatchObject({
       nextText: `${keycap}b`,
     })
-  })
-})
-
-describe('Vim text difference', () => {
-  it('locates inserted, deleted and replaced spans', () => {
-    expect(textDifference('abc', 'abc')).toEqual({ start: 3, end: 3, inserted: '' })
-    expect(textDifference('ac', 'abc')).toEqual({ start: 1, end: 1, inserted: 'b' })
-    expect(textDifference('abc', 'ac')).toEqual({ start: 1, end: 2, inserted: '' })
-    expect(textDifference('abc', 'axc')).toEqual({ start: 1, end: 2, inserted: 'x' })
-    expect(textDifference('abXcY', 'acY')).toEqual({ start: 1, end: 3, inserted: '' })
-    expect(textDifference('aab', 'ab')).toEqual({ start: 1, end: 2, inserted: '' })
   })
 })
 

@@ -79,14 +79,6 @@ export const OTHER_SHORTCUTS: ShortcutProfile = {
   },
 }
 
-/**
- * Keys that stay Vim commands under Ctrl in Normal mode (half-page down/up, leave node, redo). The
- * app has no Cmd+D/U/O/R, so they never collide with a primary shortcut (PRODUCT §1.5).
- */
-export function isVimCtrlKey(key: string): boolean {
-  return ['d', 'u', 'o', 'r'].includes(key.toLowerCase())
-}
-
 /** Keys of the application commands that the primary modifier runs; other Ctrl keys stay unmapped. */
 export function isMappedPrimaryKey(key: string): boolean {
   return ['a', 'c', 'x', 'v', 'z', 'y', 'e', 'p', 'q', '0', '.', ',', 'enter', 'backspace'].includes(key.toLowerCase())

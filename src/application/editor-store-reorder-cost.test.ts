@@ -42,9 +42,9 @@ it('avoids building a reordered document while locked and permits the transition
   const { store, services } = await lockedStore()
   const before = store.getSnapshot()
   // This call count guards allocation work, while the snapshots guard its result.
-  const build = vi.spyOn(transitions, 'moveNodeTransition')
+  const build = vi.spyOn(transitions, 'moveNodeToParentTransition')
   try {
-    store.moveNodeTo('a', 2)
+    expect(store.moveNodeToParent('a', null, 1)).toBe(false)
 
     expect(build).not.toHaveBeenCalled()
     expect(store.getSnapshot()).toBe(before)
@@ -54,7 +54,7 @@ it('avoids building a reordered document while locked and permits the transition
     }
     await store.flushPersistence()
 
-    store.moveNodeTo('a', 2)
+    expect(store.moveNodeToParent('a', null, 1)).toBe(true)
 
     expect(build).toHaveBeenCalledTimes(1)
     expect(store.getSnapshot()).toMatchObject({

@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { propertyRuns } from '../test/property-runs'
 import {
   cloneNodeWithNewIds,
-  editNodeText,
+  editNodeContent,
   parsePersistedState,
   serializeState,
   toggleStarNode,
@@ -40,7 +40,7 @@ it('keeps stars through content edits and copies with fresh identities', () => {
     ],
   }
 
-  const edited = editNodeText(document, 'root', 'Changed')
+  const edited = editNodeContent(document, 'root', 'Changed', [])
   let id = 0
   const copy = cloneNodeWithNewIds(edited.roots[0]!, () => `copy-${id++}`)
 

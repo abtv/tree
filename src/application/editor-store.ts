@@ -59,9 +59,7 @@ import {
   leaveTransition,
   moveHorizontalTransition,
   moveNodeToParentTransition,
-  moveNodeTransition,
   moveSelectionTransition,
-  moveSelectionBoundaryTransition,
   openBelowTransition,
   type LocationTransition,
   type SiblingInsertionPosition,
@@ -1491,19 +1489,6 @@ export class EditorStore {
     if (target !== undefined) this.selectNode(target.nodeId, target.cursor)
   }
 
-  public moveSelectionBoundary(boundary: 'first' | 'last' | 'parent', cursor: number, count?: number): void {
-    const state = this.runtime.ready()
-    const target = moveSelectionBoundaryTransition(
-      state.document,
-      state.location,
-      this.getVisibleRows(),
-      boundary,
-      cursor,
-      count,
-    )
-    if (target !== undefined) this.selectNode(target.nodeId, target.cursor)
-  }
-
   public moveHorizontal(direction: 'left' | 'right', cursor: number): boolean {
     const state = this.runtime.ready()
     const target = moveHorizontalTransition(state.document, state.location, this.getVisibleRows(), direction, cursor)
@@ -2118,27 +2103,6 @@ export class EditorStore {
     )
     this.queueAttachmentCleanup()
     return true
-  }
-
-  public moveSelectedTo(insertionIndex: number): void {
-    const state = this.runtime.ready()
-    this.moveNodeTo(state.location.selectedNodeId, insertionIndex)
-  }
-
-  public moveNodeTo(nodeId: NodeId, insertionIndex: number): void {
-    const state = this.runtime.ready()
-    // applyStructural also blocks publication while locked, but this early guard avoids
-    // building and allocating a reordered document before reaching that second guard.
-    // Keep the early guard: a locked command must avoid transition work as well as publication.
-    if (this.isPersistenceLocked()) return
-    const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
-    const transition = moveNodeTransition(state.document, state.location, nodeId, insertionIndex, cursor)
-    if (transition === undefined) return
-    this.applyStructural(
-      transition.document,
-      transition.location,
-      this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
-    )
   }
 
   /**

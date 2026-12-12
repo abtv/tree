@@ -4,7 +4,7 @@ import {
   attachImage,
   attachmentSummary,
   buildNodeIndex,
-  cloneDocument,
+  cloneNode,
   collectAttachmentIds,
   createInitialDocument,
   createFirstChild,
@@ -16,7 +16,7 @@ import {
   editNodeContent,
   isValidLocation,
   locateNode,
-  moveSibling,
+  moveSubtree,
   nodePath,
   normalizeVisibleLocation,
   parsePersistedState,
@@ -31,7 +31,6 @@ import {
   splitNode,
   subtreeHeight,
   isHttpUrl,
-  linksAfterTextEdit,
   normalizeLinks,
   validatePersistedState,
   MAX_DOCUMENT_DEPTH,
@@ -173,10 +172,12 @@ describe('document operations', () => {
     const base = createFirstChild(createInitialDocument('a'), 'a', 'child')
     const document: Document = { roots: [...base.roots, { id: 'b', text: 'B', children: [] }] }
 
-    const result = moveSibling(document, 'a', 1)
+    const result = moveSubtree(document, 'a', null, 1)
 
-    expect(result.roots.map((node) => node.id)).toEqual(['b', 'a'])
-    expect(result.roots[1]!.children[0]!.id).toBe('child')
+    if (result.kind !== 'moved') throw new Error('Expected a move')
+    expect(result.document.roots.map((node) => node.id)).toEqual(['b', 'a'])
+    expect(result.document.roots[1]).toBe(document.roots[0])
+    expect(result.document.roots[1]!.children[0]!.id).toBe('child')
   })
 
   it('validates the persisted location against the displayed level', () => {
@@ -270,7 +271,7 @@ describe('document operations', () => {
     const overDepth = rooted(depth + 1)
 
     expect(() => assertDocument(document)).not.toThrow()
-    expect(() => cloneDocument(document)).not.toThrow()
+    expect(() => cloneNode(document.roots[0]!)).not.toThrow()
     expect(() => serializeState(document, { currentParentId: null, selectedNodeId: 'n0' })).not.toThrow()
     expect(locateNode(document, `n${depth - 1}`)?.ancestors).toHaveLength(depth - 1)
     expect(nodePath(document, `n${depth - 1}`)).toHaveLength(depth)
@@ -405,10 +406,10 @@ describe('document operations', () => {
     const original = 'go https://example.com now'
     const links = [{ start: 3, end: 22, url: 'https://example.com' }]
 
-    expect(linksAfterTextEdit(original, links, 'go https://exmple.com now')).toEqual([
+    expect(reconcileLinkTextEdit(original, links, 'go https://exmple.com now').links).toEqual([
       { start: 3, end: 21, url: 'https://exmple.com' },
     ])
-    expect(linksAfterTextEdit(original, links, 'go https://example.com/ now')).toEqual([
+    expect(reconcileLinkTextEdit(original, links, 'go https://example.com/ now').links).toEqual([
       { start: 3, end: 23, url: 'https://example.com/' },
     ])
   })
@@ -428,8 +429,8 @@ describe('document operations', () => {
     const links = [{ start: 0, end: original.length, url: original }]
     const invalid = 'htps://example.com'
 
-    expect(linksAfterTextEdit(original, links, invalid)).toEqual([])
-    expect(linksAfterTextEdit(invalid, [], original)).toEqual(links)
+    expect(reconcileLinkTextEdit(original, links, invalid).links).toEqual([])
+    expect(reconcileLinkTextEdit(invalid, [], original).links).toEqual(links)
   })
 
   it('restores an edited link beside ordinary text after an invalid intermediate edit', () => {
@@ -493,7 +494,7 @@ describe('document operations', () => {
     ]
     const next = `${first}/a ${second}`
 
-    expect(linksAfterTextEdit(original, links, next)).toEqual([
+    expect(reconcileLinkTextEdit(original, links, next).links).toEqual([
       { start: 0, end: first.length + 2, url: `${first}/a` },
       { start: first.length + 3, end: next.length, url: second },
     ])

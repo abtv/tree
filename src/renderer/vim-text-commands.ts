@@ -182,21 +182,6 @@ export function repeatedFindMotion(find: VimFindCommand | undefined, reverse: bo
   return ';' + kind + find.character
 }
 
-// Mutation triage: the two prefix bounds are redundant with each other, and a forced-true or
-// inclusive bound still stops when `before[start]` and `after[start]` differ or one is undefined.
-export function textDifference(before: string, after: string): { start: number; end: number; inserted: string } {
-  let start = 0
-  while (start < before.length && start < after.length && before[start] === after[start]) start += 1
-  let suffix = 0
-  while (
-    suffix < before.length - start &&
-    suffix < after.length - start &&
-    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-  )
-    suffix += 1
-  return { start, end: before.length - suffix, inserted: after.slice(start, after.length - suffix) }
-}
-
 export type CalculatedTextChange =
   /** `start` is where Vim leaves the caret: the first yanked character. */
   | { kind: 'yank'; start: number; registerText?: string }

@@ -44,14 +44,6 @@ export function ensureRoot(document: Document, id: NodeId): Document {
   return next
 }
 
-export function cloneDocument(document: Document): Document {
-  return {
-    ...document,
-    roots: document.roots.map(cloneNode),
-    ...(document.trash === undefined ? {} : { trash: document.trash.map(cloneNode) }),
-  }
-}
-
 export function cloneNode(node: TreeNode): TreeNode {
   return cloneSubtree(node)
 }
@@ -189,11 +181,6 @@ export function normalizeVisibleLocation(
     if (!isExpanded(ancestor.id)) return { ...location, selectedNodeId: ancestor.id }
   }
   return location
-}
-
-export function editNodeText(document: Document, nodeId: NodeId, text: string): Document {
-  // A non-range element added to this empty array is discarded by normalizeLinks.
-  return editNodeContent(document, nodeId, text, [])
 }
 
 export function editNodeContent(
@@ -480,26 +467,12 @@ export function releaseMovedNodes(document: Document, nodes: readonly TreeNode[]
   return moved.length ? removeFromTrash(document, [...archived], moved) : document
 }
 
-export function moveSibling(document: Document, nodeId: NodeId, destinationIndex: number): Document {
-  const located = requireNode(document, nodeId)
-  const siblings = located.siblings.slice()
-  const [node] = siblings.splice(located.index, 1)
-  // requireNode proves that this slot exists in the same immutable siblings array.
-  if (node === undefined) {
-    throw new Error(`Node ${nodeId} could not be moved.`)
-  }
-  siblings.splice(clamp(destinationIndex, 0, siblings.length), 0, node)
-  const next = copyToRoot(document, located, siblings)
-  inheritAttachmentIds(document, next)
-  return next
-}
-
 export type SubtreeMove = { kind: 'moved'; document: Document } | { kind: 'impossible' } | { kind: 'too-deep' }
 
 /**
  * Moves a node with its subtree under `parentId` (`null` for the document root), so that it ends at
- * `index` among that parent's children as counted after the node is removed from its old place, like
- * `moveSibling`; an out-of-range index is clamped. IDs, order, and descendants are kept, and
+ * `index` among that parent's children as counted after the node is removed from its old place.
+ * An out-of-range index is clamped. IDs, order, and descendants are kept, and
  * attachments are only moved, so the attachment summary carries over. `impossible` means an unknown
  * node or parent, or a parent that is the node itself or one of its descendants; `too-deep` means the
  * moved subtree would fall below `MAX_DOCUMENT_DEPTH`. Only the two affected root-to-array paths are

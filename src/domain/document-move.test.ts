@@ -3,7 +3,6 @@ import {
   assertDocument,
   attachmentSummary,
   MAX_DOCUMENT_DEPTH,
-  moveSibling,
   moveSubtree,
   type Document,
   type TreeNode,
@@ -67,16 +66,21 @@ describe('moveSubtree', () => {
     expect(shape(next.roots)).toEqual([{ a: ['a1', { a2: [{ a21: ['d'] }] }] }, { b: ['b1'] }, 'c'])
   })
 
-  it('equals moveSibling for a move within the same parent', () => {
-    for (const [id, index] of [
-      ['a', 2],
-      ['c', 0],
-      ['b', 3],
-      ['d', 1],
-    ] as const) {
-      expect(moved(moveSubtree(document, id, null, index))).toEqual(moveSibling(document, id, index))
-    }
-    expect(moved(moveSubtree(document, 'a2', 'a', 0))).toEqual(moveSibling(document, 'a2', 0))
+  it.each([
+    ['a', 2, ['b', 'c', 'a', 'd']],
+    ['c', 0, ['c', 'a', 'b', 'd']],
+    ['b', 3, ['a', 'c', 'd', 'b']],
+    ['d', 1, ['a', 'd', 'b', 'c']],
+  ] as const)('reorders root %s at index %i without changing any subtree', (id, index, order) => {
+    const next = moved(moveSubtree(document, id, null, index))
+
+    expect(next.roots).toEqual(order.map((key) => document.roots.find((root) => root.id === key)))
+  })
+
+  it('reorders children under their own parent', () => {
+    const next = moved(moveSubtree(document, 'a2', 'a', 0))
+
+    expect(shape(next.roots)).toEqual([{ a: [{ a2: ['a21'] }, 'a1'] }, { b: ['b1'] }, 'c', 'd'])
   })
 
   it('clamps the index into the destination children', () => {

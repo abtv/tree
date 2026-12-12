@@ -8,7 +8,6 @@ import {
   lineFirstNonBlank,
   lineLastCharacter,
   normalLineCursor,
-  isImageCaretCursor,
   moveCharacterCursor,
   textObjectRange,
   vimPastePosition,
@@ -250,17 +249,6 @@ describe('Vim paste positions', () => {
     expect(vimPastePosition('', 0, true)).toBe(0)
     expect(vimPastePosition('abc', 99, false)).toBe(3)
     expect(vimPastePosition('abc', -1, false)).toBe(0)
-  })
-})
-
-describe('Vim image caret cursor rule', () => {
-  it('is active only once the cursor reaches the terminal image position of an attached node', () => {
-    expect(isImageCaretCursor(true, 2, 1)).toBe(false)
-    expect(isImageCaretCursor(true, 2, 2)).toBe(true)
-  })
-
-  it('is never active without an attachment, regardless of cursor', () => {
-    expect(isImageCaretCursor(false, 2, 2)).toBe(false)
   })
 })
 

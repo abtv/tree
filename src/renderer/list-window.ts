@@ -4,11 +4,6 @@ export const ROW_HEIGHT_ESTIMATE = 25
 export const EDGE_SCROLL_MARGIN = 64
 export const EDGE_SCROLL_STEP = 14
 
-export interface ListOffsets {
-  offsets: Float64Array
-  total: number
-}
-
 export interface ListWindow {
   start: number
   end: number
@@ -34,16 +29,6 @@ export function autoScrollStep(clientY: number, viewportHeight: number): number 
   if (clientY < EDGE_SCROLL_MARGIN) return -EDGE_SCROLL_STEP
   if (clientY > viewportHeight - EDGE_SCROLL_MARGIN) return EDGE_SCROLL_STEP
   return 0
-}
-
-export function computeOffsets(heights: readonly number[]): ListOffsets {
-  const offsets = new Float64Array(heights.length + 1)
-  let total = 0
-  for (let index = 0; index < heights.length; index += 1) {
-    total += heights[index]!
-    offsets[index + 1] = total
-  }
-  return { offsets, total }
 }
 
 export function computeListWindow({

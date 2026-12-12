@@ -106,6 +106,11 @@ it('notifies a jump listener only for applied destinations until it unsubscribes
   expect(onJump).toHaveBeenCalledOnce()
 })
 
+function foldsAfterHide(search: EditorSearch, state: ReadySnapshot, ids: string[]): ReadonlySet<string> {
+  const expansion = { ...state.expansion, expandedIds: new Set(ids) }
+  return (search.hideView({ ...state, expansion })?.expansion ?? expansion).expandedIds
+}
+
 it('transfers a nonrecursive Tree fold without transferring its children and releases all on a global fold', async () => {
   const { state } = await setup(1, true)
   const search = new EditorSearch(vi.fn())
@@ -114,17 +119,18 @@ it('transfers a nonrecursive Tree fold without transferring its children and rel
 
   search.manualFold('a')
 
-  expect(search.takeFoldsToClose(new Set(['c']))).toEqual(['b'])
+  const atChild = { ...state(), location: { currentParentId: null, selectedNodeId: 'd' } }
+  expect(foldsAfterHide(search, atChild, ['a', 'b', 'c'])).toEqual(new Set(['a', 'c']))
 
   for (const id of ['a', 'b', 'd']) search.recordOpenedFold(id)
   search.manualFold('a', true)
 
-  expect(search.takeFoldsToClose(new Set())).toEqual(['d'])
+  expect(foldsAfterHide(search, state(), ['a', 'b', 'd'])).toEqual(new Set(['a', 'b']))
 
   for (const id of ['a', 'b', 'c']) search.recordOpenedFold(id)
   search.manualFold()
 
-  expect(search.takeFoldsToClose(new Set())).toEqual([])
+  expect(foldsAfterHide(search, state(), ['a', 'b', 'c'])).toEqual(new Set(['a', 'b', 'c']))
 })
 
 it('tolerates previously opened folds removed by a document edit during a manual recursive fold', async () => {
@@ -142,7 +148,7 @@ it('tolerates previously opened folds removed by a document edit during a manual
   })
 
   expect(() => search.manualFold('c', true)).not.toThrow()
-  expect(search.takeFoldsToClose(new Set())).toEqual(['b'])
+  expect(foldsAfterHide(search, base, ['b', 'c'])).toEqual(new Set(['c']))
 })
 
 async function setup(childCount = 1, nested = false) {
@@ -282,7 +288,7 @@ it('replaces one non-root Tree scope with another and releases previous folds', 
   search.update(scoped('c', 'd'))
 
   expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
-  expect(search.takeFoldsToClose(new Set())).toEqual([])
+  expect(foldsAfterHide(search, scoped('c', 'd'), ['old-fold'])).toEqual(new Set(['old-fold']))
 
   search.begin({ nodeId: 'd', offset: 0 })
   await vi.runAllTimersAsync()
@@ -440,7 +446,7 @@ it('preserves pending navigation on an unchanged publication and fold ownership 
     document: { roots: base.document.roots.map((node) => ({ ...node, text: `${node.text}!` })) },
   })
 
-  expect(search.takeFoldsToClose(new Set())).toEqual(['a'])
+  expect(foldsAfterHide(search, base, ['a'])).toEqual(new Set())
 })
 
 it('keeps different repeat counts distinct while navigation is pending', async () => {
@@ -596,7 +602,7 @@ it('resolves a reveal without publishing or mutating the supplied view', async (
   expect(apply).not.toHaveBeenCalled()
 
   expect(search.revealView(before, { ...destination, nodeId: 'missing' })).toBeUndefined()
-  expect(search.takeFoldsToClose(new Set())).toEqual(['a'])
+  expect(foldsAfterHide(search, before, ['a'])).toEqual(new Set())
 })
 
 it('disposes search without closing its revealed folds or publishing a new editor view', async () => {

@@ -13,7 +13,6 @@ import {
   deleteLink,
   deleteNode,
   editNodeContent,
-  editNodeText,
   ensureRoot,
   insertSiblingAfter,
   insertSiblingBefore,
@@ -21,9 +20,8 @@ import {
   isHttpUrl,
   isValidLocation,
   joinSiblingRange,
-  linksAfterTextEdit,
+  reconcileLinkTextEdit,
   locateNode,
-  moveSibling,
   moveSubtree,
   nodePath,
   parsePersistedState,
@@ -45,6 +43,13 @@ import {
   type Location,
   type TreeNode,
 } from './document'
+
+function moveSibling(document: Document, id: string, index: number): Document {
+  const parentId = locateNode(document, id)!.parent?.id ?? null
+  const result = moveSubtree(document, id, parentId, index)
+  if (result.kind !== 'moved') throw new Error(`Expected a sibling move, got ${result.kind}`)
+  return result.document
+}
 
 interface RawNode {
   text: string
@@ -483,7 +488,7 @@ describe('document invariants', () => {
     )
   })
 
-  it('moveSibling permutes siblings and preserves subtrees and ids', () => {
+  it('moveSubtree permutes siblings and preserves subtrees and ids', () => {
     fc.assert(
       fc.property(forest, fc.nat(), fc.integer({ min: -2, max: 20 }), (rawForest, seed, destination) => {
         const document = materialize(rawForest)
@@ -723,7 +728,7 @@ describe('document invariants', () => {
     )
   })
 
-  it('moveSibling to the current index is a no-op', () => {
+  it('moving a sibling to its current index preserves the document', () => {
     fc.assert(
       fc.property(forest, fc.nat(), (rawForest, seed) => {
         const document = materialize(rawForest)
@@ -824,7 +829,6 @@ describe('document invariants', () => {
         const before = JSON.parse(JSON.stringify(document)) as Document
         const node = pick(document, seed)
 
-        editNodeText(document, node.id, text)
         editNodeContent(document, node.id, text, [])
         deleteLink(document, node.id, cursor)
         removeTextRange(document, node.id, cursor, cursor + 1)
@@ -856,7 +860,6 @@ describe('document invariants', () => {
         const path = new Set<string>([...located.ancestors.map((ancestor) => ancestor.id), node.id])
         const before = new Map(allNodes(document).map((entry) => [entry.id, entry]))
         const results: Document[] = [
-          editNodeText(document, node.id, text),
           editNodeContent(document, node.id, text, []),
           deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
@@ -901,7 +904,6 @@ describe('document invariants', () => {
             ),
           ].sort()
         const results: Document[] = [
-          editNodeText(document, node.id, text),
           editNodeContent(document, node.id, text, []),
           deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
@@ -945,7 +947,6 @@ describe('document invariants', () => {
             }, new Map<string, number>()),
           ].sort()
         const results: Document[] = [
-          editNodeText(document, node.id, text),
           editNodeContent(document, node.id, text, []),
           deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
@@ -1050,7 +1051,6 @@ describe('document invariants', () => {
         const document = materialize(rawForest)
         const node = pick(document, seed)
         const results: Document[] = [
-          editNodeText(document, node.id, text),
           editNodeContent(document, node.id, text, []),
           deleteLink(document, node.id, cursor) ?? document,
           removeTextRange(document, node.id, cursor, cursor + 1),
@@ -1093,7 +1093,7 @@ describe('document invariants', () => {
         const start = Math.min(a, b)
         const end = Math.max(a, b)
         const nextText = text.slice(0, start) + inserted + text.slice(end)
-        const nextLinks = linksAfterTextEdit(text, links, nextText)
+        const nextLinks = reconcileLinkTextEdit(text, links, nextText).links
 
         for (const [index, link] of nextLinks.entries()) {
           expect(nextText.slice(link.start, link.end)).toBe(link.url)

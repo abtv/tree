@@ -117,12 +117,6 @@ let activeEditingMode: EditingMode = 'vim'
 
 export type SharedApplicationReset = 'off' | 'reload' | 'window'
 
-/** Only the two prototype specs opt in; an environment flag cannot affect other specs. */
-export function sharedApplicationPrototype(): SharedApplicationReset {
-  const reset = process.env['TREE_E2E_SHARED_RESET']
-  return reset === 'reload' || reset === 'window' ? reset : 'off'
-}
-
 /** Explicit eligible owners opt in; fresh controls and visible runs always retain isolation. */
 export function sharedApplicationAdopted(): SharedApplicationReset {
   return ambientWindowMode() === 'visible' || process.env['TREE_E2E_SHARED_RESET'] === 'off' ? 'off' : 'reload'

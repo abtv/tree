@@ -29,10 +29,6 @@ export const COLLAPSED_EXPANSION_STATE: ExpansionState = {
   otherViews: new Map(),
 }
 
-export function expansionFromIds(ids: Iterable<string>): ExpansionState {
-  return expansionFromViews(ids, [])
-}
-
 /** Restores saved views with the root view active; activation selects the view of the loaded location. */
 export function expansionFromViews(
   rootIds: Iterable<string>,

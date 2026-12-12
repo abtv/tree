@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { propertyRuns } from '../test/property-runs'
 import {
   cloneNodeWithNewIds,
-  editNodeText,
+  editNodeContent,
   parsePersistedState,
   serializeState,
   toggleMarkNode,
@@ -52,7 +52,7 @@ it('copies the replacement star and unaffected child mark with fresh identities'
     ],
   }
 
-  const edited = toggleStarNode(editNodeText(document, 'root', 'Changed'), 'root')
+  const edited = toggleStarNode(editNodeContent(document, 'root', 'Changed', []), 'root')
   let id = 0
   const copy = cloneNodeWithNewIds(edited.roots[0]!, () => `copy-${id++}`)
 

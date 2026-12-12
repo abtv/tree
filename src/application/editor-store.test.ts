@@ -277,23 +277,6 @@ describe('EditorStore', () => {
         expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ id: 'root', text: 'Root' }] } })
       },
     )
-
-    it('ignores a last-row boundary inside a childless current parent', async () => {
-      const store = new EditorStore(
-        loadedState(
-          { roots: [{ id: 'root', text: 'Root', children: [] }] },
-          { currentParentId: 'root', selectedNodeId: 'root' },
-        ),
-        ids('unused'),
-      )
-
-      await store.initialize()
-      const before = store.getSnapshot()
-
-      store.moveSelectionBoundary('last', 2)
-
-      expect(store.getSnapshot()).toBe(before)
-    })
   })
 
   // @requirement PRODUCT.md §16.2
@@ -319,7 +302,7 @@ describe('EditorStore', () => {
         false,
       ],
       ['empty deletion', (store: EditorStore) => store.deleteEmptySelected(), false],
-      ['reorder', (store: EditorStore) => store.moveNodeTo('root', 2)],
+      ['reorder', (store: EditorStore) => store.moveNodeToParent('root', null, 1), false],
     ] as const)('preserves state for %s and permits it after recovery', async (_name, command, result?: false) => {
       const clock = new FakeClock()
       const { store, services } = await lockEditor(clock)
@@ -360,7 +343,7 @@ describe('EditorStore', () => {
     store.selectNode('empty', 0)
     const before = store.getSnapshot()
     if (command === 'empty deletion') store.deleteEmptySelected()
-    else store.moveNodeTo('empty', 0)
+    else store.moveNodeToParent('empty', null, 0)
 
     expect(store.getSnapshot()).toBe(before)
   })
@@ -1138,7 +1121,7 @@ describe('EditorStore', () => {
 
     await store.initialize()
     store.selectNode('a', 3)
-    store.moveNodeTo('b', 0)
+    store.moveNodeToParent('b', null, 0)
 
     expect(store.getSnapshot()).toMatchObject({
       document: { roots: [{ id: 'b' }, { id: 'a' }] },
@@ -1168,7 +1151,7 @@ describe('EditorStore', () => {
       await store.initialize()
       store.editText('root', 'Typed')
       if (command === 'case') store.applyNodeVisual('U', 'root', 'root')
-      else store.moveSelectedTo(2)
+      else store.moveNodeToParent('root', null, 1)
       const afterCommand = (store.getSnapshot() as ReadySnapshot).document
 
       store.editText('root', 'Following')
@@ -1491,7 +1474,7 @@ describe('EditorStore', () => {
       expect(store.pasteNodeForest('b', 'after', { nodes: [source.document.roots[1]!], sourceIds: [] })).toBe(true)
       expect(struck(store)).toEqual(['b', 'copy'])
 
-      store.moveNodeTo('copy', 0)
+      store.moveNodeToParent('copy', null, 0)
 
       expect(struck(store)).toEqual(['copy', 'b'])
     })
@@ -3921,7 +3904,7 @@ describe('EditorStore', () => {
 
     store.editText('second', 'second')
     store.selectNode('second', 4)
-    store.moveNodeTo('second', 0)
+    store.moveNodeToParent('second', null, 0)
 
     const state = store.getSnapshot()
 
@@ -5134,7 +5117,7 @@ describe('EditorStore', () => {
 
     await store.initialize()
 
-    store.moveSelectedTo(2)
+    store.moveNodeToParent('a', 'root', 1)
 
     const state = store.getSnapshot()
 
@@ -5207,102 +5190,7 @@ describe('EditorStore', () => {
     await store.flushPersistence()
   })
 
-  it('moves to the first displayed or current parent boundary and clamps the cursor', async () => {
-    const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'root',
-            text: 'Parent',
-            children: [
-              { id: 'a', text: 'Alpha', children: [] },
-              { id: 'b', text: 'B', children: [] },
-            ],
-          },
-          { id: 'other', text: 'Other', children: [] },
-        ],
-      },
-      { currentParentId: 'root', selectedNodeId: 'b' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    const before = store.getSnapshot()
-    if (before.status !== 'ready') throw new Error('Expected a ready editor.')
-
-    store.moveSelectionBoundary('first', 99)
-
-    expect(store.getSnapshot()).toMatchObject({
-      status: 'ready',
-      location: { currentParentId: 'root', selectedNodeId: 'a' },
-      focus: { nodeId: 'a', cursor: 5 },
-    })
-
-    store.moveSelectionBoundary('parent', 99)
-
-    expect(store.getSnapshot()).toMatchObject({
-      status: 'ready',
-      location: { currentParentId: 'root', selectedNodeId: 'root' },
-      focus: { nodeId: 'root', cursor: 6 },
-    })
-
-    const after = store.getSnapshot()
-    if (after.status !== 'ready') throw new Error('Expected a ready editor.')
-
-    expect(after.document).toBe(before.document)
-  })
-
-  it('clamps a counted last boundary to the available siblings and cursor', async () => {
-    const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'root',
-            text: 'Parent',
-            children: [
-              { id: 'a', text: 'Alpha', children: [] },
-              { id: 'b', text: 'B', children: [] },
-            ],
-          },
-          { id: 'other', text: 'Other', children: [] },
-        ],
-      },
-      { currentParentId: 'root', selectedNodeId: 'b' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    const before = store.getSnapshot()
-    if (before.status !== 'ready') throw new Error('Expected a ready editor.')
-
-    store.moveSelectionBoundary('last', 99, 1)
-
-    expect(store.getSnapshot()).toMatchObject({
-      location: { currentParentId: 'root', selectedNodeId: 'a' },
-      focus: { nodeId: 'a', cursor: 5 },
-    })
-
-    store.moveSelectionBoundary('last', 99, 10)
-
-    expect(store.getSnapshot()).toMatchObject({
-      location: { currentParentId: 'root', selectedNodeId: 'b' },
-      focus: { nodeId: 'b', cursor: 1 },
-    })
-
-    store.moveSelectionBoundary('last', 99)
-
-    expect(store.getSnapshot()).toMatchObject({
-      location: { currentParentId: 'root', selectedNodeId: 'b' },
-      focus: { nodeId: 'b', cursor: 1 },
-    })
-
-    const after = store.getSnapshot()
-    if (after.status !== 'ready') throw new Error('Expected a ready editor.')
-
-    expect(after.document).toBe(before.document)
-  })
-
-  it('reaches the location’s last visible row with G and crosses an expanded branch boundary with moveHorizontal', async () => {
+  it('crosses an expanded branch boundary with moveHorizontal', async () => {
     const services = loadedState(
       {
         roots: [
@@ -5325,20 +5213,6 @@ describe('EditorStore', () => {
 
     expect(store.getVisibleRows().map((row) => row.node.id)).toEqual(['a', 'a1', 'b'])
 
-    // G reaches the location's last visible row (Beta), walking past the expanded branch, not
-    // Alpha's own last real sibling.
-    store.moveSelectionBoundary('last', 99)
-
-    expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'b' }, focus: { nodeId: 'b', cursor: 4 } })
-
-    // A count of 2 reaches the second visible row (the grandchild), not Alpha's own second sibling.
-    store.moveSelectionBoundary('last', 99, 2)
-
-    expect(store.getSnapshot()).toMatchObject({
-      location: { selectedNodeId: 'a1' },
-      focus: { nodeId: 'a1', cursor: 10 },
-    })
-
     // Leaving the branch rightward from its last visible descendant reaches Beta, and entering it
     // leftward from Beta returns to that same descendant.
     store.selectNode('a1', 'Grandchild'.length)
@@ -5351,35 +5225,6 @@ describe('EditorStore', () => {
       location: { selectedNodeId: 'a1' },
       focus: { cursor: 'Grandchild'.length },
     })
-  })
-
-  it('reaches the location’s last visible row with G when the current-parent heading is selected', async () => {
-    const services = loadedState(
-      {
-        roots: [
-          {
-            id: 'root',
-            text: 'Parent',
-            children: [
-              { id: 'a', text: 'Alpha', children: [{ id: 'a1', text: 'Grandchild', children: [] }] },
-              { id: 'b', text: 'Beta', children: [] },
-            ],
-          },
-        ],
-      },
-      { currentParentId: 'root', selectedNodeId: 'root' },
-    )
-    const store = new EditorStore(services, ids('unused'))
-
-    await store.initialize()
-    store.toggleExpansion('a')
-
-    // G from the editable current-parent heading unifies with the general visible-rows path: it
-    // reaches the location's last visible row (Beta), exactly as it did through the old
-    // heading-specific `displayedNodes` branch this task removed.
-    store.moveSelectionBoundary('last', 99)
-
-    expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'b' }, focus: { nodeId: 'b', cursor: 4 } })
   })
 
   it('moves horizontally between siblings and from child boundaries to the parent', async () => {
@@ -5523,7 +5368,7 @@ describe('EditorStore', () => {
     const store = new EditorStore(services, ids('unused'))
 
     await store.initialize()
-    store.moveNodeTo('b', 0)
+    store.moveNodeToParent('b', 'root', 0)
 
     expect(store.getSnapshot()).toMatchObject({
       status: 'ready',

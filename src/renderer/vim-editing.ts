@@ -315,7 +315,3 @@ export function vimPastePosition(text: string, cursor: number, after: boolean): 
   if (!after || boundedCursor >= text.length || text[boundedCursor] === '\n') return boundedCursor
   return moveCharacterOffset(text, boundedCursor, 1)
 }
-
-export function isImageCaretCursor(hasAttachment: boolean, textLength: number, cursor: number): boolean {
-  return hasAttachment && cursor >= textLength
-}

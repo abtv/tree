@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   autoScrollStep,
   computeListWindow,
-  computeOffsets,
   EDGE_SCROLL_MARGIN,
   EDGE_SCROLL_STEP,
   ROW_HEIGHT_ESTIMATE,
   shouldWindow,
   WINDOW_OVERSCAN,
 } from './list-window'
+import { computeOffsets } from './test/compute-offsets'
 
 const uniform = (count: number, height = ROW_HEIGHT_ESTIMATE): number[] => Array.from({ length: count }, () => height)
 

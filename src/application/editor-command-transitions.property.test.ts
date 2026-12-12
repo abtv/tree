@@ -327,12 +327,12 @@ describe('editor command transition properties', () => {
     )
   })
 
-  it('moves the last-node boundary onto an image when the target has one', () => {
+  it('clamps a counted boundary to the visible rows regardless of text and images', () => {
     fc.assert(
       fc.property(
         fc.array(fc.record({ text: fc.string(), hasAttachment: fc.boolean() }), { minLength: 1, maxLength: 10 }),
         fc.nat(),
-        (nodes, cursor) => {
+        (nodes, count) => {
           const document = {
             roots: nodes.map((node, index) => ({
               id: `node-${index}`,
@@ -343,21 +343,11 @@ describe('editor command transition properties', () => {
               children: [],
             })),
           }
-          const target = nodes[nodes.length - 1]!
-
           const rows = buildVisibleRows(document.roots, () => false)
-          const focus = moveSelectionBoundaryTransition(
-            document,
-            { currentParentId: null, selectedNodeId: 'node-0' },
-            rows,
-            'last',
-            cursor,
-          )
 
-          expect(focus).toEqual({
-            nodeId: `node-${nodes.length - 1}`,
-            cursor: target.hasAttachment ? target.text.length : Math.min(cursor, target.text.length),
-          })
+          const target = moveSelectionBoundaryTransition(null, rows, 'last', count)
+
+          expect(target).toBe(`node-${Math.min(nodes.length, Math.max(1, count)) - 1}`)
         },
       ),
     )
@@ -484,15 +474,9 @@ describe('editor command transition properties', () => {
           }
 
           // G with no count reaches the same node repeated ↓ settles on: the location's last row.
-          const g = moveSelectionBoundaryTransition(
-            document,
-            { ...location, selectedNodeId: rows[0]!.node.id },
-            rows,
-            'last',
-            0,
-          )
+          const g = moveSelectionBoundaryTransition(location.currentParentId, rows, 'last')
 
-          expect(g?.nodeId).toBe(rows[rows.length - 1]!.node.id)
+          expect(g).toBe(rows[rows.length - 1]!.node.id)
         },
       ),
     )

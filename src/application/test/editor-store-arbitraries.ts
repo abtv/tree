@@ -214,8 +214,8 @@ export async function applyCommand(
       const rows = store.getVisibleRows()
       if (rows.length > 0) {
         const target = rows[action.a % rows.length]!.node
-        const siblings = locateNode(state.document, target.id)!.siblings
-        store.moveNodeTo(target.id, action.b % (siblings.length + 2))
+        const { parent, siblings } = locateNode(state.document, target.id)!
+        store.moveNodeToParent(target.id, parent?.id ?? null, action.b % (siblings.length + 1))
       }
       break
     }

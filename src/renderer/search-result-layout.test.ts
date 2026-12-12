@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
-import { computeListWindow, computeOffsets } from './list-window'
+import { computeListWindow } from './list-window'
+import { computeOffsets } from './test/compute-offsets'
 import { SearchResultLayout } from './search-result-layout'
 
 it('keeps previous layouts and updates the last row across block boundaries', () => {

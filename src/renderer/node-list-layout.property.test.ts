@@ -1,7 +1,8 @@
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { buildLayout } from './node-list-layout'
-import { computeOffsets, ROW_HEIGHT_ESTIMATE } from './list-window'
+import { ROW_HEIGHT_ESTIMATE } from './list-window'
+import { computeOffsets } from './test/compute-offsets'
 import { propertyRuns } from '../test/property-runs'
 
 // @requirement PRODUCT.md §20.8

@@ -1931,7 +1931,7 @@ describe('editor keyboard handler', () => {
 
     press('1', '0', 'G')
 
-    expect(vim.moveBoundary).toHaveBeenLastCalledWith('last', 0, 10)
+    expect(vim.moveBoundary).toHaveBeenLastCalledWith('last', 10)
   })
 
   it('yanks, deletes, and puts counted sibling subtrees', async () => {
@@ -2462,8 +2462,8 @@ describe('editor keyboard handler', () => {
     handle(keyEvent(input, 'g'))
     handle(keyEvent(input, 'G'))
 
-    expect(vim.moveBoundary).toHaveBeenNthCalledWith(1, 'parent', 4)
-    expect(vim.moveBoundary).toHaveBeenNthCalledWith(2, 'last', 4)
+    expect(vim.moveBoundary).toHaveBeenNthCalledWith(1, 'parent')
+    expect(vim.moveBoundary).toHaveBeenNthCalledWith(2, 'last')
   })
 
   it('moves by viewport positions with H, M, L, Ctrl+d, and Ctrl+u', () => {
@@ -3505,7 +3505,7 @@ describe('editor keyboard handler', () => {
 
     // `gg` consumes the prefix and selects the current parent; the repeat leaves no second `g`
     // pending and runs no store command.
-    expect(vim.moveBoundary).toHaveBeenCalledExactlyOnceWith('parent', 0)
+    expect(vim.moveBoundary).toHaveBeenCalledExactlyOnceWith('parent')
     expect(commandState.pending).toBeUndefined()
     expect(store.replaceTextRange).not.toHaveBeenCalled()
     expect(input.selectionStart).toBe(0)
@@ -5096,8 +5096,8 @@ describe('editor keyboard handler', () => {
     fixture.press('3', 'g', 'g')
     fixture.press('g', 'g')
 
-    expect(moveBoundary).toHaveBeenNthCalledWith(1, 'last', expect.any(Number), 3)
-    expect(moveBoundary).toHaveBeenNthCalledWith(2, 'parent', expect.any(Number))
+    expect(moveBoundary).toHaveBeenNthCalledWith(1, 'last', 3)
+    expect(moveBoundary).toHaveBeenNthCalledWith(2, 'parent')
     expect(fixture.vim.commandState.pending).toBeUndefined()
   })
 

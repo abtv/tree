@@ -3,7 +3,7 @@ import { withStruckThrough } from './node-struck-through'
 import {
   createFirstChild,
   deleteNode,
-  editNodeText,
+  editNodeContent,
   joinSiblingRange,
   moveSubtree,
   parsePersistedState,
@@ -206,7 +206,7 @@ describe('independent strikethrough', () => {
     requireNode(document, 'typing')
     reads = 0
 
-    const edited = editNodeText(document, 'typing', 'new text')
+    const edited = editNodeContent(document, 'typing', 'new text', [])
     const toggled = toggleStrikethrough(document, 'parent', 'parent')!
 
     expect(reads).toBe(0)

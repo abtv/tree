@@ -16,7 +16,6 @@ import {
   leaveTransition,
   moveHorizontalTransition,
   moveNodeToParentTransition,
-  moveNodeTransition,
   moveSelectionBoundaryTransition,
   moveSelectionTransition,
 } from './editor-command-transitions'
@@ -213,78 +212,15 @@ describe('editor command transitions', () => {
     expect(moveSelectionTransition(document, location, rows, 'up', 4, 99)).toEqual({ nodeId: 'root', cursor: 4 })
   })
 
-  it('resolves first and last displayed nodes while clamping the cursor', () => {
-    const childLocation = { currentParentId: 'root', selectedNodeId: 'first' }
-
-    const rows = rowsFor(document, childLocation)
+  it('resolves the heading, top-level root and counted visible rows', () => {
+    const rows = rowsFor(document, { currentParentId: 'root' })
     const rootRows = rowsFor(document, { currentParentId: null })
 
-    expect(moveSelectionBoundaryTransition(document, childLocation, rows, 'parent', 99)).toEqual({
-      nodeId: 'root',
-      cursor: 4,
-    })
-    expect(
-      moveSelectionBoundaryTransition(
-        document,
-        { currentParentId: null, selectedNodeId: 'other-root' },
-        rootRows,
-        'parent',
-        99,
-      ),
-    ).toEqual({ nodeId: 'root', cursor: 4 })
-    expect(moveSelectionBoundaryTransition(document, childLocation, rows, 'first', 99)).toEqual({
-      nodeId: 'first',
-      cursor: 5,
-    })
-    expect(moveSelectionBoundaryTransition(document, childLocation, rows, 'last', 99)).toEqual({
-      nodeId: 'second',
-      cursor: 6,
-    })
-    expect(
-      moveSelectionBoundaryTransition(
-        document,
-        { currentParentId: null, selectedNodeId: 'root' },
-        rootRows,
-        'last',
-        99,
-        1,
-      ),
-    ).toEqual({
-      nodeId: 'root',
-      cursor: 4,
-    })
-    expect(
-      moveSelectionBoundaryTransition(
-        document,
-        { currentParentId: null, selectedNodeId: 'root' },
-        rootRows,
-        'last',
-        99,
-        2,
-      ),
-    ).toEqual({
-      nodeId: 'other-root',
-      cursor: 10,
-    })
-  })
-
-  it('moves a last-node boundary to its image character when the target has an image', () => {
-    const imageDocument: Document = {
-      roots: [
-        { id: 'first', text: 'First', children: [] },
-        { id: 'last', text: 'Last', attachment: { id: 'image', mimeType: 'image/png' }, children: [] },
-      ],
-    }
-
-    expect(
-      moveSelectionBoundaryTransition(
-        imageDocument,
-        { currentParentId: null, selectedNodeId: 'first' },
-        rowsFor(imageDocument, { currentParentId: null }),
-        'last',
-        0,
-      ),
-    ).toEqual({ nodeId: 'last', cursor: 4 })
+    expect(moveSelectionBoundaryTransition('root', rows, 'parent')).toBe('root')
+    expect(moveSelectionBoundaryTransition(null, rootRows, 'parent')).toBe('root')
+    expect(moveSelectionBoundaryTransition('root', rows, 'last')).toBe('second')
+    expect(moveSelectionBoundaryTransition(null, rootRows, 'last', 1)).toBe('root')
+    expect(moveSelectionBoundaryTransition(null, rootRows, 'last', 2)).toBe('other-root')
   })
 
   // @requirement PRODUCT.md §2.2
@@ -779,44 +715,6 @@ describe('editor command transitions', () => {
     expect(result.focus).toEqual({ nodeId: 'below', cursor: 0 })
   })
 
-  it('moves only nodes displayed at the current location and adjusts a later insertion index', () => {
-    const moved = moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'first' }, 'first', 2, 3)
-
-    expect(moved?.document.roots[0]!.children.map((node) => node.id)).toEqual(['second', 'first'])
-    expect(moved?.location).toEqual({ currentParentId: 'root', selectedNodeId: 'first' })
-    expect(moved?.focus).toEqual({ nodeId: 'first', cursor: 3 })
-    expect(
-      moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'first' }, 'root', 0),
-    ).toBeUndefined()
-    expect(
-      moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'first' }, 'first', 1),
-    ).toBeUndefined()
-  })
-
-  it('is a no-op when an out-of-range insertion index clamps back to the source position', () => {
-    // An insertion index far past the end of the sibling list clamps to "after the last sibling",
-    // which is exactly where 'second' already is: nothing should move, and no transition is produced.
-    expect(
-      moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'second' }, 'second', 999),
-    ).toBeUndefined()
-
-    const singleRoot: Document = { roots: [{ id: 'only', text: 'Only', children: [] }] }
-
-    expect(moveNodeTransition(singleRoot, { currentParentId: null, selectedNodeId: 'only' }, 'only', 2)).toBeUndefined()
-  })
-
-  it('ignores a drag source that no longer exists', () => {
-    expect(
-      moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'first' }, 'missing', 1),
-    ).toBeUndefined()
-  })
-
-  it('keeps a drag at its source insertion slot unchanged', () => {
-    expect(
-      moveNodeTransition(document, { currentParentId: 'root', selectedNodeId: 'second' }, 'second', 1),
-    ).toBeUndefined()
-  })
-
   describe('moveNodeToParentTransition', () => {
     function moved(result: ReturnType<typeof moveNodeToParentTransition>) {
       if (result.kind !== 'moved') throw new Error(`Expected a move, got ${result.kind}.`)
@@ -900,13 +798,14 @@ describe('editor command transitions', () => {
       expect(toRoot.transition.location).toEqual({ currentParentId: null, selectedNodeId: 'alpha1a' })
     })
 
-    it('reorders within one parent like moveNodeTransition does', () => {
+    it('reorders within one parent and keeps the selected node and caret', () => {
       const location = { currentParentId: 'root', selectedNodeId: 'first' }
 
-      const result = moved(moveNodeToParentTransition(document, location, 'first', 'root', 1))
+      const result = moved(moveNodeToParentTransition(document, location, 'first', 'root', 1, 3))
 
       expect(ids(result.transition.document.roots[0]!.children)).toEqual(['second', 'first'])
-      expect(result.transition.document).toEqual(moveNodeTransition(document, location, 'first', 2)!.document)
+      expect(result.transition.location).toEqual(location)
+      expect(result.transition.focus).toEqual({ nodeId: 'first', cursor: 3 })
       expect(result.expandIds).toEqual([])
     })
 
@@ -927,6 +826,10 @@ describe('editor command transitions', () => {
       expect(moveNodeToParentTransition(nestedDocument, rootLocation, 'alpha2', 'alpha', 99)).toEqual({ kind: 'none' })
       expect(moveNodeToParentTransition(nestedDocument, rootLocation, 'beta', null, 99)).toEqual({ kind: 'none' })
       expect(moveNodeToParentTransition(nestedDocument, rootLocation, 'alpha', null, -3)).toEqual({ kind: 'none' })
+
+      const singleRoot: Document = { roots: [{ id: 'only', text: 'Only', children: [] }] }
+
+      expect(moveNodeToParentTransition(singleRoot, rootLocation, 'only', null, 2)).toEqual({ kind: 'none' })
     })
 
     it('rejects a subtree that would pass the maximum depth and leaves the document alone', () => {
@@ -998,10 +901,8 @@ describe('editor command transitions', () => {
   })
 
   it('leaves an empty heading without a last-row boundary target', () => {
-    const location = { currentParentId: 'second', selectedNodeId: 'second' }
-
-    expect(moveSelectionBoundaryTransition(document, location, [], 'last', 0)).toBeUndefined()
-    expect(moveSelectionBoundaryTransition(document, location, [], 'first', 0)).toBeUndefined()
+    expect(moveSelectionBoundaryTransition('second', [], 'last')).toBeUndefined()
+    expect(moveSelectionBoundaryTransition(null, [], 'parent')).toBeUndefined()
   })
 
   it('rejects ancestor navigation to an unrelated or missing node', () => {
@@ -1078,35 +979,12 @@ describe('editor command transitions', () => {
       }
       const location = { currentParentId: 'parent' }
       const collapsedRows = rowsFor(nested, location)
-      const atGrandchild = { currentParentId: 'parent', selectedNodeId: 'grand' }
-
-      // gg (boundary 'parent') must stay anchored to the current-parent heading regardless of how
-      // deep the focused descendant is, never generalized to the descendant's own real parent.
-      expect(moveSelectionBoundaryTransition(nested, atGrandchild, collapsedRows, 'parent', 99)).toEqual({
-        nodeId: 'parent',
-        cursor: 6,
-      })
-      // G (boundary 'last') now reaches the location's last visible row. With child1 collapsed,
-      // grand is not even visible, and the last visible row is child2 — not grand, which is where
-      // the pre-T3 sibling-scoped rule would have left it.
-      expect(moveSelectionBoundaryTransition(nested, atGrandchild, collapsedRows, 'last', 99)).toEqual({
-        nodeId: 'child2',
-        cursor: 9,
-      })
-
-      // Expanding child1 makes grand a visible row; G still reaches the location's last visible row
-      // (child2), walking past the expanded branch instead of stopping inside it.
       const expandedRows = rowsFor(nested, location, ['child1'])
 
-      expect(moveSelectionBoundaryTransition(nested, atGrandchild, expandedRows, 'last', 99)).toEqual({
-        nodeId: 'child2',
-        cursor: 9,
-      })
-      // A count of 2 against the expanded rows reaches the second visible row (grand).
-      expect(moveSelectionBoundaryTransition(nested, atGrandchild, expandedRows, 'last', 99, 2)).toEqual({
-        nodeId: 'grand',
-        cursor: 5,
-      })
+      expect(moveSelectionBoundaryTransition('parent', collapsedRows, 'parent')).toBe('parent')
+      expect(moveSelectionBoundaryTransition('parent', collapsedRows, 'last')).toBe('child2')
+      expect(moveSelectionBoundaryTransition('parent', expandedRows, 'last')).toBe('child2')
+      expect(moveSelectionBoundaryTransition('parent', expandedRows, 'last', 2)).toBe('grand')
     })
 
     it('crosses an expanded branch boundary with the left and right transitions', () => {
@@ -1150,14 +1028,13 @@ describe('editor command transitions', () => {
       expect(moveHorizontalTransition(nestedDocument, rootLocation, rows, 'left', 0)).toBeUndefined()
     })
 
-    it('scopes a dragged descendant’s insertion index to its own real siblings', () => {
-      // alpha1 and alpha2 are alpha's real children; dragging alpha1 to insertion index 2 (after
-      // alpha2) must land it there among alpha's children, never among the top-level roots.
-      const moved = moveNodeTransition(nestedDocument, rootLocation, 'alpha1', 2)
-      const alpha = moved?.document.roots.find((node) => node.id === 'alpha')
+    it('reorders an expanded descendant among its own siblings', () => {
+      const result = moveNodeToParentTransition(nestedDocument, rootLocation, 'alpha1', 'alpha', 1)
 
-      expect(alpha?.children.map((node) => node.id)).toEqual(['alpha2', 'alpha1'])
-      expect(moved?.document.roots.map((node) => node.id)).toEqual(['alpha', 'beta'])
+      if (result.kind !== 'moved') throw new Error('Expected a move')
+      const roots = result.transition.document.roots
+      expect(roots[0]!.children.map((node) => node.id)).toEqual(['alpha2', 'alpha1'])
+      expect(roots.map((node) => node.id)).toEqual(['alpha', 'beta'])
     })
   })
 

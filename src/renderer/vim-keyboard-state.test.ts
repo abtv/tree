@@ -238,7 +238,7 @@ describe('session and command ports', () => {
     f.store.enter()
     f.deps.syncImageCaretToFocus.mockImplementation(() => expect(f.snapshot().location.selectedNodeId).toBe('node'))
 
-    f.vim.moveBoundary('parent', 1, 1)
+    f.vim.moveBoundary('parent')
 
     expect(f.snapshot().location.selectedNodeId).toBe('node')
     expect(f.deps.syncImageCaretToFocus).toHaveBeenCalledOnce()
@@ -247,7 +247,7 @@ describe('session and command ports', () => {
   it('does not publish a boundary caret while unavailable or without a destination', async () => {
     const unavailable = await fixture(undefined, 'hello', true)
 
-    unavailable.vim.moveBoundary('last', 2)
+    unavailable.vim.moveBoundary('last')
 
     expect(unavailable.deps.syncImageCaretToFocus).not.toHaveBeenCalled()
 
@@ -256,7 +256,7 @@ describe('session and command ports', () => {
     f.store.enter()
     f.store.selectNode('child', 0)
     f.store.enter()
-    f.vim.moveBoundary('last', 2)
+    f.vim.moveBoundary('last')
 
     expect(f.deps.syncImageCaretToFocus).not.toHaveBeenCalled()
   })
@@ -267,7 +267,7 @@ describe('session and command ports', () => {
       const f = await fixture(undefined, '  heading')
       if (boundary === 'parent') f.store.enter()
 
-      f.vim.moveBoundary(boundary, 7)
+      f.vim.moveBoundary(boundary)
 
       expect(f.snapshot().focus?.cursor).toBe(2)
       expect(f.deps.syncImageCaretToFocus).toHaveBeenCalledOnce()

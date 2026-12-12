@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   attachmentSummary,
-  editNodeText,
+  editNodeContent,
   locateNode,
   type AttachmentSummary,
   type Document,
@@ -81,7 +81,7 @@ describe('EditorHistory', () => {
     const initial = root('Before')
 
     history.begin(initial)
-    const edited = editNodeText(initial, 'root', 'After')
+    const edited = editNodeContent(initial, 'root', 'After', [])
 
     expect(history.undo(edited, location)?.document.roots[0]?.text).toBe('Before')
     expect(initial.roots[0]!.text).toBe('Before')
@@ -239,7 +239,7 @@ describe('EditorHistory', () => {
     const changes: boolean[] = []
     for (let index = 0; index < HISTORY_LIMIT + 25; index += 1) {
       changes.push(history.begin(document))
-      document = editNodeText(document, 'root', `edit-${index}`)
+      document = editNodeContent(document, 'root', `edit-${index}`, [])
     }
 
     expect(wrappers.size).toBe(1)
@@ -270,7 +270,7 @@ describe('EditorHistory', () => {
     let document: Document = { roots }
     for (let index = 0; index < HISTORY_LIMIT; index += 1) {
       history.begin(document)
-      document = editNodeText(document, `r${index}`, `edit-${index}`)
+      document = editNodeContent(document, `r${index}`, `edit-${index}`, [])
     }
 
     expect(wrappers.size).toBe(1)
@@ -323,7 +323,7 @@ describe('EditorHistory', () => {
       ],
     }
 
-    const after = editNodeText(before, 'child', 'After')
+    const after = editNodeContent(before, 'child', 'After', [])
     const selectedChild = { currentParentId: 'parent', selectedNodeId: 'child' }
 
     history.begin(before)

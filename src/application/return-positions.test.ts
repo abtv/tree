@@ -28,7 +28,7 @@ it('forgets an entered node when the list moves off its path without a structura
 
 it('does not resolve the ancestry again for a text-only publication', () => {
   const original = { roots: [{ id: 'a', text: 'Parent', children: [{ id: 'b', text: 'Child', children: [] }] }] }
-  const edited = tree.editNodeText(original, 'b', 'Edited')
+  const edited = tree.editNodeContent(original, 'b', 'Edited', [])
   const positions = new ReturnPositions()
   positions.remember('a', null, 300)
   const locate = vi.spyOn(tree, 'locateNode')

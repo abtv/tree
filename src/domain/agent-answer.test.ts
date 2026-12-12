@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentAnswerOutline, agentUsageSummary, isAllowedAnswerLink } from './agent-answer'
-import { linksAfterTextEdit, normalizeLinks } from './document-links'
+import { reconcileLinkTextEdit, normalizeLinks } from './document-links'
 import type { TreeNode } from './document-types'
 
 interface Shape {
@@ -216,7 +216,7 @@ describe('Claude answer outline', () => {
     ])
     // A saved document is loaded with these checks, and a text edit keeps a link under the same rule.
     expect(normalizeLinks(links, text, true, true)).toEqual(links)
-    expect(linksAfterTextEdit(text, links, `${text} ok`)).toEqual(links)
+    expect(reconcileLinkTextEdit(text, links, `${text} ok`).links).toEqual(links)
   })
 
   it('keeps a link that is not a web address as plain text', () => {
