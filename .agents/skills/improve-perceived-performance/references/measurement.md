@@ -1,0 +1,27 @@
+# Measurement guide
+
+## Baseline
+
+Use a production-like build in a visible foreground window for Electron measurements. Record the revision and diff, reproducible fixture, action sequence, platform, relevant versions, refresh rate, scale, viewport, power and background load, and instrumentation. Keep them comparable. Separate cold launch and first use from warmed interactions.
+
+Vary workload shape as needed, including depth, width, wrapping, mounted versus expanded rows, history and background saves. Assert real input delivery, focus, selection and document results. A store call or synthetic DOM event cannot establish native keyboard responsiveness. Record burst delivery and backlog. Waiting for each action to settle can hide overload.
+
+Define the endpoints before measuring. Distinguish input arrival, first meaningful feedback, stable correct state and deferred completion. Separate queueing, processing and presentation where observable. Report sample counts, typical and tail latency, stalls and relevant incorrect intermediate states. A handful of samples cannot establish a reliable 95th percentile.
+
+## Select evidence for the unresolved question
+
+Start with lightweight observations. Capture a targeted trace only when it can distinguish competing causes.
+
+| Question | Evidence and limits |
+| --- | --- |
+| Where does latency accumulate? | Event timing and marks. Check clock origins, API support and actual input coverage. Handler marks miss earlier queueing. Web latency thresholds do not set desktop acceptance criteria. |
+| Which updates do work? | React profiling or subscription counts. Confirm without profiling overhead or development Strict Mode. Rendering work does not measure presentation. |
+| Which process causes a stall? | Chromium or Electron tracing for script, garbage collection, layout, rasterization, compositor, IPC and main-process delays. Correlate clocks or request identities. |
+| Did feedback remain correct? | Real renderer frame sequences with focus, selection and geometry. Inspect at normal speed and frame by frame. Slow capture can miss a brief jump. |
+| Does repeated use retain memory? | Compare allocations, post-collection retention and process memory. Separate transient peaks and caches. Forced collection changes the workload. |
+
+One or two `requestAnimationFrame` callbacks measure scheduling. They cannot prove when correct pixels appeared. Judge intervals against the actual display rate. A final screenshot or average frame rate can hide a jump. Follow the first correct frame through delayed effects, saves, font and image loading, row remounts and subsequent input.
+
+## Compare candidates
+
+Change one causal factor at a time. Interleave baseline and candidate runs or reverse their order when drift matters. Keep heavy captures separate and check probe overhead. Report absolute differences, variation and outliers. A diagnostic that disables behavior can isolate cost but cannot be the shipped fix. Recheck anomalous cases and compare the combined result against the original baseline.

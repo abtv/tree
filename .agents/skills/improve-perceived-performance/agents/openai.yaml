@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Improve Perceived Performance'
+  short_description: 'Diagnose input lag and visual instability'
+  default_prompt: 'Use $improve-perceived-performance to analyze the reported interaction and propose a measurement without changing files.'

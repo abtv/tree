@@ -1,6 +1,6 @@
 # Tree entry points
 
-Read this only when working in Tree. Paths below are repository-relative discovery hints, not architectural assumptions or a list of defects. Recheck them against the current checkout.
+Use these repository-relative hints for the selected interaction. For analysis use only the relevant read-only sources. Execution and checkpoints below apply only to authorized experiments and optimization.
 
 ## Owners and existing coverage
 
@@ -21,7 +21,7 @@ Select affected scenarios through `npm run test:perf -- <specs>`; a full Electro
 
 Keep disposable probes and evidence in `.scratch/<task>/`, honoring existing fixture-owned profiles and required suite locations. Use Node.js/TypeScript if a missing capability warrants a probe. Preserve a reproducible baseline and evidence through uncommitted review or handoff; follow repository cleanup rules afterward.
 
-Use `WORKING_PLAN.md` as the automatically maintained checkpoint entry point, preserving any unrelated task content. Identify the active investigation, link `.agents/skills/improve-perceived-performance/SKILL.md`, and state its next authorized action so repository bootstrap can recover it from an ordinary "continue". Follow workflow §§8 and 12 for an indexed initiative plan when applicable; link existing evidence instead of maintaining duplicate logs. Keep the checkpoint and evidence available while the investigation is paused, including when all changes remain uncommitted.
+When [Tree's working-plan criteria](../../../../AGENTS.md#8-plans-and-architecture-decisions) apply to authorized experiments or optimization, use `WORKING_PLAN.md` for recovery. Preserve unrelated task content. Identify the active investigation, link `.agents/skills/improve-perceived-performance/SKILL.md`, and state its next authorized action so repository bootstrap can recover it from an ordinary "continue". Follow workflow §§8 and 12 for an indexed initiative plan when applicable; link existing evidence instead of maintaining duplicate logs. Keep the checkpoint and evidence available while the investigation is paused, including when all changes remain uncommitted.
 
 ## Primary references for instrument selection
 
@@ -30,4 +30,3 @@ Consult only when needed, checking compatibility with the installed versions:
 - [Interaction latency decomposition](https://web.dev/articles/optimize-inp): input delay, processing, and presentation; web thresholds are not Tree's acceptance criteria.
 - [React Profiler](https://react.dev/reference/react/Profiler): rendering measurements and profiling-build overhead.
 - [Electron contentTracing](https://www.electronjs.org/docs/latest/api/content-tracing): Chromium tracing across processes; discover supported categories and output format rather than assuming them.
-- [Agent Skills specification](https://agentskills.io/specification): packaging and metadata when maintaining this skill.
