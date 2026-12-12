@@ -1,5 +1,5 @@
 model = "gpt-6.3-astra"
-model_reasoning_effort = "medium"
+model_reasoning_effort = "high"
 review_model = "gpt-6.3-astra"
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"
