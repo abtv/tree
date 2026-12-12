@@ -1,6 +1,6 @@
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
-review_model = "gpt-6.2-sol"
+review_model = "gpt-6.3-astra"
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"
 
@@ -9,7 +9,7 @@ network_access = true
 
 [agents]
 enabled = true
-default_subagent_model = "gpt-6.2-sol"
+default_subagent_model = "gpt-6.3-astra"
 default_subagent_reasoning_effort = "low"
 
 [agents.planner]

@@ -1,6 +1,6 @@
 name = "product_verifier"
 description = "Checks changed behavior as a careful user and reports meaningful product issues."
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = """
