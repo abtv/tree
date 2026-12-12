@@ -1,4 +1,5 @@
 import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter'
+import { executionTotals, isCleanSample } from './e2e-execution.mts'
 import { readFileSync } from 'node:fs'
 
 const reportPath = process.argv[2] ?? 'test-results/e2e-timing.json'
@@ -9,6 +10,10 @@ const modes = new Map<string, number>()
 type Launch = Record<'cleanup' | 'electronLaunch' | 'firstWindow' | 'assertions' | 'total', number>
 const launches: Launch[] = []
 const teardowns: number[] = []
+const resets: number[] = []
+// Every call is recorded, including failed requests and calls made while the lock is already held.
+const clipboardRequests: number[] = []
+const totals = executionTotals(report)
 
 function visit(suites: JSONReportSuite[] | undefined, parents: string[] = []) {
   for (const suite of suites ?? []) {
@@ -30,6 +35,10 @@ function visit(suites: JSONReportSuite[] | undefined, parents: string[] = []) {
           .filter((annotation) => annotation.type === 'tree-launch-timing')
           .map((annotation) => JSON.parse(annotation.description!))
         launches.push(...ownLaunches)
+        for (const { type, description } of annotations) {
+          if (type === 'tree-reset-timing') resets.push(JSON.parse(description!).total)
+          if (type === 'tree-clipboard-wait') clipboardRequests.push(JSON.parse(description!).duration)
+        }
         teardowns.push(
           ...annotations
             .filter((annotation) => annotation.type === 'tree-teardown-timing')
@@ -54,6 +63,10 @@ console.log(
 console.log(
   `Wall time: ${seconds(report.stats.duration)}; summed test time: ${seconds(summed)}; mean: ${seconds(rows.length ? summed / rows.length : 0)}`,
 )
+console.log(`Attempts: ${totals.attempts}; retries: ${totals.retries}; runner errors: ${report.errors.length}`)
+for (const [slot, duration] of [...totals.slots].sort(([a], [b]) => a - b)) {
+  console.log(`  Worker slot ${slot}: ${seconds(duration)} summed test time`)
+}
 console.log('\nDuration buckets (summed attempts per test):')
 for (const [label, min, max] of [
   ['under 1 s', 0, 1000],
@@ -101,5 +114,13 @@ console.log(
 console.log(
   `Fixture teardown: ${teardowns.length} samples; total ${seconds(teardowns.reduce((sum, value) => sum + value, 0))}; median ${seconds(median(teardowns))}`,
 )
-if (report.stats.unexpected > 0 || report.errors?.length || discrepancies.some((value) => value > 0.1))
-  process.exitCode = 1
+for (const [label, values] of [
+  ['Reuse attempts (including controls)', resets],
+  ['Clipboard lock requests (including repeated and failed calls)', clipboardRequests],
+] as const) {
+  const total = values.reduce((sum, duration) => sum + duration, 0)
+  console.log(`${label}: ${values.length}; total ${seconds(total)}; median ${seconds(median(values))}`)
+}
+const launchTotal = launches.reduce((sum, launch) => sum + launch.total, 0)
+console.log(`Launch share of summed test time: ${summed ? ((100 * launchTotal) / summed).toFixed(1) : 'n/a'}%`)
+if (!isCleanSample(report, totals) || discrepancies.some((value) => value > 0.1)) process.exitCode = 1
