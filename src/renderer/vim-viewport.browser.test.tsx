@@ -85,7 +85,8 @@ async function mountNested(expanded = true) {
       max: Math.round(viewport.scrollHeight - viewport.clientHeight),
     }
   }
-  return { geometry, viewport }
+  const rowIds = children.flatMap((row) => (expanded ? [row.id, ...row.children.map((child) => child.id)] : [row.id]))
+  return { geometry, viewport, rowIds }
 }
 
 // @requirement PRODUCT.md §20.8
@@ -116,55 +117,82 @@ it('H and L select fully visible rows without scrolling the clipped ones into vi
   expect(fit()).toEqual({ fits: true, top })
 })
 
-it.each([false, true])(
-  'reaches the same scroll position at the document edges by walking, gg, and G (expanded %s)',
-  async (expanded) => {
-    const { geometry } = await mountNested(expanded)
-    const steps = expanded ? 260 : 125
+for (const { expanded, key } of [
+  { expanded: false, key: 'j' },
+  { expanded: false, key: 'k' },
+  { expanded: true, key: 'j' },
+  { expanded: true, key: 'k' },
+]) {
+  // @requirement PRODUCT.md §20.8
+  it(`reaches the same scroll position at the document edges by walking, gg, and G (expanded ${expanded}, ${key})`, async ({
+    signal,
+    onTestFinished,
+  }) => {
+    const { geometry, viewport, rowIds } = await mountNested(expanded)
+    const lastId = rowIds.at(-1)!
+    const down = key === 'j'
+    const destination = down ? 'G' : 'gg'
 
-    // A cold jump to the last row uses estimated heights for unmounted rows.
-    // Check the edge before and after measuring the entire expanded tree.
-    if (expanded) {
-      await userEvent.keyboard('G')
-      await painted()
+    // Playwright can keep delivering input after Vitest times out. Finish the current batch
+    // before the next editor mounts and stop sending commands on cancellation.
+    let pending: Promise<void> | undefined
+    onTestFinished(() => pending)
 
-      expect(geometry().id).toBe('g39_1')
-      expect(geometry().scrollTop).toBe(geometry().max)
-
-      await userEvent.keyboard('gg')
-      await userEvent.keyboard('j'.repeat(steps))
-
-      expect(geometry().id).toBe('g39_1')
-      expect(geometry().scrollTop).toBe(geometry().max)
-
-      await userEvent.keyboard('gg')
-
-      expect(geometry().scrollTop).toBe(0)
+    async function press(keys: string) {
+      signal.throwIfAborted()
+      pending = userEvent.keyboard(keys)
+      await pending
+      signal.throwIfAborted()
     }
 
-    await userEvent.keyboard('G')
+    async function readEdge(command: 'gg' | 'G') {
+      await painted()
+      const edge = geometry()
+      if (command === 'G') {
+        expect(edge.id).toBe(lastId)
+        expect(edge.scrollTop).toBe(edge.max)
+      } else {
+        expect(document.activeElement).toHaveAccessibleName('Current parent')
+        expect(edge.scrollTop).toBe(0)
+      }
+      return edge
+    }
 
-    await expect.poll(() => geometry().scrollTop - geometry().max).toBe(0)
-    await painted()
-    const last = geometry()
-    expect(last.id).toBe(expanded ? 'g39_1' : 'c39')
+    async function jump(command: 'gg' | 'G') {
+      await press(command)
+      return readEdge(command)
+    }
 
-    await userEvent.keyboard('gg')
+    // The cold jump uses estimated heights. Compare absolute positions only after the walk
+    // has measured the intervening rows. Each direction starts with its own document.
+    await jump('G')
+    if (down) await jump('gg')
+    else await press('jjjj') // Start on the final visual line of the wrapped last row.
 
-    await expect.poll(() => geometry().scrollTop).toBe(0)
-    await painted()
-    const first = geometry()
-    expect(document.activeElement).toHaveAccessibleName('Current parent')
+    const visited = new Set<string>(down ? [] : [lastId])
+    function recordRow(event: FocusEvent) {
+      const id = (event.target as Element).closest<HTMLElement>('.node-row')?.dataset['nodeId']
+      if (id) visited.add(id)
+    }
+    viewport.addEventListener('focusin', recordRow)
 
-    await userEvent.keyboard('j'.repeat(steps))
+    const batchSize = 20
+    for (let remaining = expanded ? 260 : 125; remaining > 0; remaining -= batchSize) {
+      await press(key.repeat(Math.min(batchSize, remaining)))
+      const atParent = document.activeElement?.getAttribute('aria-label') === 'Current parent'
+      if (down ? geometry().id === lastId : atParent) break
+    }
+    // Finish the wrapped row and exercise clamping at the boundary.
+    await press(key.repeat(4))
+    viewport.removeEventListener('focusin', recordRow)
 
-    await expect.poll(geometry).toEqual(last)
+    const walked = await readEdge(destination)
+    expect([...visited]).toEqual(down ? rowIds : rowIds.toReversed())
 
-    await userEvent.keyboard('k'.repeat(steps))
-
-    await expect.poll(geometry).toEqual(first)
-  },
-)
+    await jump(down ? 'gg' : 'G')
+    expect(await jump(destination)).toEqual(walked)
+  })
+}
 
 it('H and L choose rows clear of the edge context and do not scroll', async () => {
   const { geometry } = await mountNested()
