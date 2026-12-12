@@ -19,7 +19,7 @@ import { firstNonWhitespace } from './vim-editing'
 
 interface VimKeyboardStateDeps {
   store: EditorStore
-  vimMode: VimKeyboardState['mode']
+  getMode: () => VimKeyboardState['mode']
   registerHandle: VimKeyboardState['register']
   commandState: VimCommandState
   session: VimEditSessionState
@@ -49,7 +49,7 @@ interface VimKeyboardStateDeps {
 export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNode): VimKeyboardState {
   const {
     store,
-    vimMode,
+    getMode,
     registerHandle,
     commandState,
     session,
@@ -76,7 +76,10 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     onFoldCommand,
   } = deps
   return {
-    mode: vimMode,
+    // A single command can change mode and read it again before React commits (Select All).
+    get mode() {
+      return getMode()
+    },
     register: registerHandle,
     get commandState(): VimCommandState {
       return commandState

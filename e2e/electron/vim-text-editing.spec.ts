@@ -890,7 +890,7 @@ test.describe('Vim editing: text editing', () => {
 
         // The select-all feedback render must not rewind the committed replacement to the stored text.
         await expect(editor).toHaveValue('abXd')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
         await expect(editor).toHaveJSProperty('selectionStart', 0)
         await expect(editor).toHaveJSProperty('selectionEnd', 4)
       },

@@ -2113,9 +2113,14 @@ describe('App', () => {
 
     fireEvent.keyDown(input, { key: 'a', metaKey: true })
 
-    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent(/^VISUAL$/)
     expect(input.selectionStart).toBe(0)
     expect(input.selectionEnd).toBe(input.value.length)
+
+    fireEvent.keyDown(input, { key: 'd' })
+
+    expect(input).toHaveValue('')
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
   })
 
   it('commits a pending Replace edit before Cmd+V pastes at the typed end', async () => {
@@ -2160,6 +2165,8 @@ describe('App', () => {
     fireEvent.keyDown(input, { key: 'R' })
     fireEvent.keyDown(input, { key: 'X' })
     fireEvent.keyDown(input, { key: 'a', metaKey: true })
+
+    expect(screen.getByLabelText('Vim mode')).toHaveTextContent(/^VISUAL$/)
 
     fireEvent.keyDown(input, { key: 'x', metaKey: true })
     await act(async () => {

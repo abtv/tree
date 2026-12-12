@@ -38,7 +38,7 @@ async function fixture(selection?: NodeVisualSelection, text = 'hello', unavaila
   }
   const deps = {
     store: harness.store,
-    vimMode: 'normal' as const,
+    getMode: () => 'normal',
     registerHandle: {
       get current() {
         return session.register

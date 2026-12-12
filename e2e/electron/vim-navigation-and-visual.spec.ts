@@ -2180,7 +2180,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   test(
     'exits whole-node Visual on a focus-changing shortcut',
     { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
+    async ({ userDataDir }, testInfo) => {
       seedDocument(userDataDir, {
         document: {
           roots: [
@@ -2225,9 +2225,11 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
       await window.keyboard.press('Meta+a')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
+      await expect(window.locator('.node-row-visual-selected')).toHaveCount(0)
       await expect(node(window, 1)).toHaveJSProperty('selectionStart', 0)
       await expect(node(window, 1)).toHaveJSProperty('selectionEnd', 5)
+      await window.screenshot({ path: testInfo.outputPath('visual-select-all.png') })
     },
   )
 

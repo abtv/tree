@@ -1341,7 +1341,7 @@ export function useNodeInputBindings({
             : createVimKeyboardState(
                 {
                   store,
-                  vimMode,
+                  getMode: () => caretProjection.current.mode,
                   registerHandle,
                   commandState: vimCommandState.current,
                   session: vimSession.current,
