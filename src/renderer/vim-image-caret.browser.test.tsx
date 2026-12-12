@@ -111,3 +111,65 @@ it('returns to text after an oversized counted l enters the image', async () => 
   await expect.poll(onImage).toBe(false)
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([3, 4])
 })
+
+// @requirement PRODUCT.md §20.2.9
+it('treats an image-only node as one character and crosses its row in both directions', async () => {
+  const image = await syntheticImage()
+  vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => image })
+  const attachment = { id: 'image-only-attachment', mimeType: 'image/png' as const }
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'previous', text: 'Previous', children: [] },
+        { id: 'image-only', text: '', attachment, children: [] },
+        { id: 'next', text: 'Next', children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'image-only' },
+  })
+  const previous = await editorAt(container, 1)
+  const middle = await editorAt(container, 2)
+  const next = await editorAt(container, 3)
+  await expect.poll(() => container.querySelector<HTMLImageElement>('img')?.naturalWidth).toBe(200)
+  const expectImage = () => {
+    expect(document.activeElement).toBe(middle)
+    expect(middle).toHaveClass('node-input-image-caret')
+    expect(container.querySelectorAll('.attachment-image-caret')).toHaveLength(1)
+  }
+  expectImage()
+
+  for (const key of ['0', '$']) {
+    await userEvent.keyboard(key)
+
+    expectImage()
+    expect(middle).toHaveProperty('selectionStart', 0)
+  }
+
+  await userEvent.keyboard('h')
+
+  expect(document.activeElement).toBe(previous)
+  expect(previous).toHaveProperty('selectionStart', 7)
+
+  await userEvent.keyboard('l')
+
+  expectImage()
+
+  for (const key of ['l', 'j']) {
+    await userEvent.keyboard(key)
+
+    expect(document.activeElement).toBe(next)
+    expect(next).toHaveProperty('selectionStart', 0)
+
+    if (key === 'l') await userEvent.keyboard('h')
+    else middle.focus()
+
+    await expect.poll(() => middle.classList.contains('node-input-image-caret')).toBe(true)
+    expectImage()
+  }
+
+  await userEvent.keyboard('k')
+
+  expect(document.activeElement).toBe(previous)
+  expect(previous).not.toHaveClass('node-input-image-caret')
+})

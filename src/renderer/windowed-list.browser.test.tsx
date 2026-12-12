@@ -64,7 +64,8 @@ async function renderChildren(
 }
 
 async function press(key: string, times: number): Promise<void> {
-  for (let pressed = 0; pressed < times; pressed += 1) await userEvent.keyboard(key)
+  // One driver call, still a separate trusted keydown and keyup for every step.
+  await userEvent.keyboard(key.repeat(times))
 }
 
 beforeEach(async () => {

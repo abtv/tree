@@ -46,11 +46,15 @@ export async function renderApp(options: RealStoreOptions & { vimEnabled: boolea
 
 /** The editor of the visible row at a one-based position, once it is rendered. */
 export async function editorAt(container: HTMLElement, row: number): Promise<HTMLElement> {
-  return vi.waitFor(() => {
-    const editor = container.querySelectorAll<HTMLElement>('.node-input')[row - 1]
-    if (editor === undefined) throw new Error(`Row ${row} has no editor yet`)
-    return editor
-  })
+  // A React commit usually lands before the next frame. Keep the full timeout for slow workers.
+  return vi.waitFor(
+    () => {
+      const editor = container.querySelectorAll<HTMLElement>('.node-input')[row - 1]
+      if (editor === undefined) throw new Error(`Row ${row} has no editor yet`)
+      return editor
+    },
+    { interval: 10 },
+  )
 }
 
 /** The caret offset the user sees, for both a textarea and the rich editor. */

@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AgentStatus } from './AgentStatus'
 import type { AgentRequestView } from '../application/editor-store-types'
 
@@ -8,10 +8,15 @@ import type { AgentRequestView } from '../application/editor-store-types'
 
 let root: Root | undefined
 
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+})
+
 afterEach(() => {
   act(() => root?.unmount())
   root = undefined
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
 })
 
 function show(requests: readonly AgentRequestView[], tabId: number): HTMLElement {
