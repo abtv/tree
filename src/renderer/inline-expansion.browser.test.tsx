@@ -4,9 +4,7 @@ import type { TreeNode } from '../domain/document'
 import { caretOffset, renderApp } from './test/browser-harness'
 
 // Inline expansion cases that need trusted clicks, real focus, caret or computed styles but no Electron boundary.
-// They moved here from e2e/electron/inline-expansion.spec.ts, which keeps native Enter, Backspace, Cmd+Backspace and
-// Cmd+E with history, relaunch, the shifted Vim fold keys and the disclosure screenshots. Real App tests own the
-// expansion rules in src/renderer/App.test.tsx.
+// Electron retains Cmd+E dispatch, relaunch, location restoration and disclosure screenshots.
 const nested: TreeNode[] = [
   {
     id: 'a',
@@ -19,11 +17,11 @@ const nested: TreeNode[] = [
   { id: 'b', text: 'Bravo', children: [] },
 ]
 
-async function renderNested(vimEnabled: boolean, roots = nested) {
+async function renderNested(vimEnabled: boolean, roots = nested, selectedNodeId = 'a') {
   const rendered = await renderApp({
     vimEnabled,
     document: { roots },
-    location: { currentParentId: null, selectedNodeId: 'a' },
+    location: { currentParentId: null, selectedNodeId },
   })
   const { container } = rendered
   const row = (index: number): HTMLTextAreaElement => {
@@ -399,4 +397,313 @@ it('opens below with o and dot at the visible level without changing folds or lo
   await userEvent.keyboard('o{Escape}')
 
   expect(texts()).toEqual(['Alpha', 'Child', 'Alpha child one', 'Alpha child two', 'Bravo', ''])
+})
+
+// @requirement PRODUCT.md §2.4
+// @requirement PRODUCT.md §8.2
+const undo = '{Meta>}z{/Meta}'
+const redo = '{Meta>}{Shift>}z{/Shift}{/Meta}'
+const locationText = () => document.querySelector<HTMLElement>('[aria-label="Current location"]')!.innerText
+
+it.each([false, true])(
+  'Backspace on an empty row returns to the end of the preceding expanded child (Vim %s)',
+  async (vim) => {
+    const roots = [
+      {
+        id: 'parent',
+        text: 'Bugfixes',
+        children: [{ id: 'child', text: 'Child', children: [{ id: 'last', text: 'Last child', children: [] }] }],
+      },
+      { id: 'empty', text: '', children: [] },
+    ]
+    const { row, button, texts, focusedOn } = await renderNested(vim, roots, 'empty')
+    if (vim) await userEvent.keyboard('i')
+    await userEvent.click(button('Expand node 1'))
+    await userEvent.click(button('Expand node 2'))
+    row(4).focus()
+    if (vim) {
+      await userEvent.keyboard('{Escape}3i')
+      expect(vimMode()).toBe('INSERT')
+    }
+
+    await userEvent.keyboard('{Backspace}')
+
+    const remaining = ['Bugfixes', 'Child', 'Last child']
+    expect(texts()).toEqual(remaining)
+    await focusedOn(3)
+    expect([row(3).selectionStart, row(3).selectionEnd]).toEqual([10, 10])
+
+    await userEvent.keyboard('!')
+
+    expect(row(3).value).toBe('Last child!')
+    if (vim) {
+      // The unmounted field's pending count must not reach the replacement editor.
+      await userEvent.keyboard('{Escape}')
+
+      expect(vimMode()).toBe('NORMAL')
+      expect(row(3).value).toBe('Last child!')
+      expect([row(3).selectionStart, row(3).selectionEnd]).toEqual([10, 11])
+    }
+
+    await userEvent.keyboard(undo)
+
+    expect(row(3).value).toBe('Last child')
+
+    await userEvent.keyboard(undo)
+
+    expect(texts()).toEqual([...remaining, ''])
+
+    await userEvent.keyboard(redo)
+
+    expect(texts()).toEqual(remaining)
+  },
+)
+
+// @requirement PRODUCT.md §5.1
+it.each([false, true])('Enter at text end follows expansion and focuses the new node (Vim %s)', async (vim) => {
+  const { row, button, texts, focusedOn } = await renderNested(vim)
+  if (vim) await userEvent.keyboard('i')
+  const before = locationText()
+  row(1).focus()
+  row(1).setSelectionRange(5, 5)
+
+  await userEvent.keyboard('{Enter}')
+
+  expect(texts()).toEqual(['Alpha', '', 'Bravo'])
+  await focusedOn(2)
+  expect(row(2).selectionStart).toBe(0)
+
+  await userEvent.keyboard(undo)
+
+  expect(texts()).toEqual(['Alpha', 'Bravo'])
+
+  await userEvent.click(button('Expand node 1'))
+  row(1).focus()
+  row(1).setSelectionRange(5, 5)
+  await userEvent.keyboard('{Enter}')
+
+  const inserted = ['Alpha', '', 'Alpha child one', 'Alpha child two', 'Bravo']
+  expect(texts()).toEqual(inserted)
+  await focusedOn(2)
+  expect([row(2).selectionStart, row(2).selectionEnd]).toEqual([0, 0])
+  if (vim) expect(vimMode()).toBe('INSERT')
+  const child = row(2).getBoundingClientRect()
+  const following = row(3).getBoundingClientRect()
+  expect(child.x).toBe(following.x)
+  expect(child.x).toBeGreaterThan(row(1).getBoundingClientRect().x)
+  expect(child.y).toBeLessThan(following.y)
+  expect(locationText()).toBe(before)
+
+  await userEvent.keyboard(undo)
+
+  expect(texts()).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
+
+  await userEvent.keyboard(redo)
+
+  expect(texts()).toEqual(inserted)
+  await focusedOn(2)
+
+  await userEvent.keyboard('New child')
+
+  expect(row(2).value).toBe('New child')
+})
+
+it.each([false, true])(
+  'keeps Enter on an empty inline node before a following sibling at the same level (Vim %s)',
+  async (vim) => {
+    const children = [
+      { id: 'blank', text: '', children: [] },
+      { id: 'next', text: 'Next task', children: [] },
+    ]
+    const { row, button, texts, focusedOn } = await renderNested(
+      vim,
+      [{ id: 'parent', text: 'Inbox', children }],
+      'blank',
+    )
+    if (vim) await userEvent.keyboard('i')
+    await userEvent.click(button('Expand node 1'))
+    row(2).focus()
+
+    await userEvent.keyboard('{Enter}{Enter}')
+
+    const inserted = ['Inbox', '', '', '', 'Next task']
+    expect(texts()).toEqual(inserted)
+    await focusedOn(4)
+    expect(row(4).selectionStart).toBe(0)
+    if (vim) expect(vimMode()).toBe('INSERT')
+    expect([2, 3, 4, 5].map((index) => row(index).getBoundingClientRect().x)).toEqual(
+      Array(4).fill(row(2).getBoundingClientRect().x),
+    )
+
+    await userEvent.keyboard(undo)
+
+    expect(texts()).toEqual(['Inbox', '', '', 'Next task'])
+
+    await userEvent.keyboard(redo)
+
+    expect(texts()).toEqual(inserted)
+    await focusedOn(4)
+
+    await userEvent.keyboard('New task')
+
+    expect(row(4).value).toBe('New task')
+  },
+)
+
+it.each([false, true])(
+  'creates one empty child then moves that empty node one level left with Enter (Vim %s)',
+  async (vim) => {
+    const children = [{ id: 'text', text: 'something', children: [] }]
+    const { row, button, texts, focusedOn } = await renderNested(
+      vim,
+      [{ id: 'branch', text: 'Test', children }],
+      'text',
+    )
+    if (vim) await userEvent.keyboard('i')
+    await userEvent.click(button('Expand node 1'))
+    row(2).focus()
+    // Focus projects the selected row's initial caret on the next frame.
+    await new Promise(requestAnimationFrame)
+    row(2).setSelectionRange(row(2).value.length, row(2).value.length)
+    expect(document.activeElement).toBe(row(2))
+    expect(row(2).selectionStart).toBe(9)
+
+    await userEvent.keyboard('{Enter}')
+
+    const expected = ['Test', 'something', '']
+    expect(texts()).toEqual(expected)
+    await focusedOn(3)
+    const x = () => row(3).getBoundingClientRect().x
+    const childX = x()
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(texts()).toEqual(expected)
+    await focusedOn(3)
+    expect(row(3).selectionStart).toBe(0)
+    const rootX = row(1).getBoundingClientRect().x
+    expect(x()).toBe(rootX)
+    expect(x()).toBeLessThan(childX)
+
+    await userEvent.keyboard(undo)
+
+    expect(texts()).toEqual(expected)
+    expect(x()).toBe(childX)
+
+    await userEvent.keyboard(redo)
+
+    expect(x()).toBe(rootX)
+    await focusedOn(3)
+
+    await userEvent.keyboard('new sibling')
+
+    expect(row(3).value).toBe('new sibling')
+  },
+)
+
+const expanded = ['Alpha', 'Alpha child one', 'Alpha grandchild', 'Alpha child two', 'Bravo']
+
+it.each([
+  { vim: false, remove: '{Meta>}{Backspace}{/Meta}', restore: undo },
+  { vim: true, remove: '{Meta>}{Backspace}{/Meta}', restore: undo },
+  { vim: true, remove: 'dd', restore: 'u' },
+])(
+  'keeps the location when deleting and undoing a visible descendant with $remove (Vim $vim)',
+  async ({ vim, remove, restore }) => {
+    const { row, button, texts, focusedOn } = await renderNested(vim)
+    const before = locationText()
+    await userEvent.click(button('Expand node 1'))
+    await userEvent.click(button('Expand node 2'))
+    await userEvent.click(row(3))
+
+    await userEvent.keyboard(remove)
+
+    expect(texts()).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
+    await focusedOn(2)
+    expect(locationText()).toBe(before)
+
+    await userEvent.keyboard(restore)
+
+    expect(texts()).toEqual(expanded)
+    await focusedOn(3)
+    expect(locationText()).toBe(before)
+  },
+)
+
+// @requirement PRODUCT.md §20.2.15
+it('folds inline expansion with the Vim fold keys, moving the caret to the displayed ancestor it hides', async () => {
+  const { row, texts, focusedOn } = await renderNested(true)
+  row(1).focus()
+
+  for (const key of ['za', 'zc', 'zo']) {
+    await userEvent.keyboard(key)
+
+    expect(row(2).value).toBe(key === 'zc' ? 'Bravo' : 'Alpha child one')
+  }
+
+  row(2).focus()
+  await userEvent.keyboard('z{Shift>}R{/Shift}')
+
+  expect(texts()).toEqual(expanded)
+
+  row(3).focus()
+  await userEvent.keyboard('z{Shift>}M{/Shift}')
+
+  await focusedOn(1)
+  expect(row(1).selectionStart).toBe(0)
+  expect(texts()).toEqual(['Alpha', 'Bravo'])
+
+  await userEvent.keyboard('za')
+  row(2).focus()
+  await userEvent.keyboard('za')
+  row(1).focus()
+  await userEvent.keyboard('z{Shift>}C{/Shift}zo')
+
+  const oneLevel = ['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo']
+  expect(texts()).toEqual(oneLevel)
+
+  row(4).focus()
+  await userEvent.keyboard('z{Shift>}O{/Shift}')
+
+  expect(texts()).toEqual(oneLevel)
+
+  row(1).focus()
+  await userEvent.keyboard('z{Shift>}O{/Shift}')
+
+  expect(texts()).toEqual(expanded)
+})
+
+it('keeps whole-node Visual, dd, and yy scoped to actual siblings across an expanded branch', async () => {
+  const { row, button, texts, snapshot } = await renderNested(true, [
+    ...nested,
+    { id: 'c', text: 'Charlie', children: [] },
+  ])
+  await userEvent.click(button('Expand node 1'))
+  await userEvent.click(button('Expand node 2'))
+  await userEvent.click(row(1))
+
+  await userEvent.keyboard('Vj')
+
+  expect(vimMode()).toBe('VISUAL NODE')
+  expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(5)
+
+  await userEvent.keyboard('{Escape}')
+
+  expect(vimMode()).toBe('NORMAL')
+
+  await userEvent.click(row(1))
+  await userEvent.keyboard('2yy')
+  await userEvent.click(row(6))
+  await userEvent.keyboard('p')
+
+  expect(texts()).toEqual([...expanded, 'Charlie', 'Alpha', 'Bravo'])
+  const copy = snapshot().document.roots[3]!
+  expect(copy.id).not.toBe('a')
+  expect(copy.children[0]!.children[0]!.text).toBe('Alpha grandchild')
+
+  await userEvent.click(row(1))
+  await userEvent.keyboard('2dd')
+
+  expect(texts()).toEqual(['Charlie', 'Alpha', 'Bravo'])
+  expect(snapshot().document.roots[1]?.id).toBe(copy.id)
 })

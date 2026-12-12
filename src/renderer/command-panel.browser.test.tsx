@@ -147,3 +147,62 @@ it('finishes replacement before the separate star history entry', async () => {
 
   expect(editor.value).toBe('Alpha')
 })
+
+// @requirement PRODUCT.md §20.2.28
+it.each([false, true])('restores a selection after cancellation and toggles Vim (Vim %s)', async (vimEnabled) => {
+  const { container } = await renderApp({
+    vimEnabled,
+    document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
+  })
+  const editor = (await editorAt(container, 1)) as HTMLTextAreaElement
+  editor.focus()
+  editor.setSelectionRange(2, 7, 'backward')
+  async function chooseToggle() {
+    await userEvent.keyboard(shortcut)
+    const command = container.querySelector<HTMLInputElement>('[role="combobox"]')!
+    expect(document.activeElement).toBe(command)
+    await userEvent.fill(command, 'toggle-vim-editing')
+  }
+
+  await chooseToggle()
+  await userEvent.keyboard('{Escape}')
+
+  expect(document.activeElement).toBe(editor)
+  expect([editor.selectionStart, editor.selectionEnd, editor.selectionDirection]).toEqual([2, 7, 'backward'])
+
+  await chooseToggle()
+  await userEvent.keyboard('{Enter}')
+
+  await expect
+    .poll(() => container.querySelector('[aria-label="Vim mode"]')?.textContent?.trim())
+    .toBe(vimEnabled ? undefined : 'NORMAL')
+  expect(editor.value).toBe('alpha beta')
+})
+
+it('returns from Insert to a working Normal caret', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text: 'alpha', children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  const mode = () => container.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
+  await userEvent.keyboard('AXY')
+
+  await userEvent.keyboard(shortcut)
+
+  expect(document.activeElement).toBe(container.querySelector('[role="combobox"]'))
+  expect(mode()).toBe('NORMAL')
+
+  await userEvent.keyboard('{Escape}')
+
+  expect(document.activeElement).toBe(editor)
+  expect(mode()).toBe('NORMAL')
+
+  await userEvent.keyboard('hx')
+
+  expect(editor).toHaveValue('alphaY')
+
+  await userEvent.keyboard('u')
+
+  expect(editor).toHaveValue('alphaXY')
+})

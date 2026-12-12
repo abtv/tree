@@ -7,8 +7,8 @@ import { renderApp } from './test/browser-harness'
 // presses, so a second press that finishes Replace and resets the DOM selection, or a release that ignores the
 // selected word, fails the selection and text assertions below. The focused hook test "replaces a double-clicked word
 // once and continues overwrite (pending: %s)" sets that selection itself and cannot detect either fault.
-// e2e/electron/vim-text-editing.spec.ts keeps the rich same-node case with its screenshot baseline and the plain
-// other-node case.
+// e2e/electron/vim-text-editing.spec.ts keeps the rich same-node case with its screenshot baseline and vim-interruptions.browser.test.tsx
+// checks the plain other-node case.
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
 // A link after the words renders the rich editor without shifting the offsets of the double-clicked word.
