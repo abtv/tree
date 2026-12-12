@@ -1,4 +1,6 @@
 interface:
   display_name: 'Prototype'
-  short_description: 'Try a change without tests or a commit; finish it after acceptance'
-  default_prompt: 'Use $prototype to make this change for me to try in the app, without tests, validation, or a commit: '
+  short_description: 'Try a reversible change and check it in the app'
+  default_prompt: 'Use $prototype to try the requested change, check it in the app and leave it uncommitted for feedback.'
+policy:
+  allow_implicit_invocation: false

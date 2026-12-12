@@ -1,30 +1,24 @@
 ---
 name: prototype
-description: Quickly try a requested Tree change for the owner to check in the running app before any tests, validation, or commit, then finish it through the normal development workflow once the owner accepts it. Use when the owner invokes prototype with a change to try, such as a new command, list, or UI adjustment.
+description: Try a reversible Tree change in the app for owner feedback. Use only on explicit invocation.
 ---
 
 # Prototype
 
-Invoking this skill with a requested change is an explicit prototype request under [Agent Workflow Procedures §1, Prototyping](../../../docs/AGENT_WORKFLOW.md#prototyping). Follow Tree's root and applicable nested `AGENTS.md` instructions; this skill only fixes the prototype conditions so the owner does not have to repeat them. Communicate with the owner in the conversation language; keep repository text in English.
+Follow [Tree's prototype rules](../../../docs/AGENT_WORKFLOW.md#prototyping). The owner must specify a change to try. Preserve existing work, user data and any deferred checks. Resolve material choices before crossing a product, data or architecture boundary.
 
-## Try stage
+## Try and iterate
 
-1. Read only the code and requirements needed to make the change. Ask first only when the change needs a material product, data, persistence, compatibility, or architecture decision, or when competing reasonable readings would produce different results. Otherwise choose the simplest reading and state it.
-2. Make the smallest reversible change that lets the owner try the requested behavior. Do not write or update suite tests, run validation tiers, update requirements, or commit.
-3. Before every report, try the change yourself in the built application. Drive the changed behavior and the paths it touches with a temporary spec `e2e/electron/_prototype-<task>.spec.ts` that follows `e2e/electron/AGENTS.md`, and run it with `npm run test:e2e -- <spec>`. Never stage it, and move it to `test-results/` when the prototype is accepted or abandoned. For a pixel-affecting change, inspect screenshots in every appearance; set the color scheme as the suite's appearance specs do. Fix what this finds. Do not hand the owner a check you can run yourself.
-4. Report in a few lines: "ready to try", what changed, how to trigger it, what you checked in the application, and what you could not check, such as native window controls hidden in test windows. Do not present the prototype as validated or complete.
-5. Iterate from the owner's feedback under the same conditions, including step 3. If the owner rejects the direction and asks to undo it, revert only the prototype's own changes and preserve unrelated work.
+Make the smallest reversible change that lets the owner try the behavior. Defer permanent tests, requirement changes, the validation tier and commits. Check the interaction yourself before handing it over, using isolated synthetic data. Choose the smallest check that can expose the failure.
 
-Approval words such as "I like it" or "looks good" do not end this stage. Only an explicit acceptance such as "accepted" ("принято") or a request to finish or commit starts the finish stage.
+- **Renderer behavior** such as focus, selection or typing without a native dependency can use a [browser component test](../../../docs/decisions/0033-browser-component-test-tier.md) with the real App and store. Follow [renderer instructions](../../../src/renderer/AGENTS.md). Run `npm run test:e2e:changed -- --quick src/renderer/_prototype-<task>.browser.test.tsx` for a temporary case.
+- **Electron integration or visual results** require the built app. Follow [Electron instructions](../../../e2e/electron/AGENTS.md). Run `npm run test:e2e -- e2e/electron/_prototype-<task>.spec.ts` for a temporary case. For pixel changes inspect real renderer screenshots in each affected appearance. Hidden windows cannot establish native behavior that needs a visible window.
+- Use an existing case when it exercises the requested interaction. Check the intended case actually ran. On feedback, repeat only affected checks and reuse still-valid evidence. Keep temporary tests out of Git and move them to `test-results/` when finished or abandoned.
 
-## Finish stage
+Fix issues within scope. Say how to try the change, what worked and what remains unverified. Respect a request to postpone even the trial checks. Never describe the trial as a validated implementation. If asked to undo it, revert only your prototype changes.
 
-After acceptance, complete the normal workflow for the accepted behavior, as procedure §1 requires:
+## Finish only on request
 
-* Update `docs/PRODUCT.md` and other owning documents under procedures §5 and §11.
-* Add or update tests at the fastest reliable level under procedure §9, including inspected real-renderer screenshots for pixel-affecting changes. Inspect every changed screenshot yourself; do not hand that check to the owner.
-* Run the required validation tier under procedure §10 and fix what fails.
-* Review the whole diff, perform the HIG check and any required independent review or product verification under procedure §13.
-* Commit under procedure §12 and send the short delivery report.
+Approval of the look, direction or prototype alone leaves the trial open. Start finalization only when the owner explicitly asks to finish, implement or commit it. Keep any separate review or no-commit condition.
 
-If the finish stage changes behavior the owner tried, for example to satisfy a requirement or a failing test, say what changed before committing.
+Follow [the normal product workflow](../../../docs/AGENT_WORKFLOW.md#5-product-changes) for the accepted behavior, including requirements, permanent coverage, applicable validation, visual and platform checks, review and commit. Report any behavior that must change from what the owner tried before committing.

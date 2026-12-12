@@ -1,5 +1,10 @@
 {
   "model": "sonnet",
+  "skillOverrides": {
+    "prototype": "user-invocable-only",
+    "improve-docs": "user-invocable-only",
+    "improve-mutation-tests": "user-invocable-only"
+  },
   "hooks": {
     "PreToolUse": [
       {

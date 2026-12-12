@@ -4,6 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
+| [Shared skill review](skill-review.md) | In progress | S2, focus automatic investigation skills |
 | [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Testing strategy, second stage](testing-strategy.md) | Awaiting owner acceptance | Owner acceptance of the second stage. Keep the first review separate |
 | [Testing review](testing-review.md) | Awaiting owner acceptance | Owner acceptance and confirmation that no review items remain |

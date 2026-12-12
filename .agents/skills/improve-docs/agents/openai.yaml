@@ -1,4 +1,6 @@
 interface:
   display_name: 'Improve Docs'
-  short_description: 'Improve Tree docs in bounded runs; report questions last'
-  default_prompt: 'Use $improve-docs to review Tree documentation for up to 30 minutes, fix unambiguous issues, and run relevant checks. Defer local blockers and continue elsewhere; interrupt me only for a serious blocker preventing all remaining work. Save progress and finish with a short Russian report and grouped questions. Wait for my approval before committing.'
+  short_description: 'Check changed docs or audit all Tree documentation'
+  default_prompt: 'Use $improve-docs to reconcile changed documents and their references, then wait for my approval before committing.'
+policy:
+  allow_implicit_invocation: false
