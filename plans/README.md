@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Deleted Nodes and workspace audit](workspace-audit.md) | In progress | W2 — bound outline navigation work |
+| [Deleted Nodes and workspace audit](workspace-audit.md) | In progress | W3 — centralize workspace destination choice |
 | [Vim interaction audit](vim-interaction-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.

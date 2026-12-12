@@ -2,17 +2,18 @@ import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
 import { handleRowTextKey } from './row-text-keys'
-import type { RowCaret } from './row-caret'
+import type { OutlineCaret } from './outline-input'
+import type { VimCaretState } from './vim-caret-transition'
 import { visualLineCursor, visualTextGeometry } from './editor-dom'
 import { appendVimCount, clearPending } from './vim-command-state'
 import { firstNonWhitespace } from './vim-editing'
-import { horizontalNavigation } from './vim-horizontal-navigation'
+import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { FOLD_COMMANDS } from './vim-keyboard-handler'
 import { isNeutralKeydown } from './vim-key-aliases'
 import type { VimViewportMotion } from './vim-keyboard-types'
 import type { VimTextCommandState } from './vim-session-finish'
 import { isTextMotion, parseCount, textMotion } from './vim-text-commands'
-import { navigateVertically } from './vim-vertical-navigation'
+import { navigateVertically, withRowGeometry } from './vim-vertical-navigation'
 import { viewportMotionTarget } from './vim-viewport-motion'
 import type { ShortcutProfile } from './shortcut-profile'
 
@@ -28,13 +29,13 @@ interface KeyboardContext {
   event: KeyboardEvent<HTMLElement>
   store: EditorStore
   node: TreeNode
-  caret: RowCaret
+  caret: OutlineCaret
   vim: VimTextCommandState
   standard: boolean
   shortcuts: ShortcutProfile
   viewport: HTMLElement
   rowElement(id: string): HTMLElement | null
-  place(caret: RowCaret): void
+  place(caret: OutlineCaret): void
   copy(text: string): void
   openFind(): void
   deleteRange(count: number): void
@@ -66,12 +67,29 @@ export function navigateReadOnlyOutline({
   const pending = commands.pending
   const count = parseCount(pending?.count ?? '')
   const heading = state.location.currentParentId
-  const rows = store.getVisibleRows().map(({ node }) => node)
-  const displayed = heading === null ? rows : [requireNode(state.document, heading).node, ...rows]
   const normal = vim.mode === 'normal'
   const vertical = ['j', 'k', 'J', 'K', 'ArrowDown', 'ArrowUp'].includes(key)
   const viewportMotion = VIEWPORT_KEYS[key]
   const position = (id: string, cursor: number): void => place({ key: id, anchor: cursor, focus: cursor })
+  const motionCaret = (): VimCaretState => ({
+    cursor: caret.focus,
+    imageActive: caret.image !== undefined,
+    imageTextReturnCursor: caret.image?.returnCursor,
+  })
+  const placeMotion = (key: string, next: VimCaretState): void => {
+    if (next.imageActive)
+      place({ key, anchor: next.cursor, focus: next.cursor, image: { returnCursor: next.imageTextReturnCursor } })
+    else position(key, next.cursor)
+  }
+  const boundary = (edge: 'first' | 'last'): void => {
+    const rows = store.getVisibleRows()
+    const index = pending?.count ? Math.min(rows.length, count) - 1 : edge === 'first' ? 0 : rows.length - 1
+    const target =
+      !pending?.count && heading !== null && (edge === 'first' || rows.length === 0)
+        ? requireNode(state.document, heading).node
+        : rows[index]?.node
+    if (target !== undefined) position(target.id, firstNonWhitespace(target.text))
+  }
   const visit = (): void => {
     if (node.children.length > 0 && node.id !== heading) store.enter()
   }
@@ -148,10 +166,8 @@ export function navigateReadOnlyOutline({
     if (key === 'e' && textKey()) return
     clearPending(commands)
     if (!normal) return
-    if (key === 'g') {
-      const target = pending.count === '' ? displayed[0] : rows[Math.min(rows.length, count) - 1]
-      if (target !== undefined) position(target.id, firstNonWhitespace(target.text))
-    } else if (key === 'd') visit()
+    if (key === 'g') boundary('first')
+    else if (key === 'd') visit()
     return
   }
   if (appendVimCount(commands, key, 'read-only-row')) return
@@ -181,10 +197,8 @@ export function navigateReadOnlyOutline({
   } else if (normal && (viewportMotion !== undefined || ['G', 'Enter', 'Home', 'End'].includes(key))) {
     clearPending(commands)
     if (viewportMotion !== undefined) viewportMove(viewportMotion)
-    else if (key === 'G') {
-      const target = pending?.count ? rows[Math.min(rows.length, count) - 1] : displayed.at(-1)
-      if (target !== undefined) position(target.id, firstNonWhitespace(target.text))
-    } else if (key === 'Enter') visit()
+    else if (key === 'G') boundary('last')
+    else if (key === 'Enter') visit()
     else if (key === 'Home' || key === 'End') {
       const range = textMotion(node.text, caret.focus, key === 'Home' ? '0' : '$', 1)
       if (range !== undefined) position(node.id, range.target)
@@ -192,78 +206,74 @@ export function navigateReadOnlyOutline({
   } else if (normal && ['h', 'l', 'ArrowLeft', 'ArrowRight'].includes(key)) {
     clearPending(commands)
     const left = key === 'h' || key === 'ArrowLeft'
-    const target = horizontalNavigation({
+    const target = navigateHorizontalRows({
+      store,
       node,
-      caret: { cursor: caret.focus, imageActive: false },
+      caret: motionCaret(),
       direction: left ? 'left' : 'right',
       count,
-      adjacent: (row) => displayed[displayed.findIndex(({ id }) => id === row.id) + (left ? -1 : 1)],
     })
-    position(target.node.id, target.caret.cursor)
+    placeMotion(target.node.id, target.caret)
   } else if (vertical) {
     const direction = key.toLowerCase() === 'k' || key === 'ArrowUp' ? 'up' : 'down'
-    const distances = new Map<string, ReturnType<typeof visualTextGeometry>>()
-    const geometry = (id: string): ReturnType<typeof visualTextGeometry> | undefined => {
-      const previous = distances.get(id)
-      if (previous !== undefined) return previous
-      const row = rowElement(id)
-      if (row === null) return undefined
-      const measured = visualTextGeometry(row)
-      distances.set(id, measured)
-      return measured
+    const measure = (target: TreeNode) => {
+      const row = rowElement(target.id)
+      return row === null ? undefined : visualTextGeometry(row)
     }
-    const width = viewport.clientWidth
-    const previous = commands.verticalGoal
-    const left =
-      previous?.nodeId === node.id && previous.cursor === caret.focus && previous.viewportWidth === width
-        ? previous.left
-        : (geometry(node.id)?.position(caret.focus).left ?? 0)
-    const line = (row: TreeNode, offset: number, entering = false): number | undefined => {
-      const measured = geometry(row.id)
-      return measured === undefined
-        ? undefined
-        : visualLineCursor(row.text, measured.position, offset, direction, left, entering)
-    }
-    const rememberColumn = (id: string, cursor: number): void => {
-      const latest = store.getSnapshot()
-      if (latest.status !== 'ready') return
-      commands.verticalGoal = {
-        nodeId: id,
-        cursor,
-        left,
-        viewportWidth: width,
-        focusToken: latest.focus.token,
-        text: requireNode(latest.document, id).node.text,
+    withRowGeometry(measure, (geometry) => {
+      const width = viewport.clientWidth
+      const previous = commands.verticalGoal
+      let left =
+        previous?.nodeId === node.id &&
+        previous.cursor === caret.focus &&
+        previous.viewportWidth === width &&
+        previous.focusToken === state.focus.token &&
+        previous.text === node.text
+          ? previous.left
+          : (geometry(node)?.position(caret.focus).left ?? 0)
+      const line = (row: TreeNode, offset: number, entering = false, resetColumn = false): number | undefined => {
+        if (resetColumn) left = 0
+        const measured = geometry(row)
+        return measured === undefined
+          ? undefined
+          : visualLineCursor(row.text, measured.position, offset, direction, left, entering)
       }
-    }
-    try {
+
       if (normal) {
         clearPending(commands)
         navigateVertically({
           store,
           node,
-          caret: { cursor: caret.focus, imageActive: false },
+          caret: motionCaret(),
           direction,
           count: count * (key === 'J' || key === 'K' ? 10 : 1),
           textLineCursor: line,
-          applyCaretState: (id, next) => {
-            rememberColumn(id, next.cursor)
-            position(id, next.cursor)
-          },
+          applyCaretState: placeMotion,
         })
       } else {
-        textKey((offset, _direction, steps) => {
+        const moved = textKey((offset, _direction, steps) => {
           while (steps-- > 0) {
             const next = line(node, offset)
             if (next === undefined) break
             offset = next
           }
-          rememberColumn(node.id, offset)
           return offset
         })
+        if (!moved) return
       }
-    } finally {
-      for (const measured of distances.values()) measured.dispose()
-    }
+
+      // Both Normal and Visual placement can publish a new focus token, even within one row.
+      const latest = store.getSnapshot()
+      if (latest.status !== 'ready') return
+      const { nodeId, cursor, token } = latest.focus
+      commands.verticalGoal = {
+        nodeId,
+        cursor,
+        left,
+        viewportWidth: width,
+        focusToken: token,
+        text: requireNode(latest.document, nodeId).node.text,
+      }
+    })
   } else if (!textKey()) clearPending(commands)
 }

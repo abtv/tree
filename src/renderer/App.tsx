@@ -784,11 +784,11 @@ export function App({
           statusTarget={outlineStatusTarget}
           controlsRef={outlineControls}
           onClose={closeTrashView}
-          onYank={(node, count) => {
+          onYank={(node, count, imageCaret) => {
             const register = vimTextCommandState.register
-            if (register) yankSiblingRange(trashStore, node, count, register, { clipboard: store })
+            if (register) yankSiblingRange(trashStore, node, count, register, { clipboard: store, imageCaret })
           }}
-          onDelete={(count) => cutDeletedNodes(store, trashStore, vimTextCommandState, count)}
+          onDelete={(count, imageCaret) => cutDeletedNodes(store, trashStore, vimTextCommandState, count, imageCaret)}
           onHistory={(action) => {
             store[action]()
             const { tabs, active } = store.getWorkspaceTabs()

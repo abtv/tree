@@ -4,7 +4,7 @@ import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
-import { caseEdits, linkAtPosition, locateNode, requireNode, type TreeNode } from '../domain/document'
+import { caseEdits, linkAtPosition, locateNode, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -47,7 +47,7 @@ import {
 } from './vim-command-state'
 import { editCaretTransition } from './vim-caret-transition'
 import { navigateNormalRows } from './vim-vertical-navigation'
-import { horizontalNavigation } from './vim-horizontal-navigation'
+import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { normalLineCursor } from './vim-editing'
 import { isNeutralKeydown } from './vim-key-aliases'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -457,26 +457,7 @@ export function handleVimKey(
   if (!visual && (event.key === 'h' || event.key === 'l')) {
     const caret = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))
     const direction = event.key === 'h' ? 'left' : 'right'
-    let rows: readonly TreeNode[] | undefined
-    let index = 0
-    const next = horizontalNavigation({
-      node,
-      caret,
-      direction,
-      count,
-      adjacent: () => {
-        if (snapshot.status !== 'ready') return undefined
-        if (rows === undefined) {
-          rows = store.getVisibleRows().map((row) => row.node)
-          if (snapshot.location.currentParentId !== null)
-            rows = [requireNode(snapshot.document, snapshot.location.currentParentId).node, ...rows]
-          index = rows.findIndex((row) => row.id === node.id)
-        }
-        if (index < 0) return undefined
-        index += direction === 'left' ? -1 : 1
-        return rows[index]
-      },
-    })
+    const next = navigateHorizontalRows({ store, node, caret, direction, count })
     const crossed = next.node.id !== node.id
     if (crossed) store.selectNode(next.node.id, next.caret.cursor)
     vim.applyCaretState(next.node.id, next.caret, crossed)

@@ -286,6 +286,76 @@ test.describe('Trash Vim navigation', () => {
     await expect(list.locator('.row-caret')).toHaveText('4')
   })
 
+  // @requirement PRODUCT.md §20.2.9
+  test(
+    'crosses an attached image with separate or counted motions',
+    { tag: ['@input', '@render', '@boundary'] },
+    async ({ userDataDir }, info) => {
+      const photo = fieldNotes.children[1]!
+      const imageOnly = { ...photo, id: 'image-only', text: '' }
+      seedDocument(userDataDir, {
+        document: { roots: [notebook], trash: [photo, archived, imageOnly] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await openTrash(window)
+      const list = outline(window)
+      const image = list.locator('.attachment-image-caret')
+      const text = list.locator('.row-caret')
+      await expect(list.getByRole('img', { name: 'Attached image' }).first()).toBeVisible()
+
+      await window.keyboard.type('2lj')
+
+      await expect(image).toBeInViewport()
+      await expect(text).toHaveCount(0)
+      await window.screenshot({ path: info.outputPath('deleted-image-caret.png') })
+      await window.keyboard.type('2uu')
+      await window.keyboard.press('Control+r')
+      await expect(image).toBeVisible()
+      await window.keyboard.press('k')
+      await expect(text).toHaveText('f')
+      await expect(image).toHaveCount(0)
+
+      for (const keys of ['$2l', '$ll', '2j', 'jj']) {
+        await window.keyboard.type('gg' + keys)
+        await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
+        await expect(text).toHaveText('P')
+        await expect(image).toHaveCount(0)
+      }
+
+      await window.keyboard.press('ArrowLeft')
+      await expect(image).toBeVisible()
+      await window.keyboard.press('h')
+      await expect(text).toHaveText('e')
+      await window.keyboard.type('ll')
+      await window.keyboard.press('ArrowUp')
+      await expect(image).toBeVisible()
+      await window.keyboard.press('k')
+      await expect(text).toHaveText('R')
+      await window.keyboard.press('G')
+      await window.keyboard.press('j')
+      await expect(list.locator('[data-read-only-node="image-only"]')).toBeFocused()
+      await expect(image).toBeVisible()
+      await expect(text).toHaveCount(0)
+      await window.keyboard.press('k')
+      await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
+
+      await window.keyboard.type('gg$l')
+      const hasPng = () =>
+        app.evaluate(async ({ clipboard }) => (await clipboard.read()).some((item) => item.types.includes('image/png')))
+      await lockSystemClipboard()
+      for (const keys of ['yy', 'dd']) {
+        await writeClipboardText(app, 'Before copying')
+        await window.keyboard.type(keys)
+        await expect.poll(hasPng).toBe(true)
+      }
+      unlockSystemClipboard()
+      await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
+    },
+  )
+
   // @requirement PRODUCT.md §16.1.4
   // Only Electron lays out the hidden notes viewport while the quit flush captures its position.
   test('saves the notes heading while Deleted Nodes scrolls', { tag: '@boundary' }, async ({ userDataDir }, info) => {
@@ -488,6 +558,14 @@ test.describe('Trash Vim navigation', () => {
       await window.screenshot({ path: testInfo.outputPath('deleted-status.png') })
 
       await window.keyboard.press('Enter')
+      await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
+      await window.keyboard.press('h')
+      await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
+      await window.keyboard.type('7l')
+      await expect(list.getByText('Line 2', { exact: true })).toBeFocused()
+      await window.keyboard.type('gg')
+      await expect(list.locator('.current-parent .read-only-node')).toBeFocused()
+      await window.keyboard.type('1gg')
       await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
       await window.keyboard.press('d')
       await window.getByRole('button', { name: 'Deleted Nodes', exact: true }).click()

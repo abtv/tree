@@ -31,6 +31,7 @@ export function cutDeletedNodes(
   outline: EditorStore,
   { register, commandState }: Pick<VimTextCommandState, 'register' | 'commandState'>,
   count: number,
+  imageCaret: boolean,
 ): boolean {
   if (!register) return false
   const removed = store.deleteFromTrash(outline.getSnapshot(), count)
@@ -39,7 +40,7 @@ export function cutDeletedNodes(
   // Undo can restore these entries. A later put must leave the restored archive intact.
   register.current = forestRegister(removed)
   recordRepeatChange(commandState, { kind: 'structural-delete', span: removed.length })
-  copyDeletedNodes(store, removed, removed[0]!.text === '' && removed[0]!.attachment !== undefined)
+  copyDeletedNodes(store, removed, imageCaret)
   return true
 }
 

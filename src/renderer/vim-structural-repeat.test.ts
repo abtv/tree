@@ -27,10 +27,10 @@ describe('cutting from Deleted Nodes', () => {
     vim.commandState.lastChange = { kind: 'structural-join', span: 2 }
     vi.mocked(store.deleteFromTrash).mockReturnValueOnce([node('a'), node('b')])
 
-    expect(cutDeletedNodes(store, outline, vim, 4)).toBe(true)
+    expect(cutDeletedNodes(store, outline, vim, 4, false)).toBe(true)
     expect(vim.commandState.lastChange).toEqual({ kind: 'structural-delete', span: 2 })
 
-    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(false)
+    expect(cutDeletedNodes(store, outline, vim, 1, false)).toBe(false)
     expect(vim.commandState.lastChange).toEqual({ kind: 'structural-delete', span: 2 })
   })
 
@@ -41,9 +41,9 @@ describe('cutting from Deleted Nodes', () => {
     const register = { current: previous }
     const commandState = createVimCommandState()
 
-    expect(cutDeletedNodes(store, outline, { commandState }, 1)).toBe(false)
+    expect(cutDeletedNodes(store, outline, { commandState }, 1, false)).toBe(false)
     expect(store.deleteFromTrash).not.toHaveBeenCalled()
-    expect(cutDeletedNodes(store, outline, { register, commandState }, 2)).toBe(false)
+    expect(cutDeletedNodes(store, outline, { register, commandState }, 2, false)).toBe(false)
 
     expect(store.deleteFromTrash).toHaveBeenCalledWith(outline.getSnapshot(), 2)
     expect(register.current).toBe(previous)
@@ -59,13 +59,17 @@ describe('cutting from Deleted Nodes', () => {
     const branch = { ...node('a', 'Title', [node('child')]), attachment }
     vi.mocked(store.deleteFromTrash)
       .mockReturnValueOnce([branch])
+      .mockReturnValueOnce([branch])
       .mockReturnValueOnce([{ ...branch, text: '' }])
 
-    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(true)
+    expect(cutDeletedNodes(store, outline, vim, 1, false)).toBe(true)
     expect(register.current).toEqual({ kind: 'nodes', value: { nodes: [branch], sourceIds: ['a'] } })
     expect(store.copyVimContent).toHaveBeenCalledWith({ kind: 'text', text: 'Title' })
 
-    expect(cutDeletedNodes(store, outline, vim, 1)).toBe(true)
+    expect(cutDeletedNodes(store, outline, vim, 1, true)).toBe(true)
+    expect(store.copyVimContent).toHaveBeenLastCalledWith({ kind: 'image', attachmentId: 'photo' })
+
+    expect(cutDeletedNodes(store, outline, vim, 1, true)).toBe(true)
     expect(store.copyVimContent).toHaveBeenLastCalledWith({ kind: 'image', attachmentId: 'photo' })
   })
 })

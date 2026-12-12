@@ -4,9 +4,15 @@ import type { VimTextCommandState } from './vim-session-finish'
 
 export type OutlineMode = 'standard' | 'normal' | 'visual' | 'empty'
 
+export interface OutlineCaret extends RowCaret {
+  image?: { returnCursor: number | undefined }
+}
+
 interface OutlineInput {
   commands: ReturnType<typeof createVimCommandState>
-  selection?: { token: number; anchor: number; kind: 'standard' | 'visual' }
+  selection?:
+    | { token: number; anchor: number; kind: 'standard' | 'visual' }
+    | { token: number; kind: 'image'; returnCursor: number | undefined }
 }
 
 export function createOutlineInput(): OutlineInput {
@@ -20,9 +26,14 @@ export function outlineRow(
   text: string,
   vimEnabled: boolean,
   empty: boolean,
-): { mode: OutlineMode; caret: RowCaret } {
+  hasImage = false,
+): { mode: OutlineMode; caret: OutlineCaret } {
   const selection = input.selection?.token === focus.token ? input.selection : undefined
   const mode = empty ? 'empty' : !vimEnabled ? 'standard' : selection?.kind === 'visual' ? 'visual' : 'normal'
+  if (mode === 'normal' && hasImage && (text.length === 0 || selection?.kind === 'image')) {
+    const image = { returnCursor: selection?.kind === 'image' ? selection.returnCursor : undefined }
+    return { mode, caret: { key: focus.nodeId, anchor: text.length, focus: text.length, image } }
+  }
   const anchor = selection?.kind === mode ? selection.anchor : focus.cursor
   const caret = clampCaret(
     { key: focus.nodeId, anchor, focus: focus.cursor },
@@ -32,8 +43,8 @@ export function outlineRow(
   return { mode, caret }
 }
 
-export function outlineMarks(mode: OutlineMode, caret: RowCaret, text: string) {
-  if (mode === 'empty' || (mode === 'standard' && caret.anchor === caret.focus)) return []
+export function outlineMarks(mode: OutlineMode, caret: OutlineCaret, text: string) {
+  if (caret.image || mode === 'empty' || (mode === 'standard' && caret.anchor === caret.focus)) return []
   return caretMarks(caret, text, mode === 'standard' ? 'insert' : mode)
 }
 
@@ -46,9 +57,11 @@ export function interruptOutline(input: OutlineInput, reason: 'borrow' | 'naviga
 export function selectOutlineText(
   input: OutlineInput,
   token: number,
-  caret: RowCaret,
+  caret: OutlineCaret,
   mode: OutlineMode,
 ): OutlineInput {
+  if (mode === 'normal' && caret.image)
+    return { ...input, selection: { token, kind: 'image', returnCursor: caret.image.returnCursor } }
   if (mode === 'visual' || (mode === 'standard' && caret.anchor !== caret.focus))
     return { ...input, selection: { token, anchor: caret.anchor, kind: mode } }
   return input.selection ? { commands: input.commands } : input
@@ -58,7 +71,7 @@ export function selectOutlineText(
 export function outlineKey(
   input: OutlineInput,
   mode: OutlineMode,
-  place: (caret: RowCaret, mode: OutlineMode) => void,
+  place: (caret: OutlineCaret, mode: OutlineMode) => void,
   endSelection: () => void,
 ) {
   let destination = mode
@@ -71,5 +84,5 @@ export function outlineKey(
       if (destination === 'normal') endSelection()
     },
   }
-  return { vim, standard: mode === 'standard', place: (caret: RowCaret) => place(caret, destination) }
+  return { vim, standard: mode === 'standard', place: (caret: OutlineCaret) => place(caret, destination) }
 }

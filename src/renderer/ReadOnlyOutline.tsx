@@ -5,7 +5,6 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
 import type { EditorFindCommand } from './App'
-import type { RowCaret } from './row-caret'
 import { blockingSurfaceOpen } from './blocking-surface'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
@@ -26,6 +25,7 @@ import {
   outlineKey,
   outlineMarks,
   outlineRow,
+  type OutlineCaret,
   selectOutlineText,
   type OutlineMode,
 } from './outline-input'
@@ -55,8 +55,8 @@ export interface ReadOnlyOutlineProps {
   statusTarget: HTMLElement | null
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
-  onDelete(count: number): void
-  onYank(node: TreeNode, count: number): void
+  onDelete(count: number, imageCaret: boolean): void
+  onYank(node: TreeNode, count: number, imageCaret: boolean): void
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
@@ -104,7 +104,15 @@ function ReadyReadOnlyOutline({
   const selected = requireNode(state.document, selectedNodeId).node
   const [input, setInput] = useState(createOutlineInput)
   const { commands: commandState } = input
-  const { mode, caret } = outlineRow(input, state.focus, selected.text, vimEnabled, empty === true)
+  const { mode, caret } = outlineRow(
+    input,
+    state.focus,
+    selected.text,
+    vimEnabled,
+    empty === true,
+    selected.attachment !== undefined,
+  )
+  const imageActive = caret.image !== undefined
   const vimMode = mode === 'visual' ? 'visual' : 'normal'
   const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
   const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
@@ -176,13 +184,14 @@ function ReadyReadOnlyOutline({
     }
     if (blockingSurfaceOpen()) return
     if (!document.activeElement?.closest('.local-search-panel')) row.focus({ preventScroll: true })
-    const line = caretLineRect(row, caret.focus)
+    const image = imageActive ? scroller.querySelector('.attachment-image-caret') : null
+    const line = image?.getBoundingClientRect() ?? caretLineRect(row, caret.focus)
     const viewport = scroller.getBoundingClientRect()
     if (line.top < viewport.top) scroller.scrollBy(0, line.top - viewport.top)
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
-  }, [caret.focus, currentParentId, rowElement, search.draft, selectedNodeId, state.focus.token])
+  }, [caret.focus, imageActive, currentParentId, rowElement, search.draft, selectedNodeId, state.focus.token])
 
-  const place = (next: RowCaret, nextMode: OutlineMode): void => {
+  const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
     const before = store.getSnapshot()
     if (before.status !== 'ready') return
     if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
@@ -217,6 +226,7 @@ function ReadyReadOnlyOutline({
           attachmentId={node.attachment.id}
           width={node.attachment.width}
           height={node.attachment.height}
+          imageCaretActive={node.id === selectedNodeId && imageActive}
           recognitionComplete
           images={images!}
           onOpen={onPreview}
@@ -278,7 +288,8 @@ function ReadyReadOnlyOutline({
             if (primaryZ || undo || redo) {
               event.preventDefault()
               const pending = commandState.pending
-              navigate()
+              if (imageActive) resetAssembly()
+              else navigate()
               if (primaryZ || pending === undefined) onHistory(redo || event.shiftKey ? 'redo' : 'undo')
               return
             }
@@ -298,10 +309,10 @@ function ReadyReadOnlyOutline({
             },
             openFind,
             deleteRange: (count) => {
-              if (vimEnabled && !empty) onDelete(count)
+              if (vimEnabled && !empty) onDelete(count, imageActive)
             },
             yankRange: (count) => {
-              if (vimEnabled && !empty) onYank(selected, count)
+              if (vimEnabled && !empty) onYank(selected, count, imageActive)
             },
           })
         }}
@@ -397,7 +408,7 @@ function OutlineNodeText({
   node: TreeNode
   parent: boolean
   selected: boolean
-  caret: RowCaret
+  caret: OutlineCaret
   mode: OutlineMode
   query: string
   currentMatch: { start: number; end: number } | undefined

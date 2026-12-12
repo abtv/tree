@@ -1,4 +1,6 @@
-import type { TreeNode } from '../domain/document'
+import type { EditorStore } from '../application/editor-store'
+import { findVisibleRowIndex, type VisibleRow } from '../application/visible-rows'
+import { requireNode, type TreeNode } from '../domain/document'
 import { characterBoundaries, characterStart } from '../domain/text-characters'
 import { horizontalCaretTransition, type VimCaretState } from './vim-caret-transition'
 import { normalLineCursor } from './vim-editing'
@@ -14,6 +16,36 @@ interface HorizontalNavigationOptions<T extends CharacterRow> {
   direction: 'left' | 'right'
   count: number
   adjacent: (node: T) => T | undefined
+}
+
+/** The heading precedes row zero. Focus changes only after the entire horizontal command. */
+export function navigateHorizontalRows({
+  store,
+  ...motion
+}: Omit<HorizontalNavigationOptions<TreeNode>, 'adjacent'> & {
+  store: Pick<EditorStore, 'getSnapshot' | 'getVisibleRows'>
+}) {
+  const state = store.getSnapshot()
+  let rows: readonly VisibleRow[] | undefined
+  let index = -1
+  return horizontalNavigation({
+    ...motion,
+    adjacent: () => {
+      if (state.status !== 'ready') return undefined
+      const heading = state.location.currentParentId
+      if (rows === undefined) {
+        rows = store.getVisibleRows()
+        if (motion.node.id !== heading) {
+          index = findVisibleRowIndex(rows, motion.node.id)
+          if (index < 0) return undefined
+        }
+      }
+
+      index += motion.direction === 'left' ? -1 : 1
+      if (index === -1 && heading !== null) return requireNode(state.document, heading).node
+      return rows[index]?.node
+    },
+  })
 }
 
 /** Consume visible-character steps in batches; ask for another row only at a node boundary. */

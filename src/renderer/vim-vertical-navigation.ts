@@ -129,6 +129,26 @@ export function navigateVertically({
   }
 }
 
+type MeasureRow = (node: TreeNode) => ReturnType<typeof visualTextGeometry> | undefined
+
+/** Reuse the current row within a motion and release its DOM resources before measuring the next. */
+export function withRowGeometry(measure: MeasureRow, navigate: (geometry: MeasureRow) => void): void {
+  let measuredId: string | undefined
+  let measuredRow: ReturnType<typeof visualTextGeometry> | undefined
+  try {
+    navigate((node) => {
+      if (measuredId === node.id) return measuredRow
+      measuredRow?.dispose()
+      measuredRow = undefined
+      measuredId = node.id
+      measuredRow = measure(node)
+      return measuredRow
+    })
+  } finally {
+    measuredRow?.dispose()
+  }
+}
+
 interface NormalRowMotion {
   store: Pick<EditorStore, 'getSnapshot' | 'getVisibleRows' | 'moveSelection'>
   input: HTMLElement
@@ -149,13 +169,7 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
     imageActive: false,
   }
   let previousCaret = initialCaret
-  let measuredId: string | undefined
-  let measuredRow: ReturnType<typeof visualTextGeometry> | undefined
-  const geometry = (target: TreeNode): ReturnType<typeof visualTextGeometry> | undefined => {
-    if (measuredId === target.id) return measuredRow
-    measuredRow?.dispose()
-    measuredRow = undefined
-    measuredId = target.id
+  const measure: MeasureRow = (target) => {
     const element =
       target.id === node.id
         ? input
@@ -163,14 +177,12 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
           ? input.ownerDocument.querySelector<HTMLElement>('.current-parent-input')
           : input.ownerDocument.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target.id)}"] .node-input`)
     if (element !== null && element.getBoundingClientRect().width === 0) return undefined
-    measuredRow =
-      element === null
-        ? unmountedNodeGeometry(target, store.getVisibleRows().find((row) => row.node.id === target.id)?.depth ?? 0)
-        : visualTextGeometry(element)
-    return measuredRow
+    return element === null
+      ? unmountedNodeGeometry(target, store.getVisibleRows().find((row) => row.node.id === target.id)?.depth ?? 0)
+      : visualTextGeometry(element)
   }
 
-  try {
+  withRowGeometry(measure, (geometry) => {
     const startingGeometry = geometry(node)
     const canMeasureLines = startingGeometry !== undefined
     const goalMatches =
@@ -215,8 +227,6 @@ export function navigateNormalRows({ store, input, node, cursor, direction, coun
           : visualLineCursor(target.text, measured.position, offset, direction, preferredLeft ?? 0, entering)
       },
     })
-  } finally {
-    measuredRow?.dispose()
-  }
+  })
   vim.revealVerticalCaret?.()
 }
