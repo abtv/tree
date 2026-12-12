@@ -4,7 +4,7 @@ import { cutRegister, forestRegister } from './vim-edit-session'
 import type { KeyboardEvent } from 'react'
 import type { EditorStore, NodeVisualCommand } from '../application/editor-store'
 import { vimSelectionClipboardContent, vimYankClipboardContent } from '../application/vim-clipboard-content'
-import { caseEdits, cloneNode, linkAtPosition, locateNode, requireNode, type TreeNode } from '../domain/document'
+import { caseEdits, linkAtPosition, locateNode, requireNode, type TreeNode } from '../domain/document'
 import {
   getCaret,
   getSelectionRange,
@@ -397,27 +397,12 @@ export function handleVimKey(
           copyDeletedNodes(store, removed, imageCaret)
         }
       } else if (pending.operator === 'y') {
-        const count = parseCount(pending.count)
-        let forest: readonly TreeNode[] | undefined
-        if (count === 1) {
-          vim.register.current = forestRegister([node])
-          forest = [node]
-        } else {
-          const source = selectedSiblingForest(store, node.id, count)
-          if (source !== undefined) {
-            vim.register.current = { kind: 'nodes', value: source }
-            forest = source.nodes
-          }
-        }
-        if (forest !== undefined)
-          void store
-            .copyVimContent(
-              vimYankClipboardContent(
-                forest,
-                vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret')).imageActive,
-              ),
-            )
-            .catch((error: unknown) => store.reportError(error))
+        const imageCaret = vim.getCaretState(
+          node.id,
+          cursor,
+          input.classList.contains('node-input-image-caret'),
+        ).imageActive
+        yankSiblingRange(store, node, parseCount(pending.count), vim.register, { imageCaret })
       } else
         applyTextChange(store, node, input, cursor, vim, {
           kind: 'change',
@@ -831,19 +816,28 @@ function characterCount(text: string, start: number, end: number): number {
   return characterBoundaries(text.slice(start, end)).length - 1
 }
 
-function selectedSiblingForest(
-  store: EditorStore,
-  nodeId: string,
+/** Deleted Nodes supplies the rows from its outline and publishes through the notes store. */
+export function yankSiblingRange(
+  source: EditorStore,
+  node: TreeNode,
   count: number,
-): { nodes: TreeNode[]; sourceIds: string[] } | undefined {
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') return undefined
-  // Counted `dd`/`yy` operate on the node's own actual siblings, whatever depth it is displayed at.
-  const located = locateNode(state.document, nodeId)
-  if (located === undefined) return undefined
-  const selected = located.siblings.slice(located.index, located.index + count)
-  if (selected.length === 0) return undefined
-  return { nodes: selected.map(cloneNode), sourceIds: selected.map((candidate) => candidate.id) }
+  register: VimKeyboardState['register'],
+  options: { clipboard?: EditorStore; imageCaret?: boolean },
+): void {
+  let selected: readonly TreeNode[] = [node]
+  if (count > 1) {
+    const state = source.getSnapshot()
+    if (state.status !== 'ready') return
+    const located = locateNode(state.document, node.id)
+    if (!located) return
+    selected = located.siblings.slice(located.index, located.index + count)
+  }
+
+  const { clipboard = source, imageCaret = node.text === '' && node.attachment !== undefined } = options
+  register.current = forestRegister(selected)
+  void clipboard
+    .copyVimContent(vimYankClipboardContent(selected, imageCaret))
+    .catch((error: unknown) => clipboard.reportError(error))
 }
 
 function applyTextChange(

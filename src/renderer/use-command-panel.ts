@@ -89,10 +89,10 @@ export function useCommandPanel(options: {
     inputRef.current = element
   }, [])
   const panelAccepted = useRef(false)
-  const starTarget = store.starTarget
+  const starTarget = options.readOnly ? undefined : store.starTarget
   const starred = starTarget?.starred === true
   const marked = starTarget?.marked === true
-  const canStar = starTarget !== undefined && !options.readOnly
+  const canStar = starTarget !== undefined
   const imageToTextAvailable = store.imageToTextAvailable === true
   const commands = useMemo(
     () =>
@@ -290,7 +290,7 @@ export function useCommandPanel(options: {
     if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
     const active = document.activeElement
-    const target = store.starTarget
+    const target = options.readOnly ? undefined : store.starTarget
     const current = store.getSnapshot()
     const targetEditor =
       active instanceof HTMLElement &&
@@ -300,13 +300,13 @@ export function useCommandPanel(options: {
         (active.matches('.current-parent-input') &&
           current.status === 'ready' &&
           current.location.currentParentId === target.id))
-    setTargetTitle(targetEditor ? nodeText(active) : target?.text)
+    setTargetTitle(options.readOnly ? 'Node actions' : targetEditor ? nodeText(active) : target?.text)
     restore.current = captureFocusRestoration(active, 'native')
     setInput('')
     setSelectedName(undefined)
     panelAccepted.current = false
     setOpen(true)
-  }, [open, store, getVimState, beforeOpen])
+  }, [open, store, getVimState, beforeOpen, options.readOnly])
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {

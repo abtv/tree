@@ -25,6 +25,79 @@ async function openDeletedNodes() {
 }
 
 // @requirement PRODUCT.md §27.6
+it('requires two distinct d presses to cut and ignores repeats of either press', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash!
+  const repeat = () => f.press(document.activeElement as HTMLElement, 'd', { repeat: true })
+
+  await f.keys('d')
+  await repeat()
+  await repeat()
+
+  expect(f.snapshot().document.trash).toBe(original)
+
+  await f.keys('d')
+  await repeat()
+  await repeat()
+
+  expect(f.snapshot().document.trash).toEqual(original.slice(1))
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.21
+it('copies counted deleted branches into notes without consuming their archive entries', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash!
+
+  await f.keys('9yygtp')
+
+  const { roots, trash } = f.snapshot().document
+  expect(roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
+  expect(roots[1]!.children[0]!.text).toBe('Child')
+  expect(roots[1]!.id).not.toBe(original[0]!.id)
+  expect(trash).toEqual(original)
+})
+
+// @requirement PRODUCT.md §27.6
+it('keeps tab switching and the last cut available on the empty view', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('2dd')
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+
+  await f.keys('v')
+
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
+  await f.keys('yygtp')
+
+  expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.28
+it.each([true, false])('keeps live titles and flags out of Deleted Nodes actions (empty: %s)', async (empty) => {
+  const f = await createAppHarness({
+    vimEnabled: !empty,
+    document: {
+      roots: [{ id: 'live', text: 'Private title', marked: true, children: [] }],
+      ...(empty ? {} : { trash: [{ id: 'old', text: 'Deleted branch', children: [] }] }),
+    },
+  })
+  f.store.openWorkspaceTab(0, 'trash')
+  await settleApp()
+
+  await f.press(document.activeElement as HTMLElement, 'P', { metaKey: true, shiftKey: true })
+
+  const panel = screen.getByRole('listbox', { name: 'Application commands' })
+  expect(panel).not.toHaveTextContent('Private title')
+  expect(panel).toHaveTextContent('Node actions')
+  expect(panel).not.toHaveTextContent('Remove mark')
+  for (const name of ['toggle-star-node', 'toggle-mark-node', 'toggle-keyword']) {
+    expect(panel.querySelector('#command-' + name)).toHaveAttribute('aria-disabled', 'true')
+  }
+})
+
+// @requirement PRODUCT.md §27.6
 it.each(['root', 'child'])('keeps an undone archive cut when putting a %s in notes', async (level) => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash

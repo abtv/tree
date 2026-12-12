@@ -19,6 +19,8 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 Desktop opens a compact action palette centered above the status bar. Standard editing also offers an `Actions…` button. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
 
+In Deleted Nodes, the disabled node actions use the heading `Node actions`. They show no title, mark or star from the notes tab, even when the deleted list is empty.
+
 The browser uses the following docked presentation:
 
 * The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty, as the standard Find panel shows `Find` (§20.2.26). The prompt follows the editing mode, not the opening key.

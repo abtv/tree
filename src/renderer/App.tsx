@@ -21,6 +21,7 @@ import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
 import { cutDeletedNodes } from './vim-structural-repeat'
+import { yankSiblingRange } from './vim-keyboard-handler'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
@@ -751,6 +752,10 @@ export function App({
           statusTarget={outlineStatusTarget}
           controlsRef={outlineControls}
           onClose={closeTrashView}
+          onYank={(node, count) => {
+            const register = vimTextCommandState.register
+            if (register) yankSiblingRange(trashStore, node, count, register, { clipboard: store })
+          }}
           onDelete={(count) => {
             if (!cutDeletedNodes(store, trashStore, vimTextCommandState, count)) return
             const latest = store.getSnapshot()

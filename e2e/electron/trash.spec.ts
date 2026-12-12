@@ -196,6 +196,34 @@ test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §27.6
+  // @requirement PRODUCT.md §20.2.22
+  test('yanks a deleted branch over a prior cut', { tag: '@boundary' }, async ({ userDataDir }) => {
+    const branch = { ...archived, children: [note('child', 'Nested row')] }
+    seedDocument(userDataDir, {
+      document: { roots: [note(fieldNotes.id, fieldNotes.text), notebook], trash: [branch] },
+      location: { currentParentId: null, selectedNodeId: fieldNotes.id },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+    await node(window, 1).focus()
+    await lockSystemClipboard()
+    await window.keyboard.type('dd')
+    await expect.poll(clipboard).toBe('Field notes')
+    await openTrash(window)
+
+    await window.keyboard.type('jyy')
+
+    await expect.poll(clipboard).toBe('Previous outline\n    Nested row')
+    unlockSystemClipboard()
+    await window.keyboard.type('gtp')
+    await expect(node(window, 2)).toHaveValue('Previous outline')
+    await window.keyboard.type('za')
+    await expect(node(window, 3)).toHaveValue('Nested row')
+    await window.keyboard.type('gt')
+    await expect(outline(window).locator('.node-row .node-text')).toHaveText(['Field notes', 'Previous outline'])
+  })
+
+  // @requirement PRODUCT.md §27.6
   // @requirement PRODUCT.md §20.2.21
   test('moves cuts between notes and Deleted Nodes', { tag: '@boundary' }, async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {

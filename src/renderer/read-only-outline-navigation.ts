@@ -37,6 +37,7 @@ interface KeyboardContext {
   copy(text: string): void
   openFind(): void
   deleteRange(count: number): void
+  yankRange(count: number): void
 }
 
 // Deleted Nodes keeps text read-only. The notes store handles whole-branch cuts.
@@ -53,6 +54,7 @@ export function navigateReadOnlyOutline({
   copy,
   openFind,
   deleteRange,
+  yankRange,
 }: KeyboardContext): void {
   const { key } = event
   if (isNeutralKeydown(key) || event.nativeEvent.isComposing || key === 'Tab') return
@@ -109,6 +111,8 @@ export function navigateReadOnlyOutline({
   }
 
   event.preventDefault()
+  // Holding either d must not start or complete another destructive command.
+  if (normal && key === 'd' && event.repeat) return
   if (key !== 'n' && key !== 'N') store.search.interruptNavigation()
   if (!vertical) commands.verticalGoal = undefined
   const textKey = (visualLine?: (offset: number, direction: 'up' | 'down', steps: number) => number): boolean =>
@@ -137,7 +141,7 @@ export function navigateReadOnlyOutline({
     clearPending(commands)
     if (normal && pending.operator === 'd' && key === 'd' && !pending.motionCount) deleteRange(count)
     if (pending.operator !== 'y') return
-    if (key === 'y') copy(node.text)
+    if (key === 'y' && !pending.motionCount) yankRange(count)
     else if (isTextMotion(key)) {
       const range = textMotion(node.text, caret.focus, key, count)
       if (range !== undefined && range.end > range.start) copy(node.text.slice(range.start, range.end))

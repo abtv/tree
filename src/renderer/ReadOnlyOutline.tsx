@@ -48,6 +48,7 @@ export interface ReadOnlyOutlineProps {
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
   onDelete(count: number): void
+  onYank(node: TreeNode, count: number): void
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
@@ -88,6 +89,7 @@ function ReadyReadOnlyOutline({
   controlsRef,
   onClose,
   onDelete,
+  onYank,
   onHistory,
   handleTabKey,
   vimEnabled,
@@ -103,7 +105,7 @@ function ReadyReadOnlyOutline({
   const [commandState] = useState(createVimCommandState)
   const vim: VimTextCommandState = {
     mode,
-    setMode: (next) => setMode(next === 'visual' ? 'visual' : 'normal'),
+    setMode: (next) => setMode(!empty && next === 'visual' ? 'visual' : 'normal'),
     commandState,
   }
   const [localCaret, setLocalCaret] = useState<{ token: number; caret: RowCaret }>()
@@ -300,6 +302,9 @@ function ReadyReadOnlyOutline({
             openFind,
             deleteRange: (count) => {
               if (vimEnabled && !empty) onDelete(count)
+            },
+            yankRange: (count) => {
+              if (vimEnabled && !empty) onYank(selected, count)
             },
           })
         }}
