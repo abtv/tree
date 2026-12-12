@@ -19,7 +19,7 @@ import { normalizeLinks } from './document-links'
 import { normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
-import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
+import { INVALID_DELETED_NODES_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { buildNodeIndex, locateNode } from './document-index'
 
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
@@ -412,7 +412,7 @@ export function assertDocument(document: Document): void {
 
 function trashRoots(value: unknown): unknown[] | undefined {
   if (value === undefined) return undefined
-  if (!Array.isArray(value) || value.length > TRASH_LIMIT) throw new Error('The saved Trash is invalid.')
+  if (!Array.isArray(value) || value.length > TRASH_LIMIT) throw new Error(INVALID_DELETED_NODES_ERROR)
   return value
 }
 

@@ -57,6 +57,8 @@ A document opens even when an attachment file it references is missing; the affe
 
 If stored document files exist but none can be loaded, loading fails without changing those files. If no document files exist, the normal first-launch behavior applies.
 
+When the saved list of deleted nodes is not an array or exceeds the limit in §27.6, the validation error is `The saved deleted nodes are invalid.` The same recovery rules apply.
+
 A primary file containing JSON `null` is invalid stored data, not a first launch. Loading shows an error and preserves the stored document files.
 
 If the primary file declares a newer document format, Tree shows the load error and preserves the primary and its recovery files through an update attempt.

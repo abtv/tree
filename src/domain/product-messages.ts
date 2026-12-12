@@ -1,5 +1,7 @@
 export const MAX_DOCUMENT_DEPTH_ERROR = 'Nodes cannot be nested deeper than 20 levels.'
 
+export const INVALID_DELETED_NODES_ERROR = 'The saved deleted nodes are invalid.'
+
 export const JOIN_ATTACHMENTS_ERROR = 'Cannot join nodes that both have attachments'
 
 export const CUT_CONFLICT_ERROR = 'The cut could not finish because the text changed.'

@@ -83,12 +83,13 @@ it('keeps an in-memory document it validated instead of rebuilding it', () => {
 
 it.each([
   [validState.document.roots, 'Node IDs must be unique.'],
+  [null, 'The saved deleted nodes are invalid.'],
   [
     Array.from({ length: 501 }, (_, index) => ({ id: `archived-${index}`, text: '', children: [] })),
-    'The saved Trash is invalid.',
+    'The saved deleted nodes are invalid.',
   ],
   [[{ id: 'broken', text: '', children: null }], 'Node children must be an array.'],
-])('rejects malformed Trash before saving or loading (%s)', (trash, message) => {
+])('rejects malformed deleted nodes before saving or loading (case %#)', (trash, message) => {
   const saved = {
     ...validState,
     version: 9,

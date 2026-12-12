@@ -11,9 +11,9 @@ Four working tasks in priority order. Allow two repair cycles for the same block
 | R1 | Protect images in reusable Vim sources. EditorStore, renderer input bindings, attachment and renderer tests, images and persistence docs. | None | Retain past history eviction and lost recovery references. Release replaced sources. Real Electron file cleanup, Chromium and independent checks. High Risk. | Done |
 | R2 | Give the outline its own updates. EditorStore, read-only outline, App, workspace tests, application architecture and ADR. | R1 | Stale and locked commands are rejected. Find, folds and next focus survive cuts. Moderate Risk. | Done |
 | R3 | Route archive-only undo and redo. EditorHistory, EditorStore, outline, workspace tests, trash.spec.ts and workspace docs. | R2 | Check nested, empty and mixed edits with Vim and standard history shortcuts. Verify focus in Electron. Moderate Risk. | Done |
-| R4 | Update the invalid archive message. Product messages, document serialization and parser tests. | R3 | Exact message on invalid input and unchanged recovery. Moderate Risk. | In progress |
+| R4 | Update the invalid archive message. Product messages, document serialization and parser tests. | R3 | Exact message on invalid input and unchanged recovery. Moderate Risk. | Done |
 
-Next task is R4. The Visual release issue in R1 took one repair cycle and is resolved. R2 and R3 use one outline update path and ship together.
+Status: Awaiting owner acceptance. No implementation task remains. R1 used one repair cycle for Visual retention. R2 and R3 shipped together with one corrective pass for deferred indexing and the Visual history shortcut. No blocker remains. Preserve the remaining allowance per blocker until acceptance.
 
 ## Owner involvement
 
