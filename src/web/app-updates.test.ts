@@ -440,11 +440,16 @@ describe('update save boundary', () => {
       f.worker.state = 'activated'
       f.registration.active = f.worker
       f.container.controller = f.worker
+      f.worker.postMessage.mockImplementation((_, [port]) => port!.postMessage({ onlyWindow: true }))
     }
     finishSave()
 
     if (state === 'active') {
       await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+      expect(f.worker.postMessage).toHaveBeenCalledExactlyOnceWith(
+        { type: 'tree-offline-status', assets: [expect.any(String)], checkWindows: true },
+        [expect.any(Port)],
+      )
       expect(f.suspendWrites).toHaveBeenCalledOnce()
       expect(f.releaseOperation).not.toHaveBeenCalled()
     } else {
@@ -453,8 +458,8 @@ describe('update save boundary', () => {
       expect(document.getElementById('offline-status')!.textContent).toContain('replaced')
       expect(document.activeElement).toBe(document.getElementById('tree-menu-button'))
       expect(reload).not.toHaveBeenCalled()
+      expect(f.worker.postMessage).not.toHaveBeenCalled()
     }
-    expect(f.worker.postMessage).not.toHaveBeenCalled()
   })
 
   it('clears a recovered offline mismatch and ignores an older assessment arriving last', async () => {
@@ -694,6 +699,7 @@ describe('update save boundary', () => {
     f.registration.active = f.worker
     f.worker.state = 'activating'
     f.container.controller = f.worker
+    f.worker.postMessage.mockImplementation((_, [port]) => port!.postMessage({ onlyWindow: true }))
     await vi.waitFor(() => expect(listen).toHaveBeenCalledWith('statechange', expect.any(Function)))
 
     expect(reload).not.toHaveBeenCalled()
@@ -1110,11 +1116,27 @@ describe('update save boundary', () => {
     expect(reload).not.toHaveBeenCalled()
 
     f.container.controller = f.worker
+    f.registration.waiting = null
+    f.registration.active = f.worker
+    f.worker.postMessage.mockClear()
+    f.worker.postMessage.mockImplementationOnce((_, [port]) => port!.postMessage({ ready: true, onlyWindow: false }))
+    f.button.click()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(reload).not.toHaveBeenCalled()
+    expect(f.suspendWrites).toHaveBeenCalledOnce()
+    expect(document.getElementById('offline-status')!.textContent).toContain('Close other Tree')
+    expect(document.getElementById('root')!.inert).toBe(false)
+
+    f.worker.postMessage.mockImplementationOnce((_, [port]) => port!.postMessage({ ready: true, onlyWindow: true }))
     f.button.click()
     await vi.advanceTimersByTimeAsync(0)
 
     expect(reload).toHaveBeenCalledOnce()
-    expect(f.worker.postMessage).toHaveBeenCalledOnce()
+    expect(f.worker.postMessage.mock.calls.map(([message]) => message)).toEqual([
+      { type: 'tree-offline-status', assets: [expect.any(String)], checkWindows: true },
+      { type: 'tree-offline-status', assets: [expect.any(String)], checkWindows: true },
+    ])
     expect(f.suspendWrites).toHaveBeenCalledTimes(2)
   })
 

@@ -697,6 +697,18 @@ test('keeps edits made after an accepted update times out and only reloads on re
       .toBe(true)
     await expect(page).toHaveTitle('Tree release 1')
     await expect(input(page)).toHaveValue('Edited after native browser acceptance')
+
+    const second = await context.newPage()
+    await second.goto(server.url)
+    await expect(second.locator('#prototype-problem')).toContainText('already open')
+    await menu(page)
+    await update.click()
+
+    await expect(page.locator('#offline-status')).toContainText('Close other Tree')
+    await expect(page).toHaveTitle('Tree release 1')
+    await expect(input(page)).toHaveValue('Edited after native browser acceptance')
+    await second.close()
+
     await menu(page)
     await update.click()
 

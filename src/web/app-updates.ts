@@ -254,14 +254,18 @@ export function installAppUpdates(
       const admission = pageAdmissionLock(registration!.scope)
       await navigator.locks.request(admission, { ifAvailable: true }, async (lock) => {
         if (!lock) throw new Error(otherWindowsMessage)
-        if (worker === mismatchedWorker && worker === registration?.active) {
+        // Only a fresh activation checks windows through the prepare/commit exchange.
+        // A late activation can leave a matching runtime that still needs a reload.
+        const needsActivation = worker.state !== 'activated' && worker.state !== 'activating'
+        if (!needsActivation) {
           const status = await readOfflineStatus(worker, true)
           if (status?.onlyWindow === false) throw new Error(otherWindowsMessage)
           if (status?.onlyWindow !== true) throw new Error(reopenUpdateMessage)
         }
+
         resume = session.suspendWrites()
         requestedWorker = worker
-        if (worker.state !== 'activated' && worker.state !== 'activating') await activateUpdate(worker)
+        if (needsActivation) await activateUpdate(worker)
         await waitForController(worker)
       })
       location.reload()

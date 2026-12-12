@@ -266,7 +266,8 @@ Repeated requests do not start concurrent updates. A running data operation must
 An update can also run from the document-load error screen. It preserves the unopened document.
 
 If other Tree tabs or windows are open, Tree asks the user to close them and retry, without
-activating the update. This edge follows the durability principle (§1.1) and the single writer
+activating the update or reloading the page. This check also applies on retry after a late
+activation. This edge follows the durability principle (§1.1) and the single writer
 restriction of §1.4: an update must not switch another window's runtime underneath its work.
 These controls and the offline package apply only to the browser version, not Electron.
 
