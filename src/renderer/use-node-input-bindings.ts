@@ -3,6 +3,7 @@ import {
   resolveReplaceCommit,
   settleReplaceClick,
   createVimEditSessionState,
+  registerSource,
   takeReplaceClick,
 } from './vim-edit-session'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -182,6 +183,17 @@ export function useNodeInputBindings({
   // and write that owner and clear through its transitions; the getter reads the ref only when a
   // handler accesses it, not during render.
   const vimCommandState = useRef(createVimCommandState())
+
+  useEffect(
+    () =>
+      store.registerAttachmentSources(() => {
+        const repeat = vimCommandState.current.lastChange
+        const source =
+          repeat?.kind === 'structural-forest-put' || repeat?.kind === 'structural-visual' ? repeat.source : undefined
+        return [registerSource(vimSession.current.register), source]
+      }),
+    [store],
+  )
   const frozenCaret = useRef<CaretFreeze | undefined>(undefined)
   const frozenPointerListener = useRef<((event: PointerEvent) => void) | undefined>(undefined)
   // While the primary button is held on a node editor, the native press owns that editor's

@@ -120,8 +120,9 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
     syncImageCaretToFocus,
   } = deps
   if (nodeVisualSelection === undefined || store.getSnapshot().status !== 'ready') return
-  const source = registerSource(session.register)
-  const repeat = command === 'p' || command === 'P' ? count : 1
+  const put = command === 'p' || command === 'P'
+  const source = put ? registerSource(session.register) : undefined
+  const repeat = put ? count : 1
   const result = store.applyNodeVisual(
     command,
     nodeVisualSelection.anchorId,
@@ -136,7 +137,7 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
   const nextRegister = visualCommandRegister(command, result)
   if (nextRegister !== undefined) session.register = nextRegister
   if (command === 'y') void store.copyVimForest(result.nodes).catch((error: unknown) => store.reportError(error))
-  if ((command === 'p' || command === 'P') && source !== undefined) {
+  if (source !== undefined) {
     // `gv` after a Visual put selects the incoming nodes: the copies start at the selected node.
     const next = store.getSnapshot()
     if (next.status === 'ready')

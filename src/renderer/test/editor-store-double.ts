@@ -127,6 +127,7 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     foldHidesRow: vi.fn(() => false),
     applyFold: vi.fn(),
     registerPendingEditFinisher: vi.fn(() => () => undefined),
+    registerAttachmentSources: vi.fn(() => () => undefined),
     queueCommandHistoryWrite: vi.fn(),
     flushPersistence: vi.fn(async () => {}),
     reportError: vi.fn(),

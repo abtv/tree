@@ -50,6 +50,7 @@ const exclusions: Record<string, string> = {
   toggleTabColumn:
     'A saved view flag that changes no document, place or history; editor-store-workspace-tabs tests cover it.',
   registerPendingEditFinisher: 'Renderer edit lifecycle registration requires an input harness.',
+  registerAttachmentSources: 'Transient paste sources require an input harness.',
   queueCommandHistoryWrite: 'Panel tests cover ordered preference writes, errors and quit without a document change.',
   interruptPendingClipboardEdits:
     'Starting a renderer draft during cut or paste is exercised in the Electron clipboard suite.',

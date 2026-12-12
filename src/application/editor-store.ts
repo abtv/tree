@@ -1,6 +1,7 @@
 import {
   retainedAttachmentSummary,
   collectAttachmentIds,
+  forestAttachmentSummary,
   createInitialDocument,
   displayedNodes,
   deleteLink,
@@ -245,6 +246,7 @@ export class EditorStore {
   private readonly textSession: EditorTextSession
   private readonly saveScheduler: EditorSaveScheduler
   private readonly pendingEditFinishers = new Set<() => boolean>()
+  private readonly attachmentSources = new Set<() => readonly (NodeForest | undefined)[]>()
   private pendingCommandHistoryWrite: Promise<void> | undefined
   private pendingClipboardOperation: Promise<void> | undefined
   private readonly pendingClipboardEdits = new Set<PendingClipboardEdit>()
@@ -835,6 +837,12 @@ export class EditorStore {
   public registerPendingEditFinisher(finish: () => boolean): () => void {
     this.pendingEditFinishers.add(finish)
     return () => this.pendingEditFinishers.delete(finish)
+  }
+
+  /** Read transient paste sources only when cleanup needs its keep set. */
+  public registerAttachmentSources(read: () => readonly (NodeForest | undefined)[]): () => void {
+    this.attachmentSources.add(read)
+    return () => this.attachmentSources.delete(read)
   }
 
   /** Write each successful panel command in order. Normal quit waits for these preference writes. */
@@ -2445,6 +2453,11 @@ export class EditorStore {
       collectAttachmentIds(this.runtime.snapshot.document).forEach((id) => ids.add(id))
     }
     for (const id of this.history.attachmentIds()) ids.add(id)
+    for (const read of this.attachmentSources) {
+      for (const source of read()) {
+        if (source) for (const id of forestAttachmentSummary(source.nodes).keys()) ids.add(id)
+      }
+    }
     this.pendingAttachmentIds.forEach((id) => ids.add(id))
     return ids
   }

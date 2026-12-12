@@ -40,6 +40,7 @@ export { buildNodeIndex, locateNode, releaseNodeIndex, requireNode } from './doc
 export {
   attachmentSummary,
   collectAttachmentIds,
+  forestAttachmentSummary,
   retainedAttachmentSummary,
   isValidAttachmentId,
 } from './document-attachments'

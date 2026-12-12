@@ -14,14 +14,14 @@ export function collectAttachmentIds(document: Document): Set<AttachmentId> {
   return new Set(retainedAttachmentSummary(document).keys())
 }
 
-const trashImages = new WeakMap<readonly TreeNode[], AttachmentSummary>()
+const forestImages = new WeakMap<readonly TreeNode[], AttachmentSummary>()
 const retainedImages = new WeakMap<AttachmentSummary, WeakMap<AttachmentSummary, AttachmentSummary>>()
 
-function trashAttachmentSummary(roots: readonly TreeNode[]): AttachmentSummary {
-  const cached = trashImages.get(roots)
+export function forestAttachmentSummary(roots: readonly TreeNode[]): AttachmentSummary {
+  const cached = forestImages.get(roots)
   if (cached !== undefined) return cached
   const counts = countAttachmentIdsByTraversal(roots)
-  trashImages.set(roots, counts)
+  forestImages.set(roots, counts)
   return counts
 }
 
@@ -32,23 +32,23 @@ export function updateTrashAttachmentSummary(
   added: AttachmentSummary,
   evicted: readonly TreeNode[],
 ): void {
-  const previous = trashAttachmentSummary(from)
+  const previous = forestAttachmentSummary(from)
   const removed = countAttachmentIdsByTraversal(evicted)
   if (added.size === 0 && removed.size === 0) {
-    trashImages.set(to, previous)
+    forestImages.set(to, previous)
     return
   }
   const next = new Map(previous)
   subtractAttachmentCounts(next, removed)
   for (const [id, count] of added) next.set(id, (next.get(id) ?? 0) + count)
-  trashImages.set(to, next)
+  forestImages.set(to, next)
 }
 
 // Text edits share both inputs, so recording undo reuses the combined summary.
 export function retainedAttachmentSummary(document: Document): AttachmentSummary {
   const live = attachmentCountsFor(document)
   if (!document.trash?.length) return live
-  const deleted = trashAttachmentSummary(document.trash)
+  const deleted = forestAttachmentSummary(document.trash)
   if (deleted.size === 0) return live
   if (live.size === 0) return deleted
   let byLive = retainedImages.get(deleted)

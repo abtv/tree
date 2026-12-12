@@ -1,15 +1,20 @@
 // @editing-modes: both
 // @requirement PRODUCT.md §27.6
 import type { Page } from '@playwright/test'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { HISTORY_LIMIT } from '../../src/application/editor-history'
 import { readArchive } from '../../src/infrastructure/archive/zip-test-utils'
 import {
+  attachmentFiles,
   attachmentPath,
   clickApplicationMenuItem,
   closeApp,
   describeForEachEditingMode,
+  documentGenerations,
   expect,
+  fireIdleSave,
+  idleSavePoll,
   launchTree,
   lockSystemClipboard,
   node,
@@ -194,6 +199,39 @@ test.describe('Trash in standard editing', () => {
 
 test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
+
+  // @requirement PRODUCT.md §17
+  test('keeps a cut image after history and backups release it', { tag: '@boundary' }, async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [notebook], trash: [fieldNotes] },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+    const png = solidPng(40, 24)
+    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), png)
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await window.clock.install()
+    await openTrash(window)
+    await lockSystemClipboard()
+    writeFileSync(attachmentPath(userDataDir, 'before-cut'), png)
+    await window.keyboard.type('ddgt')
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
+    unlockSystemClipboard()
+    await fireIdleSave(window)
+    await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
+
+    // Only this isolated profile's old generations still refer to the cut branch on disk.
+    for (const generation of documentGenerations(userDataDir)) {
+      rmSync(join(userDataDir, 'data', generation))
+    }
+    writeFileSync(attachmentPath(userDataDir, 'after-cut'), png)
+    for (let edit = 0; edit < HISTORY_LIMIT; edit++) await window.keyboard.press('Meta+Enter')
+    await fireIdleSave(window)
+
+    await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
+    await window.keyboard.type('pza')
+    await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+  })
 
   // @requirement PRODUCT.md §27.6
   // @requirement PRODUCT.md §20.2.22

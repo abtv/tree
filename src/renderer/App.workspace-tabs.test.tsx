@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
+import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
-async function openDeletedNodes() {
+async function openDeletedNodes(withImage = false) {
+  const child = {
+    id: 'child',
+    text: 'Child',
+    children: [],
+    ...(withImage ? { attachment: { id: 'photo', mimeType: 'image/png' as const, width: 40, height: 24 } } : {}),
+  }
   const f = await createAppHarness({
     vimEnabled: true,
     document: {
       roots: [{ id: 'live', text: 'Live', children: [] }],
       trash: [
-        { id: 'first', text: 'First match', children: [{ id: 'child', text: 'Child', children: [] }] },
+        { id: 'first', text: 'First match', children: [child] },
         { id: 'second', text: 'Second match', children: [] },
       ],
     },
@@ -23,6 +30,46 @@ async function openDeletedNodes() {
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   return { ...f, keys }
 }
+
+// @requirement PRODUCT.md §17
+it('releases a cut image when Visual delete replaces both Vim sources', async () => {
+  const f = await openDeletedNodes(true)
+  f.attachments.set('photo', new Uint8Array([1]))
+  await f.keys('ddgtVd')
+
+  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
+  await f.store.flushPersistence()
+
+  expect(f.attachments.has('photo')).toBe(false)
+})
+
+// @requirement PRODUCT.md §17
+it.each([
+  ['register', 'ddgt', 'p'],
+  ['repeat', 'ddgtpuyy', '.'],
+  ['Visual repeat', 'ddgtVpu', '.'],
+])('protects an image held only by the Vim %s after history eviction', async (_, setup, put) => {
+  const f = await openDeletedNodes(true)
+  f.attachments.set('photo', new Uint8Array([1]))
+  await f.keys(setup)
+  expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['live'])
+
+  for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
+  f.attachments.set('unreferenced', new Uint8Array([2]))
+  await f.store.flushPersistence()
+  await settleApp()
+
+  expect([...f.attachments.keys()]).toEqual(['photo'])
+  await f.keys(put)
+  expect(f.node().children[0]?.attachment?.id).toBe('photo')
+
+  // Undo the put, replace the register and repeat, then trigger cleanup without restoring the image.
+  await f.keys('uyyx')
+  f.store.undo()
+  await f.store.flushPersistence()
+
+  expect(f.attachments.has('photo')).toBe(false)
+})
 
 // @requirement PRODUCT.md §27.6
 it('requires two distinct d presses to cut and ignores repeats of either press', async () => {
