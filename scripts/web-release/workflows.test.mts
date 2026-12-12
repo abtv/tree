@@ -36,7 +36,22 @@ describe('automatic publication wiring', () => {
     const ci = workflow('test-and-build-app')
 
     expect(ci.on).toMatchObject({ push: { branches: ['main'] }, pull_request: null })
-    expect(ci.jobs.check!.needs).toBeUndefined()
+    const checks = ['static', 'coverage', 'browser']
+    const aggregate = ci.jobs.check!
+    expect(aggregate.needs).toEqual(checks)
+    expect(aggregate.if).toBe('always()')
+    const gate = aggregate.steps![0]!
+    for (const name of checks) {
+      expect(ci.jobs[name]!.needs).toBeUndefined()
+      expect(ci.jobs[name]!.steps).toContainEqual(expect.objectContaining({ run: 'npm ci' }))
+      expect(gate.env?.[name.toUpperCase()]).toBe(`\${{ needs.${name}.result }}`)
+      expect(gate.run).toContain(`test "$${name.toUpperCase()}" = "success"`)
+    }
+    expect(ci.jobs.coverage!.steps).toContainEqual(expect.objectContaining({ run: 'npm run test:coverage' }))
+    expect(ci.jobs.browser!.steps!.map(({ run }) => run).slice(-2)).toEqual([
+      'npx playwright install --with-deps chromium',
+      'npm run test:browser',
+    ])
     expect(ci.jobs.audit!.needs).toBeUndefined()
     expect(ci.jobs.audit!.uses).toBe('./.github/workflows/audit-dependencies.yml')
     expect(ci.jobs.smoke!.needs).toEqual(['check', 'audit'])
@@ -69,7 +84,7 @@ describe('automatic publication wiring', () => {
     expect(ci.jobs.dispatch!.permissions).toEqual({ contents: 'read', actions: 'write' })
     expect(text('test-and-build-app')).not.toContain('secrets.')
     const commands = ci.jobs
-      .check!.steps!.map((step) => step.run)
+      .static!.steps!.map((step) => step.run)
       .filter(Boolean)
       .join('\n')
     for (const group of ['links', 'tests', 'decisions', 'structure'])
@@ -82,8 +97,6 @@ describe('automatic publication wiring', () => {
       'check:e2e-modes',
       'check:e2e-reasons',
       'check:permissions',
-      'test:coverage',
-      'test:browser',
     ])
       expect(commands).toContain(`npm run ${command}`)
   })

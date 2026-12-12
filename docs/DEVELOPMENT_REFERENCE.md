@@ -85,8 +85,11 @@ The container's network restriction applies to test execution. It does not disab
 
 ### GitHub Actions
 
-On each PR and push to main, `Test and build app` runs code/documentation/unit checks
-and the browser component tests in Playwright's Chromium alongside one high-severity dependency audit. After both succeed, Linux/macOS smoke runs on every change.
+On each PR and push to main, `Test and build app` runs three independent Ubuntu jobs in parallel:
+static checks and documentation, unit tests with coverage, and browser component tests in
+Playwright's Chromium. Each job installs locked dependencies. The existing `Check code and documentation`
+job requires success from all three, including when a job is skipped or cancelled. Linux/macOS
+smoke starts only after that aggregate and the parallel dependency audit succeed.
 After both platform smoke jobs succeed, browser E2E, full Electron coverage across Linux
 and macOS, and Linux Electron memory tests run in parallel when the main push has an
 unpublished release version. A failed smoke job prevents these release suites from starting.
