@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { nativeFocusTag } from './electron-platforms'
 
 // Hidden runs execute spec files in parallel across workers, and selected long-running suites opt
 // into test-level parallelism. Visible runs stay serial because they share the desktop and exist to
@@ -16,6 +17,8 @@ export default defineConfig({
   globalSetup: '../../e2e/electron/global-setup.ts',
   outputDir: '../../test-results',
   fullyParallel: false,
+  // Only explicit observation runs may take focus on a developer's desktop.
+  grepInvert: hiddenParallelRun ? nativeFocusTag : [],
   workers: hiddenParallelRun ? (process.env['CI'] ? 4 : 6) : 1,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,

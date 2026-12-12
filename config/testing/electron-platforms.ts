@@ -1,6 +1,7 @@
 // Unknown files stay on macOS. Mixed files opt individual functional cases into
 // Linux with a tag; screenshot/native cases keep their existing macOS ownership.
 export const linuxTag = /@linux\b/
+export const nativeFocusTag = /@native-focus\b/
 export const linuxFiles = [
   'empty-node',
   'tab-structure',

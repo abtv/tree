@@ -44,6 +44,29 @@ test.describe('hidden window mode', { tag: '@boundary' }, () => {
 
     expect(visibility).toEqual([false])
 
+    // Trap native calls below the hidden instance so a regression cannot steal desktop focus.
+    const attempts = await app.evaluate(({ BrowserWindow, app }) => {
+      const calls: string[] = []
+      const prototype = BrowserWindow.prototype
+      const show = prototype.show
+      const showInactive = prototype.showInactive
+      const focus = prototype.focus
+      try {
+        prototype.show = () => calls.push('show')
+        prototype.showInactive = () => calls.push('showInactive')
+        prototype.focus = () => calls.push('focus')
+        app.emit('second-instance', {}, [], '')
+        BrowserWindow.getAllWindows()[0]!.showInactive()
+        return calls
+      } finally {
+        prototype.show = show
+        prototype.showInactive = showInactive
+        prototype.focus = focus
+      }
+    })
+
+    expect(attempts).toEqual([])
+
     await typeInto(node(window, 1), 'Hidden window')
 
     await expect(node(window, 1)).toBeFocused()

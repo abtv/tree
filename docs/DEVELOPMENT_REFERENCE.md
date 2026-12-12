@@ -50,10 +50,14 @@ imports and re-exports outside that owner. Diagnostic `page.screenshot()` calls
 remain available on both platforms. Do not add conditional skips or weaken
 assertions to move a case.
 
-The complete local command remains `npm run test:e2e`. Run just the macOS
+The complete hidden local command is `npm run test:e2e`. Run the hidden macOS
 complement with `npm run test:e2e -- --config=config/testing/playwright.macos.config.ts`.
-It preserves the original projects and snapshot paths. The allocation changes
-where functional cases run, not their bodies or editing-mode parameterization.
+Both commands keep the native focus cases off the local desktop. The macOS
+configuration enables those cases on GitHub Actions, where each shard owns a
+separate desktop. For explicit local observation, see the
+[Development Guide](DEVELOPMENT.md#8-tests). Discovery combines the hidden and
+visible inventories so that both the hidden reset probes and the three
+`@native-focus` cases count towards platform coverage.
 
 Linux uses its native scrollbar geometry; the zero-width overlay-scrollbar
 assertion and Apple user-defaults argument remain macOS-only. Both platforms

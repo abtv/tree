@@ -1,10 +1,17 @@
 import { defineConfig } from '@playwright/test'
 import regression from './playwright.config'
-import { linuxFiles, linuxTag, sharedFiles, sharedClipboardTag, specPattern } from './electron-platforms'
+import {
+  linuxFiles,
+  linuxTag,
+  nativeFocusTag,
+  sharedFiles,
+  sharedClipboardTag,
+  specPattern,
+} from './electron-platforms'
 
-// The ordinary local macOS command still runs the full suite.
 export default defineConfig({
   ...regression,
+  grepInvert: nativeFocusTag,
   workers: 4,
   retries: 0,
   projects: [

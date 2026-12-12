@@ -19,7 +19,7 @@ interface Case extends Spec {
   key: string
 }
 
-function discover(config: string): Case[] {
+function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden'): Case[] {
   // --list loads the real configuration and parameterized tests without running
   // global setup, launching Electron, or touching the system clipboard.
   const result = spawnSync(
@@ -32,13 +32,30 @@ function discover(config: string): Case[] {
       '--list',
       '--reporter=json',
     ],
-    { encoding: 'utf8', timeout: 30_000, maxBuffer: 8 * 1024 * 1024 },
+    {
+      encoding: 'utf8',
+      timeout: 30_000,
+      maxBuffer: 8 * 1024 * 1024,
+      env: {
+        ...process.env,
+        CI: mode === 'ci' ? 'true' : undefined,
+        GITHUB_ACTIONS: mode === 'ci' ? 'true' : undefined,
+        TREE_E2E_VISIBLE: mode === 'visible' ? '1' : undefined,
+      },
+    },
   )
 
   expect(result.error).toBeUndefined()
   expect(result.status, result.stderr).toBe(0)
-  const report = JSON.parse(result.stdout) as { suites: Suite[]; errors: unknown[] }
+  const report = JSON.parse(result.stdout) as {
+    config: { projects: { metadata: { nativeFocusCI?: boolean } }[] }
+    suites: Suite[]
+    errors: unknown[]
+  }
   expect(report.errors).toEqual([])
+  for (const project of report.config.projects) {
+    expect(project.metadata.nativeFocusCI === true).toBe(config === '.macos' && mode === 'ci')
+  }
   const cases: Case[] = []
   const visit = (suite: Suite, parents: string[]) => {
     const path = [...parents, suite.title]
@@ -60,21 +77,29 @@ function discover(config: string): Case[] {
 }
 
 it('allocates every discovered Electron case with only the declared platform overlap', () => {
-  const full = discover('')
-  const linux = discover('.linux')
-  const macos = discover('.macos')
+  const hidden = discover('')
+  const visible = discover('', 'visible')
+  const linux = discover('.linux', 'ci')
+  const macos = discover('.macos', 'ci')
   const keys = (cases: Case[]) => new Set(cases.map(({ key }) => key))
   const linuxKeys = keys(linux)
   const macosKeys = keys(macos)
 
   // These tests transfer real desktop focus. The quit-confirmation case in the same file stays hidden on Linux.
-  const nativeFocus = full.filter(({ tags }) => tags.includes('@native-focus'))
+  const needsFocus = (spec: Case) => spec.tags.includes('@native-focus')
+  const nativeFocus = visible.filter(needsFocus)
   expect(nativeFocus).toHaveLength(3)
+  expect(hidden.filter(needsFocus)).toEqual([])
+  expect(keys(discover('.macos'))).toEqual(keys(macos.filter((spec) => !needsFocus(spec))))
   for (const spec of nativeFocus) {
     expect(basename(spec.file)).toBe('selection-interruptions.spec.ts')
     expect(macosKeys.has(spec.key), spec.key).toBe(true)
     expect(linuxKeys.has(spec.key), spec.key).toBe(false)
   }
+
+  // Visible observation omits hidden-only reset probes. Combine by key to preserve both inventories.
+  const full = [...new Map([...hidden, ...visible].map((spec) => [spec.key, spec])).values()]
+  expect(keys(hidden)).toEqual(keys(full.filter((spec) => !needsFocus(spec))))
 
   const searchPresentation = full.filter(
     (spec) => basename(spec.file) === 'global-search.spec.ts' && spec.title.startsWith('presents separated results'),

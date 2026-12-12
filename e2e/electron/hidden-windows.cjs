@@ -28,7 +28,13 @@ function enableHiddenWindows() {
   const OriginalBrowserWindow = electron.BrowserWindow
 
   function HiddenBrowserWindow(options = {}) {
-    return new OriginalBrowserWindow({ ...options, show: false })
+    const window = new OriginalBrowserWindow({ ...options, show: false })
+    // A second instance or Cmd+0 can surface an existing window long after construction.
+    // Keep the application's activation path intact up to the native presentation calls.
+    window.show = () => {}
+    window.showInactive = () => {}
+    window.focus = () => {}
+    return window
   }
   Object.setPrototypeOf(HiddenBrowserWindow, OriginalBrowserWindow)
   HiddenBrowserWindow.prototype = OriginalBrowserWindow.prototype

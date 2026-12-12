@@ -637,6 +637,13 @@ export async function launchTree(
     vimPreference?: boolean | 'saved'
   } = {},
 ): Promise<Launched> {
+  if (options.windows === 'visible' && ambientWindowMode() === 'hidden') {
+    const { project, tags } = test.info()
+    if (project.metadata['nativeFocusCI'] !== true || !tags.includes('@native-focus')) {
+      throw new Error('Visible windows require test:e2e:visible or a native focus test in macOS CI.')
+    }
+  }
+
   const started = performance.now()
   const reused = activeSharedApplication?.launched !== undefined
   const timing = { cleanup: 0, electronLaunch: 0, firstWindow: 0, assertions: 0, total: 0 }
