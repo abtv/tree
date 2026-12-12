@@ -1,15 +1,6 @@
 // @editing-modes: both
 import type { Page } from '@playwright/test'
-import {
-  describeForEachEditingMode,
-  expect,
-  launchTree,
-  pressShifted,
-  seedDocument,
-  setCursor,
-  setFixedToday,
-  test,
-} from './fixtures'
+import { describeForEachEditingMode, expect, launchTree, seedDocument, setCursor, test } from './fixtures'
 
 async function setAppearance(window: Page, appearance: 'light' | 'dark' | 'gray' | 'white'): Promise<void> {
   await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
@@ -26,6 +17,8 @@ async function setAppearance(window: Page, appearance: 'light' | 'dark' | 'gray'
   )
 }
 
+// completion-links.browser.test.tsx checks the title, breadcrumb, heading and whole-node
+// palettes. Keep the preference round trip, panel focus and selected-link baselines here.
 describeForEachEditingMode('Completed rich text', ({ mode }) => {
   // Selected hyperlinks follow the selection colors in every editing mode (PRODUCT.md §20.5), and Vim pre-resolves
   // Cmd+A; Standard owns the selected-link baselines.
@@ -95,140 +88,6 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
         await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
         await expect(link).toHaveCSS('color', await neighbor.evaluate((element) => getComputedStyle(element).color))
       }
-    },
-  )
-
-  // Both modes: Vim's Cmd+A in Normal mode selects in character Visual mode, and Vim pre-resolves Cmd+Enter.
-  // @requirement PRODUCT.md §2.5
-  test(
-    'retains completion and link styling across headings and Search',
-    { tag: ['@linux', '@boundary'] },
-    async ({ userDataDir }) => {
-      const url = 'https://example.com'
-      const text = `${url} @me #work &review 2026-10-09 2026-10-11`
-      const links = [{ start: 0, end: url.length, url }]
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'parent',
-              text: url,
-              links,
-              struckThrough: true,
-              children: [{ id: 'done', text, links, struckThrough: true, starred: true, children: [] }],
-            },
-            { id: 'open', text: `${url} 2026-10-09`, links, children: [] },
-          ],
-        },
-        location: { currentParentId: 'parent', selectedNodeId: 'done' },
-      })
-      const { window } = await launchTree(userDataDir)
-      await setFixedToday(window)
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-      const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-
-      for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
-        await setAppearance(window, appearance)
-        for (const editor of [input, heading]) {
-          await expect(editor).toHaveCSS('text-decoration-line', 'line-through')
-          await expect(editor.locator('a')).toHaveCSS(
-            'color',
-            await editor.evaluate((el) => getComputedStyle(el).color),
-          )
-          await expect(editor.locator('a')).toHaveCSS('text-decoration-line', 'none')
-        }
-
-        await input.focus()
-        await setCursor(input, 3)
-        await window.keyboard.press('Meta+a')
-        // Standard editing marks a select-all; Vim editing selects the whole text in Visual mode.
-        await expect(input).toHaveClass(/select-all|node-input-text-selected/)
-        await expect(input).toHaveCSS('text-decoration-line', 'line-through')
-        await window.keyboard.press('Escape')
-        await setCursor(input, text.length)
-      }
-
-      await input.focus()
-      await window.keyboard.press('Meta+Enter')
-      await expect(input).not.toHaveClass(/node-input-struck/)
-      // The heading keeps its own state when its only child returns to normal.
-      await expect(heading).toHaveClass(/node-input-struck/)
-      await expect(input.locator('a')).toHaveCSS('text-decoration-line', 'underline')
-      await window.keyboard.press('Meta+Enter')
-      await expect(input).toHaveClass(/node-input-struck/)
-      await expect(heading).toHaveClass(/node-input-struck/)
-
-      await window.keyboard.press('Meta+;')
-      await expect(window.locator('[data-result-id="done"] .recent-node-text')).toHaveCSS(
-        'text-decoration-line',
-        'line-through',
-      )
-      await window.getByRole('searchbox').fill('example')
-      for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
-        await setAppearance(window, appearance)
-        await expect(window.locator('[data-result-id="done"] .recent-node-text')).toHaveCSS(
-          'text-decoration-line',
-          'line-through',
-        )
-        await expect(window.locator('[data-result-id="open"] .recent-node-text')).toHaveCSS(
-          'text-decoration-line',
-          'none',
-        )
-        await expect(window.locator('[data-result-id="done"] .recent-node-text')).toHaveCSS(
-          'color',
-          await input.locator('a').evaluate((el) => getComputedStyle(el).color),
-        )
-        await window.getByRole('searchbox').fill('')
-        await expect(window.locator('[data-result-id="done"] .recent-node-text')).toHaveCSS(
-          'color',
-          await input.locator('a').evaluate((el) => getComputedStyle(el).color),
-        )
-        await window.getByRole('searchbox').fill('example')
-      }
-      await window.keyboard.press('Escape')
-      await expect(input).toHaveCSS('text-decoration-line', 'line-through')
-    },
-  )
-})
-
-test.describe('Completed links: Vim editing only', () => {
-  // @requirement PRODUCT.md §2.5
-  test(
-    'uses selection colors for completed links in a whole-node selection',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      const url = 'https://example.com'
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'done', text: url, links: [{ start: 0, end: url.length, url }], struckThrough: true, children: [] },
-            { id: 'open', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'done' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      await pressShifted(window, 'V')
-      await window.keyboard.press('j')
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-      const neighbor = window.getByRole('textbox', { name: 'Node 2', exact: true })
-
-      for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
-        await setAppearance(window, appearance)
-        await expect(input.locator('a')).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-        await expect(neighbor.locator('a')).toHaveCSS(
-          'color',
-          await neighbor.evaluate((el) => getComputedStyle(el).color),
-        )
-        await expect(input).toHaveCSS('text-decoration-line', 'line-through')
-        await expect(neighbor).toHaveCSS('text-decoration-line', 'none')
-      }
-
-      await window.keyboard.press('Escape')
-      await expect(input.locator('a')).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-      await expect(input.locator('a')).toHaveCSS('text-decoration-line', 'none')
-      await expect(neighbor.locator('a')).toHaveCSS('color', 'rgb(40, 72, 169)')
     },
   )
 })

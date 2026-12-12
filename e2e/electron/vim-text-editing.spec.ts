@@ -255,56 +255,6 @@ test.describe('Vim editing: text editing', () => {
       },
     )
 
-    // @requirement PRODUCT.md §20.2.6
-    test(
-      'ends Replace when a press in another node drags a text selection',
-      { tag: '@input' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'root', text: 'abcd', children: [] },
-              { id: 'peer', text: 'peer text here', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'root' },
-        })
-        const { window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
-        await editor.focus()
-
-        await setCursor(editor, 0)
-        await window.keyboard.press('R')
-        await window.keyboard.type('X')
-        const source = await editor.boundingBox()
-        if (source === null) throw new Error('The source node was not rendered.')
-
-        await window.mouse.move(source.x + 2, source.y + source.height / 2)
-        await window.mouse.down()
-        await window.mouse.move(source.x + 32, source.y + source.height / 2, { steps: 5 })
-        await window.mouse.up()
-
-        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-        await expect(editor).toHaveJSProperty('selectionStart', 0)
-        expect(await editor.evaluate((el: HTMLTextAreaElement) => el.selectionEnd)).toBeGreaterThan(1)
-
-        await window.keyboard.type('Y')
-
-        await expect(editor).toHaveValue('Ybcd')
-
-        const box = await node(window, 2).boundingBox()
-        if (box === null) throw new Error('The peer node was not rendered.')
-
-        await window.mouse.move(box.x + 2, box.y + box.height / 2)
-        await window.mouse.down()
-        await window.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 })
-        await window.mouse.up()
-
-        await expect(editor).toHaveValue('Ybcd')
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      },
-    )
-
     test(
       'clears the image caret when a pending Replace session commits on blur',
       { tag: ['@linux', '@input'] },

@@ -5,18 +5,15 @@ export const nativeFocusTag = /@native-focus\b/
 export const desktopOnlyTag = /@native-(?:focus|clipboard|shortcut)\b/
 export const clipboardPixelsTag = /@clipboard-pixels\b/
 export const linuxFiles = [
-  'completion-presentation',
   'csp',
   'emoji-caret',
   'emoji-completion',
   'external-drop',
   'leave-layout-stability',
   'local-search',
-  'marker-like-text',
   'notes-archive-boundary',
   'notes-import-dialog',
   'notes-replacement-recovery',
-  'pointer-cursor',
   'spellcheck',
   'tab-structure',
   'tree-scroll-rendering',

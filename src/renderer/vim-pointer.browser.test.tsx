@@ -1,0 +1,287 @@
+import { expect, it, vi } from 'vitest'
+import { cdp, userEvent } from 'vitest/browser'
+import { center, path } from './test/drag-pointer'
+import type { TreeNode } from '../domain/document'
+import { editorAt, renderApp } from './test/browser-harness'
+import './test/desktop-layout'
+
+// @requirement PRODUCT.md §20.2.6
+// @requirement PRODUCT.md §20.2.20
+// Electron retains native multi-click gestures, the drag hold threshold and the selected pixels.
+const mode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
+
+function selectedText(editor: HTMLElement) {
+  return editor instanceof HTMLTextAreaElement
+    ? editor.value.slice(editor.selectionStart, editor.selectionEnd)
+    : (document.getSelection()?.toString() ?? '')
+}
+
+function blockStart(editor: HTMLElement) {
+  if (editor instanceof HTMLTextAreaElement) return editor.selectionStart
+  const selection = document.getSelection()!.getRangeAt(0)
+  const prefix = document.createRange()
+  prefix.selectNodeContents(editor)
+  prefix.setEnd(selection.startContainer, selection.startOffset)
+  return prefix.toString().length
+}
+
+/**
+ * Measure the pointer target independently of the hit test without moving the selection.
+ * A textarea needs a mirror. Inheriting body kerning can move a word to the wrong line.
+ */
+function characterPoint(element: HTMLElement) {
+  let measured = element
+  let mirror: HTMLElement | undefined
+  if (element instanceof HTMLTextAreaElement) {
+    mirror = document.createElement('div')
+    const style = getComputedStyle(element)
+    for (const property of [
+      'font-family',
+      'font-size',
+      'font-weight',
+      'font-style',
+      'font-kerning',
+      'text-rendering',
+      'line-height',
+      'letter-spacing',
+      'padding',
+      'border',
+      'box-sizing',
+      'word-break',
+      'overflow-wrap',
+      'tab-size',
+    ])
+      mirror.style.setProperty(property, style.getPropertyValue(property))
+    const bounds = element.getBoundingClientRect()
+    Object.assign(mirror.style, {
+      position: 'fixed',
+      visibility: 'hidden',
+      whiteSpace: 'pre-wrap',
+      width: `${bounds.width}px`,
+      left: `${bounds.left}px`,
+      top: `${bounds.top - element.scrollTop}px`,
+    })
+    mirror.textContent = element.value
+    document.body.append(mirror)
+    measured = mirror
+  }
+  const boxes: DOMRect[] = []
+  const walker = document.createTreeWalker(measured, NodeFilter.SHOW_TEXT)
+  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+    for (let index = 0; index < (text.textContent?.length ?? 0); index += 1) {
+      const range = document.createRange()
+      range.setStart(text, index)
+      range.setEnd(text, index + 1)
+      boxes.push(range.getBoundingClientRect())
+    }
+  }
+  mirror?.remove()
+  return (offset: number, fraction = 0.2) => {
+    const box = boxes[offset]!
+    return { x: box.left + box.width * fraction, y: box.top + box.height / 2 }
+  }
+}
+
+type Point = { x: number; y: number }
+
+async function drag(from: Point, to: Point, steps = 4) {
+  // Vitest advances fake timers while userEvent.pointer is pending. On a busy
+  // machine this can turn a text press into a held node drag. Drive Chromium
+  // directly so its trusted input and frames run with the hold clock paused.
+  const session = cdp()
+  const frame = window.frameElement!.getBoundingClientRect()
+  const point = ({ x, y }: Point) => ({
+    x: frame.left + (x * frame.width) / innerWidth,
+    y: frame.top + (y * frame.height) / innerHeight,
+  })
+  const start = point(from)
+  const down = { button: 'left' as const, buttons: 1, force: 0.5 }
+  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start })
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, ...down, clickCount: 1 })
+    try {
+      for (const { coords } of path(from, to, steps)) {
+        await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point(coords), ...down })
+      }
+    } finally {
+      await session.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...point(to),
+        button: 'left',
+        clickCount: 1,
+      })
+    }
+    vi.advanceTimersByTime(0)
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+const plain = (id: string, text: string): TreeNode => ({ id, text, children: [] })
+const sample = 'alpha beta gamma'
+
+async function mount(text: string, peer?: TreeNode) {
+  const first = plain('first', text)
+  const { container } = await renderApp({ vimEnabled: true, document: { roots: peer ? [first, peer] : [first] } })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  // The focus commit can precede the initial Normal block and the final font metrics.
+  await document.fonts.ready
+  await expect.poll(() => selectedText(editor), { interval: 10 }).toBe(text[0])
+  return { editor, container }
+}
+
+for (const rich of [false, true]) {
+  const kind = rich ? 'rich' : 'plain'
+  // A date selects the rich editor without changing the offsets under the pointer.
+  const content = (text: string) => (rich ? text + ' 2026-10-09' : text)
+  async function mountText(text = sample, peer?: TreeNode) {
+    const { editor } = await mount(content(text), peer)
+    expect(editor instanceof HTMLTextAreaElement).toBe(!rich)
+    return { editor, at: characterPoint(editor) }
+  }
+
+  it(`places the Normal block and drag ends on the ${kind} characters under the pointer`, async () => {
+    const { editor, at } = await mountText()
+
+    // The right half of e still belongs to e. A small movement inside a character still clicks it.
+    await drag(at(7, 0.8), at(7, 0.8))
+
+    expect(mode()).toBe('NORMAL')
+    expect(blockStart(editor)).toBe(7)
+    expect(selectedText(editor)).toBe('e')
+
+    await drag(at(9), at(9, 0.8))
+
+    expect(mode()).toBe('NORMAL')
+    expect(blockStart(editor)).toBe(9)
+
+    for (const [from, to] of [
+      [at(6, 0.8), at(9)],
+      [at(9), at(6, 0.8)],
+    ] as const) {
+      await drag(from, to)
+
+      expect(mode()).toBe('VISUAL')
+      expect(selectedText(editor)).toBe('beta')
+    }
+
+    await userEvent.keyboard('h')
+
+    expect(selectedText(editor)).toBe(' beta')
+  })
+
+  it(`places the Normal block on the last character of a wrapped ${kind} line clicked past its end`, async () => {
+    const words = Array.from({ length: 40 }, (_, i) => 'word' + i).join(' ')
+    const text = 'note ' + words
+    const { editor, at } = await mountText(text)
+    const secondLine = Array.from(text).findIndex((_, offset) => at(offset).y > at(0).y + 1)
+    expect(secondLine).toBeGreaterThan(0)
+
+    await userEvent.pointer({
+      coords: { x: editor.getBoundingClientRect().right - 3, y: at(0).y },
+      keys: '[MouseLeft]',
+    })
+
+    expect(mode()).toBe('NORMAL')
+    expect(blockStart(editor)).toBe(secondLine - 1)
+  })
+
+  it(`selects to the end of the ${kind} text when a drag leaves the node below it, and clicks by character from whole-node Visual`, async () => {
+    const { editor, at } = await mountText(sample, plain('second', 'delta epsilon'))
+
+    // The pointer finishes to the left of the press, but below the node.
+    await drag(at(6), { x: at(2).x, y: editor.getBoundingClientRect().bottom + 8 }, 6)
+
+    expect(mode()).toBe('VISUAL')
+    expect(editor).toHaveFocus()
+    expect(selectedText(editor)).toBe(content(sample).slice(6))
+
+    await userEvent.keyboard('{Escape}V')
+    expect(mode()).toBe('VISUAL NODE')
+
+    await userEvent.pointer({ coords: at(7, 0.8), keys: '[MouseLeft]' })
+
+    expect(mode()).toBe('NORMAL')
+    expect(blockStart(editor)).toBe(7)
+  })
+
+  it(`anchors a drag that begins in another ${kind} node at the press`, async () => {
+    const url = 'https://example.test'
+    const text = 'delta epsilon zeta ' + url
+    const { editor, container } = await mount(sample, {
+      ...plain('second', text),
+      ...(rich ? { links: [{ start: text.length - url.length, end: text.length, url }] } : {}),
+    })
+    const second = await editorAt(container, 2)
+    expect(second instanceof HTMLTextAreaElement).toBe(!rich)
+    const at = characterPoint(second)
+
+    await drag(at(12), at(6), 8)
+
+    expect(second).toHaveFocus()
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(second)).toBe('epsilon')
+
+    await userEvent.keyboard('h')
+
+    expect(selectedText(second)).toBe(' epsilon')
+
+    await userEvent.pointer({ coords: characterPoint(editor)(6), keys: '[MouseLeft]' })
+
+    expect(editor).toHaveFocus()
+    expect(mode()).toBe('NORMAL')
+    expect(blockStart(editor)).toBe(6)
+
+    await userEvent.keyboard('vl')
+    expect(mode()).toBe('VISUAL')
+
+    await drag(at(6), at(12), 8)
+
+    expect(second).toHaveFocus()
+    expect(mode()).toBe('VISUAL')
+    expect(selectedText(second)).toBe('epsilon')
+  })
+}
+
+it('places the Normal block by character on lines separated by hard line breaks', async () => {
+  const { editor } = await mount('alpha\n\nbeta gamma')
+  const at = characterPoint(editor)
+
+  await userEvent.pointer({ coords: { x: editor.getBoundingClientRect().right - 3, y: at(0).y }, keys: '[MouseLeft]' })
+
+  expect(mode()).toBe('NORMAL')
+  expect(blockStart(editor)).toBe(4)
+
+  await userEvent.pointer({ coords: { x: at(0).x, y: at(6).y + 2 }, keys: '[MouseLeft]' })
+
+  expect(blockStart(editor)).toBe(6)
+
+  await userEvent.pointer({ coords: at(8, 0.8), keys: '[MouseLeft]' })
+
+  expect(blockStart(editor)).toBe(8)
+})
+
+it('ends Replace when a press in another node drags a text selection', async () => {
+  const { editor, container } = await mount('abcd', plain('peer', 'peer text here'))
+  const peer = await editorAt(container, 2)
+  await userEvent.keyboard('RX')
+
+  await drag(center(editor, 2), center(editor, 32), 5)
+
+  expect(mode()).toBe('REPLACE')
+  expect(blockStart(editor)).toBe(0)
+  expect(selectedText(editor).length).toBeGreaterThan(1)
+
+  await userEvent.keyboard('Y')
+
+  expect(editor).toHaveValue('Ybcd')
+
+  await drag(center(peer, 2), center(peer, 60), 5)
+
+  expect(editor).toHaveValue('Ybcd')
+  expect(peer).toHaveFocus()
+  expect(mode()).toBe('NORMAL')
+})

@@ -34,9 +34,8 @@ async function blockCaretAt(input: Locator, offset: number): Promise<boolean> {
 }
 
 describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName }) => {
-  // Date colors, weight and struck-text inheritance come from the decorations and stylesheet, with no editing-mode
-  // input; the Cmd+Enter presses toggle completion, which strikethrough.spec.ts covers in both modes. Vim's caret and
-  // selection over dates keep their own baselines in "styles heading and row dates".
+  // Chrome exercises live editing and struck-date colors in typed-decorations.browser.test.tsx
+  // and completion-links.browser.test.tsx. Keep real heading and row selection pixels here.
   if (mode === 'standard') {
     // @requirement PRODUCT.md §20.11
     test('uses regular weight and the surrounding text color', { tag: '@render' }, async ({ userDataDir }) => {
@@ -78,46 +77,6 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
 
         await expect(window).toHaveScreenshot(screenshotName(`temporal-dates-tree-${appearance}.png`))
       }
-    })
-
-    // @requirement PRODUCT.md §2.5
-    // @requirement PRODUCT.md §20.11
-    test('struck dates inherit text color', { tag: '@linux' }, async ({ userDataDir }) => {
-      const text = 'Finished 2026-10-08 and 2026-10-09'
-      seedDocument(userDataDir, {
-        view: { expandedIds: [] },
-        document: { roots: [{ id: 'a', text, children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'a' },
-      })
-      const { window, app } = await launchTree(userDataDir)
-
-      await setMainWindowContentSize(app, screenshotContentSize)
-      await setFixedToday(window)
-      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-
-      await input.click()
-      await window.keyboard.press('Meta+Enter')
-      for (const appearance of ['light', 'dark'] as const) {
-        await window.emulateMedia({ colorScheme: appearance })
-        const dates = window.locator('.node-input-struck .date-text')
-
-        await expect.poll(() => dates.count()).toBeGreaterThan(0)
-        for (const date of await dates.all()) {
-          await expect(date).toHaveCSS(
-            'color',
-            await date.evaluate((el) => getComputedStyle(el.closest('.node-input-struck')!).color),
-          )
-        }
-      }
-
-      await input.click()
-      await window.keyboard.press('Meta+Enter')
-
-      await expect(input).not.toHaveClass(/node-input-struck/)
-      await expect(input.locator('.date-text').first()).toHaveCSS(
-        'color',
-        await input.evaluate((el) => getComputedStyle(el).color),
-      )
     })
   }
 
@@ -200,59 +159,4 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
       }
     }
   })
-
-  // @requirement PRODUCT.md §20.11
-  test(
-    'updates date styling while typing and keeps focus through undo and date removal',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'n', text: 'Due ', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'n' },
-      })
-      const { window } = await launchTree(userDataDir)
-      let input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-
-      await input.click()
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('A')
-      }
-
-      await setCursor(input, 4)
-      await window.keyboard.type('2026-10-14')
-      input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-
-      await expect(input).toHaveText('Due 2026-10-14')
-      await expect(input).toBeFocused()
-      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
-
-      await window.keyboard.type('!')
-
-      await expect(input).toHaveText('Due 2026-10-14!')
-
-      await window.keyboard.press('Backspace')
-      await window.keyboard.press('Backspace')
-
-      await expect(input).toHaveText('Due 2026-10-1')
-      await expect(input.locator('.date-text')).toHaveCount(0)
-      await expect(input).toBeFocused()
-
-      await window.keyboard.type('4')
-
-      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
-
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.type('Plain text')
-
-      await expect(input).toHaveText('Plain text')
-      await expect(input).toBeFocused()
-      await expect(input.locator('.date-text')).toHaveCount(0)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
-      await expect(input).toBeFocused()
-    },
-  )
 })

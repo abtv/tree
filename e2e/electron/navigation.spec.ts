@@ -48,9 +48,10 @@ test(
 describeForEachEditingMode('navigation', () => {
   // @requirement PRODUCT.md §2
   // @requirement PRODUCT.md §6.1
+  // @requirement PRODUCT.md §7.1
   // @requirement PRODUCT.md §20
   test(
-    'entering a childless node keeps the cursor in the current parent and Enter creates a first child',
+    'enters a childless node, creates its first child and returns to the original row',
     { tag: '@input' },
     async ({ userDataDir }) => {
       const { window } = await launchTree(userDataDir)
@@ -70,20 +71,6 @@ describeForEachEditingMode('navigation', () => {
       await typeInto(node(window, 1), 'Work')
 
       await expect(node(window, 1)).toHaveValue('Work')
-    },
-  )
-
-  // @requirement PRODUCT.md §7.1
-  test(
-    'leaving a node restores the parent level and selects the node that was entered',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      const { window } = await launchTree(userDataDir)
-
-      await typeInto(node(window, 1), 'Projects')
-      await window.keyboard.press('Meta+.')
-      await window.keyboard.press('Enter')
-      await typeInto(node(window, 1), 'Work')
 
       await window.keyboard.press('Meta+,')
 

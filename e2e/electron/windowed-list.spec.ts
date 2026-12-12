@@ -148,7 +148,7 @@ test.describe('windowed node list', () => {
     },
   )
 
-  // A real pointer drag held at the Electron window's bottom edge.
+  // Keep this held edge drag on Mac. Under Xvfb it can stop before the off-screen drop target.
   // @requirement PRODUCT.md §20.1
   test(
     'dragging near the window edge auto-scrolls to an off-screen position',
@@ -196,35 +196,39 @@ test.describe('windowed node list', () => {
     },
   )
 
-  test('resizing the window re-wraps rows and keeps navigation and focus correct', async ({ userDataDir }) => {
-    seedDocument(
-      userDataDir,
-      wideSeed(600, () => ({ text: wrappedRowText })),
-    )
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'resizing the window re-wraps rows and keeps navigation and focus correct',
+    { tag: ['@linux', '@render'] },
+    async ({ userDataDir }) => {
+      seedDocument(
+        userDataDir,
+        wideSeed(600, () => ({ text: wrappedRowText })),
+      )
+      const { app, window } = await launchTree(userDataDir)
 
-    await row(window, 1).focus()
-    for (let index = 0; index < 20; index += 1) await window.keyboard.press('ArrowDown')
+      await row(window, 1).focus()
+      for (let index = 0; index < 20; index += 1) await window.keyboard.press('ArrowDown')
 
-    await expect(row(window, 21)).toBeFocused()
+      await expect(row(window, 21)).toBeFocused()
 
-    const heightBeforeResize = await rowHeight(window, 21)
+      const heightBeforeResize = await rowHeight(window, 21)
 
-    await setMainWindowBounds(app, { width: 640 })
+      await setMainWindowBounds(app, { width: 640 })
 
-    await expect.poll(() => window.evaluate(() => globalThis.innerWidth)).toBeLessThan(700)
-    await expect.poll(() => rowHeight(window, 21)).toBeGreaterThan(heightBeforeResize)
+      await expect.poll(() => window.evaluate(() => globalThis.innerWidth)).toBeLessThan(700)
+      await expect.poll(() => rowHeight(window, 21)).toBeGreaterThan(heightBeforeResize)
 
-    await expect(row(window, 21)).toBeFocused()
-    await expect(row(window, 21)).toHaveValue(wrappedRowText)
-    expect(await rowTilingProblems(window)).toEqual([])
+      await expect(row(window, 21)).toBeFocused()
+      await expect(row(window, 21)).toHaveValue(wrappedRowText)
+      expect(await rowTilingProblems(window)).toEqual([])
 
-    for (let index = 0; index < 5; index += 1) await window.keyboard.press('ArrowDown')
+      for (let index = 0; index < 5; index += 1) await window.keyboard.press('ArrowDown')
 
-    await expect(row(window, 26)).toBeFocused()
-    await expect(row(window, 26)).toBeInViewport()
-    expect(await rowTilingProblems(window)).toEqual([])
-  })
+      await expect(row(window, 26)).toBeFocused()
+      await expect(row(window, 26)).toBeInViewport()
+      expect(await rowTilingProblems(window)).toEqual([])
+    },
+  )
 
   // The image arrives through the real attachment read.
   test(

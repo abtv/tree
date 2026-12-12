@@ -22,7 +22,7 @@ import {
 // src/renderer/structure-history.browser.test.tsx. Keep real row capture and paste boundaries here.
 test.describe('undo and redo (mode-independent)', () => {
   // @requirement PRODUCT.md §10
-  test('undoes and redoes sibling reordering', { tag: '@input' }, async ({ userDataDir }) => {
+  test('undoes and redoes sibling reordering', { tag: ['@linux', '@input'] }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: ['A', 'B', 'C', 'D'].map((text) => ({ id: text, text, children: [] })) },
       location: { currentParentId: null, selectedNodeId: 'D' },
@@ -45,7 +45,7 @@ test.describe('undo and redo (mode-independent)', () => {
     await expect.poll(() => nodeTexts(window)).toEqual(['A', 'D', 'B', 'C'])
   })
 
-  test('undoes and redoes text and multiline paste', { tag: '@boundary' }, async ({ userDataDir }) => {
+  test('undoes and redoes text and multiline paste', { tag: ['@linux', '@boundary'] }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await typeInto(node(window, 1), 'ab')

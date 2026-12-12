@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test'
 
 /** Measure the selected glyph independently of production scroll policy, for both editor types. */
-export async function caretGeometry(window: Page) {
-  return window.evaluate(() => {
+export async function caretGeometry(window: Page, timing: 'now' | 'next-frame' = 'now') {
+  return window.evaluate(async (when) => {
+    // Sample in the same frame that follows the key. A second driver call can miss a transient jump.
+    if (when === 'next-frame') await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
     const input = document.activeElement as HTMLElement
     const viewport = document.querySelector<HTMLElement>('.scroll-viewport')!
     const bounds = viewport.getBoundingClientRect()
@@ -65,5 +68,5 @@ export async function caretGeometry(window: Page) {
       offset,
       id: input.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId,
     }
-  })
+  }, timing)
 }

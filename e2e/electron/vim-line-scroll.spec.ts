@@ -1,6 +1,16 @@
 // @editing-modes: vim
-import { expect, launchTree, seedDocument, setMainWindowContentSize, test } from './fixtures'
+import {
+  configureHiddenParallelTests,
+  expect,
+  launchTree,
+  seedDocument,
+  setMainWindowContentSize,
+  test,
+} from './fixtures'
 import { caretGeometry } from './caret-line-geometry'
+
+// The independent walks use fresh windows and separate seeded profiles.
+configureHiddenParallelTests()
 
 // @requirement PRODUCT.md §20.2.4
 test(
@@ -101,8 +111,7 @@ for (const rich of [false, true]) {
       for (const key of ['j', 'k']) {
         for (let index = 0; index < 130; index++) {
           await window.keyboard.down(key)
-          await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
-          const current = await caretGeometry(window)
+          const current = await caretGeometry(window, 'next-frame')
 
           expect(current.top >= 24 || current.scroll === 0, JSON.stringify(current)).toBe(true)
           expect(current.bottom >= 24 || current.scroll >= current.max - 1, JSON.stringify(current)).toBe(true)
@@ -127,8 +136,7 @@ for (const rich of [false, true]) {
       await window.keyboard.press('0')
       await window.keyboard.press('0')
       await window.keyboard.press('j')
-      await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
-      const counted = await caretGeometry(window)
+      const counted = await caretGeometry(window, 'next-frame')
 
       expect(counted.id).not.toBe('n0')
       expect(counted.top).toBeGreaterThanOrEqual(24)

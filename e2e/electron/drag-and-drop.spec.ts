@@ -90,7 +90,7 @@ test.describe('drag and drop (Vim editing only)', () => {
   // @requirement PRODUCT.md §20.2.6
   test(
     'reorders a focused sibling after holding the pointer and keeps Normal mode after clicking or moving it',
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {

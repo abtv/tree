@@ -7,7 +7,6 @@ import {
   pasteForScreenshot,
   seedDocument,
   setCursor,
-  setMainWindowContentSize,
   test,
   unlockSystemClipboard,
   writeClipboardImageSized,
@@ -62,112 +61,6 @@ async function expectImageFrame(row: Locator): Promise<void> {
 // Both modes assert Escape, the Normal block or Visual against standard editing; resizing the Electron window and the
 // committed baselines keep these in Electron.
 describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
-  // @requirement PRODUCT.md §2.1
-  test(
-    'aligns the last wrapped text line after deleting a newly created empty node',
-    { tag: ['@linux', '@render'] },
-    async ({ userDataDir }) => {
-      const text = 'word '.repeat(44) + 'end.'
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'parent',
-              text: 'Synthetic notes',
-              children: [
-                { id: 'plain', text: '', children: [] },
-                { id: 'neighbor', text: 'Neighbor', children: [] },
-              ],
-            },
-          ],
-        },
-        location: { currentParentId: 'parent', selectedNodeId: 'plain' },
-      })
-      const { window, app } = await launchTree(userDataDir, { initialMode: 'insert' })
-      await setMainWindowContentSize(app, { width: 1157, height: 500 })
-      const row = window.locator('.node-row[data-node-id="plain"]')
-      const input = row.locator('textarea.node-input')
-      const expectLastLine = async (): Promise<void> => {
-        await expect
-          .poll(async () => {
-            const inputBox = await input.boundingBox()
-            const rowBox = await row.boundingBox()
-            return (await highlight(row)).top - (inputBox!.y - rowBox!.y + inputBox!.height - 20)
-          })
-          .toBe(0)
-      }
-      await expect(input).toBeFocused()
-
-      await input.pressSequentially(text)
-      expect((await input.boundingBox())!.height).toBeGreaterThan(20)
-      await expectLastLine()
-
-      await window.keyboard.press('Enter')
-      await expect(window.locator('.node-list .node-row')).toHaveCount(3)
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('i')
-      }
-      await window.keyboard.press('Backspace')
-      await expect(input).toBeFocused()
-      await expect(input).toHaveValue(text)
-      await expect(window.locator('.node-list .node-row')).toHaveCount(2)
-      await expectLastLine()
-
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await expect(input).toHaveJSProperty('selectionStart', text.length - 1)
-        await expectLastLine()
-      }
-      expect((await highlight(window.locator('.node-row[data-node-id="neighbor"]'))).content).toBe('none')
-
-      // Native history must not supply the application's structural Undo/Redo.
-      await window.evaluate(() =>
-        document.addEventListener(
-          'beforeinput',
-          (event) => {
-            if (event instanceof InputEvent && ['historyUndo', 'historyRedo'].includes(event.inputType))
-              event.preventDefault()
-          },
-          true,
-        ),
-      )
-      await window.keyboard.press('Meta+z')
-      const restored = window.locator('.node-list .node-row').nth(1)
-
-      await expect(window.locator('.node-list .node-row')).toHaveCount(3)
-      await expect(restored.locator('.node-input')).toBeFocused()
-      await expect.poll(async () => (await highlight(restored)).top).toBe(0)
-      expect((await highlight(row)).content).toBe('none')
-
-      await window.keyboard.press('Meta+Shift+z')
-      const neighbor = window.locator('.node-row[data-node-id="neighbor"]')
-
-      await expect(window.locator('.node-list .node-row')).toHaveCount(2)
-      await expect(neighbor.locator('.node-input')).toBeFocused()
-      await expect.poll(async () => (await highlight(neighbor)).top).toBe(0)
-
-      await setCursor(input, mode === 'vim' ? text.length - 1 : text.length)
-      await expectLastLine()
-      for (const width of [780, 1157]) {
-        await setMainWindowContentSize(app, { width, height: 500 })
-
-        await expectLastLine()
-      }
-      if (mode === 'vim') {
-        await window.keyboard.press('0')
-        await expect.poll(async () => (await highlight(row)).top).toBe(0)
-        await window.keyboard.press('$')
-        await expectLastLine()
-      }
-
-      await input.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 150, 'backward'))
-      await expect.poll(async () => (await highlight(row)).top).toBe(0)
-      await input.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 150, 'forward'))
-      await expectLastLine()
-    },
-  )
-
   // @requirement PRODUCT.md §2.1
   test(
     'highlights only the active full-width row through focus, wrapping and selection',
@@ -273,82 +166,8 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
 })
 
 // These assertions do not depend on an editing-mode difference, so they run once in Vim Insert or Normal mode.
-test.describe('active row (one editing mode)', () => {
-  test(
-    'highlights the empty final insertion line in plain and decorated editors',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'plain', text: 'First\nSecond\n', children: [] },
-            { id: 'rich', text: '2026-10-08 First\nSecond\n', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'plain' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-
-      for (const id of ['plain', 'rich']) {
-        const row = window.locator(`.node-row[data-node-id="${id}"]`)
-        const input = row.locator('.node-input')
-        await input.click()
-        await expect(input).toBeFocused()
-        await setCursor(
-          input,
-          await input.evaluate((element) =>
-            element instanceof HTMLTextAreaElement ? element.value.length : element.textContent!.length,
-          ),
-        )
-
-        await expectTextLine(row)
-        await expect.poll(async () => (await highlight(row)).top).toBe(40)
-      }
-    },
-  )
-
-  // @requirement PRODUCT.md §2.1
-  test(
-    'moves the active line to the newly wrapped rich-text caret before another keystroke',
-    { tag: ['@linux', '@render'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'origin', text: 'Previous row', children: [] },
-            // The date renders the rich editor.
-            { id: 'rich', text: 'Wordtag 2026-10-09 ', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'origin' },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'insert' })
-      await setMainWindowContentSize(app, { width: 1000, height: 700 })
-      await window.evaluate(() => document.fonts.ready.then(() => undefined))
-      const row = window.locator('.node-row[data-node-id="rich"]')
-      const input = row.locator('.node-input[contenteditable="true"]')
-      await input.focus()
-      await setCursor(input, 0)
-
-      const prefix = 'abcdefghij'.repeat(14)
-      await input.pressSequentially(prefix)
-
-      await expect(input).toHaveText(`${prefix}Wordtag 2026-10-09`)
-      await expect(input).toBeFocused()
-      await expect.poll(async () => (await highlight(row)).top).toBe(20)
-      await window.keyboard.press('Shift')
-      // A layout refresh after a modifier-only key must not change the unchanged caret's band.
-      await input.evaluate(async (element) => {
-        element.dispatchEvent(new Event('scroll', { bubbles: true }))
-        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-      })
-      await expect.poll(async () => (await highlight(row)).top).toBe(20)
-      await input.pressSequentially('a')
-      await expect(input).toHaveText(`${prefix}aWordtag 2026-10-09`)
-      await expect.poll(async () => (await highlight(row)).top).toBe(20)
-    },
-  )
-
+// Keep the Mac emoji fallback font in this check. active-line.browser.test.tsx covers renderer-only line changes.
+test.describe('active row (one editing mode)', { tag: '@render' }, () => {
   // Vim Insert covers the standard-editing caret; Normal adds the block caret on the same lines.
   test('keeps line feedback aligned with intact emoji at soft-wrap boundaries', async ({ userDataDir }) => {
     const entries = ['😀', '👩‍💻'].flatMap((emoji, group) =>
@@ -372,9 +191,13 @@ test.describe('active row (one editing mode)', () => {
         const row = window.locator(`.node-row[data-node-id="${entry.id}"]`)
         const input = row.locator('textarea.node-input')
         const offset = entry.text.indexOf(entry.id.startsWith('emoji-0') ? '😀' : '👩‍💻')
+        // Let the editor commit its focus change before placing the selection.
         await input.focus()
-        await setCursor(input, offset)
         const expected = await input.evaluate((element, offset) => {
+          const field = element as HTMLTextAreaElement
+          field.focus()
+          field.setSelectionRange(offset, offset)
+
           const style = getComputedStyle(element)
           const mirror = document.createElement('div')
           for (const property of [
@@ -402,7 +225,7 @@ test.describe('active row (one editing mode)', () => {
             whiteSpace: 'pre-wrap',
             width: `${element.getBoundingClientRect().width}px`,
           })
-          const text = document.createTextNode((element as HTMLTextAreaElement).value)
+          const text = document.createTextNode(field.value)
           mirror.append(text)
           document.body.append(mirror)
           const range = document.createRange()
@@ -418,7 +241,13 @@ test.describe('active row (one editing mode)', () => {
         positions.add(expected)
         lines.set(group, positions)
 
-        await expect.poll(async () => (await highlight(row)).top, { message: `${state}: ${entry.id}` }).toBe(expected)
+        // The active line follows the browser's selectionchange event. Poll at frame cadence first.
+        await expect
+          .poll(async () => (await highlight(row)).top, {
+            intervals: [16, 32, 100, 250],
+            message: `${state}: ${entry.id}`,
+          })
+          .toBe(expected)
       }
 
       expect([...lines.values()].every((positions) => positions.size > 1)).toBe(true)

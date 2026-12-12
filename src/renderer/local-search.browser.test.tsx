@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser'
 import { nodeText, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 
-// Electron retains application-menu dispatch, quit, double-clicks and paused renderer tasks.
+// Electron retains application-menu dispatch, quit and paused renderer tasks.
 const mode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 const count = () => document.querySelector('.search-count')?.textContent
 const marks = () => document.querySelectorAll('.search-match')

@@ -1,169 +1,12 @@
-// @editing-modes: both
+// @editing-modes: independent
 import { writeFileSync } from 'node:fs'
-import {
-  test,
-  expect,
-  launchTree,
-  seedDocument,
-  node,
-  typeInto,
-  describeForEachEditingMode,
-  setMainWindowBounds,
-} from './fixtures'
+import { test, expect, launchTree, seedDocument, setMainWindowBounds } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
 // node-search-context.test.ts, node-search-query.test.ts and GlobalSearchPopup.test.tsx own the literal smart-case
 // matching, highlight and first-Escape rules; App.global-search.test.tsx draws ancestor and title highlights through
-// the real popup and store. This spec keeps window geometry, scrolling frames and real focus.
-test.describe('Global Search result limits', { tag: ['@linux', '@render'] }, () => {
-  // The popup's size limits and row height come from the stylesheet and the window size; no editing mode changes
-  // them, so this runs once.
-  // @requirement PRODUCT.md §20.14
-  // @requirement PRODUCT.md §20.14.2
-  test('uses the enlarged viewport limits while keeping short result lists compact', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 80 }, (_, i) => ({
-          id: `n${i}`,
-          text: `Node ${i}`,
-          children: [],
-          ...(i < 8 ? { starred: true } : {}),
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
-    await setMainWindowBounds(app, { width: 1156, height: 1000 })
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const input = popup.getByRole('searchbox')
-
-    await expect(popup.getByRole('option')).toHaveCount(10)
-    expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(28)
-
-    await input.fill('Node')
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 81')
-    await expect(popup.getByRole('option').first()).toHaveText('Deleted Nodes')
-    expect((await popup.getByRole('option').first().boundingBox())!.height).toBe(28)
-    const geometry = await popup.evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      return {
-        width: box.width,
-        height: box.height,
-        top: box.top,
-        viewportWidth: innerWidth,
-        viewportHeight: innerHeight,
-      }
-    })
-
-    expect(geometry.width).toBeCloseTo(690, 0)
-    expect(geometry.height).toBeGreaterThan(560)
-    expect(geometry.top + geometry.height).toBeLessThanOrEqual((await window.locator('.status-bar').boundingBox())!.y)
-
-    await input.fill('Node 79')
-    await expect(popup.getByRole('option')).toHaveCount(1)
-    expect((await popup.boundingBox())!.height).toBeLessThan(geometry.height)
-  })
-})
-
-describeForEachEditingMode('Global Search @linux', (mode) => {
-  // @requirement PRODUCT.md §20.14
-  test('lists destinations and starred nodes for empty input, cancels without navigation and opens a node', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Alpha', starred: true, children: [{ id: 'child', text: 'Nested', children: [] }] },
-          { id: 'b', text: 'Beta', starred: true, children: [] },
-          { id: 'c', text: '', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'a' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await typeInto(node(window, 3), 'Edited')
-    await window.keyboard.press('Meta+;')
-
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
-    await expect(popup.getByText('Starred', { exact: true })).toBeVisible()
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Deleted Nodes', 'Alpha', 'Beta'])
-    await expect(popup.getByRole('img', { name: 'Top level' })).toHaveCount(2)
-    const fontSize = await node(window, 2).evaluate((element) => getComputedStyle(element).fontSize)
-    await expect(popup.locator('.recent-node-text').first()).toHaveCSS('font-size', fontSize)
-    await window.keyboard.press('ArrowUp')
-    await expect(popup.getByRole('option').last()).toHaveAttribute('aria-selected', 'true')
-    await window.keyboard.press('Escape')
-
-    await expect(popup).toHaveCount(0)
-    await expect(node(window, 3)).toBeFocused()
-    // Escape restores the editor with the Insert session the typing started.
-    if (mode.mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-
-    await window.keyboard.press('Meta+;')
-    await window.keyboard.press('ArrowDown')
-    await expect(popup.getByRole('option', { selected: true })).toHaveText('Deleted Nodes')
-    await window.keyboard.press('ArrowDown')
-    await window.keyboard.press('Enter')
-
-    // A result with children is entered and selected as the current parent.
-    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-    await expect(heading).toBeFocused()
-    await expect(heading).toHaveValue('Alpha')
-    await expect(window.locator('[data-node-id="child"] .node-input')).toHaveValue('Nested')
-  })
-
-  // @requirement PRODUCT.md §20.14.3
-  test('filters the Top level destination by name and opens the match @boundary', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'a', text: 'Top planning', children: [{ id: 'child', text: 'Nested', children: [] }] }],
-      },
-      location: { currentParentId: 'a', selectedNodeId: 'child' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-
-    await expect(heading).toHaveValue('Top planning')
-
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const input = popup.getByRole('searchbox')
-
-    await input.fill('top')
-
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
-    await expect(popup.locator('.node-search-section-title:not(.node-search-results-heading)')).toHaveText('Results')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level', 'Top planning'])
-    await expect(popup.getByLabel('Result position')).toHaveText('1 / 2')
-
-    await input.fill('top lev')
-
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Destinations')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top level'])
-
-    await input.fill('planning')
-
-    await expect(popup.locator('.node-search-results-heading > span')).toHaveText('Results')
-    await expect(popup.locator('.recent-node-text')).toHaveText(['Top planning'])
-
-    await input.fill('zzz')
-
-    await expect(popup.getByText('No results')).toBeVisible()
-
-    await input.fill('top lev')
-    await expect(popup.getByRole('option', { selected: true })).toHaveText('Top level')
-    await window.keyboard.press('Enter')
-
-    await expect(popup).toHaveCount(0)
-    await expect(heading).toHaveCount(0)
-    await expect(window.locator('[data-node-id="a"] .node-input')).toHaveValue('Top planning')
-  })
-})
-
+// the real popup and store. global-search-results.browser.test.tsx covers desktop geometry, selection and focus.
+// Keep appearance changes, snapshots, clock-controlled search and continuous frame checks here.
 test.describe('Search popup geometry (mode-independent)', () => {
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.14
@@ -325,86 +168,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
 
   // @requirement PRODUCT.md §20.14.2
   test(
-    'shows each starred note’s path and remeasures results through scroll and resize @linux',
-    {
-      tag: '@render',
-    },
-    async ({ userDataDir }) => {
-      const starred = new Set(['p0-0', 'p0-1', 'p1-0', 'p0-2', 'p0-3'])
-      seedDocument(userDataDir, {
-        document: {
-          roots: ['Project A', 'Project B'].map((text, group) => ({
-            id: `p${group}`,
-            text,
-            children: Array.from({ length: 45 }, (_, index) => ({
-              id: `p${group}-${index}`,
-              text: `Needle ${group}-${index}\n${'Full result text '.repeat(index % 3 === 0 ? 12 : 1)}`,
-              children: [],
-              ...(starred.has(`p${group}-${index}`) ? { starred: true } : {}),
-            })),
-          })),
-        },
-        location: { currentParentId: null, selectedNodeId: 'p0' },
-      })
-      const { window, app } = await launchTree(userDataDir)
-      await setMainWindowBounds(app, { width: 700, height: 740 })
-      await window.keyboard.press('Meta+;')
-      const list = window.locator('.node-search-results')
-      const input = window.getByRole('searchbox')
-      await expect(list.locator('.recent-node-path')).toHaveText([
-        'Project A',
-        'Project A',
-        'Project A',
-        'Project A',
-        'Project B',
-      ])
-      await expect(list.getByRole('option')).toHaveCount(7)
-      const entries = await list.locator('.recent-node-entry').evaluateAll((elements) =>
-        elements.map((element) => {
-          const box = element.getBoundingClientRect()
-          return { top: box.top, bottom: box.bottom }
-        }),
-      )
-      for (let index = 1; index < entries.length; index++) {
-        expect(entries[index]!.top).toBe(entries[index - 1]!.bottom)
-      }
-
-      await list.locator('.recent-node-path').first().click()
-      const opened = window.getByRole('textbox', { name: 'Current parent', exact: true })
-      await expect(opened).toHaveValue(/Needle 0-0/)
-      await expect(opened).toBeFocused()
-      await window.keyboard.press('Meta+;')
-      await expect(input).toBeFocused()
-      await window.keyboard.type('Needle')
-      await expect(input).toHaveValue('Needle')
-      await expect(window.getByLabel('Result position')).toHaveText('1 / 90')
-      // Earlier query prefixes have the same count; wait until the final query permits navigation.
-      await expect(list).toHaveAttribute('aria-busy', 'false')
-      await window.keyboard.press('ArrowUp')
-      await expect(window.getByLabel('Result position')).toHaveText('90 / 90')
-      await setMainWindowBounds(app, { width: 520, height: 520 })
-      await expect
-        .poll(() =>
-          list.locator('[aria-selected="true"]').evaluate((element) => {
-            const row = element.getBoundingClientRect()
-            const viewport = element.closest('.node-search-results')!.getBoundingClientRect()
-            return row.top >= viewport.top && row.bottom <= viewport.bottom
-          }),
-        )
-        .toBe(true)
-      expect(await list.getByRole('option').count()).toBeLessThanOrEqual(40)
-      await expect(input).toBeFocused()
-      await window.keyboard.press('Enter')
-      await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
-      await window.keyboard.press('Meta+;')
-      await expect(list.locator('[aria-selected="true"]')).toHaveText('Top level')
-      await window.keyboard.press('Escape')
-      await expect(window.locator('[data-node-id="p1-44"] .node-input')).toBeFocused()
-    },
-  )
-
-  // @requirement PRODUCT.md §20.14.2
-  test(
     'shows an excerpt containing a distant match across navigation, resize and appearances @linux',
     {
       tag: '@render',
@@ -554,105 +317,124 @@ test.describe('Search popup geometry (mode-independent)', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('keeps selection visible in every animation frame during repeated arrow scrolling @linux', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 100 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { window } = await launchTree(userDataDir)
-    const rendererErrors: string[] = []
-    window.on('console', (message) => {
-      if (message.type() === 'error') rendererErrors.push(message.text())
-    })
-    await window.keyboard.press('Meta+;')
-    await window.getByRole('searchbox').fill('result')
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
+  test(
+    'keeps selection visible in every animation frame during repeated arrow scrolling',
+    { tag: ['@linux', '@render'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 100 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'n0' },
+      })
+      const { window } = await launchTree(userDataDir)
+      const rendererErrors: string[] = []
+      window.on('console', (message) => {
+        if (message.type() === 'error') rendererErrors.push(message.text())
+      })
+      await window.keyboard.press('Meta+;')
+      await window.getByRole('searchbox').fill('result')
+      await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
 
-    // One appearance: the probe checks geometry, scrolling and typography, which no appearance changes.
-    const session = await window.context().newCDPSession(window)
-    const frames: string[] = []
-    session.on('Page.screencastFrame', (frame: { data: string; sessionId: number }) => {
-      frames.push(frame.data)
-      void session.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
-    })
-    await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
-    await window.evaluate(() => {
-      const state = { active: true, count: 0, failures: [] as string[], jumps: [] as string[] }
-      Object.assign(window, { searchFrameProbe: state })
-      const list = () => document.querySelector('.node-search-results')
-      const typography = (): string => {
-        const text = list()?.querySelector('[aria-selected="true"] .recent-node-text')
-        if (!text) return 'none'
-        const style = getComputedStyle(text)
-        return `${style.font} ${style.letterSpacing} ${text.getBoundingClientRect().height}`
-      }
-      const initialTypography = typography()
-      // A held arrow moves the selection one result per repeat, so it may scroll by at most one result row plus
-      // the popup's 12 px edge inset (RESULT_EDGE_INSET), never by a jump that places the result at an edge.
-      // The scroll is read before each repeat, so the difference is the previous repeat's.
-      const rowHeight = list()?.querySelector('[aria-selected="true"]')?.getBoundingClientRect().height ?? 0
-      const limit = rowHeight + 12
-      if (rowHeight === 0) state.failures.push('no selected row to measure')
-      let previousScroll = list()?.scrollTop ?? 0
-      addEventListener(
-        'keydown',
-        () => {
+      // One appearance: the probe checks geometry, scrolling and typography, which no appearance changes.
+      const session = await window.context().newCDPSession(window)
+      const frames: string[] = []
+      session.on('Page.screencastFrame', (frame: { data: string; sessionId: number }) => {
+        frames.push(frame.data)
+        void session.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+      })
+      await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 })
+      await window.evaluate(() => {
+        const state = { active: true, count: 0, failures: [] as string[], jumps: [] as string[] }
+        Object.assign(window, { searchFrameProbe: state })
+        const list = () => document.querySelector('.node-search-results')
+        const typography = (): string => {
+          const text = list()?.querySelector('[aria-selected="true"] .recent-node-text')
+          if (!text) return 'none'
+          const style = getComputedStyle(text)
+          return `${style.font} ${style.letterSpacing} ${text.getBoundingClientRect().height}`
+        }
+        const initialTypography = typography()
+        // A held arrow moves the selection one result per repeat, so it may scroll by at most one result row plus
+        // the popup's 12 px edge inset (RESULT_EDGE_INSET), never by a jump that places the result at an edge.
+        // Each keydown measures the previous step. The final return to the first result
+        // reveals the heading as well, so check its exact scroll position below.
+        const rowHeight = list()?.querySelector('[aria-selected="true"]')?.getBoundingClientRect().height ?? 0
+        const limit = rowHeight + 12
+        if (rowHeight === 0) state.failures.push('no selected row to measure')
+        let previousScroll = list()?.scrollTop ?? 0
+        const checkScroll = () => {
           const scrollTop = list()?.scrollTop ?? 0
           if (state.active && Math.abs(scrollTop - previousScroll) > limit) {
             state.jumps.push(`${previousScroll} -> ${scrollTop} (limit ${limit})`)
           }
           previousScroll = scrollTop
-        },
-        true,
-      )
-      const sample = (): void => {
-        const rows = list()?.querySelectorAll('[aria-selected="true"]')
-        const viewport = list()?.getBoundingClientRect()
-        const row = rows?.[0]?.getBoundingClientRect()
-        state.count++
-        if (rows?.length !== 1 || !row || !viewport || row.top < viewport.top - 1 || row.bottom > viewport.bottom + 1) {
-          state.failures.push(`frame ${state.count}: selected=${rows?.length}, top=${row?.top}, bottom=${row?.bottom}`)
         }
-        const current = typography()
-        if (current !== initialTypography) state.failures.push(`frame ${state.count}: typography ${current}`)
-        if (state.active) requestAnimationFrame(sample)
-      }
-      requestAnimationFrame(sample)
-    })
-
-    for (const direction of ['ArrowDown', 'ArrowUp']) {
-      for (let step = 0; step < 65; step++) {
-        await window.keyboard.down(direction)
-        await window.waitForTimeout(30)
-      }
-      await window.keyboard.up(direction)
-    }
-    const probe = await window.evaluate(() => {
-      const state = (
-        window as unknown as {
-          searchFrameProbe: { active: boolean; count: number; failures: string[]; jumps: string[] }
+        addEventListener('keydown', checkScroll, true)
+        const sample = (): void => {
+          const rows = list()?.querySelectorAll('[aria-selected="true"]')
+          const viewport = list()?.getBoundingClientRect()
+          const row = rows?.[0]?.getBoundingClientRect()
+          state.count++
+          if (
+            rows?.length !== 1 ||
+            !row ||
+            !viewport ||
+            row.top < viewport.top - 1 ||
+            row.bottom > viewport.bottom + 1
+          ) {
+            state.failures.push(
+              `frame ${state.count}: selected=${rows?.length}, top=${row?.top}, bottom=${row?.bottom}`,
+            )
+          }
+          const current = typography()
+          if (current !== initialTypography) state.failures.push(`frame ${state.count}: typography ${current}`)
+          if (state.active) requestAnimationFrame(sample)
         }
-      ).searchFrameProbe
-      state.active = false
-      return state
-    })
-    await session.send('Page.stopScreencast')
-    await session.detach()
-    frames.forEach((data, index) => {
-      writeFileSync(test.info().outputPath(`arrows-${index}.png`), Buffer.from(data, 'base64'))
-    })
+        requestAnimationFrame(sample)
+      })
 
-    expect(rendererErrors).toEqual([])
-    expect(probe.count).toBeGreaterThan(100)
-    expect(probe.failures).toEqual([])
-    expect(probe.jumps).toEqual([])
-    expect(frames.length).toBeGreaterThan(20)
-    await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
-  })
+      for (const direction of ['ArrowDown', 'ArrowUp']) {
+        for (let step = 0; step < 65; step++) {
+          await window.keyboard.down(direction)
+          // Preserve every trusted repeat and observe a rendered frame before the next one.
+          await window.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+        }
+        await window.keyboard.up(direction)
+        await expect(window.getByLabel('Result position')).toHaveText(
+          direction === 'ArrowDown' ? '66 / 100' : '1 / 100',
+        )
+      }
+      const probe = await window.evaluate(() => {
+        const state = (
+          window as unknown as {
+            searchFrameProbe: { active: boolean; count: number; failures: string[]; jumps: string[] }
+          }
+        ).searchFrameProbe
+        state.active = false
+        const list = document.querySelector('.node-search-results')!
+        const heading = list.querySelector('.node-search-results-heading')!
+        return {
+          ...state,
+          scroll: list.scrollTop,
+          headingInset: heading.getBoundingClientRect().top - list.getBoundingClientRect().top,
+        }
+      })
+      await session.send('Page.stopScreencast')
+      await session.detach()
+      frames.forEach((data, index) => {
+        writeFileSync(test.info().outputPath(`arrows-${index}.png`), Buffer.from(data, 'base64'))
+      })
+
+      expect(rendererErrors).toEqual([])
+      expect(probe.count).toBeGreaterThan(100)
+      expect(probe.failures).toEqual([])
+      expect(probe.jumps).toEqual([])
+      expect(probe.scroll).toBe(0)
+      expect(probe.headingInset).toBeGreaterThanOrEqual(0)
+      expect(frames.length).toBeGreaterThan(20)
+    },
+  )
 
   // @requirement PRODUCT.md §20.14
   test(
@@ -754,56 +536,6 @@ test.describe('Search popup geometry (mode-independent)', () => {
   )
 
   // @requirement PRODUCT.md §20.14
-  test('separates the heading from partially scrolled results and fades only overflow edges @linux', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
-    const input = window.getByRole('searchbox')
-    await input.fill('node')
-    const list = window.getByRole('listbox', { name: 'Search results' })
-    await expect(list.getByRole('option').first()).toBeVisible()
-    await expect(list).toHaveAttribute('data-scroll-after', '')
-    await expect(list).not.toHaveAttribute('data-scroll-before')
-
-    await list.evaluate((element) => {
-      element.scrollTop = 17
-    })
-
-    await expect(list).toHaveAttribute('data-scroll-before', '')
-    await expect(list).toHaveAttribute('data-scroll-after', '')
-    await expect(list).not.toHaveCSS('mask-image', 'none')
-    const heading = window.locator('.node-search-results-heading')
-    const headingBox = (await heading.boundingBox())!
-    const listBox = (await list.boundingBox())!
-    expect(headingBox.y).toBeLessThan(listBox.y)
-    expect(headingBox.y + headingBox.height).toBeGreaterThan(listBox.y)
-    for (let step = 0; step < 12; step++) await window.keyboard.press('ArrowDown')
-    const selectedGeometry = await list.evaluate((element) => {
-      const viewport = element.getBoundingClientRect()
-      const row = element.querySelector('[aria-selected="true"]')!.getBoundingClientRect()
-      return { top: row.top - viewport.top, bottom: viewport.bottom - row.bottom }
-    })
-    expect(selectedGeometry.top).toBeGreaterThanOrEqual(12)
-    expect(selectedGeometry.bottom).toBeGreaterThanOrEqual(12)
-    await list.evaluate((element) => {
-      element.scrollTop = element.scrollHeight
-    })
-    await expect(list).not.toHaveAttribute('data-scroll-after')
-    await expect(list).toHaveAttribute('data-scroll-before', '')
-
-    await input.fill('node 29')
-    await expect(list.getByRole('option')).toHaveCount(1)
-    await expect(list).toHaveCSS('mask-image', 'none')
-  })
-
-  // @requirement PRODUCT.md §20.14
   test('keeps the popup and input stationary while refining queries and avoids contradictory feedback @linux', async ({
     userDataDir,
   }) => {
@@ -890,59 +622,4 @@ test.describe('Search popup geometry (mode-independent)', () => {
     expect(probe.lostFocus).toBe(false)
     expect(probe.detached).toBe(false)
   })
-
-  // @requirement PRODUCT.md §20.14
-  test(
-    'reveals the last result in a short window and restores focus on an outside click @linux',
-    {
-      tag: '@render',
-    },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, text: `Node ${i}`, starred: true, children: [] })),
-        },
-        location: { currentParentId: null, selectedNodeId: 'n0' },
-      })
-      const { app, window } = await launchTree(userDataDir)
-      await expect(node(window, 1)).toBeVisible()
-      await window.keyboard.press('Meta+;')
-      const popup = window.getByRole('dialog', { name: 'Search' })
-      const centerOffset = () =>
-        popup.evaluate((element) => {
-          const box = element.getBoundingClientRect()
-          return Math.max(
-            Math.abs(box.left + box.width / 2 - innerWidth / 2),
-            Math.abs(box.top - Math.max(12, innerHeight * 0.08)),
-          )
-        })
-      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-      await setMainWindowBounds(app, { width: 900, height: 1000 })
-      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-      await window.keyboard.press('Escape')
-      await setMainWindowBounds(app, { width: 700, height: 400 })
-      await node(window, 1).focus()
-      await window.keyboard.press('Meta+;')
-      await window.locator('.node-search-results-heading').click()
-      await expect(window.getByRole('dialog', { name: 'Search' })).toBeVisible()
-      await expect.poll(centerOffset).toBeLessThanOrEqual(1)
-      await window.keyboard.press('ArrowUp')
-
-      const geometry = await window
-        .getByRole('option')
-        .last()
-        .evaluate((element) => {
-          const row = element.getBoundingClientRect()
-          const popup = element.closest('.global-search-popup')!.getBoundingClientRect()
-          return { rowBottom: row.bottom, popupBottom: popup.bottom, rowTop: row.top, popupTop: popup.top }
-        })
-      expect(geometry.rowBottom).toBeLessThanOrEqual(geometry.popupBottom)
-      expect(geometry.rowTop).toBeGreaterThanOrEqual(geometry.popupTop)
-
-      await window.mouse.click(10, 70)
-
-      await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-      await expect(node(window, 1)).toBeFocused()
-    },
-  )
 })

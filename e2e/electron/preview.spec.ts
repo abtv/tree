@@ -9,15 +9,13 @@ import {
   launchTree,
   node,
   seedDocument,
-  setCursor,
   test,
-  typeInto,
   writeClipboardImageSized,
 } from './fixtures'
 
 // Preview open, close, focus-trap and Cmd+Y/Cmd+Enter rules live in src/renderer/AttachmentPreview.test.tsx,
-// App.test.tsx and editor-input-handlers.test.ts. These cases keep pasted attachment files, native pointer and key
-// paths, the zoomed baseline and the Chromium pinch and wheel input.
+// App.test.tsx and editor-input-handlers.test.ts. image-preview.browser.test.tsx checks actual focus, the ring,
+// dismissal, caret and continued typing. Keep real files, Cmd+Y, the zoomed baseline, pinch and wheel here.
 test.describe('inline image presentation (mode-independent)', () => {
   // @requirement PRODUCT.md §17.1
   test(
@@ -142,52 +140,6 @@ describeForEachEditingMode('image preview', ({ mode, screenshotName }) => {
 })
 
 test.describe('image preview (mode-independent)', () => {
-  // @requirement PRODUCT.md §20.7
-  test('keeps keyboard focus on the close button with the same focus ring however the preview was opened', async ({
-    userDataDir,
-  }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await writeClipboardImageSized(app, 400, 200)
-    await firePaste(node(window, 1))
-
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-
-    const close = window.getByRole('button', { name: 'Close image preview' })
-    const ring = (): Promise<string> =>
-      close.evaluate((element) => {
-        const style = getComputedStyle(element)
-        return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
-      })
-
-    await window.getByRole('button', { name: 'Open image preview' }).click()
-
-    await expect(close).toBeFocused()
-
-    const afterMouse = await ring()
-
-    await window.keyboard.press('Escape')
-
-    await node(window, 1).focus()
-
-    await window.keyboard.press('Meta+y')
-
-    await expect(close).toBeFocused()
-
-    const afterKeyboard = await ring()
-
-    expect(afterMouse).toMatch(/^solid 2px /)
-    expect(afterKeyboard).toBe(afterMouse)
-
-    await window.keyboard.press('Tab')
-
-    await expect(close).toBeFocused()
-
-    await window.keyboard.press('Shift+Tab')
-
-    await expect(close).toBeFocused()
-  })
-
   // @requirement PRODUCT.md §17.1
   test(
     'shows a dismissible loading state for a slow image preview',
@@ -310,85 +262,4 @@ test.describe('image preview (mode-independent)', () => {
       }
     },
   )
-})
-
-test.describe('image preview (Vim editing only)', () => {
-  test('returns Normal-mode keys to the editor after a mouse click closes the preview', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-    const first = node(window, 1)
-
-    await typeInto(first, 'test')
-    await first.press('Escape')
-    await first.press('o')
-    const second = node(window, 2)
-
-    await writeClipboardImageSized(app, 400, 200)
-    await firePaste(second)
-    await window.keyboard.press('Escape')
-
-    await expect(second).toBeFocused()
-
-    await window.getByRole('button', { name: 'Open image preview' }).click()
-    const dialog = window.getByRole('dialog', { name: 'Image preview' })
-
-    await expect(dialog).toBeVisible()
-
-    await window.mouse.click(5, 300)
-
-    await expect(dialog).toBeHidden()
-
-    await window.keyboard.press('k')
-
-    await expect(first).toBeFocused()
-  })
-})
-
-test.describe('image preview focus return in standard editing', () => {
-  test.use({ editingMode: 'standard' })
-
-  // @requirement PRODUCT.md §17.1
-  test('returns focus and the caret to the editor after closing with the button, Escape or a click', async ({
-    userDataDir,
-  }) => {
-    const { app, window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    const dialog = window.getByRole('dialog', { name: 'Image preview' })
-    const selection = () =>
-      editor.evaluate((element) => [
-        (element as HTMLTextAreaElement).selectionStart,
-        (element as HTMLTextAreaElement).selectionEnd,
-      ])
-
-    await typeInto(editor, 'ab')
-    await writeClipboardImageSized(app, 80, 80)
-    await firePaste(editor)
-
-    await expect(window.getByAltText('Attached image')).toBeVisible()
-
-    let text = 'ab'
-    for (const close of ['button', 'Escape', 'backdrop click', 'image click'] as const) {
-      await editor.focus()
-      await setCursor(editor, 1)
-
-      expect(await selection()).toEqual([1, 1])
-
-      await window.getByRole('button', { name: 'Open image preview' }).click()
-
-      await expect(dialog).toBeVisible()
-
-      if (close === 'button') await window.getByRole('button', { name: 'Close image preview' }).click()
-      else if (close === 'Escape') await window.keyboard.press('Escape')
-      else if (close === 'backdrop click') await window.mouse.click(5, 300)
-      else await dialog.getByRole('img').click()
-
-      await expect(dialog, close).toBeHidden()
-      await expect(editor, close).toBeFocused()
-      expect(await selection(), close).toEqual([1, 1])
-
-      await window.keyboard.type('X')
-      text = `${text.slice(0, 1)}X${text.slice(1)}`
-
-      await expect(editor, close).toHaveValue(text)
-    }
-  })
 })

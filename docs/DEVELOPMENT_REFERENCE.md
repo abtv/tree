@@ -175,8 +175,9 @@ or `make test-e2e`, or select a spec with `npm run test:e2e -- <spec>`.
 The existing full Electron CI workflow includes them for release candidates,
 weekly runs and manual dispatch. They have no separate PR/main invocation and
 are not included in `make test-smoke` or the `test:smoke:*` commands.
-The existing platform allocation keeps the Tree and pixel-frame specs on
-macOS; `global-search.spec.ts` runs on Linux. Browser smoke does not check scroll frames.
+Linux runs the Tree coverage check and the Search selection walk. macOS runs
+`scroll-frames.spec.ts` and both Search presentation baselines. Browser smoke
+does not check scroll frames.
 
 The first checks continuous row coverage after large scroll jumps and preserves
 the pinned editor/caret. It runs once because its editor holds the same
@@ -198,11 +199,13 @@ Timing checks remain local.
 The `global-search.spec.ts` case matching
 `keeps selection visible in every animation frame` is mode-independent and runs once,
 in light appearance, because none of its checks depends on the appearance. It checks
-selected-row geometry and typography on animation-frame callbacks, and that each held
-arrow repeat scrolls the list by at most the measured result-row height plus the 12 px
-edge inset, so it never jumps the selection to an edge;
-the light-appearance pixel case complements that check. The ordinary Electron E2E
-workflow retains failure artifacts. Neither check observes every presented frame.
+selected-row geometry and typography on animation-frame callbacks. The driver
+waits for a frame after each held arrow repeat. Scroll steps between results are
+bounded by the measured row height plus the 12 px edge inset. The final step
+back to the first result reveals the heading as well and must return to the
+exact top. The light-appearance pixel case complements that check. The ordinary
+Electron E2E workflow retains failure artifacts. Neither check observes every
+presented frame.
 
 #### Cross-platform smoke checks
 
@@ -537,3 +540,46 @@ to the shared selection. Mac-only cases fell from 456 to 281. The 307 Mac and
 selection. Two Linux shards use available parallel capacity, with an extra
 setup and build. Compare slowest shard, queue delay and total Mac minutes,
 including the native smoke step, before attributing a hosted saving.
+
+### Desktop component coverage and private Electron timing (2026-12-12)
+
+Compared with `06d8dcd4`, Chromium took over 49 renderer scenarios. In each
+editing mode a single navigation case now enters a node, creates its first
+child and returns to the original row. Electron went from 521 to 470 cases.
+The 53 system cases still overlap the private selection on four pixel cases.
+
+| Local Mac, six workers, three alternating pairs | Before | After |
+| --- | ---: | ---: |
+| Private cases | 472 | 421 |
+| Launches per run | 511 | 463 |
+| Playwright median | 187.92 s | 161.17 s |
+| Range | 143.73–188.10 s | 132.83–174.45 s |
+| Summed time, median | 1019.71 s | 888.67 s |
+| Launch time across workers, median | 599.76 s | 530.82 s |
+| Changed specs, summed median | 280.51 s | 172.60 s |
+| 70 unchanged specs, summed median | 737.37 s | 716.12 s |
+
+Each pair ran the original suite first. All six runs passed without retries
+or skips. Wall time fell by 10.90, 26.75 and 13.65 s across the pairs.
+The private median fell by 26.75 s (14.2%). These times exclude builds
+and the separate system run. The unchanged specs also varied between runs.
+At six workers a 90 s run allows at most 540 summed seconds, 348.67 s below
+the new median. The process reuse policy and pixel thresholds are unchanged.
+
+One focused comparison with the same 23 file selectors went from 181 cases
+and 175 launches to 136 cases and 133 launches. Wall time changed little
+(52.82 to 51.89 s). The ten unchanged specs in that selection rose from
+67.79 to 95.42 summed seconds. Use the full pairs when estimating savings.
+
+The full component suite grew from 295 to 344 cases. Three local headless
+Chrome runs of the original suite took 10.31–13.93 s (median 13.09 s).
+Three standalone runs after isolating the Vim hold timer took 12.60–14.11 s
+(median 13.12 s). The same tests took 19.72 s within `npm run check`. These
+Vitest durations met the 20 s local target with little margin under load.
+
+Seven more Electron cases ran under Xvfb on Linux. The held edge drag stays
+on Mac because the Linux trial stopped at 140 px and the test requires more
+than 500 px. Discovery now assigns 286 cases to macOS and 210 to Linux
+with 26 in both sets. Mac-only cases fell from 281 to 260. Of the cases
+moved to Chromium on Ubuntu, 37 previously ran in Electron on Linux.
+Local measurements do not establish hosted timings.
