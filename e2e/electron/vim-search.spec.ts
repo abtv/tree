@@ -17,25 +17,6 @@ import {
 } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
-test('keeps a long confirmed query inside the bottom status bar', async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    document: { roots: [{ id: 'one', text: 'apple', children: [] }] },
-    location: { currentParentId: null, selectedNodeId: 'one' },
-  })
-  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  await window.keyboard.press('/')
-  await window.getByRole('textbox', { name: 'Search' }).fill('x'.repeat(1000))
-  await window.keyboard.press('Enter')
-
-  const bounds = await window.locator('.vim-search-line').evaluate((element) => {
-    const box = element.getBoundingClientRect()
-    const count = element.querySelector('.search-count')!.getBoundingClientRect()
-    return { right: box.right, countRight: count.right, width: document.documentElement.clientWidth }
-  })
-  expect(bounds.right).toBeLessThanOrEqual(bounds.width)
-  expect(bounds.countRight).toBeLessThanOrEqual(bounds.width)
-})
-
 test(
   'keeps draft feedback out of persistence and forgets confirmed recall after restart',
   {

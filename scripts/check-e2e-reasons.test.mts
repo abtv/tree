@@ -51,6 +51,25 @@ describe('declaration discovery', () => {
     expect(titles(content).map(({ title }) => title)).toEqual(['opens   view', 'skipped', 'broken'])
   })
 
+  it('counts computed titles, including modifiers, without treating runtime annotations as tests', () => {
+    const content = [
+      'test(title, run)',
+      "test.describe(group, { tag: '@boundary' }, () => {",
+      "  test.only(makeName(), { tag: '@linux' }, run)",
+      '})',
+      'test.skip(name, async () => {})',
+      'test.skip(condition, reason)',
+      'test.fail(() => true, reason)',
+      'test.fixme()',
+    ].join('\n')
+
+    expect(titles(content)).toEqual([
+      { line: 1, title: 'title', tags: [] },
+      { line: 3, title: 'makeName()', tags: ['@boundary', '@linux'] },
+      { line: 5, title: 'name', tags: [] },
+    ])
+  })
+
   it('ignores a tag that is not a literal', () => {
     expect(titles("test('variable', { tag: TAG }, async () => {})")).toEqual([{ line: 1, title: 'variable', tags: [] }])
   })

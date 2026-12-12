@@ -88,26 +88,3 @@ test.describe('Star presentation', { tag: '@render' }, () => {
     })
   }
 })
-
-test.describe('Star command with a pending Vim replacement', () => {
-  test.use({ editingMode: 'vim' })
-
-  // @requirement PRODUCT.md §2.6
-  test('finishes replacement before the separate star history entry', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'alpha', text: 'Alpha', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'alpha' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await window.keyboard.press('R')
-    await window.keyboard.type('Z')
-    await window.keyboard.press('Meta+Shift+p')
-    await window.getByRole('combobox', { name: 'Command' }).fill('toggle-star-node')
-    await window.keyboard.press('Enter')
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await window.keyboard.press('u')
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Zlpha')
-    await window.keyboard.press('u')
-    await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveValue('Alpha')
-  })
-})

@@ -164,45 +164,6 @@ describeForEachEditingMode('Global Search @linux', (mode) => {
   })
 })
 
-test.describe('Search buffered editing', { tag: '@linux' }, () => {
-  test.use({ editingMode: 'vim' })
-  // @requirement PRODUCT.md §20.14
-  test('preserves Replace on cancel and finishes it before a nested jump', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Alpha', children: [{ id: 'child', text: 'Nested', children: [] }] },
-          { id: 'b', text: 'Beta', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'a' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await window.keyboard.press('Meta+.')
-    await window.keyboard.press('Meta+.')
-    await window.keyboard.press('Meta+,')
-    await window.keyboard.press('Meta+,')
-    await node(window, 2).click()
-    await window.keyboard.press('0')
-    await window.keyboard.press('R')
-    await window.keyboard.type('X')
-    await window.keyboard.press('Meta+;')
-    await window.keyboard.press('Escape')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-    await window.keyboard.type('Y')
-    await window.keyboard.press('Meta+;')
-    await window.getByRole('searchbox').fill('Nested')
-    await window.getByRole('option').filter({ hasText: 'Nested' }).click()
-
-    await expect(window.locator('[data-node-id="child"] .node-input')).toBeFocused()
-    await expect(window.getByRole('dialog', { name: 'Search' })).toHaveCount(0)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-    await window.keyboard.press('Meta+,')
-    await expect(node(window, 2)).toHaveValue('XYta')
-  })
-})
-
 test.describe('Search popup geometry (mode-independent)', () => {
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.14
@@ -694,101 +655,103 @@ test.describe('Search popup geometry (mode-independent)', () => {
   })
 
   // @requirement PRODUCT.md §20.14
-  test('keeps every result counter column in place through repeated arrows and query changes @linux', async ({
-    userDataDir,
-  }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 36 }, (_, group) => ({
-          id: `p${group}`,
-          text: `Project ${group}`,
-          children: Array.from({ length: 4 }, (_, index) => ({
-            id: `p${group}-${index}`,
-            text: `Needle ${group}-${index}\n${'Wrapped detail '.repeat(index % 2 === 0 ? 12 : 1)}`,
-            children: [],
+  test(
+    'keeps every result counter column in place through repeated arrows and query changes @linux',
+    { tag: '@render' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 36 }, (_, group) => ({
+            id: `p${group}`,
+            text: `Project ${group}`,
+            children: Array.from({ length: 4 }, (_, index) => ({
+              id: `p${group}-${index}`,
+              text: `Needle ${group}-${index}\n${'Wrapped detail '.repeat(index % 2 === 0 ? 12 : 1)}`,
+              children: [],
+            })),
           })),
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'p0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowBounds(app, { width: 700, height: 740 })
-    await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
-    await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
-    await window.keyboard.press('Meta+;')
-    const popup = window.getByRole('dialog', { name: 'Search' })
-    const input = popup.getByRole('searchbox')
-    const list = popup.getByRole('listbox', { name: 'Search results' })
-    const position = popup.getByLabel('Result position')
-    await input.fill('Needle')
-    await expect(position).toHaveText('1 / 144')
-    // Fixed columns: the counter box, the position's units digit, the separator and the total's leading digit.
-    const counterGeometry = () =>
-      position.evaluate((counter) => {
-        const characterX = (node: Node, offset: number) => {
-          const range = document.createRange()
-          range.setStart(node, offset)
-          range.setEnd(node, offset + 1)
-          return range.getBoundingClientRect().x
-        }
-        const { x, y, width, height } = counter.getBoundingClientRect()
-        const [index, separator, total] = Array.from(counter.childNodes)
-        const indexText = index!.firstChild!
-        return {
-          label: counter.textContent,
-          geometry: {
-            x,
-            y,
-            width,
-            height,
-            unitsDigit: characterX(indexText, indexText.textContent!.length - 1),
-            separator: characterX(separator!, separator!.textContent!.indexOf('/')),
-            totalStart: characterX(total!.firstChild!, 0),
-          },
-        }
+        },
+        location: { currentParentId: null, selectedNodeId: 'p0' },
       })
-    const initial = await counterGeometry()
-    expect(initial.label).toBe('1 / 144')
-    // Text ranges can differ by one 1/64 px layout unit between glyphs; anything visible is a movement.
-    const offset = (geometry: typeof initial.geometry) =>
-      Math.max(
-        ...Object.entries(geometry).map(([key, value]) =>
-          Math.abs(value - initial.geometry[key as keyof typeof geometry]),
-        ),
-      )
+      const { app, window } = await launchTree(userDataDir)
+      await setMainWindowBounds(app, { width: 700, height: 740 })
+      await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
+      await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
+      await window.keyboard.press('Meta+;')
+      const popup = window.getByRole('dialog', { name: 'Search' })
+      const input = popup.getByRole('searchbox')
+      const list = popup.getByRole('listbox', { name: 'Search results' })
+      const position = popup.getByLabel('Result position')
+      await input.fill('Needle')
+      await expect(position).toHaveText('1 / 144')
+      // Fixed columns: the counter box, the position's units digit, the separator and the total's leading digit.
+      const counterGeometry = () =>
+        position.evaluate((counter) => {
+          const characterX = (node: Node, offset: number) => {
+            const range = document.createRange()
+            range.setStart(node, offset)
+            range.setEnd(node, offset + 1)
+            return range.getBoundingClientRect().x
+          }
+          const { x, y, width, height } = counter.getBoundingClientRect()
+          const [index, separator, total] = Array.from(counter.childNodes)
+          const indexText = index!.firstChild!
+          return {
+            label: counter.textContent,
+            geometry: {
+              x,
+              y,
+              width,
+              height,
+              unitsDigit: characterX(indexText, indexText.textContent!.length - 1),
+              separator: characterX(separator!, separator!.textContent!.indexOf('/')),
+              totalStart: characterX(total!.firstChild!, 0),
+            },
+          }
+        })
+      const initial = await counterGeometry()
+      expect(initial.label).toBe('1 / 144')
+      // Text ranges can differ by one 1/64 px layout unit between glyphs; anything visible is a movement.
+      const offset = (geometry: typeof initial.geometry) =>
+        Math.max(
+          ...Object.entries(geometry).map(([key, value]) =>
+            Math.abs(value - initial.geometry[key as keyof typeof geometry]),
+          ),
+        )
 
-    for (const direction of ['ArrowDown', 'ArrowUp']) {
-      const samples = []
-      for (let step = 0; step < 24; step++) {
-        await window.keyboard.down(direction)
-        samples.push(await counterGeometry())
+      for (const direction of ['ArrowDown', 'ArrowUp']) {
+        const samples = []
+        for (let step = 0; step < 24; step++) {
+          await window.keyboard.down(direction)
+          samples.push(await counterGeometry())
+        }
+        await window.keyboard.up(direction)
+
+        const labels = samples.map(({ label }) => label)
+        expect(labels).toContain('10 / 144')
+        expect(labels).toContain('9 / 144')
+        expect(labels.filter((label) => label === '5 / 144')).toHaveLength(1)
+        const moved = samples.find(({ geometry }) => offset(geometry) > 0.1)
+        expect.soft(moved?.geometry, moved?.label).toBeUndefined()
+        if (direction === 'ArrowDown') expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
       }
-      await window.keyboard.up(direction)
 
-      const labels = samples.map(({ label }) => label)
-      expect(labels).toContain('10 / 144')
-      expect(labels).toContain('9 / 144')
-      expect(labels.filter((label) => label === '5 / 144')).toHaveLength(1)
-      const moved = samples.find(({ geometry }) => offset(geometry) > 0.1)
-      expect.soft(moved?.geometry, moved?.label).toBeUndefined()
-      if (direction === 'ArrowDown') expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-    }
-
-    await expect(position).toHaveText('1 / 144')
-    // The 180-node document reserves three digits, so totals with fewer digits leave every column in place.
-    for (const [query, label] of [
-      ['-0', '1 / 36'],
-      ['35-0', '1 / 1'],
-      ['Needle', '1 / 144'],
-    ] as const) {
-      await input.fill(query)
-      await expect(position).toHaveText(label)
-      await expect(list).toHaveAttribute('aria-busy', 'false')
-      expect.soft(offset((await counterGeometry()).geometry), query).toBeLessThanOrEqual(0.1)
-    }
-    await expect(input).toBeFocused()
-    expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
-  })
+      await expect(position).toHaveText('1 / 144')
+      // The 180-node document reserves three digits, so totals with fewer digits leave every column in place.
+      for (const [query, label] of [
+        ['-0', '1 / 36'],
+        ['35-0', '1 / 1'],
+        ['Needle', '1 / 144'],
+      ] as const) {
+        await input.fill(query)
+        await expect(position).toHaveText(label)
+        await expect(list).toHaveAttribute('aria-busy', 'false')
+        expect.soft(offset((await counterGeometry()).geometry), query).toBeLessThanOrEqual(0.1)
+      }
+      await expect(input).toBeFocused()
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
+    },
+  )
 
   // @requirement PRODUCT.md §20.14
   test('separates the heading from partially scrolled results and fades only overflow edges @linux', async ({

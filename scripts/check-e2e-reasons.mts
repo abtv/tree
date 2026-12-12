@@ -68,16 +68,24 @@ export function findDeclarations(path: string, content: string): Declaration[] {
     let tags = inherited
     if (ts.isCallExpression(node)) {
       const callee = calleePath(node.expression)
-      const title = titleText(node.arguments[0])
-      if (callee !== null && callee[0] === 'test' && title !== null) {
+      const [first, second] = node.arguments
+      if (callee !== null && callee[0] === 'test' && first && second) {
+        const literal = titleText(first)
         const details = node.arguments.length >= 3 ? node.arguments[1] : undefined
-        const own = [...optionTags(details), ...titleTags(title)]
+        const own = [...optionTags(details), ...titleTags(literal ?? '')]
         const isDescribe =
           callee[1] === 'describe' && callee.slice(2).every((modifier) => DESCRIBE_MODIFIERS.has(modifier))
-        const isTest = callee.length === 1 || (callee.length === 2 && TEST_MODIFIERS.has(callee[1]!))
+        // skip, fail and fixme also accept a condition and a reason at runtime.
+        const hasBody = details !== undefined || ts.isArrowFunction(second) || ts.isFunctionExpression(second)
+        const isTest =
+          callee.length === 1 ||
+          (callee.length === 2 &&
+            TEST_MODIFIERS.has(callee[1]!) &&
+            (callee[1] === 'only' || literal !== null || hasBody))
         if (isDescribe) tags = [...inherited, ...own]
         else if (isTest) {
           const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+          const title = literal ?? first.getText(source)
           declarations.push({ line, title, tags: [...inherited, ...own] })
         }
       }

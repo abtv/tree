@@ -240,107 +240,6 @@ test.describe('clipboard (mode-independent)', () => {
       await expect(editor).toHaveValue('original')
     },
   )
-
-  test('pastes an HTTP URL as a clickable hyperlink', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await writeClipboardText(app, 'https://example.com')
-    await firePaste(node(window, 1))
-
-    const link = window.getByRole('link', { name: 'https://example.com' })
-
-    await expect(link).toHaveAttribute('href', 'https://example.com')
-    await expect(link).toHaveAttribute('target', '_blank')
-    await expect(node(window, 1)).toHaveCSS('cursor', 'text')
-    await expect(link).toHaveCSS('cursor', 'default')
-
-    await window.keyboard.down('Meta')
-
-    await expect(link).toHaveCSS('cursor', 'pointer')
-
-    await window.keyboard.up('Meta')
-
-    await expect(link).toHaveCSS('cursor', 'default')
-
-    await window.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    })
-
-    await expect(node(window, 1)).toHaveCSS('cursor', 'default')
-  })
-
-  test('keeps adjacent pasted URLs as separate links', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-
-    await writeClipboardText(app, 'https://one.example')
-    await firePaste(editor)
-    await writeClipboardText(app, 'https://two.example')
-    await firePaste(editor)
-
-    await expect(window.getByRole('link')).toHaveCount(2)
-    await expect(editor).toContainText('https://one.examplehttps://two.example')
-  })
-
-  test('creates links for valid URLs in multiline paste', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await writeClipboardText(app, 'https://one.example\nhttps://two.example')
-    await firePaste(node(window, 1))
-
-    await expect(window.getByRole('link')).toHaveCount(2)
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(2)
-  })
-
-  // The three link edits below paste through the DOM paste event and type in Insert mode, the same text
-  // path in both editing modes; none asserts a listed editing-mode difference.
-  test('keeps the editor writable after a hyperlink is pasted', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await writeClipboardText(app, 'https://example.com')
-    const editor = node(window, 1)
-
-    await firePaste(editor)
-    await editor.press('End')
-    await editor.press('x')
-
-    await expect(editor).toContainText('https://example.comx')
-  })
-
-  test('removes one linked character with Backspace at its end', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    await writeClipboardText(app, 'https://example.com')
-    const editor = node(window, 1)
-
-    await firePaste(editor)
-    await editor.press('Backspace')
-
-    await expect(editor).toHaveText('https://example.co')
-    await expect(window.getByRole('link', { name: 'https://example.co' })).toHaveAttribute('href', 'https://example.co')
-  })
-
-  test('keeps the caret within a hyperlink while editing before following text', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-
-    const editor = node(window, 1)
-
-    await typeInto(editor, 'A')
-    await setCursor(editor, 1)
-    await writeClipboardText(app, 'https://example.com')
-    await firePaste(editor)
-    await writeClipboardText(app, 'B')
-    await firePaste(editor)
-    await setCursor(editor, 20)
-    await editor.press('Backspace')
-    await editor.press('x')
-
-    await expect(editor).toHaveText('Ahttps://example.coxB')
-    await expect(window.getByRole('link', { name: 'https://example.cox' })).toHaveAttribute(
-      'href',
-      'https://example.cox',
-    )
-  })
 })
 
 describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
@@ -421,7 +320,7 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
     },
   )
 
-  test('selects linked characters with the mouse', async ({ userDataDir }) => {
+  test('selects linked characters with the mouse', { tag: '@input' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
     const editor = node(window, 1)
 

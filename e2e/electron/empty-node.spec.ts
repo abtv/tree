@@ -12,52 +12,6 @@ import {
 
 // Empty-node deletion destinations and their undo live in src/renderer/App.structure.test.tsx and the store tests;
 // inline-expansion.spec.ts keeps native Backspace on an empty row with Cmd+Z in both modes.
-test.describe('Backspace on empty nodes (one editing mode)', () => {
-  test('joins a linked row into a plain row and places the caret in the replacement rich editor', async ({
-    userDataDir,
-  }) => {
-    const url = 'https://example.com'
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'plain', text: 'See ', children: [] },
-          { id: 'linked', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'linked' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-    await node(window, 2).focus()
-    await setCursor(node(window, 2), 0)
-
-    await window.keyboard.press('Backspace')
-
-    await expect.poll(() => nodeTexts(window)).toEqual([`See ${url}`])
-    const editor = node(window, 1)
-    await expect(editor).toHaveAttribute('contenteditable', 'true')
-    await expect(editor).toBeFocused()
-    await expect(editor.getByRole('link')).toHaveAttribute('href', url)
-    await expect
-      .poll(() =>
-        editor.evaluate((element) => {
-          const selection = element.ownerDocument.getSelection()
-          if (!selection?.isCollapsed || selection.rangeCount === 0) return -1
-          const range = selection.getRangeAt(0).cloneRange()
-          range.selectNodeContents(element)
-          range.setEnd(selection.anchorNode!, selection.anchorOffset)
-          return range.toString().length
-        }),
-      )
-      .toBe(4)
-
-    await window.keyboard.type('more ')
-
-    await expect(editor).toHaveText(`See more ${url}`)
-    await expect(editor.getByRole('link')).toHaveAttribute('href', url)
-  })
-})
-
-// Both modes assert Cmd+Z and Cmd+Shift+Z after a native Backspace, where Vim Insert groups its undo differently.
 describeForEachEditingMode('Backspace on empty nodes', () => {
   // @requirement PRODUCT.md §8.3
   test(

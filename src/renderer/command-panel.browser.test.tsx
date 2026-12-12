@@ -121,3 +121,29 @@ it('preserves a rich Visual selection and a rich Replace buffer while open', asy
 
   await expect.poll(() => editor.textContent).toBe(linked)
 })
+
+// @requirement PRODUCT.md §2.6
+it('finishes replacement before the separate star history entry', async () => {
+  const { container, node } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'alpha', text: 'Alpha', children: [] }] },
+  })
+  const editor = (await editorAt(container, 1)) as HTMLTextAreaElement
+  editor.focus()
+  await userEvent.keyboard('RZ' + shortcut)
+  await userEvent.fill(container.querySelector<HTMLInputElement>('[role="combobox"]')!, 'toggle-star-node')
+
+  await userEvent.keyboard('{Enter}')
+
+  await expect.poll(() => node().starred).toBe(true)
+  expect(container.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()).toBe('NORMAL')
+
+  await userEvent.keyboard('u')
+
+  expect(node().starred).not.toBe(true)
+  expect(editor.value).toBe('Zlpha')
+
+  await userEvent.keyboard('u')
+
+  expect(editor.value).toBe('Alpha')
+})

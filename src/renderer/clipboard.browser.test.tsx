@@ -1,0 +1,105 @@
+import { expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { nodeText, setCaret } from './editor-dom'
+import { editorAt, renderApp } from './test/browser-harness'
+
+// @requirement PRODUCT.md §13.1
+// clipboard.spec.ts keeps system reads, HTML conversion, cut/paste and pointer selection.
+// Exercise the same DOM paste event here with the real store and an in-memory text clipboard.
+const url = 'https://example.com'
+
+async function startEditing() {
+  const { container, clipboard } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'one', text: '', children: [] }] },
+  })
+  const editor = () => container.querySelector<HTMLElement>('.node-input')!
+  const links = () => [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'))
+  const paste = async (text: string) => {
+    const before = nodeText(editor())
+    clipboard.current = { kind: 'text', text }
+    editor().dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true }))
+    await expect.poll(() => nodeText(editor())).not.toBe(before)
+  }
+  const first = await editorAt(container, 1)
+  first.focus()
+  await userEvent.keyboard('i')
+  return { container, editor, links, paste }
+}
+
+it('pastes an HTTP URL as a clickable hyperlink', async () => {
+  const { editor, paste } = await startEditing()
+
+  await paste(url)
+
+  const link = editor().querySelector('a')!
+  expect(link.textContent).toBe(url)
+  expect(link.getAttribute('href')).toBe(url)
+  expect(link.target).toBe('_blank')
+  expect(getComputedStyle(editor()).cursor).toBe('text')
+  expect(getComputedStyle(link).cursor).toBe('default')
+
+  await userEvent.keyboard('{Meta>}')
+
+  expect(getComputedStyle(link).cursor).toBe('pointer')
+
+  await userEvent.keyboard('{/Meta}')
+
+  expect(getComputedStyle(link).cursor).toBe('default')
+
+  editor().blur()
+
+  await expect.poll(() => getComputedStyle(editor()).cursor).toBe('default')
+})
+
+it('keeps adjacent pasted URLs as separate links', async () => {
+  const { editor, links, paste } = await startEditing()
+
+  await paste('https://one.example')
+  await paste('https://two.example')
+
+  expect(links()).toEqual(['https://one.example', 'https://two.example'])
+  expect(nodeText(editor())).toBe('https://one.examplehttps://two.example')
+})
+
+it('creates links for valid URLs in multiline paste', async () => {
+  const { container, links, paste } = await startEditing()
+
+  await paste('https://one.example\nhttps://two.example')
+
+  expect(links()).toEqual(['https://one.example', 'https://two.example'])
+  expect(container.querySelectorAll('.node-input')).toHaveLength(2)
+})
+
+it('keeps the editor writable after a hyperlink is pasted', async () => {
+  const { editor, paste } = await startEditing()
+  await paste(url)
+
+  await userEvent.keyboard('{End}x')
+
+  expect(nodeText(editor())).toBe(url + 'x')
+})
+
+it('removes one linked character with Backspace at its end', async () => {
+  const { editor, links, paste } = await startEditing()
+  await paste(url)
+
+  await userEvent.keyboard('{Backspace}')
+
+  expect(nodeText(editor())).toBe('https://example.co')
+  expect(links()).toEqual(['https://example.co'])
+})
+
+it('keeps the caret within a hyperlink while editing before following text', async () => {
+  const { editor, links, paste } = await startEditing()
+  await userEvent.keyboard('A')
+  setCaret(editor(), 1)
+  await paste(url)
+  await paste('B')
+  setCaret(editor(), 1 + url.length)
+
+  await userEvent.keyboard('{Backspace}x')
+
+  expect(nodeText(editor())).toBe('Ahttps://example.coxB')
+  expect(links()).toEqual(['https://example.cox'])
+})

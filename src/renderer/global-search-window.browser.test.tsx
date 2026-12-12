@@ -84,3 +84,45 @@ for (const grouped of [false, true]) {
     expect(results.querySelector('[aria-selected="true"]')?.textContent).toBe('Needle 99')
   })
 }
+
+// @requirement PRODUCT.md §20.14
+it('preserves Replace on cancel and finishes it before a nested jump', async () => {
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'Alpha', children: [{ id: 'child', text: 'Nested', children: [] }] },
+        { id: 'b', text: 'Beta', children: [] },
+      ],
+    },
+  })
+  const beta = () => container.querySelector<HTMLTextAreaElement>('[data-node-id="b"] .node-input')!
+  const mode = () => container.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
+  await expect.poll(mode).toBe('NORMAL')
+  await userEvent.keyboard('{Meta>}..,,{/Meta}')
+  await userEvent.click(beta())
+  await userEvent.keyboard('0RX{Meta>};{/Meta}')
+  await expect.poll(() => document.activeElement?.getAttribute('type')).toBe('search')
+
+  await userEvent.keyboard('{Escape}')
+
+  expect(mode()).toBe('REPLACE')
+
+  await userEvent.keyboard('Y{Meta>};{/Meta}')
+  await userEvent.fill(container.querySelector<HTMLInputElement>('[aria-label="Search query"]')!, 'Nested')
+  const match = await vi.waitFor(() => {
+    const item = container.querySelector<HTMLElement>('[data-result-id="child"]')
+    if (!item) throw new Error('Missing nested result')
+    return item
+  })
+  await userEvent.click(match)
+
+  await expect.poll(() => document.activeElement?.closest('[data-node-id]')?.getAttribute('data-node-id')).toBe('child')
+  expect(document.activeElement?.classList.contains('node-input')).toBe(true)
+  expect(container.querySelector('.global-search-popup')).toBeNull()
+  expect(mode()).toBe('NORMAL')
+
+  await userEvent.keyboard('{Meta>},{/Meta}')
+
+  await expect.poll(() => beta()?.value).toBe('XYta')
+})

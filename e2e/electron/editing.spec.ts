@@ -5,7 +5,6 @@ import {
   firePaste,
   launchTree,
   node,
-  setCursor,
   test,
   typeInto,
   writeClipboardText,
@@ -93,39 +92,9 @@ describeForEachEditingMode('system clipboard commands', () => {
   )
 })
 
-// Enter is not an editing-mode difference, so these run once, in Vim Insert. The application transition tests own the
-// placement rules and App.test.tsx the Enter-at-start subtree variants; these keep native Enter with real typing,
-// focus and caret in the plain and the rich editor.
+// editing.browser.test.tsx covers Enter placement. Keep the system clipboard to linked editor transition here.
 test.describe('creating nodes with Enter (one editing mode)', () => {
-  test('Enter at the end creates an empty sibling, and pressing it again creates the next one', async ({
-    userDataDir,
-  }) => {
-    const { window } = await launchTree(userDataDir)
-
-    await typeInto(node(window, 1), 'Current')
-    await window.keyboard.press('Enter')
-
-    await expect(node(window, 1)).toHaveValue('Current')
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 2)).toBeFocused()
-    expect(await node(window, 2).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-
-    await window.keyboard.press('Enter')
-
-    await expect(window.locator('[aria-label^="Node "]')).toHaveCount(3)
-    await expect(node(window, 1)).toHaveValue('Current')
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 3)).toHaveValue('')
-    await expect(node(window, 3)).toBeFocused()
-    expect(await node(window, 3).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-
-    await window.keyboard.type('Next')
-
-    await expect(node(window, 3)).toHaveValue('Next')
-    await expect(node(window, 1)).toHaveValue('Current')
-  })
-
-  test('Enter at the end of a linked node focuses the new sibling', async ({ userDataDir }) => {
+  test('Enter at the end of a linked node focuses the new sibling', { tag: '@boundary' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await writeClipboardText(app, 'https://example.com')
@@ -143,65 +112,5 @@ test.describe('creating nodes with Enter (one editing mode)', () => {
 
     await expect(node(window, 1)).toContainText('https://example.com')
     await expect(node(window, 2)).toHaveValue('Next')
-  })
-
-  // @requirement PRODUCT.md §5.1
-  test('repeated Enter after a split keeps the caret before the suffix', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
-
-    await typeInto(node(window, 1), 'one linepress backspace in the beginning of the string')
-    await setCursor(node(window, 1), 8)
-    await window.keyboard.press('Enter')
-
-    await expect(node(window, 1)).toHaveValue('one line')
-    await expect(node(window, 2)).toHaveValue('press backspace in the beginning of the string')
-    await expect(node(window, 2)).toBeFocused()
-    expect(await node(window, 2).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-
-    await window.keyboard.press('Enter')
-
-    await expect(node(window, 1)).toHaveValue('one line')
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 3)).toHaveValue('press backspace in the beginning of the string')
-    await expect(node(window, 3)).toBeFocused()
-    expect(await node(window, 3).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-
-    await window.keyboard.press('Enter')
-    await window.keyboard.type('Here: ')
-
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 3)).toHaveValue('')
-    await expect(node(window, 4)).toHaveValue('Here: press backspace in the beginning of the string')
-    await expect(node(window, 4)).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §5.1
-  test('Enter at the beginning of linked text retains its rich editor caret', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir)
-    const text = 'https://example.com'
-
-    await typeInto(node(window, 1), text)
-    await setCursor(node(window, 1), 0)
-    await window.keyboard.press('Enter')
-    await window.keyboard.press('Enter')
-
-    await expect(node(window, 1)).toHaveValue('')
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 3)).toHaveText(text)
-    await expect(node(window, 3)).toBeFocused()
-    await expect(node(window, 3).locator('a')).toHaveAttribute('href', text)
-    expect(
-      await node(window, 3).evaluate((element) => {
-        const selection = element.ownerDocument.defaultView!.getSelection()!
-        const before = element.ownerDocument.createRange()
-        before.selectNodeContents(element)
-        before.setEnd(selection.anchorNode!, selection.anchorOffset)
-        return { collapsed: selection.isCollapsed, offset: before.toString().length }
-      }),
-    ).toEqual({ collapsed: true, offset: 0 })
-
-    await window.keyboard.type('Here: ')
-
-    await expect(node(window, 3)).toHaveText(`Here: ${text}`)
   })
 })
