@@ -913,9 +913,11 @@ export class EditorStore {
     return this.services.imageToText !== undefined
   }
 
-  /** Whether this platform can ask Claude and the experimental setting is on (`docs/PRODUCT.md` §28). */
+  /** Asking requires a writable editor so the question includes pending text edits (§28.1). */
   public canAskAgent(): boolean {
-    return this.services.askAgent !== undefined && this.services.isAgentEnabled?.() === true
+    return (
+      this.services.askAgent !== undefined && this.services.isAgentEnabled?.() === true && !this.isPersistenceLocked()
+    )
   }
 
   /**

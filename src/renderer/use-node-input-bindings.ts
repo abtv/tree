@@ -1,4 +1,5 @@
 import {
+  rememberReplaceWord,
   replaceClickMoved,
   resolveReplaceCommit,
   settleReplaceClick,
@@ -18,6 +19,7 @@ import {
   getCaret,
   getPointerSelectionEndpoints,
   getSelectionEndpoints,
+  getSelectionRange,
   hasAttachmentCharacter,
   isCollapsedSelection,
   setCaret,
@@ -563,8 +565,8 @@ export function useNodeInputBindings({
     [store, vimSession],
   )
 
-  const finishVimReplace = useCallback(
-    (input?: HTMLElement, retreatCursor = false, preserveDomSelection = false, applyCount = false): boolean => {
+  const finishVimReplace = useCallback<sessionFinish.FinishReplace>(
+    (input, reason) => {
       return sessionFinish.finishReplaceSession(
         {
           store,
@@ -574,9 +576,7 @@ export function useNodeInputBindings({
           applyCaretState,
         },
         input,
-        retreatCursor,
-        preserveDomSelection,
-        applyCount,
+        reason,
       )
     },
     [store, applyCaretState, vimSession, vimCommandState],
@@ -621,8 +621,7 @@ export function useNodeInputBindings({
       get commandState(): VimCommandState {
         return vimCommandState.current
       },
-      finishReplace: (input, retreatCursor, preserveDomSelection) =>
-        finishVimReplace(input, retreatCursor, preserveDomSelection),
+      finishReplace: finishVimReplace,
       finishInsert: finishVimInsert,
       restoreVisual,
       nodeVisual: { exit: () => setNodeVisualSelection(undefined) },
@@ -1111,6 +1110,9 @@ export function useNodeInputBindings({
       const pressed = heldTextPress.current
       if (pressed === undefined || pointerPhase !== 'held' || event.pointerId !== heldPointer?.id) return
       pressed.point = { x: event.clientX, y: event.clientY }
+      const gesture = vimSession.current.replaceGesture
+      if (gesture.kind === 'pressed' && gesture.word === 'unread')
+        rememberReplaceWord(vimSession.current, getSelectionRange(pressed.input))
       // A cell press follows the pointer itself: the character under it can change while the native
       // selection stays the same, and a write here precedes the native extension that keeps it.
       if (pressed.pressCell !== undefined && holdsPressedEditor(pressed)) settlePointerSelection(pressed, false)
@@ -1458,12 +1460,8 @@ export function useNodeInputBindings({
         const authority = caretProjection.current.authority
         if (authority.nodeId === id) applyCaretState(id, authority.caret)
       }
-      if (caretProjection.current.mode === 'replace' && vimSession.current.replace === undefined) {
-        sessionFinish.startVimReplace(store, vimSession.current, {
-          nodeId: id,
-          baseline: nodeText(input),
-          position: getCaret(input),
-        })
+      if (caretProjection.current.mode === 'replace') {
+        sessionFinish.resumeVimReplace(store, vimSession.current, id, input)
       }
     },
     bindings,

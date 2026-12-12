@@ -126,6 +126,9 @@ export type VimPendingCommand = VimCommandCounts &
  */
 export type VimFoldCommand = NodeFoldCommand | 'close-all' | 'open-all'
 
+/** Escape alone completes a count. History also retreats. A text read keeps the mode and selection. */
+export type VimReplaceFinish = 'escape' | 'history' | 'interruption' | 'preserve-selection' | 'text-read'
+
 export interface VimKeyboardState {
   mode: VimMode
   register: { current: VimRegister }
@@ -146,19 +149,8 @@ export interface VimKeyboardState {
   /** `count` is the count of a counted `R`, whose typed text Escape repeats. */
   beginReplace: (nodeId: string, input: HTMLElement, baseline: string, position: number, count?: number) => void
   handleReplaceKey: (input: HTMLElement, key: string) => boolean
-  /**
-   * Commit and consume a pending Replace session. `retreatCursor` mirrors the Escape/undo retreat;
-   * `preserveDomSelection` commits only to the store and leaves the DOM text, selection, and caret
-   * untouched, because a text-editing command that interrupts the session (paste/cut) must act on
-   * what the user still sees selected. `applyCount` is set only by Escape, which completes a
-   * counted `R` with its repetitions.
-   */
-  finishReplace: (
-    input?: HTMLElement,
-    retreatCursor?: boolean,
-    preserveDomSelection?: boolean,
-    applyCount?: boolean,
-  ) => boolean
+  /** Commit a Replace draft according to the command that interrupted it. */
+  finishReplace: (input?: HTMLElement, reason?: VimReplaceFinish) => boolean
   imageTextCursor: { current: number | undefined }
   getCaretState: (nodeId: string, cursor: number, imageActive: boolean) => VimCaretState
   /** Publish the complete Normal intent and project it through the hook's registered input. */

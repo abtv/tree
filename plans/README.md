@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Vim interaction audit](vim-interaction-audit.md) | In progress | V2 — Resume Replace typing |
+| [Vim interaction audit](vim-interaction-audit.md) | In progress | V4 — Interrupt Insert on empty-node removal |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
 

@@ -164,6 +164,18 @@ describe('Claude answers in the editor store', () => {
     ])
   })
 
+  // @requirement PRODUCT.md §28.1
+  it('does not start a question while editing is locked', async () => {
+    const f = await setup()
+    vi.spyOn(f.store, 'isPersistenceLocked').mockReturnValue(true)
+
+    await f.store.evaluateWithAgent('alpha')
+
+    expect(f.store.canAskAgent()).toBe(false)
+    expect(f.askAgent).not.toHaveBeenCalled()
+    expect(ready(f.store).agentRequests).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §28.5
   it('shows the usage of an answer for fifteen seconds', async () => {
     const f = await setup()

@@ -1,16 +1,26 @@
-// @editing-modes: independent
+// @editing-modes: both
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Page } from '@playwright/test'
+import { SAVE_LOCKED_MESSAGE } from '../../src/domain/product-messages'
 import {
   allowRendererError,
   applicationMenuItemChecked,
+  blockSaves,
   clickApplicationMenuItem,
+  describeForEachEditingMode,
+  exactMessage,
   expect,
+  fireIdleSave,
+  idleSavePoll,
   launchTree,
   nodeTexts,
+  pressShifted,
+  readSaveAttempts,
+  restoreSaves,
   seedDocument,
+  setCursor,
   test as base,
 } from './fixtures'
 
@@ -503,6 +513,80 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     expect(outcomes.filter((outcome) => outcome === 'answered')).toHaveLength(4)
     expect(outcomes.filter((outcome) => outcome.includes('At most 4 agent requests can run at once.'))).toHaveLength(1)
     expect(claude.requests()).toHaveLength(4)
+  })
+})
+
+describeForEachEditingMode('Claude answer keys while editing', ({ mode }) => {
+  // @requirement PRODUCT.md §28.1
+  test('continues typing after Cmd+P', { tag: '@input' }, async ({ userDataDir, claude }, testInfo) => {
+    seed(userDataDir, ['hello'])
+    claude.hold(true)
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const editor = node(window, 1)
+    await editor.focus()
+    await setCursor(editor, 0)
+    if (mode === 'vim') await pressShifted(window, 'R')
+    await window.keyboard.type('X')
+
+    await window.keyboard.press('Meta+p')
+    await window.keyboard.type('Y')
+
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveValue(mode === 'vim' ? 'XYllo' : 'XYhello')
+    await expect(editor).toHaveJSProperty('selectionStart', 2)
+    const question = mode === 'vim' ? 'Xello' : 'Xhello'
+    await expect.poll(() => claude.requests().map((call) => call.prompt)).toEqual([question])
+    if (mode === 'vim') {
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await window.screenshot({ path: testInfo.outputPath('replace-after-question.png') })
+      await window.keyboard.press('Escape')
+
+      await expect(editor).toHaveValue('XYllo')
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    }
+
+    await window.keyboard.press('Meta+Alt+p')
+
+    await expect(window.locator('.agent-notice')).toHaveText('Claude request canceled.')
+  })
+})
+
+test.describe('Claude answer keys (Vim editing only)', { tag: '@boundary' }, () => {
+  // @requirement PRODUCT.md §16.2
+  // @requirement PRODUCT.md §28.1
+  test('never sends the stale question under a locked Replace draft', async ({ userDataDir, claude }) => {
+    seed(userDataDir, ['hello'])
+    claude.hold(true)
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const editor = node(window, 1)
+    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+    allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
+    await window.clock.install()
+    await blockSaves(app, { countAttempts: true })
+    await window.keyboard.type('rz')
+
+    await expect(editor).toHaveValue('zello')
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await fireIdleSave(window)
+      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
+    }
+    await pressShifted(window, 'R')
+    await window.keyboard.type('X')
+    await fireIdleSave(window)
+
+    await expect(window.getByText(SAVE_LOCKED_MESSAGE)).toBeVisible(idleSavePoll)
+    await expect(editor).toHaveValue('Xello')
+    await expect(editor).toBeFocused()
+
+    await window.keyboard.press('Meta+p')
+
+    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+    await expect(editor).toHaveValue('Xello')
+    await expect(window.locator('.agent-pending')).toHaveCount(0)
+    expect(claude.calls()).toEqual([])
+
+    await restoreSaves(app)
   })
 })
 

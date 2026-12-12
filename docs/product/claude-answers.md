@@ -12,6 +12,8 @@ The feature is experimental and off by default. **Tree > Claude Answers (Experim
 
 * A node with empty text sends nothing, and so does the current-parent heading, whose answer would land outside the displayed list (like `P`, §20.2.13).
 * Pending text edits commit first; a pending Vim command clears, and the editing mode, including a Visual selection, is otherwise unchanged.
+* When editing is locked (§16.2), `Cmd+P` sends nothing. A pending replacement may still differ from the stored question.
+* In Replace, the next character overwrites at the current caret and starts a separate undo step. A word selected by double-click still waits for its first replacement character (§20.2.6).
 * A held `Cmd+P` sends one request: key repeats send nothing more.
 * Text that starts with `/`, such as a file path, is sent as a question; it never runs a Claude Code command or skill.
 * Text such as `@notes.txt` is sent as text; it attaches no local file to the question.

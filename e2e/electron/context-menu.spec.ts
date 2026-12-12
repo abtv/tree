@@ -13,7 +13,7 @@ import {
 } from './fixtures'
 import type { ElectronApplication } from '@playwright/test'
 
-async function chooseEditorMenuItem(app: ElectronApplication, label: string): Promise<void> {
+async function chooseEditorMenuItem(app: ElectronApplication, label: string | null): Promise<void> {
   await app.evaluate(({ Menu }, requestedLabel) => {
     const menuPrototype = Menu.prototype as typeof Menu.prototype & {
       popup: (options: { callback?: () => void }) => void
@@ -21,9 +21,11 @@ async function chooseEditorMenuItem(app: ElectronApplication, label: string): Pr
     menuPrototype.popup = function (options) {
       ;(globalThis as typeof globalThis & { __lastEditorMenuLabels?: (string | undefined)[] }).__lastEditorMenuLabels =
         this.items.map((entry) => entry.label)
-      const item = this.items.find((entry) => entry.label === requestedLabel)
-      if (item === undefined) throw new Error(`Menu item "${requestedLabel}" was not created.`)
-      item.click()
+      if (requestedLabel !== null) {
+        const item = this.items.find((entry) => entry.label === requestedLabel)
+        if (item === undefined) throw new Error(`Menu item "${requestedLabel}" was not created.`)
+        item.click()
+      }
       options?.callback?.()
     }
   }, label)
@@ -81,6 +83,17 @@ test.describe('editable node context menu (mode-independent)', { tag: '@boundary
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
     const editor = node(window, 1)
     await window.keyboard.type('0lRZ')
+    await chooseEditorMenuItem(app, null)
+
+    await editor.click({ button: 'right' })
+
+    await expect.poll(() => lastEditorMenuLabels(app)).toContain('Select All')
+    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+
+    await window.keyboard.type('Q')
+
+    await expect(editor).toHaveValue('aZQha')
+
     await chooseEditorMenuItem(app, 'Select All')
 
     await editor.click({ button: 'right' })
@@ -88,13 +101,14 @@ test.describe('editable node context menu (mode-independent)', { tag: '@boundary
     // Replace ends with its edit committed, and Select All selects the whole text in Visual mode.
     await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
     await expect(editor).toBeFocused()
-    await expect(editor).toHaveValue('aZpha')
+    await expect(editor).toHaveValue('aZQha')
     await expect(editor).toHaveJSProperty('selectionStart', 0)
     await expect(editor).toHaveJSProperty('selectionEnd', 5)
     await window.keyboard.press('Escape')
 
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
+    // The row cancels secondary pointerdown, so Chromium skips mousedown. Both keys share one draft.
     await window.keyboard.press('Meta+z')
     await expect(editor).toHaveValue('alpha')
   })

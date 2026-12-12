@@ -1,5 +1,5 @@
 import { applyReplaceKey, beginInsertSession, type VimEditSessionState } from './vim-edit-session'
-import { countedInsertCopies, startVimReplace } from './vim-session-finish'
+import { countedInsertCopies, resumeVimReplace, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
@@ -98,6 +98,8 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     },
     countedInsertCopies: (input) => countedInsertCopies(session, input),
     handleReplaceKey: (input, key) => {
+      if (session.replace === undefined && key.length === 1 && getMode() === 'replace')
+        resumeVimReplace(store, session, node.id, input)
       if (session.replace?.nodeId !== node.id) return false
       const result = applyReplaceKey(session.replace, key)
       if (result === undefined) return false
@@ -105,9 +107,7 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
       setCaret(input, result.cursor)
       return true
     },
-    finishReplace: (input, retreatCursor, preserveDomSelection, applyCount) => {
-      return finishVimReplace(input, retreatCursor, preserveDomSelection, applyCount)
-    },
+    finishReplace: finishVimReplace,
     imageTextCursor: {
       get current() {
         return readAuthority().caret.imageTextReturnCursor

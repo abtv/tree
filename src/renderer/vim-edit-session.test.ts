@@ -12,6 +12,7 @@ import {
   insertRepeatChange,
   forestRegister,
   registerSource,
+  rememberReplaceWord,
   resolveReplaceCommit,
   takeInsertSession,
   takeReplaceSession,
@@ -152,6 +153,22 @@ describe('resolveReplaceCommit', () => {
 })
 
 describe('VimEditSessionState', () => {
+  it('remembers only the initial double-click word until release', () => {
+    const state = createVimEditSessionState()
+    beginReplaceClick(state, 2)
+
+    rememberReplaceWord(state, { start: 4, end: 8 })
+    rememberReplaceWord(state, { start: 0, end: 8 })
+    settleReplaceClick(state)
+
+    expect(state.replaceGesture).toMatchObject({ kind: 'settling', word: { start: 4, end: 8 } })
+
+    takeReplaceClick(state)
+    rememberReplaceWord(state, { start: 0, end: 8 })
+
+    expect(state.replaceGesture).toEqual({ kind: 'idle' })
+  })
+
   it('settles only the released press and rejects a timer belonging to an earlier click', () => {
     const state = createVimEditSessionState()
 

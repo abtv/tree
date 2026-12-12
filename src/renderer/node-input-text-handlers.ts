@@ -7,7 +7,7 @@ import { getCaret, readEditableContent } from './editor-dom'
 import { currentLinkDraft } from './link-caret'
 import { clearPending, type VimCommandState } from './vim-command-state'
 import type { VimEditSessionState } from './vim-edit-session'
-import { startVimReplace } from './vim-session-finish'
+import { startVimReplace, type FinishReplace } from './vim-session-finish'
 import type { VimMode } from './vim-editing'
 import type { EditorComposition } from './editor-composition'
 
@@ -20,7 +20,7 @@ interface TextEditHandlerDeps {
   getMode: () => VimMode
   session: VimEditSessionState
   commandState: VimCommandState
-  finishVimReplace: (input?: HTMLElement, retreat?: boolean, preserveSelection?: boolean) => boolean
+  finishVimReplace: FinishReplace
 }
 
 export function createTextEditHandlers(
@@ -123,7 +123,7 @@ export function createTextEditHandlers(
       const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
       store.search.interruptNavigation()
       clearPending(commandState)
-      finishVimReplace(undefined, false, true)
+      finishVimReplace(undefined, 'preserve-selection')
       composition.start(input, text)
     },
   }

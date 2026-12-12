@@ -34,7 +34,7 @@ const exclusions: Record<string, string> = {
     'An asynchronous external answer inserted as one structural step; editor-store-agent.test.ts covers its limits and insertion.',
   cancelAgentRequest:
     'Stops a pending external request without a document change; editor-store-agent.test.ts covers it.',
-  canAskAgent: 'Read-only platform and setting check covered by editor-store-agent.test.ts.',
+  canAskAgent: 'Read-only platform, setting and edit lock check covered by editor-store-agent.test.ts.',
   disposeSearch: 'Renderer unmount retires search without document changes; editor-search.test.ts covers retirement.',
   openSearchResult: 'Search-result navigation is covered by focused store tests and real popup navigation tests.',
   hideSearch:

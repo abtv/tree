@@ -1052,7 +1052,7 @@ describe('editor keyboard handler', () => {
       expect(vim.commandState.pending).toBeUndefined()
       if (mode === 'insert') expect(vim.finishInsert).not.toHaveBeenCalled()
       if (mode === 'replace') {
-        expect(vim.finishReplace).toHaveBeenNthCalledWith(1, input, false, true)
+        expect(vim.finishReplace).toHaveBeenNthCalledWith(1, input, 'preserve-selection')
         expect(vim.beginReplace).toHaveBeenNthCalledWith(1, 'node', input, 'xBravo', 1)
       }
       if (mode === 'visual') {
@@ -2596,7 +2596,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'z', { metaKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, true)
+    expect(finishReplace).toHaveBeenCalledWith(input, 'history')
     expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
       (store.undo as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
     )
@@ -2614,7 +2614,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'z', { metaKey: true, shiftKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, true)
+    expect(finishReplace).toHaveBeenCalledWith(input, 'history')
     expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
       (store.redo as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
     )
@@ -2718,7 +2718,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, '.', { metaKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, false)
+    expect(finishReplace).toHaveBeenCalledWith(input)
     expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
       (store.enter as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
     )
@@ -2735,7 +2735,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, ',', { metaKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, false)
+    expect(finishReplace).toHaveBeenCalledWith(input)
     expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
       (store.leave as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
     )
@@ -2752,7 +2752,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'Backspace', { metaKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, false)
+    expect(finishReplace).toHaveBeenCalledWith(input)
     expect(finishReplace.mock.invocationCallOrder[0]).toBeLessThan(
       (store.deleteSelected as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0]!,
     )
@@ -3024,7 +3024,7 @@ describe('editor keyboard handler', () => {
 
       handle(keyEvent(input, 'Enter', { metaKey: true }))
 
-      expect(vim.finishReplace).toHaveBeenCalledExactlyOnceWith(input, false, true)
+      expect(vim.finishReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
       expect(order).toEqual(['commit', 'toggle'])
       expect(vim.mode).toBe('normal')
     })
@@ -3626,7 +3626,7 @@ describe('editor keyboard handler', () => {
 
     dispatch('v', { metaKey: true })
 
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, false, true)
+    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
     expect(vim.mode).toBe('normal')
 
     await vi.waitFor(() => expect(node().text).toBe('abXYZd'))
@@ -3646,7 +3646,7 @@ describe('editor keyboard handler', () => {
 
     dispatch('x', { metaKey: true })
 
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, false, true)
+    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
     expect(vim.mode).toBe('normal')
 
     await vi.waitFor(() => expect(node().text).toBe(''))
@@ -3673,7 +3673,7 @@ describe('editor keyboard handler', () => {
 
     handle(keyEvent(input, 'a', { metaKey: true }))
 
-    expect(finishReplace).toHaveBeenCalledWith(input, false, true)
+    expect(finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
     expect(vim.mode).toBe('visual')
     expect(input.selectionStart).toBe(0)
     expect(input.selectionEnd).toBe(input.value.length)
@@ -3827,7 +3827,7 @@ describe('editor keyboard handler', () => {
 
     executeEditorContextMenuCommand('paste', store, node(), input, textCommandState(vim))
 
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, false, true)
+    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
     expect(vim.mode).toBe('normal')
 
     await vi.waitFor(() => expect(node().text).toBe('abXYZd'))
@@ -3847,7 +3847,7 @@ describe('editor keyboard handler', () => {
 
     executeEditorContextMenuCommand('cut', store, node(), input, textCommandState(vim))
 
-    expect(vim.finishReplace).toHaveBeenCalledWith(input, false, true)
+    expect(vim.finishReplace).toHaveBeenCalledWith(input, 'preserve-selection')
     expect(vim.mode).toBe('normal')
 
     await vi.waitFor(() => expect(node().text).toBe(''))

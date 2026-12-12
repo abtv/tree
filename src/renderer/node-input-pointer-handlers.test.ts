@@ -4,6 +4,7 @@ import {
   continueReplaceClickAfterBlur,
   beginReplaceClick,
   beginReplaceSession,
+  rememberReplaceWord,
   createVimEditSessionState,
 } from './vim-edit-session'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -319,7 +320,7 @@ describe('mouse down', () => {
     expect(input.classList.contains('select-all')).toBe(false)
     expect(endTextSession).toHaveBeenCalledOnce()
     expect(f.deps.finishVimInsert).toHaveBeenCalledExactlyOnceWith(input)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, false, false)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'interruption')
     expect(f.commandState.pending).toBeUndefined()
   })
 
@@ -331,7 +332,7 @@ describe('mouse down', () => {
     f.handlers().onMouseDown(event)
 
     expect(event.preventDefault).toHaveBeenCalledOnce()
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, false, true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
   })
 
   it('commits without rewriting a double-click selection', async () => {
@@ -341,7 +342,7 @@ describe('mouse down', () => {
 
     f.handlers().onMouseDown(mouse(input, { detail: 2 }))
 
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, false, true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(input, 'preserve-selection')
   })
 
   it('commits the original node without moving focus or writing into the pressed editor', async () => {
@@ -350,7 +351,7 @@ describe('mouse down', () => {
     beginReplaceSession(f.session, { nodeId: 'other', baseline: 'other', position: 0 })
     f.handlers().onMouseDown(mouse(textarea('hello')))
 
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, false, true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, 'preserve-selection')
     expect(f.session.replaceGesture.kind).toBe('pressed')
   })
 
@@ -423,10 +424,23 @@ describe('mouse down', () => {
 })
 
 describe('mouse up', () => {
+  it('keeps the original word when a small pointer movement leaves its selection intact', async () => {
+    const f = await fixture({ mode: 'replace' })
+    const input = textarea('hello word tail')
+    input.focus()
+    input.setSelectionRange(6, 10)
+    beginReplaceClick(f.session, 2)
+    rememberReplaceWord(f.session, { start: 6, end: 10 })
+
+    f.handlers().onMouseUp(mouse(input, { detail: 2 }))
+
+    expect(f.session.replace).toMatchObject({ position: 6, selectionEnd: 10 })
+  })
+
   it.each([false, true])('keeps a double-clicked word as the new Replace range (cross-node: %s)', async (moved) => {
     const f = await fixture({ mode: 'replace' })
 
-    beginReplaceClick(f.session)
+    beginReplaceClick(f.session, 2)
     if (moved) continueReplaceClickAfterBlur(f.session, true)
     const input = textarea('hello word tail')
     input.focus()

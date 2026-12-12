@@ -122,18 +122,27 @@ export type VimReplaceGesture =
       readonly kind: 'pressed' | 'settling'
       readonly identity: object
       readonly moved: boolean
+      /** On a double-click the browser selects the word after mousedown, before the first move. */
+      readonly word?: 'unread' | { start: number; end: number }
     }
 
 export function createVimEditSessionState(): VimEditSessionState {
   return { register: { kind: 'empty' }, replaceGesture: { kind: 'idle' } }
 }
 
-export function beginReplaceClick(state: VimEditSessionState): void {
+export function beginReplaceClick(state: VimEditSessionState, detail = 1): void {
   state.replaceGesture = {
     kind: 'pressed',
     identity: {},
     moved: false,
+    ...(detail === 2 ? { word: 'unread' as const } : {}),
   }
+}
+
+/** Capture the native word once, before the browser extends it into a word-by-word drag. */
+export function rememberReplaceWord(state: VimEditSessionState, selection: { start: number; end: number }): void {
+  const gesture = state.replaceGesture
+  if (gesture.kind === 'pressed' && gesture.word === 'unread') state.replaceGesture = { ...gesture, word: selection }
 }
 
 export function replaceClickMoved(state: VimEditSessionState): boolean {

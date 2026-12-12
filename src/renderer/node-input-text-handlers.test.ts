@@ -193,7 +193,7 @@ describe('composition transitions', () => {
 
     f.handlers().onCompositionStart({ currentTarget: input } as never)
 
-    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, false, true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledExactlyOnceWith(undefined, 'preserve-selection')
     expect(f.deps.composition.owns(input)).toBe(true)
   })
 

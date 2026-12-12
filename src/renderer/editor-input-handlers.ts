@@ -147,7 +147,7 @@ export function createEditorKeyDownHandler({
         vim.nodeVisual.shift(direction, 1, true)
       } else {
         if (vim?.mode === 'replace') {
-          vim.finishReplace(event.currentTarget, false, true)
+          vim.finishReplace(event.currentTarget, 'preserve-selection')
         }
         if (vim?.mode === 'normal' || vim?.mode === 'visual') clearPending(vim.commandState)
         const selection = getSelectionRange(event.currentTarget)
@@ -190,7 +190,7 @@ export function createEditorKeyDownHandler({
     if (vim !== undefined && vim.mode === 'replace' && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault()
       if (event.key === 'Escape') {
-        const committed = vim.finishReplace(event.currentTarget, true, false, true)
+        const committed = vim.finishReplace(event.currentTarget, 'escape')
         vim.setMode('normal')
         if (!committed) {
           const prior = vim.getCaretState(node.id, cursor, node.attachment !== undefined && cursor === node.text.length)

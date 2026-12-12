@@ -187,7 +187,7 @@ describe('Replace completion', () => {
     f.session.replace!.typed = 'X'
     vi.spyOn(f.store, 'replaceTextRange').mockReturnValueOnce(false)
 
-    expect(finishReplaceSession(f.deps, undefined, true, false, true)).toBe(false)
+    expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(false)
 
     expect(f.commandState.lastChange).toBe(previous)
     expect(f.session.replace?.typed).toBe('X')
@@ -201,14 +201,14 @@ describe('Replace completion', () => {
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0, count: 2 })
     f.session.replace!.typed = 'XY'
 
-    expect(finishReplaceSession(f.deps, undefined, true, false, true)).toBe(true)
+    expect(finishReplaceSession(f.deps, undefined, 'escape')).toBe(true)
     expect(f.node().text).toBe('XYXYo')
     expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 2 })
 
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'XYXYo', position: 0, count: 2 })
     f.session.replace!.typed = 'ab'
 
-    expect(finishReplaceSession(f.deps, undefined, false)).toBe(true)
+    expect(finishReplaceSession(f.deps)).toBe(true)
     expect(f.node().text).toBe('abXYo')
     expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'ab', replaced: 2, count: 1 })
   })
@@ -224,13 +224,13 @@ describe('Replace completion', () => {
   })
 
   it.each([
-    { present: true, preserve: false, retreat: false, attached: false, same: true },
-    { present: false, preserve: false, retreat: true, attached: false, same: false },
-    { present: true, preserve: true, retreat: false, attached: true, same: true },
-    { present: false, preserve: true, retreat: false, attached: false, same: true },
-  ])(
-    'commits once with correct publication timing: $present/$preserve/$retreat/$attached/$same',
-    async ({ present, preserve, retreat, attached, same }) => {
+    { present: true, reason: 'interruption', preserve: false, cursor: 3, attached: false, same: true },
+    { present: false, reason: 'history', preserve: false, cursor: 2, attached: false, same: false },
+    { present: true, reason: 'preserve-selection', preserve: true, cursor: 3, attached: true, same: true },
+    { present: false, reason: 'preserve-selection', preserve: true, cursor: 3, attached: false, same: true },
+  ] as const)(
+    'commits once with correct publication timing: $present/$reason/$attached/$same',
+    async ({ present, reason, preserve, cursor, attached, same }) => {
       const f = await fixture(attached)
       if (!same) f.authority.nodeId = 'other'
 
@@ -239,12 +239,12 @@ describe('Replace completion', () => {
       const element = present ? input('native selection') : undefined
       if (element instanceof HTMLTextAreaElement) element.setSelectionRange(1, 4)
 
-      expect(finishReplaceSession(f.deps, element, retreat, preserve)).toBe(true)
+      expect(finishReplaceSession(f.deps, element, reason)).toBe(true)
       expect(f.node().text).toBe('hXYlo')
       expect(f.commandState.lastChange).toEqual({ kind: 'overwrite', text: 'XY', replaced: 2, count: 1 })
       expect(f.applyCaretState).toHaveBeenCalledWith(
         'node',
-        { cursor: retreat ? 2 : 3, imageActive: false },
+        { cursor, imageActive: false },
         false,
         preserve ? 'preserve-selection' : present ? 'immediate' : 'after-edit',
       )
@@ -285,7 +285,7 @@ describe('command interruption policy', () => {
           input,
           completed,
         ),
-      finishReplace: (input, retreat, preserve) => finishReplaceSession(f.deps, input, retreat, preserve),
+      finishReplace: (input, reason) => finishReplaceSession(f.deps, input, reason),
       applyCaretState: f.applyCaretState,
       nodeVisual: {
         exit: () => {
@@ -606,7 +606,8 @@ describe('Vim editing switch', () => {
       )
       if (!enabled) {
         expect(f.switchDeps.finishVimInsert.mock.calls).toEqual(focused ? [[f.element]] : [])
-        expect(f.switchDeps.finishVimReplace).toHaveBeenCalledWith(focused ? f.element : undefined, false, true)
+        const input = focused ? f.element : undefined
+        expect(f.switchDeps.finishVimReplace).toHaveBeenCalledWith(input, 'preserve-selection')
         expect(f.switchDeps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
       }
     },

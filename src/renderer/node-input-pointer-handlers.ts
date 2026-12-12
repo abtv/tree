@@ -6,6 +6,7 @@ import {
   prepareVimCommand,
   prepareVimPointerPress,
   startVimReplace,
+  type FinishReplace,
   type VimTextCommandState,
 } from './vim-session-finish'
 import type { NodeInputBindings } from './NodeInput'
@@ -37,7 +38,7 @@ interface PointerHandlerDeps {
   ) => void
   changeVimMode: (mode: VimMode) => void
   finishVimInsert: (input: HTMLElement, completed?: boolean) => void
-  finishVimReplace: (input?: HTMLElement, retreat?: boolean, preserveSelection?: boolean) => boolean
+  finishVimReplace: FinishReplace
   setSelectAllNodeId: (nodeId: string | undefined) => void
   shortcuts?: ShortcutProfile | undefined
 }
@@ -179,11 +180,15 @@ export function createPointerHandlers(
         // caret or double-clicked word as a new session. A dragged selection keeps its existing
         // interruption rule; a word selection stays visible until the first replacement key.
         const moved = replaceClickMoved(session)
+        const gesture = session.replaceGesture
         if (!takeReplaceClick(session)) return
         const input = event.currentTarget
         const selection = getSelectionRange(input)
+        const word = gesture.kind === 'idle' ? undefined : gesture.word
+        const selectedWord =
+          selection.start !== selection.end &&
+          (word === 'unread' || (word?.start === selection.start && word.end === selection.end))
         // A drag that began elsewhere and was released over this input must not start its session.
-        const selectedWord = event.detail === 2 && selection.start !== selection.end
         if (input.ownerDocument.activeElement !== input || (selection.start !== selection.end && !selectedWord)) {
           if (moved) changeVimMode('normal')
           return

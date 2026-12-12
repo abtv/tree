@@ -16,6 +16,7 @@ import {
   typeInto,
   writeClipboardText,
 } from './fixtures'
+import { doubleClickDragText } from './text-pointer'
 
 const launchTree = (userDataDir: string) => launchTreeBase(userDataDir, { initialMode: 'normal' })
 
@@ -35,6 +36,28 @@ function seedAttachmentImage(userDataDir: string, attachmentId: string): void {
 // shifted-key order of Normal commands, native text-editing keys, application shortcuts, pointer and blur
 // interruptions, the system clipboard and committed Replace baselines.
 test.describe('Vim editing: text editing', () => {
+  // @requirement PRODUCT.md §20.2.6
+  test('keeps a native word drag distinct from a Replace click', { tag: '@input' }, async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'root', text: 'alpha beta gamma', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+    })
+    const { window } = await launchTree(userDataDir)
+    const editor = node(window, 1)
+    await pressShifted(window, 'R')
+
+    await doubleClickDragText(window, editor, 13, 2)
+
+    await expect(editor).toHaveJSProperty('selectionStart', 0)
+    await expect(editor).toHaveJSProperty('selectionEnd', 16)
+    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+
+    await window.keyboard.type('X')
+    await window.keyboard.press('Escape')
+
+    expect(await editor.inputValue()).toBe('Xlpha beta gamma')
+  })
+
   // @requirement PRODUCT.md §20.2.16
   test(
     'restores the Normal caret after a counted change across an empty line',
@@ -517,6 +540,22 @@ test.describe('Vim editing: text editing', () => {
         await setCursor(editor, 0)
         await window.keyboard.press('R')
         await window.keyboard.type('X')
+        const source = await editor.boundingBox()
+        if (source === null) throw new Error('The source node was not rendered.')
+
+        await window.mouse.move(source.x + 2, source.y + source.height / 2)
+        await window.mouse.down()
+        await window.mouse.move(source.x + 32, source.y + source.height / 2, { steps: 5 })
+        await window.mouse.up()
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+        await expect(editor).toHaveJSProperty('selectionStart', 0)
+        expect(await editor.evaluate((el: HTMLTextAreaElement) => el.selectionEnd)).toBeGreaterThan(1)
+
+        await window.keyboard.type('Y')
+
+        await expect(editor).toHaveValue('Ybcd')
+
         const box = await node(window, 2).boundingBox()
         if (box === null) throw new Error('The peer node was not rendered.')
 
@@ -525,7 +564,7 @@ test.describe('Vim editing: text editing', () => {
         await window.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 5 })
         await window.mouse.up()
 
-        await expect(editor).toHaveValue('Xbcd')
+        await expect(editor).toHaveValue('Ybcd')
         await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
       },
     )

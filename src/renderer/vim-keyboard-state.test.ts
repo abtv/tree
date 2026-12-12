@@ -5,7 +5,7 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import type { NodeVisualSelection } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
 import { createVimCommandState } from './vim-command-state'
-import { createVimEditSessionState } from './vim-edit-session'
+import { beginReplaceClick, createVimEditSessionState, settleReplaceClick, takeReplaceClick } from './vim-edit-session'
 import { createVimKeyboardState } from './vim-keyboard-state'
 
 afterEach(() => document.body.replaceChildren())
@@ -183,6 +183,32 @@ describe('session and command ports', () => {
     expect(f.deps.finishVimInsert).toHaveBeenCalledWith(element, true)
   })
 
+  it('waits for a settled gesture and a printable key before resuming an interrupted Replace', async () => {
+    const f = await fixture()
+    const element = input()
+    element.focus()
+    element.setSelectionRange(1, 1)
+    const vim = createVimKeyboardState({ ...f.deps, getMode: () => 'replace' }, f.node())
+
+    beginReplaceClick(f.session)
+
+    expect(vim.handleReplaceKey(element, 'X')).toBe(false)
+    expect(f.session.replace).toBeUndefined()
+
+    settleReplaceClick(f.session)
+
+    expect(vim.handleReplaceKey(element, 'Y')).toBe(false)
+
+    takeReplaceClick(f.session)
+
+    expect(vim.handleReplaceKey(element, 'Shift')).toBe(false)
+    expect(vim.handleReplaceKey(element, 'Backspace')).toBe(false)
+    expect(f.session.replace).toBeUndefined()
+
+    expect(vim.handleReplaceKey(element, 'Z')).toBe(true)
+    expect(element.value).toBe('hZllo')
+  })
+
   it('projects accepted Replace keys and rejects keys without pending work', async () => {
     const f = await fixture()
     const element = input()
@@ -202,8 +228,8 @@ describe('session and command ports', () => {
     expect(element.value).toBe('hXllo')
     expect(element.selectionStart).toBe(2)
     expect(element.selectionEnd).toBe(2)
-    expect(f.vim.finishReplace(element, true, true)).toBe(true)
-    expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, true, true, undefined)
+    expect(f.vim.finishReplace(element, 'escape')).toBe(true)
+    expect(f.deps.finishVimReplace).toHaveBeenCalledWith(element, 'escape')
   })
 
   it('moves the real store boundary before synchronizing image focus', async () => {
