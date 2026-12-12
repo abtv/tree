@@ -18,6 +18,8 @@ The shared smoke scenario (`e2e/smoke/scenario.mts`) exercises Insert, Find, his
 
 ## Mode and command families
 
+Backspace on an empty node (§§8.2, 20.2.19) interrupts counted and structural Insert only when the node is removed. `src/renderer/App.vim-repeat.test.tsx` exercises the next Escape and dot commands. `src/renderer/vim-session-finish.test.ts` rejects an unrelated input. `e2e/electron/inline-expansion.spec.ts` checks focus transfer, typing, Undo and dot after native removal.
+
 Replace continuation (§§20.2.4–6, 28.1) is covered by the real-store tests in `src/renderer/use-node-input-bindings.test.tsx` for separate undo steps, selected words and pointer interruptions. `e2e/electron/claude-answers.spec.ts` checks the question, subsequent typing and a blocked save. `e2e/electron/vim-text-editing.spec.ts` and `e2e/electron/context-menu.spec.ts` cover native character and word drags and menu dismissal.
 
 Whole-node Visual (§20.2.23) consumes its count and prefix even when the mode stays active. The handler and input binding tests check rejected commands and interrupted `gJ`. The native arrow and shifted continuation in `e2e/electron/vim-navigation-and-visual.spec.ts` verify the focused end of the extended range.

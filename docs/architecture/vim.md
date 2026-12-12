@@ -58,6 +58,8 @@ Each caret transition performs constant-time arithmetic and retains only a curso
 
 #### 21.1.3 Edit Session and Command State Owners
 
+`finishInsertSession` consumes the plain and structural recordings together. Only Escape can publish a repeatable change. The same text diff and bounded count supply any remaining copies after the session's registered input matches. A successful structural Backspace interrupts recording explicitly because removing the focused editor can skip blur.
+
 The keyboard and context menu read the current mode from `CaretProjectionState` on each access. A command can therefore observe a mode transition it just requested before React renders it. For example, Select All can finish Replace and immediately select the committed text in character Visual mode.
 
 `VimReplaceFinish` names the reason for finishing a draft. `vim-session-finish.ts` uses it to decide whether to retreat, apply repetitions or preserve the native selection. Replace can stay active without a draft after a text read or a drag. When the pointer is idle, focus restoration or the next printable key resumes from the editor's current text and caret. An existing draft, including a deferred commit, takes precedence. On the first pointer move after a double-click, the gesture records the native word boundaries before the browser extends the selection. On release, only the unchanged word qualifies for whole-word replacement.

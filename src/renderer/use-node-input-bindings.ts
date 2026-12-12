@@ -380,10 +380,6 @@ export function useNodeInputBindings({
     [clearFrozenPointerListener],
   )
 
-  const finishStructuralInsert = useCallback((input: HTMLElement): void => {
-    sessionFinish.finishStructuralInsertSession({ commandState: vimCommandState.current }, input)
-  }, [])
-
   const revealVerticalCaret = useCallback(
     (visual?: { nodeId: string; cursor: number }): void => {
       const projection = caretProjection.current
@@ -595,19 +591,18 @@ export function useNodeInputBindings({
   useEffect(() => store.registerPendingEditFinisher(finishPendingEdits), [store, finishPendingEdits])
 
   const finishVimInsert = useCallback(
-    (input: HTMLElement, completed = false): void => {
-      sessionFinish.finishInsertSession(
+    (input: HTMLElement, completion?: 'escape') => {
+      return sessionFinish.finishInsertSession(
         {
-          finishStructuralInsert,
           session: vimSession.current,
           commandState: vimCommandState.current,
           getInput: (id) => inputs.current.get(id),
         },
         input,
-        completed,
+        completion,
       )
     },
-    [finishStructuralInsert, vimSession, vimCommandState],
+    [vimSession, vimCommandState],
   )
 
   // The context-menu and native-paste paths resolve the same renderer-local session state as the

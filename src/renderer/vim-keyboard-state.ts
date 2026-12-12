@@ -1,5 +1,5 @@
 import { applyReplaceKey, beginInsertSession, type VimEditSessionState } from './vim-edit-session'
-import { countedInsertCopies, resumeVimReplace, startVimReplace } from './vim-session-finish'
+import { resumeVimReplace, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
@@ -96,7 +96,6 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
         ...(count !== undefined && count > 1 ? { count } : {}),
       })
     },
-    countedInsertCopies: (input) => countedInsertCopies(session, input),
     handleReplaceKey: (input, key) => {
       if (session.replace === undefined && key.length === 1 && getMode() === 'replace')
         resumeVimReplace(store, session, node.id, input)

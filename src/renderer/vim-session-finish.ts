@@ -1,7 +1,6 @@
 import type { EditorStore } from '../application/editor-store'
 import { requireNode } from '../domain/document'
 import { characterBoundaries } from '../domain/text-characters'
-import { canRepeatVimText } from '../domain/vim-repeat-limits'
 import { getCaret, hasMultiCharacterSelection, nodeText, readEditableContent, setEditableText } from './editor-dom'
 import { editCaretTransition, type VimCaretState } from './vim-caret-transition'
 import {
@@ -17,7 +16,6 @@ import {
   beginReplaceSession,
   continueReplaceClickAfterBlur,
   countedReplaceSession,
-  diffTypedText,
   insertRepeatChange,
   resolveReplaceCommit,
   takeInsertSession,
@@ -28,7 +26,7 @@ import {
 } from './vim-edit-session'
 import type { VimMode } from './vim-editing'
 import type { NodeVisualSelection } from './node-input-types'
-import type { VimKeyboardState, VimReplaceFinish } from './vim-keyboard-types'
+import type { VimInsertCopies, VimKeyboardState, VimReplaceFinish } from './vim-keyboard-types'
 
 type Authority = { nodeId?: string; caret: VimCaretState }
 type ApplyCaretState = (
@@ -250,34 +248,6 @@ export function prepareVimPointerPress(
   if (deps.getMode() === 'visual' && press.button === 0 && !press.contextMenu) deps.changeVimMode('normal')
 }
 
-export function finishStructuralInsertSession(deps: { commandState: VimCommandState }, input: HTMLElement): void {
-  const { commandState } = deps
-  const session = takeStructuralInsert(commandState)
-  if (session === undefined) return
-  const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-  recordRepeatChange(commandState, structuralRepeatChange(session, text))
-}
-
-/**
- * The copies a counted `i`, `a`, `I`, or `A` session (`3ia<Esc>`) adds when Escape completes it: its
- * typed text the remaining number of times, inserted at the caret. Read before the session finishes,
- * so `.` records the typed text once with its count.
- */
-export function countedInsertCopies(
-  session: VimEditSessionState,
-  input: HTMLElement,
-): { nodeId: string; position: number; text: string } | undefined {
-  const pending = session.insert
-  if (pending === undefined || pending.change.kind !== 'insert') return undefined
-  const count = pending.change.count ?? 1
-  if (count <= 1) return undefined
-  const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-  const { insertedText } = diffTypedText(pending.baseline, text, pending.position)
-  if (insertedText === '') return undefined
-  if (!canRepeatVimText(insertedText, count)) return undefined
-  return { nodeId: pending.nodeId, position: getCaret(input), text: insertedText.repeat(count - 1) }
-}
-
 export function startVimReplace(
   store: EditorStore,
   session: VimEditSessionState,
@@ -396,32 +366,37 @@ export function finishPendingEditSessions(deps: {
 }
 
 /**
- * Finish the pending Insert session. Structural and plain sessions are recorded for `.` only
- * when Escape completes them. Every other finish (blur,
- * pointer, navigation, shortcut, toggle, flush) consumes it and keeps the previous repeatable
- * change (PRODUCT §20.2.19). The registered-input check is the fail-closed backstop against a
- * session that crossed to another node without a blur consuming it first.
+ * Consume the recording once. Escape uses the same validated text change for dot and the
+ * remaining copies of a counted Insert. A removed input can miss its blur entirely.
  */
 export function finishInsertSession(
   deps: {
-    finishStructuralInsert: (input: HTMLElement) => void
     session: VimEditSessionState
     commandState: VimCommandState
     getInput: (id: string) => HTMLElement | undefined
   },
   input: HTMLElement,
-  completed = false,
-): void {
-  const { finishStructuralInsert, session: sessionState, commandState, getInput } = deps
-  if (completed) finishStructuralInsert(input)
-  else takeStructuralInsert(commandState)
-  const session = takeInsertSession(sessionState)
-  if (session === undefined) return
-  if (!completed) return
-  if (getInput(session.nodeId) !== input) return
+  completion?: 'escape',
+): VimInsertCopies | undefined {
+  const { commandState, getInput } = deps
+  const structural = takeStructuralInsert(commandState)
+  const session = takeInsertSession(deps.session)
+  if (completion !== 'escape') return
+
+  if (structural !== undefined) {
+    const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+    recordRepeatChange(commandState, structuralRepeatChange(structural, text))
+    return
+  }
+  if (session === undefined || getInput(session.nodeId) !== input) return
   const finalText = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
   const change = insertRepeatChange(session, finalText)
-  if (change !== undefined) recordRepeatChange(commandState, change)
+  if (change === undefined) return
+  recordRepeatChange(commandState, change)
+
+  // insertRepeatChange has already bounded the count against the typed text.
+  if (change.kind !== 'insert' || !change.insertedText || change.count === undefined || change.count <= 1) return
+  return { nodeId: session.nodeId, position: getCaret(input), text: change.insertedText.repeat(change.count - 1) }
 }
 
 export function switchVimEditing(

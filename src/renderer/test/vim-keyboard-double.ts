@@ -85,7 +85,6 @@ export function createVimKeyboardDouble(
     beginInsert: vi.fn(),
     finishInsert: vi.fn(),
     beginReplace: vi.fn(),
-    countedInsertCopies: vi.fn(() => undefined),
     handleReplaceKey: vi.fn(() => false),
     finishReplace: vi.fn(() => false),
     moveBoundary: vi.fn(),

@@ -4,6 +4,74 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { createAppHarness, settleApp } from './test/app-harness'
 
+// @requirement PRODUCT.md §8.2
+// @requirement PRODUCT.md §20.2.19
+it('does not repeat the neighboring text when Backspace removes the counted Insert editor', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'ABC', children: [] },
+        { id: 'empty', text: '', children: [] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'empty' },
+  })
+  const empty = screen.getByRole('textbox', { name: 'Node 2' })
+  const previous = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(empty)
+
+  for (const key of ['3', 'i', 'Backspace']) await f.press(empty, key)
+
+  expect(previous).toHaveFocus()
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+  expect(f.selection(previous)).toEqual({ start: 3, end: 3 })
+
+  await f.press(previous, 'Escape')
+
+  expect(f.snapshot().document.roots).toEqual([{ id: 'a', text: 'ABC', children: [] }])
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+  expect(f.selection(previous)).toEqual({ start: 2, end: 3 })
+})
+
+it.each(['o', 'O', 'c', 's'])('preserves dot when Backspace removes the node created by %s', async (command) => {
+  const visual = command === 'c' || command === 's'
+  const roots = [{ id: 'a', text: 'ABC', children: [] }]
+  if (visual) roots.push({ id: 'b', text: 'row', children: [] })
+  const f = await createAppHarness({ vimEnabled: true, document: { roots } })
+  const active = () => document.activeElement as HTMLElement
+  await f.focus(screen.getByRole('textbox', { name: 'Node 1' }), 0)
+  await f.press(active(), 'x')
+  if (visual) {
+    await f.press(active(), 'j')
+    await f.press(active(), 'V', { shiftKey: true })
+  }
+  await f.press(active(), command, { shiftKey: command === 'O' })
+
+  expect(active()).toHaveValue('')
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+
+  for (const key of ['Backspace', 'Escape', '0', '.']) await f.press(active(), key)
+
+  expect(f.snapshot().document.roots).toEqual([{ id: 'a', text: 'C', children: [] }])
+  expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+})
+
+it('keeps counted Insert when Backspace cannot remove the only root', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: { roots: [{ id: 'a', text: '', children: [] }] },
+  })
+  const input = screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(input)
+
+  for (const key of ['3', 'i', 'Backspace']) await f.press(input, key)
+  await f.input(input, 'Z', 1)
+  await f.press(input, 'Escape')
+
+  expect(f.node('a').text).toBe('ZZZ')
+})
+
 // @requirement PRODUCT.md §20.2.19
 it.each(['create sibling', 'toggle strikethrough'])(
   'ends counted Insert capture on %s at the same node',

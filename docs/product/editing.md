@@ -306,6 +306,8 @@ After the deletion:
 
 When the deleted node is a visible descendant shown by inline expansion (§2.4), rule 2 selects its own parent with the caret at the end of its text and leaves the location unchanged. Only an explicit command — `Cmd+.`, `gd`, or the node's enter control — changes the location.
 
+In Vim Insert, a successful deletion keeps Insert mode and interrupts recording (§20.2.19). The previous change remains available for `.`, and the deleted node's count cannot repeat text in the destination. A refused deletion keeps the recording.
+
 This is an explicit user action; §19 forbids automatic deletion of empty nodes.
 
 ### 8.3 Backspace at the Beginning of a Nonempty Node

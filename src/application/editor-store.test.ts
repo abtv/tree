@@ -318,7 +318,7 @@ describe('EditorStore', () => {
         (store: EditorStore) => store.pasteNodeForest('root', 'after', { nodes: [source], sourceIds: [] }),
         false,
       ],
-      ['empty deletion', (store: EditorStore) => store.deleteEmptySelected()],
+      ['empty deletion', (store: EditorStore) => store.deleteEmptySelected(), false],
       ['reorder', (store: EditorStore) => store.moveNodeTo('root', 2)],
     ] as const)('preserves state for %s and permits it after recovery', async (_name, command, result?: false) => {
       const clock = new FakeClock()
@@ -3248,10 +3248,11 @@ describe('EditorStore', () => {
 
     await store.initialize()
 
-    store.deleteEmptySelected()
+    const removed = store.deleteEmptySelected()
 
     const state = store.getSnapshot()
 
+    expect(removed).toBe(false)
     expect(state.status).toBe('ready')
     if (state.status === 'ready') {
       expect(state.document.roots.map((node) => node.id)).toEqual(['root'])
@@ -3273,10 +3274,11 @@ describe('EditorStore', () => {
 
     await store.initialize()
 
-    store.deleteEmptySelected()
+    const removed = store.deleteEmptySelected()
 
     const state = store.getSnapshot()
 
+    expect(removed).toBe(true)
     expect(state.status).toBe('ready')
     if (state.status === 'ready') {
       expect(state.document.roots.map((node) => node.id)).toEqual(['r2'])
@@ -3293,8 +3295,10 @@ describe('EditorStore', () => {
     const store = new EditorStore(nonEmpty, ids('unused'))
 
     await store.initialize()
-    store.deleteEmptySelected()
 
+    const removed = store.deleteEmptySelected()
+
+    expect(removed).toBe(false)
     expect(store.getSnapshot()).toMatchObject({ status: 'ready', document: { roots: [{ children: [{ id: 'a' }] }] } })
 
     const emptyParent = loadedState(
@@ -3304,8 +3308,10 @@ describe('EditorStore', () => {
     const parentStore = new EditorStore(emptyParent, ids('unused'))
 
     await parentStore.initialize()
-    parentStore.deleteEmptySelected()
 
+    const removedParent = parentStore.deleteEmptySelected()
+
+    expect(removedParent).toBe(false)
     expect(parentStore.getSnapshot()).toMatchObject({
       status: 'ready',
       document: { roots: [{ id: 'root' }] },

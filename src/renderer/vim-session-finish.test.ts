@@ -5,11 +5,9 @@ import { createRealStoreHarness } from './test/real-store-harness'
 import { beginStructuralOpen, clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
 import { beginInsertSession, beginReplaceSession, createVimEditSessionState } from './vim-edit-session'
 import {
-  countedInsertCopies,
   finishInsertSession,
   finishPendingEditSessions,
   finishReplaceSession,
-  finishStructuralInsertSession,
   prepareVimCommand,
   startVimReplace,
   switchVimEditing,
@@ -61,14 +59,15 @@ describe('structural and plain Insert completion', () => {
 
     beginStructuralOpen(commandState, 'node', 'after')
     const element = input('created', rich)
+    const deps = { commandState, session: createVimEditSessionState(), getInput: () => element }
 
-    finishStructuralInsertSession({ commandState }, element)
+    finishInsertSession(deps, element, 'escape')
 
     expect(commandState.lastChange).toEqual({ kind: 'structural-open', position: 'after', text: 'created' })
 
     const change = commandState.lastChange
 
-    finishStructuralInsertSession({ commandState }, input('ignored'))
+    finishInsertSession(deps, input('ignored'), 'escape')
 
     expect(commandState.lastChange).toBe(change)
   })
@@ -93,13 +92,11 @@ describe('structural and plain Insert completion', () => {
         position: 5,
         change: { kind: 'insert', entry: 'i' },
       })
-      const finishStructuralInsert = vi.fn()
-      const deps = { ...f.deps, finishStructuralInsert, getInput: () => (matching ? element : undefined) }
+      const deps = { ...f.deps, getInput: () => (matching ? element : undefined) }
 
-      finishInsertSession(deps, element, completed)
+      const copies = finishInsertSession(deps, element, completed ? 'escape' : undefined)
 
-      if (completed) expect(finishStructuralInsert).toHaveBeenCalledWith(element)
-      else expect(finishStructuralInsert).not.toHaveBeenCalled()
+      expect(copies).toBeUndefined()
       expect(f.session.insert).toBeUndefined()
       if (records)
         expect(f.commandState.lastChange).toEqual({
@@ -113,7 +110,7 @@ describe('structural and plain Insert completion', () => {
 
       const recorded = f.commandState.lastChange
 
-      finishInsertSession(deps, element, true)
+      finishInsertSession(deps, element, 'escape')
 
       expect(f.commandState.lastChange).toBe(recorded)
     },
@@ -133,11 +130,34 @@ describe('counted Insert copies', () => {
     const element = input('axyb', rich)
     if (element instanceof HTMLTextAreaElement) element.setSelectionRange(3, 3)
 
-    const copies = countedInsertCopies(session, element)
+    const deps = { session, commandState: createVimCommandState(), getInput: () => element }
+
+    const copies = finishInsertSession(deps, element, 'escape')
 
     expect(copies?.nodeId).toBe('node')
     expect(copies?.text).toBe('xyxy')
     if (!rich) expect(copies?.position).toBe(3)
+    expect(deps.commandState.lastChange).toMatchObject({ kind: 'insert', count: 3, insertedText: 'xy' })
+    expect(finishInsertSession(deps, element, 'escape')).toBeUndefined()
+  })
+
+  it('discards both dot capture and counted copies if another editor receives Escape', () => {
+    const session = createVimEditSessionState()
+    beginInsertSession(session, {
+      nodeId: 'removed',
+      baseline: '',
+      position: 0,
+      change: { kind: 'insert', entry: 'i', count: 3 },
+    })
+    const commandState = createVimCommandState()
+    const previous = { kind: 'delete', motion: 'l', count: 1 } as const
+    commandState.lastChange = previous
+
+    const copies = finishInsertSession({ session, commandState, getInput: () => undefined }, input('ABC'), 'escape')
+
+    expect(copies).toBeUndefined()
+    expect(session.insert).toBeUndefined()
+    expect(commandState.lastChange).toBe(previous)
   })
 
   it.each([
@@ -145,11 +165,16 @@ describe('counted Insert copies', () => {
     ['a change session', { kind: 'change', motion: 'w', count: 3 } as const, 'abc'],
     ['an uncounted Insert', { kind: 'insert', entry: 'i' } as const, 'abc'],
     ['a counted Insert that inserted nothing', { kind: 'insert', entry: 'i', count: 2 } as const, 'ab'],
+    ['an excessive count', { kind: 'insert', entry: 'i', count: Number.MAX_SAFE_INTEGER } as const, 'abc'],
+    ['a deletion only', { kind: 'insert', entry: 'i', count: 3 } as const, 'a'],
   ])('adds nothing for %s', (_name, change, text) => {
     const session = createVimEditSessionState()
     if (change !== undefined) beginInsertSession(session, { nodeId: 'node', baseline: 'ab', position: 1, change })
 
-    expect(countedInsertCopies(session, input(text))).toBeUndefined()
+    const element = input(text)
+    const deps = { session, commandState: createVimCommandState(), getInput: () => element }
+
+    expect(finishInsertSession(deps, element, 'escape')).toBeUndefined()
   })
 })
 
@@ -275,16 +300,8 @@ describe('command interruption policy', () => {
         return mode
       },
       commandState: f.commandState,
-      finishInsert: (input, completed) =>
-        finishInsertSession(
-          {
-            ...f.deps,
-            getInput: () => element,
-            finishStructuralInsert: (input) => finishStructuralInsertSession(f.deps, input),
-          },
-          input,
-          completed,
-        ),
+      finishInsert: (input, completion) =>
+        finishInsertSession({ ...f.deps, getInput: () => element }, input, completion),
       finishReplace: (input, reason) => finishReplaceSession(f.deps, input, reason),
       applyCaretState: f.applyCaretState,
       nodeVisual: {
@@ -510,14 +527,7 @@ describe('Vim editing switch', () => {
         changeVimMode: () => events.push('mode'),
         finishVimInsert: (input) => {
           events.push('insert')
-          finishInsertSession(
-            {
-              ...f.deps,
-              finishStructuralInsert: (input) => finishStructuralInsertSession(f.deps, input),
-              getInput: () => element,
-            },
-            input,
-          )
+          finishInsertSession({ ...f.deps, getInput: () => element }, input)
         },
         finishVimReplace: () => {
           events.push('replace')

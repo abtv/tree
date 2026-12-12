@@ -178,9 +178,9 @@ describe('session and command ports', () => {
       change: { kind: 'insert', entry: 'i' },
     })
 
-    f.vim.finishInsert(element, true)
+    f.vim.finishInsert(element, 'escape')
 
-    expect(f.deps.finishVimInsert).toHaveBeenCalledWith(element, true)
+    expect(f.deps.finishVimInsert).toHaveBeenCalledWith(element, 'escape')
   })
 
   it('waits for a settled gesture and a printable key before resuming an interrupted Replace', async () => {

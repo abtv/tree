@@ -129,6 +129,12 @@ export type VimFoldCommand = NodeFoldCommand | 'close-all' | 'open-all'
 /** Escape alone completes a count. History also retreats. A text read keeps the mode and selection. */
 export type VimReplaceFinish = 'escape' | 'history' | 'interruption' | 'preserve-selection' | 'text-read'
 
+export interface VimInsertCopies {
+  nodeId: string
+  position: number
+  text: string
+}
+
 export interface VimKeyboardState {
   mode: VimMode
   register: { current: VimRegister }
@@ -136,16 +142,10 @@ export interface VimKeyboardState {
   commandState: VimCommandState
   beginInsert: (nodeId: string, baseline: string, position: number, change: VimTextChange) => void
   /**
-   * Finish the pending Insert session. Only Escape completes it (`completed = true`) and records its
-   * diff for `.`; every other caller passes no flag, consumes the plain session, and keeps the
-   * previous repeatable change (PRODUCT §20.2.19). Structural sessions follow the same rule.
+   * Only Escape records the completed edit for dot and returns any remaining counted copies.
+   * Interruptions discard both plain and structural recording and keep the previous change.
    */
-  finishInsert: (input: HTMLElement, completed?: boolean) => void
-  /**
-   * The copies Escape adds to a counted `i`, `a`, `I`, or `A` session: its typed text the remaining
-   * number of times, at the caret. Undefined when the session has no count or inserted nothing.
-   */
-  countedInsertCopies: (input: HTMLElement) => { nodeId: string; position: number; text: string } | undefined
+  finishInsert: (input: HTMLElement, completion?: 'escape') => VimInsertCopies | undefined
   /** `count` is the count of a counted `R`, whose typed text Escape repeats. */
   beginReplace: (nodeId: string, input: HTMLElement, baseline: string, position: number, count?: number) => void
   handleReplaceKey: (input: HTMLElement, key: string) => boolean

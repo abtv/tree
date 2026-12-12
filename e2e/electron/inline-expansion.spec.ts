@@ -77,7 +77,7 @@ describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) =
   test(
     'Backspace on an empty row returns to the end of the preceding expanded child',
     { tag: '@input' },
-    async ({ userDataDir }) => {
+    async ({ userDataDir }, testInfo) => {
       seedDocument(userDataDir, {
         document: {
           roots: [
@@ -96,6 +96,11 @@ describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) =
       await window.getByRole('button', { name: 'Expand node 1' }).click()
       await window.getByRole('button', { name: 'Expand node 2' }).click()
       await node(window, 4).focus()
+      if (mode === 'vim') {
+        await window.keyboard.press('Escape')
+        await window.keyboard.type('3i')
+        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      }
 
       await window.keyboard.press('Backspace')
 
@@ -107,6 +112,17 @@ describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) =
       await window.keyboard.type('!')
 
       await expect(node(window, 3)).toHaveValue('Last child!')
+
+      if (mode === 'vim') {
+        // Unmounting the deleted editor may not dispatch blur. Its count must not reach this field.
+        await window.keyboard.press('Escape')
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+        await expect(node(window, 3)).toHaveValue('Last child!')
+        await expect(node(window, 3)).toHaveJSProperty('selectionStart', 10)
+        await expect(node(window, 3)).toHaveJSProperty('selectionEnd', 11)
+        await window.screenshot({ path: testInfo.outputPath('insert-after-removal.png') })
+      }
 
       await window.keyboard.press('Meta+z')
 
@@ -594,6 +610,21 @@ test.describe('inline node expansion (Vim editing only)', () => {
     await window.keyboard.press('u')
 
     await expect.poll(() => nodeTexts(window)).toEqual(['Inbox', '', 'Inserted', 'Next task'])
+
+    // Deleting an empty opened row must not capture its neighbor as the next dot change.
+    await node(window, 4).focus()
+    await window.keyboard.press('o')
+
+    await expect(node(window, 5)).toBeFocused()
+
+    await window.keyboard.press('Backspace')
+    await window.keyboard.press('Escape')
+
+    await expect(node(window, 4)).toBeFocused()
+
+    await window.keyboard.press('.')
+
+    await expect.poll(() => nodeTexts(window)).toEqual(['Inbox', '', 'Inserted', 'Next task', 'Inserted'])
   })
 
   // @requirement PRODUCT.md §20.2.10

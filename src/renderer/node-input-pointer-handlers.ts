@@ -37,7 +37,7 @@ interface PointerHandlerDeps {
     timing?: 'immediate' | 'after-edit' | 'preserve-selection',
   ) => void
   changeVimMode: (mode: VimMode) => void
-  finishVimInsert: (input: HTMLElement, completed?: boolean) => void
+  finishVimInsert: (input: HTMLElement) => void
   finishVimReplace: FinishReplace
   setSelectAllNodeId: (nodeId: string | undefined) => void
   shortcuts?: ShortcutProfile | undefined

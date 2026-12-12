@@ -2101,22 +2101,23 @@ export class EditorStore {
     return true
   }
 
-  public deleteEmptySelected(): void {
+  public deleteEmptySelected(): boolean {
     const state = this.runtime.ready()
-    if (this.isPersistenceLocked()) return
+    if (this.isPersistenceLocked()) return false
     const transition = deleteEmptySelectedTransition(
       state.document,
       state.location,
       (id) => state.expansion.expandedIds.has(id),
       this.services.workspaceTabs,
     )
-    if (transition === undefined) return
+    if (transition === undefined) return false
     this.applyStructural(
       transition.document,
       transition.location,
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
     )
     this.queueAttachmentCleanup()
+    return true
   }
 
   public moveSelectedTo(insertionIndex: number): void {

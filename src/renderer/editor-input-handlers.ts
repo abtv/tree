@@ -273,11 +273,7 @@ export function createEditorKeyDownHandler({
       if (vim.mode === 'insert' && event.key === 'Escape') {
         event.preventDefault()
         const input = event.currentTarget
-        // A counted `3i` adds the remaining copies of its typed text, read before the session ends.
-        const copies = vim.countedInsertCopies(input)
-        // Escape is the one completion that records the plain session's diff for `.`; every other
-        // finish path below consumes it without recording (PRODUCT §20.2.19).
-        vim.finishInsert(input, true)
+        const copies = vim.finishInsert(input, 'escape')
         clearCommandAssembly(vim.commandState)
         vim.setMode('normal')
         let end = cursor
@@ -410,7 +406,8 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key === '0') event.preventDefault()
     else if (event.key === 'Backspace' && node.text === '') {
       event.preventDefault()
-      store.deleteEmptySelected()
+      // Removing the editor can skip blur. A refused removal leaves its recording intact.
+      if (store.deleteEmptySelected() && vim?.mode === 'insert') vim.finishInsert(event.currentTarget)
     } else if (
       event.key === 'Backspace' &&
       !event.metaKey &&
