@@ -46,7 +46,7 @@ test(
 // @requirement PRODUCT.md §20.2.27
 test(
   'keeps the IME editor through a new Find match and restores focus on commit',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {

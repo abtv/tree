@@ -187,141 +187,143 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §28.2
   // @requirement PRODUCT.md §28.4
   // @requirement PRODUCT.md §28.5
-  test('answers a node through the Claude Code process and asks the next question in a new session', async ({
-    userDataDir,
-    claude,
-  }) => {
-    seed(userDataDir, ['Hello', 'Next'])
-    const { window } = await launchTree(userDataDir)
-    await node(window, 1).click()
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('A')
-    await window.keyboard.type(' world')
-    claude.hold(true)
+  test(
+    'answers a node through the Claude Code process and asks the next question in a new session',
+    { tag: '@linux' },
+    async ({ userDataDir, claude }) => {
+      seed(userDataDir, ['Hello', 'Next'])
+      const { window } = await launchTree(userDataDir)
+      await node(window, 1).click()
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('A')
+      await window.keyboard.type(' world')
+      claude.hold(true)
 
-    await window.keyboard.press('Meta+p')
+      await window.keyboard.press('Meta+p')
 
-    const status = window.locator('.agent-pending')
-    await expect(status).toHaveText(/^Claude · 0:0\d · Atlassian: searchConfluence: example search terms · ⌥⌘P stops$/)
-    expect(await bulletShadow(window, 1)).toContain('inset')
-    // The question stays the current row, so its focus dot shows the ring too.
-    const focusMarker = window.locator('.node-row', { has: node(window, 1) }).locator('.node-focus-marker')
-    await expect(focusMarker).toHaveCSS('box-shadow', /inset/)
+      const status = window.locator('.agent-pending')
+      await expect(status).toHaveText(
+        /^Claude · 0:0\d · Atlassian: searchConfluence: example search terms · ⌥⌘P stops$/,
+      )
+      expect(await bulletShadow(window, 1)).toContain('inset')
+      // The question stays the current row, so its focus dot shows the ring too.
+      const focusMarker = window.locator('.node-row', { has: node(window, 1) }).locator('.node-focus-marker')
+      await expect(focusMarker).toHaveCSS('box-shadow', /inset/)
 
-    claude.hold(false)
+      claude.hold(false)
 
-    await expect(status).toHaveCount(0)
-    await expect(focusMarker).toHaveCSS('box-shadow', 'none')
-    expect(await bulletShadow(window, 1)).toBe('none')
-    expect(await nodeTexts(window)).toEqual(['Hello world', ...answerTexts('Hello world'), 'Next'])
-    await expect(node(window, 1)).toBeFocused()
-    await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-    await expect(window.locator('.agent-notice')).toHaveText(
-      'Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied',
-    )
-    // Only the addresses of allowed sites are links, each with its address as its text; a label and
-    // the other two sites stay plain text.
-    await expect(
-      window.getByRole('link', { name: 'https://example.atlassian.net/browse/EX-1', exact: true }),
-    ).toHaveAttribute('href', 'https://example.atlassian.net/browse/EX-1')
-    await expect(window.getByRole('link', { name: 'https://docs.google.com/document/d/example/edit' })).toHaveAttribute(
-      'href',
-      'https://docs.google.com/document/d/example/edit',
-    )
-    await expect(window.getByRole('link')).toHaveCount(2)
+      await expect(status).toHaveCount(0)
+      await expect(focusMarker).toHaveCSS('box-shadow', 'none')
+      expect(await bulletShadow(window, 1)).toBe('none')
+      expect(await nodeTexts(window)).toEqual(['Hello world', ...answerTexts('Hello world'), 'Next'])
+      await expect(node(window, 1)).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+      await expect(window.locator('.agent-notice')).toHaveText(
+        'Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied',
+      )
+      // Only the addresses of allowed sites are links, each with its address as its text; a label and
+      // the other two sites stay plain text.
+      await expect(
+        window.getByRole('link', { name: 'https://example.atlassian.net/browse/EX-1', exact: true }),
+      ).toHaveAttribute('href', 'https://example.atlassian.net/browse/EX-1')
+      await expect(
+        window.getByRole('link', { name: 'https://docs.google.com/document/d/example/edit' }),
+      ).toHaveAttribute('href', 'https://docs.google.com/document/d/example/edit')
+      await expect(window.getByRole('link')).toHaveCount(2)
 
-    const discovery = claude.calls().find((call) => !call.args.includes('--allowedTools'))!
-    const first = claude.requests()[0]!
-    expect(first.prompt).toBe('Hello world')
-    expect(argument(first, '--allowedTools')).toBe(['ToolSearch', ...OFFERED].join(','))
-    expect(argument(first, '--disallowedTools')?.split(',')).toEqual([
-      'Bash',
-      'BashOutput',
-      'KillShell',
-      'PowerShell',
-      'Edit',
-      'MultiEdit',
-      'Write',
-      'NotebookEdit',
-      'NotebookRead',
-      'Read',
-      'Glob',
-      'Grep',
-      'LS',
-      'WebSearch',
-      'WebFetch',
-      'ListMcpResourcesTool',
-      'ReadMcpResourceTool',
-      'mcp__claude_ai_Atlassian__createJiraIssue',
-      'mcp__claude_ai_Google_Docs__update_doc',
-      'mcp__claude_ai_Slack__slack_send_message',
-      // Tools of services outside the fixed list are denied, also those whose names only read.
-      'mcp__claude_ai_Mail__search',
-      'mcp__tracker__listIssues',
-      'mcp__fetch__fetch',
-    ])
-    // Discovery needs its built-in command; a question never runs one.
-    expect(discovery.prompt).toBe('/theme')
-    expect(discovery.args).not.toContain('--disable-slash-commands')
-    expect(first.args).toContain('--disable-slash-commands')
-    // A hook refuses each call of an MCP tool outside the fixed list when Claude makes it.
-    expect(discovery.args).not.toContain('--settings')
-    expect(JSON.parse(argument(first, '--settings')!)).toMatchObject({
-      disableAllHooks: false,
-      hooks: {
-        PreToolUse: [
-          // The whole fixed list, also the tools that no service offers in this run.
-          { matcher: `^(?!(?:${FIXED_LIST.join('|')})$)mcp__` },
-        ],
-      },
-    })
-    for (const call of [discovery, first]) {
-      expect(argument(call, '--setting-sources')).toBe('project,local')
-      expect(argument(call, '--tools')).toBe('ToolSearch')
-      // Claude Code stores no transcript of a run.
-      expect(call.args).toContain('--no-session-persistence')
-      expect(argument(call, '--model')).toBe('haiku')
-      // macOS adds `__CF_USER_TEXT_ENCODING` to every process it starts.
-      expect(
-        Object.keys(call.env)
-          .filter((name) => name !== '__CF_USER_TEXT_ENCODING')
-          .sort(),
-      ).toEqual([
-        'CLAUDE_CODE_DISABLE_ATTACHMENTS',
-        'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
-        'CLAUDE_CODE_DISABLE_CLAUDE_MDS',
-        'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
-        'CLAUDE_CODE_EFFORT_LEVEL',
-        'CLAUDE_CODE_SKIP_PROMPT_HISTORY',
-        'HOME',
-        'LANG',
-        'LOGNAME',
-        'MCP_CONNECTION_NONBLOCKING',
-        'MCP_CONNECT_TIMEOUT_MS',
-        'PATH',
-        'TMPDIR',
-        'USER',
+      const discovery = claude.calls().find((call) => !call.args.includes('--allowedTools'))!
+      const first = claude.requests()[0]!
+      expect(first.prompt).toBe('Hello world')
+      expect(argument(first, '--allowedTools')).toBe(['ToolSearch', ...OFFERED].join(','))
+      expect(argument(first, '--disallowedTools')?.split(',')).toEqual([
+        'Bash',
+        'BashOutput',
+        'KillShell',
+        'PowerShell',
+        'Edit',
+        'MultiEdit',
+        'Write',
+        'NotebookEdit',
+        'NotebookRead',
+        'Read',
+        'Glob',
+        'Grep',
+        'LS',
+        'WebSearch',
+        'WebFetch',
+        'ListMcpResourcesTool',
+        'ReadMcpResourceTool',
+        'mcp__claude_ai_Atlassian__createJiraIssue',
+        'mcp__claude_ai_Google_Docs__update_doc',
+        'mcp__claude_ai_Slack__slack_send_message',
+        // Tools of services outside the fixed list are denied, also those whose names only read.
+        'mcp__claude_ai_Mail__search',
+        'mcp__tracker__listIssues',
+        'mcp__fetch__fetch',
       ])
-      expect(call.env['CLAUDE_CODE_EFFORT_LEVEL']).toBe('medium')
-      // Every run waits for MCP servers, so their tools are listed from its start.
-      expect(call.env['MCP_CONNECTION_NONBLOCKING']).toBe('0')
-      expect(call.env['MCP_CONNECT_TIMEOUT_MS']).toBe('10000')
-    }
+      // Discovery needs its built-in command; a question never runs one.
+      expect(discovery.prompt).toBe('/theme')
+      expect(discovery.args).not.toContain('--disable-slash-commands')
+      expect(first.args).toContain('--disable-slash-commands')
+      // A hook refuses each call of an MCP tool outside the fixed list when Claude makes it.
+      expect(discovery.args).not.toContain('--settings')
+      expect(JSON.parse(argument(first, '--settings')!)).toMatchObject({
+        disableAllHooks: false,
+        hooks: {
+          PreToolUse: [
+            // The whole fixed list, also the tools that no service offers in this run.
+            { matcher: `^(?!(?:${FIXED_LIST.join('|')})$)mcp__` },
+          ],
+        },
+      })
+      for (const call of [discovery, first]) {
+        expect(argument(call, '--setting-sources')).toBe('project,local')
+        expect(argument(call, '--tools')).toBe('ToolSearch')
+        // Claude Code stores no transcript of a run.
+        expect(call.args).toContain('--no-session-persistence')
+        expect(argument(call, '--model')).toBe('haiku')
+        // macOS adds `__CF_USER_TEXT_ENCODING` to every process it starts.
+        expect(
+          Object.keys(call.env)
+            .filter((name) => name !== '__CF_USER_TEXT_ENCODING')
+            .sort(),
+        ).toEqual([
+          'CLAUDE_CODE_DISABLE_ATTACHMENTS',
+          'CLAUDE_CODE_DISABLE_AUTO_MEMORY',
+          'CLAUDE_CODE_DISABLE_CLAUDE_MDS',
+          'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+          'CLAUDE_CODE_EFFORT_LEVEL',
+          'CLAUDE_CODE_SKIP_PROMPT_HISTORY',
+          'HOME',
+          'LANG',
+          'LOGNAME',
+          'MCP_CONNECTION_NONBLOCKING',
+          'MCP_CONNECT_TIMEOUT_MS',
+          'PATH',
+          'TMPDIR',
+          'USER',
+        ])
+        expect(call.env['CLAUDE_CODE_EFFORT_LEVEL']).toBe('medium')
+        // Every run waits for MCP servers, so their tools are listed from its start.
+        expect(call.env['MCP_CONNECTION_NONBLOCKING']).toBe('0')
+        expect(call.env['MCP_CONNECT_TIMEOUT_MS']).toBe('10000')
+      }
 
-    await window.keyboard.press('Escape')
-    await node(window, 10).click()
-    await window.keyboard.press('A')
-    await window.keyboard.type(' question')
-    await window.keyboard.press('Meta+p')
+      await window.keyboard.press('Escape')
+      await node(window, 10).click()
+      await window.keyboard.press('A')
+      await window.keyboard.type(' question')
+      await window.keyboard.press('Meta+p')
 
-    await expect.poll(() => nodeTexts(window)).toContain('Answer to: Next question')
-    // The next question of the list runs like the first one: it continues no earlier session.
-    const second = claude.requests()[1]!
-    expect(second.prompt).toBe('Next question')
-    expect(second.args).toEqual(first.args)
-    expect(second.args).not.toContain('--resume')
-    expect(claude.calls().filter((call) => !call.args.includes('--allowedTools'))).toHaveLength(1)
-  })
+      await expect.poll(() => nodeTexts(window)).toContain('Answer to: Next question')
+      // The next question of the list runs like the first one: it continues no earlier session.
+      const second = claude.requests()[1]!
+      expect(second.prompt).toBe('Next question')
+      expect(second.args).toEqual(first.args)
+      expect(second.args).not.toContain('--resume')
+      expect(claude.calls().filter((call) => !call.args.includes('--allowedTools'))).toHaveLength(1)
+    },
+  )
 
   // @requirement PRODUCT.md §28
   // @requirement PRODUCT.md §28.4
@@ -412,108 +414,118 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §28.1
   // @requirement PRODUCT.md §28.4
   // @requirement PRODUCT.md §28.5
-  test('reports a refused login, a failed answer and a run that offers a tool outside the list', async ({
-    userDataDir,
-    claude,
-  }) => {
-    allowRendererError(/Claude Code must use your subscription login/)
-    allowRendererError(/Claude: Not logged in/)
-    allowRendererError(/Claude Code offers a tool that Tree does not allow/)
-    seed(userDataDir, ['please fail'])
-    claude.setAuthMethod('api_key_helper')
-    const { window } = await launchTree(userDataDir)
-    await node(window, 1).click()
-
-    await window.keyboard.press('Meta+p')
-
-    const notice = window.locator('.agent-notice')
-    await expect(notice).toHaveText('Claude: Claude Code must use your subscription login, but it uses api_key_helper.')
-    expect(claude.calls()).toEqual([])
-
-    claude.setAuthMethod(undefined)
-    await window.keyboard.press('Meta+p')
-
-    await expect(notice).toHaveText('Claude: Not logged in. Please run /login')
-    expect(await nodeTexts(window)).toEqual(['please fail'])
-    expect(claude.requests()).toHaveLength(1)
-
-    // Tree stops the real process at its tool list, before the process writes its own failure.
-    claude.offerTool('WebSearch')
-    await window.keyboard.press('Meta+p')
-
-    await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
-    expect(await nodeTexts(window)).toEqual(['please fail'])
-    expect(claude.requests()).toHaveLength(2)
-
-    // Tree now reads the tools again before it sends a question. That run asks no model, and while
-    // it offers the tool, the question reaches no process.
-    await window.keyboard.press('Meta+p')
-
-    await expect.poll(() => claude.calls().length - claude.requests().length).toBe(2)
-    await expect(window.locator('.agent-pending')).toHaveCount(0)
-    await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
-    expect(claude.requests()).toHaveLength(2)
-  })
-
-  // @requirement PRODUCT.md §28.1
-  test('reaches no installed agent command when a test does not provide the fake command', async ({ userDataDir }) => {
-    allowRendererError(/Claude Code was not found/)
-    seed(userDataDir, ['Question'])
-    // A path from the test process's own environment is ignored; only the fake command of a test runs.
-    const marker = join(userDataDir, 'outer-command-ran')
-    const outer = join(userDataDir, 'outer-command')
-    writeFileSync(outer, `#!/bin/sh\ntouch '${marker}'\n`)
-    chmodSync(outer, 0o755)
-    const saved = process.env['TREE_CLAUDE_PATH']
-    process.env['TREE_CLAUDE_PATH'] = outer
-    try {
-      const { app, window } = await launchTree(userDataDir)
+  test(
+    'reports a refused login, a failed answer and a run that offers a tool outside the list',
+    { tag: '@linux' },
+    async ({ userDataDir, claude }) => {
+      allowRendererError(/Claude Code must use your subscription login/)
+      allowRendererError(/Claude: Not logged in/)
+      allowRendererError(/Claude Code offers a tool that Tree does not allow/)
+      seed(userDataDir, ['please fail'])
+      claude.setAuthMethod('api_key_helper')
+      const { window } = await launchTree(userDataDir)
       await node(window, 1).click()
 
       await window.keyboard.press('Meta+p')
 
-      await expect(window.locator('.agent-notice')).toHaveText(
-        'Claude: Claude Code was not found. Install the `claude` command.',
+      const notice = window.locator('.agent-notice')
+      await expect(notice).toHaveText(
+        'Claude: Claude Code must use your subscription login, but it uses api_key_helper.',
       )
-      expect(await nodeTexts(window)).toEqual(['Question'])
-      expect(existsSync(marker)).toBe(false)
-      const refusal = await app.evaluate(() => {
-        const processes = (
-          globalThis as typeof globalThis & { __treeChildProcess: typeof import('node:child_process') }
-        ).__treeChildProcess
-        try {
-          processes.spawn('/nonexistent/bin/claude', ['-p', 'Question'])
-          return 'started'
-        } catch (error) {
-          return (error as Error).message
-        }
-      })
-      expect(refusal).toMatch(/^Tests must not start a real agent CLI/)
-    } finally {
-      if (saved === undefined) delete process.env['TREE_CLAUDE_PATH']
-      else process.env['TREE_CLAUDE_PATH'] = saved
-    }
-  })
+      expect(claude.calls()).toEqual([])
+
+      claude.setAuthMethod(undefined)
+      await window.keyboard.press('Meta+p')
+
+      await expect(notice).toHaveText('Claude: Not logged in. Please run /login')
+      expect(await nodeTexts(window)).toEqual(['please fail'])
+      expect(claude.requests()).toHaveLength(1)
+
+      // Tree stops the real process at its tool list, before the process writes its own failure.
+      claude.offerTool('WebSearch')
+      await window.keyboard.press('Meta+p')
+
+      await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
+      expect(await nodeTexts(window)).toEqual(['please fail'])
+      expect(claude.requests()).toHaveLength(2)
+
+      // Tree now reads the tools again before it sends a question. That run asks no model, and while
+      // it offers the tool, the question reaches no process.
+      await window.keyboard.press('Meta+p')
+
+      await expect.poll(() => claude.calls().length - claude.requests().length).toBe(2)
+      await expect(window.locator('.agent-pending')).toHaveCount(0)
+      await expect(notice).toHaveText('Claude: Claude Code offers a tool that Tree does not allow: WebSearch.')
+      expect(claude.requests()).toHaveLength(2)
+    },
+  )
+
+  // @requirement PRODUCT.md §28.1
+  test(
+    'reaches no installed agent command when a test does not provide the fake command',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      allowRendererError(/Claude Code was not found/)
+      seed(userDataDir, ['Question'])
+      // A path from the test process's own environment is ignored; only the fake command of a test runs.
+      const marker = join(userDataDir, 'outer-command-ran')
+      const outer = join(userDataDir, 'outer-command')
+      writeFileSync(outer, `#!/bin/sh\ntouch '${marker}'\n`)
+      chmodSync(outer, 0o755)
+      const saved = process.env['TREE_CLAUDE_PATH']
+      process.env['TREE_CLAUDE_PATH'] = outer
+      try {
+        const { app, window } = await launchTree(userDataDir)
+        await node(window, 1).click()
+
+        await window.keyboard.press('Meta+p')
+
+        await expect(window.locator('.agent-notice')).toHaveText(
+          'Claude: Claude Code was not found. Install the `claude` command.',
+        )
+        expect(await nodeTexts(window)).toEqual(['Question'])
+        expect(existsSync(marker)).toBe(false)
+        const refusal = await app.evaluate(() => {
+          const processes = (
+            globalThis as typeof globalThis & { __treeChildProcess: typeof import('node:child_process') }
+          ).__treeChildProcess
+          try {
+            processes.spawn('/nonexistent/bin/claude', ['-p', 'Question'])
+            return 'started'
+          } catch (error) {
+            return (error as Error).message
+          }
+        })
+        expect(refusal).toMatch(/^Tests must not start a real agent CLI/)
+      } finally {
+        if (saved === undefined) delete process.env['TREE_CLAUDE_PATH']
+        else process.env['TREE_CLAUDE_PATH'] = saved
+      }
+    },
+  )
 
   // @requirement PRODUCT.md §28.3
-  test('the main process runs at most four requests even when the renderer is bypassed', async ({
-    userDataDir,
-    claude,
-  }) => {
-    seed(userDataDir, ['Question'])
-    const { window } = await launchTree(userDataDir)
+  test(
+    'the main process runs at most four requests even when the renderer is bypassed',
+    { tag: '@linux' },
+    async ({ userDataDir, claude }) => {
+      seed(userDataDir, ['Question'])
+      const { window } = await launchTree(userDataDir)
 
-    const outcomes = await window.evaluate(async () => {
-      const { treeApi } = globalThis as AgentBridge
-      const asked = [1, 2, 3, 4, 5].map((index) => treeApi.askAgent(`slow ${index}`, `list-${index}`))
-      const settled = await Promise.allSettled(asked)
-      return settled.map((result) => (result.status === 'fulfilled' ? 'answered' : String(result.reason)))
-    })
+      const outcomes = await window.evaluate(async () => {
+        const { treeApi } = globalThis as AgentBridge
+        const asked = [1, 2, 3, 4, 5].map((index) => treeApi.askAgent(`slow ${index}`, `list-${index}`))
+        const settled = await Promise.allSettled(asked)
+        return settled.map((result) => (result.status === 'fulfilled' ? 'answered' : String(result.reason)))
+      })
 
-    expect(outcomes.filter((outcome) => outcome === 'answered')).toHaveLength(4)
-    expect(outcomes.filter((outcome) => outcome.includes('At most 4 agent requests can run at once.'))).toHaveLength(1)
-    expect(claude.requests()).toHaveLength(4)
-  })
+      expect(outcomes.filter((outcome) => outcome === 'answered')).toHaveLength(4)
+      expect(outcomes.filter((outcome) => outcome.includes('At most 4 agent requests can run at once.'))).toHaveLength(
+        1,
+      )
+      expect(claude.requests()).toHaveLength(4)
+    },
+  )
 })
 
 describeForEachEditingMode('Claude answer keys while editing', ({ mode }) => {
@@ -554,40 +566,44 @@ describeForEachEditingMode('Claude answer keys while editing', ({ mode }) => {
 test.describe('Claude answer keys (Vim editing only)', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §16.2
   // @requirement PRODUCT.md §28.1
-  test('never sends the stale question under a locked Replace draft', async ({ userDataDir, claude }) => {
-    seed(userDataDir, ['hello'])
-    claude.hold(true)
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
-    allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
-    await window.clock.install()
-    await blockSaves(app, { countAttempts: true })
-    await window.keyboard.type('rz')
+  test(
+    'never sends the stale question under a locked Replace draft',
+    { tag: '@linux' },
+    async ({ userDataDir, claude }) => {
+      seed(userDataDir, ['hello'])
+      claude.hold(true)
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const editor = node(window, 1)
+      allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+      allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
+      await window.clock.install()
+      await blockSaves(app, { countAttempts: true })
+      await window.keyboard.type('rz')
 
-    await expect(editor).toHaveValue('zello')
+      await expect(editor).toHaveValue('zello')
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        await fireIdleSave(window)
+        await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
+      }
+      await pressShifted(window, 'R')
+      await window.keyboard.type('X')
       await fireIdleSave(window)
-      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
-    }
-    await pressShifted(window, 'R')
-    await window.keyboard.type('X')
-    await fireIdleSave(window)
 
-    await expect(window.getByText(SAVE_LOCKED_MESSAGE)).toBeVisible(idleSavePoll)
-    await expect(editor).toHaveValue('Xello')
-    await expect(editor).toBeFocused()
+      await expect(window.getByText(SAVE_LOCKED_MESSAGE)).toBeVisible(idleSavePoll)
+      await expect(editor).toHaveValue('Xello')
+      await expect(editor).toBeFocused()
 
-    await window.keyboard.press('Meta+p')
+      await window.keyboard.press('Meta+p')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-    await expect(editor).toHaveValue('Xello')
-    await expect(window.locator('.agent-pending')).toHaveCount(0)
-    expect(claude.calls()).toEqual([])
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await expect(editor).toHaveValue('Xello')
+      await expect(window.locator('.agent-pending')).toHaveCount(0)
+      expect(claude.calls()).toEqual([])
 
-    await restoreSaves(app)
-  })
+      await restoreSaves(app)
+    },
+  )
 })
 
 test.describe('Claude answer keys', { tag: '@input' }, () => {

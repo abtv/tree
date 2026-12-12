@@ -99,31 +99,35 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §25.2
-  test('dismisses completed export feedback when colon opens the command panel', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const destination = join(userDataDir, 'Notes.zip')
-    const { app, window } = await launchTree(userDataDir, { vimPreference: true })
-    await window.clock.install()
-    await choosePath(app, destination)
-    await node(window, 1).focus()
-    await window.keyboard.press('Escape')
-    await startExport(app)
-    const panel = window.getByRole('complementary', { name: 'Notes activity' })
+  test(
+    'dismisses completed export feedback when colon opens the command panel',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const destination = join(userDataDir, 'Notes.zip')
+      const { app, window } = await launchTree(userDataDir, { vimPreference: true })
+      await window.clock.install()
+      await choosePath(app, destination)
+      await node(window, 1).focus()
+      await window.keyboard.press('Escape')
+      await startExport(app)
+      const panel = window.getByRole('complementary', { name: 'Notes activity' })
 
-    await expect(panel).toContainText('Exported “Notes.zip”.')
+      await expect(panel).toContainText('Exported “Notes.zip”.')
 
-    await window.keyboard.press(':')
+      await window.keyboard.press(':')
 
-    await expect(window.getByRole('combobox', { name: 'Command' })).toBeFocused()
-    expect(await panel.count()).toBe(0)
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(window.getByRole('combobox', { name: 'Command' })).toBeFocused()
+      expect(await panel.count()).toBe(0)
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-    await window.keyboard.press('Escape')
+      await window.keyboard.press('Escape')
 
-    expect(await panel.count()).toBe(0)
-    await expect(node(window, 1)).toBeFocused()
-    expect(exportedText(destination)).toBe('Synthetic export notes')
-  })
+      expect(await panel.count()).toBe(0)
+      await expect(node(window, 1)).toBeFocused()
+      expect(exportedText(destination)).toBe('Synthetic export notes')
+    },
+  )
 
   // The light and dark panels are captured in one flow; each appearance switch is asserted through the
   // page background before its baselines.
@@ -223,116 +227,132 @@ test.describe('desktop Export Notes', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §25.2
-  test('cancels the native choice and active export while preserving an existing archive', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const destination = join(userDataDir, 'Notes.zip')
+  test(
+    'cancels the native choice and active export while preserving an existing archive',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const destination = join(userDataDir, 'Notes.zip')
 
-    writeFileSync(destination, 'Previous archive')
-    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+      writeFileSync(destination, 'Previous archive')
+      const { app, window } = await launchTree(userDataDir, { vimPreference: false })
 
-    await window.clock.install()
-    const before = readPersisted(userDataDir)
+      await window.clock.install()
+      const before = readPersisted(userDataDir)
 
-    await choosePath(app, null)
-    await startExport(app)
+      await choosePath(app, null)
+      await startExport(app)
 
-    await expect.poll(() => availability(app)).toEqual([true, true])
+      await expect.poll(() => availability(app)).toEqual([true, true])
 
-    await fireIdleSave(window)
-    await window.evaluate(() => (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.load())
+      await fireIdleSave(window)
+      await window.evaluate(() => (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.load())
 
-    expect(readPersisted(userDataDir)).toEqual(before)
-    await expect(window.locator('.data-activity')).toHaveCount(0)
+      expect(readPersisted(userDataDir)).toEqual(before)
+      await expect(window.locator('.data-activity')).toHaveCount(0)
 
-    await choosePath(app, destination)
-    await holdExport(app)
-    await startExport(app)
-    await waitForExport(app)
+      await choosePath(app, destination)
+      await holdExport(app)
+      await startExport(app)
+      await waitForExport(app)
 
-    await window.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await window.getByRole('button', { name: 'Cancel', exact: true }).click()
 
-    await expect(window.locator('.data-activity')).toHaveCount(0)
-    await expect.poll(() => availability(app)).toEqual([true, true])
-    expect(readFileSync(destination, 'utf8')).toBe('Previous archive')
-    expect(readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
-    await expect(node(window, 1)).toBeFocused()
-  })
-
-  // @requirement PRODUCT.md §25.2
-  test('reports a real write failure and a limit refusal, then permits another export', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const destination = join(userDataDir, 'Notes.zip')
-
-    mkdirSync(destination)
-    const { app, window } = await launchTree(userDataDir)
-
-    await choosePath(app, destination)
-    await startExport(app)
-
-    await expect(window.locator('.data-activity')).toContainText('Export failed. The archive could not be saved:')
-    expect(readdirSync(destination)).toEqual([])
-    expect(readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
-
-    await window.getByRole('button', { name: 'OK', exact: true }).click()
-
-    await app.evaluate((_electron, channel) => {
-      globalThis.__treeIpc.wrap(channel, async () => ({
-        ok: false,
-        message: 'Your notes are too large to export as one archive.',
-      }))
-    }, ipcChannels.startNotesExport)
-    await startExport(app)
-
-    await expect(window.locator('.data-activity')).toHaveText(
-      'Export failed. Your notes are too large to export as one archive.OK',
-    )
-
-    // The injected result skips the worker; release its chosen destination before teardown.
-    await window.evaluate(() =>
-      (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.cancelNotesOperation!(),
-    )
-  })
+      await expect(window.locator('.data-activity')).toHaveCount(0)
+      await expect.poll(() => availability(app)).toEqual([true, true])
+      expect(readFileSync(destination, 'utf8')).toBe('Previous archive')
+      expect(readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
+      await expect(node(window, 1)).toBeFocused()
+    },
+  )
 
   // @requirement PRODUCT.md §25.2
-  test('cancels an active export on renderer reload and permits a new export', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const destination = join(userDataDir, 'Notes.zip')
+  test(
+    'reports a real write failure and a limit refusal, then permits another export',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const destination = join(userDataDir, 'Notes.zip')
 
-    writeFileSync(destination, 'Previous archive')
-    const { app, window } = await launchTree(userDataDir)
+      mkdirSync(destination)
+      const { app, window } = await launchTree(userDataDir)
 
-    await choosePath(app, destination)
-    await holdExport(app)
-    await startExport(app)
-    await waitForExport(app)
+      await choosePath(app, destination)
+      await startExport(app)
 
-    await window.reload()
+      await expect(window.locator('.data-activity')).toContainText('Export failed. The archive could not be saved:')
+      expect(readdirSync(destination)).toEqual([])
+      expect(readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
 
-    await expect(node(window, 1)).toBeVisible()
-    await expect.poll(() => availability(app)).toEqual([true, true])
-    expect(readFileSync(destination, 'utf8')).toBe('Previous archive')
-    await expect.poll(() => readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
+      await window.getByRole('button', { name: 'OK', exact: true }).click()
 
-    await app.evaluate(() => globalThis.__treeArchiveWorkers.release())
-    await startExport(app)
+      await app.evaluate((_electron, channel) => {
+        globalThis.__treeIpc.wrap(channel, async () => ({
+          ok: false,
+          message: 'Your notes are too large to export as one archive.',
+        }))
+      }, ipcChannels.startNotesExport)
+      await startExport(app)
 
-    await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
-    expect(exportedText(destination)).toBe('Synthetic export notes')
-  })
+      await expect(window.locator('.data-activity')).toHaveText(
+        'Export failed. Your notes are too large to export as one archive.OK',
+      )
+
+      // The injected result skips the worker; release its chosen destination before teardown.
+      await window.evaluate(() =>
+        (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.cancelNotesOperation!(),
+      )
+    },
+  )
 
   // @requirement PRODUCT.md §25.2
-  test('flushes a pending Vim Replace edit through the same path as quit', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const destination = join(userDataDir, 'Notes.zip')
-    const { app, window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
+  test(
+    'cancels an active export on renderer reload and permits a new export',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const destination = join(userDataDir, 'Notes.zip')
 
-    await choosePath(app, destination)
-    await window.keyboard.press('R')
-    await window.keyboard.type('ABC')
-    await startExport(app)
+      writeFileSync(destination, 'Previous archive')
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
-    expect(exportedText(destination)).toBe('ABCthetic export notes')
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('ABCthetic export notes')
-  })
+      await choosePath(app, destination)
+      await holdExport(app)
+      await startExport(app)
+      await waitForExport(app)
+
+      await window.reload()
+
+      await expect(node(window, 1)).toBeVisible()
+      await expect.poll(() => availability(app)).toEqual([true, true])
+      expect(readFileSync(destination, 'utf8')).toBe('Previous archive')
+      await expect.poll(() => readdirSync(userDataDir).filter((name) => name.startsWith('.Notes.zip.'))).toEqual([])
+
+      await app.evaluate(() => globalThis.__treeArchiveWorkers.release())
+      await startExport(app)
+
+      await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
+      expect(exportedText(destination)).toBe('Synthetic export notes')
+    },
+  )
+
+  // @requirement PRODUCT.md §25.2
+  test(
+    'flushes a pending Vim Replace edit through the same path as quit',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const destination = join(userDataDir, 'Notes.zip')
+      const { app, window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
+
+      await choosePath(app, destination)
+      await window.keyboard.press('R')
+      await window.keyboard.type('ABC')
+      await startExport(app)
+
+      await expect(window.locator('.data-activity')).toContainText('Exported “Notes.zip”.')
+      expect(exportedText(destination)).toBe('ABCthetic export notes')
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe('ABCthetic export notes')
+    },
+  )
 })

@@ -30,36 +30,40 @@ import {
 test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
   configureHiddenParallelTests()
 
-  test('seals editing between the final save and the main-process quit acknowledgement', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-    await typeInto(editor, 'before')
-    const gate = await app.evaluateHandle(() => {
-      const control = { started: false, release() {} }
-      const pending = new Promise<void>((resolve) => {
-        control.release = resolve
+  test(
+    'seals editing between the final save and the main-process quit acknowledgement',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
+      const editor = node(window, 1)
+      await typeInto(editor, 'before')
+      const gate = await app.evaluateHandle(() => {
+        const control = { started: false, release() {} }
+        const pending = new Promise<void>((resolve) => {
+          control.release = resolve
+        })
+        globalThis.__treeIpc.wrap('tree:quit', async (original, ...args) => {
+          if (typeof args[1] === 'string') {
+            control.started = true
+            await pending
+          }
+          return original(...args)
+        })
+        return control
       })
-      globalThis.__treeIpc.wrap('tree:quit', async (original, ...args) => {
-        if (typeof args[1] === 'string') {
-          control.started = true
-          await pending
-        }
-        return original(...args)
-      })
-      return control
-    })
 
-    await clickApplicationMenuQuit(app)
-    await expect.poll(() => gate.evaluate((control) => control.started)).toBe(true)
-    await window.keyboard.type('!')
+      await clickApplicationMenuQuit(app)
+      await expect.poll(() => gate.evaluate((control) => control.started)).toBe(true)
+      await window.keyboard.type('!')
 
-    await expect(editor).toHaveValue('before')
-    const closed = app.waitForEvent('close')
-    await gate.evaluate((control) => control.release())
-    await closed
-    const reopened = await launchTree(userDataDir)
-    await expect(node(reopened.window, 1)).toHaveValue('before')
-  })
+      await expect(editor).toHaveValue('before')
+      const closed = app.waitForEvent('close')
+      await gate.evaluate((control) => control.release())
+      await closed
+      const reopened = await launchTree(userDataDir)
+      await expect(node(reopened.window, 1)).toHaveValue('before')
+    },
+  )
 
   for (const surface of ['About', 'Search', 'Find'] as const) {
     test(`keeps the failed-save alert above ${surface} and returns focus on Cancel`, async ({ userDataDir }) => {
@@ -178,72 +182,76 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     await closed
   })
 
-  test('suppresses duplicate quit requests, reports timeout, and permits retry', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'suppresses duplicate quit requests, reports timeout, and permits retry',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
+      await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(/Operation failed: The application could not finish saving before quit\./)
-    const save = await app.evaluateHandle(() => {
-      const control = { started: false, release: () => {} }
-      const gate = new Promise<void>((resolve) => {
-        control.release = resolve
+      allowRendererError(/Operation failed: The application could not finish saving before quit\./)
+      const save = await app.evaluateHandle(() => {
+        const control = { started: false, release: () => {} }
+        const gate = new Promise<void>((resolve) => {
+          control.release = resolve
+        })
+        globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {
+          if (!control.started) {
+            control.started = true
+            await gate
+          }
+          return original(...args)
+        })
+        return control
       })
-      globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {
-        if (!control.started) {
-          control.started = true
-          await gate
+      await window.evaluate(() => {
+        const state = globalThis as typeof globalThis & {
+          __quitRequestCount?: number
+          treeApi: { onQuitRequested(listener: () => void): () => void }
         }
-        return original(...args)
+        state.__quitRequestCount = 0
+        state.treeApi.onQuitRequested(() => {
+          state.__quitRequestCount = (state.__quitRequestCount ?? 0) + 1
+        })
       })
-      return control
-    })
-    await window.evaluate(() => {
-      const state = globalThis as typeof globalThis & {
-        __quitRequestCount?: number
-        treeApi: { onQuitRequested(listener: () => void): () => void }
-      }
-      state.__quitRequestCount = 0
-      state.treeApi.onQuitRequested(() => {
-        state.__quitRequestCount = (state.__quitRequestCount ?? 0) + 1
-      })
-    })
 
-    await typeInto(node(window, 1), 'delayed save')
-    const expireQuitTimer = await captureQuitTimer(app, 'native')
+      await typeInto(node(window, 1), 'delayed save')
+      const expireQuitTimer = await captureQuitTimer(app, 'native')
 
-    await clickApplicationMenuQuit(app)
-    await clickApplicationMenuQuit(app)
+      await clickApplicationMenuQuit(app)
+      await clickApplicationMenuQuit(app)
 
-    await expect
-      .poll(() =>
-        window.evaluate(() => (globalThis as typeof globalThis & { __quitRequestCount?: number }).__quitRequestCount),
-      )
-      .toBe(1)
-    await expect.poll(() => save.evaluate((control) => control.started)).toBe(true)
-    await expect(
-      window.getByText('Operation failed: The application could not finish saving before quit.'),
-    ).toHaveCount(0)
+      await expect
+        .poll(() =>
+          window.evaluate(() => (globalThis as typeof globalThis & { __quitRequestCount?: number }).__quitRequestCount),
+        )
+        .toBe(1)
+      await expect.poll(() => save.evaluate((control) => control.started)).toBe(true)
+      await expect(
+        window.getByText('Operation failed: The application could not finish saving before quit.'),
+      ).toHaveCount(0)
 
-    await expireQuitTimer()
+      await expireQuitTimer()
 
-    await expect(
-      window.getByText('Operation failed: The application could not finish saving before quit.'),
-    ).toBeVisible({ timeout: 7_000 })
-    expect(app.process().exitCode).toBeNull()
+      await expect(
+        window.getByText('Operation failed: The application could not finish saving before quit.'),
+      ).toBeVisible({ timeout: 7_000 })
+      expect(app.process().exitCode).toBeNull()
 
-    await save.evaluate((control) => control.release())
+      await save.evaluate((control) => control.release())
 
-    await expect.poll(() => readPersisted(userDataDir).document.roots[0]?.text).toBe('delayed save')
-    await expect(
-      window.getByText('Operation failed: The application could not finish saving before quit.'),
-    ).toBeVisible()
+      await expect.poll(() => readPersisted(userDataDir).document.roots[0]?.text).toBe('delayed save')
+      await expect(
+        window.getByText('Operation failed: The application could not finish saving before quit.'),
+      ).toBeVisible()
 
-    await save.dispose()
-    const closed = new Promise<void>((resolve) => app.once('close', resolve))
-    await clickApplicationMenuQuit(app)
-    await closed
-  })
+      await save.dispose()
+      const closed = new Promise<void>((resolve) => app.once('close', resolve))
+      await clickApplicationMenuQuit(app)
+      await closed
+    },
+  )
 
   // @requirement PRODUCT.md §9.2
   test('flushes pending changes and quits when the window is closed', async ({ userDataDir }) => {
@@ -291,7 +299,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(text)
   })
 
-  test('flushes text typed while the quit save is in flight', async ({ userDataDir }) => {
+  test('flushes text typed while the quit save is in flight', { tag: '@linux' }, async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
 
     await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
@@ -367,74 +375,78 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §16.2
   // @requirement PRODUCT.md §20.2.5
-  test('saves a Replace draft on retry after a background save lock', async ({ userDataDir }, testInfo) => {
-    const url = 'https://example.test'
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'draft', text: '', children: [] },
-          { id: 'peer', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'draft' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
-    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
-    allowRendererError(exactMessage('Operation failed: save blocked'))
-    allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
-    await window.clock.install()
-    await blockSaves(app, { countAttempts: true })
-    const editor = node(window, 1)
-    const mode = window.getByLabel('Vim mode')
-    await typeInto(editor, 'abcd')
-    await window.keyboard.press('Escape')
+  test(
+    'saves a Replace draft on retry after a background save lock',
+    { tag: '@linux' },
+    async ({ userDataDir }, testInfo) => {
+      const url = 'https://example.test'
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'draft', text: '', children: [] },
+            { id: 'peer', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'draft' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
+      allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+      allowRendererError(exactMessage('Operation failed: save blocked'))
+      allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
+      await window.clock.install()
+      await blockSaves(app, { countAttempts: true })
+      const editor = node(window, 1)
+      const mode = window.getByLabel('Vim mode')
+      await typeInto(editor, 'abcd')
+      await window.keyboard.press('Escape')
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        await fireIdleSave(window)
+        await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
+      }
+      await window.keyboard.press('0')
+      await window.keyboard.press('l')
+      await window.keyboard.press('R')
+      await window.keyboard.type('XY')
+      await expect(editor).toHaveValue('aXYd')
+
       await fireIdleSave(window)
-      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
-    }
-    await window.keyboard.press('0')
-    await window.keyboard.press('l')
-    await window.keyboard.press('R')
-    await window.keyboard.type('XY')
-    await expect(editor).toHaveValue('aXYd')
 
-    await fireIdleSave(window)
+      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(3)
+      await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
+      await expect(editor).not.toBeEditable()
+      await expect(editor).toHaveValue('aXYd')
+      await window.screenshot({ path: testInfo.outputPath('locked-vim-replace-draft.png') })
 
-    await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(3)
-    await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
-    await expect(editor).not.toBeEditable()
-    await expect(editor).toHaveValue('aXYd')
-    await window.screenshot({ path: testInfo.outputPath('locked-vim-replace-draft.png') })
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('0')
+      await window.keyboard.press('l')
 
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('0')
-    await window.keyboard.press('l')
+      await expect(mode).toHaveText('NORMAL')
+      await expect(editor).toBeFocused()
+      await expect(editor).toHaveJSProperty('selectionStart', 1)
+      await window.keyboard.press('j')
+      const peer = node(window, 2)
+      await expect(peer).toBeFocused()
 
-    await expect(mode).toHaveText('NORMAL')
-    await expect(editor).toBeFocused()
-    await expect(editor).toHaveJSProperty('selectionStart', 1)
-    await window.keyboard.press('j')
-    const peer = node(window, 2)
-    await expect(peer).toBeFocused()
+      await clickApplicationMenuQuit(app)
+      await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toBeVisible()
+      await window.getByRole('button', { name: 'Cancel' }).click()
+      await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toHaveCount(0)
+      await expect(peer).toBeFocused()
+      await expect(editor).toHaveValue('aXYd')
+      expect(app.process().exitCode).toBeNull()
 
-    await clickApplicationMenuQuit(app)
-    await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toBeVisible()
-    await window.getByRole('button', { name: 'Cancel' }).click()
-    await expect(window.getByText(QUIT_WITHOUT_SAVING_PROMPT)).toHaveCount(0)
-    await expect(peer).toBeFocused()
-    await expect(editor).toHaveValue('aXYd')
-    expect(app.process().exitCode).toBeNull()
+      await restoreSaves(app)
+      const closed = new Promise<void>((resolve) => app.once('close', resolve))
 
-    await restoreSaves(app)
-    const closed = new Promise<void>((resolve) => app.once('close', resolve))
+      await clickApplicationMenuQuit(app)
+      await closed
 
-    await clickApplicationMenuQuit(app)
-    await closed
-
-    expect(readPersisted(userDataDir).document.roots.map((root) => root.text)).toEqual(['aXYd', url])
-  })
+      expect(readPersisted(userDataDir).document.roots.map((root) => root.text)).toEqual(['aXYd', url])
+    },
+  )
 
   test('keeps the app open after a window-close save failure and quits on an immediate retry', async ({
     userDataDir,

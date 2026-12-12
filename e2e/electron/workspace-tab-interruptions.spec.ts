@@ -72,7 +72,7 @@ test(
 // @requirement PRODUCT.md §27.1
 test(
   'finishes a delayed paste before switching to the tab showing the same node',
-  { tag: '@boundary' },
+  { tag: ['@linux', '@boundary'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       version: 7,
@@ -106,31 +106,35 @@ test(
 )
 
 // @requirement PRODUCT.md §27.4
-test('ends a captured tab drag when the keyboard activates another tab', { tag: '@input' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    version: 7,
-    document: { roots: ['Alpha', 'Beta'].map((id) => ({ id, text: id, children: [] })) },
-    location: { currentParentId: 'Alpha', selectedNodeId: 'Alpha' },
-    view: {
-      expandedIds: [],
-      workspaceTabs: { active: 0, list: [{}, { location: { currentParentId: 'Beta', selectedNodeId: 'Beta' } }] },
-    },
-  })
-  const { window } = await launchTree(userDataDir, { vimPreference: false })
-  const first = (await window.getByRole('tab').first().boundingBox())!
-  const x = first.x + first.width / 2
-  const y = first.y + first.height / 2
+test(
+  'ends a captured tab drag when the keyboard activates another tab',
+  { tag: ['@linux', '@input'] },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      version: 7,
+      document: { roots: ['Alpha', 'Beta'].map((id) => ({ id, text: id, children: [] })) },
+      location: { currentParentId: 'Alpha', selectedNodeId: 'Alpha' },
+      view: {
+        expandedIds: [],
+        workspaceTabs: { active: 0, list: [{}, { location: { currentParentId: 'Beta', selectedNodeId: 'Beta' } }] },
+      },
+    })
+    const { window } = await launchTree(userDataDir, { vimPreference: false })
+    const first = (await window.getByRole('tab').first().boundingBox())!
+    const x = first.x + first.width / 2
+    const y = first.y + first.height / 2
 
-  await window.mouse.move(x, y)
-  await window.mouse.down()
-  await window.keyboard.press('Meta+2')
-  await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Beta')
+    await window.mouse.move(x, y)
+    await window.mouse.down()
+    await window.keyboard.press('Meta+2')
+    await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Beta')
 
-  await window.mouse.move(x, y + first.height)
-  await expect(window.locator('.workspace-tab-dragging')).toHaveCount(0)
-  await window.screenshot({ path: test.info().outputPath('interrupted-tab-drag.png') })
-  await window.mouse.up()
+    await window.mouse.move(x, y + first.height)
+    await expect(window.locator('.workspace-tab-dragging')).toHaveCount(0)
+    await window.screenshot({ path: test.info().outputPath('interrupted-tab-drag.png') })
+    await window.mouse.up()
 
-  await expect(window.getByRole('tab')).toHaveText(['Alpha', 'Beta'])
-  await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Beta')
-})
+    await expect(window.getByRole('tab')).toHaveText(['Alpha', 'Beta'])
+    await expect(window.locator('.workspace-tab-active')).toHaveAttribute('title', 'Beta')
+  },
+)

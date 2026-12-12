@@ -288,7 +288,7 @@ test.describe('persistence', { tag: '@boundary' }, () => {
     expect(attachmentFiles(userDataDir)).toEqual([`${attachmentId}.png`])
   })
 
-  test('restores a pasted hyperlink after restart', async ({ userDataDir }) => {
+  test('restores a pasted hyperlink after restart', { tag: '@linux' }, async ({ userDataDir }) => {
     const first = await launchTree(userDataDir)
 
     await writeClipboardText(first.app, 'https://example.com')

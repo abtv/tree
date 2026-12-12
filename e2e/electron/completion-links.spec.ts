@@ -102,7 +102,7 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
   // @requirement PRODUCT.md §2.5
   test(
     'retains completion and link styling across headings and Search',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const url = 'https://example.com'
       const text = `${url} @me #work &review 2026-10-09 2026-10-11`
@@ -193,38 +193,42 @@ describeForEachEditingMode('Completed rich text', ({ mode }) => {
 
 test.describe('Completed links: Vim editing only', () => {
   // @requirement PRODUCT.md §2.5
-  test('uses selection colors for completed links in a whole-node selection', async ({ userDataDir }) => {
-    const url = 'https://example.com'
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'done', text: url, links: [{ start: 0, end: url.length, url }], struckThrough: true, children: [] },
-          { id: 'open', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'done' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await pressShifted(window, 'V')
-    await window.keyboard.press('j')
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-    const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-    const neighbor = window.getByRole('textbox', { name: 'Node 2', exact: true })
+  test(
+    'uses selection colors for completed links in a whole-node selection',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com'
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'done', text: url, links: [{ start: 0, end: url.length, url }], struckThrough: true, children: [] },
+            { id: 'open', text: url, links: [{ start: 0, end: url.length, url }], children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'done' },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await pressShifted(window, 'V')
+      await window.keyboard.press('j')
+      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
+      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+      const neighbor = window.getByRole('textbox', { name: 'Node 2', exact: true })
 
-    for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
-      await setAppearance(window, appearance)
+      for (const appearance of ['light', 'dark', 'gray', 'white'] as const) {
+        await setAppearance(window, appearance)
+        await expect(input.locator('a')).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
+        await expect(neighbor.locator('a')).toHaveCSS(
+          'color',
+          await neighbor.evaluate((el) => getComputedStyle(el).color),
+        )
+        await expect(input).toHaveCSS('text-decoration-line', 'line-through')
+        await expect(neighbor).toHaveCSS('text-decoration-line', 'none')
+      }
+
+      await window.keyboard.press('Escape')
       await expect(input.locator('a')).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-      await expect(neighbor.locator('a')).toHaveCSS(
-        'color',
-        await neighbor.evaluate((el) => getComputedStyle(el).color),
-      )
-      await expect(input).toHaveCSS('text-decoration-line', 'line-through')
-      await expect(neighbor).toHaveCSS('text-decoration-line', 'none')
-    }
-
-    await window.keyboard.press('Escape')
-    await expect(input.locator('a')).toHaveCSS('color', await input.evaluate((el) => getComputedStyle(el).color))
-    await expect(input.locator('a')).toHaveCSS('text-decoration-line', 'none')
-    await expect(neighbor.locator('a')).toHaveCSS('color', 'rgb(40, 72, 169)')
-  })
+      await expect(input.locator('a')).toHaveCSS('text-decoration-line', 'none')
+      await expect(neighbor.locator('a')).toHaveCSS('color', 'rgb(40, 72, 169)')
+    },
+  )
 })

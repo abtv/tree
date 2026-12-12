@@ -121,37 +121,41 @@ test.describe('windowed line numbers', () => {
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.1.1
   // @requirement PRODUCT.md §22.1
-  test('keeps full-list indices while mounting a bounded window', { tag: '@render' }, async ({ userDataDir }) => {
-    const date = '2026-10-08'
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 9000 }, (_, i) => ({ id: `n${i}`, text: `${date} Task ${i + 1}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n8500' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await node(window, 8501).focus()
-    const treeGeometry = await outlineGeometry(window)
+  test(
+    'keeps full-list indices while mounting a bounded window',
+    { tag: ['@linux', '@render'] },
+    async ({ userDataDir }) => {
+      const date = '2026-10-08'
+      seedDocument(userDataDir, {
+        document: {
+          roots: Array.from({ length: 9000 }, (_, i) => ({ id: `n${i}`, text: `${date} Task ${i + 1}`, children: [] })),
+        },
+        location: { currentParentId: null, selectedNodeId: 'n8500' },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await node(window, 8501).focus()
+      const treeGeometry = await outlineGeometry(window)
 
-    await window.keyboard.press('Control+l')
+      await window.keyboard.press('Control+l')
 
-    await expect(window.locator('[data-node-id="n8500"] .line-number')).toHaveText('8501')
-    expect(await outlineGeometry(window)).toEqual(treeGeometry)
-    expect(await window.locator('.line-number').count()).toBeLessThan(150)
-    await expectCompactNumbering(window)
+      await expect(window.locator('[data-node-id="n8500"] .line-number')).toHaveText('8501')
+      expect(await outlineGeometry(window)).toEqual(treeGeometry)
+      expect(await window.locator('.line-number').count()).toBeLessThan(150)
+      await expectCompactNumbering(window)
 
-    await window.keyboard.press('G')
+      await window.keyboard.press('G')
 
-    await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
-    await expect(window.locator('[data-node-id="n8999"] .node-input')).toBeInViewport()
-    expect(await window.locator('.line-number').count()).toBeLessThan(150)
+      await expect(window.locator('[data-node-id="n8999"] .line-number')).toHaveText('9000')
+      await expect(window.locator('[data-node-id="n8999"] .node-input')).toBeInViewport()
+      expect(await window.locator('.line-number').count()).toBeLessThan(150)
 
-    await window.keyboard.press('g')
-    await window.keyboard.press('g')
+      await window.keyboard.press('g')
+      await window.keyboard.press('g')
 
-    await expect(window.locator('[data-node-id="n0"] .line-number')).toHaveText('1')
-    expect(await window.locator('.line-number').count()).toBeLessThan(150)
-  })
+      await expect(window.locator('[data-node-id="n0"] .line-number')).toHaveText('1')
+      expect(await window.locator('.line-number').count()).toBeLessThan(150)
+    },
+  )
 })
 
 // The helpers find and measure the rows in one page evaluation. `evaluateAll` queries the rows and evaluates them

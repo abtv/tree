@@ -13,60 +13,64 @@ import {
 // which the wheel check asserts.
 describeForEachEditingMode('Measured scroll continuity', () => {
   // @requirement PRODUCT.md §20.1
-  test('keeps the visible row when width remeasurement clamps the old scroll position', async ({ userDataDir }) => {
-    const rows = Array.from({ length: 400 }, (_, index) => ({
-      id: `row-${index}`,
-      text: `Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
-      children: [],
-    }))
-    seedDocument(userDataDir, {
-      document: { roots: rows },
-      location: { currentParentId: null, selectedNodeId: 'row-0' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    await setMainWindowContentSize(app, { width: 700, height: 600 })
-    const editor = window.locator('[data-node-id="row-0"] .node-input')
-    await editor.focus()
-    const viewport = window.locator('.scroll-viewport')
-    const beforeWheel = await viewport.evaluate((element) => element.scrollTop)
-    await window.mouse.move(420, 300)
-    await window.mouse.wheel(0, 24)
-    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeWheel)
-    await viewport.evaluate((element) => {
-      element.scrollTop = element.scrollHeight - element.clientHeight - 100
-    })
-    // Wait for a visible row before measuring it.
-    const anchorHandle = await window.waitForFunction(() => {
-      const viewport = document.querySelector('.scroll-viewport')!
-      const bounds = viewport.getBoundingClientRect()
-      const row = [...document.querySelectorAll<HTMLElement>('.node-row')].find((row) => {
-        const rect = row.getBoundingClientRect()
-        return row.dataset.nodeId !== undefined && rect.top >= bounds.top && rect.bottom < bounds.bottom
+  test(
+    'keeps the visible row when width remeasurement clamps the old scroll position',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const rows = Array.from({ length: 400 }, (_, index) => ({
+        id: `row-${index}`,
+        text: `Row ${index} ${index === 0 ? 'Long wrapping content. '.repeat(200) : 'Short content'}`,
+        children: [],
+      }))
+      seedDocument(userDataDir, {
+        document: { roots: rows },
+        location: { currentParentId: null, selectedNodeId: 'row-0' },
       })
-      return row === undefined
-        ? undefined
-        : { id: row.dataset.nodeId!, top: row.getBoundingClientRect().top, scrollTop: viewport.scrollTop }
-    })
-    const anchor = (await anchorHandle.jsonValue())!
-    await anchorHandle.dispose()
+      const { app, window } = await launchTree(userDataDir)
+      await setMainWindowContentSize(app, { width: 700, height: 600 })
+      const editor = window.locator('[data-node-id="row-0"] .node-input')
+      await editor.focus()
+      const viewport = window.locator('.scroll-viewport')
+      const beforeWheel = await viewport.evaluate((element) => element.scrollTop)
+      await window.mouse.move(420, 300)
+      await window.mouse.wheel(0, 24)
+      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeWheel)
+      await viewport.evaluate((element) => {
+        element.scrollTop = element.scrollHeight - element.clientHeight - 100
+      })
+      // Wait for a visible row before measuring it.
+      const anchorHandle = await window.waitForFunction(() => {
+        const viewport = document.querySelector('.scroll-viewport')!
+        const bounds = viewport.getBoundingClientRect()
+        const row = [...document.querySelectorAll<HTMLElement>('.node-row')].find((row) => {
+          const rect = row.getBoundingClientRect()
+          return row.dataset.nodeId !== undefined && rect.top >= bounds.top && rect.bottom < bounds.bottom
+        })
+        return row === undefined
+          ? undefined
+          : { id: row.dataset.nodeId!, top: row.getBoundingClientRect().top, scrollTop: viewport.scrollTop }
+      })
+      const anchor = (await anchorHandle.jsonValue())!
+      await anchorHandle.dispose()
 
-    await setMainWindowContentSize(app, { width: 1100, height: 600 })
+      await setMainWindowContentSize(app, { width: 1100, height: 600 })
 
-    await expect
-      .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight))
-      .toBeLessThan(anchor.scrollTop)
+      await expect
+        .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight))
+        .toBeLessThan(anchor.scrollTop)
 
-    await expect
-      .poll(() =>
-        window.evaluate(({ id, top }) => {
-          const row = document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)
-          return row === null ? null : Math.abs(row.getBoundingClientRect().top - top)
-        }, anchor),
-      )
-      .toBeLessThan(1)
-    await expect(editor).toBeFocused()
-    expect(await window.locator('.node-row').count()).toBeLessThan(100)
-  })
+      await expect
+        .poll(() =>
+          window.evaluate(({ id, top }) => {
+            const row = document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)
+            return row === null ? null : Math.abs(row.getBoundingClientRect().top - top)
+          }, anchor),
+        )
+        .toBeLessThan(1)
+      await expect(editor).toBeFocused()
+      expect(await window.locator('.node-row').count()).toBeLessThan(100)
+    },
+  )
 
   // @requirement PRODUCT.md §20.1
   test('keeps wrapped rows moving with first-visit wheel input', async ({ userDataDir }, info) => {

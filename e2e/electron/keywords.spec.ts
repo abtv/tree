@@ -103,7 +103,7 @@ test.describe('Keyword completion in the dark appearance', { tag: '@render' }, (
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.16.5
-  test('keeps the completion label legible', async ({ userDataDir }) => {
+  test('keeps the completion label legible', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots, keywords: ['Alex'] },
       location: { currentParentId: null, selectedNodeId: 'meet' },

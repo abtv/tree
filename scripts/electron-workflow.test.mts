@@ -83,11 +83,11 @@ it('runs complementary Electron configurations without adding automatic suite ex
   )
   expect(linux['runs-on']).toBe('ubuntu-24.04')
   expect(linux['timeout-minutes']).toBe(12)
-  expect(linux.strategy).toBeUndefined()
+  expect(linux.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
   expect(linux.steps).toContainEqual(expect.objectContaining({ run: 'npx playwright install-deps chromium' }))
   expect(linux.steps).toContainEqual(
     expect.objectContaining({
-      run: 'xvfb-run --auto-servernum npx playwright test -c config/testing/playwright.linux.config.ts',
+      run: 'xvfb-run --auto-servernum npx playwright test -c config/testing/playwright.linux.config.ts --shard=${{ matrix.shard }}/2',
     }),
   )
 
@@ -101,11 +101,22 @@ it('runs complementary Electron configurations without adding automatic suite ex
     expect(job.steps).toContainEqual(expect.objectContaining({ run: 'npm run build' }))
     const artifact = job.steps.find((step) => step.with?.name?.toString().startsWith('playwright-report-'))!
     expect(artifact.if).toBe('always()')
-    expect(artifact.with!.name).toBe(
-      `playwright-report-${platform}-${platform === 'macos' ? '${{ matrix.shard }}' : '1'}-` +
-        '${{ github.run_attempt }}',
-    )
+    expect(artifact.with!.name).toBe(`playwright-report-${platform}-` + '${{ matrix.shard }}-${{ github.run_attempt }}')
   }
+})
+
+it('checks native Electron integration on the disposable Mac after building on PRs and pushes', () => {
+  const smokeSource = readFileSync('.github/workflows/run-smoke-tests.yml', 'utf8')
+  const smoke = load(smokeSource).jobs.smoke!
+  const build = smoke.steps.findIndex((step) => step.run === 'npm run build')
+  const system = smoke.steps.findIndex(
+    (step) => step.run === 'npx playwright test -c config/testing/playwright.system.config.ts',
+  )
+
+  expect(build).toBeGreaterThanOrEqual(0)
+  expect(system).toBeGreaterThan(build)
+  expect(smoke.steps[system]!.if).toBe("runner.os == 'macOS'")
+  expect(smokeSource).not.toContain('continue-on-error')
 })
 
 it('executes the actual aggregate gate and rejects either platform failing, cancelling or skipping', () => {

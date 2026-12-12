@@ -31,7 +31,7 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
 
   // @requirement PRODUCT.md §11
   // @requirement PRODUCT.md §20.1
-  test('stops drag autoscroll when a save failure locks editing', async ({ userDataDir }) => {
+  test('stops drag autoscroll when a save failure locks editing', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: Array.from({ length: 100 }, (_, index) => ({ id: `n${index}`, text: `Row ${index}`, children: [] })),
@@ -80,80 +80,84 @@ test.describe('save failure lock', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §16.2
-  test('stops after three failed saves and persists on quit once saving works again', async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'stops after three failed saves and persists on quit once saving works again',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
 
-    await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
+      await expect.poll(() => existsSync(documentPath(userDataDir))).toBe(true)
 
-    allowRendererError(exactMessage('Changes could not be saved: save blocked'))
-    allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
-    // Install before editing so any incorrectly retained retry uses the controlled clock too.
-    await window.clock.install()
-    await blockSaves(app, { countAttempts: true })
+      allowRendererError(exactMessage('Changes could not be saved: save blocked'))
+      allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
+      // Install before editing so any incorrectly retained retry uses the controlled clock too.
+      await window.clock.install()
+      await blockSaves(app, { countAttempts: true })
 
-    const text = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda'
+      const text = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda'
 
-    await typeInto(node(window, 1), text)
+      await typeInto(node(window, 1), text)
 
-    await expect(window.getByRole('status')).toContainText('Changes could not be saved:', idleSavePoll)
+      await expect(window.getByRole('status')).toContainText('Changes could not be saved:', idleSavePoll)
 
-    // Typing can queue more than one volume-triggered save. Drain their replies before advancing
-    // each remaining retry, so the renderer has armed its next idle timer.
-    await window.evaluate(() =>
-      (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
-    )
-    const initialAttempts = await readSaveAttempts(app)
-
-    expect(initialAttempts).toBeGreaterThan(0)
-    expect(initialAttempts).toBeLessThanOrEqual(3)
-
-    for (let expectedAttempts = initialAttempts + 1; expectedAttempts <= 3; expectedAttempts += 1) {
-      await fireIdleSave(window)
-
-      await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(expectedAttempts)
-
+      // Typing can queue more than one volume-triggered save. Drain their replies before advancing
+      // each remaining retry, so the renderer has armed its next idle timer.
       await window.evaluate(() =>
         (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
       )
-    }
+      const initialAttempts = await readSaveAttempts(app)
 
-    await expect(window.getByText(SAVE_LOCKED_MESSAGE)).toBeVisible(idleSavePoll)
-    await expect(node(window, 1)).not.toBeEditable()
-    // @requirement PRODUCT.md §25.1
-    expect(
-      await app.evaluate(({ Menu }) =>
-        Menu.getApplicationMenu()!
-          .items.find((item) => item.label === 'File')!
-          .submenu!.items.filter((item) => item.label === 'Export Notes…' || item.label === 'Import Notes…')
-          .map((item) => item.enabled),
-      ),
-    ).toEqual([false, false])
+      expect(initialAttempts).toBeGreaterThan(0)
+      expect(initialAttempts).toBeLessThanOrEqual(3)
 
-    const frozen = await node(window, 1).inputValue()
-    const attempts = await readSaveAttempts(app)
+      for (let expectedAttempts = initialAttempts + 1; expectedAttempts <= 3; expectedAttempts += 1) {
+        await fireIdleSave(window)
 
-    expect(attempts).toBe(3)
+        await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(expectedAttempts)
 
-    await window.clock.runFor(12_000)
-    // Drain renderer-to-main work before checking that no extra save was attempted.
-    await window.evaluate(() =>
-      (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
-    )
+        await window.evaluate(() =>
+          (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
+        )
+      }
 
-    expect(await readSaveAttempts(app)).toBe(attempts)
-    expect(await node(window, 1).inputValue()).toBe(frozen)
+      await expect(window.getByText(SAVE_LOCKED_MESSAGE)).toBeVisible(idleSavePoll)
+      await expect(node(window, 1)).not.toBeEditable()
+      // @requirement PRODUCT.md §25.1
+      expect(
+        await app.evaluate(({ Menu }) =>
+          Menu.getApplicationMenu()!
+            .items.find((item) => item.label === 'File')!
+            .submenu!.items.filter((item) => item.label === 'Export Notes…' || item.label === 'Import Notes…')
+            .map((item) => item.enabled),
+        ),
+      ).toEqual([false, false])
 
-    await restoreSaves(app)
-    const closed = new Promise<void>((resolve) => app.once('close', resolve))
+      const frozen = await node(window, 1).inputValue()
+      const attempts = await readSaveAttempts(app)
 
-    await clickApplicationMenuQuit(app)
-    await closed
+      expect(attempts).toBe(3)
 
-    expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(frozen)
-  })
+      await window.clock.runFor(12_000)
+      // Drain renderer-to-main work before checking that no extra save was attempted.
+      await window.evaluate(() =>
+        (globalThis as typeof globalThis & { treeApi: { load(): Promise<unknown> } }).treeApi.load(),
+      )
+
+      expect(await readSaveAttempts(app)).toBe(attempts)
+      expect(await node(window, 1).inputValue()).toBe(frozen)
+
+      await restoreSaves(app)
+      const closed = new Promise<void>((resolve) => app.once('close', resolve))
+
+      await clickApplicationMenuQuit(app)
+      await closed
+
+      expect(readPersisted(userDataDir).document.roots[0]?.text).toBe(frozen)
+    },
+  )
 
   // @requirement PRODUCT.md §16.2
-  test('keeps a delayed volume paste locked until the final quit save', async ({ userDataDir }) => {
+  test('keeps a delayed volume paste locked until the final quit save', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'root', text: '', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'root' },

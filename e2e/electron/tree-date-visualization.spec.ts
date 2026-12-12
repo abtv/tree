@@ -82,7 +82,7 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
 
     // @requirement PRODUCT.md §2.5
     // @requirement PRODUCT.md §20.11
-    test('struck dates inherit text color', async ({ userDataDir }) => {
+    test('struck dates inherit text color', { tag: '@linux' }, async ({ userDataDir }) => {
       const text = 'Finished 2026-10-08 and 2026-10-09'
       seedDocument(userDataDir, {
         view: { expandedIds: [] },
@@ -202,53 +202,57 @@ describeForEachEditingMode('Tree date visualization', ({ mode, screenshotName })
   })
 
   // @requirement PRODUCT.md §20.11
-  test('updates date styling while typing and keeps focus through undo and date removal', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [{ id: 'n', text: 'Due ', children: [] }] },
-      location: { currentParentId: null, selectedNodeId: 'n' },
-    })
-    const { window } = await launchTree(userDataDir)
-    let input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+  test(
+    'updates date styling while typing and keeps focus through undo and date removal',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'n', text: 'Due ', children: [] }] },
+        location: { currentParentId: null, selectedNodeId: 'n' },
+      })
+      const { window } = await launchTree(userDataDir)
+      let input = window.getByRole('textbox', { name: 'Node 1', exact: true })
 
-    await input.click()
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('A')
-    }
+      await input.click()
+      if (mode === 'vim') {
+        await window.keyboard.press('Escape')
+        await window.keyboard.press('A')
+      }
 
-    await setCursor(input, 4)
-    await window.keyboard.type('2026-10-14')
-    input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+      await setCursor(input, 4)
+      await window.keyboard.type('2026-10-14')
+      input = window.getByRole('textbox', { name: 'Node 1', exact: true })
 
-    await expect(input).toHaveText('Due 2026-10-14')
-    await expect(input).toBeFocused()
-    await expect(input.locator('.date-text')).toHaveText('2026-10-14')
+      await expect(input).toHaveText('Due 2026-10-14')
+      await expect(input).toBeFocused()
+      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
 
-    await window.keyboard.type('!')
+      await window.keyboard.type('!')
 
-    await expect(input).toHaveText('Due 2026-10-14!')
+      await expect(input).toHaveText('Due 2026-10-14!')
 
-    await window.keyboard.press('Backspace')
-    await window.keyboard.press('Backspace')
+      await window.keyboard.press('Backspace')
+      await window.keyboard.press('Backspace')
 
-    await expect(input).toHaveText('Due 2026-10-1')
-    await expect(input.locator('.date-text')).toHaveCount(0)
-    await expect(input).toBeFocused()
+      await expect(input).toHaveText('Due 2026-10-1')
+      await expect(input.locator('.date-text')).toHaveCount(0)
+      await expect(input).toBeFocused()
 
-    await window.keyboard.type('4')
+      await window.keyboard.type('4')
 
-    await expect(input.locator('.date-text')).toHaveText('2026-10-14')
+      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
 
-    await window.keyboard.press('Meta+a')
-    await window.keyboard.type('Plain text')
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type('Plain text')
 
-    await expect(input).toHaveText('Plain text')
-    await expect(input).toBeFocused()
-    await expect(input.locator('.date-text')).toHaveCount(0)
+      await expect(input).toHaveText('Plain text')
+      await expect(input).toBeFocused()
+      await expect(input.locator('.date-text')).toHaveCount(0)
 
-    await window.keyboard.press('Meta+z')
+      await window.keyboard.press('Meta+z')
 
-    await expect(input.locator('.date-text')).toHaveText('2026-10-14')
-    await expect(input).toBeFocused()
-  })
+      await expect(input.locator('.date-text')).toHaveText('2026-10-14')
+      await expect(input).toBeFocused()
+    },
+  )
 })

@@ -214,151 +214,164 @@ test.describe('desktop Import Notes', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §25.3
-  test('starts the transient import notice timeout when the restored window can present it', async ({
-    userDataDir,
-  }) => {
-    seed(userDataDir)
-    const path = join(userDataDir, 'Notes.zip')
-    archive(path)
-    const { app, window } = await launchTree(userDataDir, { appearance: 'light', vimPreference: false })
-    await app.evaluate(
-      ({ dialog }, { chosen, channel }) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
-        // Exercise a transient result with the same real import/reload and IPC wiring.
-        globalThis.__treeIpc.wrap(channel, async (original, ...args) => {
-          const result = (await original(...args)) as { replacedFolder: string | null } | null
-          return result === null ? null : { ...result, replacedFolder: null }
-        })
-      },
-      { chosen: path, channel: ipcChannels.takeNotesImportNotice },
-    )
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
-    const confirmation = window.getByRole('dialog', { name: 'Replace Current Notes?' })
-    await expect(confirmation).toBeVisible()
-    await window.clock.install()
-    const font = await holdBundledFont(window)
-    try {
-      await confirmation.getByRole('button', { name: 'Replace Notes', exact: true }).click()
+  test(
+    'starts the transient import notice timeout when the restored window can present it',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const path = join(userDataDir, 'Notes.zip')
+      archive(path)
+      const { app, window } = await launchTree(userDataDir, { appearance: 'light', vimPreference: false })
+      await app.evaluate(
+        ({ dialog }, { chosen, channel }) => {
+          dialog.showOpenDialog = (async () => ({
+            canceled: false,
+            filePaths: [chosen],
+          })) as typeof dialog.showOpenDialog
+          // Exercise a transient result with the same real import/reload and IPC wiring.
+          globalThis.__treeIpc.wrap(channel, async (original, ...args) => {
+            const result = (await original(...args)) as { replacedFolder: string | null } | null
+            return result === null ? null : { ...result, replacedFolder: null }
+          })
+        },
+        { chosen: path, channel: ipcChannels.takeNotesImportNotice },
+      )
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      const confirmation = window.getByRole('dialog', { name: 'Replace Current Notes?' })
+      await expect(confirmation).toBeVisible()
+      await window.clock.install()
+      const font = await holdBundledFont(window)
+      try {
+        await confirmation.getByRole('button', { name: 'Replace Notes', exact: true }).click()
 
-      await expect.poll(font.requested).toBe(true)
-      // IPC still runs in real time. Allow the restored document to finish loading before
-      // advancing the renderer clock across the notice's entire six-second lifetime.
-      await window.clock.runFor(250)
-      await window.clock.fastForward(6_200)
-    } finally {
-      await font.release()
-    }
+        await expect.poll(font.requested).toBe(true)
+        // IPC still runs in real time. Allow the restored document to finish loading before
+        // advancing the renderer clock across the notice's entire six-second lifetime.
+        await window.clock.runFor(250)
+        await window.clock.fastForward(6_200)
+      } finally {
+        await font.release()
+      }
 
-    await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
-    const notice = window.getByRole('complementary', { name: 'Notes activity' })
-    await expect(notice).toContainText('Imported “Notes.zip”.')
-    await expect(notice.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
-    await window.clock.fastForward(5_000)
-    await expect(notice).toBeVisible()
+      await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
+      const notice = window.getByRole('complementary', { name: 'Notes activity' })
+      await expect(notice).toContainText('Imported “Notes.zip”.')
+      await expect(notice.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
+      await window.clock.fastForward(5_000)
+      await expect(notice).toBeVisible()
 
-    await window.clock.fastForward(1_000)
+      await window.clock.fastForward(1_000)
 
-    await expect(notice).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
-  })
+      await expect(notice).toHaveCount(0)
+      await expect(node(window, 1)).toBeFocused()
+    },
+  )
 
   // @requirement PRODUCT.md §25.1
   // @requirement PRODUCT.md §25.3
-  test('rejects hostile and newer archives, then imports from a load-error state', async ({ userDataDir }) => {
-    seed(userDataDir)
+  test(
+    'rejects hostile and newer archives, then imports from a load-error state',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
 
-    writeFileSync(documentPath(userDataDir), 'invalid notes')
-    const path = join(userDataDir, 'Notes.zip')
+      writeFileSync(documentPath(userDataDir), 'invalid notes')
+      const path = join(userDataDir, 'Notes.zip')
 
-    writeFileSync(path, buildZip([{ name: '__MACOSX/file', data: new Uint8Array() }]))
-    const { app, window } = await launchTree(userDataDir, { expectReady: false })
+      writeFileSync(path, buildZip([{ name: '__MACOSX/file', data: new Uint8Array() }]))
+      const { app, window } = await launchTree(userDataDir, { expectReady: false })
 
-    await expect(window.getByRole('heading', { name: 'Tree could not open this document' })).toBeVisible()
+      await expect(window.getByRole('heading', { name: 'Tree could not open this document' })).toBeVisible()
 
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
-    }, path)
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      await app.evaluate(({ dialog }, chosen) => {
+        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+      }, path)
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
 
-    await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText('Import failed.')
-    expect(readFileSync(documentPath(userDataDir), 'utf8')).toBe('invalid notes')
+      await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText('Import failed.')
+      expect(readFileSync(documentPath(userDataDir), 'utf8')).toBe('invalid notes')
 
-    archive(path, 999)
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      archive(path, 999)
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
 
-    await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText('unsupported format')
+      await expect(window.getByRole('complementary', { name: 'Notes activity' })).toContainText('unsupported format')
 
-    archive(path)
-    await window.keyboard.press('Meta+Shift+p')
-    await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
-    // ResizeObserver updates popup placement after the status messages wrap.
-    await expect
-      .poll(() =>
-        window.evaluate(() => {
-          const command = document.querySelector('.action-palette')!.getBoundingClientRect()
-          const footer = document.querySelector('.status-bar')!.getBoundingClientRect()
+      archive(path)
+      await window.keyboard.press('Meta+Shift+p')
+      await window.getByRole('combobox', { name: 'Command' }).fill('import-notes')
+      // ResizeObserver updates popup placement after the status messages wrap.
+      await expect
+        .poll(() =>
+          window.evaluate(() => {
+            const command = document.querySelector('.action-palette')!.getBoundingClientRect()
+            const footer = document.querySelector('.status-bar')!.getBoundingClientRect()
 
-          return { aboveStatus: command.bottom < footer.top, viewportGap: innerHeight - footer.bottom }
-        }),
-      )
-      .toEqual({ aboveStatus: true, viewportGap: 0 })
+            return { aboveStatus: command.bottom < footer.top, viewportGap: innerHeight - footer.bottom }
+          }),
+        )
+        .toEqual({ aboveStatus: true, viewportGap: 0 })
 
-    await window.keyboard.press('Enter')
-    const dialog = window.getByRole('dialog')
+      await window.keyboard.press('Enter')
+      const dialog = window.getByRole('dialog')
 
-    await expect(dialog).toContainText('The saved notes cannot be opened.')
-    await expect(dialog.getByRole('button', { name: 'Export Current Notes First' })).toHaveCount(0)
+      await expect(dialog).toContainText('The saved notes cannot be opened.')
+      await expect(dialog.getByRole('button', { name: 'Export Current Notes First' })).toHaveCount(0)
 
-    await dialog.getByRole('button', { name: 'Replace Notes', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Replace Notes', exact: true }).click()
 
-    await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
+      await expect(node(window, 1)).toHaveValue('Imported synthetic notes')
 
-    await closeApp(app)
-  })
+      await closeApp(app)
+    },
+  )
 
   // @requirement PRODUCT.md §25.3
-  test('cleans preparation and confirmation on renderer reload and permits another import', async ({ userDataDir }) => {
-    seed(userDataDir)
-    const path = join(userDataDir, 'Notes.zip')
+  test(
+    'cleans preparation and confirmation on renderer reload and permits another import',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seed(userDataDir)
+      const path = join(userDataDir, 'Notes.zip')
 
-    archive(path)
-    const { app, window } = await launchTree(userDataDir)
+      archive(path)
+      const { app, window } = await launchTree(userDataDir)
 
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
-      globalThis.__treeArchiveWorkers.hold = ['prepared']
-    }, path)
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      await app.evaluate(({ dialog }, chosen) => {
+        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [chosen] })) as typeof dialog.showOpenDialog
+        globalThis.__treeArchiveWorkers.hold = ['prepared']
+      }, path)
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
 
-    await expect.poll(() => app.evaluate(() => globalThis.__treeArchiveWorkers.held.length)).toBe(1)
+      await expect.poll(() => app.evaluate(() => globalThis.__treeArchiveWorkers.held.length)).toBe(1)
 
-    await window.reload()
+      await window.reload()
 
-    await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
-    await expect.poll(() => readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
+      await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
+      await expect.poll(() => readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
 
-    await app.evaluate(() => {
-      globalThis.__treeArchiveWorkers.hold = []
-      globalThis.__treeArchiveWorkers.release()
-    })
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      await app.evaluate(() => {
+        globalThis.__treeArchiveWorkers.hold = []
+        globalThis.__treeArchiveWorkers.release()
+      })
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
 
-    await expect(window.getByRole('dialog')).toBeVisible()
+      await expect(window.getByRole('dialog')).toBeVisible()
 
-    await window.reload()
+      await window.reload()
 
-    await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
-    await expect.poll(() => readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
+      await expect(node(window, 1)).toHaveValue('Previous synthetic notes')
+      await expect.poll(() => readdirSync(join(userDataDir, '.notes-import'))).toEqual([])
 
-    await clickApplicationMenuItem(app, 'File', 'Import Notes…')
+      await clickApplicationMenuItem(app, 'File', 'Import Notes…')
 
-    await expect(window.getByRole('dialog')).toBeVisible()
+      await expect(window.getByRole('dialog')).toBeVisible()
 
-    await window.keyboard.press('Escape')
+      await window.keyboard.press('Escape')
 
-    await expect(window.getByRole('dialog')).toHaveCount(0)
-    expect(existsSync(join(userDataDir, 'Replaced Notes'))).toBe(false)
+      await expect(window.getByRole('dialog')).toHaveCount(0)
+      expect(existsSync(join(userDataDir, 'Replaced Notes'))).toBe(false)
 
-    await closeApp(app)
-  })
+      await closeApp(app)
+    },
+  )
 })

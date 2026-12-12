@@ -662,7 +662,7 @@ test(
 
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.4
-test('selects, closes and reorders tabs with the pointer', { tag: '@input' }, async ({ userDataDir }) => {
+test('selects, closes and reorders tabs with the pointer', { tag: ['@linux', '@input'] }, async ({ userDataDir }) => {
   seedDocument(userDataDir, { ...seed, ...savedPlaces(null, 'a', 'b') })
   const { window } = await launchTree(userDataDir, { vimPreference: false })
   await visitSearch(window, 'Alpha one')
@@ -727,7 +727,7 @@ test('selects, closes and reorders tabs with the pointer', { tag: '@input' }, as
 // @requirement PRODUCT.md §27.3
 test(
   'opens Search results in new tabs only when needed and returns to the original caret',
-  { tag: ['@input', '@render'] },
+  { tag: ['@linux', '@input', '@render'] },
   async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {
       ...seed,
@@ -861,36 +861,40 @@ test(
 )
 
 // @requirement PRODUCT.md §27.3
-test('closes Find when the tab changes and keeps focus in the editor', { tag: '@input' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, { ...seed, ...savedPlaces(null, 'a') })
-  const { window } = await launchTree(userDataDir, { vimPreference: false })
-  await visitSearch(window, 'Alpha one')
-  await window.keyboard.press('Meta+1')
-  await window.keyboard.press('Meta+f')
-  await window.keyboard.type('Beta')
-  await window.keyboard.press('Enter')
+test(
+  'closes Find when the tab changes and keeps focus in the editor',
+  { tag: ['@linux', '@input'] },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, { ...seed, ...savedPlaces(null, 'a') })
+    const { window } = await launchTree(userDataDir, { vimPreference: false })
+    await visitSearch(window, 'Alpha one')
+    await window.keyboard.press('Meta+1')
+    await window.keyboard.press('Meta+f')
+    await window.keyboard.type('Beta')
+    await window.keyboard.press('Enter')
 
-  await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await expect(window.locator('.local-search-panel')).toHaveCount(1)
 
-  await window.keyboard.press('Meta+Shift+BracketRight')
+    await window.keyboard.press('Meta+Shift+BracketRight')
 
-  await expect(window.locator('.local-search-panel')).toHaveCount(0)
-  await expect(window.locator('.node-input:focus')).toHaveCount(1)
+    await expect(window.locator('.local-search-panel')).toHaveCount(0)
+    await expect(window.locator('.node-input:focus')).toHaveCount(1)
 
-  await window.keyboard.press('Meta+f')
-  await window.keyboard.type('Alp')
-  await visitSearch(window, 'Beta one')
+    await window.keyboard.press('Meta+f')
+    await window.keyboard.type('Alp')
+    await visitSearch(window, 'Beta one')
 
-  await expect(tabs(window)).toHaveCount(2)
-  await expect(window.locator('.local-search-panel')).toHaveCount(0)
-  await expect(window.locator('.node-input:focus')).toHaveCount(1)
-})
+    await expect(tabs(window)).toHaveCount(2)
+    await expect(window.locator('.local-search-panel')).toHaveCount(0)
+    await expect(window.locator('.node-input:focus')).toHaveCount(1)
+  },
+)
 
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.2
 test(
   'ends Vim Insert and Replace on tab changes and keeps the edits',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {
       ...seed,

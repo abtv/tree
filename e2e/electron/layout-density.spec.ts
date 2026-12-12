@@ -102,7 +102,7 @@ test.describe('compact layout density', () => {
   // A real pointer row drag (hold, then pointer capture), as in the drag specs; F1 reassesses row-drag tags.
   test(
     'keeps the heading gap compact and expands edge drop zones only while dragging',
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, parentSeed())
       const { app, window } = await launchTree(userDataDir)

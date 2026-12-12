@@ -72,7 +72,7 @@ test.describe('Vim editing toggle', () => {
   // @requirement PRODUCT.md §20.2.2
   test(
     'starts a first run with standard editing and no Vim mode indicator',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const { window } = await launchTree(userDataDir, { vimPreference: 'saved' })
       const editor = node(window, 1)
@@ -150,7 +150,7 @@ test.describe('Vim editing toggle', () => {
   test(
     'switches Vim editing on and off, keeps the caret, and restores the choice after restart',
     {
-      tag: '@boundary',
+      tag: ['@linux', '@boundary'],
     },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, seed)
@@ -197,7 +197,7 @@ test.describe('Vim editing toggle', () => {
   // @requirement PRODUCT.md §20.2.3
   test(
     'commits a pending replacement when Vim editing is switched off',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, seed)
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -256,22 +256,26 @@ test.describe('Vim editing toggle', () => {
 
   // @requirement PRODUCT.md §20.5
   // The toggle reflects the native window pin that its click sets through IPC.
-  test('draws the active pin from the palette of each appearance', { tag: '@boundary' }, async ({ userDataDir }) => {
-    seedDocument(userDataDir, seed)
-    const { window } = await launchTree(userDataDir, { vimPreference: true })
-    const toggle = window.locator('.always-on-top-toggle')
+  test(
+    'draws the active pin from the palette of each appearance',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, seed)
+      const { window } = await launchTree(userDataDir, { vimPreference: true })
+      const toggle = window.locator('.always-on-top-toggle')
 
-    await toggle.click()
-    await window.mouse.move(5, 5)
+      await toggle.click()
+      await window.mouse.move(5, 5)
 
-    await expect(toggle).toHaveCSS('background-color', 'rgb(227, 220, 203)')
-    await expect(toggle).toHaveCSS('color', 'rgb(59, 56, 51)')
+      await expect(toggle).toHaveCSS('background-color', 'rgb(227, 220, 203)')
+      await expect(toggle).toHaveCSS('color', 'rgb(59, 56, 51)')
 
-    await window.emulateMedia({ colorScheme: 'dark' })
+      await window.emulateMedia({ colorScheme: 'dark' })
 
-    await expect(toggle).toHaveCSS('background-color', 'rgb(95, 95, 95)')
-    await expect(toggle).toHaveCSS('color', 'rgb(220, 220, 204)')
-  })
+      await expect(toggle).toHaveCSS('background-color', 'rgb(95, 95, 95)')
+      await expect(toggle).toHaveCSS('color', 'rgb(220, 220, 204)')
+    },
+  )
 
   test(
     'renders the status bar with and without a mode indicator in both appearances',

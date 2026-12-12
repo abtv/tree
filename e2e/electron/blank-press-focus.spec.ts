@@ -5,7 +5,7 @@ import { expect, launchTree, node, nodeTexts, seedDocument, setCursor, test } fr
 // @requirement PRODUCT.md §20
 test(
   'keeps editor focus and the Visual selection when blank areas are pressed',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -66,7 +66,7 @@ for (const kind of ['plain', 'rich'] as const) {
   // @requirement PRODUCT.md §20
   test(
     `keeps the ${kind} editor's selection and caret through secondary blank presses`,
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       const text = kind === 'rich' ? 'alpha 2026-10-08' : 'alpha'
       seedDocument(userDataDir, {
@@ -118,7 +118,7 @@ for (const kind of ['plain', 'rich'] as const) {
 // @requirement PRODUCT.md §20
 test(
   'keeps the focused editor usable after cancelling a drag from another row blank edge',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {

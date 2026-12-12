@@ -53,6 +53,10 @@ jobs:
       - name: Check macOS Electron happy path and Apple Vision OCR
         if: runner.os == 'macOS'
         run: npm run test:smoke:electron
+      # Ordinary local runs cannot use the real desktop. Keep that boundary on every PR and main push.
+      - name: Check native focus, clipboard and global shortcuts on the disposable Mac
+        if: runner.os == 'macOS'
+        run: npx playwright test -c config/testing/playwright.system.config.ts
       - name: Check Linux Chromium happy path
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.web-build.outcome == 'success' }}
         run: npm run test:smoke:chromium
