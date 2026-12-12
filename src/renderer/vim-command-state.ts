@@ -72,6 +72,33 @@ export function discardUnfinishedCommand(state: VimCommandState): boolean {
   return true
 }
 
+export function isVimCountDigit(key: string, count: string): boolean {
+  return /^[1-9]$/u.test(key) || (key === '0' && count !== '')
+}
+
+/**
+ * Whole-node Visual can accumulate a count and a single g. Every other key consumes the
+ * assembly before dispatch, including unsupported keys and commands that may be rejected.
+ */
+export function takeNodeVisualKey(
+  state: VimCommandState,
+  key: string,
+): { prefixed: boolean; count: number } | undefined {
+  const count = state.pending?.count ?? ''
+  const prefixed = state.pending?.prefix === 'g'
+  if (isVimCountDigit(key, count)) {
+    state.pending = { count: count + key, motionCount: '' }
+    return undefined
+  }
+  if (key === 'g' && !prefixed) {
+    state.pending = { count, motionCount: '', prefix: 'g' }
+    return undefined
+  }
+
+  clearPending(state)
+  return { prefixed, count: parseCount(count) }
+}
+
 /**
  * Accumulate a command or operator-motion count. In the editor, zero extends only the active count.
  * Read-only rows (Trash) deliberately recognize zero from the
@@ -81,8 +108,7 @@ export function discardUnfinishedCommand(state: VimCommandState): boolean {
 export function appendVimCount(state: VimCommandState, key: string, surface: 'editor' | 'read-only-row'): boolean {
   const pending = state.pending ?? { count: '', motionCount: '' }
   const activeCount = surface === 'editor' && pending.operator !== undefined ? pending.motionCount : pending.count
-  const zeroContinues = activeCount !== ''
-  if (!/^[1-9]$/u.test(key) && !(key === '0' && zeroContinues)) return false
+  if (!isVimCountDigit(key, activeCount)) return false
 
   if (surface === 'read-only-row' && pending.operator === undefined)
     state.pending = { count: pending.count + key, motionCount: '' }

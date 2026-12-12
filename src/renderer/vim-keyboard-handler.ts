@@ -37,9 +37,11 @@ import {
   clearCommandAssembly,
   clearPending,
   clearVisualRange,
+  isVimCountDigit,
   recordRepeatChange,
   rememberTextVisual,
   setVisualRange,
+  takeNodeVisualKey,
   visualTextRange,
   takeVimCharacter,
 } from './vim-command-state'
@@ -125,7 +127,7 @@ export function handleVimKey(
     return true
   }
   const assembly = commandState.pending
-  const countDigit = /^[1-9]$/u.test(event.key) || (event.key === '0' && (assembly?.count ?? '') !== '')
+  const countDigit = isVimCountDigit(event.key, assembly?.count ?? '')
   if (!countDigit && event.key !== 'n' && event.key !== 'N') store.search.interruptNavigation()
   const normalArrow = vim.mode === 'normal' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')
   // Keep the desired column while assembling gj/gk. Only an actual j/k continues a pending g.
@@ -140,60 +142,32 @@ export function handleVimKey(
       : startsG || ['j', 'k', 'J', 'K'].includes(event.key) || normalArrow || countDigit
   if (!keepsVerticalGoal) commandState.verticalGoal = undefined
   if (vim.mode === 'visual-node') {
-    const handled = (): true => {
-      event.preventDefault()
-      return true
-    }
+    event.preventDefault()
+    const input = takeNodeVisualKey(commandState, event.key)
+    if (input === undefined) return true
+
+    const { prefixed, count } = input
     if (event.key === 'Escape' || event.key === 'V') {
       vim.nodeVisual.exit()
-      // Whole-node Visual mode can hold only the pending `g` prefix; a prefix that survived the
-      // exit would be read as a Normal-mode continuation (`d` would run `gd`).
-      clearCommandAssembly(commandState)
       vim.setMode('normal')
       vim.syncImageCaretToFocus()
-    } else if (/^[1-9]$/u.test(event.key) || (event.key === '0' && (commandState.pending?.count ?? '') !== '')) {
-      commandState.pending = { count: (commandState.pending?.count ?? '') + event.key, motionCount: '' }
-      return handled()
     } else if (event.key === '>' || event.key === '<') {
-      // `g>` is not a command: the pending prefix cancels it instead of being ignored.
-      const shiftCount = commandState.pending?.prefix === undefined ? parseCount(commandState.pending?.count ?? '') : 0
-      clearPending(commandState)
-      if (shiftCount > 0) vim.nodeVisual.shift(event.key === '>' ? 'in' : 'out', shiftCount)
-      return handled()
-    } else if (event.key === 'J' && commandState.pending?.prefix === 'g') {
-      clearPending(commandState)
-      vim.nodeVisual.join()
-    } else if ((event.key === 'J' || event.key === 'K') && commandState.pending?.prefix !== undefined) {
-      clearPending(commandState)
-    } else if (['j', 'k', 'J', 'K'].includes(event.key)) {
-      // `gj` and `gk` are `j` and `k` with the count typed before the `g`.
-      const prefixed = commandState.pending?.prefix !== undefined
-      const typedCount = commandState.pending?.count ?? ''
-      clearPending(commandState)
-      vim.nodeVisual.move(
-        event.key.toLowerCase() === 'j' ? 'down' : 'up',
-        parseCount(typedCount) * (event.key === 'J' || event.key === 'K' ? 10 : 1),
-      )
-      if (prefixed) return handled()
+      if (!prefixed) vim.nodeVisual.shift(event.key === '>' ? 'in' : 'out', count)
+    } else if (event.key === 'j' || event.key === 'k') {
+      vim.nodeVisual.move(event.key === 'j' ? 'down' : 'up', count)
+    } else if (event.key === 'J' || event.key === 'K') {
+      if (!prefixed) vim.nodeVisual.move(event.key === 'J' ? 'down' : 'up', count * 10)
+      else if (event.key === 'J') vim.nodeVisual.join()
     } else if (event.key === 'G') vim.nodeVisual.move('last')
-    else if (event.key === 'g' && commandState.pending?.prefix !== 'g') {
-      commandState.pending = { count: commandState.pending?.count ?? '', motionCount: '', prefix: 'g' }
-    } else if (event.key === 'g' && commandState.pending?.prefix === 'g') {
-      clearPending(commandState)
-      vim.nodeVisual.move('first')
-    } else if (event.key === 'o') vim.nodeVisual.swap()
+    else if (event.key === 'g') vim.nodeVisual.move('first')
+    else if (event.key === 'o') vim.nodeVisual.swap()
     else if ('ydxcspPuU~DXYCSR'.includes(event.key) && event.key.length === 1) {
       // As in Vim's linewise Visual mode, `D` and `X` delete, `Y` yanks, and `C`, `S` and `R` change.
       const command = (NODE_VISUAL_ALIASES[event.key] ?? event.key) as NodeVisualCommand
-      if ((command === 'p' || command === 'P') && commandState.pending?.prefix === undefined)
-        vim.nodeVisual.command(command, parseCount(commandState.pending?.count ?? ''))
+      if ((command === 'p' || command === 'P') && !prefixed) vim.nodeVisual.command(command, count)
       else vim.nodeVisual.command(command)
     }
-    // Counts belong to shifts, puts and vertical motions here; any other key discards them.
-    // A `g` prefix keeps the count for `gj` and `gk`.
-    if (commandState.pending !== undefined && commandState.pending.count !== '' && commandState.pending.prefix !== 'g')
-      commandState.pending = { ...commandState.pending, count: '' }
-    return handled()
+    return true
   }
   const input = event.currentTarget
   const cursor = getCaret(input)

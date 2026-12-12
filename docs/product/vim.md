@@ -289,6 +289,7 @@ Normal mode also supports:
 * A node put whose target is a descendant of any source node reports an operation error and leaves the document unchanged.
 * Empty or plain-text registers cannot be put in whole-node Visual mode.
 * A whole-node Visual put that is rejected, or blocked while persistence is locked, changes neither the mode nor the selection.
+* A count and a pending `g` apply only to the command being entered. An unsupported key such as `ArrowRight` cancels both (§20.2.33). A completed or rejected command also consumes them. A modifier key alone keeps them, so `g` followed by `Shift` and `J` still joins.
 * Leaving whole-node Visual mode with `Escape`, or by a mutation command that ends it, clears an unfinished `g` prefix, so a later Normal-mode `d` starts a delete instead of running `gd`.
 * `V` also leaves whole-node Visual mode for Normal mode, clearing an unfinished `g` prefix the same way.
 

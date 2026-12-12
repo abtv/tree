@@ -2203,6 +2203,19 @@ test.describe('Vim editing: navigation and Visual modes', () => {
       await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
       await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
 
+      // The arrow cancels g. The physical Shift then J must extend the range, never join it.
+      await window.keyboard.press('g')
+      await window.keyboard.press('ArrowRight')
+      await pressShifted(window, 'J')
+
+      await expect(window.locator('.node-row-visual-selected')).toHaveCount(3)
+      await expect(node(window, 3)).toBeFocused()
+      await window.screenshot({ path: testInfo.outputPath('visual-cancel-prefix.png') })
+
+      await window.keyboard.press('k')
+
+      await expect(node(window, 2)).toBeFocused()
+
       // The range belongs to the displayed level, so entering the focused node must end the mode
       // instead of leaving a range that the new level cannot resolve.
       await window.keyboard.press('Meta+.')

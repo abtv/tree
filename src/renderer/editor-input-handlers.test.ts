@@ -975,7 +975,7 @@ describe('editor keyboard handler', () => {
       for (const key of keys) handle(keyEvent(input, key))
     }
 
-    press('J', 'K', 'g', 'J', '3', 'J', '2', 'K', 'g', 'K')
+    press('J', 'K', 'g', 'Shift', 'J', '3', 'Shift', 'J', '2', 'Shift', 'K', 'g', 'Shift', 'K')
 
     expect(vi.mocked(vim.nodeVisual.join).mock.calls).toEqual([[]])
     expect(vi.mocked(vim.nodeVisual.move).mock.calls).toEqual([
@@ -1061,6 +1061,22 @@ describe('editor keyboard handler', () => {
       }
     },
   )
+
+  it.each(['ArrowRight', 'z', 'o', 'G', 'p'])('consumes the whole-node Visual count and g on %s', (key) => {
+    const input = document.createElement('textarea')
+    const { handle, vim } = vimHandler(createStore(), { id: 'node', text: '', children: [] }, 'visual-node')
+
+    handle(keyEvent(input, '2'))
+    handle(keyEvent(input, 'g'))
+    if (key === 'G') handle(keyEvent(input, 'Shift'))
+    handle(keyEvent(input, key))
+
+    expect(vim.commandState.pending).toBeUndefined()
+
+    handle(keyEvent(input, 'j'))
+
+    expect(vim.nodeVisual.move).toHaveBeenLastCalledWith('down', 1)
+  })
 
   it('shifts the whole-node Visual range with Tab while retaining its range mode', () => {
     const store = createStore()

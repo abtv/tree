@@ -2201,13 +2201,30 @@ describe('useNodeInputBindings', () => {
     expect(f.node().text).toBe('captured')
   })
 
+  it('extends the range instead of joining after an arrow cancels whole-node Visual g', async () => {
+    const roots = Array.from({ length: 13 }, (_, index) => node(String(index), `Node ${index}`))
+    const f = await fixture({ document: { roots } })
+
+    f.press('V')
+    f.press('j')
+    f.press('g')
+    f.press('ArrowRight')
+    f.press('Shift', { shiftKey: true })
+    f.press('J', { shiftKey: true })
+
+    expect(f.snapshot().document.roots).toEqual(roots)
+    expect(f.result.current.selection).toEqual({ anchorId: '0', focusId: '11' })
+    expect(f.result.current.vimMode).toBe('visual-node')
+  })
+
   it('joins a whole-node Visual range with gJ and returns to Normal mode', async () => {
     const f = await fixture({ document: { roots: [node('a', 'alpha '), node('b', ' beta'), node('c', 'gamma')] } })
 
     f.press('V')
     f.press('j')
     f.press('g')
-    f.press('J')
+    f.press('Shift', { shiftKey: true })
+    f.press('J', { shiftKey: true })
 
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['alpha  beta', 'gamma'])
     expect(f.result.current.vimMode).toBe('normal')

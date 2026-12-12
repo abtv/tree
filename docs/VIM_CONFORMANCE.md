@@ -18,6 +18,8 @@ The shared smoke scenario (`e2e/smoke/scenario.mts`) exercises Insert, Find, his
 
 ## Mode and command families
 
+Whole-node Visual (§20.2.23) consumes its count and prefix even when the mode stays active. The handler and input binding tests check rejected commands and interrupted `gJ`. The native arrow and shifted continuation in `e2e/electron/vim-navigation-and-visual.spec.ts` verify the focused end of the extended range.
+
 Select All (§20.2.6) enters character Visual on nonempty text from Replace or either Visual mode. `src/renderer/App.test.tsx` checks the subsequent deletion and cut. `e2e/electron/vim-navigation-and-visual.spec.ts` and `e2e/electron/vim-text-editing.spec.ts` check the keyboard result against the menu path in `e2e/electron/context-menu.spec.ts`.
 
 On desktop, Normal `dd` cuts from notes or Deleted Nodes (§27.6). A put in notes uses the same register across tabs. See `e2e/electron/trash.spec.ts` (“moves cuts between notes and Deleted Nodes”), `src/application/editor-store-workspace-tabs.test.ts` and `src/application/editor-store.property.test.ts` for move identity, counts, history and clipboard coverage.
