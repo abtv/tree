@@ -467,6 +467,45 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14.7
+  it('prefers the unmarked leaf tab over its active parent and the notes place under Deleted Nodes', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openSearchResult('x')
+    store.toggleMarkNode()
+    store.switchWorkspaceTab(0, 0)
+    store.toggleMarkNode()
+    store.switchWorkspaceTab(1, 4)
+
+    store.openSearchResult('x', 0)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+    expect(ready(store).focus.cursor).toBe(4)
+
+    store.openWorkspaceTab(3, 'trash')
+    store.openSearchResult('x', 0)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+    expect(ready(store).focus.cursor).toBe(3)
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('retains the most recent duplicate destination through a save and restart', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.openSearchResult('b')
+    store.openWorkspaceTab(0)
+    store.switchWorkspaceTab(0, 0)
+    await store.flushPersistence()
+    const restarted = await open({ workspaceTabs: true, loaded: saves.at(-1)! })
+
+    restarted.store.openSearchResult('c')
+
+    expect(restarted.store.getWorkspaceTabs().active).toBe(2)
+    expect(ready(restarted.store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
   it('reuses the most recently left of two tabs that show a result, with the caret that tab kept', async () => {
     const { store } = await open({
       workspaceTabs: true,

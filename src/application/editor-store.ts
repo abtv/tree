@@ -119,17 +119,19 @@ import {
   groupWorkspaceTabs,
   moveWorkspaceTab,
   openWorkspaceTab,
-  ordinaryWorkspaceTab,
   persistedWorkspaceTabs,
   recentWorkspacePlace,
   restoredWorkspaceTabs,
+  searchResultDestination,
   SINGLE_WORKSPACE_TAB,
   switchWorkspaceTab,
+  tabForNewPlace,
+  workspaceRootTab,
+  workspaceTabForParent,
   type WorkspaceTabPlace,
   type WorkspaceTabs,
 } from './workspace-tabs'
 import { ReturnPositions } from './return-positions'
-import { showsTreeRoot } from './displayed-place'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
 import type { NodeResult } from './node-result'
@@ -424,11 +426,8 @@ export class EditorStore {
   public showRootTab(cursor: number): void {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showRootTab(leaving))) return
     const state = this.runtime.ready()
-    if (!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && showsTreeRoot(state)) return
-
-    const existing = recentWorkspacePlace(this.workspaceTabs, (place) =>
-      showsTreeRoot({ document: state.document, location: place.location }),
-    )
+    const existing = workspaceRootTab(this.workspaceTabs, state.document, state.location)
+    if (existing === this.workspaceTabs.active) return
     if (existing !== undefined) {
       this.switchWorkspaceTab(existing, cursor)
       return
@@ -459,12 +458,12 @@ export class EditorStore {
       destination.state.document !== state.document && parent !== null
         ? locateNode(destination.state.document, parent)?.node
         : undefined
-    const ordinary = restored?.starred || restored?.marked ? -1 : ordinaryWorkspaceTab(tabs)
+    const ordinary = tabForNewPlace(tabs, restored)
     let next = tabs
     if (ordinary !== tabs.active) {
       const leaving = this.captureWorkspacePlace(state, cursor)
       next =
-        ordinary < 0
+        ordinary === undefined
           ? openWorkspaceTab(tabs, this.nextWorkspaceTabId++, leaving)
           : switchWorkspaceTab(tabs, ordinary, leaving)!.tabs
     }
@@ -1499,7 +1498,7 @@ export class EditorStore {
 
   private switchToOpenPlace(parentId: NodeId | null, cursor: number): boolean {
     if (this.services.workspaceTabs !== true) return false
-    const existing = recentWorkspacePlace(this.workspaceTabs, (place) => place.location.currentParentId === parentId)
+    const existing = workspaceTabForParent(this.workspaceTabs, parentId)
     if (existing === undefined) return false
     this.hideSearch()
     this.switchWorkspaceTab(existing, cursor)
@@ -1514,7 +1513,7 @@ export class EditorStore {
 
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
-   * selected as the editable parent heading; a leaf is selected within its parent unless it has a flagged desktop tab. An
+   * selected as the editable parent heading; a leaf is selected within its parent unless it has its own desktop tab. An
    * open tab that already shows that location takes priority over the ordinary tab; `cursor` is the live caret
    * that the place being left records. Without tabs `cursor` is unused.
    */
@@ -1522,39 +1521,24 @@ export class EditorStore {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving))) return
     const tabs = this.services.workspaceTabs === true
     if (tabs) this.finishPendingEdits()
-    const state = this.runtime.ready()
-    const found = locateNode(state.document, nodeId)
+    const found = locateNode(this.runtime.ready().document, nodeId)
     if (found === undefined) return
-    const hasOwnTab =
-      tabs &&
-      ((!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && state.location.currentParentId === nodeId) ||
-        this.workspaceTabs.tabs.some((tab) => !tab.trash && tab.place?.location.currentParentId === nodeId))
-    const location =
-      found.node.children.length || hasOwnTab
-        ? { currentParentId: nodeId, selectedNodeId: nodeId }
-        : { currentParentId: found.parent?.id ?? null, selectedNodeId: nodeId }
+
     this.endTextSession()
     this.hideSearch()
     const current = this.runtime.ready()
+    const { location, tab } = searchResultDestination(found, current.location, tabs ? this.workspaceTabs : undefined)
     if (tabs) {
       const leavingCursor = cursor ?? current.focus.cursor
-      // A place shows the target only where Search would put it: at the target itself for a node with
-      // children, at its parent for a leaf.
-      const showsTarget = (shown: Location): boolean => shown.currentParentId === location.currentParentId
-      if (!this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash && showsTarget(current.location)) {
-        const destination = { ...current.location, selectedNodeId: nodeId }
-        this.runtime.replaceReady(this.revealSearchSelection(current, destination, leavingCursor))
+      if (tab === this.workspaceTabs.active) {
+        this.runtime.replaceReady(this.revealSearchSelection(current, location, leavingCursor))
         if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
         return
       }
 
-      const existing = recentWorkspacePlace(this.workspaceTabs, (place) => showsTarget(place.location))
-      if (existing !== undefined) {
-        const switched = switchWorkspaceTab(
-          this.workspaceTabs,
-          existing,
-          this.captureWorkspacePlace(current, leavingCursor),
-        )!
+      if (tab !== undefined) {
+        const leaving = this.captureWorkspacePlace(current, leavingCursor)
+        const switched = switchWorkspaceTab(this.workspaceTabs, tab, leaving)!
         this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) => {
           if (shown.location.selectedNodeId === nodeId) return shown
           return this.revealSearchSelection(
@@ -2332,10 +2316,7 @@ export class EditorStore {
         this.runtime.replaceReady(next, true)
         return
       }
-      const existing = recentWorkspacePlace(
-        this.workspaceTabs,
-        (place) => place.location.currentParentId === next.location.currentParentId,
-      )
+      const existing = workspaceTabForParent(this.workspaceTabs, next.location.currentParentId)
       if ((historyCursor !== undefined || !sourceGone) && existing === undefined) {
         this.showWorkspaceDestination(previous, historyCursor ?? previous.focus.cursor, {
           state: next,

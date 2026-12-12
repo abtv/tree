@@ -2,11 +2,14 @@ import {
   buildNodeIndex,
   locateNode,
   type Document,
+  type LocatedNode,
   type Location,
   type NodeId,
   type PersistedWorkspaceTab,
   type PersistedWorkspaceTabs,
+  type TreeNode,
 } from '../domain/document'
+import { showsTreeRoot } from './displayed-place'
 import type { NodeFlag } from './starred-nodes'
 import { ReturnPositions } from './return-positions'
 
@@ -43,11 +46,13 @@ export function workspaceTabGroup(tab: WorkspaceTab): number {
   return tab.flag === 'starred' ? 0 : tab.flag === 'marked' ? 1 : 2
 }
 
-/** The active ordinary tab has priority when removing flags has left several ordinary tabs open. */
-export function ordinaryWorkspaceTab(state: WorkspaceTabs): number {
+/** An unopened destination can reuse an ordinary tab unless history just restored its flag. */
+export function tabForNewPlace(state: WorkspaceTabs, restoredParent?: TreeNode): number | undefined {
+  if (restoredParent?.starred || restoredParent?.marked) return undefined
   const ordinary = (tab: WorkspaceTab): boolean => !tab.flag && !tab.trash
   if (ordinary(state.tabs[state.active]!)) return state.active
-  return state.tabs.findIndex(ordinary)
+  const index = state.tabs.findIndex(ordinary)
+  return index < 0 ? undefined : index
 }
 
 export function hasWorkspaceTabColumn(state: WorkspaceTabs): boolean {
@@ -238,6 +243,46 @@ export function recentWorkspacePlace(
     if (found === undefined || order > found.order) found = { index, order }
   })
   return found?.index
+}
+
+/** The live notes location belongs to the active tab only when that tab displays notes. */
+function matchingNotesTab(
+  state: WorkspaceTabs,
+  current: Location | undefined,
+  matches: (location: Location) => boolean,
+): number | undefined {
+  if (current && !state.tabs[state.active]!.trash && matches(current)) return state.active
+  return recentWorkspacePlace(state, (place) => matches(place.location))
+}
+
+export function workspaceRootTab(state: WorkspaceTabs, document: Document, current: Location): number | undefined {
+  return matchingNotesTab(state, current, (location) => showsTreeRoot({ document, location }))
+}
+
+/** Level changes and history need an inactive destination. Search can stay in the current tab. */
+export function workspaceTabForParent(
+  state: WorkspaceTabs,
+  parent: NodeId | null,
+  current?: Location,
+): number | undefined {
+  return matchingNotesTab(state, current, (location) => location.currentParentId === parent)
+}
+
+/** A leaf's own open tab takes priority over its parent, even after removal of the leaf's flag. */
+export function searchResultDestination(
+  { node, parent }: LocatedNode,
+  current: Location,
+  tabs?: WorkspaceTabs,
+): { location: Location; tab: number | undefined } {
+  const own = tabs && workspaceTabForParent(tabs, node.id, current)
+  if (node.children.length > 0 || own !== undefined)
+    return { location: { currentParentId: node.id, selectedNodeId: node.id }, tab: own }
+
+  const currentParentId = parent?.id ?? null
+  return {
+    location: { currentParentId, selectedNodeId: node.id },
+    tab: tabs && workspaceTabForParent(tabs, currentParentId, current),
+  }
 }
 
 /** The next or previous tab, wrapping at both ends. */

@@ -15,6 +15,8 @@ import {
   steppedWorkspaceTab,
   switchWorkspaceTab,
   groupWorkspaceTabs,
+  tabForNewPlace,
+  workspaceRootTab,
   workspaceTabForDigit,
   workspaceTabForVim,
   workspaceTabTitle,
@@ -83,6 +85,33 @@ describe('opening and closing workspace tabs', () => {
 
 // @requirement PRODUCT.md §27.2
 describe('choosing a workspace tab', () => {
+  // @requirement PRODUCT.md §20.14.7
+  it('matches a missing parent as the root but never uses the notes place of Deleted Nodes', () => {
+    const document = { roots: [{ id: 'a', text: 'a', children: [] }] }
+    const current = { currentParentId: null, selectedNodeId: 'a' }
+    const missing = { ...place('a'), location: { ...current, currentParentId: 'gone' } }
+    const state: WorkspaceTabs = {
+      tabs: [
+        { id: 0, place: missing },
+        { id: 1, trash: true },
+      ],
+      active: 1,
+    }
+
+    expect(workspaceRootTab(state, document, current)).toBe(0)
+    expect(workspaceRootTab({ tabs: [{ id: 0, trash: true }], active: 0 }, document, current)).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §27.5
+  it('keeps ordinary tabs available unless history restores a flagged parent', () => {
+    const state = tabs(2, 1)
+    const restored = { id: 'a', text: 'a', children: [] }
+
+    expect(tabForNewPlace(state, restored)).toBe(1)
+    expect(tabForNewPlace(state, { ...restored, marked: true })).toBeUndefined()
+    expect(tabForNewPlace(state, { ...restored, starred: true })).toBeUndefined()
+  })
+
   it('stores the left place and shows the chosen tab', () => {
     const leaving = place('here')
 
