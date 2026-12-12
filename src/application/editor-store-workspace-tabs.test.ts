@@ -84,18 +84,44 @@ describe('Deleted Nodes cuts', () => {
     expect(ready(store).document.roots).toHaveLength(2)
   })
 
+  it('rejects a cut and undo during the final save lock and never projects archive rows into notes', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.deleteSelected()
+    store.openWorkspaceTab(0, 'trash')
+    const roots = ready(store).document.trash!
+    const outline = createOutlineStore()
+    outline.showDeletedNodes(roots, true)
+    const lock = new AbortController()
+    await store.flushPersistence({ sealEditsUntil: lock.signal })
+
+    store.showDeletedNodes(roots, true)
+    expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
+    store.undo()
+
+    expect(ready(store).document.trash).toBe(roots)
+    expect(ready(store).document.roots).toEqual([document.roots[1]])
+    lock.abort()
+    expect(store.deleteFromTrash(ready(outline), 1)).toEqual(roots)
+  })
+
   it('keeps the heading, rejects stale views and saves a nested cut without changing the live place', async () => {
     const { store, saves } = await open({ workspaceTabs: true })
     store.deleteSelected()
     const roots = ready(store).document.trash!
-    const outline = createOutlineStore(roots, { currentParentId: 'a', selectedNodeId: 'a' })
-    await outline.initialize()
+    const outline = createOutlineStore()
+    outline.showDeletedNodes(roots, true)
+    outline.enter(0)
+    outline.selectNode('a', 0)
 
-    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
     store.openWorkspaceTab(0, 'trash')
-    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
     outline.selectNode('b', 0)
-    expect(store.deleteFromTrash(outline, 9)).toEqual(roots[0]!.children)
+    const view = ready(outline)
+    expect(store.deleteFromTrash(view, 9)).toEqual(roots[0]!.children)
+    expect(ready(outline)).toBe(view)
+    expect(store.deleteFromTrash(view, 1)).toBeUndefined()
+    outline.showDeletedNodes(ready(store).document.trash, true)
     await store.flushPersistence()
 
     expect(ready(outline).location).toEqual({ currentParentId: 'a', selectedNodeId: 'a' })
@@ -103,9 +129,10 @@ describe('Deleted Nodes cuts', () => {
     expect(saves.at(-1)?.document.trash).toEqual([node('a')])
     store.undo()
     expect(ready(store).document.trash).toBe(roots)
-    store.openWorkspaceTab(0, 'trash')
-    expect(store.deleteFromTrash(outline, 1)).toBeUndefined()
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(store.deleteFromTrash(ready(outline), 1)).toBeUndefined()
     store.redo()
+    expect(store.getWorkspaceTabs().active).toBe(1)
     expect(ready(store).document.trash).toEqual([node('a')])
   })
 })

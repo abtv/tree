@@ -1,11 +1,11 @@
-import { serializeState, type Location, type TreeNode } from '../domain/document'
 import { EditorStore } from './editor-store'
 
-export function createOutlineStore(roots: readonly TreeNode[], location: Location): EditorStore {
+/** The notes store supplies immutable roots directly through showDeletedNodes. */
+export function createOutlineStore(): EditorStore {
   return new EditorStore(
     {
       readOnly: true,
-      load: async () => serializeState({ roots }, location, { expandedIds: [] }),
+      load: async () => null,
       save: async () => undefined,
       cleanupAttachments: async () => undefined,
       writeAttachment: async () => undefined,

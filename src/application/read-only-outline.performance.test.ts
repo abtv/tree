@@ -37,12 +37,12 @@ function storeFromFile(roots: readonly TreeNode[], location: Location): EditorSt
   )
 }
 
-async function fastestOpening(open: () => EditorStore): Promise<number> {
+async function fastestOpening(open: () => () => Promise<void> | void): Promise<number> {
   let fastest = Infinity
   for (let run = 0; run < 3; run += 1) {
-    const store = open()
+    const initialize = open()
     const start = performance.now()
-    await store.initialize()
+    await initialize()
     fastest = Math.min(fastest, performance.now() - start)
   }
   return fastest
@@ -53,14 +53,20 @@ it('opens a full Trash in less time than loading the same branches from a file',
   const roots = deletedBranches()
   const location = { currentParentId: null, selectedNodeId: roots[0]!.id }
   // Every deletion gives Trash a new list that shares the earlier branches.
-  const openTrash = () => createOutlineStore(roots.slice(), location)
-  const openFile = () => storeFromFile(roots, location)
+  const openTrash = () => {
+    const store = createOutlineStore()
+    const branches = roots.slice()
+    return () => store.showDeletedNodes(branches, true)
+  }
+  const openFile = () => {
+    const store = storeFromFile(roots, location)
+    return () => store.initialize()
+  }
   await fastestOpening(openTrash)
   await fastestOpening(openFile)
 
   const fromFile = await fastestOpening(openFile)
   const trash = await fastestOpening(openTrash)
 
-  // Measured on an M-series Mac: about 6.3 ms against 4.2 ms while Trash was copied, 2.7 ms against 4.9 ms after.
   expect(trash).toBeLessThan(fromFile * 0.75)
 })

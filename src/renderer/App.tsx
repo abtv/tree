@@ -136,16 +136,10 @@ export function App({
   const trashOpen = workspaceTabsAvailable && tabs.tabs[tabs.active]?.trash === true
   const hasTrash = workspaceTabsAvailable && tabs.tabs.some((tab) => tab.trash)
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
-  const [outline, setOutline] = useState<{ roots: readonly TreeNode[] | undefined; store: EditorStore }>()
-  if (!hasTrash && outline) setOutline(undefined)
-  if (hasTrash && (!outline || outline.roots !== deletedRoots)) {
-    const roots = deletedRoots?.length ? deletedRoots : [{ id: 'empty-trash', text: '', children: [] }]
-    setOutline({
-      roots: deletedRoots,
-      store: createOutlineStore(roots, { currentParentId: null, selectedNodeId: roots[0]!.id }),
-    })
-  }
-  const trashStore = outline?.store
+  const trashStore = useMemo(() => (hasTrash ? createOutlineStore() : undefined), [hasTrash])
+  useLayoutEffect(() => {
+    trashStore?.showDeletedNodes(deletedRoots, trashOpen)
+  }, [trashStore, deletedRoots, trashOpen])
   const updateBlocked =
     previewAttachmentId !== undefined || (state.status === 'ready' && state.quitWithoutSavingPrompt === true)
   useEffect(() => {
@@ -756,11 +750,7 @@ export function App({
             const register = vimTextCommandState.register
             if (register) yankSiblingRange(trashStore, node, count, register, { clipboard: store })
           }}
-          onDelete={(count) => {
-            if (!cutDeletedNodes(store, trashStore, vimTextCommandState, count)) return
-            const latest = store.getSnapshot()
-            if (latest.status === 'ready') setOutline({ roots: latest.document.trash, store: trashStore })
-          }}
+          onDelete={(count) => cutDeletedNodes(store, trashStore, vimTextCommandState, count)}
           onHistory={(action) => {
             store[action]()
             const { tabs, active } = store.getWorkspaceTabs()

@@ -68,7 +68,7 @@ import {
   type StructuralTransition,
 } from './editor-command-transitions'
 import { clipboardIntroducesLink, nodeContent, sameNodeContent } from './editor-content-changes'
-import { EditorHistory } from './editor-history'
+import { EditorHistory, type HistoryRestore } from './editor-history'
 import { EditorRuntimeState, type ReadySnapshot } from './editor-runtime-state'
 import { EditorSearch } from './editor-search'
 import type { SearchDestination, SearchPosition } from './search-executor'
@@ -94,6 +94,7 @@ import {
   type AgentRequestView,
   type Clock,
   type EditorServices,
+  type EditorSnapshot,
   type FocusIntent,
 } from './editor-store-types'
 import { countInsertedWords, countPastedWords, DEFAULT_SAVE_TIMING, type SaveTiming } from './save-policy'
@@ -185,6 +186,8 @@ interface WorkspaceTabActivation {
 }
 
 type PrepareTabChange = () => number | false | undefined
+
+const EMPTY_OUTLINE: readonly TreeNode[] = [{ id: 'empty-trash', text: '', children: [] }]
 
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
@@ -1834,9 +1837,37 @@ export class EditorStore {
     return removed
   }
 
-  public deleteFromTrash(outline: EditorStore, count: number): readonly TreeNode[] | undefined {
+  /** Only the separate outline projects archived roots into its own rows, focus and Find session. */
+  public showDeletedNodes(roots: readonly TreeNode[] | undefined, active: boolean): void {
+    if (!this.services.readOnly) return
+    const previous = this.runtime.snapshot
+    // A restored background tab should not index the archive before the first visit.
+    if (!active && previous.status === 'loading') return
+    const document = { roots: roots?.length ? roots : EMPTY_OUTLINE }
+    if (previous.status === 'ready' && previous.document.roots === document.roots) return
+
+    const first = document.roots[0]!.id
+    const location = { currentParentId: null, selectedNodeId: first }
+    if (active && previous.status === 'ready') {
+      this.runtime.replaceReady(this.historyState(previous, document, location, previous.expansion), true)
+      return
+    }
+
+    this.runtime.replaceReady(
+      {
+        status: 'ready',
+        document,
+        location,
+        focus: this.runtime.newFocus(first, 0),
+        structuralVersion: this.runtime.getStructuralVersion(),
+        expansion: COLLAPSED_EXPANSION_STATE,
+      },
+      true,
+    )
+  }
+
+  public deleteFromTrash(view: EditorSnapshot, count: number): readonly TreeNode[] | undefined {
     const state = this.runtime.ready()
-    const view = outline.getSnapshot()
     if (
       this.isPersistenceLocked() ||
       !this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash ||
@@ -1855,15 +1886,6 @@ export class EditorStore {
     const next = removeFromTrash(state.document, remaining, removed)
     if (!this.applyStructural(next, state.location, state.focus)) return undefined
     this.queueAttachmentCleanup()
-    outline.runtime.replaceReady(
-      {
-        ...view,
-        document: transition.document,
-        location: transition.location,
-        focus: outline.runtime.newFocus(transition.focus.nodeId, 0),
-      },
-      true,
-    )
     return removed
   }
 
@@ -2301,7 +2323,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return
     const previous = this.history.undo(state.document, state.location)
     if (previous === undefined) return
-    this.applyHistoryState(state, previous.document, previous.location, cursor ?? state.focus.cursor)
+    this.applyHistoryState(state, previous, cursor ?? state.focus.cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
@@ -2315,7 +2337,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return
     const next = this.history.redo(state.document, state.location)
     if (next === undefined) return
-    this.applyHistoryState(state, next.document, next.location, cursor ?? state.focus.cursor)
+    this.applyHistoryState(state, next, cursor ?? state.focus.cursor)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
@@ -2326,13 +2348,18 @@ export class EditorStore {
 
   /**
    * Publish a restored history snapshot with the caret at the start of the change it made, which is
-   * where Vim leaves it after undo and redo. `reconciled` is the reconciled prior location, used
+   * where Vim leaves it after undo and redo. The reconciled prior location is used
    * only when the two snapshots hold no locatable difference.
    */
-  private applyHistoryState(state: ReadySnapshot, document: Document, reconciled: Location, cursor: number): void {
+  private applyHistoryState(state: ReadySnapshot, restored: HistoryRestore, cursor: number): void {
+    const { document, location, archiveOnly } = restored
     // Retention consumes the views history released, so it runs once.
     const expansion = this.retainedExpansion(state.expansion, document)
-    this.installStructuralChange(state, this.historyState(state, document, reconciled, expansion), cursor)
+    if (archiveOnly && this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash) {
+      this.runtime.replaceReady({ ...state, document, expansion }, true)
+      return
+    }
+    this.installStructuralChange(state, this.historyState(state, document, location, expansion), cursor)
   }
 
   /** If a structural edit removes the active tab's node, prefer the tab already showing the new location. */

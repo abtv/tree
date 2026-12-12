@@ -23,9 +23,16 @@ const NO_VIEW_OWNERS: readonly NodeId[] = []
 
 interface HistoryEntry {
   document: Document
+  archiveOnly: boolean
   summary: AttachmentSummary
   /** The view owners whose nodes left the document when this snapshot was replaced. */
   departedViewOwners: readonly NodeId[]
+}
+
+export interface HistoryRestore {
+  document: Document
+  location: Location
+  archiveOnly?: true
 }
 
 export class EditorHistory {
@@ -47,7 +54,9 @@ export class EditorHistory {
    * reference to an attachment, or the redo branch was discarded.
    */
   public begin(document: Document, replacement: Document = document): boolean {
-    this.past.push(this.retain(document, replacement))
+    // Background image enrichment can later rebuild the two snapshots' live arrays independently.
+    const archiveOnly = document.roots === replacement.roots && document.trash !== replacement.trash
+    this.past.push(this.retain(document, replacement, archiveOnly))
     // Once history is full, every entry evicts one; most evictions release no attachment.
     const evictionReleased = this.past.length > HISTORY_LIMIT && this.release(this.past.shift()!)
     const discardedRedo = this.future.length > 0
@@ -56,25 +65,31 @@ export class EditorHistory {
     return evictionReleased || discardedRedo
   }
 
-  public undo(document: Document, location: Location): { document: Document; location: Location } | undefined {
+  public undo(document: Document, location: Location): HistoryRestore | undefined {
     const previous = this.past.pop()
     if (previous === undefined) return undefined
     this.release(previous)
-    this.future.push(this.retain(document, previous.document))
+    this.future.push(this.retain(document, previous.document, previous.archiveOnly))
     // begin bounds past + future; undo transfers one entry without changing that total.
     // The overflow body is unreachable through the public API, but >= would evict a valid entry.
     if (this.future.length > HISTORY_LIMIT) this.release(this.future.shift()!)
-    return { document: previous.document, location: reconcileLocation(previous.document, document, location) }
+    return this.restore(previous, document, location)
   }
 
-  public redo(document: Document, location: Location): { document: Document; location: Location } | undefined {
+  public redo(document: Document, location: Location): HistoryRestore | undefined {
     const next = this.future.pop()
     if (next === undefined) return undefined
     this.release(next)
-    this.past.push(this.retain(document, next.document))
+    this.past.push(this.retain(document, next.document, next.archiveOnly))
     // Like undo, redo transfers an entry within the already bounded total.
     if (this.past.length > HISTORY_LIMIT) this.release(this.past.shift()!)
-    return { document: next.document, location: reconcileLocation(next.document, document, location) }
+    return this.restore(next, document, location)
+  }
+
+  private restore(entry: HistoryEntry, current: Document, location: Location): HistoryRestore {
+    const { document, archiveOnly } = entry
+    if (archiveOnly) return { document, location, archiveOnly }
+    return { document, location: reconcileLocation(document, current, location) }
   }
 
   public documents(): Iterable<Document> {
@@ -104,7 +119,7 @@ export class EditorHistory {
     return released
   }
 
-  private retain(document: Document, replacement: Document): HistoryEntry {
+  private retain(document: Document, replacement: Document, archiveOnly: boolean): HistoryEntry {
     const summary = this.summarize(document)
     const refs = this.summaryRefCounts.get(summary) ?? 0
     if (refs === 0) {
@@ -117,7 +132,7 @@ export class EditorHistory {
     for (const ownerId of departedViewOwners) {
       this.departureCounts.set(ownerId, (this.departureCounts.get(ownerId) ?? 0) + 1)
     }
-    return { document, summary, departedViewOwners }
+    return { document, summary, departedViewOwners, archiveOnly }
   }
 
   /** Returns whether an attachment id left the history's retained union. */

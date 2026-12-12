@@ -45,7 +45,7 @@ describe('cutting from Deleted Nodes', () => {
     expect(store.deleteFromTrash).not.toHaveBeenCalled()
     expect(cutDeletedNodes(store, outline, { register, commandState }, 2)).toBe(false)
 
-    expect(store.deleteFromTrash).toHaveBeenCalledWith(outline, 2)
+    expect(store.deleteFromTrash).toHaveBeenCalledWith(outline.getSnapshot(), 2)
     expect(register.current).toBe(previous)
     expect(store.copyVimContent).not.toHaveBeenCalled()
   })

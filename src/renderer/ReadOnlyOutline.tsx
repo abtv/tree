@@ -55,15 +55,8 @@ export interface ReadOnlyOutlineProps {
 
 export function ReadOnlyOutline(props: ReadOnlyOutlineProps): React.JSX.Element {
   const { store, onClose } = props
-  const initializing = useRef<EditorStore | null>(null)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  useEffect(() => {
-    if (initializing.current !== store && store.getSnapshot().status === 'loading') {
-      initializing.current = store
-      void store.initialize()
-    }
-    return () => store.disposeSearch()
-  }, [store])
+  useEffect(() => () => store.disposeSearch(), [store])
   if (state.status !== 'ready') {
     return (
       <div className="location-bar">
@@ -281,6 +274,7 @@ function ReadyReadOnlyOutline({
               event.preventDefault()
               const pending = commandState.pending
               resetAssembly()
+              if (primaryZ) setMode('normal')
               if (primaryZ || pending === undefined) onHistory(redo || event.shiftKey ? 'redo' : 'undo')
               return
             }

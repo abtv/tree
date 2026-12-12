@@ -37,6 +37,31 @@ const attached = (id: string): Document => ({
 const location: Location = { currentParentId: null, selectedNodeId: 'root' }
 
 describe('EditorHistory', () => {
+  // @requirement PRODUCT.md §27.6
+  it('keeps an archive-only step across independent attachment enrichment and history transfers', () => {
+    const history = new EditorHistory()
+    const notes = attached('image')
+    const before = { ...notes, trash: [{ id: 'deleted', text: 'Deleted', children: [] }] }
+    history.begin(before, notes)
+    const enrich = (document: Document): Document => ({
+      ...document,
+      roots: document.roots.map((node) => ({
+        ...node,
+        attachment: { ...node.attachment!, width: 40, height: 24 },
+      })),
+    })
+    history.enrichAttachments(enrich)
+
+    const restored = history.undo(enrich(notes), location)!
+    const redone = history.redo(restored.document, location)!
+
+    expect(restored.archiveOnly).toBe(true)
+    expect(restored.document.trash).toBe(before.trash)
+    expect(redone.archiveOnly).toBe(true)
+    expect(redone.document.trash).toBeUndefined()
+    expect(history.undo(redone.document, location)?.archiveOnly).toBe(true)
+  })
+
   it('retains snapshots by reference instead of deep-cloning them', () => {
     const history = new EditorHistory()
     const initial = root('Before')

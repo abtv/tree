@@ -300,6 +300,14 @@ test.describe('Trash Vim navigation', () => {
     await expect(rows.nth(1)).toBeFocused()
     await expect(window.locator('.status-controls .vim-mode')).toHaveText('NORMAL')
     await window.screenshot({ path: testInfo.outputPath('after-deleted-cut.png') })
+    await window.keyboard.press('u')
+    await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+    await expect(rows.nth(2)).toHaveText('Reference image')
+    await expect(rows.nth(2)).toBeFocused()
+    await window.screenshot({ path: testInfo.outputPath('after-deleted-undo.png') })
+    await window.keyboard.press('Control+r')
+    await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
+    await expect(rows.nth(1)).toBeFocused()
     await window.keyboard.type('gtP')
     await expect(node(window, 1)).toHaveValue('Reference image')
     await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
@@ -318,11 +326,21 @@ test.describe('Trash Vim navigation', () => {
     await restarted.window.keyboard.type('2dd')
     await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
     await restarted.window.keyboard.press('u')
-    await openTrash(restarted.window)
+    await expect(trashTab(restarted.window)).toHaveAttribute('aria-selected', 'true')
+    await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
     await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
       'Field notes',
+      'North entrance',
       'Previous outline',
     ])
+    await restarted.window.keyboard.press('v')
+    await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL')
+    await restarted.window.keyboard.press('Meta+Shift+z')
+    await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+    await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
+    await restarted.window.screenshot({ path: testInfo.outputPath('after-deleted-redo.png') })
+    await restarted.window.keyboard.press('u')
+    await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
   })
 
   test(

@@ -33,7 +33,7 @@ export function cutDeletedNodes(
   count: number,
 ): boolean {
   if (!register) return false
-  const removed = store.deleteFromTrash(outline, count)
+  const removed = store.deleteFromTrash(outline.getSnapshot(), count)
   if (!removed) return false
 
   // Undo can restore these entries. A later put must leave the restored archive intact.

@@ -150,10 +150,47 @@ it.each(['root', 'child'])('keeps an undone archive cut when putting a %s in not
   const original = f.snapshot().document.trash
   if (level === 'child') await f.press(document.activeElement as HTMLElement, 'Enter')
 
-  await f.keys('ddup')
+  await f.keys('ddu')
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', level === 'child' ? 'child' : 'first')
+  await f.keys('gtp')
 
   expect(f.snapshot().document.roots[1]?.text).toBe(level === 'child' ? 'Child' : 'First match')
   expect(f.snapshot().document.trash).toEqual(original)
+})
+
+// @requirement PRODUCT.md §27.6
+it('keeps the empty outline and the restored selection through standard undo and redo', async () => {
+  const f = await openDeletedNodes()
+  const undo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true })
+  const redo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true, shiftKey: true })
+  await f.keys('2dd')
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+
+  await undo()
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  await f.keys('v')
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+  await redo()
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
+  await redo()
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  await f.keys('u')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+
+  await f.keys('vl')
+  await undo()
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('NORMAL')
+})
+
+// @requirement PRODUCT.md §27.6
+it('keeps notes active when undoing a cut from the notes tab', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('ddgtu')
+
+  expect(f.snapshot().document.trash).toHaveLength(2)
+  expect(screen.getByRole('textbox', { name: 'Node 1' })).toHaveFocus()
 })
 
 // @requirement PRODUCT.md §27.6
@@ -177,6 +214,12 @@ it('recounts Find without dismissing it when dd removes the first deleted root',
   await f.keys('n')
 
   expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
+
+  await f.keys('u')
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  expect(screen.getByLabelText('Find in Deleted Nodes')).toHaveTextContent('/match')
+  expect(document.querySelector('.search-count')?.textContent).toBe('2')
 })
 
 // @requirement PRODUCT.md §27.3

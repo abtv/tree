@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-10
 
-Note: [ADR 0043](0043-remove-vim-leader-and-help.md) removed Vim help. Trash (`ReadOnlyOutline.tsx`) is now the model for a read-only presentation.
+Note: [ADR 0043](0043-remove-vim-leader-and-help.md) removed Vim help. [ADR 0044](0044-deleted-nodes-outline.md) amends the second rule for Deleted Nodes, whose text remains read-only and whose archive supports a dedicated cut command.
 
 ## Context
 
