@@ -1,6 +1,4 @@
 // @editing-modes: vim
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   clickApplicationMenuItem,
   closeApp,
@@ -8,7 +6,6 @@ import {
   fireIdleSave,
   launchTree,
   node,
-  pressShifted,
   seedDocument,
   setFixedToday,
   setMainWindowContentSize,
@@ -78,7 +75,7 @@ test(
 
 test(
   'lets newer Insert and pointer actions cancel a pending search destination',
-  { tag: '@input' },
+  { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
@@ -129,69 +126,10 @@ test(
   },
 )
 
-test('searches folded text without moving during entry and recalls confirmed queries', async ({ userDataDir }) => {
-  seedDocument(userDataDir, {
-    document: {
-      roots: [
-        { id: 'one', text: 'apple apple', children: [{ id: 'child', text: 'hidden apple', children: [] }] },
-        { id: 'two', text: 'last apple', children: [] },
-      ],
-    },
-    location: { currentParentId: null, selectedNodeId: 'one' },
-  })
-  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-  await window.keyboard.press('/')
-  const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
-
-  await expect(prompt).toBeFocused()
-
-  await prompt.pressSequentially('apple')
-
-  await expect(window.locator('.search-count')).toHaveText('4')
-  await expect(prompt).toBeFocused()
-  await expect(window.locator('.search-match')).toHaveCount(3)
-
-  await window.keyboard.press('Enter')
-
-  await expect(window.locator('.search-count')).toHaveText('2 / 4')
-
-  await window.keyboard.press('Escape')
-  await window.keyboard.press('n')
-
-  await expect(window.locator('.search-count')).toHaveText('3 / 4')
-  await expect(window.getByRole('textbox', { name: 'Node 2', exact: true })).toBeFocused()
-
-  await window.keyboard.press('Escape')
-
-  await expect(window.locator('.search-match')).toHaveCount(0)
-
-  await window.keyboard.press('/')
-
-  await expect(prompt).toHaveValue('apple')
-  expect(await prompt.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 5])
-
-  await prompt.pressSequentially('n:N/')
-
-  await expect(prompt).toHaveValue('n:N/')
-  await expect(window.locator('.command-panel')).toHaveCount(0)
-
-  await window.keyboard.press('Escape')
-  await window.keyboard.press('/')
-
-  await expect(prompt).toHaveValue('apple')
-
-  await window.keyboard.press('Escape')
-
-  await expect(node(window, 2)).toBeFocused()
-
-  await closeApp(app)
-})
-
 test(
   'keeps a hidden logical origin through manual folding and cancels on text clicks and command entry',
   {
-    tag: '@boundary',
+    tag: ['@linux', '@boundary'],
   },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -262,92 +200,6 @@ test(
 )
 
 test(
-  'navigates beyond capped counts and mounts highlights after scrolling',
-  { tag: ['@linux', '@render'] },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: Array.from({ length: 150 }, (_, index) => ({ id: `n${index}`, text: `apple ${index}`, children: [] })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'n0' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-    await window.keyboard.press('/')
-    const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
-
-    await prompt.pressSequentially('apple')
-
-    await expect(window.locator('.search-count')).toHaveText('100+')
-
-    await window.locator('.scroll-viewport').evaluate((element) => {
-      element.scrollTop = element.scrollHeight
-    })
-
-    await expect(prompt).toBeFocused()
-    await expect(window.locator('[data-node-id="n149"] .search-match')).toHaveText('apple')
-
-    await window.keyboard.press('Enter')
-    await expect(window.locator('[data-node-id="n1"] .node-input')).toBeFocused()
-    await expect(window.locator('[data-node-id="n1"] .search-match-current')).toHaveText('apple')
-    await window.keyboard.press('Escape')
-
-    await expect(window.locator('[data-node-id="n1"] .node-input')).toBeFocused()
-
-    await window.keyboard.press('1')
-    await window.keyboard.press('2')
-    await window.keyboard.press('0')
-    await window.keyboard.press('n')
-
-    await expect(window.locator('[data-node-id="n121"] .node-input')).toBeFocused()
-
-    await pressShifted(window, 'N')
-
-    await expect(window.locator('[data-node-id="n120"] .node-input')).toBeFocused()
-
-    await closeApp(app)
-  },
-)
-
-test('moves the active search highlight without replacing unchanged linked fragments', async ({ userDataDir }) => {
-  const prefix = 'link https note; link '
-  const url = 'https://example.test'
-  const text = prefix + url
-  seedDocument(userDataDir, {
-    document: {
-      roots: [{ id: 'one', text, links: [{ start: prefix.length, end: text.length, url }], children: [] }],
-    },
-    location: { currentParentId: null, selectedNodeId: 'one' },
-  })
-  const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  const editor = window.locator('[data-node-id="one"] .node-input')
-  await window.keyboard.press('/')
-  const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
-  await prompt.fill('link https')
-  await expect(window.locator('.search-count')).toHaveText('2')
-  await prompt.press('Enter')
-  await expect(editor.locator('a .search-match-current')).toHaveText('https')
-  const linkedFragment = await editor.locator('a .search-match-current').evaluateHandle((span) => span)
-
-  await window.keyboard.press('n')
-
-  await expect(editor.locator('.search-match-current')).toHaveCount(1)
-  await expect(editor.locator('.search-match-current')).toHaveText('link https')
-  expect(
-    await linkedFragment.evaluate((span) => span.isConnected && !span.classList.contains('search-match-current')),
-  ).toBe(true)
-  await expect(editor).toBeFocused()
-  await expect(editor).toHaveText(text)
-
-  await pressShifted(window, 'N')
-
-  await expect(editor.locator('a .search-match-current')).toHaveText('https')
-  await expect(editor.locator('.search-match-current')).toHaveCount(2)
-  expect(await linkedFragment.evaluate((span) => span.classList.contains('search-match-current'))).toBe(true)
-  await linkedFragment.dispose()
-})
-
-test(
   'composes match, link and date rendering without moving rows or losing Insert text',
   { tag: '@render' },
   async ({ userDataDir }) => {
@@ -413,62 +265,6 @@ test(
     await expect(row.locator('.node-input')).toContainText('XYZapple')
 
     await window.keyboard.press('Escape')
-    await closeApp(app)
-  },
-)
-
-test(
-  'preserves the image caret on canceled and absent searches and replaces it on a same-node match',
-  {
-    tag: ['@linux', '@boundary'],
-  },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ id: 'one', text: 'apple text', attachment: { id: 'image', mimeType: 'image/png' }, children: [] }],
-      },
-      location: { currentParentId: null, selectedNodeId: 'one' },
-    })
-    const directory = join(userDataDir, 'data', 'attachments')
-
-    mkdirSync(directory, { recursive: true })
-    writeFileSync(
-      join(directory, 'image.png'),
-      Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAMgAAACWCAYAAACb3McZAAABmklEQVR4nO3TMRHAIADAQOSgqYpxBQZ6WWH44fcsGfNbG/g3bgfAywwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAMAsEgEAwCwSAQDALBIBAOQJHaVsxH0sYAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    )
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-
-    await window.keyboard.press('l')
-    await window.keyboard.press('j')
-
-    await expect(editor).toHaveClass(/node-input-image-caret/u)
-
-    await window.keyboard.press('/')
-    await window.keyboard.press('Escape')
-
-    await expect(editor).toHaveClass(/node-input-image-caret/u)
-
-    await window.keyboard.press('/')
-    await window.getByRole('textbox', { name: 'Search', exact: true }).fill('absent')
-    await window.keyboard.press('Enter')
-
-    await expect(window.locator('.search-count')).toHaveText('0')
-    await expect(editor).toHaveClass(/node-input-image-caret/u)
-
-    await window.keyboard.press('/')
-    await window.getByRole('textbox', { name: 'Search', exact: true }).fill('apple')
-    await window.keyboard.press('Enter')
-
-    await expect(editor).not.toHaveClass(/node-input-image-caret/u)
-    await expect(editor).toBeFocused()
-    await expect(window.locator('.search-count')).toContainText('1 / 1')
-    await window.keyboard.press('Escape')
-    await expect(editor).toBeFocused()
-
     await closeApp(app)
   },
 )

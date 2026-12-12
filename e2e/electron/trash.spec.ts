@@ -175,7 +175,7 @@ test.describe('Trash in standard editing', () => {
   test.use({ editingMode: 'standard' })
 
   // Only the real renderer can check the selection after native focus and clipboard dispatch.
-  test('copies the selected row', { tag: '@render' }, async ({ userDataDir }, testInfo) => {
+  test('copies the selected row', { tag: ['@render', '@native-clipboard'] }, async ({ userDataDir }, testInfo) => {
     seedDocument(userDataDir, {
       document: { roots: [notebook], trash: [note('first', 'Field notes'), archived] },
       location: { currentParentId: null, selectedNodeId: notebook.id },
@@ -214,7 +214,7 @@ test.describe('Trash in standard editing', () => {
   // @requirement PRODUCT.md §20.2.28
   test(
     'keeps focus for repeated Find and returns to the archive row after closing the command panel',
-    { tag: '@input' },
+    { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: { roots: [notebook], trash: [fieldNotes, archived] },
@@ -255,36 +255,40 @@ test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.2.28
-  test('routes a shifted colon to the active Vim editor or deleted row', { tag: '@input' }, async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [note('one', 'At 10:30')], trash: [note('old', 'At 11:45')] },
-      location: { currentParentId: null, selectedNodeId: 'one' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const editor = node(window, 1)
-    const command = window.getByRole('combobox', { name: 'Command' })
-    await editor.focus()
+  test(
+    'routes a shifted colon to the active Vim editor or deleted row',
+    { tag: ['@linux', '@input'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [note('one', 'At 10:30')], trash: [note('old', 'At 11:45')] },
+        location: { currentParentId: null, selectedNodeId: 'one' },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const editor = node(window, 1)
+      const command = window.getByRole('combobox', { name: 'Command' })
+      await editor.focus()
 
-    await window.keyboard.type('0f')
-    await pressShifted(window, 'Semicolon')
+      await window.keyboard.type('0f')
+      await pressShifted(window, 'Semicolon')
 
-    await expect(editor).toBeFocused()
-    expect(await editor.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(5)
+      await expect(editor).toBeFocused()
+      expect(await editor.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(5)
 
-    await openTrash(window)
-    const list = outline(window)
-    await window.keyboard.type('0f')
-    await pressShifted(window, 'Semicolon')
+      await openTrash(window)
+      const list = outline(window)
+      await window.keyboard.type('0f')
+      await pressShifted(window, 'Semicolon')
 
-    await expect(list.locator('.row-caret')).toHaveText(':')
-    await expect(command).toHaveCount(0)
+      await expect(list.locator('.row-caret')).toHaveText(':')
+      await expect(command).toHaveCount(0)
 
-    await pressShifted(window, 'Semicolon')
-    await expect(command).toBeFocused()
-    await window.keyboard.press('Escape')
-    await window.keyboard.press('l')
-    await expect(list.locator('.row-caret')).toHaveText('4')
-  })
+      await pressShifted(window, 'Semicolon')
+      await expect(command).toBeFocused()
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('l')
+      await expect(list.locator('.row-caret')).toHaveText('4')
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.9
   test(
@@ -358,73 +362,81 @@ test.describe('Trash Vim navigation', () => {
 
   // @requirement PRODUCT.md §16.1.4
   // Only Electron lays out the hidden notes viewport while the quit flush captures its position.
-  test('saves the notes heading while Deleted Nodes scrolls', { tag: '@boundary' }, async ({ userDataDir }, info) => {
-    const children = Array.from({ length: 100 }, (_, i) => note(`old-${i}`, `Archived row ${i + 1}`))
-    const location = { currentParentId: notebook.id, selectedNodeId: notebook.id }
-    seedDocument(userDataDir, {
-      document: {
-        roots: [{ ...notebook, children: [note('live', 'Current row')] }],
-        trash: [{ ...archived, children }],
-      },
-      location,
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const headingTop = (page: Page) =>
-      page.locator('.scroll-viewport .current-parent').evaluate((row) => Math.round(row.getBoundingClientRect().top))
-    const top = await headingTop(window)
+  test(
+    'saves the notes heading while Deleted Nodes scrolls',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }, info) => {
+      const children = Array.from({ length: 100 }, (_, i) => note(`old-${i}`, `Archived row ${i + 1}`))
+      const location = { currentParentId: notebook.id, selectedNodeId: notebook.id }
+      seedDocument(userDataDir, {
+        document: {
+          roots: [{ ...notebook, children: [note('live', 'Current row')] }],
+          trash: [{ ...archived, children }],
+        },
+        location,
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const headingTop = (page: Page) =>
+        page.locator('.scroll-viewport .current-parent').evaluate((row) => Math.round(row.getBoundingClientRect().top))
+      const top = await headingTop(window)
 
-    await openTrash(window)
-    await window.keyboard.press('Enter')
-    await expect(outline(window).getByText('Archived row 1', { exact: true })).toBeFocused()
-    await outline(window).evaluate((list) => list.scrollTo(0, list.scrollHeight))
-    await expect(outline(window).locator('.current-parent')).not.toBeInViewport()
-    await closeApp(app)
+      await openTrash(window)
+      await window.keyboard.press('Enter')
+      await expect(outline(window).getByText('Archived row 1', { exact: true })).toBeFocused()
+      await outline(window).evaluate((list) => list.scrollTo(0, list.scrollHeight))
+      await expect(outline(window).locator('.current-parent')).not.toBeInViewport()
+      await closeApp(app)
 
-    expect(readPersisted(userDataDir)).toMatchObject({ location, view: { selectedRowTop: top } })
-    const next = await launchTree(userDataDir, { initialMode: 'normal' })
-    await expect(trashTab(next.window)).toHaveAttribute('aria-selected', 'true')
-    await next.window.getByRole('tab', { name: notebook.text }).click()
-    await expect(next.window.locator('.scroll-viewport .current-parent-input')).toBeFocused()
-    expect(await headingTop(next.window)).toBe(top)
-    await next.window.screenshot({ path: info.outputPath('notes-heading.png') })
-  })
+      expect(readPersisted(userDataDir)).toMatchObject({ location, view: { selectedRowTop: top } })
+      const next = await launchTree(userDataDir, { initialMode: 'normal' })
+      await expect(trashTab(next.window)).toHaveAttribute('aria-selected', 'true')
+      await next.window.getByRole('tab', { name: notebook.text }).click()
+      await expect(next.window.locator('.scroll-viewport .current-parent-input')).toBeFocused()
+      expect(await headingTop(next.window)).toBe(top)
+      await next.window.screenshot({ path: info.outputPath('notes-heading.png') })
+    },
+  )
 
   // @requirement PRODUCT.md §17
-  test('keeps a cut image after history and backups release it', { tag: '@boundary' }, async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: { roots: [notebook], trash: [fieldNotes] },
-      location: { currentParentId: null, selectedNodeId: notebook.id },
-    })
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    const png = solidPng(40, 24)
-    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), png)
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await window.clock.install()
-    await openTrash(window)
-    await lockSystemClipboard()
-    writeFileSync(attachmentPath(userDataDir, 'before-cut'), png)
-    await window.keyboard.type('ddgt')
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
-    unlockSystemClipboard()
-    await fireIdleSave(window)
-    await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
+  test(
+    'keeps a cut image after history and backups release it',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [notebook], trash: [fieldNotes] },
+        location: { currentParentId: null, selectedNodeId: notebook.id },
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      const png = solidPng(40, 24)
+      writeFileSync(attachmentPath(userDataDir, 'retained-photo'), png)
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      await window.clock.install()
+      await openTrash(window)
+      await lockSystemClipboard()
+      writeFileSync(attachmentPath(userDataDir, 'before-cut'), png)
+      await window.keyboard.type('ddgt')
+      await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
+      unlockSystemClipboard()
+      await fireIdleSave(window)
+      await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
 
-    // Only this isolated profile's old generations still refer to the cut branch on disk.
-    for (const generation of documentGenerations(userDataDir)) {
-      rmSync(join(userDataDir, 'data', generation))
-    }
-    writeFileSync(attachmentPath(userDataDir, 'after-cut'), png)
-    for (let edit = 0; edit < HISTORY_LIMIT; edit++) await window.keyboard.press('Meta+Enter')
-    await fireIdleSave(window)
+      // Only this isolated profile's old generations still refer to the cut branch on disk.
+      for (const generation of documentGenerations(userDataDir)) {
+        rmSync(join(userDataDir, 'data', generation))
+      }
+      writeFileSync(attachmentPath(userDataDir, 'after-cut'), png)
+      for (let edit = 0; edit < HISTORY_LIMIT; edit++) await window.keyboard.press('Meta+Enter')
+      await fireIdleSave(window)
 
-    await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
-    await window.keyboard.type('pza')
-    await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
-  })
+      await expect.poll(() => attachmentFiles(userDataDir), idleSavePoll).toEqual(['retained-photo.png'])
+      await window.keyboard.type('pza')
+      await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+    },
+  )
 
   // @requirement PRODUCT.md §27.6
   // @requirement PRODUCT.md §20.2.22
-  test('yanks a deleted branch over a prior cut', { tag: '@boundary' }, async ({ userDataDir }) => {
+  test('yanks a deleted branch over a prior cut', { tag: ['@linux', '@boundary'] }, async ({ userDataDir }) => {
     const branch = { ...archived, children: [note('child', 'Nested row')] }
     seedDocument(userDataDir, {
       document: { roots: [note(fieldNotes.id, fieldNotes.text), notebook], trash: [branch] },
@@ -452,90 +464,94 @@ test.describe('Trash Vim navigation', () => {
 
   // @requirement PRODUCT.md §27.6
   // @requirement PRODUCT.md §20.2.21
-  test('moves cuts between notes and Deleted Nodes', { tag: '@boundary' }, async ({ userDataDir }, testInfo) => {
-    seedDocument(userDataDir, {
-      document: { roots: [fieldNotes, notebook], trash: [archived] },
-      location: { currentParentId: null, selectedNodeId: fieldNotes.id },
-    })
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const rows = outline(window).locator('.node-row .node-text')
-    const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
-    await node(window, 1).focus()
-    await lockSystemClipboard()
+  test(
+    'moves cuts between notes and Deleted Nodes',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }, testInfo) => {
+      seedDocument(userDataDir, {
+        document: { roots: [fieldNotes, notebook], trash: [archived] },
+        location: { currentParentId: null, selectedNodeId: fieldNotes.id },
+      })
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const rows = outline(window).locator('.node-row .node-text')
+      const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+      await node(window, 1).focus()
+      await lockSystemClipboard()
 
-    await window.keyboard.type('dd')
-    await expect.poll(clipboard).toBe('Field notes')
-    unlockSystemClipboard()
-    await openTrash(window)
-    await expect(rows).toHaveText(['Field notes', 'Previous outline'])
-    await window.keyboard.type('gtp')
-    await expect(node(window, 2)).toHaveValue('Field notes')
-    await window.keyboard.type('gt')
-    await expect(rows).toHaveText(['Previous outline'])
+      await window.keyboard.type('dd')
+      await expect.poll(clipboard).toBe('Field notes')
+      unlockSystemClipboard()
+      await openTrash(window)
+      await expect(rows).toHaveText(['Field notes', 'Previous outline'])
+      await window.keyboard.type('gtp')
+      await expect(node(window, 2)).toHaveValue('Field notes')
+      await window.keyboard.type('gt')
+      await expect(rows).toHaveText(['Previous outline'])
 
-    await window.keyboard.press('u')
-    await expect(node(window, 1)).toHaveValue('Project notebook')
-    await openTrash(window)
-    await window.keyboard.type('zajj')
-    await expect(rows.nth(2)).toBeFocused()
-    await lockSystemClipboard()
-    await window.keyboard.type('dd')
-    await expect.poll(clipboard).toBe('Reference image')
-    unlockSystemClipboard()
+      await window.keyboard.press('u')
+      await expect(node(window, 1)).toHaveValue('Project notebook')
+      await openTrash(window)
+      await window.keyboard.type('zajj')
+      await expect(rows.nth(2)).toBeFocused()
+      await lockSystemClipboard()
+      await window.keyboard.type('dd')
+      await expect.poll(clipboard).toBe('Reference image')
+      unlockSystemClipboard()
 
-    await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
-    await expect(rows.nth(1)).toBeFocused()
-    await expect(window.locator('.status-controls .vim-mode')).toHaveText('NORMAL')
-    await window.screenshot({ path: testInfo.outputPath('after-deleted-cut.png') })
-    await window.keyboard.press('u')
-    await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
-    await expect(rows.nth(2)).toHaveText('Reference image')
-    await expect(rows.nth(2)).toBeFocused()
-    await window.screenshot({ path: testInfo.outputPath('after-deleted-undo.png') })
-    await window.keyboard.press('Control+r')
-    await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
-    await expect(rows.nth(1)).toBeFocused()
-    await window.keyboard.type('gtP')
-    await expect(node(window, 1)).toHaveValue('Reference image')
-    await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
-    await closeApp(app)
+      await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
+      await expect(rows.nth(1)).toBeFocused()
+      await expect(window.locator('.status-controls .vim-mode')).toHaveText('NORMAL')
+      await window.screenshot({ path: testInfo.outputPath('after-deleted-cut.png') })
+      await window.keyboard.press('u')
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(rows.nth(2)).toHaveText('Reference image')
+      await expect(rows.nth(2)).toBeFocused()
+      await window.screenshot({ path: testInfo.outputPath('after-deleted-undo.png') })
+      await window.keyboard.press('Control+r')
+      await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
+      await expect(rows.nth(1)).toBeFocused()
+      await window.keyboard.type('gtP')
+      await expect(node(window, 1)).toHaveValue('Reference image')
+      await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+      await closeApp(app)
 
-    const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
-    await expect(node(restarted.window, 1)).toHaveValue('Reference image')
-    await expect(restarted.window.getByRole('img', { name: 'Attached image' })).toBeVisible()
-    await openTrash(restarted.window)
-    await restarted.window.keyboard.type('za')
-    await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
-      'Field notes',
-      'North entrance',
-      'Previous outline',
-    ])
-    await restarted.window.keyboard.type('2dd')
-    await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
-    await restarted.window.keyboard.press('u')
-    await expect(trashTab(restarted.window)).toHaveAttribute('aria-selected', 'true')
-    await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
-    await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
-      'Field notes',
-      'North entrance',
-      'Previous outline',
-    ])
-    await restarted.window.keyboard.press('v')
-    await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL')
-    await restarted.window.keyboard.press('Meta+Shift+z')
-    await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
-    await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
-    await restarted.window.screenshot({ path: testInfo.outputPath('after-deleted-redo.png') })
-    await restarted.window.keyboard.press('u')
-    await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
-  })
+      const restarted = await launchTree(userDataDir, { initialMode: 'normal' })
+      await expect(node(restarted.window, 1)).toHaveValue('Reference image')
+      await expect(restarted.window.getByRole('img', { name: 'Attached image' })).toBeVisible()
+      await openTrash(restarted.window)
+      await restarted.window.keyboard.type('za')
+      await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
+        'Field notes',
+        'North entrance',
+        'Previous outline',
+      ])
+      await restarted.window.keyboard.type('2dd')
+      await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+      await restarted.window.keyboard.press('u')
+      await expect(trashTab(restarted.window)).toHaveAttribute('aria-selected', 'true')
+      await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
+      await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
+        'Field notes',
+        'North entrance',
+        'Previous outline',
+      ])
+      await restarted.window.keyboard.press('v')
+      await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL')
+      await restarted.window.keyboard.press('Meta+Shift+z')
+      await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+      await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
+      await restarted.window.screenshot({ path: testInfo.outputPath('after-deleted-redo.png') })
+      await restarted.window.keyboard.press('u')
+      await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
+    },
+  )
 
   test(
     'uses Vim navigation, tab switching and shared history in a long deleted branch',
     {
-      tag: ['@input', '@render'],
+      tag: ['@linux', '@input', '@render'],
     },
     async ({ userDataDir }, testInfo) => {
       const children = Array.from({ length: 5_000 }, (_, index) => note(`child-${index}`, `Line ${index + 1}`))
@@ -633,7 +649,7 @@ test.describe('Trash Vim navigation', () => {
   // @requirement PRODUCT.md §20.14
   test(
     'finds deleted rows with n and N and opens notes Search from the native menu over a Find draft',
-    { tag: ['@input', '@boundary'] },
+    { tag: ['@linux', '@input', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
@@ -735,7 +751,7 @@ test.describe('Trash Vim navigation', () => {
   // @requirement PRODUCT.md §20.2.26
   test(
     'shows the search count cap and closes Find when Vim is disabled',
-    { tag: ['@input', '@boundary'] },
+    { tag: ['@linux', '@input', '@boundary'] },
     async ({ userDataDir }, testInfo) => {
       seedDocument(userDataDir, {
         document: {

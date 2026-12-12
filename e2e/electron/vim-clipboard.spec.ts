@@ -75,7 +75,7 @@ async function content(app: ElectronApplication) {
 test(
   'highlights and copies through the last descendant of the final selected branch',
   {
-    tag: ['@boundary', '@render'],
+    tag: ['@boundary', '@render', '@clipboard-pixels'],
   },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -126,7 +126,7 @@ test(
 test(
   'copies dd text and images by the pre-deletion caret while preserving undo and local puts',
   {
-    tag: '@boundary',
+    tag: ['@boundary', '@native-clipboard'],
   },
   async ({ userDataDir }) => {
     seed(userDataDir)
@@ -175,7 +175,7 @@ test(
 test(
   'copies operator yanks, yj and each dot repeat of dd to the system clipboard',
   {
-    tag: '@boundary',
+    tag: ['@boundary', '@native-clipboard'],
   },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -229,7 +229,7 @@ test(
 test(
   'exports yanks and dd by node content, keeps the clipboard for empty and multi-node ranges and clamps counts',
   {
-    tag: '@boundary',
+    tag: ['@boundary', '@native-clipboard'],
   },
   async ({ userDataDir }) => {
     seed(userDataDir)
@@ -408,7 +408,7 @@ test(
 // @requirement PRODUCT.md §13.1
 test(
   'copies the selected image with Cmd+C without moving the image caret',
-  { tag: '@boundary' },
+  { tag: ['@boundary', '@native-clipboard'] },
   async ({ userDataDir }) => {
     seed(userDataDir)
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -450,7 +450,7 @@ test(
 test(
   'reports native copy failure, preserves the old clipboard and local yank, then retries',
   {
-    tag: '@boundary',
+    tag: ['@boundary', '@native-clipboard'],
   },
   async ({ userDataDir }) => {
     seed(userDataDir)

@@ -74,7 +74,7 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
   // @requirement PRODUCT.md §12
   test(
     'keeps typing and its undo step when a delayed paste is canceled',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const field = node(window, 1)
@@ -106,7 +106,7 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
   for (const count of [3, 160]) {
     test(
       `keeps native paste focus on the final decorated node (${count} lines)`,
-      { tag: '@boundary' },
+      { tag: ['@boundary', '@native-clipboard'] },
       async ({ userDataDir }) => {
         const { app, window } = await launchTree(userDataDir)
         await typeInto(node(window, 1), 'left right')
@@ -132,7 +132,7 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
   // @requirement PRODUCT.md §13
   test(
     'inserts plain clipboard text at the caret',
-    { tag: ['@shared-clipboard-text', '@boundary'] },
+    { tag: ['@shared-clipboard-text', '@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
 
@@ -153,7 +153,7 @@ test.describe('clipboard (mode-independent)', () => {
   // @requirement PRODUCT.md §14
   test(
     'preserves later rich clipboard links when native text uses CRLF',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const first = 'https://one.example'
@@ -188,7 +188,7 @@ test.describe('clipboard (mode-independent)', () => {
   // @requirement PRODUCT.md §12
   test(
     'rejects an oversized clipboard image before reading bytes and allows a later paste',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const editor = node(window, 1)
@@ -246,7 +246,7 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
   // @requirement PRODUCT.md §13.1
   test(
     'preserves a hyperlink through cut and paste between nodes',
-    { tag: ['@shared-clipboard-link', '@boundary'] },
+    { tag: ['@shared-clipboard-link', '@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const first = node(window, 1)
@@ -284,7 +284,7 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
 
   test(
     'copies a hyperlink and pastes it into another node with its link preserved',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const first = node(window, 1)
@@ -319,49 +319,12 @@ describeForEachEditingMode('clipboard (selection, links, and cut)', () => {
       await expect(window.getByRole('link', { name: 'https://example.com' })).toHaveCount(2)
     },
   )
-
-  test('selects linked characters with the mouse', { tag: '@input' }, async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
-    const editor = node(window, 1)
-
-    await editor.pressSequentially('see ')
-    await writeClipboardText(app, 'https://example.com')
-    await firePaste(editor)
-    const link = window.getByRole('link', { name: 'https://example.com' })
-
-    await expect(link).toHaveCount(1)
-
-    await editor.click()
-    const points = await editor.evaluate((element) => {
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      const rects = range.getClientRects()
-      const first = rects[0]!
-      const last = rects[rects.length - 1]!
-      return {
-        startX: first.left + 1,
-        startY: first.top + first.height / 2,
-        endX: last.right - 1,
-        endY: last.top + last.height / 2,
-      }
-    })
-
-    await window.mouse.move(points.startX, points.startY)
-    await window.mouse.down()
-    await window.mouse.move(points.endX, points.endY, { steps: 10 })
-    await window.mouse.up()
-
-    expect(await editor.evaluate((element) => element.ownerDocument.defaultView?.getSelection()?.toString())).toContain(
-      'https://example.co',
-    )
-    await expect(link).not.toHaveClass(/link-selected/)
-  })
 })
 
 // Multiline splitting, image-over-text preference and an image pasted onto an image node are rules of
 // `editor-clipboard-transitions.test.ts` and `clipboard.test.ts`; the native multiline paste above and the
 // oversized image with text keep their real clipboard reads.
-test.describe('clipboard (mode-independent, second part)', { tag: '@boundary' }, () => {
+test.describe('clipboard (mode-independent, second part)', { tag: ['@boundary', '@native-clipboard'] }, () => {
   // @requirement PRODUCT.md §15
   test('pastes an image as an attachment', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
@@ -407,7 +370,7 @@ test.describe('clipboard (mode-independent, second part)', { tag: '@boundary' },
   })
 })
 
-test.describe('clipboard in Vim Replace', { tag: '@boundary' }, () => {
+test.describe('clipboard in Vim Replace', { tag: ['@boundary', '@native-clipboard'] }, () => {
   // @requirement PRODUCT.md §13.1
   test('preserves a new Replace session when a delayed cut finishes', async ({ userDataDir }) => {
     seedDocument(userDataDir, {

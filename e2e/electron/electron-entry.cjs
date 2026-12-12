@@ -1,8 +1,24 @@
 const { app, ipcMain, nativeTheme } = require('electron')
 const { join } = require('node:path')
 const { installAgentProcessGuard } = require('./agent-process-guard.cjs')
-const { enableHiddenWindows } = require('./hidden-windows.cjs')
+const { enableHiddenWindows, isolateClipboard } = require('./hidden-windows.cjs')
 const { enableShortcutStub } = require('./shortcut-stub.cjs')
+
+// Install before any per-test updater or dialog replacements. Hidden entry points
+// default to private clipboard data even outside the main regression fixture.
+const hidden = process.env['TREE_E2E_HIDDEN'] === '1'
+const isolated = hidden && process.env['TREE_E2E_NATIVE_DESKTOP'] !== '1'
+if (hidden) enableHiddenWindows()
+if (isolated) {
+  isolateClipboard(require('electron'))
+  app.once('ready', () => {
+    require('electron').session.defaultSession.registerPreloadScript({
+      type: 'frame',
+      filePath: join(__dirname, 'clipboard-guard.cjs'),
+    })
+  })
+}
+if (isolated || process.env['TREE_E2E_SHORTCUT_STUB'] === '1') enableShortcutStub()
 
 // No test reaches a real agent CLI (docs/DEVELOPMENT.md §12). The guard refuses one by name, and
 // Claude Code is looked up only at the fake command a test names, or at a path that does not exist.
@@ -194,14 +210,5 @@ workerThreads.Worker = class extends OriginalWorker {
     })
   }
 }
-
-// Hidden windows are opt-in at the entry level: the e2e fixtures always pass the selected
-// mode explicitly, while the performance fixtures keep the application visible for
-// presented-window measurements. `e2e/electron/fixtures.ts` asserts the selected mode after launch.
-if (process.env['TREE_E2E_HIDDEN'] === '1') enableHiddenWindows()
-
-// Parallel E2E runs stub the machine-global shortcut; the fixtures select the mode per launch and
-// assert it after launch. The performance fixtures never enable this stub.
-if (process.env['TREE_E2E_SHORTCUT_STUB'] === '1') enableShortcutStub()
 
 require(join(__dirname, '..', '..', 'out', 'main', 'index.js'))

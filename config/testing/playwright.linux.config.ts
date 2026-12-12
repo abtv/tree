@@ -12,6 +12,8 @@ import {
 export default defineConfig({
   ...regression,
   grepInvert: nativeFocusTag,
+  // This configuration runs under Xvfb in the isolated container or on the hosted runner.
+  metadata: { nativeDesktop: process.platform === 'linux' && !!process.env['CI'] },
   workers: 4,
   retries: 0,
   projects: [

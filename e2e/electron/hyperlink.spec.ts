@@ -22,7 +22,7 @@ import {
 describeForEachEditingMode('external hyperlinks', () => {
   test(
     'edits on plain click and opens on Cmd+click through the main process',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
 
@@ -57,7 +57,7 @@ test.describe('external hyperlinks (mode-independent)', () => {
   // @requirement PRODUCT.md §13
   test(
     'recognizes URLs within every line of a native plain-text paste',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const url = 'https://example.com/path'
       const lines = [`See ${url} now`, `Second ${url} end`]
@@ -89,7 +89,7 @@ test.describe('external hyperlinks (standard editing)', () => {
   // @requirement PRODUCT.md §16.1.1
   test(
     'saves a deletion beside an unchanged link at idle, not immediately',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }, testInfo) => {
       const url = 'https://example.com'
       const text = `${url} remove this`
@@ -167,56 +167,60 @@ test.describe('external hyperlinks (standard editing)', () => {
 
 test.describe('external hyperlinks (Vim editing only)', () => {
   // @requirement PRODUCT.md §13
-  test('retains a copied second-line URL through text-register put and history', async ({ userDataDir }) => {
-    const url = 'https://example.com/path'
-    const line = `See ${url} now`
-    const text = `First line\n${line}`
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'source',
-            text,
-            links: [{ start: text.indexOf(url), end: text.indexOf(url) + url.length, url }],
-            children: [],
-          },
-          { id: 'target', text: 'Destination\nTarget', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'source' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-    await writeClipboardText(app, 'old clipboard')
-    await setCursor(node(window, 1), 'First line\n'.length)
+  test(
+    'retains a copied second-line URL through text-register put and history',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const url = 'https://example.com/path'
+      const line = `See ${url} now`
+      const text = `First line\n${line}`
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            {
+              id: 'source',
+              text,
+              links: [{ start: text.indexOf(url), end: text.indexOf(url) + url.length, url }],
+              children: [],
+            },
+            { id: 'target', text: 'Destination\nTarget', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'source' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
+      await writeClipboardText(app, 'old clipboard')
+      await setCursor(node(window, 1), 'First line\n'.length)
 
-    await window.keyboard.press('y')
-    await window.keyboard.press('$')
-    await window.keyboard.press('j')
-    await expect(node(window, 2)).toBeFocused()
-    await window.keyboard.press('j')
-    await window.keyboard.press('$')
-    await window.keyboard.press('p')
+      await window.keyboard.press('y')
+      await window.keyboard.press('$')
+      await window.keyboard.press('j')
+      await expect(node(window, 2)).toBeFocused()
+      await window.keyboard.press('j')
+      await window.keyboard.press('$')
+      await window.keyboard.press('p')
 
-    await expect.poll(() => nodeTexts(window)).toEqual([text, `Destination\nTarget${line}`])
-    const link = node(window, 2).getByRole('link')
-    await expect(link).toHaveAttribute('href', url)
-    await expect(link).toHaveCSS('color', 'rgb(58, 110, 165)')
+      await expect.poll(() => nodeTexts(window)).toEqual([text, `Destination\nTarget${line}`])
+      const link = node(window, 2).getByRole('link')
+      await expect(link).toHaveAttribute('href', url)
+      await expect(link).toHaveCSS('color', 'rgb(58, 110, 165)')
 
-    await window.keyboard.press('u')
-    await expect.poll(() => nodeTexts(window)).toEqual([text, 'Destination\nTarget'])
-    await window.keyboard.press('Control+r')
-    await expect(link).toHaveAttribute('href', url)
-    await node(window, 1).focus()
-    await expect(link).toHaveCSS('color', 'rgb(58, 110, 165)')
-    await window.emulateMedia({ colorScheme: 'dark' })
-    await expect(link).toHaveCSS('color', 'rgb(140, 208, 211)')
-  })
+      await window.keyboard.press('u')
+      await expect.poll(() => nodeTexts(window)).toEqual([text, 'Destination\nTarget'])
+      await window.keyboard.press('Control+r')
+      await expect(link).toHaveAttribute('href', url)
+      await node(window, 1).focus()
+      await expect(link).toHaveCSS('color', 'rgb(58, 110, 165)')
+      await window.emulateMedia({ colorScheme: 'dark' })
+      await expect(link).toHaveCSS('color', 'rgb(140, 208, 211)')
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.12
   // @requirement PRODUCT.md §20.2.16
   test(
     'opens the hyperlink under the Normal-mode caret with Enter',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }, testInfo) => {
       const url = 'https://example.com/page'
       const text = `h${url}B`

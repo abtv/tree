@@ -38,6 +38,51 @@ test.describe('hidden window mode', { tag: '@boundary' }, () => {
   test('launches without a visible window and stays interactive', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir, { windows: 'hidden' })
 
+    // Test references before calling any clipboard method. A broken override must
+    // never turn the isolation check itself into a write to the developer's clipboard.
+    if (test.info().project.metadata['nativeDesktop'] !== true && process.env['TREE_E2E_VISIBLE'] !== '1') {
+      const protectedMethods = await app.evaluate(({ clipboard }) => {
+        const local = globalThis.__treeLocalClipboard
+        return (
+          local !== undefined &&
+          (['clear', 'read', 'write', 'readText', 'writeText', 'has'] as const).every(
+            (method) => clipboard[method] === local[method],
+          )
+        )
+      })
+
+      expect(protectedMethods).toBe(true)
+      await expect(launchTree(userDataDir, { shortcut: 'real' })).rejects.toThrow('Real shortcuts require')
+      await expect(launchTree(userDataDir, { windows: 'visible' })).rejects.toThrow('Visible windows require')
+
+      // CDP input can skip Electron's before-input-event. Catch any missed key
+      // before Chromium or Tree could copy or paste anything, even if the guard regresses.
+      await window.evaluate(() => {
+        const controller = new AbortController()
+        document.addEventListener('guard-check-done', () => controller.abort(), { once: true })
+        globalThis.addEventListener(
+          'keydown',
+          (event) => {
+            if (!['KeyC', 'KeyX', 'KeyV'].includes(event.code)) return
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            document.body.dataset['escapedKey'] = event.code
+          },
+          { capture: true, signal: controller.signal },
+        )
+      })
+
+      const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
+      for (const key of ['c', 'v', 'x']) await window.keyboard.press(`${primary}+${key}`)
+
+      expect(
+        await window.evaluate(() => {
+          document.dispatchEvent(new Event('guard-check-done'))
+          return document.body.dataset['escapedKey']
+        }),
+      ).toBeUndefined()
+    }
+
     const visibility = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().map((entry) => entry.isVisible()),
     )

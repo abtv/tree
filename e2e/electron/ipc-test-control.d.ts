@@ -9,6 +9,7 @@ declare global {
   }
 
   var __treeIpc: TreeIpcTestControl
+  var __treeLocalClipboard: Omit<Electron.Clipboard, 'selection'> | undefined
   var __treeArchiveWorkers: {
     /** Worker message types that are queued instead of delivered. */
     hold: string[]

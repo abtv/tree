@@ -13,7 +13,7 @@ import {
 
 test.describe('unexpected renderer errors', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §21
-  test('shows the fallback and reloads the last saved document', async ({ userDataDir }) => {
+  test('shows the fallback and reloads the last saved document', { tag: '@linux' }, async ({ userDataDir }) => {
     // Quit flushes the document deterministically, so the last saved document is a known baseline.
     const first = await launchTree(userDataDir)
     const savedText = 'saved before reload'
@@ -72,7 +72,7 @@ test.describe('unexpected renderer errors', { tag: '@boundary' }, () => {
   })
 
   // @requirement PRODUCT.md §21
-  test('quits when the renderer process is gone', async ({ userDataDir }) => {
+  test('quits when the renderer process is gone', { tag: '@linux' }, async ({ userDataDir }) => {
     const { app } = await launchTree(userDataDir)
     const closed = new Promise<string>((resolve) => app.once('close', () => resolve('closed')))
     await app.evaluate(

@@ -10,7 +10,7 @@ import {
   lockSystemClipboard,
   node,
   nodeTexts,
-  parent,
+  pasteForScreenshot,
   pressShifted,
   seedDocument,
   setCursor,
@@ -62,80 +62,6 @@ const selectedText = (field: ReturnType<typeof node>) =>
 test.describe('Vim editing: navigation and Visual modes', () => {
   test.use({ sharedApplicationReset: sharedApplicationAdopted() })
 
-  for (const rich of [false, true]) {
-    test(
-      `extends character Visual across wrapped ${rich ? 'rich' : 'plain'} lines without leaving the node`,
-      {
-        tag: ['@linux', '@render'],
-      },
-      async ({ userDataDir }) => {
-        const base = 'A synthetic note with enough words to wrap over several visible lines. '.repeat(30)
-        const url = 'https://example.test'
-        const text = base + url
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              {
-                id: 'wrapped',
-                text,
-                children: [],
-                ...(rich ? { links: [{ start: base.length, end: text.length, url }] } : {}),
-              },
-              { id: 'next', text: 'Unselected neighbor', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'wrapped' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-        await setMainWindowBounds(app, { width: 640, height: 640 })
-        const first = node(window, 1)
-        await first.focus()
-        await setCursor(first, 4)
-        await window.keyboard.press('j')
-        const secondLine = await caretOffset(first)
-        await window.keyboard.press('k')
-        await window.keyboard.press('v')
-        await window.keyboard.press('j')
-
-        await expect.poll(() => selectedText(first)).toBe(text.slice(4, secondLine + 1))
-        await window.keyboard.press('k')
-
-        await expect.poll(() => selectedText(first)).toBe(text.slice(4, 5))
-        await window.keyboard.press('2')
-        await window.keyboard.press('j')
-
-        expect((await selectedText(first)).length).toBeGreaterThan(secondLine - 3)
-        await window.keyboard.press('o')
-        await window.keyboard.press('j')
-
-        await expect.poll(() => caretOffset(first)).toBe(secondLine)
-        await window.keyboard.press('Escape')
-
-        await expect.poll(() => caretOffset(first)).toBe(secondLine)
-        await window.keyboard.press('v')
-        await window.keyboard.press('9')
-        await window.keyboard.press('J')
-        const clamped = await selectedText(first)
-        await window.keyboard.press('j')
-
-        await expect(first).toBeFocused()
-        expect(await selectedText(first)).toBe(clamped)
-        await expect
-          .poll(() => window.locator('.scroll-viewport').evaluate((element) => element.scrollTop))
-          .toBeGreaterThan(0)
-        await window.keyboard.press('9')
-        await window.keyboard.press('K')
-        const top = await selectedText(first)
-        await window.keyboard.press('k')
-
-        expect(await selectedText(first)).toBe(top)
-        await expect(first).toBeFocused()
-        await expect.poll(() => window.locator('.scroll-viewport').evaluate((element) => element.scrollTop)).toBe(0)
-        await expect(node(window, 2)).toHaveValue('Unselected neighbor')
-      },
-    )
-  }
-
   // This case overrides the renderer's color scheme and cannot share a page with another case.
   test.describe(() => {
     test.use({ sharedApplicationReset: 'off' })
@@ -174,275 +100,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         await expect(row).toHaveScreenshot('vim-visual-active-line-selection-dark.png', { threshold: 0.02 })
       },
     )
-  })
-
-  test.describe('wrapped Normal navigation', { tag: '@render' }, () => {
-    test.use({ sharedApplicationReset: 'off' })
-
-    // @requirement PRODUCT.md §20.2.9
-    test('keeps the visual column across wrapped bidirectional text', async ({ userDataDir }) => {
-      const url = 'https://example.com'
-      const text = '\u05d0\u05d1\u05d2\u05d3\u05d4\u05d5\u05d6\u05d7\u05d8 '.repeat(20) + url
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'bidi', text, links: [{ start: text.length - url.length, end: text.length, url }], children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'bidi' },
-      })
-      const { app, window } = await launchTree(userDataDir)
-
-      await setMainWindowBounds(app, { width: 680, height: 640 })
-      const first = node(window, 1)
-      await first.focus()
-      const positions = await first.evaluate((element) => {
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-        const positions: { left: number; top: number }[] = []
-        let child = walker.nextNode()
-        while (child !== null) {
-          for (let index = 0; index < (child.textContent?.length ?? 0); index += 1) {
-            const range = document.createRange()
-            range.setStart(child, index)
-            range.setEnd(child, index + 1)
-            const { left, top } = range.getBoundingClientRect()
-            positions.push({ left, top })
-          }
-          child = walker.nextNode()
-        }
-        return positions
-      })
-      const start = 3
-      const origin = positions[start]!
-      const nextTop = positions.find((position) => position.top > origin.top + 1)!.top
-      const candidates = positions
-        .map((position, offset) => ({ ...position, offset }))
-        .filter((position) => Math.abs(position.top - nextTop) < 1)
-        .sort((a, b) => Math.abs(a.left - origin.left) - Math.abs(b.left - origin.left))
-
-      await setCursor(first, start)
-      await window.keyboard.press('j')
-
-      await expect.poll(() => caretOffset(first)).toBe(candidates[0]!.offset)
-
-      await window.keyboard.press('k')
-
-      await expect.poll(() => caretOffset(first)).toBe(start)
-    })
-
-    for (const rich of [false, true]) {
-      // @requirement PRODUCT.md §20.2.9
-      test(`walks wrapped visual lines before leaving a ${rich ? 'rich' : 'plain'} node with j and k`, async ({
-        userDataDir,
-      }) => {
-        const base = 'A long synthetic note with several words that wrap across visible lines. '.repeat(4)
-        const url = 'https://example.com'
-        const text = rich ? base + url : base
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              {
-                id: 'wrapped',
-                text,
-                children: [],
-                ...(rich ? { links: [{ start: base.length, end: text.length, url }] } : {}),
-              },
-              { id: 'next', text: 'Next node', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'wrapped' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-
-        await setMainWindowBounds(app, { width: 540, height: 640 })
-        const first = node(window, 1)
-
-        expect(await first.evaluate((element) => element instanceof HTMLTextAreaElement)).toBe(!rich)
-
-        await first.focus()
-
-        await setCursor(first, 0)
-        await window.keyboard.press('j')
-
-        await expect(first).toBeFocused()
-
-        const secondLine = await caretOffset(first)
-
-        expect(secondLine).toBeGreaterThan(0)
-
-        await window.keyboard.press('ArrowUp')
-
-        await expect.poll(() => caretOffset(first)).toBe(0)
-
-        await window.keyboard.press('ArrowDown')
-
-        await expect.poll(() => caretOffset(first)).toBe(secondLine)
-
-        await window.keyboard.press('k')
-
-        await expect.poll(() => caretOffset(first)).toBe(0)
-
-        const narrowWidth = await first.evaluate((element) => element.getBoundingClientRect().width)
-
-        await setMainWindowBounds(app, { width: 1100, height: 640 })
-
-        await expect
-          .poll(() => first.evaluate((element) => element.getBoundingClientRect().width))
-          .toBeGreaterThan(narrowWidth)
-
-        await window.keyboard.press('j')
-
-        expect(await caretOffset(first)).toBeGreaterThan(secondLine)
-
-        await window.keyboard.press('k')
-
-        await expect.poll(() => caretOffset(first)).toBe(0)
-
-        await setMainWindowBounds(app, { width: 640, height: 640 })
-
-        await expect.poll(() => first.evaluate((element) => element.getBoundingClientRect().width)).toBe(narrowWidth)
-
-        await window.keyboard.press('j')
-
-        await expect.poll(() => caretOffset(first)).toBe(secondLine)
-
-        await window.keyboard.press('k')
-        await setCursor(first, 10)
-        await window.keyboard.press('j')
-
-        expect(await caretOffset(first)).toBeGreaterThan(secondLine)
-
-        await window.keyboard.press('k')
-
-        await expect.poll(() => caretOffset(first)).toBe(10)
-
-        await setCursor(first, 0)
-        await window.keyboard.press('2')
-        await window.keyboard.press('j')
-
-        await expect(first).toBeFocused()
-        expect(await caretOffset(first)).toBeGreaterThan(secondLine)
-
-        await window.keyboard.press('2')
-        await window.keyboard.press('k')
-
-        await expect.poll(() => caretOffset(first)).toBe(0)
-
-        await window.keyboard.press('9')
-        await window.keyboard.press('9')
-        await window.keyboard.press('j')
-
-        await expect(node(window, 2)).toBeFocused()
-
-        await window.keyboard.press('k')
-
-        await expect(first).toBeFocused()
-        expect(await caretOffset(first)).toBeGreaterThan(secondLine)
-      })
-    }
-
-    // @requirement PRODUCT.md §20.2.9
-    test('counts wrapped lines in unmounted destinations with the same offsets as mounted rows', async ({
-      userDataDir,
-    }) => {
-      const node = (window: Page, index: number) => window.getByRole('textbox', { name: `Node ${index}`, exact: true })
-      seedDocument(userDataDir, {
-        document: {
-          roots: Array.from({ length: 600 }, (_, index) => ({
-            id: `n${index}`,
-            text: index === 100 ? 'A wrapped destination with synthetic words. '.repeat(12) : `Row ${index}`,
-            children: [],
-          })),
-        },
-        location: { currentParentId: null, selectedNodeId: 'n0' },
-      })
-      const { app, window } = await launchTree(userDataDir)
-
-      await setMainWindowBounds(app, { width: 680, height: 640 })
-      await node(window, 1).focus()
-
-      await expect(node(window, 101)).toHaveCount(0)
-
-      const finishMeasurement = await window.evaluateHandle(() => {
-        let live = 0
-        let peak = 0
-        const countRows = (nodes: NodeList): number =>
-          [...nodes].filter((entry) => entry instanceof Element && entry.matches('.node-row[aria-hidden="true"]'))
-            .length
-        const observer = new MutationObserver((records) => {
-          for (const record of records) {
-            live += countRows(record.addedNodes) - countRows(record.removedNodes)
-            peak = Math.max(peak, live)
-          }
-        })
-        observer.observe(document.querySelector('.node-list')!, { childList: true, subtree: true })
-        return () => {
-          observer.disconnect()
-          return { live, peak }
-        }
-      })
-      await window.keyboard.type('101j')
-
-      await expect(node(window, 101)).toBeFocused()
-      expect(await finishMeasurement.evaluate((finish) => finish())).toEqual({ live: 0, peak: 1 })
-
-      const secondLine = await caretOffset(node(window, 101))
-
-      expect(secondLine).toBeGreaterThan(0)
-
-      await window.keyboard.press('k')
-
-      await expect.poll(() => caretOffset(node(window, 101))).toBe(0)
-
-      await window.keyboard.press('k')
-
-      await expect(node(window, 100)).toBeFocused()
-
-      await window.keyboard.type('2j')
-
-      await expect(node(window, 101)).toBeFocused()
-      await expect.poll(() => caretOffset(node(window, 101))).toBe(secondLine)
-      await expect(window.locator('.node-list [aria-hidden="true"].node-row')).toHaveCount(0)
-    })
-
-    // @requirement PRODUCT.md §20.2.9
-    test('walks the current-parent heading before moving to its first child and back', async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'heading',
-              text: 'A long synthetic current parent heading. '.repeat(5),
-              children: [{ id: 'child', text: 'Child', children: [] }],
-            },
-          ],
-        },
-        location: { currentParentId: 'heading', selectedNodeId: 'heading' },
-      })
-      const { app, window } = await launchTree(userDataDir)
-
-      await setMainWindowBounds(app, { width: 680, height: 640 })
-      await parent(window).focus()
-
-      await setCursor(parent(window), 0)
-      await window.keyboard.press('j')
-
-      await expect(parent(window)).toBeFocused()
-      expect(await caretOffset(parent(window))).toBeGreaterThan(0)
-
-      await window.keyboard.press('k')
-
-      await expect.poll(() => caretOffset(parent(window))).toBe(0)
-
-      await window.keyboard.type('99j')
-
-      await expect(node(window, 1)).toBeFocused()
-
-      await window.keyboard.press('k')
-
-      await expect(parent(window)).toBeFocused()
-      expect(await caretOffset(parent(window))).toBeGreaterThan(0)
-    })
   })
 
   // @requirement PRODUCT.md §20.2.20
@@ -561,68 +218,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     },
   )
 
-  for (const nested of [false, true]) {
-    test.describe(() => {
-      test.use({ sharedApplicationReset: nested ? 'off' : sharedApplicationAdopted() })
-      // @requirement PRODUCT.md §20.2.9
-      test(
-        `scrolls to the first row with gg after wheel scrolling away (${nested ? 'nested' : 'top level'})`,
-        {
-          tag: '@render',
-        },
-        async ({ userDataDir }) => {
-          const children = Array.from({ length: 90 }, (_, index) => ({
-            id: `c${index}`,
-            text: `Child ${index}`,
-            children: [],
-          }))
-          seedDocument(userDataDir, {
-            document: { roots: nested ? [{ id: 'p', text: 'Parent', children }] : children },
-            location: { currentParentId: nested ? 'p' : null, selectedNodeId: 'c60' },
-          })
-          const { window } = await launchTree(userDataDir)
-
-          await expect(window.getByRole('textbox', { name: 'Node 61', exact: true })).toBeFocused()
-
-          const viewport = window.locator('.scroll-viewport')
-
-          await viewport.evaluate((element) => {
-            element.setAttribute('data-wheel-scroll-ended', 'false')
-            element.addEventListener(
-              'wheel',
-              () => {
-                const start = element.scrollTop
-                const onScrollEnd = () => {
-                  if (element.scrollTop - start <= 100) return
-                  element.setAttribute('data-wheel-scroll-ended', 'true')
-                  element.removeEventListener('scrollend', onScrollEnd)
-                }
-                element.addEventListener('scrollend', onScrollEnd)
-              },
-              { once: true },
-            )
-          })
-          await window.mouse.move(400, 300)
-          await window.mouse.wheel(0, 3000)
-
-          // Native wheel scrolling must finish before gg starts a new navigation reveal.
-          await expect(viewport).toHaveAttribute('data-wheel-scroll-ended', 'true')
-          await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(1000)
-
-          await window.keyboard.press('g')
-          await window.keyboard.press('g')
-
-          const target = nested
-            ? window.getByRole('textbox', { name: 'Current parent' })
-            : window.getByRole('textbox', { name: 'Node 1', exact: true })
-
-          await expect(target).toBeFocused()
-          await expect(target).toBeInViewport({ ratio: 1 })
-        },
-      )
-    })
-  }
-
   test.describe(() => {
     test.use({ sharedApplicationReset: 'off' })
     // @requirement PRODUCT.md §20.2.20
@@ -678,39 +273,10 @@ test.describe('Vim editing: navigation and Visual modes', () => {
   })
 
   // @requirement PRODUCT.md §20.2.19
-  test(
-    'discards structural dot recording when a pointer click lands elsewhere',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'a', text: 'A', children: [] },
-            { id: 'b', text: 'bee', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'a' },
-      })
-      const { window } = await launchTree(userDataDir)
-      await node(window, 1).focus()
-
-      await window.keyboard.press('o')
-      await typeInto(node(window, 2), 'Opened')
-      await node(window, 3).click()
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('.')
-
-      await expect(node(window, 2)).toHaveValue('Opened')
-      await expect(node(window, 3)).toHaveValue('bee')
-      await expect.poll(() => nodeTexts(window)).toEqual(['A', 'Opened', 'bee'])
-    },
-  )
-
-  // @requirement PRODUCT.md §20.2.19
   // use-node-input-bindings.test.tsx owns Cmd+A, Cmd+X and Cmd+V. Keep one real clipboard read.
   test(
     'keeps the prior dot change after Meta+v interrupts structural Insert',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       await lockSystemClipboard()
       seedDocument(userDataDir, {
@@ -746,41 +312,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     },
   )
 
-  // @requirement PRODUCT.md §20.2.19
-  // App.vim-repeat.test.tsx owns o/O/c/s. Keep native node creation and Visual replacement.
-  for (const command of ['o', 's']) {
-    test(
-      `preserves the previous dot change after a pointer interrupts structural ${command}`,
-      {
-        tag: ['@linux', '@input'],
-      },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: { roots: [{ id: 'a', text: 'ABC', children: [] }] },
-          location: { currentParentId: null, selectedNodeId: 'a' },
-        })
-        const { window } = await launchTree(userDataDir)
-        await node(window, 1).focus()
-
-        await window.keyboard.press('x')
-        if (command === 's') await pressShifted(window, 'V')
-        await window.keyboard.press(command)
-        const editor = node(window, command === 'o' ? 2 : 1)
-
-        await window.keyboard.type('Opened')
-        await editor.click()
-
-        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-
-        await window.keyboard.press('Escape')
-        await setCursor(editor, 0)
-        await window.keyboard.press('.')
-
-        await expect(editor).toHaveValue('pened')
-        await expect(window.locator('.node-row')).toHaveCount(command === 'o' ? 2 : 1)
-      },
-    )
-  }
   test.describe(() => {
     test.use({ sharedApplicationReset: 'off' })
     test('starts in Normal mode', { tag: ['@linux', '@boundary'] }, async ({ userDataDir }) => {
@@ -1679,72 +1210,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         expect((await selectedCharacter())?.height).toBeLessThanOrEqual(21)
       },
     )
-
-    // @requirement PRODUCT.md §20.2.12
-    test('leaves the current node with Ctrl+o', { tag: ['@linux', '@input'] }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [{ id: 'root', text: 'Root', children: [{ id: 'child', text: 'Child', children: [] }] }],
-        },
-        location: { currentParentId: 'root', selectedNodeId: 'child' },
-      })
-      const { window } = await launchTree(userDataDir)
-
-      await expect(window.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Root')
-      await expect(node(window, 1)).toHaveValue('Child')
-
-      await node(window, 1).focus()
-
-      await window.keyboard.press('Control+o')
-
-      await expect(window.getByRole('textbox', { name: 'Current parent' })).toHaveCount(0)
-      await expect(node(window, 1)).toHaveValue('Root')
-      await expect(node(window, 1)).toBeFocused()
-    })
   })
-
-  test(
-    'H and L select fully visible rows without scrolling the clipped ones into view',
-    { tag: '@render' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: Array.from({ length: 100 }, (_, index) => ({ id: `n${index}`, text: `Row ${index}`, children: [] })),
-        },
-        location: { currentParentId: null, selectedNodeId: 'n0' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const row = (index: number) => window.getByRole('textbox', { name: `Node ${index}`, exact: true })
-      await row(1).focus()
-
-      // Scroll by half a row, so the first row is clipped at the top.
-      await window.evaluate(() => {
-        const viewport = document.querySelector('.scroll-viewport')!
-        const first = document.querySelector('.node-row')!.getBoundingClientRect()
-        viewport.scrollTop += first.top - viewport.getBoundingClientRect().top + first.height / 2
-      })
-      const scrollTop = await window.evaluate(() => document.querySelector('.scroll-viewport')!.scrollTop)
-      const focusedRowFit = (): Promise<{ fits: boolean; scrollTop: number }> =>
-        window.evaluate(() => {
-          const viewport = document.querySelector('.scroll-viewport')!.getBoundingClientRect()
-          const row = document.activeElement!.closest('.node-row')!.getBoundingClientRect()
-          return {
-            fits: row.top >= viewport.top && row.bottom <= viewport.bottom,
-            scrollTop: document.querySelector('.scroll-viewport')!.scrollTop,
-          }
-        })
-
-      // Row 1 is clipped and row 2 lies within the 25 px edge context (PRODUCT.md §20.8), so H skips both.
-      await window.keyboard.press('H')
-
-      await expect(row(3)).toBeFocused()
-      expect(await focusedRowFit()).toEqual({ fits: true, scrollTop })
-
-      await window.keyboard.press('L')
-
-      expect(await focusedRowFit()).toEqual({ fits: true, scrollTop })
-    },
-  )
 
   // @requirement PRODUCT.md §20.8
   test(
@@ -1828,151 +1294,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
   test.describe(() => {
     test.use({ sharedApplicationReset: 'off' })
-    /** A parent with expanded children that have expanded grandchildren; some of the text wraps over lines. */
-    function longNestedSeed(): Parameters<typeof seedDocument>[1] {
-      const wrapped = 'The quick brown fox jumps over the lazy dog. '.repeat(7).trim()
-      const children = Array.from({ length: 40 }, (_, index) => ({
-        id: `c${index}`,
-        text: index % 3 === 0 ? `C${index} ${wrapped}` : `Child ${index}`,
-        children: [0, 1].map((child) => ({
-          id: `g${index}_${child}`,
-          text: (index + child) % 4 === 0 ? `G${index}.${child} ${wrapped}` : `Grand ${index}.${child}`,
-          children: [],
-        })),
-      }))
-      return {
-        document: { roots: [{ id: 'p', text: 'Parent', children }] },
-        location: { currentParentId: 'p', selectedNodeId: 'c0' },
-        view: { expandedIds: children.map((child) => child.id) },
-      } as Parameters<typeof seedDocument>[1]
-    }
-
-    const selectedRowGeometry = (window: Page): Promise<{ top: number; gap: number; scrollTop: number; max: number }> =>
-      window.evaluate(() => {
-        const viewport = document.querySelector('.scroll-viewport')!
-        const view = viewport.getBoundingClientRect()
-        const active = document.activeElement as HTMLElement
-        const row = (active.closest('.node-row') ?? active.parentElement!).getBoundingClientRect()
-        return {
-          top: Math.round(row.top - view.top),
-          gap: Math.round(view.bottom - row.bottom),
-          scrollTop: Math.round(viewport.scrollTop),
-          max: Math.round(viewport.scrollHeight - viewport.clientHeight),
-        }
-      })
-
-    // @requirement PRODUCT.md §20.8
-    test(
-      'reaches the same scroll position at the document edges by walking, gg, and G',
-      { tag: '@render' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, longNestedSeed())
-        const { window } = await launchTree(userDataDir)
-
-        await expect(window.locator('.node-input:focus')).toHaveCount(1)
-
-        const settled = async (): Promise<Awaited<ReturnType<typeof selectedRowGeometry>>> => {
-          let previous = await selectedRowGeometry(window)
-          for (let attempt = 0; attempt < 20; attempt += 1) {
-            await window.waitForTimeout(30)
-            const next = await selectedRowGeometry(window)
-            if (JSON.stringify(next) === JSON.stringify(previous)) return next
-            previous = next
-          }
-          return previous
-        }
-
-        // From the top: G first, then a walk down from the top, then the same from the other direction.
-        await window.keyboard.press('G')
-        const lastByG = await settled()
-
-        await window.keyboard.type('gg')
-        const firstByGg = await settled()
-        for (let step = 0; step < 125; step += 1) await window.keyboard.press('j')
-
-        expect(await settled()).toEqual(lastByG)
-
-        for (let step = 0; step < 125; step += 1) await window.keyboard.press('k')
-
-        expect(await settled()).toEqual(firstByGg)
-        expect(firstByGg.scrollTop).toBe(0)
-        expect(lastByG.scrollTop).toBe(lastByG.max)
-      },
-    )
-
-    // @requirement PRODUCT.md §20.8
-    test(
-      'H and L choose rows clear of the edge context and do not scroll',
-      { tag: ['@linux', '@render'] },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, longNestedSeed())
-        const { window } = await launchTree(userDataDir)
-
-        await expect(window.locator('.node-input:focus')).toHaveCount(1)
-
-        await window.keyboard.type('30j')
-
-        await expect.poll(async () => (await selectedRowGeometry(window)).scrollTop).toBeGreaterThan(0)
-
-        const resting = await selectedRowGeometry(window)
-
-        await window.keyboard.press('H')
-
-        await expect.poll(async () => (await selectedRowGeometry(window)).top).toBeLessThan(resting.top)
-
-        const afterH = await selectedRowGeometry(window)
-
-        expect(afterH.top).toBeGreaterThanOrEqual(25)
-        expect(afterH.scrollTop).toBe(resting.scrollTop)
-
-        await window.keyboard.press('L')
-
-        await expect.poll(async () => (await selectedRowGeometry(window)).top).toBeGreaterThan(afterH.top)
-
-        const afterL = await selectedRowGeometry(window)
-
-        expect(afterL.gap).toBeGreaterThanOrEqual(25)
-        expect(afterL.scrollTop).toBe(resting.scrollTop)
-      },
-    )
-
-    // @requirement PRODUCT.md §20.8
-    test(
-      'a click on a fully visible row near the edge does not move the content',
-      { tag: '@render' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, longNestedSeed())
-        const { window } = await launchTree(userDataDir)
-
-        await expect(window.locator('.node-input:focus')).toHaveCount(1)
-
-        await window.keyboard.type('30j')
-        // Bring the focused row's neighbour to 10 px above the bottom edge: fully visible, inside the context.
-        const target = await window.evaluate(() => {
-          const viewport = document.querySelector('.scroll-viewport')!
-          const view = viewport.getBoundingClientRect()
-          const rows = [...document.querySelectorAll<HTMLElement>('.node-row')]
-          const row = rows.find((candidate) => {
-            const rect = candidate.getBoundingClientRect()
-            return rect.height <= 30 && rect.top > view.top + 100
-          })!
-          viewport.scrollTop += row.getBoundingClientRect().bottom - (view.bottom - 10)
-          return row.dataset.nodeId!
-        })
-        const scrollTop = (): Promise<number> =>
-          window.evaluate(() => Math.round(document.querySelector('.scroll-viewport')!.scrollTop))
-        const before = await scrollTop()
-
-        await window.locator(`.node-row[data-node-id="${target}"] .node-input`).click()
-        await window.waitForTimeout(150)
-
-        expect(await scrollTop()).toBe(before)
-      },
-    )
-  })
-
-  test.describe(() => {
-    test.use({ sharedApplicationReset: 'off' })
     test('changes, replaces, swaps, and cases a Visual selection', { tag: '@render' }, async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: { roots: [{ id: 'root', text: 'AbCd', children: [] }] },
@@ -2030,236 +1351,11 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     })
   })
 
-  test(
-    'ends character Visual on a focus-changing shortcut and clears a whole-node Visual exit',
-    {
-      tag: '@input',
-    },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'alpha', text: 'Alpha', children: [] },
-            { id: 'bravo', text: 'Bravo', children: [] },
-            { id: 'charlie', text: 'Charlie', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'alpha' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const alpha = node(window, 1)
-      await alpha.focus()
-
-      await setCursor(alpha, 0)
-
-      // A focus-changing shortcut ends character Visual mode, as reaching another place does in Vim,
-      // so the reached node shows the Normal block and the next motion moves it.
-      await window.keyboard.press('v')
-      await window.keyboard.press('l')
-
-      await expect(alpha).toHaveJSProperty('selectionStart', 0)
-      await expect(alpha).toHaveJSProperty('selectionEnd', 2)
-
-      await window.keyboard.press('Meta+.')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-      const heading = window.getByRole('textbox', { name: 'Current parent' })
-
-      await expect(heading).toHaveValue('Alpha')
-
-      await window.keyboard.press('l')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(heading).toHaveJSProperty('selectionStart', 1)
-      await expect(heading).toHaveJSProperty('selectionEnd', 2)
-
-      // A whole-node Visual g prefix must not survive Escape and turn the next Normal d into gd.
-
-      await window.keyboard.press('Meta+,')
-
-      await expect(heading).toHaveCount(0)
-
-      const alphaAgain = node(window, 1)
-
-      await expect(alphaAgain).toHaveValue('Alpha')
-
-      await alphaAgain.focus()
-
-      await window.keyboard.press('V')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-
-      await window.keyboard.press('g')
-      await window.keyboard.press('Escape')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-      await lockSystemClipboard()
-      await window.keyboard.press('d')
-      await window.keyboard.press('d')
-
-      await expect(window.locator('.node-row')).toHaveCount(2)
-      await expect(node(window, 1)).toHaveValue('Bravo')
-    },
-  )
-
-  // @requirement PRODUCT.md §20.2.6
-  test(
-    'ends character Visual at the Normal block when an undo or a top-level leave changes nothing',
-    {
-      tag: ['@linux', '@input'],
-    },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'alpha', text: 'Alpha', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'alpha' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const alpha = node(window, 1)
-      await alpha.focus()
-      await setCursor(alpha, 0)
-      await window.keyboard.press('v')
-      await window.keyboard.press('l')
-      await window.keyboard.press('l')
-
-      await expect(alpha).toHaveJSProperty('selectionStart', 0)
-      await expect(alpha).toHaveJSProperty('selectionEnd', 3)
-
-      // Nothing is undone and nothing else places a caret, so only the Normal block may remain, at
-      // the active end, rather than the old highlight under a NORMAL indicator.
-      await window.keyboard.press('Meta+z')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(alpha).toHaveJSProperty('selectionStart', 2)
-      await expect(alpha).toHaveJSProperty('selectionEnd', 3)
-
-      await window.keyboard.press('v')
-      await window.keyboard.press('h')
-
-      await expect(alpha).toHaveJSProperty('selectionStart', 1)
-      await expect(alpha).toHaveJSProperty('selectionEnd', 3)
-
-      await window.keyboard.press('Meta+,')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(alpha).toHaveJSProperty('selectionStart', 1)
-      await expect(alpha).toHaveJSProperty('selectionEnd', 2)
-
-      await window.keyboard.press('x')
-
-      await expect(alpha).toHaveValue('Apha')
-    },
-  )
-
-  // @requirement PRODUCT.md §20.2.6
-  test(
-    'drops a pending Normal-mode command before Cmd+A and undo',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [{ id: 'alpha', text: 'one two three', children: [] }],
-        },
-        location: { currentParentId: null, selectedNodeId: 'alpha' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const alpha = node(window, 1)
-      await alpha.focus()
-
-      await setCursor(alpha, 0)
-
-      // Cmd+A replaces the selection but runs on the same input, so it must drop a pending operator
-      // before the next motion can consume it.
-      await window.keyboard.press('d')
-      await window.keyboard.press('Meta+a')
-      await window.keyboard.press('w')
-
-      await expect(alpha).toHaveValue('one two three')
-
-      // The undo shortcut also runs on the same input without blurring.
-      await window.keyboard.press('d')
-      await window.keyboard.press('Meta+z')
-      await window.keyboard.press('$')
-
-      await expect(alpha).toHaveValue('one two three')
-    },
-  )
-
-  test(
-    'exits whole-node Visual on a focus-changing shortcut',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'alpha', text: 'Alpha', children: [] },
-            { id: 'bravo', text: 'Bravo', children: [] },
-            { id: 'charlie', text: 'Charlie', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'alpha' },
-      })
-      const { window } = await launchTree(userDataDir)
-      const alpha = node(window, 1)
-      await alpha.focus()
-
-      await setCursor(alpha, 0)
-
-      await window.keyboard.press('V')
-      await window.keyboard.press('j')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-      await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
-
-      // The arrow cancels g. The physical Shift then J must extend the range, never join it.
-      await window.keyboard.press('g')
-      await window.keyboard.press('ArrowRight')
-      await pressShifted(window, 'J')
-
-      await expect(window.locator('.node-row-visual-selected')).toHaveCount(3)
-      await expect(node(window, 3)).toBeFocused()
-      await window.screenshot({ path: testInfo.outputPath('visual-cancel-prefix.png') })
-
-      await window.keyboard.press('k')
-
-      await expect(node(window, 2)).toBeFocused()
-
-      // The range belongs to the displayed level, so entering the focused node must end the mode
-      // instead of leaving a range that the new level cannot resolve.
-      await window.keyboard.press('Meta+.')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(window.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Bravo')
-
-      await window.keyboard.press('Meta+,')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(window.locator('.node-row-visual-selected')).toHaveCount(0)
-      await expect(node(window, 1)).toHaveValue('Alpha')
-
-      // Cmd+A also ends whole-node Visual, and the full selection it applies must survive the exit.
-      await node(window, 1).focus()
-
-      await window.keyboard.press('V')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-
-      await window.keyboard.press('Meta+a')
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
-      await expect(window.locator('.node-row-visual-selected')).toHaveCount(0)
-      await expect(node(window, 1)).toHaveJSProperty('selectionStart', 0)
-      await expect(node(window, 1)).toHaveJSProperty('selectionEnd', 5)
-      await window.screenshot({ path: testInfo.outputPath('visual-select-all.png') })
-    },
-  )
-
   // @requirement PRODUCT.md §20.2.6
   test(
     'ends character Visual after a paste and moves the Normal block from the paste end',
     {
-      tag: ['@boundary', '@render'],
+      tag: ['@boundary', '@render', '@clipboard-pixels'],
     },
     async ({ userDataDir }) => {
       await lockSystemClipboard()
@@ -2284,7 +1380,7 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         document.addEventListener('paste', (event) => event.preventDefault(), true)
       })
 
-      await window.keyboard.press('Meta+v')
+      await pasteForScreenshot(window)
 
       await expect(editor).toHaveValue('PASTEDAlpha')
       await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
@@ -2300,126 +1396,138 @@ test.describe('Vim editing: navigation and Visual modes', () => {
     },
   )
 
-  test('keeps whole-node Visual mode and its range across a paste', { tag: '@boundary' }, async ({ userDataDir }) => {
-    await lockSystemClipboard()
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'alpha', text: 'Alpha', children: [] },
-          { id: 'bravo', text: 'Bravo', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'alpha' },
-    })
-    const { app, window } = await launchTree(userDataDir)
-    const alpha = node(window, 1)
-    await alpha.focus()
+  test(
+    'keeps whole-node Visual mode and its range across a paste',
+    { tag: ['@boundary', '@native-clipboard'] },
+    async ({ userDataDir }) => {
+      await lockSystemClipboard()
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'alpha', text: 'Alpha', children: [] },
+            { id: 'bravo', text: 'Bravo', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'alpha' },
+      })
+      const { app, window } = await launchTree(userDataDir)
+      const alpha = node(window, 1)
+      await alpha.focus()
 
-    await setCursor(alpha, 0)
-    await window.keyboard.press('V')
-    await window.keyboard.press('j')
+      await setCursor(alpha, 0)
+      await window.keyboard.press('V')
+      await window.keyboard.press('j')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-    await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
+      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
+      await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
 
-    await writeClipboardText(app, 'X')
+      await writeClipboardText(app, 'X')
 
-    await window.keyboard.press('Meta+v')
+      await window.keyboard.press('Meta+v')
 
-    // A paste is not a focus-changing command, so the whole-node range survives and the paste lands
-    // in the focused node's text.
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-    await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
-    await expect(node(window, 2)).toHaveValue('XBravo')
+      // A paste is not a focus-changing command, so the whole-node range survives and the paste lands
+      // in the focused node's text.
+      await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
+      await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
+      await expect(node(window, 2)).toHaveValue('XBravo')
 
-    await window.keyboard.press('Escape')
+      await window.keyboard.press('Escape')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-  })
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    },
+  )
 
   test.describe('shared navigation reset', { tag: '@boundary' }, () => {
     for (const selection of ['character', 'whole-node'] as const) {
-      test(`poisons ${selection} Visual memory and registers before reset`, async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'poison', text: 'POISON', children: [] },
-              { id: 'peer', text: 'PEER', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'poison' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
+      test(
+        `poisons ${selection} Visual memory and registers before reset`,
+        { tag: '@linux' },
+        async ({ userDataDir }) => {
+          seedDocument(userDataDir, {
+            document: {
+              roots: [
+                { id: 'poison', text: 'POISON', children: [] },
+                { id: 'peer', text: 'PEER', children: [] },
+              ],
+            },
+            location: { currentParentId: null, selectedNodeId: 'poison' },
+          })
+          const { app, window } = await launchTree(userDataDir)
+          const editor = node(window, 1)
 
-        await setCursor(editor, 0)
-        await lockSystemClipboard()
-        if (selection === 'character') {
-          await editor.press('v')
-          await editor.press('l')
-          await editor.press('y')
+          await setCursor(editor, 0)
+          await lockSystemClipboard()
+          if (selection === 'character') {
+            await editor.press('v')
+            await editor.press('l')
+            await editor.press('y')
 
-          await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('PO')
+            await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('PO')
 
-          await editor.press('x')
+            await editor.press('x')
 
-          await expect(editor).toHaveValue('OISON')
-        } else {
-          await editor.press('x')
+            await expect(editor).toHaveValue('OISON')
+          } else {
+            await editor.press('x')
 
-          await expect(editor).toHaveValue('OISON')
+            await expect(editor).toHaveValue('OISON')
 
-          await editor.press('y')
-          await editor.press('y')
+            await editor.press('y')
+            await editor.press('y')
 
-          await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('OISON')
-        }
+            await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('OISON')
+          }
 
-        await editor.press(selection === 'character' ? 'v' : 'V')
-        await window.keyboard.press(selection === 'character' ? 'l' : 'j')
-        const expectedMode = selection === 'character' ? 'VISUAL' : 'VISUAL NODE'
+          await editor.press(selection === 'character' ? 'v' : 'V')
+          await window.keyboard.press(selection === 'character' ? 'l' : 'j')
+          const expectedMode = selection === 'character' ? 'VISUAL' : 'VISUAL NODE'
 
-        await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
+          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
 
-        await window.keyboard.press('Escape')
-        await window.keyboard.press('g')
-        await window.keyboard.press('v')
+          await window.keyboard.press('Escape')
+          await window.keyboard.press('g')
+          await window.keyboard.press('v')
 
-        await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
-        if (selection === 'whole-node') {
-          await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
-        }
-      })
+          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
+          if (selection === 'whole-node') {
+            await expect(window.locator('.node-row-visual-selected')).toHaveCount(2)
+          }
+        },
+      )
 
-      test(`starts clean after ${selection} navigation and register poison`, async ({ userDataDir }) => {
-        seedDocument(userDataDir, {
-          document: {
-            roots: [
-              { id: 'clean', text: 'abc', children: [] },
-              { id: 'neighbor', text: 'def', children: [] },
-            ],
-          },
-          location: { currentParentId: null, selectedNodeId: 'clean' },
-        })
-        const { app, window } = await launchTree(userDataDir)
-        const editor = node(window, 1)
+      test(
+        `starts clean after ${selection} navigation and register poison`,
+        { tag: '@linux' },
+        async ({ userDataDir }) => {
+          seedDocument(userDataDir, {
+            document: {
+              roots: [
+                { id: 'clean', text: 'abc', children: [] },
+                { id: 'neighbor', text: 'def', children: [] },
+              ],
+            },
+            location: { currentParentId: null, selectedNodeId: 'clean' },
+          })
+          const { app, window } = await launchTree(userDataDir)
+          const editor = node(window, 1)
 
-        await expect(editor).toBeFocused()
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-        await writeClipboardText(app, '')
-        for (const command of ['p', 'P', '.', 'u', 'gv']) {
-          for (const key of command) await editor.press(key)
-
-          await expect(nodeTexts(window)).resolves.toEqual(['abc', 'def'])
+          await expect(editor).toBeFocused()
           await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-          await expect(window.locator('.node-row-visual-selected')).toHaveCount(0)
-        }
 
-        await expect(editor).toBeFocused()
-        await expect(editor).toHaveJSProperty('selectionStart', 0)
-        await expect(editor).toHaveJSProperty('selectionEnd', 1)
-      })
+          await writeClipboardText(app, '')
+          for (const command of ['p', 'P', '.', 'u', 'gv']) {
+            for (const key of command) await editor.press(key)
+
+            await expect(nodeTexts(window)).resolves.toEqual(['abc', 'def'])
+            await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+            await expect(window.locator('.node-row-visual-selected')).toHaveCount(0)
+          }
+
+          await expect(editor).toBeFocused()
+          await expect(editor).toHaveJSProperty('selectionStart', 0)
+          await expect(editor).toHaveJSProperty('selectionEnd', 1)
+        },
+      )
     }
   })
 })

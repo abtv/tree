@@ -4,6 +4,7 @@ import {
   describeForEachEditingMode,
   expect,
   launchTree,
+  pasteForScreenshot,
   seedDocument,
   setCursor,
   setMainWindowContentSize,
@@ -64,7 +65,7 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
   // @requirement PRODUCT.md §2.1
   test(
     'aligns the last wrapped text line after deleting a newly created empty node',
-    { tag: '@render' },
+    { tag: ['@linux', '@render'] },
     async ({ userDataDir }) => {
       const text = 'word '.repeat(44) + 'end.'
       seedDocument(userDataDir, {
@@ -273,39 +274,43 @@ describeForEachEditingMode('active row', ({ mode, screenshotName }) => {
 
 // These assertions do not depend on an editing-mode difference, so they run once in Vim Insert or Normal mode.
 test.describe('active row (one editing mode)', () => {
-  test('highlights the empty final insertion line in plain and decorated editors', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'plain', text: 'First\nSecond\n', children: [] },
-          { id: 'rich', text: '2026-10-08 First\nSecond\n', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'plain' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
+  test(
+    'highlights the empty final insertion line in plain and decorated editors',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: {
+          roots: [
+            { id: 'plain', text: 'First\nSecond\n', children: [] },
+            { id: 'rich', text: '2026-10-08 First\nSecond\n', children: [] },
+          ],
+        },
+        location: { currentParentId: null, selectedNodeId: 'plain' },
+      })
+      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
 
-    for (const id of ['plain', 'rich']) {
-      const row = window.locator(`.node-row[data-node-id="${id}"]`)
-      const input = row.locator('.node-input')
-      await input.click()
-      await expect(input).toBeFocused()
-      await setCursor(
-        input,
-        await input.evaluate((element) =>
-          element instanceof HTMLTextAreaElement ? element.value.length : element.textContent!.length,
-        ),
-      )
+      for (const id of ['plain', 'rich']) {
+        const row = window.locator(`.node-row[data-node-id="${id}"]`)
+        const input = row.locator('.node-input')
+        await input.click()
+        await expect(input).toBeFocused()
+        await setCursor(
+          input,
+          await input.evaluate((element) =>
+            element instanceof HTMLTextAreaElement ? element.value.length : element.textContent!.length,
+          ),
+        )
 
-      await expectTextLine(row)
-      await expect.poll(async () => (await highlight(row)).top).toBe(40)
-    }
-  })
+        await expectTextLine(row)
+        await expect.poll(async () => (await highlight(row)).top).toBe(40)
+      }
+    },
+  )
 
   // @requirement PRODUCT.md §2.1
   test(
     'moves the active line to the newly wrapped rich-text caret before another keystroke',
-    { tag: '@render' },
+    { tag: ['@linux', '@render'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
@@ -424,7 +429,7 @@ test.describe('active row (one editing mode)', () => {
 test.describe('Active visual line in Vim', () => {
   test(
     'follows decorated multiline text through image entry and resize',
-    { tag: ['@boundary', '@render'] },
+    { tag: ['@boundary', '@render', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const text = `2026-10-08 ${'Wrapped shared text. '.repeat(20)}2026-10-09`
       seedDocument(userDataDir, {
@@ -475,7 +480,7 @@ describeForEachEditingMode('image-only active row', ({ mode, screenshotName }) =
   // @requirement PRODUCT.md §2.1
   test(
     'keeps the image at the row top until its empty editor opens',
-    { tag: ['@boundary', '@render'] },
+    { tag: ['@boundary', '@render', '@clipboard-pixels'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
@@ -495,7 +500,7 @@ describeForEachEditingMode('image-only active row', ({ mode, screenshotName }) =
         globalThis.__treeIpc.wrap('tree:image-to-text', () => [])
       })
       await writeClipboardImageSized(app, 160, 100)
-      await window.keyboard.press('Meta+v')
+      await pasteForScreenshot(window)
       await expect(row.locator('.attachment-image')).toBeVisible()
       unlockSystemClipboard()
       await expect(row.locator('.attachment-button')).not.toHaveAttribute('data-recognition-incomplete', 'true')

@@ -79,10 +79,9 @@ export function configureHiddenParallelTests(): void {
   test.describe.configure({ mode: ambientWindowMode() === 'hidden' ? 'parallel' : 'default' })
 }
 
-// The global `Cmd+0` accelerator is machine-global, so parallel workers must stub it. Serial runs
-// (single worker, including visible product-verification runs) use the real registration.
-function ambientShortcutMode(): ShortcutMode {
-  return test.info().config.workers > 1 ? 'stub' : 'real'
+// A single worker can still share the developer's desktop.
+function hasNativeDesktop(): boolean {
+  return ambientWindowMode() === 'visible' || test.info().project.metadata['nativeDesktop'] === true
 }
 
 // Playwright's Electron `env` option requires defined string values, which `process.env` does not
@@ -92,6 +91,7 @@ function launchEnvironment(mode: WindowMode, shortcutMode: ShortcutMode): Record
   return {
     ...process.env,
     TREE_E2E_HIDDEN: mode === 'hidden' ? '1' : '0',
+    TREE_E2E_NATIVE_DESKTOP: hasNativeDesktop() ? '1' : '0',
     TREE_E2E_SHORTCUT_STUB: shortcutMode === 'stub' ? '1' : '0',
   } as Record<string, string>
 }
@@ -171,6 +171,7 @@ export async function resetSharedApplication(
         await main.loadURL('about:blank')
         if (globalThis.__treeDrainIpc === undefined) throw new Error('Shared IPC drain is unavailable.')
         await globalThis.__treeDrainIpc()
+        globalThis.__treeLocalClipboard?.clear()
       }),
       'Shared renderer disposal and IPC drain',
       timeoutMilliseconds,
@@ -637,15 +638,21 @@ export async function launchTree(
     vimPreference?: boolean | 'saved'
   } = {},
 ): Promise<Launched> {
+  const { tags } = test.info()
+  if (!hasNativeDesktop() && tags.includes('@native-clipboard')) {
+    throw new Error('A native clipboard test requires the system test configuration.')
+  }
   if (options.windows === 'visible' && ambientWindowMode() === 'hidden') {
-    const { project, tags } = test.info()
-    if (project.metadata['nativeFocusCI'] !== true || !tags.includes('@native-focus')) {
-      throw new Error('Visible windows require test:e2e:visible or a native focus test in macOS CI.')
+    if (!hasNativeDesktop() || !tags.includes('@native-focus')) {
+      throw new Error('Visible windows require explicit observation or a native focus test on a free desktop.')
     }
+  }
+  if (options.shortcut === 'real' && (!hasNativeDesktop() || !tags.includes('@native-shortcut'))) {
+    throw new Error('Real shortcuts require a native shortcut test on a free desktop.')
   }
 
   const started = performance.now()
-  const reused = activeSharedApplication?.launched !== undefined
+  let reused = false
   const timing = { cleanup: 0, electronLaunch: 0, firstWindow: 0, assertions: 0, total: 0 }
   const measure = async <T>(
     phase: 'cleanup' | 'electronLaunch' | 'firstWindow' | 'assertions',
@@ -663,6 +670,7 @@ export async function launchTree(
     if (shared?.launched !== undefined) {
       const child = shared.launched.app.process()
       if (child.exitCode !== null || child.signalCode !== null) await disposeSharedApplication(shared)
+      else reused = true
     }
     // Capture the test-owned seed before the application can recover or rewrite a file.
     const initialSharedSeed =
@@ -692,7 +700,7 @@ export async function launchTree(
     const vimPreference = options.vimPreference ?? activeEditingMode === 'vim'
     if (vimPreference !== 'saved') writeVimPreference(userDataDir, vimPreference)
     const windowMode = options.windows ?? ambientWindowMode()
-    const shortcutMode = options.shortcut ?? ambientShortcutMode()
+    const shortcutMode = options.shortcut ?? 'stub'
     let app: ElectronApplication
     let resetWindow: Page | undefined
     try {
@@ -932,7 +940,11 @@ async function assertWindowMode(app: ElectronApplication, mode: WindowMode): Pro
 // could invalidate. Fail the launch immediately when the requested mode did not take effect instead
 // of silently registering the real machine-global accelerator in a parallel run.
 async function assertShortcutMode(app: ElectronApplication, mode: ShortcutMode): Promise<void> {
-  const registered = await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('CommandOrControl+0'))
+  const { registered, isolated } = await app.evaluate(({ globalShortcut, clipboard }) => ({
+    registered: globalShortcut.isRegistered('CommandOrControl+0'),
+    isolated: globalThis.__treeLocalClipboard?.read === clipboard.read,
+  }))
+  if (isolated !== !hasNativeDesktop()) throw new Error('Unexpected Electron clipboard isolation mode.')
   if (mode === 'stub' && registered) {
     throw new Error(
       'The e2e shortcut mode is stub, but the real global Cmd+0 shortcut is registered. The shortcut stub in e2e/electron/shortcut-stub.cjs is not applying.',
@@ -1167,8 +1179,17 @@ const CLIPBOARD_WAIT_TEST_TIMEOUT_MS = SYSTEM_CLIPBOARD_LOCK_TIMEOUT_MS + 30_000
  * Its Playwright timeout is raised to cover waits behind other holders.
  */
 async function acquireClipboardLockForTest(): Promise<void> {
+  if (!hasNativeDesktop()) return
   if (test.info().timeout < CLIPBOARD_WAIT_TEST_TIMEOUT_MS) test.setTimeout(CLIPBOARD_WAIT_TEST_TIMEOUT_MS)
-  await acquireSystemClipboardLock()
+  const started = performance.now()
+  try {
+    await acquireSystemClipboardLock()
+  } finally {
+    test.info().annotations.push({
+      type: 'tree-clipboard-wait',
+      description: JSON.stringify({ duration: performance.now() - started }),
+    })
+  }
 }
 
 // Tests that make the application read or write the system clipboard outside these helpers (for
@@ -1247,6 +1268,19 @@ export async function writeClipboardImageSized(app: ElectronApplication, width: 
     },
     { width, height },
   )
+}
+
+// Preserve the native shortcut in the system run. A synthetic key cannot invoke the OS
+// paste command, but follows the same renderer path for local snapshot preparation.
+export async function pasteForScreenshot(window: Page): Promise<void> {
+  if (hasNativeDesktop()) return window.keyboard.press('Meta+v')
+  await window.evaluate(() => {
+    const target = document.activeElement
+    if (!target) throw new Error('Paste requires a focused editor.')
+    const options = { bubbles: true, cancelable: true, key: 'v', code: 'KeyV', metaKey: true }
+    if (target.dispatchEvent(new KeyboardEvent('keydown', options))) throw new Error('Paste shortcut was not handled.')
+    target.dispatchEvent(new KeyboardEvent('keyup', options))
+  })
 }
 
 export async function firePaste(input: ReturnType<Page['locator']>): Promise<void> {

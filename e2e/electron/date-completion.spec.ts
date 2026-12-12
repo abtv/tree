@@ -110,78 +110,82 @@ describeForEachEditingMode('Date completion', ({ mode }) => {
 
   // Both modes: a press on another editor and Vim's pre-resolved Cmd+Z, Cmd+A and Cmd+V differ by mode.
   // @requirement PRODUCT.md §20.9
-  test('preserves suffixes and ignores uncertain text and paste', { tag: '@boundary' }, async ({ userDataDir }) => {
-    seedNotes(userDataDir, [
-      { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
-      { id: 'other', text: '2026-10-08 Other', children: [] },
-    ])
-    const { window, app } = await launchTree(userDataDir)
+  test(
+    'preserves suffixes and ignores uncertain text and paste',
+    { tag: ['@boundary', '@native-clipboard'] },
+    async ({ userDataDir }) => {
+      seedNotes(userDataDir, [
+        { id: 'n', text: '2026-10-08 in one hundred days morning', children: [] },
+        { id: 'other', text: '2026-10-08 Other', children: [] },
+      ])
+      const { window, app } = await launchTree(userDataDir)
 
-    await setFixedToday(window)
-    const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
-    if (mode === 'vim') {
-      await window.keyboard.press('Escape')
-      await window.keyboard.press('i')
-    }
+      await setFixedToday(window)
+      const input = window.getByRole('textbox', { name: 'Node 1', exact: true })
+      if (mode === 'vim') {
+        await window.keyboard.press('Escape')
+        await window.keyboard.press('i')
+      }
 
-    await setCursor(input, 30)
-    const popup = window.getByRole('listbox', { name: 'Date suggestions' })
+      await setCursor(input, 30)
+      const popup = window.getByRole('listbox', { name: 'Date suggestions' })
 
-    await expect(popup).toHaveCount(0)
+      await expect(popup).toHaveCount(0)
 
-    await window.keyboard.press('Backspace')
-    await window.keyboard.type('s')
+      await window.keyboard.press('Backspace')
+      await window.keyboard.type('s')
 
-    await expect(popup).toBeVisible()
+      await expect(popup).toBeVisible()
 
-    await window.keyboard.press('Enter')
-    const text = async (): Promise<string> =>
-      input.evaluate((element) =>
-        element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
+      await window.keyboard.press('Enter')
+      const text = async (): Promise<string> =>
+        input.evaluate((element) =>
+          element instanceof HTMLTextAreaElement ? element.value : (element.textContent ?? ''),
+        )
+
+      await expect.poll(text).toBe('2026-10-08 2027-01-16 morning')
+
+      await window.evaluate(() =>
+        document.addEventListener('keydown', (event) => {
+          if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
+        }),
       )
+      await window.keyboard.press('Meta+z')
 
-    await expect.poll(text).toBe('2026-10-08 2027-01-16 morning')
+      await expect.poll(text).toBe('2026-10-08 in one hundred days morning')
+      await expect(popup).toHaveCount(0)
 
-    await window.evaluate(() =>
-      document.addEventListener('keydown', (event) => {
-        if (event.metaKey && event.key.toLowerCase() === 'z') event.preventDefault()
-      }),
-    )
-    await window.keyboard.press('Meta+z')
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type('2026-10-08 to')
 
-    await expect.poll(text).toBe('2026-10-08 in one hundred days morning')
-    await expect(popup).toHaveCount(0)
+      await expect(popup).toHaveCount(0)
 
-    await window.keyboard.press('Meta+a')
-    await window.keyboard.type('2026-10-08 to')
+      await writeClipboardText(app, 'next Friday')
+      await setCursor(input, (await text()).length)
+      await window.keyboard.press('Meta+v')
 
-    await expect(popup).toHaveCount(0)
+      await expect.poll(text).toContain('next Friday')
+      await expect(popup).toHaveCount(0)
 
-    await writeClipboardText(app, 'next Friday')
-    await setCursor(input, (await text()).length)
-    await window.keyboard.press('Meta+v')
+      await writeClipboardText(app, ' tomorrow')
+      await firePaste(input)
 
-    await expect.poll(text).toContain('next Friday')
-    await expect(popup).toHaveCount(0)
+      await expect.poll(text).toContain(' tomorrow')
 
-    await writeClipboardText(app, ' tomorrow')
-    await firePaste(input)
+      unlockSystemClipboard()
 
-    await expect.poll(text).toContain(' tomorrow')
+      await expect(popup).toHaveCount(0)
 
-    unlockSystemClipboard()
+      await window.keyboard.press('Meta+a')
+      await window.keyboard.type('2026-10-08 Friday')
 
-    await expect(popup).toHaveCount(0)
+      await expect(popup).toBeVisible()
 
-    await window.keyboard.press('Meta+a')
-    await window.keyboard.type('2026-10-08 Friday')
+      await window.getByRole('textbox', { name: 'Node 2', exact: true }).click()
 
-    await expect(popup).toBeVisible()
-
-    await window.getByRole('textbox', { name: 'Node 2', exact: true }).click()
-
-    await expect(popup).toHaveCount(0)
-  })
+      await expect(popup).toHaveCount(0)
+    },
+  )
 
   // Both modes run the acceptance flow; Standard owns the shared popup baselines.
   // @requirement PRODUCT.md §20.9
@@ -425,56 +429,60 @@ test.describe('Date completion popup edges', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.9
-  test('keeps the popup inside the window at the bottom and right edges', async ({ userDataDir }) => {
-    const roots = Array.from({ length: 30 }, (_, index) => ({
-      id: `r${index}`,
-      text: index === 29 ? `${'a'.repeat(45)} ` : `Row ${index}`,
-      children: [],
-    }))
-    seedDocument(userDataDir, {
-      document: { roots },
-      location: { currentParentId: null, selectedNodeId: 'r29' },
-    })
-    const { window, app } = await launchTree(userDataDir)
+  test(
+    'keeps the popup inside the window at the bottom and right edges',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const roots = Array.from({ length: 30 }, (_, index) => ({
+        id: `r${index}`,
+        text: index === 29 ? `${'a'.repeat(45)} ` : `Row ${index}`,
+        children: [],
+      }))
+      seedDocument(userDataDir, {
+        document: { roots },
+        location: { currentParentId: null, selectedNodeId: 'r29' },
+      })
+      const { window, app } = await launchTree(userDataDir)
 
-    await setFixedToday(window)
-    await setMainWindowContentSize(app, { width: 360, height: 240 })
-    const input = window.getByRole('textbox', { name: 'Node 30', exact: true })
+      await setFixedToday(window)
+      await setMainWindowContentSize(app, { width: 360, height: 240 })
+      const input = window.getByRole('textbox', { name: 'Node 30', exact: true })
 
-    await setCursor(input, 46)
-    await window.keyboard.type('next week')
-    const popup = window.locator('.date-popup')
+      await setCursor(input, 46)
+      await window.keyboard.type('next week')
+      const popup = window.locator('.date-popup')
 
-    await expect(popup).toBeVisible()
+      await expect(popup).toBeVisible()
 
-    const geometry = await window.evaluate(() => {
-      const box = document.querySelector('.date-popup')!.getBoundingClientRect()
-      const row = Array.from(document.querySelectorAll('.node-row')).at(-1)!.getBoundingClientRect()
-      return {
-        box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
-        rowTop: row.top,
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      }
-    })
+      const geometry = await window.evaluate(() => {
+        const box = document.querySelector('.date-popup')!.getBoundingClientRect()
+        const row = Array.from(document.querySelectorAll('.node-row')).at(-1)!.getBoundingClientRect()
+        return {
+          box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
+          rowTop: row.top,
+          width: document.documentElement.clientWidth,
+          height: document.documentElement.clientHeight,
+        }
+      })
 
-    expect(geometry.box.left).toBeGreaterThanOrEqual(0)
-    expect(geometry.box.right).toBeLessThanOrEqual(geometry.width)
-    expect(geometry.box.top).toBeGreaterThanOrEqual(0)
-    expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.height)
-    expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.rowTop)
+      expect(geometry.box.left).toBeGreaterThanOrEqual(0)
+      expect(geometry.box.right).toBeLessThanOrEqual(geometry.width)
+      expect(geometry.box.top).toBeGreaterThanOrEqual(0)
+      expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.height)
+      expect(geometry.box.bottom).toBeLessThanOrEqual(geometry.rowTop)
 
-    const rows = await popup.getByRole('option').evaluateAll((options) =>
-      options.map((option) => {
-        const spans = Array.from(option.querySelectorAll('span'))
-        return spans.map((span) => {
-          const range = document.createRange()
-          range.selectNodeContents(span)
-          return range.getClientRects().length
-        })
-      }),
-    )
+      const rows = await popup.getByRole('option').evaluateAll((options) =>
+        options.map((option) => {
+          const spans = Array.from(option.querySelectorAll('span'))
+          return spans.map((span) => {
+            const range = document.createRange()
+            range.selectNodeContents(span)
+            return range.getClientRects().length
+          })
+        }),
+      )
 
-    expect(rows).toEqual(Array.from({ length: 7 }, () => [1, 1]))
-  })
+      expect(rows).toEqual(Array.from({ length: 7 }, () => [1, 1]))
+    },
+  )
 })

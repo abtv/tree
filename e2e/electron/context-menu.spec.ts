@@ -42,28 +42,32 @@ async function lastEditorMenuLabels(app: ElectronApplication): Promise<(string |
 // The context-menu Paste differs between the editing modes, so this case runs in both.
 // @requirement PRODUCT.md §13.2
 describeForEachEditingMode('editable node context menu', () => {
-  test('routes Copy and Paste through the editor store path', { tag: '@boundary' }, async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'routes Copy and Paste through the editor store path',
+    { tag: ['@boundary', '@native-clipboard'] },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
 
-    await lockSystemClipboard()
-    const editor = node(window, 1)
+      await lockSystemClipboard()
+      const editor = node(window, 1)
 
-    await typeInto(editor, 'Context menu text')
-    await window.keyboard.press('Meta+a')
-    await chooseEditorMenuItem(app, 'Copy')
-    await editor.click({ button: 'right' })
+      await typeInto(editor, 'Context menu text')
+      await window.keyboard.press('Meta+a')
+      await chooseEditorMenuItem(app, 'Copy')
+      await editor.click({ button: 'right' })
 
-    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Context menu text')
+      await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Context menu text')
 
-    await writeClipboardText(app, 'pasted')
-    await editor.press('End')
-    await chooseEditorMenuItem(app, 'Paste')
-    await editor.click({ button: 'right' })
+      await writeClipboardText(app, 'pasted')
+      await editor.press('End')
+      await chooseEditorMenuItem(app, 'Paste')
+      await editor.click({ button: 'right' })
 
-    await expect(editor).toHaveValue('Context menu textpasted')
+      await expect(editor).toHaveValue('Context menu textpasted')
 
-    await app.close()
-  })
+      await app.close()
+    },
+  )
 })
 
 // Secondary presses that must not change the document selection are owned by focused tests that assert the prevented
@@ -75,7 +79,7 @@ describeForEachEditingMode('editable node context menu', () => {
 // menu from the main process.
 // @requirement PRODUCT.md §13.2
 test.describe('editable node context menu (mode-independent)', { tag: '@boundary' }, () => {
-  test('ends Replace when the native menu selects all text', async ({ userDataDir }) => {
+  test('ends Replace when the native menu selects all text', { tag: '@linux' }, async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'a', text: 'alpha', children: [] }] },
       location: { currentParentId: null, selectedNodeId: 'a' },
@@ -115,46 +119,50 @@ test.describe('editable node context menu (mode-independent)', { tag: '@boundary
 
   // The three menu commands share one launch: each interrupts Insert on its own row, after an x on that row.
   // @requirement PRODUCT.md §20.2.19
-  test('keeps the prior dot change after menu Select All, Cut and Paste interrupt Insert', async ({ userDataDir }) => {
-    await lockSystemClipboard()
-    const commands = ['Select All', 'Cut', 'Paste'] as const
-    seedDocument(userDataDir, {
-      document: { roots: commands.map((_, index) => ({ id: `row-${index}`, text: 'ABC', children: [] })) },
-      location: { currentParentId: null, selectedNodeId: 'row-0' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  test(
+    'keeps the prior dot change after menu Select All, Cut and Paste interrupt Insert',
+    { tag: ['@boundary', '@native-clipboard'] },
+    async ({ userDataDir }) => {
+      await lockSystemClipboard()
+      const commands = ['Select All', 'Cut', 'Paste'] as const
+      seedDocument(userDataDir, {
+        document: { roots: commands.map((_, index) => ({ id: `row-${index}`, text: 'ABC', children: [] })) },
+        location: { currentParentId: null, selectedNodeId: 'row-0' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    for (const [index, command] of commands.entries()) {
-      const editor = node(window, index + 1)
-      if (index === 0) await editor.focus()
-      else {
-        await window.keyboard.press('j')
-        await window.keyboard.press('0')
+      for (const [index, command] of commands.entries()) {
+        const editor = node(window, index + 1)
+        if (index === 0) await editor.focus()
+        else {
+          await window.keyboard.press('j')
+          await window.keyboard.press('0')
+        }
+
+        await expect(editor).toBeFocused()
+
+        await window.keyboard.press('x')
+        await window.keyboard.press('i')
+        await window.keyboard.type('Z')
+
+        await expect(editor).toHaveValue('ZBC')
+
+        await editor.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 1))
+        await writeClipboardText(app, 'P')
+        await chooseEditorMenuItem(app, command)
+        await editor.click({ button: 'right' })
+
+        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+        await expect(editor).toHaveValue(command === 'Cut' ? 'BC' : command === 'Paste' ? 'PZBC' : 'ZBC')
+
+        await window.keyboard.press('Escape')
+        await setCursor(editor, 0)
+        await window.keyboard.press('.')
+
+        await expect(editor).toHaveValue(command === 'Cut' ? 'C' : command === 'Paste' ? 'ZBC' : 'BC')
       }
-
-      await expect(editor).toBeFocused()
-
-      await window.keyboard.press('x')
-      await window.keyboard.press('i')
-      await window.keyboard.type('Z')
-
-      await expect(editor).toHaveValue('ZBC')
-
-      await editor.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(0, 1))
-      await writeClipboardText(app, 'P')
-      await chooseEditorMenuItem(app, command)
-      await editor.click({ button: 'right' })
-
-      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-      await expect(editor).toHaveValue(command === 'Cut' ? 'BC' : command === 'Paste' ? 'PZBC' : 'ZBC')
-
-      await window.keyboard.press('Escape')
-      await setCursor(editor, 0)
-      await window.keyboard.press('.')
-
-      await expect(editor).toHaveValue(command === 'Cut' ? 'C' : command === 'Paste' ? 'ZBC' : 'BC')
-    }
-  })
+    },
+  )
 
   test('bounds long selections in the native Look Up menu label', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)

@@ -16,7 +16,7 @@ import {
 describeForEachEditingMode('system clipboard commands', () => {
   test(
     'Cmd+A and Cmd+C copy all text without the browser copy command',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const source = node(window, 1)
@@ -42,7 +42,7 @@ describeForEachEditingMode('system clipboard commands', () => {
 
   test(
     'Cmd+A and Cmd+X cut all text without the browser cut command',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const editor = node(window, 1)
@@ -69,7 +69,7 @@ describeForEachEditingMode('system clipboard commands', () => {
 
   test(
     'Cmd+V pastes clipboard text without the browser paste command',
-    { tag: '@boundary' },
+    { tag: ['@boundary', '@native-clipboard'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
       const editor = node(window, 1)
@@ -94,23 +94,27 @@ describeForEachEditingMode('system clipboard commands', () => {
 
 // editing.browser.test.tsx covers Enter placement. Keep the system clipboard to linked editor transition here.
 test.describe('creating nodes with Enter (one editing mode)', () => {
-  test('Enter at the end of a linked node focuses the new sibling', { tag: '@boundary' }, async ({ userDataDir }) => {
-    const { app, window } = await launchTree(userDataDir)
+  test(
+    'Enter at the end of a linked node focuses the new sibling',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }) => {
+      const { app, window } = await launchTree(userDataDir)
 
-    await writeClipboardText(app, 'https://example.com')
-    await firePaste(node(window, 1))
-    await window.keyboard.press('End')
-    await window.keyboard.press('Enter')
+      await writeClipboardText(app, 'https://example.com')
+      await firePaste(node(window, 1))
+      await window.keyboard.press('End')
+      await window.keyboard.press('Enter')
 
-    await expect(node(window, 1)).toContainText('https://example.com')
-    await expect(node(window, 2)).toHaveValue('')
-    await expect(node(window, 2)).toBeFocused()
-    expect(await node(window, 2).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
+      await expect(node(window, 1)).toContainText('https://example.com')
+      await expect(node(window, 2)).toHaveValue('')
+      await expect(node(window, 2)).toBeFocused()
+      expect(await node(window, 2).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
 
-    // Typing without refocusing reaches the new plain editor.
-    await window.keyboard.type('Next')
+      // Typing without refocusing reaches the new plain editor.
+      await window.keyboard.type('Next')
 
-    await expect(node(window, 1)).toContainText('https://example.com')
-    await expect(node(window, 2)).toHaveValue('Next')
-  })
+      await expect(node(window, 1)).toContainText('https://example.com')
+      await expect(node(window, 2)).toHaveValue('Next')
+    },
+  )
 })

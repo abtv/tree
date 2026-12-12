@@ -98,6 +98,7 @@ export function containerSourceFiles(smoke = false) {
             'electron-entry.cjs',
             'agent-process-guard.cjs',
             'hidden-windows.cjs',
+            'clipboard-guard.cjs',
             'shortcut-stub.cjs',
           ].map((name) => `e2e/electron/${name}`),
         ]
@@ -138,7 +139,7 @@ function runContainer(smoke: boolean, electron?: 'electron' | 'memory') {
                 ].map((name) => `perf/electron/${name}.ts`),
               ]
             : []),
-          ...sourceFiles('e2e/electron').filter((path) => /\.(?:ts|cjs)$/.test(path)),
+          ...sourceFiles('e2e/electron').filter((path) => /\.(?:ts|mts|cjs)$/.test(path)),
         ]),
       ]
     : containerSourceFiles(smoke)

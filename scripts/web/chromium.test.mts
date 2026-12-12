@@ -53,6 +53,7 @@ it.each([
   expect(files).toContain('e2e/electron/shared-application-memory.spec.ts')
   expect(files).toContain('config/testing/electron-platforms.ts')
   expect(files).toContain('e2e/electron/shared-application.spec.ts')
+  expect(files).toContain('e2e/electron/fake-claude.mts')
   if (mode === 'memory') {
     expect(files).toContain('perf/electron/memory-probe.ts')
     expect(files).toContain('perf/electron/memory-processes.ts')
@@ -117,6 +118,7 @@ it('streams smoke launch dependencies without baseline images, host output or cr
       'e2e/electron/platform-expect.ts',
       'e2e/electron/electron-entry.cjs',
       'e2e/electron/hidden-windows.cjs',
+      'e2e/electron/clipboard-guard.cjs',
       'e2e/electron/shortcut-stub.cjs',
       'e2e/electron/electron-process.ts',
       'e2e/electron/clipboard-lock.ts',

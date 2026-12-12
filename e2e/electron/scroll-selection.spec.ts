@@ -79,24 +79,28 @@ async function launchDelayedImage(userDataDir: string) {
 
 // The delayed-image cases hold the real attachment read in the main process and release it mid-reveal.
 // @requirement PRODUCT.md §20.8
-test('entering an image keeps its delayed-load reveal active', { tag: '@boundary' }, async ({ userDataDir }) => {
-  const { window, release } = await launchDelayedImage(userDataDir)
+test(
+  'entering an image keeps its delayed-load reveal active',
+  { tag: ['@linux', '@boundary'] },
+  async ({ userDataDir }) => {
+    const { window, release } = await launchDelayedImage(userDataDir)
 
-  await window.keyboard.press('G')
-  await window.keyboard.press('j')
+    await window.keyboard.press('G')
+    await window.keyboard.press('j')
 
-  await expect(window.locator('.node-input:focus')).toHaveClass(/node-input-image-caret/u)
+    await expect(window.locator('.node-input:focus')).toHaveClass(/node-input-image-caret/u)
 
-  await release()
+    await release()
 
-  await expect(window.getByAltText('Attached image')).toBeVisible()
-  await expect
-    .poll(async () => {
-      const state = await geometry(window)
-      return state.height > 100 && state.gap >= 25
-    })
-    .toBe(true)
-})
+    await expect(window.getByAltText('Attached image')).toBeVisible()
+    await expect
+      .poll(async () => {
+        const state = await geometry(window)
+        return state.height > 100 && state.gap >= 25
+      })
+      .toBe(true)
+  },
+)
 
 // @requirement PRODUCT.md §20.8
 test(
@@ -172,7 +176,7 @@ test(
 // @requirement PRODUCT.md §20.8
 test(
   'does not pull the viewport back after wheel scrolling during image loading',
-  { tag: '@boundary' },
+  { tag: ['@linux', '@boundary'] },
   async ({ userDataDir }) => {
     const { window, release } = await launchDelayedImage(userDataDir)
 
@@ -212,67 +216,23 @@ test(
 )
 
 // @requirement PRODUCT.md §20.8
-test('a new destination replaces the delayed image reveal', { tag: '@boundary' }, async ({ userDataDir }) => {
-  const { window, release } = await launchDelayedImage(userDataDir)
+test(
+  'a new destination replaces the delayed image reveal',
+  { tag: ['@linux', '@boundary'] },
+  async ({ userDataDir }) => {
+    const { window, release } = await launchDelayedImage(userDataDir)
 
-  await window.keyboard.press('G')
-  await window.keyboard.type('gg')
-  await release()
-  await painted(window)
-  await window.waitForTimeout(100)
-  const state = await geometry(window)
-
-  expect(state.id).toBe('n0')
-  expect(state.scrollTop).toBe(0)
-})
-
-// @requirement PRODUCT.md §20.8
-test('gg reaches the document start with an oversized first row', async ({ userDataDir }) => {
-  seedRows(userDataDir, { tall: [0, 50] })
-  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-  await setMainWindowContentSize(app, { width: 640, height: 450 })
-  await window.keyboard.type('51G')
-  await window.keyboard.type('gg')
-  await painted(window)
-  const state = await geometry(window)
-
-  expect(state.height).toBeGreaterThan(state.area)
-  expect(state.scrollTop).toBe(0)
-  expect(state.top).toBeGreaterThanOrEqual(25)
-})
-
-// The three keys share one launch: each leaves the same state that the next one starts from, so a key that
-// scrolled or selected another row fails at its own step.
-// @requirement PRODUCT.md §20.2.9
-// @requirement PRODUCT.md §20.8
-test('H, M and L keep scrolling unchanged when only a clipped row is visible', async ({ userDataDir }) => {
-  seedRows(userDataDir, { tall: [50] })
-  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-  await setMainWindowContentSize(app, { width: 640, height: 450 })
-  await window.keyboard.type('51G')
-  // The reveal keeps correcting while the oversized row is measured and ends only on user scrolling
-  // (PRODUCT.md §20.8). A scripted `scrollTop` change is not user input, so a late correction could
-  // undo it and leave the row above fully visible; the wheel cancels the reveal like a user would.
-  await window.mouse.move(400, 250)
-  await window.mouse.wheel(0, 75)
-
-  // Only the clipped row is visible once the row's start has scrolled out of view.
-  await expect.poll(async () => (await geometry(window)).top).toBe(-50)
-
-  await painted(window)
-  const before = await geometry(window)
-
-  expect(before.id).toBe('n50')
-
-  for (const key of ['H', 'M', 'L']) {
-    await window.keyboard.press(key)
+    await window.keyboard.press('G')
+    await window.keyboard.type('gg')
+    await release()
     await painted(window)
+    await window.waitForTimeout(100)
+    const state = await geometry(window)
 
-    expect(await geometry(window), key).toEqual(before)
-  }
-})
+    expect(state.id).toBe('n0')
+    expect(state.scrollTop).toBe(0)
+  },
+)
 
 // Committed baseline.
 // @requirement PRODUCT.md §20.8

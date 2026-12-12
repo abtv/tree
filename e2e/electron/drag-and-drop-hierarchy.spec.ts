@@ -111,7 +111,7 @@ async function settleAtViewportEnd(window: Parameters<typeof node>[0]): Promise<
     .toBe(true)
 }
 
-function breadcrumbSeed(expanded = false): { version: number; document: unknown; location: unknown; view: unknown } {
+function breadcrumbSeed(): { version: number; document: unknown; location: unknown; view: unknown } {
   return {
     version: 3,
     document: {
@@ -132,7 +132,7 @@ function breadcrumbSeed(expanded = false): { version: number; document: unknown;
       ],
     },
     location: { currentParentId: 'p', selectedNodeId: 'x' },
-    view: { expandedIds: expanded ? ['r', 'p'] : [] },
+    view: { expandedIds: [] },
   }
 }
 
@@ -143,24 +143,8 @@ async function hoverBreadcrumb(window: Parameters<typeof node>[0], selector: str
   await window.mouse.move(segment.x + segment.width / 2, toolbar.y + toolbar.height / 2, { steps: 5 })
 }
 
-async function selectionOffsets(input: ReturnType<typeof node>): Promise<number[] | null> {
-  return input.evaluate((element) => {
-    if (element instanceof HTMLTextAreaElement) return [element.selectionStart, element.selectionEnd]
-    const selection = element.ownerDocument.getSelection()
-    if (selection === null || selection.rangeCount === 0) return null
-    const selected = selection.getRangeAt(0)
-    if (!element.contains(selected.startContainer) || !element.contains(selected.endContainer)) return null
-    const prefix = selected.cloneRange()
-    prefix.selectNodeContents(element)
-    prefix.setEnd(selected.startContainer, selected.startOffset)
-    const start = prefix.toString().length
-    return [start, start + selected.toString().length]
-  })
-}
-
-// `App.test.tsx` owns the breadcrumb move and editing-state matrices through the real App and store. These real-pointer
-// cases keep native capture, toolbar hit testing and focus timing; a case without an asserted mode difference runs in
-// one editing mode.
+// App tests cover the full move matrix. Chromium adds real pointer capture and caret restoration.
+// Electron keeps the image source, history after unrelated navigation and toolbar screenshots.
 // @requirement PRODUCT.md §2.2
 // @requirement PRODUCT.md §10
 // @requirement PRODUCT.md §11
@@ -170,7 +154,7 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
   if (mode === 'vim')
     test(
       'moves an image-only subtree from an unfocused and then a focused row onto a breadcrumb',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, {
           document: {
@@ -219,11 +203,11 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
       },
     )
 
-  // The real-pointer history cases below cover Cmd+Z and Cmd+Shift+Z in both modes; this case adds Vim's own keys.
+  // Chromium covers both Cmd history directions. Exercise Vim history after navigation in Electron.
   if (mode === 'vim')
     test(
       'finds the moved node after unrelated navigation, including Vim undo keys',
-      { tag: '@input' },
+      { tag: ['@linux', '@input'] },
       async ({ userDataDir }) => {
         seedDocument(userDataDir, breadcrumbSeed())
         const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -255,159 +239,6 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
         await window.mouse.up()
 
         await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
-      },
-    )
-
-  for (const destination of ['ancestor', 'root']) {
-    // App.test.tsx covers all eight destination × expansion × editing-mode combinations.
-    // Keep each destination and expansion in each mode across four real-pointer cases:
-    // Standard ancestor/hidden + root/visible; Vim ancestor/visible + root/hidden.
-    const expanded = (destination === 'ancestor') === (mode === 'vim')
-    test(
-      `appends to ${destination} and undo ${expanded ? 'keeps the visible level' : 'navigates to the hidden node'}`,
-      { tag: '@input' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, breadcrumbSeed(expanded))
-        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-        const source = window.locator('.node-row[data-node-id="x"] .node-input')
-
-        await startRowDrag(window, source, { xOffset: mode === 'vim' ? 24 : 8 })
-        const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
-
-        if (mode === 'vim') expect(frozenCursor).toBeGreaterThan(0)
-
-        const selector = destination === 'root' ? '.location-root' : '.location-segment[data-breadcrumb-id="r"]'
-
-        await hoverBreadcrumb(window, selector)
-
-        await expect(window.locator('.location-drop-target')).toHaveCount(1)
-        await expect(window.locator('.node-row-drop-before, .node-row-drop-after, .node-row-drop-on')).toHaveCount(0)
-
-        await window.mouse.up()
-
-        await expect(source).toBeFocused()
-        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
-        expect(await selectionOffsets(source)).toEqual([frozenCursor, frozenCursor + (mode === 'vim' ? 1 : 0)])
-        if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        await expect(source).toHaveValue('Moved')
-        await expect(window.locator('.node-row').last()).toHaveAttribute('data-node-id', 'x')
-        await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
-
-        await window.keyboard.press('Meta+z')
-
-        await expect(source).toBeFocused()
-        if (expanded) {
-          await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
-          await expect(window.locator('.node-row[data-node-id="x"]')).toHaveAttribute(
-            'data-depth',
-            destination === 'root' ? '2' : '1',
-          )
-        } else await expect(window.locator('.location-current')).toHaveText('Parent')
-        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-
-        await window.keyboard.press('Meta+Shift+z')
-
-        await expect(source).toBeFocused()
-        // A redone root is hidden from the old parent's location; a visible ancestor location stays.
-        await expect(window.locator('.location-current')).toHaveText(destination === 'root' ? [] : 'Ancestor')
-        await expect(window.locator('.location-drop-target')).toHaveCount(0)
-      },
-    )
-  }
-
-  // Both modes assert their own caret rendering: the Vim block covers one character.
-  test(
-    'restores a rich-text caret after a breadcrumb remount and then accepts a new caret',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      const url = 'https://example.com'
-      const text = `Read ${url}`
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'p',
-              text: 'Parent',
-              children: [{ id: 'x', text, links: [{ start: 5, end: text.length, url }], children: [] }],
-            },
-          ],
-        },
-        location: { currentParentId: 'p', selectedNodeId: 'x' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const source = window.locator('.node-row[data-node-id="x"] .node-input')
-
-      await expect(source).toHaveAttribute('contenteditable', 'true')
-
-      await startRowDrag(window, source, { xOffset: 24 })
-      const frozen = await selectionOffsets(source)
-      if (frozen === null) throw new Error('The rich drag source had no selection.')
-
-      expect(frozen[0]).toBeGreaterThan(0)
-
-      await hoverBreadcrumb(window, '.location-root')
-      await window.mouse.up()
-
-      await expect(source).toBeFocused()
-      await expect(window.locator('.location-current')).toHaveCount(0)
-      await expect(source).toHaveText(text)
-      await expect(source.getByRole('link')).toHaveAttribute('href', url)
-      await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0], frozen[0]! + (mode === 'vim' ? 1 : 0)])
-
-      await window.keyboard.press(mode === 'vim' ? 'l' : 'ArrowRight')
-
-      await expect.poll(() => selectionOffsets(source)).toEqual([frozen[0]! + 1, frozen[0]! + (mode === 'vim' ? 2 : 1)])
-
-      await window.keyboard.press('Meta+z')
-
-      await expect(window.locator('.location-current')).toHaveText('Parent')
-      await expect(source).toBeFocused()
-      await expect.poll(() => selectionOffsets(source)).toEqual([0, mode === 'vim' ? 1 : 0])
-    },
-  )
-
-  // The drag claims Escape the same way in both modes; Vim is where Escape is also a mode command.
-  if (mode === 'vim')
-    test(
-      'rejects the current parent and toolbar whitespace, and clears cancelled breadcrumb highlights',
-      { tag: '@input' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, breadcrumbSeed())
-        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-        const source = window.locator('.node-row[data-node-id="x"] .node-input')
-
-        await startRowDrag(window, source)
-        await hoverBreadcrumb(window, '.location-segment[data-breadcrumb-id="p"]')
-
-        await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-        await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-        await window.mouse.up()
-
-        await expect(window.locator('.location-current')).toHaveText('Parent')
-
-        await startRowDrag(window, source)
-        await hoverBreadcrumb(window, '.location-root')
-
-        await expect(window.locator('.location-drop-target')).toHaveCount(1)
-
-        const toolbar = await window.locator('.location-bar').boundingBox()
-        if (toolbar === null) throw new Error('The toolbar was not rendered.')
-
-        await window.mouse.move(toolbar.x + toolbar.width - 2, toolbar.y + toolbar.height / 2)
-
-        await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
-        await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-        await hoverBreadcrumb(window, '.location-root')
-        await window.keyboard.press('Escape')
-
-        await expect(window.locator('.location-drop-target')).toHaveCount(0)
-
-        await window.mouse.up()
-
-        await expect(source).toBeFocused()
-        await expect(window.locator('.location-current')).toHaveText('Parent')
       },
     )
 
@@ -447,37 +278,6 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
         await window.mouse.up()
       },
     )
-
-  // App.test.tsx owns the full state × destination matrix. Native breadcrumb cases retain
-  // Standard input, pending Replace finalization and character Visual through a remount.
-  for (const state of mode === 'vim' ? ['replace', 'visual'] : ['insert']) {
-    test(`resolves ${state} mode and its caret after a breadcrumb drop`, { tag: '@input' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, breadcrumbSeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const source = window.locator('.node-row[data-node-id="x"] .node-input')
-      await source.focus()
-      if (mode === 'vim') {
-        if (state === 'insert') await window.keyboard.press('i')
-        if (state === 'replace') await window.keyboard.press('R')
-        if (state === 'visual') await window.keyboard.press('v')
-        if (state === 'visual-node') await window.keyboard.press('V')
-      }
-      if (state === 'replace' || state === 'insert') await window.keyboard.type('x')
-
-      await startRowDrag(window, source)
-      const cursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
-
-      await hoverBreadcrumb(window, '.location-root')
-      await window.mouse.up()
-
-      await expect(source).toBeFocused()
-      expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(cursor)
-      // The drag clears the text selection, so character Visual mode ends for Normal (PRODUCT §20.2.8).
-      if (mode === 'vim')
-        await expect(window.getByLabel('Vim mode')).toHaveText(state === 'insert' ? 'INSERT' : 'NORMAL')
-      await expect(window.locator('.location-current')).toHaveCount(0)
-    })
-  }
 })
 
 // @requirement PRODUCT.md §2.4
@@ -486,127 +286,7 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
 // `NodeList.test.tsx` and `drop-targets.test.ts` own gap levels, outdents, moves into expanded branches, invalid row and
 // gap targets, and Escape cancellation. `editor-store.test.ts` owns the depth error of every move target.
 describeForEachEditingMode('hierarchy drag and drop', ({ mode }) => {
-  // The complementary native row cases retain Normal, pending Insert and whole-node Visual.
-  const states = mode === 'vim' ? ['normal', 'insert', 'visual-node'] : ['insert']
-  for (const state of states) {
-    test(
-      `keeps the caret and resolves ${state} editing when dropping onto a row`,
-      { tag: '@input' },
-      async ({ userDataDir }) => {
-        seedDocument(userDataDir, hierarchySeed())
-        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-        const source = window.locator('.node-row[data-node-id="b"] .node-input')
-        await source.focus()
-        if (mode === 'vim') {
-          if (state === 'insert') await window.keyboard.press('i')
-          if (state === 'replace') await window.keyboard.press('R')
-          if (state === 'visual') await window.keyboard.press('v')
-          if (state === 'visual-node') await window.keyboard.press('V')
-        }
-        if (state === 'replace' || state === 'insert') await window.keyboard.type('x')
-
-        await startRowDrag(window, source)
-        const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
-        const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
-        if (parent === null) throw new Error('The target row was not rendered.')
-
-        await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
-
-        await expect(window.locator('.node-row-drop-on')).toHaveCount(1)
-
-        await window.mouse.up()
-
-        await expect(source).toBeFocused()
-        await expect(window.locator('.node-row[data-node-id="b"]')).toHaveAttribute('data-depth', '1')
-        await expect(source).toHaveValue(state === 'replace' ? 'xravo' : state === 'insert' ? 'xBravo' : 'Bravo')
-        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
-
-        if (mode === 'vim') {
-          const expectedMode = state === 'insert' ? 'INSERT' : state === 'visual' ? 'VISUAL' : 'NORMAL'
-
-          await expect(window.getByLabel('Vim mode')).toHaveText(expectedMode)
-        }
-      },
-    )
-  }
-
-  // The press lands on the gutter, not on an editor, so the source selection runs once.
-  if (mode === 'standard')
-    test(
-      'selects a source dragged from its unfocused gutter and starts its caret',
-      { tag: '@input' },
-      async ({ userDataDir }) => {
-        const seed = hierarchySeed()
-        seed.location = { currentParentId: null, selectedNodeId: 'c' }
-        seedDocument(userDataDir, seed)
-        const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-
-        await startRowDrag(window, window.locator('.node-row[data-node-id="b"]'), { xOffset: 1 })
-        const parent = await window.locator('.node-row[data-node-id="a"]').boundingBox()
-        if (parent === null) throw new Error('The target row was not rendered.')
-
-        await window.mouse.move(parent.x + 30, parent.y + parent.height / 2)
-        await window.mouse.up()
-        const source = window.locator('.node-row[data-node-id="b"] .node-input')
-
-        await expect(source).toBeFocused()
-        expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-        await expect(window.locator('.node-row[data-node-id="b"] .node-focus-marker')).toHaveCount(1)
-      },
-    )
-
-  // `App.test.tsx`'s drag editing-state matrix opens a collapsed receiver with Undo and Redo in every editing state, and
-  // the row cases above drop onto a collapsed row in both modes. One real-pointer history case per mode keeps each
-  // receiver state: Vim collapsed and Standard expanded.
-  const expanded = mode === 'standard'
-  test(
-    `appends onto ${expanded ? 'an expanded' : 'a collapsed'} node, opens its fold, and supports undo and redo`,
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, hierarchySeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      if (expanded) await openAlpha(window)
-      const source = window.locator('.node-row[data-node-id="b"] .node-input')
-
-      await startRowDrag(window, source, { xOffset: mode === 'vim' ? 24 : 8 })
-      const frozenCursor = await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)
-
-      if (mode === 'vim') expect(frozenCursor).toBeGreaterThan(0)
-
-      const targetBox = await window.locator('.node-row[data-node-id="a"]').boundingBox()
-      if (targetBox === null) throw new Error('The receiving row was not rendered.')
-
-      await window.mouse.move(targetBox.x + 30, targetBox.y + targetBox.height / 2, { steps: 5 })
-      const parent = window.locator('.node-row[data-node-id="a"]')
-
-      await expect(parent).toHaveClass(/node-row-drop-on/)
-
-      await window.mouse.up()
-
-      await expect
-        .poll(() => nodeTexts(window))
-        .toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo', 'Charlie'])
-
-      const moved = window.locator('.node-row[data-node-id="b"]')
-
-      await expect(moved).toHaveAttribute('data-depth', '1')
-      await expect(moved.locator('.node-input')).toBeFocused()
-      expect(await source.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(frozenCursor)
-      await expect(source).toHaveValue('Bravo')
-      expect(await selectionOffsets(source)).toEqual([frozenCursor, frozenCursor + (mode === 'vim' ? 1 : 0)])
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      await expect(parent.locator('.node-disclosure-triangle')).toHaveAttribute('aria-expanded', 'true')
-
-      await window.keyboard.press('Meta+z')
-
-      await expect(moved).toHaveAttribute('data-depth', '0')
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect(moved).toHaveAttribute('data-depth', '1')
-    },
-  )
-
+  // Chromium covers plain row drops, gutter selection, editing modes, fold opening and history.
   // Vim presses V first, so each mode has its own rendered state and baseline.
   test(
     'outlines only the receiving row in both appearances and keeps the edge band as a gap',
@@ -739,7 +419,7 @@ test.describe('hierarchy drag depth limit', () => {
   test(
     'offers an over-depth row target and reports an over-depth gap drop without changing the document',
     {
-      tag: '@input',
+      tag: ['@linux', '@input'],
     },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, depthLimitSeed())

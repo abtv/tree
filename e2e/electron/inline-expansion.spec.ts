@@ -3,15 +3,12 @@ import {
   closeApp,
   describeForEachEditingMode,
   expect,
-  lockSystemClipboard,
   launchTree,
   node,
   nodeTexts,
   parent,
-  pressShifted,
   readPersisted,
   seedDocument,
-  setCursor,
   test,
 } from './fixtures'
 
@@ -38,239 +35,10 @@ function nestedSeed(): { document: unknown; location: unknown } {
   }
 }
 
-function emptyCreationSeed(focused: boolean): { document: unknown; location: unknown } {
-  return {
-    document: {
-      roots: [{ id: 'branch', text: 'Test', children: [{ id: 'text', text: 'something', children: [] }] }],
-    },
-    location: { currentParentId: focused ? 'branch' : null, selectedNodeId: 'text' },
-  }
-}
-
-// Expansion rules live in src/renderer/App.test.tsx and the store tests; trusted collapse clicks, arrow navigation
-// through expanded rows and the disclosure contrast live in src/renderer/inline-expansion.browser.test.tsx. Both
-// modes keep the native Enter, Backspace, Cmd+Backspace and Cmd+E cases that assert Cmd+Z history or the Vim Insert
-// mode, and the per-mode disclosure baselines.
+// Chromium owns Enter, deletion, expansion and undo matrices in inline-expansion.browser.test.tsx.
+// Keep application Cmd+E dispatch, persistence and per-mode disclosure screenshots in Electron.
 // @requirement PRODUCT.md §2.4
 describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) => {
-  // @requirement PRODUCT.md §8.2
-  test(
-    'Backspace on an empty row returns to the end of the preceding expanded child',
-    { tag: '@input' },
-    async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'parent',
-              text: 'Bugfixes',
-              children: [{ id: 'child', text: 'Child', children: [{ id: 'last', text: 'Last child', children: [] }] }],
-            },
-            { id: 'empty', text: '', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'empty' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await window.getByRole('button', { name: 'Expand node 2' }).click()
-      await node(window, 4).focus()
-      if (mode === 'vim') {
-        await window.keyboard.press('Escape')
-        await window.keyboard.type('3i')
-        await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-      }
-
-      await window.keyboard.press('Backspace')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Bugfixes', 'Child', 'Last child'])
-      await expect(node(window, 3)).toBeFocused()
-      await expect(node(window, 3)).toHaveJSProperty('selectionStart', 10)
-      await expect(node(window, 3)).toHaveJSProperty('selectionEnd', 10)
-
-      await window.keyboard.type('!')
-
-      await expect(node(window, 3)).toHaveValue('Last child!')
-
-      if (mode === 'vim') {
-        // Unmounting the deleted editor may not dispatch blur. Its count must not reach this field.
-        await window.keyboard.press('Escape')
-
-        await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-        await expect(node(window, 3)).toHaveValue('Last child!')
-        await expect(node(window, 3)).toHaveJSProperty('selectionStart', 10)
-        await expect(node(window, 3)).toHaveJSProperty('selectionEnd', 11)
-        await window.screenshot({ path: testInfo.outputPath('insert-after-removal.png') })
-      }
-
-      await window.keyboard.press('Meta+z')
-
-      await expect(node(window, 3)).toHaveValue('Last child')
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Bugfixes', 'Child', 'Last child', ''])
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Bugfixes', 'Child', 'Last child'])
-    },
-  )
-
-  // @requirement PRODUCT.md §5.1
-  test(
-    'Enter at text end follows expansion and focuses the new node',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, nestedSeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-      const locationBefore = await window.getByLabel('Current location').innerText()
-      await node(window, 1).focus()
-
-      await setCursor(node(window, 1), 'Alpha'.length)
-      await window.keyboard.press('Enter')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', '', 'Bravo'])
-      await expect(node(window, 2)).toBeFocused()
-      await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Bravo'])
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await node(window, 1).focus()
-
-      await setCursor(node(window, 1), 'Alpha'.length)
-      await window.keyboard.press('Enter')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', '', 'Alpha child one', 'Alpha child two', 'Bravo'])
-      await expect(node(window, 2)).toBeFocused()
-      await expect(node(window, 2)).toHaveJSProperty('selectionStart', 0)
-      await expect(node(window, 2)).toHaveJSProperty('selectionEnd', 0)
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-
-      const bounds = await Promise.all([1, 2, 3].map((index) => node(window, index).boundingBox()))
-
-      expect(bounds[1]!.x).toBe(bounds[2]!.x)
-      expect(bounds[1]!.x).toBeGreaterThan(bounds[0]!.x)
-      expect(bounds[1]!.y).toBeLessThan(bounds[2]!.y)
-      expect(await window.getByLabel('Current location').innerText()).toBe(locationBefore)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', '', 'Alpha child one', 'Alpha child two', 'Bravo'])
-      await expect(node(window, 2)).toBeFocused()
-
-      await window.keyboard.type('New child')
-
-      await expect(node(window, 2)).toHaveValue('New child')
-    },
-  )
-
-  // @requirement PRODUCT.md §5.1
-  test(
-    'keeps Enter on an empty inline node before a following sibling at the same level',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            {
-              id: 'parent',
-              text: 'Inbox',
-              children: [
-                { id: 'blank', text: '', children: [] },
-                { id: 'next', text: 'Next task', children: [] },
-              ],
-            },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'blank' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await node(window, 2).focus()
-
-      await window.keyboard.press('Enter')
-      await window.keyboard.press('Enter')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Inbox', '', '', '', 'Next task'])
-      await expect(node(window, 4)).toBeFocused()
-      await expect(node(window, 4)).toHaveJSProperty('selectionStart', 0)
-      if (mode === 'vim') await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
-
-      const bounds = await Promise.all([2, 3, 4, 5].map((index) => node(window, index).boundingBox()))
-
-      expect(bounds.map((box) => box!.x)).toEqual(Array(4).fill(bounds[0]!.x))
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Inbox', '', '', 'Next task'])
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Inbox', '', '', '', 'Next task'])
-      await expect(node(window, 4)).toBeFocused()
-
-      await window.keyboard.type('New task')
-
-      await expect(node(window, 4)).toHaveValue('New task')
-    },
-  )
-
-  // @requirement PRODUCT.md §5.1
-  test(
-    'creates one empty child then moves that empty node one level left with Enter',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, emptyCreationSeed(false))
-      const { window } = await launchTree(userDataDir, { initialMode: 'insert' })
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await node(window, 2).focus()
-
-      await setCursor(node(window, 2), 'something'.length)
-      await window.keyboard.press('Enter')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Test', 'something', ''])
-      await expect(node(window, 3)).toBeFocused()
-
-      const childX = (await node(window, 3).boundingBox())!.x
-
-      await window.keyboard.press('Enter')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Test', 'something', ''])
-      await expect(node(window, 3)).toBeFocused()
-      await expect(node(window, 3)).toHaveJSProperty('selectionStart', 0)
-
-      const bounds = await Promise.all([1, 3].map((index) => node(window, index).boundingBox()))
-
-      expect(bounds[1]!.x).toBe(bounds[0]!.x)
-      expect(bounds[1]!.x).toBeLessThan(childX)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(['Test', 'something', ''])
-      await expect.poll(async () => (await node(window, 3).boundingBox())!.x).toBe(childX)
-
-      await window.keyboard.press('Meta+Shift+z')
-
-      await expect.poll(async () => (await node(window, 3).boundingBox())!.x).toBe(bounds[0]!.x)
-      await expect(node(window, 3)).toBeFocused()
-
-      await window.keyboard.type('new sibling')
-
-      await expect(node(window, 3)).toHaveValue('new sibling')
-    },
-  )
-
   test(
     'toggles the selected node fold with Cmd+E without moving the caret and keeps typing',
     { tag: '@input' },
@@ -305,34 +73,6 @@ describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) =
 
       await expect(node(window, 1)).toHaveValue('XAlpha')
       await expect(node(window, 2)).toHaveValue('Alpha child one')
-    },
-  )
-
-  test(
-    'keeps the location when deleting and undoing a visible descendant',
-    { tag: ['@linux', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, nestedSeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const expandedRows = ['Alpha', 'Alpha child one', 'Alpha grandchild', 'Alpha child two', 'Bravo']
-      const locationBefore = await window.getByLabel('Current location').innerText()
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await window.getByRole('button', { name: 'Expand node 2' }).click()
-
-      await node(window, 3).click()
-      await window.keyboard.press('Meta+Backspace')
-
-      // The only child is gone; its own parent is selected and nothing was entered.
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
-      await expect(node(window, 2)).toBeFocused()
-      await expect(window.getByLabel('Current location')).toHaveText(locationBefore)
-
-      await window.keyboard.press('Meta+z')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(expandedRows)
-      await expect(node(window, 3)).toBeFocused()
-      await expect(window.getByLabel('Current location')).toHaveText(locationBefore)
     },
   )
 
@@ -378,7 +118,7 @@ describeForEachEditingMode('inline node expansion', ({ mode, screenshotName }) =
 test.describe('inline node expansion (mode-independent)', () => {
   test(
     'restores expansion and the selected descendant after relaunch with no other change',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, nestedSeed())
       const first = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -425,7 +165,7 @@ test.describe('inline node expansion (mode-independent)', () => {
 
   test(
     'restores the remembered expansion of a location entered before relaunch',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, nestedSeed())
       const first = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -463,7 +203,7 @@ test.describe('inline node expansion (mode-independent)', () => {
 
   test(
     'keeps a starred node’s own view apart from the root view across a relaunch',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const seed = nestedSeed()
       const alpha = (seed.document as { roots: Array<Record<string, unknown>> }).roots[0]!
@@ -514,208 +254,6 @@ test.describe('inline node expansion (mode-independent)', () => {
       await expect.poll(() => nodeTexts(second.window)).toEqual(['Alpha child one', 'Alpha child two'])
     },
   )
-})
-
-// @requirement PRODUCT.md §2.4
-test.describe('inline node expansion (Vim editing only)', () => {
-  // @requirement PRODUCT.md §20.2.15
-  test(
-    'folds inline expansion with the Vim fold keys, moving the caret to the displayed ancestor it hides',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, nestedSeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-      await node(window, 1).focus()
-
-      // The capital fold keys are pressed with Shift held down, as a physical keyboard sends it.
-      // za toggles the selected node's own fold; zc and zo close and open it.
-      await window.keyboard.press('z')
-      await window.keyboard.press('a')
-
-      await expect(node(window, 2)).toHaveValue('Alpha child one')
-
-      await window.keyboard.press('z')
-      await window.keyboard.press('c')
-
-      await expect(node(window, 2)).toHaveValue('Bravo')
-
-      await window.keyboard.press('z')
-      await window.keyboard.press('o')
-
-      await expect(node(window, 2)).toHaveValue('Alpha child one')
-
-      // zR opens every fold recursively, including the nested grandchild.
-      await node(window, 2).focus()
-
-      await window.keyboard.press('z')
-      await pressShifted(window, 'R')
-
-      expect(await nodeTexts(window)).toEqual([
-        'Alpha',
-        'Alpha child one',
-        'Alpha grandchild',
-        'Alpha child two',
-        'Bravo',
-      ])
-
-      // zM closes every fold and hands the caret to the displayed ancestor of the hidden descendant.
-      await node(window, 3).focus()
-
-      await window.keyboard.press('z')
-      await pressShifted(window, 'M')
-
-      await expect(node(window, 1)).toBeFocused()
-      expect(await node(window, 1).evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(0)
-      expect(await nodeTexts(window)).toEqual(['Alpha', 'Bravo'])
-
-      // zC discards the nested choice, so reopening the root shows one level; a leaf ignores zO.
-      await node(window, 1).focus()
-
-      await window.keyboard.press('z')
-      await window.keyboard.press('a')
-      await node(window, 2).focus()
-
-      await window.keyboard.press('z')
-      await window.keyboard.press('a')
-      await node(window, 1).focus()
-
-      await window.keyboard.press('z')
-      await pressShifted(window, 'C')
-      await window.keyboard.press('z')
-      await window.keyboard.press('o')
-
-      expect(await nodeTexts(window)).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
-
-      await node(window, 4).focus()
-
-      await window.keyboard.press('z')
-      await pressShifted(window, 'O')
-
-      expect(await nodeTexts(window)).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
-
-      // zO on the root opens the whole nested subtree, including the grandchild.
-      await node(window, 1).focus()
-
-      await window.keyboard.press('z')
-      await pressShifted(window, 'O')
-
-      expect(await nodeTexts(window)).toEqual([
-        'Alpha',
-        'Alpha child one',
-        'Alpha grandchild',
-        'Alpha child two',
-        'Bravo',
-      ])
-    },
-  )
-
-  test(
-    'keeps the location when deleting with dd and undoing with u a visible descendant',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, nestedSeed())
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-      const expandedRows = ['Alpha', 'Alpha child one', 'Alpha grandchild', 'Alpha child two', 'Bravo']
-      const locationBefore = await window.getByLabel('Current location').innerText()
-
-      await window.getByRole('button', { name: 'Expand node 1' }).click()
-      await window.getByRole('button', { name: 'Expand node 2' }).click()
-
-      await node(window, 3).click()
-      await lockSystemClipboard()
-      await window.keyboard.press('d')
-      await window.keyboard.press('d')
-
-      // The only child is gone; its own parent is selected and nothing was entered.
-      await expect.poll(() => nodeTexts(window)).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
-      await expect(node(window, 2)).toBeFocused()
-      await expect(window.getByLabel('Current location')).toHaveText(locationBefore)
-
-      await window.keyboard.press('u')
-
-      await expect.poll(() => nodeTexts(window)).toEqual(expandedRows)
-      await expect(node(window, 3)).toBeFocused()
-      await expect(window.getByLabel('Current location')).toHaveText(locationBefore)
-    },
-  )
-
-  test('keeps whole-node Visual, dd, and yy scoped to actual siblings across an expanded branch', async ({
-    userDataDir,
-  }) => {
-    // V, dd, and yy act on the focused node's actual sibling level (§2.4), unlike motion, which
-    // follows visible rows. This pins that split: with Alpha expanded, its real next sibling (Bravo)
-    // is three visible rows away, so a range or count that mistakenly followed visible rows instead
-    // of siblings would stop short of Bravo or reach past it into Alpha's own descendants.
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          {
-            id: 'a',
-            text: 'Alpha',
-            children: [
-              {
-                id: 'a1',
-                text: 'Alpha child one',
-                children: [{ id: 'a1a', text: 'Alpha grandchild', children: [] }],
-              },
-              { id: 'a2', text: 'Alpha child two', children: [] },
-            ],
-          },
-          { id: 'b', text: 'Bravo', children: [] },
-          { id: 'c', text: 'Charlie', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'a' },
-    })
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal', vimPreference: true })
-
-    await window.getByRole('button', { name: 'Expand node 1' }).click()
-    await window.getByRole('button', { name: 'Expand node 2' }).click()
-    // Rows: Alpha(1), Alpha child one(2), Alpha grandchild(3), Alpha child two(4), Bravo(5), Charlie(6).
-
-    // V + j extends the range to Alpha's real next sibling (Bravo, row 5), highlighting every row
-    // between the anchor and that sibling, and must not stop at Alpha child one (row 2).
-    await node(window, 1).click()
-    await window.keyboard.press('V')
-    await window.keyboard.press('j')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL NODE')
-    await expect(window.locator('.node-row-visual-selected')).toHaveCount(5)
-
-    await window.keyboard.press('Escape')
-
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-    // 2yy yanks Alpha's whole subtree and Bravo as a two-sibling forest, then p puts fresh-ID copies
-    // of both subtrees after Charlie — not two flattened visible rows.
-    await node(window, 1).click()
-    await window.keyboard.press('2')
-    await lockSystemClipboard()
-    await window.keyboard.press('y')
-    await window.keyboard.press('y')
-    await node(window, 6).click()
-    await window.keyboard.press('p')
-
-    expect(await nodeTexts(window)).toEqual([
-      'Alpha',
-      'Alpha child one',
-      'Alpha grandchild',
-      'Alpha child two',
-      'Bravo',
-      'Charlie',
-      'Alpha',
-      'Bravo',
-    ])
-
-    // 2dd deletes Alpha's whole subtree and Bravo as the same two-sibling range, leaving Charlie and
-    // the pasted copies untouched.
-    await node(window, 1).click()
-    await window.keyboard.press('2')
-    await window.keyboard.press('d')
-    await window.keyboard.press('d')
-
-    expect(await nodeTexts(window)).toEqual(['Charlie', 'Alpha', 'Bravo'])
-  })
 })
 
 // @requirement PRODUCT.md §20.5

@@ -22,7 +22,7 @@ describeForEachEditingMode('text edit sessions', ({ mode }) => {
   if (mode === 'vim')
     test(
       'ends the Vim Insert undo entry when Vim editing is switched off',
-      { tag: '@boundary' },
+      { tag: ['@linux', '@boundary'] },
       async ({ userDataDir }) => {
         const { app, window } = await launchTree(userDataDir)
         await window.clock.install()
@@ -45,7 +45,7 @@ describeForEachEditingMode('text edit sessions', ({ mode }) => {
   if (mode === 'standard')
     test(
       'keeps standard typing out of a Vim Insert session started right after Vim is switched on',
-      { tag: '@boundary' },
+      { tag: ['@linux', '@boundary'] },
       async ({ userDataDir }) => {
         const { app, window } = await launchTree(userDataDir)
         // The fake clock keeps the pause boundary from separating the two sessions on a slow run.

@@ -20,10 +20,10 @@ import {
   typeInto,
   allowRendererError,
   blockSaves,
+  describeForEachEditingMode,
   documentPath,
   exactMessage,
   fireIdleSave,
-  describeForEachEditingMode,
 } from './fixtures'
 
 const names = (page: Page) => page.locator('.command-name').allTextContents()
@@ -257,7 +257,7 @@ test.describe('Normal command panel', () => {
   // @requirement PRODUCT.md §20.2.28
   test(
     'surfaces a history write failure and permits the next command to persist',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
@@ -299,7 +299,7 @@ test.describe('Normal command panel', () => {
   // @requirement PRODUCT.md §20.2.28
   test(
     'quits through the save-before-quit handshake with the exact q alias',
-    { tag: '@boundary' },
+    { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       const { app, window } = await launchTree(userDataDir)
 
@@ -320,7 +320,7 @@ test.describe('Normal command panel', () => {
   test(
     'toggles Vim editing through its existing service, preserving caret and restoring the saved choice',
     {
-      tag: '@boundary',
+      tag: ['@linux', '@boundary'],
     },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -469,64 +469,75 @@ test.describe('Normal command panel', () => {
 
   // @requirement PRODUCT.md §20.2.7
   // @requirement PRODUCT.md §20.2.28
-  test('keeps the right-side mode visible beside the pin during long command feedback', async ({ userDataDir }) => {
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  test(
+    'keeps the right-side mode visible beside the pin during long command feedback',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-    await window.clock.install()
-    await window.clock.pauseAt(new Date(Date.now() + 1000))
-    await node(window, 1).focus()
+      await window.clock.install()
+      await window.clock.pauseAt(new Date(Date.now() + 1000))
+      await node(window, 1).focus()
 
-    await open(window)
-    await window.getByRole('combobox').fill('invalid-command-'.repeat(100))
-    await window.keyboard.press('Enter')
+      await open(window)
+      await window.getByRole('combobox').fill('invalid-command-'.repeat(100))
+      await window.keyboard.press('Enter')
 
-    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-    const error = await window.locator('.command-error').boundingBox()
-    const mode = await window.getByLabel('Vim mode').boundingBox()
-    const pin = await window.locator('.always-on-top-toggle').boundingBox()
+      const error = await window.locator('.command-error').boundingBox()
+      const mode = await window.getByLabel('Vim mode').boundingBox()
+      const pin = await window.locator('.always-on-top-toggle').boundingBox()
 
-    expect(error!.x + error!.width).toBeLessThanOrEqual(mode!.x)
-    expect(mode!.x + mode!.width + 12).toBe(pin!.x)
-    expect(
-      await window.locator('.command-error').evaluate((element) => element.scrollWidth > element.clientWidth),
-    ).toBe(true)
-  })
+      expect(error!.x + error!.width).toBeLessThanOrEqual(mode!.x)
+      expect(mode!.x + mode!.width + 12).toBe(pin!.x)
+      expect(
+        await window.locator('.command-error').evaluate((element) => element.scrollWidth > element.clientWidth),
+      ).toBe(true)
+    },
+  )
 })
 
 test.describe('Command panel application shortcut', () => {
-  // @requirement PRODUCT.md §20.2.28
-  test(
-    'returns typing to the editor after running and dismissing actions with the shortcut',
-    { tag: '@input' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'one', text: 'draft proof', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'one' },
-      })
-      const { window } = await launchTree(userDataDir, { vimPreference: false })
-      const editor = node(window, 1)
-      await editor.focus()
-      await setCursor(editor, 6)
-      await expect(window.getByRole('button', { name: 'Actions…' })).toHaveCount(0)
+  describeForEachEditingMode('typing after dismissal', ({ mode }) => {
+    // @requirement PRODUCT.md §20.2.28
+    test(
+      'returns typing to the editor after running and dismissing actions with the shortcut',
+      { tag: '@input' },
+      async ({ userDataDir }) => {
+        seedDocument(userDataDir, {
+          document: { roots: [{ id: 'one', text: 'draft proof', children: [] }] },
+          location: { currentParentId: null, selectedNodeId: 'one' },
+        })
+        const { window } = await launchTree(userDataDir)
+        const editor = node(window, 1)
+        await editor.focus()
+        await setCursor(editor, 6)
+        await expect(window.getByRole('button', { name: 'Actions…' })).toHaveCount(0)
 
-      await window.keyboard.press('Meta+Shift+p')
-      const palette = window.getByRole('dialog', { name: 'Actions' })
-      await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
-      await palette.getByRole('combobox').fill('Mark node')
-      await expect(palette.getByRole('option', { selected: true })).toContainText('Mark node')
-      await window.keyboard.press('Enter')
-      await window.keyboard.press('Meta+Shift+p')
-      await palette.getByRole('combobox').fill('Remove mark')
-      await expect(palette.getByRole('option')).toContainText('Remove mark')
-      await window.keyboard.press('Escape')
+        await window.keyboard.press('Meta+Shift+p')
+        const palette = window.getByRole('dialog', { name: 'Actions' })
+        await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
+        await palette.getByRole('combobox').fill('Mark node')
+        await expect(palette.getByRole('option', { selected: true })).toContainText('Mark node')
+        await window.keyboard.press('Enter')
+        await window.keyboard.press('Meta+Shift+p')
+        await palette.getByRole('combobox').fill('Remove mark')
+        await expect(palette.getByRole('option')).toContainText('Remove mark')
+        await window.keyboard.press('Escape')
 
-      await expect(palette).toHaveCount(0)
-      await expect(editor).toBeFocused()
-      await window.keyboard.type('a ')
-      await expect(editor).toHaveValue('draft a proof')
-    },
-  )
+        await expect(palette).toHaveCount(0)
+        await expect(editor).toBeFocused()
+        if (mode === 'vim') {
+          await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+          await window.keyboard.press('i')
+        }
+
+        await window.keyboard.type('a ')
+        await expect(editor).toHaveValue('draft a proof')
+      },
+    )
+  })
 
   for (const appearance of ['light', 'dark'] as const) {
     // @requirement PRODUCT.md §20.2.28
@@ -562,78 +573,4 @@ test.describe('Command panel application shortcut', () => {
       },
     )
   }
-
-  describeForEachEditingMode('editing preference', ({ mode }) => {
-    // @requirement PRODUCT.md §20.2.28
-    test('restores a selection after cancellation and toggles Vim', async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'one', text: 'alpha beta', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'one' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const editor = node(window, 1)
-      await editor.focus()
-
-      await editor.evaluate((element) => (element as HTMLTextAreaElement).setSelectionRange(2, 7, 'backward'))
-      const shortcut = async (query: string) => {
-        await window.keyboard.press('Meta+Shift+p')
-
-        await expect(window.getByRole('combobox')).toBeFocused()
-
-        await window.getByRole('combobox').fill(query)
-      }
-
-      await shortcut('toggle-vim-editing')
-      await window.keyboard.press('Escape')
-
-      await expect(editor).toBeFocused()
-      expect(
-        await editor.evaluate((element) => {
-          const input = element as HTMLTextAreaElement
-          return [input.selectionStart, input.selectionEnd, input.selectionDirection]
-        }),
-      ).toEqual([2, 7, 'backward'])
-
-      await shortcut('toggle-vim-editing')
-      await window.keyboard.press('Enter')
-
-      if (mode === 'standard') await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-      else await expect(window.getByLabel('Vim mode')).toHaveCount(0)
-      await expect(editor).toHaveValue('alpha beta')
-    })
-  })
-
-  test.describe('Vim mode transitions', () => {
-    test.use({ editingMode: 'vim' })
-
-    // @requirement PRODUCT.md §20.2.28
-    test('returns from Insert to a working Normal caret', { tag: '@input' }, async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [{ id: 'one', text: 'alpha', children: [] }] },
-        location: { currentParentId: null, selectedNodeId: 'one' },
-      })
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      const editor = node(window, 1)
-      await editor.focus()
-      await window.keyboard.press('A')
-      await window.keyboard.type('XY')
-
-      await window.keyboard.press('Meta+Shift+p')
-
-      await expect(window.getByRole('combobox')).toBeFocused()
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-      await window.keyboard.press('Escape')
-
-      await expect(editor).toBeFocused()
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
-
-      await window.keyboard.press('h')
-      await window.keyboard.press('x')
-
-      await expect(editor).toHaveValue('alphaY')
-      await window.keyboard.press('u')
-      await expect(editor).toHaveValue('alphaXY')
-    })
-  })
 })

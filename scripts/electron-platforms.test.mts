@@ -19,7 +19,7 @@ interface Case extends Spec {
   key: string
 }
 
-function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden'): Case[] {
+function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden', shard?: 1 | 2): Case[] {
   // --list loads the real configuration and parameterized tests without running
   // global setup, launching Electron, or touching the system clipboard.
   const result = spawnSync(
@@ -29,6 +29,7 @@ function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden'):
       'test',
       '-c',
       `config/testing/playwright${config}.config.ts`,
+      ...(shard ? [`--shard=${shard}/2`] : []),
       '--list',
       '--reporter=json',
     ],
@@ -48,13 +49,16 @@ function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden'):
   expect(result.error).toBeUndefined()
   expect(result.status, result.stderr).toBe(0)
   const report = JSON.parse(result.stdout) as {
-    config: { projects: { metadata: { nativeFocusCI?: boolean } }[] }
+    config: { projects: { metadata: { nativeDesktop?: boolean } }[] }
     suites: Suite[]
     errors: unknown[]
   }
   expect(report.errors).toEqual([])
   for (const project of report.config.projects) {
-    expect(project.metadata.nativeFocusCI === true).toBe(config === '.macos' && mode === 'ci')
+    expect(project.metadata.nativeDesktop === true).toBe(
+      config === '.system' ||
+        (mode === 'ci' && (config === '.macos' || (config === '.linux' && process.platform === 'linux'))),
+    )
   }
   const cases: Case[] = []
   const visit = (suite: Suite, parents: string[]) => {
@@ -78,19 +82,33 @@ function discover(config: string, mode: 'hidden' | 'visible' | 'ci' = 'hidden'):
 
 it('allocates every discovered Electron case with only the declared platform overlap', () => {
   const hidden = discover('')
+  expect(hidden.filter((spec) => basename(spec.file) === 'shortcut.spec.ts')).toEqual([])
   const visible = discover('', 'visible')
+  const system = discover('.system')
   const linux = discover('.linux', 'ci')
   const macos = discover('.macos', 'ci')
   const keys = (cases: Case[]) => new Set(cases.map(({ key }) => key))
   const linuxKeys = keys(linux)
   const macosKeys = keys(macos)
+  const first = discover('.linux', 'ci', 1)
+  const second = discover('.linux', 'ci', 2)
+
+  expect(first.length + second.length).toBe(linux.length)
+  expect(keys([...first, ...second])).toEqual(linuxKeys)
+  for (const spec of system) expect(macosKeys.has(spec.key), spec.key).toBe(true)
 
   // These tests transfer real desktop focus. The quit-confirmation case in the same file stays hidden on Linux.
   const needsFocus = (spec: Case) => spec.tags.includes('@native-focus')
   const nativeFocus = visible.filter(needsFocus)
   expect(nativeFocus).toHaveLength(3)
   expect(hidden.filter(needsFocus)).toEqual([])
-  expect(keys(discover('.macos'))).toEqual(keys(macos.filter((spec) => !needsFocus(spec))))
+  const needsDesktop = (spec: Case) =>
+    needsFocus(spec) || spec.tags.includes('@native-clipboard') || spec.tags.includes('@native-shortcut')
+  const usesBoth = (spec: Case) => spec.tags.includes('@clipboard-pixels')
+  expect(system.filter((spec) => spec.tags.includes('@native-shortcut'))).toHaveLength(3)
+  expect(system.some((spec) => spec.tags.includes('@native-clipboard'))).toBe(true)
+  expect(system.some(usesBoth)).toBe(true)
+  expect(keys(discover('.macos'))).toEqual(keys(macos.filter((spec) => !needsDesktop(spec))))
   for (const spec of nativeFocus) {
     expect(basename(spec.file)).toBe('selection-interruptions.spec.ts')
     expect(macosKeys.has(spec.key), spec.key).toBe(true)
@@ -99,7 +117,11 @@ it('allocates every discovered Electron case with only the declared platform ove
 
   // Visible observation omits hidden-only reset probes. Combine by key to preserve both inventories.
   const full = [...new Map([...hidden, ...visible].map((spec) => [spec.key, spec])).values()]
-  expect(keys(hidden)).toEqual(keys(full.filter((spec) => !needsFocus(spec))))
+  expect(keys(hidden)).toEqual(keys(full.filter((spec) => !needsDesktop(spec))))
+  expect(keys(system)).toEqual(keys(full.filter((spec) => needsDesktop(spec) || usesBoth(spec))))
+  expect(keys([...hidden, ...system])).toEqual(keys(full))
+  const hiddenKeys = keys(hidden)
+  expect(keys(system.filter((spec) => hiddenKeys.has(spec.key)))).toEqual(keys(full.filter(usesBoth)))
 
   const searchPresentation = full.filter(
     (spec) => basename(spec.file) === 'global-search.spec.ts' && spec.title.startsWith('presents separated results'),
@@ -144,11 +166,23 @@ it('allocates every discovered Electron case with only the declared platform ove
   const overlap = full.filter(({ key }) => linuxKeys.has(key) && macosKeys.has(key))
   const expectedOverlap = full.filter(
     ({ file, tags }) =>
-      sharedFiles.includes(basename(file)) ||
+      (sharedFiles.includes(basename(file)) && !tags.includes('@linux')) ||
       (basename(file) === 'clipboard.spec.ts' && tags.some((tag) => sharedClipboardTag.test(tag))),
   )
   expect(keys(overlap)).toEqual(keys(expectedOverlap))
+
+  // Linux cannot expose a broken macOS activation handler or native Control-key binding.
+  for (const [file, title, count] of [
+    ['renderer-failures.spec.ts', 'quits when a new window cannot load', 1],
+    ['undo-sessions.spec.ts', 'ends the edit session on cursor movement', 2],
+    ['vim-counters.spec.ts', 'changes numbers through real keys', 1],
+  ] as const) {
+    const boundary = overlap.filter((spec) => basename(spec.file) === file)
+    expect(boundary, file).toHaveLength(count)
+    for (const spec of boundary) expect(spec.title).toContain(title)
+  }
   console.info(
-    `Electron allocation: ${full.length} total, ${linux.length} Linux, ${macos.length} macOS, ${overlap.length} shared`,
+    `Electron allocation: ${full.length} total, ${linux.length} Linux (${first.length} + ${second.length}), ` +
+      `${macos.length} macOS, ${overlap.length} shared, ${hidden.length} private, ${system.length} system`,
   )
 }, 120_000)
