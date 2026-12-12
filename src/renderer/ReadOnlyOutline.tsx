@@ -5,7 +5,7 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
 import type { EditorFindCommand } from './App'
-import { caretMarks, clampCaret, type RowCaret } from './row-caret'
+import type { RowCaret } from './row-caret'
 import { blockingSurfaceOpen } from './blocking-surface'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
@@ -20,7 +20,15 @@ import { EmptyTrashIcon } from './TrashIcon'
 import { useSearchDecorations } from './search-decorations'
 import type { ShortcutProfile } from './shortcut-profile'
 import { useLocalSearch } from './use-local-search'
-import { clearCommandAssembly, createVimCommandState } from './vim-command-state'
+import {
+  createOutlineInput,
+  interruptOutline,
+  outlineKey,
+  outlineMarks,
+  outlineRow,
+  selectOutlineText,
+  type OutlineMode,
+} from './outline-input'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { VimTextCommandState } from './vim-session-finish'
 
@@ -94,21 +102,12 @@ function ReadyReadOnlyOutline({
   const path = currentParentId === null ? [] : nodePath(state.document, currentParentId)
   const current = path.at(-1)
   const selected = requireNode(state.document, selectedNodeId).node
-  const [mode, setMode] = useState<'normal' | 'visual'>('normal')
-  const [commandState] = useState(createVimCommandState)
-  const vim: VimTextCommandState = {
-    mode,
-    setMode: (next) => setMode(!empty && next === 'visual' ? 'visual' : 'normal'),
-    commandState,
-  }
-  const [localCaret, setLocalCaret] = useState<{ token: number; caret: RowCaret }>()
-  const caret = clampCaret(
-    localCaret?.token === state.focus.token
-      ? localCaret.caret
-      : { key: selectedNodeId, anchor: state.focus.cursor, focus: state.focus.cursor },
-    selected.text,
-    mode,
-  )
+  const [input, setInput] = useState(createOutlineInput)
+  const { commands: commandState } = input
+  const { mode, caret } = outlineRow(input, state.focus, selected.text, vimEnabled, empty === true)
+  const vimMode = mode === 'visual' ? 'visual' : 'normal'
+  const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
+  const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
   const view = useRef<HTMLElement>(null)
   const viewportElement = useCallback(() => view.current ?? undefined, [])
   const lastParentId = useRef(currentParentId)
@@ -123,7 +122,6 @@ function ReadyReadOnlyOutline({
     if (latest.status === 'ready') rowElement(latest.location.selectedNodeId)?.focus({ preventScroll: true })
   }, [rowElement, store])
   const readCaret = (): number => caret.focus
-  const resetAssembly = (): void => clearCommandAssembly(commandState)
   const { open: openFind, navigate: repeatFind } = useLocalSearch({
     store,
     shortcuts,
@@ -131,7 +129,8 @@ function ReadyReadOnlyOutline({
     readEditorCaret: readCaret,
     restoreEditor: restoreRow,
     beforeOpen: resetAssembly,
-    beforeJump: () => setMode('normal'),
+    beforeJump: resetAssembly,
+    onEmptyNavigation: resetAssembly,
     vimEnabled,
     completionOpen: false,
   })
@@ -142,7 +141,7 @@ function ReadyReadOnlyOutline({
       if (fromFind) restoreRow()
     }
     controlsRef.current = {
-      vim: { mode, commandState },
+      vim: { mode: vimMode, commandState },
       find(command) {
         if (command === 'find') openFind()
         else if (command === 'restore-editor') restoreRow()
@@ -150,7 +149,7 @@ function ReadyReadOnlyOutline({
       },
       closeFind,
       prepareOverlay() {
-        clearCommandAssembly(commandState)
+        resetAssembly()
         store.search.interruptNavigation()
         const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line, .open-actions') != null
         const drafting = store.search.session.getSnapshot().draft !== undefined
@@ -158,15 +157,14 @@ function ReadyReadOnlyOutline({
         if (drafting || fromFind) restoreRow()
       },
       disableVim() {
-        clearCommandAssembly(commandState)
-        setMode('normal')
+        navigate()
         closeFind()
       },
     }
     return () => {
       controlsRef.current = undefined
     }
-  }, [commandState, controlsRef, mode, openFind, repeatFind, restoreRow, store])
+  }, [commandState, controlsRef, navigate, openFind, repeatFind, resetAssembly, restoreRow, store, vimMode])
 
   useLayoutEffect(() => {
     const scroller = view.current
@@ -184,18 +182,17 @@ function ReadyReadOnlyOutline({
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
   }, [caret.focus, currentParentId, rowElement, search.draft, selectedNodeId, state.focus.token])
 
-  const place = (next: RowCaret): void => {
+  const place = (next: RowCaret, nextMode: OutlineMode): void => {
     const before = store.getSnapshot()
     if (before.status !== 'ready') return
     if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
       store.selectNode(next.key, next.focus)
     const after = store.getSnapshot()
     if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
-    setLocalCaret({ token: after.focus.token, caret: next })
+    setInput(selectOutlineText(input, after.focus.token, next, nextMode))
   }
   const goTo = (id: string | null): void => {
-    resetAssembly()
-    setMode('normal')
+    navigate()
     if (id === null) onClose()
     else store.navigateToAncestor(id)
   }
@@ -209,12 +206,10 @@ function ReadyReadOnlyOutline({
         caret={caret}
         mode={mode}
         query={query}
-        vimEnabled={vimEnabled}
         currentMatch={searchResult?.destination?.nodeId === node.id ? searchResult.destination : undefined}
         onSelect={(anchor, focus) => {
           resetAssembly()
-          setMode(vimEnabled && anchor !== focus ? 'visual' : 'normal')
-          place({ key: node.id, anchor, focus })
+          place({ key: node.id, anchor, focus }, vimEnabled && anchor !== focus ? 'visual' : 'normal')
         }}
       />
       {node.attachment && onPreview && (
@@ -236,19 +231,29 @@ function ReadyReadOnlyOutline({
         path={path}
         currentParentId={currentParentId}
         rootLabel="Top level"
-        section={{ title, onSelect: () => store.navigateToRoot() }}
+        section={{
+          title,
+          onSelect: () => {
+            navigate()
+            store.navigateToRoot()
+          },
+        }}
         onNavigate={goTo}
       />
       <section
-        className={`read-only-outline vim-state-${mode}`}
+        className={`read-only-outline vim-state-${vimMode}`}
         aria-label={title}
         data-editor-focus-borrow
         ref={view}
+        onBlur={() => {
+          if (commandState.pending !== undefined) resetAssembly()
+        }}
         onKeyDown={(event) => {
           const target = event.target
           if (event.defaultPrevented || event.nativeEvent.isComposing || !(target instanceof Element)) return
           const onRow = isOutlineRow(target)
-          if (onRow && vimEnabled && mode === 'normal' && handleTabKey?.(event.nativeEvent, commandState.pending)) {
+          const vimNormal = vimEnabled && mode !== 'visual'
+          if (onRow && vimNormal && handleTabKey?.(event.nativeEvent, commandState.pending)) {
             resetAssembly()
             event.preventDefault()
             return
@@ -257,7 +262,7 @@ function ReadyReadOnlyOutline({
             event.preventDefault()
             event.stopPropagation()
             if (commandState.pending !== undefined) resetAssembly()
-            else if (mode === 'visual') setMode('normal')
+            else if (mode === 'visual' || caret.anchor !== caret.focus) navigate()
             else if (search.visible) {
               store.hideSearch()
               restoreRow()
@@ -267,29 +272,27 @@ function ReadyReadOnlyOutline({
           if (!onRow) return
           if (onHistory && !event.altKey) {
             const primaryZ = shortcuts.isPrimary(event) && event.key.toLowerCase() === 'z'
-            const vimNormal = vimEnabled && mode === 'normal' && !event.metaKey && !event.shiftKey
-            const undo = vimNormal && !event.ctrlKey && event.key === 'u' && !commandState.pending?.awaiting
-            const redo = vimNormal && event.ctrlKey && event.key === 'r'
+            const historyKey = vimNormal && !event.metaKey && !event.shiftKey
+            const undo = historyKey && !event.ctrlKey && event.key === 'u' && !commandState.pending?.awaiting
+            const redo = historyKey && event.ctrlKey && event.key === 'r'
             if (primaryZ || undo || redo) {
               event.preventDefault()
               const pending = commandState.pending
-              resetAssembly()
-              if (primaryZ) setMode('normal')
+              navigate()
               if (primaryZ || pending === undefined) onHistory(redo || event.shiftKey ? 'redo' : 'undo')
               return
             }
           }
           if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) return
           navigateReadOnlyOutline({
+            ...outlineKey(input, mode, place, navigate),
             event,
             store,
             node: selected,
             caret,
-            vim,
             shortcuts,
             viewport: event.currentTarget,
             rowElement,
-            place,
             copy: (text) => {
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
@@ -330,8 +333,7 @@ function ReadyReadOnlyOutline({
                 store.toggleExpansion(node.id)
               }}
               onEnter={(node) => {
-                resetAssembly()
-                setMode('normal')
+                navigate()
                 store.selectNode(node.id, 0)
                 store.enter()
               }}
@@ -372,8 +374,8 @@ function ReadyReadOnlyOutline({
                   <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
                 </div>
               ) : null}
-              <span className={`vim-mode vim-mode-${mode}`}>
-                {mode === 'visual' ? 'VISUAL' : vimEnabled && !empty ? 'NORMAL' : 'READ ONLY'}
+              <span className={`vim-mode vim-mode-${vimMode}`}>
+                {mode === 'visual' ? 'VISUAL' : mode === 'normal' ? 'NORMAL' : 'READ ONLY'}
               </span>
             </>,
             statusTarget,
@@ -388,7 +390,6 @@ function OutlineNodeText({
   selected,
   caret,
   mode,
-  vimEnabled,
   query,
   currentMatch,
   onSelect,
@@ -397,8 +398,7 @@ function OutlineNodeText({
   parent: boolean
   selected: boolean
   caret: RowCaret
-  mode: 'normal' | 'visual'
-  vimEnabled: boolean
+  mode: OutlineMode
   query: string
   currentMatch: { start: number; end: number } | undefined
   onSelect(anchor: number, focus: number): void
@@ -425,7 +425,7 @@ function OutlineNodeText({
         onSelect(anchor, focus)
       }}
       dangerouslySetInnerHTML={{
-        __html: richTextHtml(node, decorations, selected && vimEnabled ? caretMarks(caret, node.text, mode) : []),
+        __html: richTextHtml(node, decorations, selected ? outlineMarks(mode, caret, node.text) : []),
       }}
     />
   )

@@ -22,6 +22,7 @@ import {
   setMainWindowBounds,
   test,
   unlockSystemClipboard,
+  writeClipboardText,
 } from './fixtures'
 import { solidPng } from './solid-png'
 
@@ -124,6 +125,21 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
       const image = list.getByRole('img', { name: 'Attached image' })
       await expect(image).toBeVisible()
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(40)
+      if (mode.mode === 'vim') {
+        // Exercise native focus traversal back from the preview without a text click resetting the command.
+        const row = list.getByText('Reference image', { exact: true })
+        await row.click()
+        await window.keyboard.press('d')
+        await image.click()
+        await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
+        await window.keyboard.press('Escape')
+        await window.keyboard.press('Shift+Tab')
+        await expect(row).toBeFocused()
+        await window.keyboard.press('d')
+        await expect(row).toBeFocused()
+        await window.keyboard.press('Escape')
+        await window.keyboard.type('gg')
+      }
       await window.mouse.move(520, 260)
 
       if (mode.mode === 'vim')
@@ -155,6 +171,42 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
 
 test.describe('Trash in standard editing', () => {
   test.use({ editingMode: 'standard' })
+
+  // Only the real renderer can check the selection after native focus and clipboard dispatch.
+  test('copies the selected row', { tag: '@render' }, async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: { roots: [notebook], trash: [note('first', 'Field notes'), archived] },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await openTrash(window)
+    const list = outline(window)
+    const selection = list.locator('.row-selection')
+    const second = list.locator('[data-read-only-node="older"]')
+
+    await window.evaluate(() => {
+      document.addEventListener('copy', (event) => event.preventDefault(), true)
+    })
+    await window.keyboard.press('Meta+a')
+    await expect(selection).toHaveText('Field notes')
+    await expect(window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
+    await window.screenshot({ path: testInfo.outputPath('selected-first.png') })
+    await writeClipboardText(app, 'Before copying')
+    await window.keyboard.press('Meta+c')
+    await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
+    unlockSystemClipboard()
+    await expect(selection).toHaveText('Field notes')
+
+    await window.keyboard.press('ArrowDown')
+    await expect(second).toBeFocused()
+    await expect(selection).toHaveCount(0)
+    await window.evaluate(() => globalThis.window.treeApi.setAppearance('dark'))
+    await window.emulateMedia({ colorScheme: 'dark' })
+    await expect(window.locator('html')).toHaveAttribute('data-appearance', 'dark')
+    await window.keyboard.press('Meta+a')
+    await expect(selection).toHaveText('Previous outline')
+    await window.screenshot({ path: testInfo.outputPath('selected-second.png') })
+  })
 
   // @requirement PRODUCT.md §20.2.26
   // @requirement PRODUCT.md §20.2.28
@@ -348,7 +400,7 @@ test.describe('Trash Vim navigation', () => {
     {
       tag: ['@input', '@render'],
     },
-    async ({ userDataDir }) => {
+    async ({ userDataDir }, testInfo) => {
       const children = Array.from({ length: 5_000 }, (_, index) => note(`child-${index}`, `Line ${index + 1}`))
       seedDocument(userDataDir, {
         document: { roots: [{ ...fieldNotes, children }, notebook] },
@@ -357,11 +409,25 @@ test.describe('Trash Vim navigation', () => {
       const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await node(window, 1).focus()
       await window.keyboard.press('Meta+Backspace')
+      const pin = window.locator('.always-on-top-toggle')
+      const pinLeft = await pin.evaluate((button) => button.getBoundingClientRect().left)
       await openTrash(window)
       const list = outline(window)
       const command = window.getByRole('combobox', { name: 'Command' })
       const vimMode = window.locator('.status-controls .vim-mode')
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
+      expect(await pin.evaluate((button) => button.getBoundingClientRect().left)).toBe(pinLeft)
+      expect(await vimMode.evaluate((badge) => badge.getBoundingClientRect().right)).toBeLessThan(pinLeft)
+      await window.screenshot({ path: testInfo.outputPath('deleted-status.png') })
+
+      await window.keyboard.press('Enter')
+      await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
+      await window.keyboard.press('d')
+      await window.getByRole('button', { name: 'Deleted Nodes', exact: true }).click()
+      await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
+      await window.keyboard.press('d')
+      await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
+      await window.keyboard.press('Escape')
 
       await window.keyboard.type('v:')
       await expect(vimMode).toHaveText('VISUAL')
@@ -396,6 +462,8 @@ test.describe('Trash Vim navigation', () => {
       await expect(match).toBeInViewport()
       await window.keyboard.type('gt')
       await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      expect(await pin.evaluate((button) => button.getBoundingClientRect().left)).toBe(pinLeft)
+      await window.screenshot({ path: testInfo.outputPath('notes-status.png') })
       await window.keyboard.type('gt')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
@@ -446,6 +514,15 @@ test.describe('Trash Vim navigation', () => {
       await window.keyboard.press('n')
       await expect(next).toBeFocused()
       await window.keyboard.press('N')
+      await expect(first).toBeFocused()
+
+      await window.keyboard.type('2d')
+      await clickApplicationMenuItem(app, 'Edit', 'Find Next')
+      await expect(next).toBeFocused()
+      await window.keyboard.press('d')
+      await expect(next).toBeFocused()
+      await window.keyboard.press('Escape')
+      await window.keyboard.press('Meta+Shift+g')
       await expect(first).toBeFocused()
 
       await window.keyboard.press('Meta+f')

@@ -947,7 +947,7 @@ export function App({
           {dataOperations === undefined ? null : <DesktopDataActivity operations={dataOperations} />}
           {platformStatus}
         </div>
-        <div className="status-controls" ref={trashOpen ? setOutlineStatusTarget : undefined}>
+        <div className="status-controls">
           {!trashOpen && vimEnabled && search.visible && !commandPanel.open ? (
             <div className="vim-search-line" aria-label="Find in current view" data-editor-focus-borrow>
               {search.draft !== undefined ? (
@@ -991,7 +991,9 @@ export function App({
           ) : (
             updateStatus
           )}
-          {vimEnabled && !trashOpen ? (
+          {trashOpen ? (
+            <div ref={setOutlineStatusTarget} style={{ display: 'contents' }} />
+          ) : vimEnabled ? (
             <div className={`vim-mode vim-mode-${vimMode}`} aria-label="Vim mode">
               {vimMode === 'visual-node' ? 'VISUAL NODE' : vimMode.toUpperCase()}
             </div>

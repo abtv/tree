@@ -13,6 +13,7 @@ export function useLocalSearch({
   restoreEditor,
   beforeOpen,
   beforeJump,
+  onEmptyNavigation,
   vimEnabled,
   completionOpen,
 }: {
@@ -23,6 +24,7 @@ export function useLocalSearch({
   restoreEditor(): void
   beforeOpen(): void
   beforeJump(): void
+  onEmptyNavigation?(): void
   vimEnabled: boolean
   /** An open completion popup takes Escape before visible Find does (§20.9). */
   completionOpen: boolean
@@ -55,21 +57,22 @@ export function useLocalSearch({
     (direction: -1 | 1, count = 1) => {
       if (blocked || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       const snapshot = store.search.session.getSnapshot()
+      if (!snapshot.draft && !snapshot.confirmed) {
+        onEmptyNavigation?.()
+        if (vimEnabled && snapshot.draft !== undefined) restoreEditor()
+        return
+      }
       if (snapshot.draft !== undefined) {
-        if (!snapshot.draft && !snapshot.confirmed) {
-          if (vimEnabled) restoreEditor()
-          return
-        }
         beforeJump()
         store.search.confirm(direction)
-      } else if (snapshot.confirmed) {
+      } else {
         const position = origin()
         beforeJump()
         store.search.navigate(position, direction, count)
-      } else return
+      }
       if (vimEnabled) restoreEditor()
     },
-    [blocked, store, beforeJump, origin, vimEnabled, restoreEditor],
+    [blocked, store, beforeJump, onEmptyNavigation, origin, vimEnabled, restoreEditor],
   )
 
   useEffect(() => {

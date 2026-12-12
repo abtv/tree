@@ -5,7 +5,7 @@ import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
-async function openDeletedNodes(withImage = false) {
+async function openDeletedNodes(withImage = false, vimEnabled = true) {
   const child = {
     id: 'child',
     text: 'Child',
@@ -13,7 +13,7 @@ async function openDeletedNodes(withImage = false) {
     ...(withImage ? { attachment: { id: 'photo', mimeType: 'image/png' as const, width: 40, height: 24 } } : {}),
   }
   const f = await createAppHarness({
-    vimEnabled: true,
+    vimEnabled,
     document: {
       roots: [{ id: 'live', text: 'Live', children: [] }],
       trash: [
@@ -69,6 +69,149 @@ it.each([
   await f.store.flushPersistence()
 
   expect(f.attachments.has('photo')).toBe(false)
+})
+
+// @requirement PRODUCT.md §27.6
+it('keeps the pin after the mode badge across notes and Deleted Nodes', async () => {
+  const f = await openDeletedNodes()
+  const controls = () => Array.from(document.querySelectorAll('.status-controls .vim-mode, .always-on-top-toggle'))
+  const pin = screen.getByRole('button', { name: 'Pin window on top' })
+
+  expect(controls().at(-1)).toBe(pin)
+  await f.keys('gt')
+  expect(controls().at(-1)).toBe(pin)
+  await f.keys('gt')
+  expect(controls().at(-1)).toBe(pin)
+})
+
+// @requirement PRODUCT.md §27.6
+it('drops a pending cut when keyboard focus leaves the deleted row and returns', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+  const row = document.activeElement as HTMLElement
+  await f.keys('d')
+
+  await f.focus(screen.getByRole('button', { name: 'Pin window on top' }))
+  await f.focus(row)
+  await f.keys('d')
+
+  expect(f.snapshot().document.trash).toBe(original)
+})
+
+// @requirement PRODUCT.md §27.6
+it('drops a pending cut when the Deleted Nodes breadcrumb changes level', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+  await f.press(document.activeElement as HTMLElement, 'Enter')
+  await f.keys('d')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Deleted Nodes' }))
+  await settleApp()
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  await f.keys('d')
+
+  expect(f.snapshot().document.trash).toBe(original)
+  await f.keys('d')
+  expect(f.snapshot().document.trash).toHaveLength(1)
+})
+
+// @requirement PRODUCT.md §27.6
+it('drops a counted cut before Find Next selects another deleted branch', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+  await f.keys('/')
+  const prompt = screen.getByRole('textbox', { name: 'Search' })
+  fireEvent.change(prompt, { target: { value: 'match' } })
+  await settleApp()
+  await f.press(prompt, 'Enter')
+  await f.keys('2d')
+
+  await f.press(document.activeElement as HTMLElement, 'g', { metaKey: true })
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  await f.keys('d')
+
+  expect(f.snapshot().document.trash).toBe(original)
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.6
+// @requirement PRODUCT.md §20.2.26
+it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Deleted Nodes after %s', async (key) => {
+  const f = await openDeletedNodes()
+  await f.keys('lvl')
+
+  if (key === 'Cmd+E') await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
+  else await f.keys(key)
+
+  expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull()
+  if (key === 'Cmd+E') expect(screen.getByText('Child')).toBeVisible()
+  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('ir')
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.6
+it.each(['gg', 'gd'])('ignores Normal navigation %s during a deleted row selection', async (keys) => {
+  const f = await openDeletedNodes()
+  if (keys === 'gg') await f.keys('j')
+  await f.keys('vl')
+  const row = document.activeElement
+  const selection = () => document.querySelector('.read-only-node .row-selection')?.textContent
+  const before = selection()
+
+  await f.keys(keys)
+
+  expect(document.activeElement).toBe(row)
+  expect(selection()).toBe(before)
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
+})
+
+// @requirement PRODUCT.md §27.6
+it('drops a pending cut even when Find Next has no query to repeat', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+  await f.keys('d')
+
+  await f.press(document.activeElement as HTMLElement, 'g', { metaKey: true })
+  await f.keys('d')
+
+  expect(f.snapshot().document.trash).toBe(original)
+})
+
+// @requirement PRODUCT.md §27.6
+it('keeps a Visual range through Find cancellation and ends it on a match', async () => {
+  const f = await openDeletedNodes()
+  const selection = () => document.querySelector('.read-only-node .row-selection')
+  const search = () => screen.getByRole('textbox', { name: 'Search' })
+  const find = async () => {
+    await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
+    fireEvent.change(search(), { target: { value: 'Second' } })
+    await settleApp()
+  }
+  await f.keys('lvl')
+  expect(selection()).toHaveTextContent('ir')
+
+  await find()
+  await f.press(search(), 'Escape')
+  await f.keys('l')
+
+  expect(selection()).toHaveTextContent('irs')
+  await find()
+  await f.press(search(), 'Enter')
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  expect(selection()).toBeNull()
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('NORMAL')
+})
+
+// @requirement PRODUCT.md §27.6
+it('selects the whole deleted row without entering Visual in standard editing', async () => {
+  const f = await openDeletedNodes(false, false)
+
+  await f.press(document.activeElement as HTMLElement, 'a', { metaKey: true })
+
+  expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
+  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('First match')
 })
 
 // @requirement PRODUCT.md §27.6

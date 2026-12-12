@@ -30,6 +30,7 @@ interface KeyboardContext {
   node: TreeNode
   caret: RowCaret
   vim: VimTextCommandState
+  standard: boolean
   shortcuts: ShortcutProfile
   viewport: HTMLElement
   rowElement(id: string): HTMLElement | null
@@ -47,6 +48,7 @@ export function navigateReadOnlyOutline({
   node,
   caret,
   vim,
+  standard,
   shortcuts,
   viewport,
   rowElement,
@@ -87,6 +89,11 @@ export function navigateReadOnlyOutline({
   if (shortcuts.isPrimary(event) || event.ctrlKey) {
     const lower = key.toLowerCase()
     if (shortcuts.isPrimary(event) && lower === 'c' && document.getSelection()?.isCollapsed === false) return
+    if (shortcuts.isPrimary(event) && lower === 'a' && !event.shiftKey) {
+      clearPending(commands)
+      store.search.interruptNavigation()
+      document.getSelection()?.removeAllRanges()
+    }
     if (normal && event.ctrlKey && !event.metaKey && ['d', 'u', 'o'].includes(lower)) {
       event.preventDefault()
       clearPending(commands)
@@ -96,11 +103,21 @@ export function navigateReadOnlyOutline({
     } else if (shortcuts.isPrimary(event) && !event.shiftKey && ['.', ',', 'e'].includes(lower)) {
       event.preventDefault()
       clearPending(commands)
-      vim.setMode('normal')
+      if (lower !== 'e') vim.setMode('normal')
       if (lower === '.') visit()
       else if (lower === ',') store.leave()
       else store.applyFold('toggle', node.id)
-    } else if (handleRowTextKey({ event, vim, shortcuts, text: node.text, caret, setCaret: place, copy })) {
+    } else if (
+      handleRowTextKey({
+        event,
+        vim: standard ? undefined : vim,
+        shortcuts,
+        text: node.text,
+        caret,
+        setCaret: place,
+        copy,
+      })
+    ) {
       event.preventDefault()
     } else if (['v', 'x', 'z', 'backspace', 'enter', 'p'].includes(lower)) {
       // Do not give editing shortcuts or the primary-modifier Print shortcut to the browser.
@@ -130,6 +147,7 @@ export function navigateReadOnlyOutline({
   if (pending?.prefix === 'g') {
     if (key === 'e' && textKey()) return
     clearPending(commands)
+    if (!normal) return
     if (key === 'g') {
       const target = pending.count === '' ? displayed[0] : rows[Math.min(rows.length, count) - 1]
       if (target !== undefined) position(target.id, firstNonWhitespace(target.text))
@@ -148,12 +166,10 @@ export function navigateReadOnlyOutline({
     }
     return
   }
-  if (key === '/') {
-    vim.setMode('normal')
+  if (normal && key === '/') {
     openFind()
-  } else if (key === 'n' || key === 'N') {
+  } else if (normal && (key === 'n' || key === 'N')) {
     clearPending(commands)
-    vim.setMode('normal')
     store.search.navigate(store.searchOrigin(caret.focus), key === 'n' ? 1 : -1, count)
   } else if (key === 'g' || (normal && key === 'z')) {
     commands.pending = { prefix: key, count: key === 'z' ? '' : (pending?.count ?? ''), motionCount: '' }

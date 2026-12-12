@@ -25,6 +25,8 @@ Instead, it should invoke the appropriate application/domain operation.
 
 A top-level React error boundary wraps the application in `src/renderer/ErrorBoundary.tsx`. It catches render and lifecycle errors that would otherwise leave an empty window, logs diagnostics, and shows a fallback with a `Reload` action that restarts the renderer from persisted state. Errors from event handlers and asynchronous work flow through the application error surface rather than the boundary.
 
+`outline-input.ts` owns Deleted Nodes command assembly and text selection. The outline store supplies the active end. Only an anchor with the current focus token extends it. The row mode follows the empty state, Vim preference and selection. Borrowing focus clears command assembly and preserves the selection. Navigation ends the selection. The owner retains one anchor and one command state, clamps offsets within the selected text and schedules no writes or syncs.
+
 ### 8.7 Shortcut Profile
 
 `shortcut-profile.ts` is the renderer's single answer to "is this key event a primary-modifier shortcut". Two constant profiles, `apple` (Cmd) and `other` (Ctrl), also supply the bare-modifier key name, the left-modifier key code, the macOS-only context-menu click test, the word-motion modifier and shortcut labels. It has no React, DOM or Electron imports. `App` takes an optional `shortcutPlatform` prop (default `apple`, like `vimAvailable`), resolves the constant profile and passes it down as a dependency. Every module that tests for the primary modifier or shows a shortcut label receives it; a check that ignores a key with any modifier needs no profile:
