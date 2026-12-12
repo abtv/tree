@@ -4,7 +4,7 @@ RELEASE_BUMP = $(or $(filter-out release,$(MAKECMDGOALS)),$(BUMP))
 
 include scripts/web/chromium-image.mk
 
-.PHONY: help dev dev-web build test-unit test-smoke test-e2e test-memory test-perf test-property test-mutation release
+.PHONY: help dev dev-web build test-quick test-quick-list test-unit test-smoke test-e2e test-memory test-perf test-property test-mutation release
 
 ifneq ($(filter release,$(MAKECMDGOALS)),)
 .PHONY: patch minor major
@@ -18,6 +18,8 @@ help:
 	@echo "make dev            Start Electron in development mode"
 	@echo "make dev-web        Start the web development server"
 	@echo "make build          Build the application"
+	@echo "make test-quick     Run focused tests for local changes without using the desktop"
+	@echo "make test-quick-list  Preview focused tests without building or running them"
 	@echo "make test-unit      Run unit and property tests with coverage"
 	@echo "make test-smoke     Run all smoke checks on macOS and in Linux Docker"
 	@echo "make test-e2e       Run Electron E2E tests locally and web E2E tests in Docker"
@@ -35,6 +37,12 @@ dev-web:
 
 build:
 	npm run build
+
+test-quick:
+	npm run test:e2e:changed -- --quick
+
+test-quick-list:
+	npm run test:e2e:changed -- --quick --list
 
 test-unit:
 	npm run test:coverage

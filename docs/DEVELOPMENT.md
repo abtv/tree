@@ -98,6 +98,8 @@ less frequent checks.
 | `make dev` | Electron development mode | `npm run dev` |
 | `make dev-web` | Web development server | `npm run dev:web` |
 | `make build` | Build the Electron application | `npm run build` |
+| `make test-quick` | [Focused checks for local changes](#quick-local-checks) | `npm run test:e2e:changed -- --quick` |
+| `make test-quick-list` | Preview the focused commands without building or running tests | `npm run test:e2e:changed -- --quick --list` |
 | `make test-unit` | Unit and property tests with coverage | `npm run test:coverage` |
 | `make test-smoke` | All macOS smoke checks and Linux smoke checks in Docker | `npm run build`, `npm run test:safari`, `npm run test:smoke:electron`, `npm run test:smoke:chromium`, `npm run test:smoke:safari`, `npm run test:smoke:linux` |
 | `make test-e2e` | Local Electron E2E and web E2E in offline Docker Chromium | `npm run test:e2e`, `npm run test:web:chromium` |
@@ -211,6 +213,23 @@ Do not disable lint rules locally merely to make a task pass unless there is a d
 ---
 
 ## 8. Tests
+
+### Quick local checks
+
+Use `make test-quick` while editing. It compares the working tree with `HEAD`, including staged, unstaged and non-ignored untracked files. Use `make test-quick-list` to inspect the commands first. Agents use the corresponding npm commands in §4.
+
+For a specific edit, supply repository paths instead of the working-tree changes. To include committed changes, supply a local starting revision instead of paths. Either form accepts `--list`.
+
+```bash
+npm run test:e2e:changed -- --quick src/renderer/use-command-panel.ts
+npm run test:e2e:changed -- --quick --only-changed=HEAD~1 --list
+```
+
+The selector runs edited tests, nearby tests named after the module (including property tests and split suites such as `App.structure` and `editor-store-workspace-tabs`), and selected interaction checks from `scripts/quick-test-scope.mts`. For example, a command-panel hook change selects its own tests, the app-level Vim regression tests and the headless Chromium component tests. For files without a match it looks for tests that import the file directly. It runs unit, Chromium and hidden Electron checks in order and stops at the first failure. Only a selected Electron spec triggers a build. The quick command never requests desktop access.
+
+Markdown is ignored. A run with no tests or unmatched paths exits with status 2 after running any selected tests. Preview only reports the selection. Deleted files, shared fixtures and checks outside these suites can require separate commands. A quick pass covers only the printed selection. Use [§9](#9-full-validation) for required validation, including real integrations, browser E2E, native desktop checks and screenshot comparisons where applicable.
+
+### Unit tests
 
 Run the test suite with:
 
@@ -566,7 +585,7 @@ For selected Electron performance scenarios, use `npm run test:perf -- <specs>` 
 
 ### Local affected-spec E2E validation
 
-For contained changes below High Risk, run affected E2E specs locally and leave full functional coverage to the [Linux and macOS CI jobs](DEVELOPMENT_REFERENCE.md#github-actions). `npm run test:e2e:changed` builds the application and runs Playwright with `--only-changed=HEAD`; it includes staged, unstaged and untracked nonignored changes before commit, then follows test imports. Preview its selection with `npm run test:e2e:changed -- --list`. After committing, compare with the task's starting commit using `npm run test:e2e:changed -- --only-changed=<starting-commit>`; the referenced commit must exist locally. Additional spec arguments restrict the selected set rather than adding missing specs.
+For contained changes below High Risk, run affected E2E specs locally and leave full functional coverage to the [Linux and macOS CI jobs](DEVELOPMENT_REFERENCE.md#github-actions). Without [`--quick`](#quick-local-checks), `npm run test:e2e:changed` builds the application and runs Playwright with `--only-changed=HEAD`. It includes staged, unstaged and untracked nonignored changes before commit, then follows test imports. Preview its selection without a build with `npm run test:e2e:changed -- --list`. After committing, compare with the task's starting commit using `npm run test:e2e:changed -- --only-changed=<starting-commit>`. The referenced commit must exist locally. Additional spec arguments restrict the selected set rather than adding missing specs.
 
 The selector does not infer test coverage through the Electron production build, preload/IPC or product-requirement mapping. For each affected behavior, explicitly select its owning specs with `npm run test:e2e -- <specs>` when they are absent from the changed selection. The default selector omits native desktop tests even when their file is selected. For affected desktop paths, run the same specs under the system configuration on a free Mac (§8). Record the actual specs and cases exercised. Playwright can exit successfully with no selected cases; this is a selection result, not a passing boundary test. Documentation-only tasks do not acquire an E2E requirement merely because this command exists.
 

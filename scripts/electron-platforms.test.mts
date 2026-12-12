@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { basename } from 'node:path'
 import { expect, it } from 'vitest'
 import { linuxFiles, sharedClipboardTag, sharedFiles } from '../config/testing/electron-platforms.ts'
+import { quickSuite } from './quick-test-scope.mts'
 
 interface Spec {
   title: string
@@ -84,6 +85,10 @@ it('allocates every discovered Electron case with only the declared platform ove
   const hidden = discover('')
   expect(hidden.filter((spec) => basename(spec.file) === 'shortcut.spec.ts')).toEqual([])
   const visible = discover('', 'visible')
+  const hiddenFiles = new Set(hidden.map((spec) => basename(spec.file)))
+  for (const file of new Set(visible.map((spec) => basename(spec.file)))) {
+    expect(quickSuite('e2e/electron/' + file) === 'electron', file).toBe(hiddenFiles.has(file))
+  }
   const system = discover('.system')
   const linux = discover('.linux', 'ci')
   const macos = discover('.macos', 'ci')
