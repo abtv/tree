@@ -225,6 +225,8 @@ npm run test:e2e:changed -- --quick src/renderer/use-command-panel.ts
 npm run test:e2e:changed -- --quick --only-changed=HEAD~1 --list
 ```
 
+For a [verifier's temporary browser component test](AGENT_ROLES.md#scenario-spec-handoff), the primary runs `npm run test:e2e:changed -- --quick src/renderer/_verify-<task>.browser.test.tsx`. Supply only the explicit file. The selector accepts new nonignored tests and should print just `npm run test:browser --` with that path. Confirm the test ran in the browser. The quick workflow uses the existing changed-test permissions in both clients. It does not authorize the verifier to run this command. A denied operation stays blocked.
+
 The selector runs edited tests, nearby tests named after the module (including property tests and split suites such as `App.structure` and `editor-store-workspace-tabs`), and selected interaction checks from `scripts/quick-test-scope.mts`. For example, a command-panel hook change selects its own tests, the app-level Vim regression tests and the headless Chromium component tests. For files without a match it looks for tests that import the file directly. It runs unit, Chromium and hidden Electron checks in order and stops at the first failure. Only a selected Electron spec triggers a build. The quick command never requests desktop access.
 
 Markdown is ignored. A run with no tests or unmatched paths exits with status 2 after running any selected tests. Preview only reports the selection. Deleted files, shared fixtures and checks outside these suites can require separate commands. A quick pass covers only the printed selection. Use [§9](#9-full-validation) for required validation, including real integrations, browser E2E, native desktop checks and screenshot comparisons where applicable.
@@ -684,7 +686,7 @@ For changes to appearance, window creation, renderer loading or reloading, or cl
 
 ### Reusing results
 
-Apply [workflow §10](AGENT_WORKFLOW.md#10-validation). A broader command covers only its actual stages. Share valid results with review roles. Rerun for an uncovered scenario, stale or incomplete evidence, or a finding that requires it.
+Apply [workflow §10](AGENT_WORKFLOW.md#10-validation). A broader command covers only its actual stages. Share valid results with review roles in the order defined by [workflow §13](AGENT_WORKFLOW.md#13-completion-criteria). Rerun for an uncovered scenario, stale or incomplete evidence, or a finding that requires it.
 
 ### Failure handling
 
@@ -1169,7 +1171,7 @@ Follow the repository's `.gitignore`.
 
 Agent-created temporary work belongs in `.scratch/<task>/` under the repository root; the rules for its use are in `AGENTS.md` §4 and procedure §4. No tracked placeholder is required. The folder is ignored by Git, ESLint, Prettier, and Vitest discovery and is not copied into Stryker's mutation sandbox, so saved diagnostic scripts, unfinished examples and browser profiles do not enter ordinary validation. A hidden name and `.gitignore` are not a confidentiality boundary or automatic cleanup mechanism.
 
-Keep reports needed across test runs here, rather than in system temporary directories or Playwright's cleared `test-results/` directory. Existing tool-managed outputs such as `test-results/`, `reports/`, and `out/`, library-managed temporary directories, and application test profiles retain their current locations. A diagnostic spec that needs the E2E or performance runner's discovery stays in its designated suite while in use; the existing permitted retirement workflow remains valid. Working and initiative plans retain the locations defined in procedure §8 (`docs/AGENT_WORKFLOW.md`).
+Keep reports needed across test runs here. Playwright clears `test-results/` on the next run. Existing tool-managed outputs such as `test-results/`, `reports/` and `out/`, library-managed temporary directories and application test profiles retain their locations. A diagnostic test that needs browser component, E2E or performance discovery stays in its designated suite only while in use. Follow [Agent Roles §4](AGENT_ROLES.md#scenario-spec-handoff) for verification tests. Working and initiative plans retain the locations defined in procedure §8 (`docs/AGENT_WORKFLOW.md`).
 
 Read and write scratch files through the agent's normal repository file tools, including when a tool needs an explicit path to discover Git-ignored files. `npm run retire:scratch -- <task>` accepts one directory name directly under `.scratch/`, refuses option-like names, nested paths, symlinks, regular files and locations that resolve outside `.scratch/`, and never follows nested symlinks. The retained-name list in `scripts/retire-scratch.mts` is empty. The command does not authorize deleting another task’s evidence or resetting execution allowances. There is no automatic purge, and this workflow grants no other shell or recursive deletion permission.
 
