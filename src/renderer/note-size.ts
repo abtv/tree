@@ -1,3 +1,4 @@
+import { DEFAULT_NOTE_SIZE, MAX_NOTE_SIZE, MIN_NOTE_SIZE } from '../shared/note-size'
 import { blockingSurfaceOpen } from './blocking-surface'
 import { ROW_HEIGHT_ESTIMATE } from './list-window'
 import { refreshViewportContext } from './scroll-viewport'
@@ -11,10 +12,21 @@ export function noteRowHeight(): number {
   return Number.parseInt(value, 10) || ROW_HEIGHT_ESTIMATE
 }
 
-export function installNoteSize(shortcuts: ShortcutProfile, show: (size: number | undefined) => void) {
-  let timer: number | undefined
+export function applyNoteSize(size: number) {
   const style = document.documentElement.style
-  let current = Number.parseInt(style.getPropertyValue('--note-size'), 10) || 15
+  style.setProperty('--note-size', `${size}px`)
+  const lineHeight = Math.max(20, Math.ceil((size * 4) / 3))
+  style.setProperty('--note-row-height', `${lineHeight + 5}px`)
+  refreshViewportContext()
+}
+
+export function installNoteSize(
+  shortcuts: ShortcutProfile,
+  show: (size: number | undefined) => void,
+  save = window.treeApi?.setNoteSize,
+) {
+  let timer: number | undefined
+  let current = Number.parseInt(document.documentElement.style.getPropertyValue('--note-size'), 10) || DEFAULT_NOTE_SIZE
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.altKey) return
@@ -23,14 +35,13 @@ export function installNoteSize(shortcuts: ShortcutProfile, show: (size: number 
 
     event.preventDefault()
     event.stopPropagation()
-    const next = Math.max(10, Math.min(32, current + (event.key === '-' ? -1 : 1)))
+    const next = Math.max(MIN_NOTE_SIZE, Math.min(MAX_NOTE_SIZE, current + (event.key === '-' ? -1 : 1)))
     const changed = next !== current
     if (changed) {
       current = next
-      style.setProperty('--note-size', `${current}px`)
-      const lineHeight = Math.max(20, Math.ceil((current * 4) / 3))
-      style.setProperty('--note-row-height', `${lineHeight + 5}px`)
-      refreshViewportContext()
+      applyNoteSize(current)
+      // Keep the current size usable even if the desktop preference cannot be saved.
+      void save?.(current).catch(() => undefined)
     }
 
     // A command at the limit still dismisses suggestions and ends a run of vertical motions.

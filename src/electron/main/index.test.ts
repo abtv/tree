@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   },
   createFiles: vi.fn(),
   booleanStore: { load: vi.fn(() => false), save: vi.fn() },
+  noteSizeStore: { load: vi.fn(() => 21), save: vi.fn() },
   appearanceStore: { load: vi.fn(() => 'system'), save: vi.fn() },
   boundsStore: { load: vi.fn<() => WindowBounds | null>(() => null), save: vi.fn() },
   boundsSaver: { save: vi.fn(), flush: vi.fn() },
@@ -78,6 +79,10 @@ vi.mock('../../infrastructure/main/window-state', () => ({
   createBooleanPreferenceStore: (path: string) => {
     mocks.preferencePath('boolean', path)
     return mocks.booleanStore
+  },
+  createNoteSizePreferenceStore: (path: string) => {
+    mocks.preferencePath('note-size', path)
+    return mocks.noteSizeStore
   },
   createAppearancePreferenceStore: (path: string) => {
     mocks.preferencePath('appearance', path)
@@ -1150,6 +1155,15 @@ describe('desktop entry wiring', () => {
     expect(mocks.booleanStore.save).toHaveBeenCalledExactlyOnceWith(true)
   })
 
+  it('loads and saves the desktop note size through the profile store', async () => {
+    const f = await setup()
+
+    expect(f.ipc.getNoteSize()).toBe(21)
+    f.ipc.setNoteSize(22)
+
+    expect(mocks.noteSizeStore.save).toHaveBeenCalledExactlyOnceWith(22)
+  })
+
   it('avoids rebuilding native commands for unchanged notes availability', async () => {
     const f = await setup()
     mocks.menu.mockClear()
@@ -1170,6 +1184,7 @@ describe('desktop entry wiring', () => {
       ['boolean', '/profile/userData/data/vim-enabled.json'],
       ['boolean', '/profile/userData/data/agent-enabled.json'],
       ['boolean', '/profile/userData/data/line-numbers.json'],
+      ['note-size', '/profile/userData/data/note-size.json'],
       ['appearance', '/profile/userData/data/appearance.json'],
       ['bounds', '/profile/userData/data/window-bounds.json'],
     ])

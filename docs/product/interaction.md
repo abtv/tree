@@ -48,7 +48,7 @@ Desktop uses the proportional system font for notes, paths, and action names. Ke
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
-In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. The size starts at 15 px on launch or reload and stays between 10 and 32 px. All tabs share the size. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. All tabs share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
 
 The left side of the status bar shows `Font size 22 px` with the current size for five seconds after the last press, including at either limit.
 

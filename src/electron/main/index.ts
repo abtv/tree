@@ -28,6 +28,7 @@ import {
   createDebouncedWindowBoundsSaver,
   createAppearancePreferenceStore,
   createBooleanPreferenceStore,
+  createNoteSizePreferenceStore,
   createWindowBoundsStore,
   type AppearancePreferenceStore,
   type BooleanPreferenceStore,
@@ -474,6 +475,7 @@ bootstrapApplication({
     vimEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'vim-enabled.json'))
     agentEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'agent-enabled.json'))
     lineNumbersStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'line-numbers.json'))
+    const noteSize = createNoteSizePreferenceStore(join(app.getPath('userData'), 'data', 'note-size.json'))
     appearanceStore = createAppearancePreferenceStore(join(app.getPath('userData'), 'data', 'appearance.json'))
     // Leave the default untouched for Automatic so the system appearance applies as Electron starts it.
     const savedAppearance = appearanceStore.load()
@@ -533,6 +535,8 @@ bootstrapApplication({
       getVimEnabled: isVimEnabled,
       getLineNumbers: () => lineNumbersStore?.load() ?? false,
       setLineNumbers: (value) => lineNumbersStore?.save(value),
+      getNoteSize: noteSize.load,
+      setNoteSize: noteSize.save,
       setVimEnabled: (value) => {
         vimEnabledStore?.save(value)
         rebuildApplicationMenu()

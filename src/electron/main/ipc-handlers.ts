@@ -1,5 +1,6 @@
 import type { QuitHandshake } from './quit-handshake'
 import { isAppearancePreference, type AppearancePreference } from '../../shared/appearance'
+import { isNoteSize } from '../../shared/note-size'
 import {
   validateAttachmentBytes,
   validateAttachmentId,
@@ -77,6 +78,8 @@ export interface IpcHandlerDependencies {
   setVimEnabled: (vimEnabled: boolean) => void
   getLineNumbers: () => boolean
   setLineNumbers: (value: boolean) => void
+  getNoteSize: () => number
+  setNoteSize: (value: number) => void
   notesArchive: NotesArchiveController
   setNotesMenuState: (state: NotesMenuState) => void
   setTabMenuState: (state: TabMenuState) => void
@@ -111,6 +114,8 @@ export function registerIpcHandlers({
   setVimEnabled,
   getLineNumbers,
   setLineNumbers,
+  getNoteSize,
+  setNoteSize,
   notesArchive,
   setNotesMenuState,
   setTabMenuState,
@@ -366,6 +371,17 @@ export function registerIpcHandlers({
     requireNoArguments(args)
     if (typeof value !== 'boolean') throw new Error('Invalid line numbers setting.')
     setLineNumbers(value)
+  })
+  ipcMain.handle(ipcChannels.getNoteSize, (event, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    return getNoteSize()
+  })
+  ipcMain.handle(ipcChannels.setNoteSize, (event, value, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    if (!isNoteSize(value)) throw new Error('Invalid note size.')
+    setNoteSize(value)
   })
   ipcMain.handle(ipcChannels.getAgentEnabled, (event, ...args) => {
     requireTrustedRenderer(event)

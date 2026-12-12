@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { installNoteSize, noteRowHeight } from './note-size'
+import { applyNoteSize, installNoteSize, noteRowHeight } from './note-size'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
 import { contextMargin, refreshViewportContext } from './scroll-viewport'
 
 const show = vi.fn()
+const save = vi.fn<(size: number) => Promise<void>>().mockResolvedValue(undefined)
 let stop: () => void
 
 beforeEach(() => {
   vi.useFakeTimers()
-  stop = installNoteSize(APPLE_SHORTCUTS, show)
+  stop = installNoteSize(APPLE_SHORTCUTS, show, save)
 })
 
 afterEach(() => {
   stop()
   vi.useRealTimers()
   show.mockClear()
+  save.mockClear()
   document.documentElement.style.removeProperty('--note-size')
   document.documentElement.style.removeProperty('--note-row-height')
   refreshViewportContext()
@@ -49,6 +51,25 @@ it('bounds repeated shortcuts and restarts feedback at the limit', () => {
   expect(show).toHaveBeenLastCalledWith(10)
   expect(noteRowHeight()).toBe(25)
   expect(contextMargin(25, 600)).toBe(25)
+  expect(save).toHaveBeenCalledTimes(17 + 22)
+  expect(save).toHaveBeenLastCalledWith(10)
+})
+
+it('restores size silently and keeps resizing after a failed preference write', () => {
+  stop()
+  applyNoteSize(21)
+  stop = installNoteSize(APPLE_SHORTCUTS, show, save)
+
+  expect(noteRowHeight()).toBe(33)
+  expect(show).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+
+  save.mockRejectedValueOnce(new Error('Unavailable'))
+  press('-')
+  press('-')
+
+  expect(save.mock.calls).toEqual([[20], [19]])
+  expect(show).toHaveBeenLastCalledWith(19)
 })
 
 it('leaves typing, other modifiers, composition and dialogs alone', () => {
@@ -64,4 +85,5 @@ it('leaves typing, other modifiers, composition and dialogs alone', () => {
   dialog.remove()
 
   expect(show).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
 })

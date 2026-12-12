@@ -169,6 +169,8 @@ export const treeApi: DesktopTreeApi = {
   setVimEnabled: (vimEnabled) => invoke(ipcChannels.setVimEnabled, vimEnabled),
   getLineNumbers: () => invoke(ipcChannels.getLineNumbers),
   setLineNumbers: (value) => invoke(ipcChannels.setLineNumbers, value),
+  getNoteSize: () => invoke(ipcChannels.getNoteSize),
+  setNoteSize: (value) => invoke(ipcChannels.setNoteSize, value),
   onAlwaysOnTopChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, value: boolean): void => listener(value)
     ipcRenderer.on(ipcEvents.alwaysOnTopChanged, handler)

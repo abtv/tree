@@ -22,6 +22,8 @@ import { blockExternalDrops } from './external-drop'
 import { installAboutDialog } from './about-dialog'
 import { installAgentToolsDialog } from './agent-tools-dialog'
 import { installWindowFocusReturn } from './window-focus-return'
+import { applyNoteSize } from './note-size'
+import { DEFAULT_NOTE_SIZE } from '../shared/note-size'
 
 declare const __TREE_APP_VERSION__: string
 declare const __TREE_BUILD_DATE__: string
@@ -136,14 +138,16 @@ const reportTabMenuState = (state: TabMenuState): void => {
   void window.treeApi.setTabMenuState!(state).catch((error: unknown) => store.reportError(error))
 }
 
-// An unreadable preference falls back to the first-run default, standard (non-Vim) editing.
+// Restore preferences before measuring the first rows. Unreadable settings use first-run defaults.
 void Promise.all([
   vim.ready,
   window.treeApi.getLineNumbers().catch(() => false),
   window.treeApi.getAppearance().catch((): AppearancePreference => 'system'),
+  window.treeApi.getNoteSize!().catch(() => DEFAULT_NOTE_SIZE),
   editorFontReady,
-]).then(([, initialLineNumbers, initialAppearance]) => {
+]).then(([, initialLineNumbers, initialAppearance, initialNoteSize]) => {
   if (!appearanceChanged) applyAppearance(initialAppearance)
+  applyNoteSize(initialNoteSize)
 
   createRoot(rootElement).render(
     <StrictMode>

@@ -6,6 +6,7 @@ import {
   createDebouncedWindowBoundsSaver,
   createAppearancePreferenceStore,
   createBooleanPreferenceStore,
+  createNoteSizePreferenceStore,
   createWindowBoundsStore,
   isValidWindowBounds,
   type WindowBounds,
@@ -107,6 +108,36 @@ describe('createBooleanPreferenceStore', () => {
     writeFileSync(path, JSON.stringify('yes'))
 
     expect(store.load()).toBe(false)
+  })
+})
+
+describe('createNoteSizePreferenceStore', () => {
+  it('restores only whole pixel sizes in range and ignores invalid writes', () => {
+    const path = createPath().replace('window-bounds.json', 'note-size.json')
+    const store = createNoteSizePreferenceStore(path)
+
+    expect(store.load()).toBe(15)
+    for (const size of [10, 21, 32]) {
+      store.save(size)
+      store.save(33)
+
+      expect(createNoteSizePreferenceStore(path).load()).toBe(size)
+    }
+
+    for (const content of ['9', '33', '15.5', '"20"', 'null', 'not json']) {
+      writeFileSync(path, content)
+
+      expect(store.load()).toBe(15)
+    }
+  })
+
+  it('does not interrupt editing when the preference path is unavailable', () => {
+    const path = createPath()
+    mkdirSync(path, { recursive: true })
+    const store = createNoteSizePreferenceStore(path)
+
+    expect(() => store.save(20)).not.toThrow()
+    expect(store.load()).toBe(15)
   })
 })
 

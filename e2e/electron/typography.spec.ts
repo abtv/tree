@@ -1,5 +1,6 @@
 // @editing-modes: independent
 import {
+  closeApp,
   expect,
   launchTree,
   node,
@@ -67,6 +68,19 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
 
     await expect(editor).toHaveCSS('font-size', '21px')
     await expect(status).toHaveText('Font size 21 px')
+
+    await closeApp(app)
+    const restarted = await launchTree(userDataDir, { appearance: 'light' })
+
+    await expect(node(restarted.window, 1)).toHaveCSS('font-size', '21px')
+    await expect(restarted.window.locator('.note-size-status')).toHaveCount(0)
+    await restarted.window.screenshot({ path: test.info().outputPath('restored-note-size.png') })
+
+    await restarted.window.keyboard.press('Meta+-')
+    await restarted.window.reload()
+
+    await expect(node(restarted.window, 1)).toHaveCSS('font-size', '20px')
+    await expect(restarted.window.locator('.note-size-status')).toHaveCount(0)
   })
 
   // @requirement PRODUCT.md §20.3

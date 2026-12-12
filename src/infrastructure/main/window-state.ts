@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isAppearancePreference, type AppearancePreference } from '../../shared/appearance'
+import { DEFAULT_NOTE_SIZE, isNoteSize } from '../../shared/note-size'
 
 export interface WindowBounds {
   x: number
@@ -113,37 +114,29 @@ export interface AppearancePreferenceStore {
 }
 
 export function createAppearancePreferenceStore(path: string): AppearancePreferenceStore {
-  return {
-    load: () => {
-      try {
-        const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
-        return isAppearancePreference(value) ? value : 'system'
-      } catch {
-        return 'system'
-      }
-    },
-    save: (value) => {
-      try {
-        mkdirSync(dirname(path), { recursive: true })
-        writeFileSync(path, JSON.stringify(value))
-      } catch {
-        // Preference persistence is opportunistic and must not interrupt window lifecycle events.
-      }
-    },
-  }
+  return createPreferenceStore(path, isAppearancePreference, 'system')
+}
+
+export function createNoteSizePreferenceStore(path: string) {
+  return createPreferenceStore(path, isNoteSize, DEFAULT_NOTE_SIZE)
 }
 
 export function createBooleanPreferenceStore(path: string): BooleanPreferenceStore {
+  return createPreferenceStore(path, (value): value is boolean => typeof value === 'boolean', false)
+}
+
+function createPreferenceStore<T>(path: string, valid: (value: unknown) => value is T, fallback: T) {
   return {
     load: () => {
       try {
         const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
-        return typeof value === 'boolean' ? value : false
+        return valid(value) ? value : fallback
       } catch {
-        return false
+        return fallback
       }
     },
-    save: (value) => {
+    save: (value: T) => {
+      if (!valid(value)) return
       try {
         mkdirSync(dirname(path), { recursive: true })
         writeFileSync(path, JSON.stringify(value))

@@ -48,6 +48,8 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   const setVimEnabled = vi.fn()
   const getLineNumbers = vi.fn(() => false)
   const setLineNumbers = vi.fn()
+  const getNoteSize = vi.fn(() => 19)
+  const setNoteSize = vi.fn()
   const decodePng = vi.fn(decodePngWithZlib)
   const getAppearance = vi.fn(() => 'system' as const)
   const setAppearance = vi.fn()
@@ -105,6 +107,8 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setVimEnabled,
     getLineNumbers,
     setLineNumbers,
+    getNoteSize,
+    setNoteSize,
     notesArchive,
     setNotesMenuState,
     setTabMenuState,
@@ -139,6 +143,8 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setVimEnabled,
     getLineNumbers,
     setLineNumbers,
+    getNoteSize,
+    setNoteSize,
   }
 }
 
@@ -315,6 +321,28 @@ describe('main IPC handlers', () => {
     })
 
     expect(() => set(event, false)).toThrow('Disk full')
+  })
+
+  it('validates the caller, arguments and pixel range before accessing the note size', () => {
+    const { handlers, getNoteSize, setNoteSize } = createHarness()
+    const event = { senderFrame: { url: rendererUrl } }
+    const untrusted = { senderFrame: { url: 'https://example.com' } }
+    const get = handlers.get('tree:get-note-size')!
+    const set = handlers.get('tree:set-note-size')!
+
+    expect(() => get(untrusted)).toThrow('Untrusted')
+    expect(() => set(untrusted, 20)).toThrow('Untrusted')
+    expect(() => get(event, 20)).toThrow()
+    expect(() => set(event, 20, 'extra')).toThrow()
+    for (const value of [undefined, '20', 9, 33, 10.5, NaN, Infinity]) {
+      expect(() => set(event, value)).toThrow('Invalid note size.')
+    }
+    expect(getNoteSize).not.toHaveBeenCalled()
+    expect(setNoteSize).not.toHaveBeenCalled()
+
+    expect(get(event)).toBe(19)
+    set(event, 20)
+    expect(setNoteSize).toHaveBeenCalledExactlyOnceWith(20)
   })
 
   it('cancels only a named quit request from the trusted renderer', () => {

@@ -47,6 +47,8 @@ const desktopMembers = {
   setVimEnabled: true,
   getLineNumbers: true,
   setLineNumbers: true,
+  getNoteSize: true,
+  setNoteSize: true,
   onAlwaysOnTopChanged: true,
   onVimEnabledChanged: true,
   getAgentEnabled: true,
@@ -450,6 +452,8 @@ describe('preload bridge', () => {
     await treeApi.setVimEnabled(true)
     await treeApi.getLineNumbers()
     await treeApi.setLineNumbers(true)
+    await treeApi.getNoteSize!()
+    await treeApi.setNoteSize!(21)
     await treeApi.getAppearance()
     await treeApi.setAppearance('dark')
     await treeApi.getCommandHistory()
@@ -482,6 +486,8 @@ describe('preload bridge', () => {
       [ipcChannels.setVimEnabled, true],
       [ipcChannels.getLineNumbers],
       [ipcChannels.setLineNumbers, true],
+      [ipcChannels.getNoteSize],
+      [ipcChannels.setNoteSize, 21],
       [ipcChannels.getAppearance],
       [ipcChannels.setAppearance, 'dark'],
       [ipcChannels.getCommandHistory],
@@ -565,6 +571,12 @@ describe('preload bridge', () => {
     mocks.invoke.mockResolvedValueOnce('dark')
 
     await expect(treeApi.getAppearance()).resolves.toBe('dark')
+
+    mocks.invoke.mockResolvedValueOnce(21)
+    await expect(treeApi.getNoteSize!()).resolves.toBe(21)
+
+    mocks.invoke.mockRejectedValueOnce(new Error('size failed'))
+    await expect(treeApi.setNoteSize!(22)).rejects.toThrow('size failed')
 
     mocks.invoke.mockResolvedValueOnce(['set-appearance-dark'])
 

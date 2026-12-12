@@ -10,6 +10,7 @@ Electron is responsible for desktop functionality such as:
 * persisting and restoring the main window's size and position;
 * persisting the main window's always-on-top preference and applying it through `BrowserWindow.setAlwaysOnTop`;
 * persisting the Vim editing preference that the renderer reads at startup and writes when it is toggled;
+* persisting the desktop note size across launches and window reloads;
 * persisting the appearance choice (`system`, `light`, `dark`, `gray`, or `white`) and applying the native scheme and renderer palette;
 * application activation;
 * global or main-process keyboard shortcuts where required;
@@ -44,6 +45,8 @@ Window geometry is persisted with a short debounce, so moving or resizing the wi
 The always-on-top preference is stored as one validated boolean in `window-always-on-top.json` in the data directory (`createBooleanPreferenceStore` in `window-state.ts`). The status bar pin and command panel toggle the live renderer preference through `BooleanPreference` in `editing-preferences.ts` before requesting the native change. A failure of the current request reads the actual window state and applies it only while that request's preference revision is current. The native Window > Float on Top item changes the setting in main and sends `tree:always-on-top-changed` to the renderer. Toggling it performs one small write and one native window update. It does no work on document editing or navigation paths and retains constant state per outstanding request. An installation without the preference file defaults to an unpinned window.
 
 The Vim editing preference uses the same boolean preference store (`createBooleanPreferenceStore` in `window-state.ts`) in its own file, `vim-enabled.json`, beside the document data. It is user preference, not document state, so it is not part of `document.json`, the autosave policy, or the save-failure lock; a missing or malformed file reads as disabled. The renderer requests it through `tree:get-vim-enabled` before its first render, so the editor never draws a frame in the wrong editing mode, and writes it through `tree:set-vim-enabled`, whose main-process handler accepts only a boolean. The Edit > Vim Editing checkbox writes it in main and sends `tree:vim-enabled-changed` to the renderer. Toggling performs one small write and no document save, adds one boolean check per editor keydown, and retains no growing structure.
+
+The desktop stores the note size in `note-size.json` in the profile data directory. The renderer reads it through `tree:get-note-size` alongside other startup preferences. The store and `tree:set-note-size` accept only whole pixel sizes in the range defined by PRODUCT.md §20.3. An unreadable preference uses the default. A failed write leaves the current size usable.
 
 ### 16.4 Renderer-Reported State and Events
 
