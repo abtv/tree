@@ -73,6 +73,8 @@ The archive box occupies the same space as other tabs' indicators. On hover, the
 
 A user can expand and enter branches, find and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on an Archive row. Global Search returns live notes and desktop destinations (§20.14).
 
+Archive first opens on the newest deletion. Deleting or moving branches in notes keeps an open Archive tab's current parent, selected row, text position and folds wherever they still apply (§27.3). A new branch appears at the top without taking the selection. If the selected branch disappears, the surviving heading or first remaining root takes focus at the start. Undo and Redo that return from Archive to notes still reveal the change in Archive on return.
+
 When a user tries to enter Insert or Replace, type, paste or run a blocked editing command on a deleted node, `Archived nodes are read-only` appears with the other notifications on the left side of the status bar (§20.2.7) for five seconds after the last attempt. The message keeps focus, mode, caret and selection in place. Leaving Archive clears it. Allowed commands, unknown keys, incomplete commands and the empty view do not trigger it.
 
 * In notes, Normal `dd` immediately retains deleted branches as above. Successfully putting that cut into notes (§20.2.21, §20.2.23) completes a move. Tree removes the corresponding entries in the same undo step as the put. A failed put, a yank, or another deletion does not complete the move. Without a put, the entries remain under the ordinary retention rules.

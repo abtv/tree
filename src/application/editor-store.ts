@@ -82,7 +82,7 @@ import {
   type NodeVisualCommand,
 } from './editor-node-visual-transitions'
 import { EditorSaveScheduler, type SaveSchedulerResult } from './editor-save-scheduler'
-import { changeSiteFocus } from './editor-undo-focus'
+import { changeSiteFocus, locateChangeSite } from './editor-undo-focus'
 import { EditorTextSession } from './editor-text-session'
 import { markedAndStarredNodes, workspaceNodeFlags } from './starred-nodes'
 import { countDocumentNodes } from './node-count'
@@ -99,6 +99,7 @@ import { countInsertedWords, countPastedWords, DEFAULT_SAVE_TIMING, type SaveTim
 import {
   applyNodeFold,
   activateExpansionView,
+  archiveExpansion,
   collapseActiveView,
   collapseForest,
   COLLAPSED_EXPANSION_STATE,
@@ -674,7 +675,10 @@ export class EditorStore {
     })
   }
 
-  private workspacePlaceState(state: ReadySnapshot, place: WorkspaceTabPlace): ReadySnapshot {
+  private workspacePlaceState(
+    state: ReadySnapshot,
+    place: Pick<WorkspaceTabPlace, 'location' | 'cursor' | 'rowTop'>,
+  ): ReadySnapshot {
     const valid = isValidLocation(state.document, place.location)
 
     const parentId = place.location.currentParentId
@@ -1837,20 +1841,46 @@ export class EditorStore {
     return removed
   }
 
+  private pendingArchivePlace: { location: Location; cursor: number; expansion: ExpansionState } | undefined
+
   /** Only the separate outline projects archived roots into its own rows, focus and Find session. */
-  public showDeletedNodes(roots: readonly TreeNode[] | undefined, active: boolean): void {
+  public showDeletedNodes(roots: readonly TreeNode[] | undefined, active: boolean, history = false): void {
     if (!this.services.readOnly) return
     const previous = this.runtime.snapshot
     // A restored background tab should not index the archive before the first visit.
     if (!active && previous.status === 'loading') return
     const document = { roots: roots?.length ? roots : EMPTY_OUTLINE }
-    if (previous.status === 'ready' && previous.document.roots === document.roots) return
-
     const first = document.roots[0]!.id
     const location = { currentParentId: null, selectedNodeId: first }
-    if (active && previous.status === 'ready') {
-      this.runtime.replaceReady(this.historyState(previous, document, location, previous.expansion), true)
-      return
+    if (previous.status === 'ready') {
+      const changed = previous.document.roots !== document.roots
+      if (!changed && (!active || !this.pendingArchivePlace)) return
+
+      if (!active) {
+        // A history step involving notes adds or removes whole archive roots. Find the changed
+        // sibling now, but defer indexing and activating its expansion view until the tab opens.
+        const site = history ? locateChangeSite(previous.document, document) : undefined
+        const place = this.pendingArchivePlace ?? {
+          location: previous.location,
+          cursor: previous.focus.cursor,
+          expansion: previous.expansion,
+        }
+        this.pendingArchivePlace = site
+          ? { ...place, location: { currentParentId: site.parentId, selectedNodeId: site.nodeId }, cursor: site.cursor }
+          : place
+      } else {
+        const place = this.pendingArchivePlace
+        this.pendingArchivePlace = undefined
+        const next =
+          place && !changed
+            ? this.workspacePlaceState(
+                { ...previous, expansion: archiveExpansion(place.expansion, previous.document) },
+                place,
+              )
+            : this.historyState(previous, document, location, previous.expansion)
+        this.runtime.replaceReady(next, changed)
+        return
+      }
     }
 
     this.runtime.replaceReady(

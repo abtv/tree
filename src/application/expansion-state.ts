@@ -56,6 +56,19 @@ export function savedExpansionViews(state: ExpansionState): {
   }
 }
 
+/** Restore folds for surviving Archive rows and discard views of branches moved back into notes. */
+export function archiveExpansion(state: ExpansionState, document: Document): ExpansionState {
+  if (state === COLLAPSED_EXPANSION_STATE) return state
+  const index = buildNodeIndex(document)
+  const retained = (ids: ReadonlySet<NodeId>) => Array.from(ids).filter((id) => index.has(id))
+  const { expandedIds, starredExpandedIds } = savedExpansionViews(state)
+  const views = new Map<NodeId, NodeId[]>()
+  for (const [id, ids] of starredExpandedIds) {
+    if (index.has(id)) views.set(id, retained(ids))
+  }
+  return expansionFromViews(retained(expandedIds), views)
+}
+
 /** The starred node whose view governs a location, or `null` for the root view. */
 export function governingViewOwner(document: Document, currentParentId: NodeId | null): NodeId | null {
   if (currentParentId === null) return null

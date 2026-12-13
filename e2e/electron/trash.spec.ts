@@ -262,6 +262,36 @@ test.describe('Archive in standard editing', () => {
 test.describe('Archive Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
+  // @requirement PRODUCT.md §27.3
+  // @requirement PRODUCT.md §27.6
+  // The notes editor stays mounted and inert. Only a real window verifies the returning row owns focus.
+  test('keeps the Archive caret after a background deletion', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: { roots: [notebook, archived], trash: [fieldNotes] },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+    writeFileSync(attachmentPath(userDataDir, 'retained-photo'), solidPng(40, 24))
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await openTrash(window)
+    const list = outline(window)
+    const child = list.locator('[data-read-only-node="site"]')
+    await window.keyboard.type('zaj0ll')
+    await expect(child).toBeFocused()
+    await window.keyboard.type('gt')
+    await expect(node(window, 1)).toBeFocused()
+
+    await window.keyboard.press('Meta+Backspace')
+    await window.keyboard.type('gt')
+
+    await expect(list.locator('.node-row').first()).toHaveText(notebook.text)
+    await expect(child).toBeFocused()
+    await expect(child.locator('.row-caret')).toHaveText('r')
+    await window.screenshot({ path: testInfo.outputPath('archive-return.png') })
+    await window.keyboard.press('l')
+    await expect(child.locator('.row-caret')).toHaveText('t')
+  })
+
   // @requirement PRODUCT.md §20.2.19
   // @requirement PRODUCT.md §20.2.23
   // Only Electron can check the painted range and actual keyboard focus after switching out of inert notes.

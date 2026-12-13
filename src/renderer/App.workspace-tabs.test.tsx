@@ -42,6 +42,23 @@ const selectedRows = () =>
 
 const readOnlyMessage = 'Archived nodes are read-only'
 
+// @requirement PRODUCT.md §27.3
+// @requirement PRODUCT.md §27.6
+it('returns to the same Archive child and character after an unrelated deletion in notes', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('zaj0ll')
+  const child = document.activeElement
+  expect(child).toHaveAttribute('data-read-only-node', 'child')
+  expect(child?.querySelector('.row-caret')).toHaveTextContent('i')
+
+  await f.keys('gtddgt')
+
+  expect(f.snapshot().document.trash?.[0]?.id).toBe('live')
+  const caret = document.querySelector('.read-only-outline .row-caret')
+  expect(caret?.closest('[data-read-only-node]')).toHaveAttribute('data-read-only-node', 'child')
+  expect(caret).toHaveTextContent('i')
+})
+
 // @requirement PRODUCT.md §27.6
 it('explains blocked Insert for five seconds from the last attempt without moving the caret', async () => {
   const f = await openDeletedNodes()

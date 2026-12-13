@@ -141,10 +141,11 @@ export function App({
   const trashOpen = workspaceTabsAvailable && tabs.tabs[tabs.active]?.trash === true
   const hasTrash = workspaceTabsAvailable && tabs.tabs.some((tab) => tab.trash)
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
+  const historyFocus = state.status === 'ready' && state.focus.revealLine === 'history'
   const trashStore = useMemo(() => (hasTrash ? createOutlineStore() : undefined), [hasTrash])
   useLayoutEffect(() => {
-    trashStore?.showDeletedNodes(deletedRoots, trashOpen)
-  }, [trashStore, deletedRoots, trashOpen])
+    trashStore?.showDeletedNodes(deletedRoots, trashOpen, historyFocus)
+  }, [trashStore, deletedRoots, trashOpen, historyFocus])
   const updateBlocked =
     previewAttachmentId !== undefined || (state.status === 'ready' && state.quitWithoutSavingPrompt === true)
   useEffect(() => {

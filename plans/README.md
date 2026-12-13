@@ -4,6 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
+| [Archive and Vim transitions](archive-vim-transitions.md) | In progress | A2. Dismiss Archive Find on a text click |
 | [Agent delegation](agent-delegation.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Shared skill review](skill-review.md) | Awaiting owner acceptance | Owner deferred client trials. Retire after confirmation that no items remain |
 | [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |
