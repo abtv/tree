@@ -335,6 +335,25 @@ test.describe('Vim editing: image caret', { tag: '@boundary' }, () => {
       await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
         'vim-insert-escape-image-only-dark.png',
       )
+
+      await window.keyboard.press('R')
+      await window.keyboard.type('Caption')
+
+      await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
+      await expect(imageOnly).toHaveValue('Caption')
+      const caption = (await imageOnly.boundingBox())!
+      const image = (await window.locator('.attachment-image').boundingBox())!
+      expect(caption.height).toBe(20)
+      expect(image.y - caption.y - caption.height).toBe(6)
+      await expect(window.locator('.node-row[data-node-id="image-only"]')).toHaveScreenshot(
+        'vim-replace-image-caption-dark.png',
+      )
+
+      await window.keyboard.press('Escape')
+
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await expect(imageOnly).toHaveValue('Caption')
+      expect(await imageOnly.boundingBox()).toEqual(caption)
     },
   )
 

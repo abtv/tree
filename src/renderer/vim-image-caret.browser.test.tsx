@@ -31,6 +31,73 @@ async function renderImage(text: string, start: 'first' | 'middle' | 'last') {
   return { container, editor, row, onImage }
 }
 
+// @requirement PRODUCT.md §15
+// @requirement PRODUCT.md §20.2.4
+// @requirement PRODUCT.md §20.2.28
+it.each([false, true])('shows a wrapping Replace draft above an image-only node (heading %s)', async (heading) => {
+  const image = await syntheticImage()
+  vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => image })
+  const attachment = { id: 'image', mimeType: 'image/png' as const }
+  const photo = { id: 'photo', text: '', attachment, children: [{ id: 'child', text: 'Child', children: [] }] }
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [photo] },
+    location: { currentParentId: heading ? 'photo' : null, selectedNodeId: 'photo' },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.poll(() => container.querySelector('img')?.naturalWidth).toBe(200)
+  expect(editor).toHaveFocus()
+  const fontSize = Number.parseFloat(getComputedStyle(editor).fontSize)
+  const collapsed = editor.getBoundingClientRect().height
+  expect(collapsed).toBeLessThan(fontSize)
+
+  await userEvent.keyboard('R')
+
+  expect.soft(editor.getBoundingClientRect().height).toBeGreaterThanOrEqual(fontSize)
+
+  await userEvent.keyboard('{Escape}')
+
+  expect(editor.getBoundingClientRect().height).toBe(collapsed)
+
+  const caption = 'Wide '.repeat(35)
+  await userEvent.keyboard('R' + caption)
+
+  expect(editor).toHaveValue(caption)
+  const draft = editor.getBoundingClientRect()
+  expect(draft.height).toBeGreaterThan(2 * fontSize)
+  const imageTop = () => container.querySelector('img')!.getBoundingClientRect().top
+  const top = imageTop()
+  expect(top).toBeGreaterThan(draft.bottom)
+
+  // A host menu can borrow focus without triggering a React render.
+  const menu = document.createElement('button')
+  menu.setAttribute('data-editor-focus-borrow', '')
+  menu.style.position = 'fixed'
+  container.append(menu)
+  menu.focus({ preventScroll: true })
+
+  expect(menu).toHaveFocus()
+  expect.soft(editor.getBoundingClientRect().height).toBe(draft.height)
+  expect.soft(imageTop()).toBe(top)
+
+  editor.focus()
+  await userEvent.keyboard('{Meta>}{Shift>}p{/Shift}{/Meta}')
+
+  await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('combobox')
+  expect(editor.getBoundingClientRect().height).toBe(draft.height)
+  expect(imageTop()).toBe(top)
+
+  await userEvent.keyboard('{Escape}')
+
+  await expect.poll(() => document.activeElement).toBe(editor)
+  expect(editor).toHaveValue(caption)
+
+  await userEvent.keyboard('{Escape}')
+
+  expect(editor).toHaveValue(caption)
+  expect(editor.getBoundingClientRect().height).toBe(draft.height)
+})
+
 it('stops counted j on the image of an intervening sibling', async () => {
   const { editor, row, onImage } = await renderImage('Middle', 'first')
 

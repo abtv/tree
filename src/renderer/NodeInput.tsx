@@ -187,6 +187,7 @@ export function NodeInput({
         {...commonProps}
         ref={attach}
         readOnly={disabled}
+        placeholder={imageOnly ? '' : undefined}
         rows={1}
         value={draft ?? node.text}
         onChange={onTextChange}

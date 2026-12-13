@@ -459,7 +459,7 @@ body.node-drag-active .workspace-tab-root {
   margin-block-end: var(--workspace-row-gap);
   --active-line-left: calc(6px - var(--workspace-heading-start));
 }
-.current-parent-input:not(.node-input-image-only) {
+.current-parent-input {
   padding-bottom: 0;
 }
 .scroll-viewport .editor-shell:not(.editor-shell-top-level) {
@@ -507,15 +507,12 @@ body.node-drag-active .workspace-tab-root {
 .current-parent[data-starred='true'] {
   --color-gutter-mark: var(--workspace-star);
 }
-.node-row :is(.node-input:not(.node-input-image-only), .node-text, .node-rule-text, .line-number) {
-  line-height: var(--note-line);
-}
-.node-rule,
-.vim-state-insert .node-input-image-only:focus {
-  height: var(--note-line);
+.node-row :is(.node-input, .node-text, .node-rule-text, .line-number) {
   line-height: var(--note-line);
 }
 .node-rule {
+  height: var(--note-line);
+  line-height: var(--note-line);
   --rule-ink: linear-gradient(var(--color-location-border), var(--color-location-border));
   --rule-line: var(--rule-ink) 0 calc(var(--note-line) / 2) / 100% 1px no-repeat;
 }
@@ -526,10 +523,6 @@ body.node-drag-active .workspace-tab-root {
 }
 .current-parent-input {
   font-size: calc(var(--note-size) * 1.6);
-  line-height: var(--heading-line);
-}
-.vim-state-insert .current-parent-input.node-input-image-only:focus {
-  height: var(--heading-line);
   line-height: var(--heading-line);
 }
 .current-parent::before {

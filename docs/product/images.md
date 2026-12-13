@@ -22,7 +22,7 @@ After image paste:
 * place the cursor at the end of the text portion of the affected node;
 * for an image-only node, the text portion is empty.
 
-An image-only node does not display an empty text row before its image in Normal mode. In Insert mode, its focused empty text editor expands to a normal-height line so the insertion caret is visible; if Insert mode ends before text is added, the line collapses again. When text is added, it appears above the image.
+An image-only node does not display an empty text row before its image in Normal mode. In Insert or Replace, its focused empty editor expands to show the caret (§2.1). Returning to Normal without adding text collapses the line again. Text appears above the image as it is typed, including wrapped lines of a pending Replace edit.
 
 Images are attachments, not independently draggable objects.
 

@@ -229,7 +229,10 @@ test.describe('Vim editing: text editing', () => {
 
         await expect.poll(selectedWord).toBe('word')
         await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-        await expect(window.locator('.node-list')).toHaveScreenshot('vim-replace-word-selection.png')
+        // Distinguish the theme highlight from the system selection color on this short word.
+        await expect(window.locator('.node-list')).toHaveScreenshot('vim-replace-word-selection.png', {
+          threshold: 0.02,
+        })
 
         await window.keyboard.type('Y')
         const text = () =>

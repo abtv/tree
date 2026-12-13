@@ -255,7 +255,7 @@ textarea {
   outline: none;
 }
 
-.read-only-node.node-text:empty:not(.node-input-image-only) {
+.read-only-node:empty {
   min-height: 1lh;
 }
 
@@ -1013,24 +1013,27 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   color: var(--highlight-foreground);
 }
 
-.node-input-image-only {
-  height: 1px;
-  min-height: 1px;
-  margin: 0;
-  padding: 0;
-  line-height: 1px;
-  field-sizing: fixed;
+/* Replace can update the field without a React render. The empty placeholder
+   lets :placeholder-shown follow the live textarea value while a menu has focus.
+   Rich and read-only captions expose their text directly. */
+.node-input-image-only:is(:placeholder-shown, :not(textarea):empty) {
+  &:not(:is(.vim-state-insert, .vim-state-replace) :focus) {
+    height: 1px;
+    min-height: 1px;
+    margin: 0;
+    padding: 0;
+    line-height: 1px;
+    field-sizing: fixed;
+
+    /* Offset the collapsed field so the image starts at the top of the row. */
+    & + :is(.attachment-button, .attachment-placeholder, .attachment-error) {
+      margin-top: -1px;
+    }
+  }
 }
 
 .vim-state-normal .node-input.node-input-empty.node-input-image-only:focus {
   caret-color: transparent;
-}
-
-.vim-state-insert .node-input-image-only:focus {
-  height: 20px;
-  min-height: 20px;
-  padding: 0 6px;
-  line-height: 20px;
 }
 
 .vim-state-normal .node-input {
@@ -1076,17 +1079,8 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: var(--highlight-background);
 }
 
-/* Vim Insert mode and standard editing (which shares it) show the normal thin caret, so a
-   multi-character selection there is an ordinary character selection and uses the shared highlight
-   pair rather than the system default. */
-.vim-state-insert .node-input::selection,
-.vim-state-insert .node-input *::selection {
-  color: var(--highlight-foreground);
-  background: var(--highlight-background);
-}
-
-.vim-state-visual .node-input::selection,
-.vim-state-visual .node-input *::selection {
+:is(.vim-state-insert, .vim-state-replace, .vim-state-visual) .node-input::selection,
+:is(.vim-state-insert, .vim-state-replace, .vim-state-visual) .node-input *::selection {
   color: var(--highlight-foreground);
   background: var(--highlight-background);
 }
@@ -1468,20 +1462,6 @@ body.node-drag-invalid * {
   letter-spacing: -0.45px;
 }
 
-.current-parent-input.node-input-image-only {
-  height: 1px;
-  min-height: 1px;
-  padding: 0;
-  line-height: 1px;
-}
-
-.vim-state-insert .current-parent-input.node-input-image-only:focus {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 6px 2px;
-  line-height: 30px;
-}
-
 .current-parent-input:focus {
   background: transparent;
 }
@@ -1495,15 +1475,6 @@ body.node-drag-invalid * {
   border-radius: 3px;
   background: transparent;
   cursor: pointer;
-}
-
-/* A collapsed empty editor contributes 1px, but there is no text to separate from the image. */
-.node-input-image-only + .attachment-button {
-  margin-top: -1px;
-}
-
-.vim-state-insert .node-input-image-only:focus + .attachment-button {
-  margin-top: 6px;
 }
 
 .attachment-button:focus-visible {
@@ -1532,17 +1503,6 @@ body.node-drag-invalid * {
 .attachment-placeholder {
   display: block;
   margin: 6px;
-}
-
-/* The load-error message stands in for the image in the same way. */
-.node-input-image-only + .attachment-placeholder,
-.node-input-image-only + .attachment-error {
-  margin-top: -1px;
-}
-
-.vim-state-insert .node-input-image-only:focus + .attachment-placeholder,
-.vim-state-insert .node-input-image-only:focus + .attachment-error {
-  margin-top: 6px;
 }
 
 .attachment-error {

@@ -50,6 +50,39 @@ async function focusedNode() {
 
 const toggle = '{Meta>}{Enter}{/Meta}'
 
+// @requirement PRODUCT.md §20.5
+// @requirement PRODUCT.md §20.2.6
+it('uses the same selection colors in Replace and Insert for plain text and links', async () => {
+  const url = 'https://example.com'
+  const link = { start: 0, end: url.length, url }
+  await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'plain', text: 'Words', children: [] },
+        { id: 'linked', text: url, links: [link], children: [] },
+      ],
+    },
+  })
+  const editor = await focusedNode()
+  const selection = (target: Element) => {
+    const style = getComputedStyle(target, '::selection')
+    return [style.color, style.backgroundColor]
+  }
+
+  for (const appearance of appearances) {
+    await setAppearance(appearance)
+    await userEvent.keyboard('i')
+    const expected = selection(editor)
+
+    await userEvent.keyboard('{Escape}R')
+
+    expect.soft(selection(editor)).toEqual(expected)
+    expect.soft(selection(element('[aria-label="Node 2"] a'))).toEqual(expected)
+    await userEvent.keyboard('{Escape}')
+  }
+})
+
 // @requirement PRODUCT.md §2.6
 // @requirement PRODUCT.md §2.7
 // @requirement PRODUCT.md §20.10

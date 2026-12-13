@@ -72,7 +72,7 @@ The command panel (§20.2.28) exposes the same five choices using `set-appearanc
 
 Every appearance preserves the same semantic presentation rules across application surfaces. Palettes may change colors, but must not change completion, link operability, selection or search-match behavior. Struck-through nodes follow §2.5 everywhere, including hyperlinks and parent paths. Global Search result matches follow §20.14. The palette-specific choices below apply only to their stated surfaces.
 
-Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
+Text selections use the current appearance's highlight colors, including a word selected in Replace. Selected hyperlinks use the same foreground and background as the surrounding text selection in every appearance and editing mode. Any link highlight retained when focus moves to another control keeps that appearance's selection colors.
 
 Save-error and inline image-error messages remain legible against the document surface in every appearance. Dark uses a lighter muted red for these messages. Light, Gray, and White use darker error colors.
 

@@ -77,7 +77,7 @@ At the root level, the first root node is positioned at the same height as the f
 * An attached image is displayed beneath its node's text and aligned with that node's text column.
 * When a node has an image but no text, its empty text editor remains keyboard-editable but occupies no visible row in Normal mode; the image begins at the node's text column. Clicking the blank portion of the node row focuses its text editor. While the image-only row shows no text line, its bullet and selected-node focus indication keep the vertical position they have on a single-line text row, which places them beside the top edge of the image.
 * A collapsed empty editor leaves no text-to-image gap: the image starts at the row's top, with its gutter markers within the image's first-line-height area. Selecting an image does not move or resize it; only its frame and band change. When the empty editor becomes visible for insertion, the ordinary spacing between text and image returns.
-* In Insert mode, and always while Vim editing is disabled, the focused empty editor displays a normal-height insertion line and caret until text is entered or Insert mode ends. The same presentation applies when the node is shown as the current parent.
+* In standard editing, Insert and Replace, the focused empty editor displays a normal-height text line with the current mode's caret (§20.2.4). The same presentation applies when the node is shown as the current parent.
 * In Normal mode, the image can be the active character after the node's text; the image is visibly marked while active. For an image-only node, the image is its sole character.
 
 #### 2.1.1 Line Numbers
