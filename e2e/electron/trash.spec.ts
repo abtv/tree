@@ -135,8 +135,12 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
         await image.click()
         await expect(window.getByRole('dialog', { name: 'Image preview' })).toBeVisible()
         await window.keyboard.press('Escape')
+        await expect(list.getByRole('button', { name: 'Open image preview' })).toBeFocused()
+        const tint = () => row.evaluate((text) => getComputedStyle(text.closest('.node-row')!, '::after').content)
+        expect(await tint()).toBe('none')
         await window.keyboard.press('Shift+Tab')
         await expect(row).toBeFocused()
+        expect(await tint()).not.toBe('none')
         await window.keyboard.press('d')
         await expect(row).toBeFocused()
         await window.keyboard.press('Escape')
@@ -254,6 +258,44 @@ test.describe('Trash in standard editing', () => {
 test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
+  // @requirement PRODUCT.md §2.1
+  // @requirement PRODUCT.md §2.5
+  // @requirement PRODUCT.md §27.4
+  // Inspect the painted line, heading marker and link contrast together in the production renderer.
+  test('draws a deleted heading and wrapped link', { tag: '@render' }, async ({ userDataDir }) => {
+    const url = 'https://example.com/notes'
+    const link = { start: 0, end: url.length, url }
+    const text = url + '/a-long-path-that-wraps-in-the-narrow-column'
+    const branch = {
+      id: 'trip',
+      text: 'Trip 2026-12-13',
+      marked: true,
+      children: [
+        { ...note('path', text), links: [{ start: 0, end: text.length, url: text }] },
+        { ...note('done', url), links: [link], struckThrough: true, starred: true },
+        note('date', 'Check 2026-02-31'),
+      ],
+    }
+    seedDocument(userDataDir, {
+      document: { roots: [notebook], trash: [branch] },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 660, height: 480 })
+    await openTrash(window)
+
+    await window.keyboard.press('Enter')
+    await window.keyboard.press('End')
+    await expect(outline(window).locator('.row-caret')).toHaveText('n')
+    await trashTab(window).hover()
+
+    const clip = { x: 0, y: 0, width: 660, height: 200 }
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await window.emulateMedia({ colorScheme })
+      await expect(window).toHaveScreenshot(`trash-branch-${colorScheme}.png`, { clip })
+    }
+  })
+
   // @requirement PRODUCT.md §20.2.28
   test(
     'routes a shifted colon to the active Vim editor or deleted row',
@@ -314,6 +356,21 @@ test.describe('Trash Vim navigation', () => {
 
       await expect(image).toBeInViewport()
       await expect(text).toHaveCount(0)
+      const expectFrame = async (imageOnly: boolean) => {
+        const frame = await image.evaluate((button) => {
+          const row = button.closest('.node-row')!
+          const style = getComputedStyle(row, '::after')
+          const { top, height } = button.getBoundingClientRect()
+          return {
+            offset: top - row.getBoundingClientRect().top,
+            height,
+            band: { top: parseFloat(style.top), height: parseFloat(style.height) },
+          }
+        })
+        if (imageOnly) expect(frame.offset).toBe(0)
+        expect(frame.band).toEqual({ top: frame.offset - 4, height: frame.height + 8 })
+      }
+      await expectFrame(false)
       await window.screenshot({ path: info.outputPath('deleted-image-caret.png') })
       await window.keyboard.type('2uu')
       await window.keyboard.press('Control+r')
@@ -343,6 +400,8 @@ test.describe('Trash Vim navigation', () => {
       await expect(list.locator('[data-read-only-node="image-only"]')).toBeFocused()
       await expect(image).toBeVisible()
       await expect(text).toHaveCount(0)
+      await expectFrame(true)
+      await window.screenshot({ path: info.outputPath('deleted-image-only.png') })
       await window.keyboard.press('k')
       await expect(list.locator('[data-read-only-node="older"]')).toBeFocused()
 

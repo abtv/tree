@@ -54,8 +54,6 @@ function fixture(synthetic = false) {
   root.className = 'tree-app vim-state-normal'
   const row = document.createElement('div')
   row.className = synthetic ? 'current-parent' : 'node-row'
-  // A heading without a native editor measures its whole row.
-  row.style.lineHeight = '20px'
   const input = document.createElement('div')
   input.className = synthetic ? 'node-text read-only-node current-parent-input' : 'node-input'
   input.tabIndex = 0
@@ -100,6 +98,20 @@ it('projects one text line without moving native focus or selection and observes
   expect(disconnected).toBe(2)
 })
 
+it('removes the active line when a button in that row receives focus', () => {
+  const { row, input } = fixture()
+  const button = document.createElement('button')
+  row.append(button)
+
+  button.focus()
+
+  expect(row).not.toHaveAttribute('data-active-line')
+
+  input.focus()
+
+  expect(row).toHaveAttribute('data-active-line')
+})
+
 it('follows either endpoint of rendered synthetic selection marks and releases image feedback', () => {
   const { row, input, owner } = fixture(true)
   const first = document.createElement('span')
@@ -113,7 +125,7 @@ it('follows either endpoint of rendered synthetic selection marks and releases i
 
   expect(row.style.getPropertyValue('--active-line-top')).toBe('40px')
 
-  row.dataset.caretEnd = 'start'
+  input.dataset.caretEnd = 'start'
   owner.update()
 
   expect(row.style.getPropertyValue('--active-line-top')).toBe('0px')

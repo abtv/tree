@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { getSelectionRange, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
+import { syntheticImage } from './test/synthetic-image'
 import './test/desktop-layout'
 import './test/block-native-history'
 
@@ -13,6 +14,111 @@ function highlight(editor: Element) {
 function lineTop(editor: Element) {
   return Number.parseFloat(highlight(editor).top)
 }
+
+// @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §27.6
+it('reserves a line for a blank Deleted Nodes heading and a focused standard image caption', async () => {
+  const bytes = await syntheticImage()
+  vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => bytes })
+  const attachment = { id: 'photo', mimeType: 'image/png' as const }
+  const child = { id: 'child', text: '', children: [], attachment }
+  const { store, container } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: [{ id: 'live', text: 'Live', children: [] }],
+      trash: [{ id: 'blank', text: '', marked: true, children: [child] }],
+    },
+  })
+  await editorAt(container, 1)
+  store.openWorkspaceTab(0, 'trash')
+  const outline = page.getByRole('region', { name: 'Deleted Nodes' })
+  await outline.getByRole('button', { name: 'Enter node 1' }).click()
+  const image = outline.getByRole('img', { name: 'Attached image' })
+  await expect.element(image).toBeVisible()
+  const caption = outline.element().querySelector('[data-read-only-node="child"]')!
+  const heading = outline.element().querySelector('.current-parent')!
+  const title = heading.querySelector('.current-parent-input')!
+  const offset = () => image.element().getBoundingClientRect().top - caption.getBoundingClientRect().top
+
+  expect(caption).toHaveFocus()
+  expect.soft(title.getBoundingClientRect().height).toBe(parseFloat(getComputedStyle(title).lineHeight))
+  expect.soft(highlight(caption).height).toBe(getComputedStyle(caption).lineHeight)
+  expect.soft(offset()).toBe(parseFloat(getComputedStyle(caption).lineHeight) + 6)
+
+  await userEvent.keyboard('{ArrowUp}')
+
+  expect(title).toHaveFocus()
+  expect.soft(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(title).lineHeight)
+  expect.soft(offset()).toBe(0)
+  expect(highlight(caption).content).toBe('none')
+})
+
+// @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §27.6
+it('tracks a wrapped standard Deleted Nodes cursor without a visible caret', async () => {
+  const { store, container } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: [{ id: 'live', text: 'Live', children: [] }],
+      trash: [{ id: 'entry', text: 'Start\nEnd', children: [] }],
+    },
+  })
+  await editorAt(container, 1)
+  store.openWorkspaceTab(0, 'trash')
+  const entry = page.getByText('Start End')
+  await expect.element(entry).toHaveFocus()
+  const text = entry.element()
+  const height = Number.parseFloat(getComputedStyle(text).lineHeight)
+
+  await userEvent.keyboard('{Meta>}{ArrowRight}{/Meta}')
+
+  expect(highlight(text).height).toBe(height + 'px')
+  expect(lineTop(text)).toBe(height)
+  expect(text.querySelector('.row-caret')).toBeNull()
+
+  await userEvent.keyboard('{Meta>}{Shift>}{ArrowLeft}{/Shift}{/Meta}')
+
+  expect(text.querySelector('.row-selection')).toHaveTextContent('Start End')
+  expect(lineTop(text)).toBe(0)
+})
+
+// @requirement PRODUCT.md §2.1
+// @requirement PRODUCT.md §27.6
+it('tints only the active line of wrapped Deleted Nodes text and follows both selection directions', async () => {
+  await page.viewport(650, 480)
+  const { store, container } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'live', text: 'Live', children: [] }],
+      trash: [
+        { id: 'long', text: 'First ' + 'word '.repeat(30) + 'last', children: [] },
+        { id: 'other', text: 'Next', children: [] },
+      ],
+    },
+  })
+  await editorAt(container, 1)
+  store.openWorkspaceTab(0, 'trash')
+  const first = page.getByText('First', { exact: false })
+  await expect.element(first).toHaveFocus()
+  const row = first.element()
+  const height = Number.parseFloat(getComputedStyle(row).lineHeight)
+  const last = row.getBoundingClientRect().height - height
+  expect(last).toBeGreaterThan(0)
+  expect(highlight(row).height).toBe(height + 'px')
+
+  await userEvent.keyboard('$')
+
+  expect(lineTop(row)).toBe(last)
+  await userEvent.keyboard('v0')
+  expect(lineTop(row)).toBe(0)
+  await userEvent.keyboard('{Escape}v$')
+  expect(lineTop(row)).toBe(last)
+
+  await userEvent.keyboard('{Escape}j')
+
+  await expect.element(page.getByText('Next')).toHaveFocus()
+  expect(highlight(row).content).toBe('none')
+})
 
 // @requirement PRODUCT.md §2.1
 it.each([false, true])(

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import type { EditorStore } from '../application/editor-store'
 import type { EditorSnapshot } from '../application/editor-store-types'
@@ -6,6 +15,7 @@ import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
 import type { EditorFindCommand } from './App'
 import { blockingSurfaceOpen } from './blocking-surface'
+import { treeDecorations } from './date-decorations'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
 import { LocalSearchPanel } from './LocalSearchPanel'
@@ -43,6 +53,7 @@ export interface ReadOnlyOutlineControls {
 const isOutlineRow = (target: Element): boolean => target.matches('.read-only-node')
 
 export interface ReadOnlyOutlineProps {
+  refreshActiveLine(): void
   store: EditorStore
   title: string
   empty?: boolean
@@ -80,6 +91,7 @@ export function ReadOnlyOutline(props: ReadOnlyOutlineProps): React.JSX.Element 
 }
 
 function ReadyReadOnlyOutline({
+  refreshActiveLine,
   store,
   state,
   title,
@@ -190,6 +202,9 @@ function ReadyReadOnlyOutline({
     if (line.top < viewport.top) scroller.scrollBy(0, line.top - viewport.top)
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
   }, [caret.focus, imageActive, currentParentId, rowElement, search.draft, selectedNodeId, state.focus.token])
+
+  // Moving a drawn caret can update just this outline without a native selectionchange or an App render.
+  useLayoutEffect(refreshActiveLine)
 
   const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
     const before = store.getSnapshot()
@@ -319,7 +334,12 @@ function ReadyReadOnlyOutline({
       >
         <div className={empty ? 'empty-trash' : current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
           {current === undefined ? null : (
-            <div className="current-parent" data-color-depth={path.length - 1}>
+            <div
+              className="current-parent"
+              data-color-depth={path.length - 1}
+              data-starred={current.starred}
+              data-marked={current.marked}
+            >
               {renderText(current, true)}
             </div>
           )}
@@ -415,16 +435,27 @@ function OutlineNodeText({
   onSelect(anchor: number, focus: number): void
 }): React.JSX.Element {
   const matches = useSearchDecorations(node.text, query)
-  const decorations = matches.map((match) =>
+  const search = matches.map((match) =>
     currentMatch?.start === match.start && currentMatch.end === match.end
       ? { ...match, className: 'search-match search-match-current' }
       : match,
   )
+  const dates = useMemo(() => treeDecorations(node), [node])
+  const decorations = dates ? [...dates, ...search] : search
+  const classes = [
+    'node-text read-only-node',
+    node.struckThrough && 'node-text-struck',
+    parent && 'current-parent-input',
+    node.text.length === 0 && node.attachment !== undefined && 'node-input-image-only',
+    selected && caret.image && 'node-input-image-caret',
+  ]
   const Tag = parent ? 'h1' : 'span'
   return (
     <Tag
-      className={`node-text read-only-node${node.struckThrough ? ' node-text-struck' : ''}${parent ? ' current-parent-input' : ''}`}
+      className={classes.filter(Boolean).join(' ')}
       data-read-only-node={node.id}
+      data-caret-end={selected && caret.focus < caret.anchor ? 'start' : undefined}
+      data-read-only-cursor={selected && mode === 'standard' ? caret.focus : undefined}
       tabIndex={selected ? 0 : -1}
       onClick={(event) => {
         const text = document.getSelection()

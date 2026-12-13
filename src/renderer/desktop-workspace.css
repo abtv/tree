@@ -292,7 +292,6 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
   min-width: 0;
 }
 .workspace-tab-text {
@@ -306,10 +305,6 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   /* Leave room for accents and descenders inside labels that truncate horizontally. */
   line-height: 1.4;
 }
-.workspace-tab-icon {
-  display: flex;
-  flex: none;
-}
 .workspace-tab-icon svg {
   width: 15px;
   height: 15px;
@@ -318,7 +313,8 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   stroke-linejoin: round;
   stroke-width: 1.8;
 }
-/* The close button and node indicators share the leading inset, so every title starts at the same place. */
+/* The close button, bin and node indicators share the leading inset. */
+.workspace-tab-icon,
 .workspace-tab-close {
   position: absolute;
   left: 6px;
@@ -339,6 +335,9 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
 }
 .workspace-tab:hover .workspace-tab-close {
   visibility: visible;
+}
+.workspace-tab:hover .workspace-tab-close ~ .workspace-tab-title .workspace-tab-icon {
+  visibility: hidden;
 }
 .workspace-tab-close:hover {
   background: color-mix(in srgb, var(--color-secondary) 22%, transparent);

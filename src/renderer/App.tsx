@@ -409,7 +409,7 @@ export function App({
   })
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
-  useActiveLineHighlight(activeLineRoot)
+  const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
   const localSearch = useLocalSearch({
     vimEnabled,
     completionOpen: completionPopup !== undefined,
@@ -774,6 +774,7 @@ export function App({
       ) : null}
       {trashOpen && trashStore ? (
         <ReadOnlyOutline
+          refreshActiveLine={refreshActiveLine}
           store={trashStore}
           title="Deleted Nodes"
           empty={!deletedRoots?.length}

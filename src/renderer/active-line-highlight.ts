@@ -1,4 +1,4 @@
-import { copyEditorMetrics, getSelectionEndpoints, hasMultiCharacterSelection } from './editor-dom'
+import { caretLineRect, copyEditorMetrics, getSelectionEndpoints, hasMultiCharacterSelection } from './editor-dom'
 
 /** Paint-only projection of the current caret. Never changes selection, focus or document state. */
 export function createActiveLineHighlight() {
@@ -36,9 +36,10 @@ export function createActiveLineHighlight() {
 
   const update = (root: HTMLElement | null = readRoot()): void => {
     const active = root?.ownerDocument.activeElement
-    const row = active instanceof HTMLElement ? active.closest<HTMLElement>('.node-row,.current-parent') : null
+    const input = active instanceof HTMLElement && active.matches('.node-input, .read-only-node') ? active : null
+    const row = input?.closest<HTMLElement>('.node-row,.current-parent') ?? null
     if (row !== previous) clear()
-    if (root === null || row === null || !root.contains(row)) {
+    if (root === null || input === null || row === null || !root.contains(row)) {
       observe(undefined)
       clear()
       return
@@ -64,7 +65,6 @@ export function createActiveLineHighlight() {
       return
     }
 
-    const input = active instanceof HTMLElement && active.matches('.node-input') ? active : row
     observe(input)
     const bounds = input.getBoundingClientRect()
     const style = getComputedStyle(input)
@@ -81,10 +81,13 @@ export function createActiveLineHighlight() {
       // A single line needs no caret measurement or textarea mirror, but its row may be taller.
       rect = bounds
     } else if (marks.length > 0) {
-      const backwards = row.dataset.caretEnd === 'start'
+      const backwards = input.dataset.caretEnd === 'start'
       const mark = marks[backwards ? 0 : marks.length - 1]!
       const rects = mark.getClientRects()
       rect = rects[backwards ? 0 : rects.length - 1]
+    } else if (input.dataset.readOnlyCursor !== undefined) {
+      // A collapsed standard selection in Deleted Nodes has no visible caret mark.
+      rect = caretLineRect(input, Number(input.dataset.readOnlyCursor))
     } else if (input instanceof HTMLTextAreaElement) {
       rect = textareaCaretRect(input, root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input))
     } else {

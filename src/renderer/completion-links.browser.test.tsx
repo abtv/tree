@@ -50,6 +50,79 @@ async function focusedNode() {
 
 const toggle = '{Meta>}{Enter}{/Meta}'
 
+// @requirement PRODUCT.md §2.6
+// @requirement PRODUCT.md §2.7
+// @requirement PRODUCT.md §20.10
+// @requirement PRODUCT.md §20.11
+it.each(['starred', 'marked'] as const)('preserves the %s indicator and dates in a deleted heading', async (flag) => {
+  const { store } = await renderApp({
+    vimEnabled: true,
+    document: {
+      roots: [{ id: 'live', text: 'Notes', children: [] }],
+      trash: [
+        {
+          id: 'branch',
+          text: 'Trip 2026-12-13 or 2026-02-31',
+          [flag]: true,
+          children: [{ id: 'leaf', text: 'Tickets', children: [] }],
+        },
+      ],
+    },
+  })
+  await focusedNode()
+  store.openWorkspaceTab(0, 'trash')
+  await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
+
+  await userEvent.keyboard('{Enter}')
+
+  await expect.element(page.getByText('Tickets')).toHaveFocus()
+  const heading = element('.read-only-outline .current-parent')
+  const marker = getComputedStyle(heading, '::before')
+  expect(marker.content).not.toBe('none')
+  expect(marker.clipPath.startsWith('polygon')).toBe(flag === 'starred')
+  const date = heading.querySelector('.date-text')!
+  const invalid = heading.querySelector('.date-like-text')!
+  expect(date).toHaveTextContent('2026-12-13')
+  expect(invalid).toHaveTextContent('2026-02-31')
+  expect(getComputedStyle(date).fontWeight).toBe('400')
+  expect(getComputedStyle(invalid).textDecorationStyle).toBe('wavy')
+
+  await userEvent.keyboard('gg')
+
+  const input = heading.querySelector('.current-parent-input')!
+  expect(input).toHaveFocus()
+  expect(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(input).lineHeight)
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §2.5
+// @requirement PRODUCT.md §20.5
+it('keeps the same link and struck text colors in notes and Deleted Nodes', async () => {
+  const url = 'https://example.com'
+  const linked = (id: string) => ({ id, text: url, links: [{ start: 0, end: url.length, url }], children: [] })
+  const done = (id: string) => ({ ...linked(id), struckThrough: true as const })
+  const { store } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [linked('live'), done('done')], trash: [linked('old'), done('closed')] },
+  })
+  const editor = await focusedNode()
+  const struck = element('[aria-label="Node 2"]')
+
+  store.openWorkspaceTab(0, 'trash')
+  await expect.element(page.getByRole('region', { name: 'Deleted Nodes' })).toBeVisible()
+
+  const archived = element('[data-read-only-node="closed"]')
+  for (const appearance of appearances) {
+    await setAppearance(appearance)
+
+    expect.soft(color(element('[data-read-only-node="old"] a'))).toBe(color(editor.querySelector('a')!))
+    expect.soft(color(archived)).toBe(color(struck))
+    expect.soft(decoration(archived)).toBe('line-through')
+    expect.soft(color(archived.querySelector('a')!)).toBe(color(struck))
+    expect.soft(decoration(archived.querySelector('a')!)).toBe('none')
+  }
+})
+
 it('keeps completion after toggling a node and searching for its text', async () => {
   await renderApp({
     vimEnabled: true,

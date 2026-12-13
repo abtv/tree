@@ -67,6 +67,8 @@ On desktop, deleting whole nodes keeps their complete branches in the Deleted No
 
 **Show Deleted Nodes** in the command panel and **Deleted Nodes** in Global Search open the same workspace tab, or select it when it is already open. The tab uses the ordinary tab controls and shows a bin icon with the title `Deleted Nodes`. It shows deleted roots collapsed on first opening. When the list is empty, a silver bin and the caption `No deleted nodes` below it appear together at the horizontal and vertical center of the content area.
 
+The bin occupies the same space as other tabs' indicators. On hover, the close button replaces it without moving the title (§27.4). Deleted branches keep the active-line tint, text and heading indicators of notes (§2.1, §2.5–2.7), including link colors (§12) and date styling (§20.10–20.11).
+
 A user can expand and enter branches, find and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on a Deleted Nodes row. Global Search returns live notes and desktop destinations (§20.14).
 
 * In notes, Normal `dd` immediately retains deleted branches as above. Successfully putting that cut into notes (§20.2.21, §20.2.23) completes a move. Tree removes the corresponding entries in the same undo step as the put. A failed put, a yank, or another deletion does not complete the move. Without a put, the entries remain under the ordinary retention rules.

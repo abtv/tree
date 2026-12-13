@@ -8,6 +8,8 @@
 
 Single-line text uses its input bounds without measuring the caret. Multiline rich text uses live range rectangles. At an unbroken soft wrap, the most recent native insertion can place the caret on the next line while its collapsed range reports the end of the previous line. The projection retains one insertion point and checks the next character's rectangle only at that point near the wrap edge. A focus change, a native caret navigation key, or a primary pointer press in the editor clears the insertion hint. A multiline textarea uses one disposable mirror of its current text. The mirror copies individual computed font properties because Chromium can return an empty `font` shorthand when ligatures are disabled; inheriting body metrics would change wrapping and the measured caret line.
 
+`ReadOnlyOutline.tsx` refreshes the same projection after its own layout pass because a drawn caret can move without a native selection event or an App render. Its focused text element supplies the line height and selection direction. For a collapsed standard selection with no drawn mark, the projection uses `caretLineRect` at the supplied text offset.
+
 Writes occur only when band geometry changes, with no persistence or document-scale traversal. Cleanup removes decoration, listeners, observer and pending work; CSS suppresses the tint for drag and whole-node Visual feedback.
 
 #### 8.2.2 Rich Input Markup Synchronization
