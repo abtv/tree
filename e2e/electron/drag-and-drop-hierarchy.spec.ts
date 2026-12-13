@@ -231,7 +231,8 @@ describeForEachEditingMode('breadcrumb drag and drop', ({ mode }) => {
         await expect(source).toBeFocused()
 
         await startRowDrag(window, source)
-        await hoverBreadcrumb(window, '.location-root')
+        await expect(window.locator('.location-root')).toBeHidden()
+        await hoverBreadcrumb(window, '.location-bar')
 
         await expect(window.locator('body')).toHaveClass(/node-drag-invalid/)
         await expect(window.locator('.location-drop-target')).toHaveCount(0)

@@ -22,13 +22,13 @@ test(
     const row = (await editor.boundingBox())!
     const last = (await node(window, 2).boundingBox())!
     const status = (await window.locator('.status-bar').boundingBox())!
-    const topLevel = (await window.getByRole('button', { name: 'Top level' }).boundingBox())!
+    const bar = (await window.locator('.location-bar').boundingBox())!
     // The left list margin, the space below the rows, and the status and location bars around their controls.
     const blankAreas = [
       { x: 4, y: row.y + row.height / 2 },
       { x: size.width / 2, y: last.y + last.height + 60 },
       { x: size.width / 2, y: status.y + status.height / 2 },
-      { x: topLevel.x + topLevel.width + 200, y: topLevel.y + topLevel.height / 2 },
+      { x: size.width / 2, y: bar.y + bar.height / 2 },
     ]
     const blank = await window.evaluate(
       (points) =>

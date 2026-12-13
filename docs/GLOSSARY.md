@@ -106,7 +106,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Location bar** (product) — The fixed strip at the top of the window that shows the location path. `PRODUCT.md §2.2`. *Avoid:* toolbar, location toolbar. *In code:* `LocationBar.tsx`.
 
-**Location path** (product) — The root glyph, the ancestors and the current parent, in that order, shown in the location bar. `PRODUCT.md §2.2`. *Avoid:* breadcrumb. *In code:* `breadcrumbDropTargets`.
+**Location path** (product) — The route from the root through the ancestors to the current parent. On desktop the visible editable heading supplies the final segment. `PRODUCT.md §2.2`. *Avoid:* breadcrumb. *In code:* `breadcrumbDropTargets`.
 
 **Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
 

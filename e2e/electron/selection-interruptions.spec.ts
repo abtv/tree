@@ -184,11 +184,17 @@ test(
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'plain', text: 'alpha beta', children: [] },
-          { id: 'rich', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
+          {
+            id: 'branch',
+            text: 'Branch',
+            children: [
+              { id: 'plain', text: 'alpha beta', children: [] },
+              { id: 'rich', text, links: [{ start: 11, end: text.length, url: 'https://example.com' }], children: [] },
+            ],
+          },
         ],
       },
-      location: { currentParentId: null, selectedNodeId: 'plain' },
+      location: { currentParentId: 'branch', selectedNodeId: 'plain' },
     })
     // As above, only a visible native window loses real focus.
     const { app, window } = await launchTree(userDataDir, {

@@ -734,7 +734,9 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
 
-  const showsTabColumn = hasWorkspaceTabColumn(workspaceTabs) && !tabColumnHidden
+  const hasTabColumn = workspaceTabsAvailable && hasWorkspaceTabColumn(workspaceTabs)
+  const showsTabColumn = hasTabColumn && !tabColumnHidden
+  const tabColumnAction = showsTabColumn ? 'Hide Sidebar' : 'Show Sidebar'
 
   return (
     <main
@@ -808,6 +810,46 @@ export function App({
           onNavigate={navigateToAncestor}
           dropParentId={breadcrumbTarget}
         />
+      )}
+      {/* Electron processes drag regions in document order. Exclude the controls after the column and the bar. */}
+      {showsTabColumn && (
+        <button
+          type="button"
+          className={`tab-column-root${breadcrumbTarget === null ? ' location-drop-target' : ''}`}
+          aria-label="Open Top level"
+          disabled={!canChangeWorkspaceTab || globalSearchOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={trashOpen ? closeTrashView : () => store.navigateToRoot(prepareForPlaceChange())}
+        >
+          Top level
+        </button>
+      )}
+      {hasTabColumn && (
+        <button
+          type="button"
+          className="tab-column-toggle"
+          aria-label={tabColumnAction}
+          aria-expanded={showsTabColumn}
+          disabled={!canChangeWorkspaceTab || globalSearchOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => runWorkspaceTabAction('sidebar')}
+        >
+          <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="none">
+            <g stroke="currentColor" strokeWidth="1.5">
+              <rect x=".75" y=".75" width="18.5" height="14.5" rx="3" />
+              <path d="M7 .75v14.5" />
+            </g>
+            <path
+              d="M3.5 4.75h.75M3.5 8h.75M3.5 11.25h.75"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span aria-hidden="true" className="status-tooltip">
+            {tabColumnAction} {shortcuts.format({ key: 'S', withControl: true })}
+          </span>
+        </button>
       )}
       <GlobalSearchPopup
         openRef={openGlobalSearch}

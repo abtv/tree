@@ -72,7 +72,7 @@ test.describe('compact layout density', () => {
     // The location bar shares the window's top strip with the window controls.
     expect(bar).toMatchObject({ top: 0, height: 46 })
     expect(first.height).toBeCloseTo(25, 0)
-    expect(first.top - bar.bottom).toBeCloseTo(45, 0)
+    expect(first.top - bar.bottom).toBeCloseTo(35, 0)
 
     // The 27px status bar at the bottom takes the space of one row.
     await expect(node(window, 13)).toBeInViewport({ ratio: 1 })
@@ -115,9 +115,9 @@ test.describe('compact layout density', () => {
       const heading = await selectorRect(window, '.current-parent')
       const firstBefore = await rowRect(window, 0)
 
-      expect(heading.top - bar.bottom).toBeCloseTo(10, 0)
+      expect(heading.top - bar.bottom).toBeCloseTo(0, 0)
       expect(firstBefore.top - heading.bottom).toBeCloseTo(5, 0)
-      expect(firstBefore.top - bar.bottom).toBeCloseTo(45, 0)
+      expect(firstBefore.top - bar.bottom).toBeCloseTo(35, 0)
       expect((await selectorRect(window, '.drop-zone-start')).height).toBe(0)
       expect((await selectorRect(window, '.drop-zone-end')).height).toBe(0)
 

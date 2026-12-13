@@ -133,11 +133,12 @@ test.describe('windowed node list', () => {
       await window.mouse.move(receivingBox.x + 30, receivingBox.y + receivingBox.height / 2)
 
       await expect(receivingRow).toHaveClass(/node-row-drop-on/)
+      await expect(window.locator('.location-current')).toBeVisible()
 
       const clip = await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight }))
 
-      // The mode-toggle suite owns the Vim status label in this image.
-      await expect(window).toHaveScreenshot('windowed-unfocused-drag-scrolled-vim.png', { clip })
+      // Preserve the heading's scroll timeline while capturing its name in the toolbar.
+      await expect(window).toHaveScreenshot('windowed-unfocused-drag-scrolled-vim.png', { clip, animations: 'allow' })
 
       await window.keyboard.press('Escape')
       await window.mouse.up()

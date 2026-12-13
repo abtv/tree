@@ -99,15 +99,15 @@ test(
         .evaluate((element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')),
     ).toBe('no-drag')
 
-    // Every title starts at the same place, the top level is named beside its icon, and no shortcut hints show.
+    // The fixed row and the other titles share a leading inset. No shortcut hints show.
     await expect(shown.nth(0).locator('.workspace-tab-text')).toHaveText('Top level')
-    await expect(shown.nth(0).locator('.workspace-tab-root svg')).toHaveCount(1)
+    await expect(shown.nth(0).locator('.workspace-tab-icon')).toHaveCount(0)
     await expect(shown.nth(1)).toHaveText('Tree project')
     await expect(window.locator('.workspace-tab-shortcut')).toHaveCount(0)
     const textStarts = await window
       .locator('.workspace-tab:nth-child(-n+4) .workspace-tab-text')
       .evaluateAll((texts) => texts.map((text) => Math.round(text.getBoundingClientRect().x)))
-    expect(new Set(textStarts.slice(1)).size).toBe(1)
+    expect(new Set(textStarts).size).toBe(1)
     const longTitle = await shown
       .nth(3)
       .locator('.workspace-tab-text')
@@ -122,6 +122,7 @@ test(
     await expect(shown.last()).toBeInViewport({ ratio: 1 })
     expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
     expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    expect(await shown.first().boundingBox()).toEqual(boxes[0])
 
     await window.keyboard.press('Meta+3')
 
@@ -421,7 +422,8 @@ test(
     ))!
 
     expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
-    expect((await window.locator('.location-root svg').boundingBox())!.x).toBeGreaterThan(controls.x + 60)
+    await expect(window.locator('.location-root')).toBeHidden()
+    await expect(window.locator('.tab-column-toggle')).toHaveCount(0)
 
     await window.keyboard.press('Meta+w')
 
@@ -436,6 +438,12 @@ test(
 
     await expect(window.locator('.local-search-panel')).toHaveCount(1)
     expect(app.process().exitCode).toBeNull()
+
+    await window.keyboard.press('Escape')
+    await window.locator('[data-node-id="a"] .node-enter-control').click()
+
+    await expect(parent(window)).toHaveValue('Alpha renamed')
+    expect((await window.locator('.location-root svg').boundingBox())!.x).toBeGreaterThan(controls.x + 60)
   },
 )
 
@@ -663,12 +671,30 @@ test(
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.4
 test('selects, closes and reorders tabs with the pointer', { tag: ['@linux', '@input'] }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, { ...seed, ...savedPlaces(null, 'a', 'b') })
+  const gamma = { id: 'c', text: 'Gamma', children: [{ id: 'c1', text: 'Gamma one', children: [] }] }
+  seedDocument(userDataDir, {
+    ...savedPlaces('c', 'a', null, 'b'),
+    document: { roots: [...seed.document.roots, gamma] },
+    location: { currentParentId: 'c', selectedNodeId: 'c1' },
+  })
   const { window } = await launchTree(userDataDir, { vimPreference: false })
   await visitSearch(window, 'Alpha one')
   await visitSearch(window, 'Beta one')
 
-  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
+  const order = ['Gamma', 'Alpha', 'Top level', 'Beta']
+  expect(await titles(window)).toEqual(order)
+
+  const root = window.getByRole('tab', { name: 'Top level' })
+  const fixed = (await root.boundingBox())!
+  const x = fixed.x + fixed.width / 2
+  await window.mouse.move(x, fixed.y + fixed.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(x, fixed.y + 100, { steps: 6 })
+  await window.mouse.up()
+
+  expect(await titles(window)).toEqual(order)
+  expect(await activeIndex(window)).toBe(2)
+  expect(await root.boundingBox()).toEqual(fixed)
 
   await tabs(window).nth(1).click()
 
@@ -678,19 +704,19 @@ test('selects, closes and reorders tabs with the pointer', { tag: ['@linux', '@i
 
   // Dragging the first tab down in small steps to the end moves it there and makes it active.
   const firstTab = (await tabs(window).nth(0).boundingBox())!
-  const lastSlot = (await tabs(window).nth(2).boundingBox())!
-  const x = firstTab.x + firstTab.width / 2
+  const lastSlot = (await tabs(window).nth(3).boundingBox())!
+  expect(firstTab.y).toBeGreaterThan(fixed.y + fixed.height)
   await window.mouse.move(x, firstTab.y + firstTab.height / 2)
   await window.mouse.down()
   for (let y = firstTab.y + firstTab.height / 2; y < lastSlot.y + lastSlot.height; y += 6) await window.mouse.move(x, y)
   await window.mouse.up()
 
-  expect(await titles(window)).toEqual(['Alpha', 'Beta', 'Top level'])
-  expect(await activeIndex(window)).toBe(2)
-  await expect(window.locator('.workspace-tab-active .workspace-tab-root svg')).toHaveCount(1)
+  expect(await titles(window)).toEqual(['Alpha', 'Top level', 'Beta', 'Gamma'])
+  expect(await activeIndex(window)).toBe(3)
+  expect(await root.boundingBox()).toEqual(fixed)
 
   // A fast pointer passes two tabs in one upward move.
-  const lastTab = (await tabs(window).nth(2).boundingBox())!
+  const lastTab = (await tabs(window).nth(3).boundingBox())!
   const pitch = lastTab.y - firstTab.y
   await window.mouse.move(x, lastTab.y + lastTab.height / 2)
   await window.mouse.down()
@@ -698,13 +724,20 @@ test('selects, closes and reorders tabs with the pointer', { tag: ['@linux', '@i
   await window.mouse.move(x, lastTab.y + lastTab.height / 2 - pitch)
   await window.mouse.up()
 
-  expect(await titles(window)).toEqual(['Top level', 'Alpha', 'Beta'])
+  expect(await titles(window)).toEqual(order)
+  expect(await root.boundingBox()).toEqual(fixed)
+
+  await root.hover()
+  await root.locator('.workspace-tab-close').click()
+
+  expect(await titles(window)).toEqual(['Gamma', 'Alpha', 'Beta'])
+  expect(await window.locator('.tab-column-root').boundingBox()).toEqual(fixed)
 
   // The close button of an inactive tab closes only that tab; a middle click closes another one.
   await tabs(window).nth(2).hover()
   await tabs(window).nth(2).locator('.workspace-tab-close').click()
 
-  expect(await titles(window)).toEqual(['Top level', 'Alpha'])
+  expect(await titles(window)).toEqual(['Gamma', 'Alpha'])
   expect(await activeIndex(window)).toBe(0)
 
   await expect(window.locator('.workspace-tab-new')).toHaveCount(0)

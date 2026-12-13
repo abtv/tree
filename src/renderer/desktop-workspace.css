@@ -5,7 +5,12 @@
   --workspace-surface: color-mix(in srgb, white 68%, var(--color-background));
   --workspace-selection: color-mix(in srgb, var(--color-text) 10%, var(--workspace-surface));
   --workspace-hairline: color-mix(in srgb, var(--color-text) 13%, transparent);
-  --workspace-tab-shadow: #0002;
+  --workspace-accent: var(--color-node-mark-focus);
+  --workspace-star: #a97221;
+  --workspace-muted: color-mix(in srgb, var(--color-secondary) 60%, var(--color-text));
+  --workspace-guide: color-mix(in srgb, var(--color-secondary) 25%, transparent);
+  --workspace-panel: var(--workspace-surface);
+  --workspace-choice: color-mix(in srgb, var(--workspace-accent) 12%, var(--workspace-panel));
   --workspace-panel-shadow: #0003;
   --workspace-match: #ffe49b;
   --workspace-match-ink: #31291c;
@@ -27,8 +32,16 @@
   --number-column-min: calc(var(--workspace-heading-start) - 20px - 4px);
 }
 
+:root[data-desktop]:is([data-appearance='gray'], [data-appearance='white']) {
+  --workspace-accent: var(--color-text);
+  --workspace-star: var(--workspace-muted);
+  --workspace-choice: color-mix(in srgb, var(--color-text) 8%, var(--workspace-panel));
+}
+
 @media (prefers-color-scheme: dark) {
   :root[data-desktop] {
+    --workspace-star: var(--color-level-1);
+    --workspace-panel: color-mix(in srgb, black 20%, var(--color-background));
     --workspace-surface: color-mix(in srgb, white 6%, var(--color-background));
     --workspace-match: #84662e;
     --workspace-match-ink: #fff4dc;
@@ -39,21 +52,109 @@
    macOS toolbar does (`docs/PRODUCT.md` §20.5). Its empty space drags the window; the path keeps its clicks. */
 .tree-app {
   --location-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
+  --toolbar-button-size: 32px;
+  --toolbar-button-start: calc(var(--window-button-inset) * 1.5 + var(--window-buttons-width));
+  timeline-scope: --content-scroll, --note-heading;
 }
 .location-bar {
   -webkit-app-region: drag;
 }
+.scroll-viewport:not([inert]) .current-parent-input {
+  view-timeline: --note-heading block;
+}
+.tree-app:has(> .scroll-viewport:not([inert]) .current-parent)::before {
+  animation-timeline: --note-heading;
+  animation-range: exit-crossing 0px exit-crossing 16px;
+}
+/* Let the editable heading finish the path until its last line scrolls out of view. */
+.tree-app:has(> .scroll-viewport:not([inert])) > .location-bar {
+  border-bottom: 0;
+}
+.tree-app:has(> .scroll-viewport:not([inert])) .location-segment:has(> .location-current) {
+  visibility: hidden;
+  max-width: 0;
+  animation-name: show-current-location;
+  animation-timeline: --note-heading;
+  animation-range: exit-crossing 0% exit-crossing 100%;
+  animation-timing-function: step-end;
+  animation-fill-mode: both;
+}
+@keyframes show-current-location {
+  to {
+    visibility: visible;
+    max-width: 100%;
+  }
+}
 .location-bar > * {
   -webkit-app-region: no-drag;
 }
-/* Without the tab column, the path starts after the window controls. */
+/* Leave the window controls and the toggle clear when the column closes. */
 .tree-app:not(.tree-app-tab-column) .location-bar {
-  padding-inline-start: calc(var(--window-button-inset) + var(--window-buttons-width));
+  padding-inline-start: var(--toolbar-button-start);
+}
+.tree-app:not(.tree-app-tab-column):has(> .tab-column-toggle) .location-bar {
+  --toolbar-button-gap: 12px;
+  padding-inline-start: calc(var(--toolbar-button-start) + var(--toolbar-button-size) + var(--toolbar-button-gap));
+}
+.tree-app:not(.tree-app-tab-column):has(> .tab-column-toggle) .location-root::after {
+  content: '';
+  position: absolute;
+  inset-block: 7px;
+  inset-inline-start: calc(var(--toolbar-button-gap) / -2);
+  width: 1px;
+  background: color-mix(in srgb, var(--color-text) 22%, transparent);
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+.tab-column-toggle {
+  position: absolute;
+  z-index: 4;
+  top: calc((var(--location-bar-height) - var(--toolbar-button-size)) / 2);
+  left: var(--toolbar-button-start);
+  -webkit-app-region: no-drag;
+}
+.tab-column-toggle,
+.location-root {
+  display: grid;
+  place-items: center;
+  width: var(--toolbar-button-size);
+  height: var(--toolbar-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--workspace-muted);
+}
+:is(.tab-column-toggle, .location-root) svg {
+  pointer-events: none;
+}
+body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+:is(.tab-column-toggle, .location-root):enabled:active {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+:is(.tab-column-toggle, .location-root):focus-visible {
+  outline: 2px solid var(--color-node-mark-focus);
+  outline-offset: -2px;
+}
+.tab-column-toggle .status-tooltip {
+  /* Start below the glyph, clear of both Top level and the heading. */
+  inset: calc(50% + 11px) auto auto 50%;
+  padding-block: 2px;
+  font-family: var(--workspace-font);
+}
+.tab-column-toggle:enabled:hover:not(:active) .status-tooltip,
+.tab-column-toggle:focus-visible .status-tooltip {
+  visibility: visible;
+  transition: visibility 0s 500ms;
 }
 /* Workspace tabs form a column at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
    The column runs the full window height. The window controls sit in its top inset, which drags the window. A narrow
    window narrows the column so the content keeps at least 360px. */
 .tree-app-tab-column {
+  --root-row-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
   --tab-column-width: min(var(--tab-column-requested-width, 200px), max(120px, calc(100vw - 360px)));
   padding-inline-start: var(--tab-column-width);
 }
@@ -76,9 +177,9 @@
   width: min(420px, calc(100% - var(--tab-column-width) - 24px));
 }
 .workspace-tab-column {
-  --tab-list-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
+  --tab-list-top: calc(var(--root-row-top) + 40px);
   timeline-scope: --tab-scroll;
-  --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 13%, var(--color-background));
+  --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 10%, var(--color-background));
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 2;
@@ -86,7 +187,7 @@
   flex-direction: column;
   box-sizing: border-box;
   width: var(--tab-column-width);
-  /* The tabs start right below the window controls. */
+  /* Reserve the space below the window controls for Top level. */
   padding: var(--tab-list-top) var(--chrome-inset) var(--chrome-inset);
   background: var(--workspace-tab-recess);
   box-shadow: inset -1px 0 var(--workspace-hairline);
@@ -122,6 +223,19 @@
   overflow-y: auto;
   -webkit-app-region: no-drag;
 }
+/* Separate the existing tab groups without changing row heights or drag distances. */
+.workspace-tab:has(> .node-star) + .workspace-tab:not(:has(> .node-star), .workspace-tab-dragging)::before,
+.workspace-tab:has(> .node-mark) + .workspace-tab:not(:has(> .node-mark), .workspace-tab-dragging)::before,
+.workspace-tab:has(> .node-star, > .node-mark)
+  + .workspace-tab-root
+  + .workspace-tab:not(.workspace-tab-dragging)::before {
+  content: '';
+  position: absolute;
+  inset: -4px 8px auto;
+  height: 1px;
+  background: var(--workspace-hairline);
+  pointer-events: none;
+}
 .workspace-tab-column::before,
 .workspace-tab-column::after {
   content: '';
@@ -156,17 +270,18 @@
   height: 30px;
   min-width: 0;
   padding-inline: 26px 8px;
-  border-radius: 8px;
-  color: var(--color-secondary);
-  font-weight: 500;
+  border-block: 2px solid transparent;
+  border-radius: 9px;
+  color: var(--workspace-muted);
+  font-weight: 450;
 }
 .workspace-tab:hover {
-  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess));
+  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess)) padding-box;
 }
 .workspace-tab-active,
 .workspace-tab-active:hover {
-  background: var(--workspace-surface);
-  box-shadow: 0 1px 3px var(--workspace-tab-shadow);
+  background: color-mix(in srgb, var(--workspace-accent) 17%, var(--workspace-tab-recess)) padding-box;
+  font-weight: 600;
   color: var(--color-text);
 }
 /* The dragged tab rides above its neighbors. */
@@ -256,21 +371,74 @@
   font-family: 'JetBrains Mono', monospace;
 }
 .location-bar {
-  padding-inline: var(--workspace-heading-start);
+  padding-inline: 8px var(--workspace-heading-start);
+  font-size: 13px;
+  color: var(--workspace-muted);
 }
-.location-bar:has(> .location-icon) {
-  padding-inline-start: 0;
-}
-.location-bar > .location-icon {
-  width: calc(var(--window-button-inset) + var(--window-button-size));
-  padding-inline-start: var(--window-button-inset);
-}
-.location-icon svg {
-  flex: none;
+.location-root {
+  margin-inline-end: 8px;
 }
 .location-root svg {
   width: 22px;
   height: 22px;
+}
+.location-root:only-child,
+.location-root + .location-segment > .location-separator {
+  display: none;
+}
+/* Keep the existing root destination above the scrolling tabs. Use the open tab when there is one. */
+.tab-column-root,
+.workspace-tab-root {
+  position: absolute;
+  top: var(--root-row-top);
+  left: var(--chrome-inset);
+  width: calc(var(--tab-column-width) - 2 * var(--chrome-inset));
+  z-index: 3;
+  -webkit-app-region: no-drag;
+}
+.tab-column-root {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px 0 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--workspace-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tab-column-root:hover,
+.tab-column-root.location-drop-target {
+  background: var(--color-disclosure-hover-background);
+}
+.workspace-tabs > .workspace-tab-root::before,
+.tab-column-root.location-drop-target::before,
+body:not(.node-drag-active) .tree-app-tab-column:has(.workspace-tab-root) .tab-column-root,
+body.node-drag-active .workspace-tab-root {
+  display: none;
+}
+.workspace-tab-column .workspace-tabs::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--tab-list-top) - 6px) 17px auto;
+  height: 1px;
+  background: var(--workspace-hairline);
+  pointer-events: none;
+}
+.location-current:not(.node-text-struck) {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.location-icon svg {
+  flex: none;
+}
+.browser-root-icon {
+  display: none;
+}
+.desktop-root-icon {
+  display: inline;
 }
 .location-separator {
   display: grid;
@@ -295,8 +463,14 @@
 .current-parent-input:not(.node-input-image-only) {
   padding-bottom: 0;
 }
+.scroll-viewport .editor-shell:not(.editor-shell-top-level) {
+  padding-top: 0;
+}
 .editor-shell-top-level {
   /* Keep root rows level with children below a one-line focused heading. */
+  padding-top: calc(var(--heading-line) + var(--workspace-row-gap));
+}
+.read-only-outline .editor-shell-top-level {
   padding-top: calc(10px + var(--heading-line) + var(--workspace-row-gap));
 }
 .note-size-status {
@@ -306,6 +480,33 @@
 }
 .node-row :is(.node-input, .node-text, .node-rule-text) {
   font-size: var(--note-size);
+}
+.node-enter-control-has-children ~ :is(.node-input, .node-text) {
+  font-weight: 560;
+}
+.node-disclosure-triangle {
+  --color-disclosure-arrow: var(--workspace-muted);
+}
+/* Continue the ancestors' bullet columns through wrapped rows. Drop feedback owns ::before. */
+.node-list .node-row:not([data-depth='0'], .node-row-drop-before)::before {
+  content: '';
+  position: absolute;
+  inset: -3px 100% 3px auto;
+  width: calc(var(--row-depth) * var(--row-indent));
+  background: linear-gradient(to right, transparent 10px, var(--workspace-guide) 10px 11px, transparent 11px) 0 0 /
+    var(--row-indent) 100%;
+  pointer-events: none;
+}
+.node-row:has(> .node-disclosure-triangle):not(.node-row-drop-before)::before {
+  mask: radial-gradient(
+    circle 9px at calc(100% - 10px) calc(var(--note-line) / 2 + 3px),
+    transparent 95%,
+    currentColor
+  );
+}
+.node-enter-control[data-starred='true'],
+.current-parent[data-starred='true'] {
+  --color-gutter-mark: var(--workspace-star);
 }
 .node-row :is(.node-input:not(.node-input-image-only), .node-text, .node-rule-text, .line-number) {
   line-height: var(--note-line);
@@ -349,6 +550,8 @@
 }
 .global-search-popup,
 .action-palette {
+  --color-shell-text: var(--workspace-muted);
+  --color-secondary: var(--workspace-muted);
   --panel-inset: 12px;
   --row-inset: 12px;
   --icon-width: 16px;
@@ -356,7 +559,7 @@
   --text-inset: calc(var(--row-inset) + var(--icon-width) + var(--column-gap));
   box-sizing: border-box;
   color: var(--color-text);
-  background: var(--workspace-surface);
+  background: var(--workspace-panel);
   border: 1px solid var(--workspace-hairline);
   border-radius: 16px;
   box-shadow:
@@ -381,7 +584,7 @@
   padding: 9px var(--row-inset) 9px calc(var(--text-inset) - 1px);
   flex: 1;
   width: auto;
-  background: var(--workspace-surface);
+  background: var(--workspace-panel);
   border-radius: 9px;
   font-size: 17px;
 }
@@ -391,7 +594,7 @@
   width: var(--icon-width);
   height: 18px;
   flex: none;
-  color: var(--color-shell-text);
+  color: var(--workspace-accent);
   background:
     radial-gradient(circle at 7px 7px, transparent 5px, currentColor 5.7px 6.7px, transparent 7.4px),
     linear-gradient(45deg, transparent 39%, currentColor 41% 59%, transparent 61%) 11px 11px / 5px 5px no-repeat;
@@ -405,10 +608,12 @@
 }
 .node-search-position {
   margin-right: var(--row-inset);
-  color: var(--color-text);
+  color: var(--workspace-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 .node-search-input:focus {
-  outline: 1px solid var(--color-shell-text);
+  outline: 2px solid var(--workspace-accent);
   outline-offset: -1px;
 }
 /* Chromium shows the clear button only while the field is focused or hovered; an inactive window has neither. */
@@ -468,7 +673,7 @@
   width: 13px;
   height: 13px;
   font-size: 0;
-  background: var(--color-gutter-mark);
+  background: var(--workspace-star);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
   transform: translateY(0.5px);
 }
@@ -510,7 +715,7 @@
 }
 .action-palette .command-row-selected,
 .global-search-popup .recent-node-row.command-row-selected {
-  background: var(--workspace-selection);
+  background: var(--workspace-choice);
   color: var(--color-text);
   box-shadow: none;
 }
@@ -611,4 +816,24 @@
 }
 .action-palette .command-count {
   margin: 0 auto 0 0;
+}
+.node-search-input::placeholder,
+.action-palette input::placeholder {
+  color: var(--workspace-muted);
+  opacity: 1;
+}
+.node-search-section-title,
+.action-group {
+  font-weight: 600;
+}
+.action-palette .command-shortcut:not(:empty) {
+  width: auto;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: var(--workspace-muted);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  box-shadow: inset 0 -1px var(--workspace-hairline);
+}
+.action-palette .command-row-selected .command-shortcut {
+  color: inherit;
 }

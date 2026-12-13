@@ -22,6 +22,7 @@ const tabs: WorkspaceTabs = {
   tabs: [{ id: 10, place: place(null) }, { id: 11 }, { id: 12, place: place('b') }],
   active: 1,
 }
+const movable: WorkspaceTabs = { tabs: [{ id: 10, place: place('b') }, ...tabs.tabs.slice(1)], active: 1 }
 
 function renderBar(state: WorkspaceTabs = tabs, canChange = true) {
   const handlers = { onSelect: vi.fn(), onClose: vi.fn(), onMove: vi.fn(), onResize: vi.fn() }
@@ -54,7 +55,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 // @requirement PRODUCT.md §27.4
-it('titles each tab by its place, names the top level beside its icon and shows no shortcut hints', () => {
+it('titles each tab by its place, pins Top level and shows no shortcut hints', () => {
   renderBar()
 
   const shown = screen.getAllByRole('tab')
@@ -67,9 +68,28 @@ it('titles each tab by its place, names the top level beside its icon and shows 
     'Projects',
     'Launch',
   ])
-  expect(shown[0]!.querySelector('.workspace-tab-root svg')).not.toBeNull()
-  expect(shown[1]!.querySelector('.workspace-tab-root')).toBeNull()
+  expect(shown[0]).toHaveClass('workspace-tab-root')
+  expect(shown[1]).not.toHaveClass('workspace-tab-root')
   expect(shown.map((tab) => tab.textContent)).toEqual(['Top level', 'Projects', 'Launch'])
+})
+
+// @requirement PRODUCT.md §27.4
+it('keeps the root mounted outside the visible slice without changing its number or moving it on drag', () => {
+  const many = Array.from({ length: 500 }, (_, id) => ({ id, place: place('b') }))
+  const { handlers } = renderBar({ tabs: [{ id: 501 }, ...many, { id: 502, place: place(null) }], active: 0 })
+  const root = screen.getByRole('tab', { name: 'Top level' })
+  const list = screen.getByRole('tablist')
+
+  expect(screen.getAllByRole('tab').length).toBeLessThan(100)
+  expect(root).toHaveAttribute('aria-posinset', '502')
+
+  fireEvent.pointerDown(root, { button: 0, pointerId: 1, clientY: 15 })
+  fireEvent.pointerMove(list, { pointerId: 1, clientY: 100 })
+  fireEvent.pointerUp(list, { pointerId: 1 })
+
+  expect(handlers.onSelect).toHaveBeenCalledWith(501)
+  expect(handlers.onMove).not.toHaveBeenCalled()
+  expect(root).not.toHaveClass('workspace-tab-dragging')
 })
 
 it('selects on press and closes on middle press or the close button', () => {
@@ -128,7 +148,7 @@ it('keeps editor focus when a tab, the column or its edge is pressed', () => {
 // @requirement PRODUCT.md §27.4
 it('reorders a dragged tab past half of its neighbor and follows the live order', () => {
   const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 30 } as DOMRect)
-  const { handlers } = renderBar()
+  const { handlers } = renderBar(movable)
   const [first] = screen.getAllByRole('tab')
   const list = screen.getByRole('tablist')
 
@@ -164,7 +184,7 @@ it('counts the gap between tabs in a slot, so the dragged tab stays under the po
         ? ({ rowGap: '2px' } as CSSStyleDeclaration)
         : computedStyle(element, pseudo),
     )
-  const { handlers } = renderBar()
+  const { handlers } = renderBar(movable)
   const [first] = screen.getAllByRole('tab')
   const list = screen.getByRole('tablist')
 

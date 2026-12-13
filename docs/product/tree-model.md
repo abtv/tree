@@ -68,7 +68,7 @@ Other rows retain their normal background and text contrast; hover does not tint
 
 The selected node keeps its bullet in the ordinary text color and has no more-options or selection-dot ornament. When the editable Tree current-parent heading has the caret, its active line uses the same full-width tint as a node row. Moving focus to a child moves the tint to that child.
 
-The current parent is presented above its children as a larger, bold, editable heading without a bullet.
+The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides follow the ancestor bullet columns through expanded rows, leaving the disclosure chevrons and drop markers clear.
 
 The first child is separated from the current-parent heading by the same compact vertical spacing used between node rows. A drag-and-drop target must not introduce an additional blank gap there.
 
@@ -122,17 +122,17 @@ Browsers may reserve Ctrl+L for their address bar; the command panel remains ava
 
 A thin location bar at the top of the application displays the current location.
 
-At the root level, the location bar displays only an outline-root glyph representing the implicit document container. The document container itself has no visible text label.
+On desktop, the location bar leaves the path empty at the root. Below the root it starts with a house button followed by the ancestors. The editable heading completes the path while any part of its text area remains in view. When the heading scrolls fully above the content area, its name appears as the last segment in the bar. Scrolling back restores the single heading. Deleted Nodes keeps its section and path in the bar (§27.6).
 
-The location icon is vertically centered in the bar. The root glyph has a `Top level` tooltip. Text path segments use the `›` separator.
+In the browser, the outline-root glyph represents the implicit document container. It appears alone at the root. Below the root it precedes every ancestor and the current parent, which always appears as the final segment.
 
-Below the root level, the bar displays the location path, beginning with the outline-root glyph and continuing through every ancestor to the current parent. The current parent is the final segment.
+The root control is vertically centered in the bar and has a `Top level` tooltip. The document container has no text label in the bar. The `›` separator appears between text segments and, in the browser, after the root glyph when a path follows it.
 
-The location path represents the current parent/location, not the selected child. The outline-root glyph and each ancestor segment are clickable navigation controls. Clicking the outline-root glyph returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
+The location path represents the current parent regardless of the selected child. Clicking the root control returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
 
 When the user clicks an ancestor in the location path, Tree restores the destination tab's selection if that place is already open on desktop (§27.5). Otherwise Tree selects the direct child on the path back to the previous location and places the caret at the beginning of its text. Clicking the current-parent segment does nothing.
 
-During a node drag, the root glyph below root level and every ancestor segment accept the dragged subtree as their last child (the last root for the glyph). The current-parent segment and the glyph at root level do not accept drops. Each segment's hit region spans its width and the bar's full height; an accepting segment shows the ordinary hover-surface color without animation or layout shift. Targets in the location bar take precedence over row targets; whitespace in the bar is invalid, and hovering the bar does not auto-scroll the list. A successful drop displays the destination's children and selects the moved node.
+During a node drag, every ancestor segment accepts the dragged subtree as its last child. Below the root, both the root control and the desktop column's fixed `Top level` row (§27.4) accept it as the last root. The current-parent segment and the root destination at root level reject drops. Each path segment's hit region spans its width and the bar's full height. An accepting target shows the ordinary hover-surface color without animation or layout shift. The location bar and tab column take precedence over row targets. Hovering either area does not scroll the list. Whitespace and other tabs reject the drop. A successful drop displays the destination's children and selects the moved node.
 
 The location bar is confined to a single line. When space is limited, shorter segments are preserved and longer segments are truncated first. A truncated segment ends with an ellipsis; its full text remains available as a tooltip. The bar never causes the window to scroll horizontally, regardless of path depth or segment length.
 
