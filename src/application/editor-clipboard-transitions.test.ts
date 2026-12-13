@@ -3,6 +3,107 @@ import type { Document } from '../domain/document'
 import { clipboardSelectionTransition, imagePasteTransition, textPasteTransition } from './editor-clipboard-transitions'
 
 describe('editor clipboard transitions', () => {
+  // @requirement PRODUCT.md §13
+  it.each([
+    ['https', 'http', 'http://old.example'],
+    ['old.example', 'new.example', 'https://new.example'],
+  ])('updates the link and caret when pasting over %s at a URL boundary', (part, text, url) => {
+    const original = 'https://old.example'
+    const links = [{ start: 0, end: original.length, url: original }]
+    const start = original.indexOf(part)
+
+    const result = textPasteTransition(
+      { roots: [{ id: 'root', text: original, links, children: [] }] },
+      { currentParentId: null, selectedNodeId: 'root' },
+      'root',
+      start,
+      { kind: 'text', text },
+      () => [],
+      start + part.length,
+    )
+
+    expect(result.document.roots[0]).toMatchObject({ text: url, links: [{ start: 0, end: url.length, url }] })
+    expect(result.focus).toEqual({ nodeId: 'root', cursor: start + text.length })
+  })
+
+  // @requirement PRODUCT.md §13.1
+  it.each(['https://old.example', 'See https://old.example', 'https://old.example here'])(
+    'respects the clipboard link before trailing punctuation when replacing "%s"',
+    (original) => {
+      const old = 'https://old.example'
+      const start = original.indexOf(old)
+      const links = [{ start, end: start + old.length, url: old }]
+      const url = 'https://new.example'
+      const pasted = [{ start: 0, end: url.length, url }]
+
+      const result = textPasteTransition(
+        { roots: [{ id: 'root', text: original, links, children: [] }] },
+        { currentParentId: null, selectedNodeId: 'root' },
+        'root',
+        0,
+        { kind: 'text', text: url + '.', links: pasted },
+        () => [],
+        original.length,
+      )
+
+      expect(result.document.roots[0]).toMatchObject({ text: url + '.', links: pasted })
+    },
+  )
+
+  // @requirement PRODUCT.md §13.1
+  it.each([
+    ['word', 'word'],
+    ['https://old.example', ':'],
+  ])('preserves the pasted link and its neighbors when editing "%s"', (target, selection) => {
+    const left = 'https://left.example'
+    const right = 'https://right.example'
+    const url = 'https://new.example'
+    const text = `${left} ${target} ${right}`
+    const offset = left.length + 1
+    const start = offset + target.indexOf(selection)
+    const end = start + selection.length
+    const link = (address: string, at: number) => ({ start: at, end: at + address.length, url: address })
+    const links = [link(left, 0), link(right, text.indexOf(right))]
+    if (target !== selection) links.splice(1, 0, link(target, offset))
+
+    const result = textPasteTransition(
+      { roots: [{ id: 'root', text, links, children: [] }] },
+      { currentParentId: null, selectedNodeId: 'root' },
+      'root',
+      start,
+      { kind: 'text', text: url + '.', links: [link(url, 0)] },
+      () => [],
+      end,
+    )
+
+    const expected = text.slice(0, start) + url + '.' + text.slice(end)
+    expect(result.document.roots[0]).toMatchObject({
+      text: expected,
+      links: [link(left, 0), link(url, start), link(right, expected.indexOf(right))],
+    })
+  })
+
+  // @requirement PRODUCT.md §13.1
+  it('keeps a pasted link distinct immediately after an existing URL without a selection', () => {
+    const first = 'https://one.example/'
+    const second = 'https://two.example'
+    const link = { start: 0, end: first.length, url: first }
+
+    const result = textPasteTransition(
+      { roots: [{ id: 'root', text: first, links: [link], children: [] }] },
+      { currentParentId: null, selectedNodeId: 'root' },
+      'root',
+      first.length,
+      { kind: 'text', text: second, links: [{ start: 0, end: second.length, url: second }] },
+      () => [],
+    )
+
+    expect(result.document.roots[0]?.links).toEqual([
+      link,
+      { start: first.length, end: first.length + second.length, url: second },
+    ])
+  })
+
   // @requirement PRODUCT.md §13.1
   // @requirement PRODUCT.md §14
   it.each(['\r\n', '\r', '\n'])('preserves rich links in Tree paste with %j line endings', (lineBreak) => {

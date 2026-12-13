@@ -24,6 +24,10 @@ class ManualClock implements Clock {
     this.timers.delete(handle as number)
   }
 
+  public get pendingTimers(): number {
+    return this.timers.size
+  }
+
   public async advanceTo(time: number): Promise<void> {
     for (;;) {
       const due = [...this.timers.entries()]
@@ -242,7 +246,10 @@ describe('EditorSaveScheduler failure lifecycle', () => {
     expect(report).toHaveBeenLastCalledWith({ status: 'failure', error, lock: true })
     expect(scheduler.hasPendingChanges()).toBe(true)
 
+    scheduler.markPersistedChange()
     scheduler.markPersistedChangeWithoutDelay()
+    expect(clock.pendingTimers).toBe(0)
+
     await clock.advanceTo(IDLE * 10)
 
     expect(save).toHaveBeenCalledTimes(3)
@@ -315,7 +322,7 @@ describe('EditorSaveScheduler failure lifecycle', () => {
     expect(locked()).toBe(true)
   })
 
-  it('discards a queued write when the in-flight third attempt fails', async () => {
+  it('discards a queued write and cancels the idle save for a later edit when the third attempt fails', async () => {
     const { clock, save, scheduler, locked } = createHarness()
     save.mockRejectedValueOnce(new Error('first')).mockRejectedValueOnce(new Error('second'))
     scheduler.markPersistedChange()
@@ -331,8 +338,13 @@ describe('EditorSaveScheduler failure lifecycle', () => {
     scheduler.requestImmediateSave()
     await settle()
     scheduler.requestSave()
+    scheduler.noteChange(1, false)
+    expect(clock.pendingTimers).toBe(1)
+
     reject(new Error('third'))
     await expect(scheduler.flush()).rejects.toThrow('third')
+
+    expect(clock.pendingTimers).toBe(0)
     await clock.advanceTo(IDLE * 10)
 
     expect(save).toHaveBeenCalledTimes(3)

@@ -457,10 +457,13 @@ describe('PersistenceCoordinator', () => {
     expect(onResult).not.toHaveBeenCalled()
   })
 
-  it('retries a failed cleanup on the next flush without a new request or a document save', async () => {
+  it('shares a cleanup failure with an overlapping flush and retries only when idle', async () => {
     const save = vi.fn(async () => undefined)
     const cleanupAttachments = vi.fn(async () => undefined).mockRejectedValueOnce(new Error('cleanup failed'))
-    const onResult = vi.fn()
+    let overlapping: Promise<void> | undefined
+    const onResult = vi.fn().mockImplementationOnce(() => {
+      overlapping = coordinator.flush()
+    })
     const coordinator = new PersistenceCoordinator(
       { save, cleanupAttachments },
       {
@@ -476,6 +479,9 @@ describe('PersistenceCoordinator', () => {
     coordinator.requestAttachmentCleanup()
 
     await expect(coordinator.flush()).rejects.toThrow('cleanup failed')
+    await expect(overlapping).rejects.toThrow('cleanup failed')
+    expect(cleanupAttachments).toHaveBeenCalledOnce()
+
     await expect(coordinator.flush()).resolves.toBeUndefined()
 
     expect(cleanupAttachments).toHaveBeenCalledTimes(2)

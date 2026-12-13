@@ -52,7 +52,7 @@ describe('menu commands', () => {
     const command = source.getSnapshot()[0]!
 
     expect(command.aliases).toEqual([])
-    expect(Boolean(command.active({} as never))).toBe(false)
+    expect(command.active({} as never)).toBe(false)
   })
 
   // @requirement PRODUCT.md §20.2.28

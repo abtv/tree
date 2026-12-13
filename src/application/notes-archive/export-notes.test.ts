@@ -67,6 +67,12 @@ function source(head: unknown, images: Record<string, unknown>) {
   }
 }
 
+async function exportedState(head: PersistedEditorState) {
+  const { writer, entries } = recordingWriter()
+  await exportNotesArchive(source(head, {}), writer)
+  return validatePersistedState(JSON.parse(new TextDecoder().decode(entries[0]!.bytes)))
+}
+
 // @requirement PRODUCT.md §24.3
 describe('notes archive export', () => {
   it('writes the compact head first, then referenced images sorted by id', async () => {
@@ -125,7 +131,12 @@ describe('notes archive export', () => {
         selectedRowTop: 14,
         workspaceTabs: {
           active: 1,
-          list: [{ location: live.location, leftOrder: 2 }, { trash: true }, { location: next, selectedRowTop: 27 }],
+          list: [
+            { location: live.location, leftOrder: 3 },
+            { trash: true },
+            { location: next, selectedRowTop: 27, pinned: true },
+            { location: next, leftOrder: 1 },
+          ],
         },
       },
     )
@@ -144,9 +155,70 @@ describe('notes archive export', () => {
       view: {
         expandedIds: [],
         selectedRowTop: 27,
-        workspaceTabs: { active: 1, list: [{ location: live.location, leftOrder: 0 }, {}] },
+        workspaceTabs: {
+          active: 1,
+          list: [{ location: live.location, leftOrder: 1 }, { pinned: true }, { location: next, leftOrder: 0 }],
+        },
       },
     })
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('removes deleted branches even when the Archive tab is closed', async () => {
+    const live = stateWithImages([])
+    const head = serializeState(
+      { ...live.document, trash: [{ id: 'gone', text: 'Deleted', children: [] }] },
+      live.location,
+      { expandedIds: [], selectedRowTop: 12 },
+    )
+
+    expect(await exportedState(head)).toEqual({ ...live, view: head.view })
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('exports the underlying notes without a tab list when only Archive is open', async () => {
+    const live = stateWithImages([])
+    const head = serializeState(live.document, live.location, {
+      expandedIds: [],
+      workspaceTabs: { active: 0, list: [{ trash: true }] },
+    })
+
+    expect(await exportedState(head)).toEqual(live)
+  })
+
+  // @requirement PRODUCT.md §27.1
+  it('keeps the active notes tab and scroll position when removing an inactive Archive tab', async () => {
+    const live = stateWithImages([])
+    const head = serializeState(live.document, live.location, {
+      expandedIds: [],
+      selectedRowTop: 35,
+      workspaceTabs: { active: 1, list: [{ trash: true, location: live.location }, {}, { location: live.location }] },
+    })
+
+    const exported = await exportedState(head)
+
+    expect(exported.location).toEqual(live.location)
+    expect(exported.view).toEqual({
+      expandedIds: [],
+      selectedRowTop: 35,
+      workspaceTabs: { active: 0, list: [{}, { location: live.location }] },
+    })
+  })
+
+  // @requirement PRODUCT.md §27.3
+  it('falls back to live notes when the tab left of Archive names a deleted node', async () => {
+    const live = stateWithImages([])
+    const stale = { currentParentId: null, selectedNodeId: 'gone' }
+    const head: PersistedEditorState = {
+      ...live,
+      version: 9,
+      view: {
+        expandedIds: [],
+        workspaceTabs: { active: 1, list: [{ location: stale, selectedRowTop: 17 }, { trash: true }] },
+      },
+    }
+
+    expect(await exportedState(head)).toEqual(live)
   })
 
   it('skips and counts referenced images that are missing or unusable', async () => {

@@ -69,6 +69,13 @@ describe('locateChangeSite', () => {
     })
   })
 
+  it('locates a redone split at the cut in the original note before the added sibling', () => {
+    const before = tree(node('a', 'abcd'))
+    const after = tree(node('a', 'ab'), node('b', 'cd'))
+
+    expect(locateChangeSite(before, after)).toEqual({ nodeId: 'a', parentId: null, cursor: 2 })
+  })
+
   it('locates appended text at the end of the shorter text', () => {
     expect(locateChangeSite(tree(node('a', 'ab')), tree(node('a', 'abcd')))).toEqual({
       nodeId: 'a',

@@ -325,7 +325,9 @@ describe('allowed answer link', () => {
     ['another site', 'https://example.com/?d=data'],
     ['a document-shaped path on another site', 'https://example.com/document/d/example/edit'],
     ['an address without encryption', 'http://example.atlassian.net/browse/EX-1'],
+    ['a site root without encryption', 'http://example.atlassian.net/'],
     ['the Atlassian domain without a site name', 'https://atlassian.net/'],
+    ['an empty Atlassian site name', 'https://.atlassian.net/'],
     ['a name that only ends like the Atlassian domain', 'https://exampleatlassian.net/'],
     ['the Atlassian domain inside another host', 'https://example.atlassian.net.example.com/'],
     ['the Atlassian domain in the path', 'https://example.com/example.atlassian.net/'],
@@ -389,6 +391,7 @@ describe('Claude usage summary', () => {
     ['claude-opus-5', 'Opus 5'],
     ['claude-sonnet-4-20250514', 'Sonnet 4'],
     ['claude-3-5-haiku-20241022', 'claude-3-5-haiku-20241022'],
+    ['anthropic.claude-sonnet-4-20250514-v1:0', 'anthropic.claude-sonnet-4-20250514-v1:0'],
     ['local-model', 'local-model'],
   ])('shows the model %s as %s', (model, label) => {
     expect(agentUsageSummary({ model, inputTokens: 1, outputTokens: 1, deniedTools: 0 })).toBe(

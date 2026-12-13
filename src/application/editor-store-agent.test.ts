@@ -148,11 +148,14 @@ describe('Claude answers in the editor store', () => {
   // @requirement PRODUCT.md §28.3
   it('records the pending request with its tab and start time and follows the reported activity', async () => {
     const f = await setup()
+    const published = vi.fn(() => ready(f.store).agentRequests)
+    f.store.subscribe(published)
 
     void f.store.evaluateWithAgent('alpha-child')
     f.report('alpha', 'WebSearch: weather')
     f.report('other-list', 'thinking')
 
+    expect(published).toHaveLastReturnedWith([expect.objectContaining({ activity: 'WebSearch: weather' })])
     expect(ready(f.store).agentRequests).toEqual([
       {
         conversation: 'alpha',
@@ -174,6 +177,23 @@ describe('Claude answers in the editor store', () => {
     expect(f.store.canAskAgent()).toBe(false)
     expect(f.askAgent).not.toHaveBeenCalled()
     expect(ready(f.store).agentRequests).toBeUndefined()
+  })
+
+  // @requirement PRODUCT.md §28.2
+  it('discards an answer arriving after the editor has sealed writes for quit', async () => {
+    const f = await setup()
+    const before = ready(f.store).document
+    const asking = f.store.evaluateWithAgent('alpha')
+    const quit = new AbortController()
+    await f.store.flushPersistence({ sealEditsUntil: quit.signal })
+
+    f.answer('top-level').resolve({ text: 'Late', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } })
+    await asking
+
+    expect(ready(f.store).document).toBe(before)
+    expect(ready(f.store).agentRequests).toBeUndefined()
+    expect(ready(f.store).agentNotices).toBeUndefined()
+    quit.abort()
   })
 
   // @requirement PRODUCT.md §28.5
@@ -227,10 +247,13 @@ describe('Claude answers in the editor store', () => {
   it('answers one question at a time in a list and says so for fifteen seconds', async () => {
     const f = await setup()
     void f.store.evaluateWithAgent('alpha')
+    const published = vi.fn(() => ready(f.store).agentNotices)
+    f.store.subscribe(published)
 
     await f.store.evaluateWithAgent('beta')
 
     expect(f.askAgent).toHaveBeenCalledOnce()
+    expect(published).toHaveLastReturnedWith({ [tabId(f.store)]: 'Claude is still answering in this list.' })
     expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
 
     await vi.advanceTimersByTimeAsync(15_000)

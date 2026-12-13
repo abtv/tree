@@ -70,12 +70,12 @@ describe('Archive cuts', () => {
     expect(ready(store).document.roots[0]!.id).not.toBe('a')
   })
 
-  it('keeps unrelated deletions and exchanges a Visual selection for the cut only once', async () => {
+  it.each(['p', 'P'] as const)('completes a cut only once when Visual %s replaces a branch', async (command) => {
     const { store } = await open({ workspaceTabs: true })
     const nodes = store.deleteSiblingRange(1)!
     const source = { nodes, sourceIds: ['a'] }
 
-    store.applyNodeVisual('p', 'other', 'other', source)
+    store.applyNodeVisual(command, 'other', 'other', source)
 
     expect(ready(store).document.trash).toEqual([document.roots[1]])
     const inserted = ready(store).location.selectedNodeId
@@ -208,6 +208,178 @@ function enter(store: EditorStore, measure: (top: number) => void, nodeId: strin
 // @requirement PRODUCT.md §27.1
 // @requirement PRODUCT.md §27.3
 describe('workspace tabs in the editor', () => {
+  it.each(['enter', 'leave', 'root', 'search', 'archive'] as const)(
+    'waits for a paste before navigating by %s',
+    async (action) => {
+      const { store } = await open({ workspaceTabs: true })
+      store.enter()
+      store.selectNode('x', 0)
+      const paste = store.paste('x', 0, async () => ({ kind: 'text', text: 'new ' }))
+
+      if (action === 'enter') store.enter(0, 'b')
+      if (action === 'leave') store.leave(0)
+      if (action === 'root') store.showRootTab(0)
+      if (action === 'search') store.openSearchResult('c', 0)
+      if (action === 'archive') store.openWorkspaceTab(0, 'trash')
+
+      expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+      expect(store.getWorkspaceTabs().tabs).toHaveLength(1)
+      await paste
+
+      expect(ready(store).document.roots[0]!.children[1]!.text).toBe('new x text')
+      if (action === 'archive') {
+        expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ place: { cursor: 4 } }, { trash: true }] })
+      } else if (action === 'enter' || action === 'search') {
+        expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+      } else {
+        expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+      }
+    },
+  )
+
+  it('keeps the caret published by a paste when the tab switch prepares with a stale caret', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'new ' }))
+
+    store.switchWorkspaceTab(0, 0, () => 0)
+    await paste
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'a', cursor: 4 })
+  })
+
+  it('cancels a pending switch when the active tab is chosen again before paste completes', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'X' }))
+
+    store.switchWorkspaceTab(0, 0)
+    store.switchWorkspaceTab(1, 0)
+    await paste
+
+    expect(store.getWorkspaceTabs().active).toBe(1)
+    expect(ready(store).focus.cursor).toBe(1)
+  })
+
+  it('abandons a deferred Enter when its target is deleted before the clipboard returns', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'late' }))
+    store.enter(0)
+
+    store.deleteSelected()
+    await paste
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).document.roots).toEqual([document.roots[1]])
+  })
+
+  it('keeps the active tab and its pending edit when preparation refuses a switch or close', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    const before = store.getWorkspaceTabs()
+    const finish = vi.fn(() => false)
+    store.registerPendingEditFinisher(finish)
+
+    store.switchWorkspaceTab(0, 0, () => false)
+    const closed = store.closeWorkspaceTab(1, () => false)
+
+    expect(closed).toBe(false)
+    expect(store.getWorkspaceTabs()).toBe(before)
+    expect(finish).not.toHaveBeenCalled()
+  })
+
+  it('does not expand the original branch when duplicating it', async () => {
+    const { store } = await open({ workspaceTabs: true })
+
+    expect(store.addOutlineItem('duplicate')).toBe(true)
+
+    expect(store.getVisibleRows().map((row) => row.node.text)).toEqual(['a', 'a', 'Alex is here'])
+  })
+
+  it('reuses Archive at index zero when opening it again from notes', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0, 'trash')
+    store.moveWorkspaceTab(1, 0)
+    store.switchWorkspaceTab(1, 0)
+
+    store.openWorkspaceTab(0, 'trash')
+
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ trash: true }, {}] })
+  })
+
+  it('does not retry a refused tab close after an unrelated paste', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    const prepare = vi.fn(() => false as const)
+    const paste = store.paste('a', 0, async () => ({ kind: 'text', text: 'X' }))
+
+    expect(store.closeWorkspaceTab(1, prepare)).toBe(true)
+    await paste
+    await store.paste('a', 1, async () => ({ kind: 'text', text: 'Y' }))
+
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(store.getWorkspaceTabs().tabs).toHaveLength(2)
+  })
+
+  it('records the prepared caret on an immediate switch', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openWorkspaceTab(0)
+    store.selectNode('other', 0)
+    const version = ready(store).structuralVersion
+
+    store.switchWorkspaceTab(0, 0, () => 5)
+    expect(ready(store).structuralVersion).toBeGreaterThan(version)
+    store.switchWorkspaceTab(1, 0)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5 })
+  })
+
+  it('publishes a new background tab when a node is starred without changing the selection', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    const published = vi.fn(() => store.getWorkspaceTabs())
+    store.subscribeWorkspaceTabs(published)
+
+    store.toggleStarNode('other')
+
+    expect(published).toHaveLastReturnedWith(
+      expect.objectContaining({ active: 1, tabs: [expect.objectContaining({ flag: 'starred' }), expect.anything()] }),
+    )
+    expect(ready(store).location.selectedNodeId).toBe('a')
+  })
+
+  // @requirement PRODUCT.md §27.5
+  it('leaves a starred tab with its caret intact when entering a different branch', async () => {
+    const { store, saves } = await open({ workspaceTabs: true })
+    store.enter()
+    store.toggleStarNode('a')
+    store.selectNode('x', 0)
+    await store.flushPersistence()
+    const finish = vi.fn(() => false)
+    store.registerPendingEditFinisher(finish)
+    const read = vi.fn(() => 75)
+    store.registerSelectedRowTopReader(read)
+    store.search.begin({ nodeId: 'x', offset: 0 })
+    store.search.edit('text')
+    const version = ready(store).structuralVersion
+
+    store.enter(3, 'b')
+
+    expect(finish).toHaveBeenCalledOnce()
+    expect(store.search.session.getSnapshot().visible).toBe(false)
+    expect(read).toHaveBeenCalledWith('b')
+    expect(ready(store).structuralVersion).toBeGreaterThan(version)
+    expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ flag: 'starred' }, {}] })
+    expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+    await store.flushPersistence()
+    expect(saves.at(-1)?.location).toEqual(ready(store).location)
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus.cursor).toBe(3)
+  })
+
   it('finishes a paste before closing the requested tabs and honors the latest selection', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.openWorkspaceTab(0)
@@ -219,8 +391,8 @@ describe('workspace tabs in the editor', () => {
     })
     const paste = store.paste('a', 0, () => clipboard)
 
-    store.closeWorkspaceTab()
-    store.closeWorkspaceTab(0)
+    expect(store.closeWorkspaceTab()).toBe(true)
+    expect(store.closeWorkspaceTab(0)).toBe(true)
     store.switchWorkspaceTab(1, 0)
     expect(store.getWorkspaceTabs().tabs.map((tab) => tab.id)).toEqual([0, 1, 2, 3])
     release({ kind: 'text', text: 'X' })
@@ -672,6 +844,17 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus.returnRowTop).toBeUndefined()
   })
 
+  it('selects the surviving root when a different tab deletes the saved top-level selection', async () => {
+    const { store } = await open()
+    store.openWorkspaceTab(0)
+    store.deleteSelected()
+
+    store.switchWorkspaceTab(0, 0)
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 0 })
+  })
+
   // @requirement PRODUCT.md §2.4
   it('moves a selection that a fold made in another tab hides to its nearest displayed ancestor', async () => {
     const { store, measure } = await open()
@@ -800,6 +983,22 @@ describe('workspace tabs in the editor', () => {
     expect(store.closeWorkspaceTab()).toBe(true)
 
     expect(finished).toBe(2)
+  })
+
+  it.each(['archive', 'root'] as const)('finishes a buffered edit before opening %s', async (target) => {
+    const { store } = await open({ workspaceTabs: true })
+    store.enter()
+    const finish = vi.fn(() => {
+      store.editText('b', 'buffered')
+      return true
+    })
+    store.registerPendingEditFinisher(finish)
+
+    if (target === 'root') store.showRootTab(0)
+    else store.openWorkspaceTab(0, 'trash')
+
+    expect(finish).toHaveBeenCalledOnce()
+    expect(ready(store).document.roots[0]!.children[0]!.text).toBe('buffered')
   })
 
   it('ends the typing session when the active tab is left, so later typing is another undo step', async () => {

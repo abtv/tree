@@ -253,6 +253,7 @@ describe('editor command transitions', () => {
     if (transition === undefined) throw new Error('Expected a deletion transition.')
 
     expect(transition.document.roots[0]!.children.map((node) => node.id)).toEqual(['second'])
+    expect(transition.document.trash).toBeUndefined()
     expect(transition.location).toEqual({ currentParentId: 'root', selectedNodeId: 'second' })
     expect(transition.focus).toEqual({ nodeId: 'second', cursor: 0 })
   })
@@ -294,6 +295,21 @@ describe('editor command transitions', () => {
       location: { currentParentId: null, selectedNodeId: 'alpha1' },
       focus: { nodeId: 'alpha1', cursor: 3 },
     })
+  })
+
+  // @requirement PRODUCT.md §8.2
+  // @requirement PRODUCT.md §27.6
+  it('removes an image-only row on browser Backspace without archiving it', () => {
+    const keep = { id: 'keep', text: 'Keep', children: [] }
+    const image = { id: 'image', text: '', children: [], attachment: { id: 'picture', mimeType: 'image/png' as const } }
+
+    const result = deleteEmptySelectedTransition(
+      { roots: [keep, image] },
+      { currentParentId: null, selectedNodeId: 'image' },
+    )
+
+    expect(result?.document.roots).toEqual([keep])
+    expect(result?.document.trash).toBeUndefined()
   })
 
   it('still replaces the only top-level root when it is deleted', () => {
@@ -1045,6 +1061,19 @@ describe('editor command transitions', () => {
     }
     const at = (selectedNodeId: string, currentParentId: string | null = 'p') => ({ currentParentId, selectedNodeId })
     const ids = (nodes: readonly TreeNode[]): string[] => nodes.map((node) => node.id)
+
+    // @requirement PRODUCT.md §27.6
+    it.each([false, true])('keeps a trailing empty leaf only in the cut register (with content: %s)', (withContent) => {
+      const blank = { ...leaf('blank'), text: '' }
+      const removed = withContent ? [leaf('note'), blank] : [blank]
+      const roots = [...removed, leaf('keep')]
+
+      const cut = deleteSiblingRangeTransition({ roots }, at(roots[0]!.id, null), removed.length, () => 'unused', true)!
+
+      expect(cut.removed).toEqual(removed)
+      expect(cut.transition.document.roots).toEqual([leaf('keep')])
+      expect(cut.transition.document.trash ?? []).toEqual(withContent ? [leaf('note')] : [])
+    })
 
     // @requirement PRODUCT.md §27.6
     it('matches cut entries across empty leaves without indexing the previous archive', () => {

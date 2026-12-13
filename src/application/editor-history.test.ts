@@ -110,7 +110,9 @@ describe('EditorHistory', () => {
     history.begin(root('v1'))
     history.undo(root('v2'), location)
 
+    expect(history.canRedo).toBe(true)
     expect(history.begin(root('v3'))).toBe(true)
+    expect(history.canRedo).toBe(false)
   })
 
   it('reports no reachability change when there is no eviction or redo branch', () => {

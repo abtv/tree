@@ -11,6 +11,7 @@ import {
   COLLAPSED_EXPANSION_STATE,
   activateExpansionView,
   applyNodeFold,
+  archiveExpansion,
   collapseActiveView,
   collapseForest,
   collapseNode,
@@ -342,6 +343,21 @@ describe('expansion views', () => {
         ['work', ['project']],
       ]),
     )
+  })
+
+  it('keeps folds of starred branches that remain in Archive after a restore', () => {
+    const state = expansionFromViews(
+      [],
+      [
+        ['work', ['project']],
+        ['garden', ['bed']],
+      ],
+    )
+    const remaining = deleteNode(document, 'home')
+
+    const archive = archiveExpansion(state, remaining)
+
+    expect(savedExpansionViews(archive).starredExpandedIds).toEqual(new Map([['work', new Set(['project'])]]))
   })
 
   it('closes every fold of the active view only', () => {

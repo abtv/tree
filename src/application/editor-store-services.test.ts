@@ -25,6 +25,22 @@ it('invalidates renderer layout after search-result navigation', async () => {
   expect(after.structuralVersion).toBeGreaterThan(before.structuralVersion)
 })
 
+// @requirement PRODUCT.md §5.1
+it('only allows adding a child from the current-parent heading', async () => {
+  vi.useFakeTimers()
+  const store = await setup()
+  store.enter()
+  store.selectNode('root', 0)
+  const before = store.getSnapshot()
+
+  expect(store.addOutlineItem('below')).toBe(false)
+  expect(store.addOutlineItem('duplicate')).toBe(false)
+  expect(store.getSnapshot()).toBe(before)
+
+  expect(store.addOutlineItem('child')).toBe(true)
+  expect(store.getSnapshot()).toMatchObject({ location: { currentParentId: 'root', selectedNodeId: 'created' } })
+})
+
 it('does not save the view when hiding search has no folds to close', async () => {
   vi.useFakeTimers()
   const save = vi.fn<EditorServices['save']>(async () => undefined)
@@ -226,11 +242,14 @@ it('persists the location of an opened search result without requiring an edit',
   vi.useFakeTimers()
   const save = vi.fn<EditorServices['save']>(async () => undefined)
   const store = await setup({ save })
+  store.search.begin({ nodeId: 'root', offset: 0 })
+  store.search.edit('root')
 
   store.openSearchResult('other')
   await store.flushPersistence()
 
   expect(save).toHaveBeenCalledOnce()
+  expect(store.search.session.getSnapshot().visible).toBe(false)
   expect(save.mock.calls[0]?.[0].location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
 })
 
@@ -314,6 +333,48 @@ it.each(['starred', 'marked'] as const)('finishes pending text before toggling %
   store.undo()
 
   expect(root().text).toBe(originalText)
+})
+
+it('cancels a Find jump started during the quit flush even if the final seal is later lifted', async () => {
+  vi.useFakeTimers()
+  const store = await setup()
+  const jumped = vi.fn()
+  store.search.onJump(jumped)
+  const seal = new AbortController()
+  const saving = store.flushPersistence({ sealEditsUntil: seal.signal })
+
+  store.search.begin({ nodeId: 'root', offset: 0 })
+  store.search.edit('other')
+  store.search.confirm()
+  await saving
+  seal.abort()
+  await vi.runAllTimersAsync()
+
+  expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'root' } })
+  expect(jumped).not.toHaveBeenCalled()
+})
+
+it('ignores an unchanged text notification without creating an undo step or a save', async () => {
+  vi.useFakeTimers()
+  const save = vi.fn<EditorServices['save']>(async () => undefined)
+  const store = await setup({ save })
+
+  store.editText('root', 'root')
+  await store.flushPersistence()
+
+  expect(store.canUndo).toBe(false)
+  expect(save).not.toHaveBeenCalled()
+})
+
+it('does not read the clipboard for an unselected target', async () => {
+  vi.useFakeTimers()
+  const readClipboard = vi.fn<EditorServices['readClipboard']>(async () => ({ kind: 'text', text: 'late' }))
+  const store = await setup({ readClipboard })
+
+  await store.paste('other', 0)
+
+  expect(readClipboard).not.toHaveBeenCalled()
+  expect(store.canUndo).toBe(false)
 })
 
 it('blocks a late Find jump during the final save seal and allows it after cancellation', async () => {

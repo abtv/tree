@@ -177,8 +177,10 @@ describe('decoded image size correction', () => {
     store.subscribe(listener)
 
     store.recordAttachmentDimensions('first', 20, 10)
+    const scheduled = vi.getTimerCount()
     store.recordAttachmentDimensions('second', 6, 4)
     store.recordAttachmentDimensions('second', 0, 4)
+    expect(vi.getTimerCount()).toBe(scheduled)
     expect(listener).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(100)
 

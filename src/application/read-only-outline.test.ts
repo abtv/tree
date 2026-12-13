@@ -9,6 +9,37 @@ const branch = {
   children: [{ id: 'child', text: 'Child', children: [] }],
 }
 
+// @requirement PRODUCT.md §27.6
+it('reveals the branch restored by history when Archive reopens, even below another branch', () => {
+  const store = createOutlineStore()
+  const restored = { id: 'restored', text: 'Restored', children: [] }
+  const roots = [branch, restored]
+  store.showDeletedNodes([branch], true)
+  store.toggleExpansion('parent')
+  store.selectNode('child', 2)
+
+  store.showDeletedNodes(roots, false, true)
+  store.showDeletedNodes(roots, true)
+
+  expect(store.getSnapshot()).toMatchObject({
+    location: { currentParentId: null, selectedNodeId: 'restored' },
+    focus: { nodeId: 'restored', cursor: 0 },
+    expansion: { expandedIds: new Set(['parent']) },
+  })
+})
+
+it('leaves the Archive selection and focus unchanged on a repeated publication of the same branches', () => {
+  const store = createOutlineStore()
+  const roots = [branch]
+  store.showDeletedNodes(roots, true)
+  store.selectNode('parent', 3)
+  const before = store.getSnapshot()
+
+  store.showDeletedNodes(roots, true)
+
+  expect(store.getSnapshot()).toBe(before)
+})
+
 // @requirement PRODUCT.md §22.1
 it.each([false, true])('defers indexing while inside a starred Archive branch (history: %s)', (history) => {
   const store = createOutlineStore()

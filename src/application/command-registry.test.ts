@@ -7,12 +7,22 @@ import {
   matchCommands,
   normalizeCommandHistory,
   rememberCommand,
+  standardPanelCommands,
 } from './command-registry'
 
 const names = (query: string, history: readonly string[] = []): string[] =>
   matchCommands(query, history).map((command) => command.name)
 
 describe('command registry', () => {
+  // @requirement PRODUCT.md §20.2.28
+  it('offers Copy without a check mark when copying is available', () => {
+    const commands = standardPanelCommands({ enabled: ['copy'], run: vi.fn() })
+    const copy = commands.find((command) => command.name === 'copy')!
+
+    expect(copy.enabled).toBe(true)
+    expect(copy.active({ alwaysOnTop: false, appearance: 'light', vimEnabled: false, lineNumbers: false })).toBe(false)
+  })
+
   it('cannot restore unsupported image recognition from command history', () => {
     const history = ['reindex-all-images']
     const unsupported = availableCommands({ alwaysOnTop: false, vim: true, imageToText: false })

@@ -72,6 +72,16 @@ describe('opening and closing workspace tabs', () => {
     expect(closeWorkspaceTab(tabs(3, 0), 2)).toEqual({ tabs: { tabs: tabs(3, 0).tabs.slice(0, 2), active: 0 } })
   })
 
+  it('activates Archive with its own saved place when the adjacent notes tab closes', () => {
+    const archive = place('deleted')
+    const state: WorkspaceTabs = { active: 0, tabs: [{ id: 0 }, { id: 1, trash: true, place: archive }] }
+
+    const closed = closeWorkspaceTab(state, 0)!
+
+    expect(closed.show).toBe(archive)
+    expect(closed.tabs).toEqual({ active: 0, tabs: [{ id: 1, trash: true }] })
+  })
+
   it.each([
     [SINGLE_WORKSPACE_TAB, 0],
     [tabs(2, 0), 2],
@@ -344,7 +354,59 @@ it('saves an inactive row position rounded, and no position for a row that was n
 })
 
 // @requirement PRODUCT.md §27.5
+it('reopens Archive and prefers the most recently visited notes tab independently of tab order', () => {
+  const state: WorkspaceTabs = {
+    active: 2,
+    tabs: [
+      { id: 0, place: { ...place('latest'), leftOrder: 8 } },
+      { id: 1, place: { ...place('earlier'), leftOrder: 4 } },
+      { id: 2, trash: true },
+    ],
+  }
+
+  const restored = restoredWorkspaceTabs(persistedWorkspaceTabs(state)!)
+
+  expect(restored.tabs[restored.active]?.trash).toBe(true)
+  expect(tabForNewPlace(restored)).toBe(0)
+  expect(recentWorkspacePlace(restored, (candidate) => candidate.location.currentParentId === null)).toBe(0)
+})
+
+// @requirement PRODUCT.md §27.5
 describe('flagged workspace tabs', () => {
+  it('removes a deleted branch tab even when all surviving flags stay the same', () => {
+    const document = { roots: [{ id: 'root', text: 'Root', children: [] }] }
+    const location = { currentParentId: 'gone', selectedNodeId: 'gone' }
+    const state: WorkspaceTabs = {
+      active: 1,
+      tabs: [{ id: 0, flag: 'marked', place: { ...place('gone'), location } }, { id: 1 }],
+    }
+
+    const grouped = groupWorkspaceTabs(state, document, new Map(), null, () => 2)
+
+    expect(grouped).toEqual({ tabs: [{ id: 1 }], active: 0 })
+  })
+
+  it('moves a newly opened Archive past the remaining flagged tabs', () => {
+    const document = {
+      roots: [
+        { id: 'a', text: 'A', starred: true as const, children: [] },
+        { id: 'b', text: 'B', marked: true as const, children: [] },
+      ],
+    }
+    const flags = new Map([
+      ['a', 'starred'],
+      ['b', 'marked'],
+    ] as const)
+    const flagged = groupWorkspaceTabs(SINGLE_WORKSPACE_TAB, document, flags, 'a', () => 1)
+    const leaving = { ...place('a'), location: { currentParentId: 'a', selectedNodeId: 'a' } }
+    const opened = openWorkspaceTab(flagged, 2, leaving, true)
+
+    const grouped = groupWorkspaceTabs(opened, document, flags, null, () => 3)
+
+    expect(ids(grouped)).toEqual([0, 1, 2])
+    expect(grouped.active).toBe(2)
+  })
+
   it('groups every flag, keeps the active place and permits moves only within a group', () => {
     const document = { roots: ['a', 'b', 'c'].map((id) => ({ id, text: id, children: [] })) }
     let nextId = 1

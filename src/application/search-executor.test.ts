@@ -120,6 +120,26 @@ describe('incremental executor', () => {
     expect(result).toMatchObject({ ordinal: 1, total, wrapped: true, destination: { nodeId: 'a', start: 0, end: 1 } })
   })
 
+  it('reuses the matches around a wrapped destination on the next repeat', () => {
+    const harness = searchHarness(32)
+    const neighborhood: SearchNeighborhood = {}
+    const document = { roots: [{ id: 'a', text: 'a '.repeat(100), children: [] }] }
+    const next = (offset: number) =>
+      harness.run({
+        ...base,
+        document,
+        query: 'a',
+        operation: { kind: 'navigate', origin: { nodeId: 'a', offset }, direction: 1, count: 1, neighborhood },
+      })
+    expect(next(198)).toMatchObject({ ordinal: 1, wrapped: true })
+    const scheduled = harness.slices()
+
+    const result = next(0)
+
+    expect(result).toMatchObject({ ordinal: 2, destination: { start: 2 } })
+    expect(harness.slices() - scheduled).toBe(1)
+  })
+
   it('reuses the previous match block when a repeat jumps back across blocks', () => {
     const harness = searchHarness(32)
     // A null complete list stands for more matches than the executor retains, so only blocks are kept.
@@ -138,7 +158,8 @@ describe('incremental executor', () => {
           neighborhood,
         },
       })
-    expect(jump(60, 1, 1)).toMatchObject({ ordinal: 62, total: 220 })
+    // The first match in the retained block must still prime the cache for a later repeat.
+    expect(jump(60, -1, 31)).toMatchObject({ ordinal: 30, total: 220 })
     expect(jump(150, 1, 1)).toMatchObject({ ordinal: 152, total: 220 })
     const scheduled = harness.slices()
 

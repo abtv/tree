@@ -58,6 +58,26 @@ it('does not resume the old queue when a subscriber replaces it after an applied
   ])
 })
 
+// @requirement PRODUCT.md §20.2.26
+it('does not republish a result or apply a queued repeat when a jump listener closes Find', async () => {
+  const { state } = await setup()
+  const apply = vi.fn(() => true)
+  const search = new EditorSearch(apply)
+  const origin = { nodeId: 'a', offset: 0 }
+  search.update(state())
+  search.onJump(() => search.hide())
+  search.begin(origin)
+  search.edit('apple')
+
+  search.confirm()
+  search.navigate(origin, 1, 1)
+  await vi.runAllTimersAsync()
+
+  expect(apply).toHaveBeenCalledOnce()
+  expect(search.session.getSnapshot()).toMatchObject({ visible: false, confirmed: 'apple' })
+  expect(search.getResult()).toBeUndefined()
+})
+
 it('publishes a zero-result search without applying an absent destination', async () => {
   const { state } = await setup()
   const apply = vi.fn()

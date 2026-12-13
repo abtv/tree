@@ -181,6 +181,8 @@ describe('event-supplied paste source', () => {
   it.each([
     [6, 'aXdef!'],
     [0, '!aXdef'],
+    [1, 'a!Xdef'],
+    [3, 'aX!def'],
   ] as const)('preserves a queued selection when an earlier paste at %i is outside it', async (cursor, expected) => {
     const services = loadedState(
       { roots: [{ id: 'a', text: 'abcdef', children: [] }] },
@@ -461,6 +463,8 @@ describe('EditorStore', () => {
       ['star', (store: EditorStore) => store.toggleStarNode(), false],
       ['mark', (store: EditorStore) => store.toggleMarkNode(), false],
       ['child', (store: EditorStore) => store.createChild(), false],
+      ['add below', (store: EditorStore) => store.addOutlineItem('below'), false],
+      ['counted insertion', (store: EditorStore) => store.insertInTextSession('root', 0, 'more'), false],
       ['sibling with text', (store: EditorStore) => store.createSiblingWithText('after', 'Inserted')],
       ['child with text', (store: EditorStore) => store.createChildWithText('Inserted')],
       ['delete', (store: EditorStore) => store.deleteSelected(), false],
@@ -2854,7 +2858,7 @@ describe('EditorStore', () => {
     expect(snapshot.document.roots[0]?.links).toEqual([{ start: 3, end: 3 + url.length, url }])
   })
 
-  it.each(['split', 'child', 'child with text'] as const)(
+  it.each(['split', 'child', 'child with text', 'add child'] as const)(
     'reports maximum depth for %s without changing state',
     async (command) => {
       const deepest: TreeNode = {
@@ -2876,6 +2880,7 @@ describe('EditorStore', () => {
 
       if (command === 'split') expect(store.createSiblingOrFirstChild(0)).toBe(false)
       else if (command === 'child') expect(store.createChild()).toBe(false)
+      else if (command === 'add child') expect(store.addOutlineItem('child')).toBe(false)
       else store.createChildWithText('Inserted')
 
       const after = store.getSnapshot()
@@ -3668,6 +3673,34 @@ describe('EditorStore', () => {
       id: 'image',
       mimeType: 'image/png',
     })
+  })
+
+  // @requirement PRODUCT.md §13
+  it('keeps an adjacent URL intact when replaying disjoint edits in one undo step', async () => {
+    const url = 'https://a.test/p'
+    const text = `x${url}TAIL q`
+    const links = [{ start: 1, end: 1 + url.length, url }]
+    const services = loadedState(
+      { roots: [{ id: 'a', text, links, children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
+
+    store.replaceTextRanges(
+      'a',
+      [
+        { start: 0, end: 1, inserted: '' },
+        { start: text.length, end: text.length, inserted: '!' },
+      ],
+      'replay',
+    )
+
+    expect(store.getSnapshot()).toMatchObject({
+      document: { roots: [{ text: `${url}TAIL q!`, links: [{ start: 0, end: url.length, url }] }] },
+    })
+    store.undo()
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text, links }] } })
   })
 
   it('rejects empty copy and cut selections and propagates clipboard failures', async () => {
@@ -4850,6 +4883,20 @@ describe('EditorStore', () => {
 
     expect(committed).toBe(true)
     expect(services.saves.at(-1)).toMatchObject({ document: { roots: [{ text: 'completed while pending' }] } })
+  })
+
+  it('does not finish a new editing session on behalf of an already canceled quit', async () => {
+    const store = new EditorStore(createServices(), ids('root'), new FakeClock())
+    await store.initialize()
+    const attempt = new AbortController()
+    attempt.abort()
+    const finish = vi.fn(() => false)
+    store.registerPendingEditFinisher(finish)
+
+    await store.flushPersistence({ sealEditsUntil: attempt.signal })
+
+    expect(finish).not.toHaveBeenCalled()
+    expect(store.isPersistenceLocked()).toBe(false)
   })
 
   it('leaves an editing session started after an update save timed out to its own flush', async () => {
@@ -7199,6 +7246,29 @@ describe('EditorStore', () => {
       expect(rootText(store)).toBe('bca')
       store.undo()
       expect(rootText(store)).toBe('bc')
+    })
+
+    it('keeps a selection ending exactly at a split on the original row', async () => {
+      const pending = gate()
+      const store = new EditorStore(textState('abcdef'), ids('next'), new FakeClock())
+      await store.initialize()
+
+      const split = store.paste('root', 4, async () => ({ kind: 'text', text: '!\nZ' }))
+      const replace = store.paste(
+        'root',
+        2,
+        async () => {
+          await pending.promise
+          return { kind: 'text', text: 'X' }
+        },
+        4,
+      )
+      await split
+      store.selectNode('root', 0)
+      pending.open()
+      await replace
+
+      expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'abX!' }, { text: 'Zef' }] } })
     })
 
     it('rejects a delayed replacement after a multiline paste moves the selection to another row', async () => {

@@ -415,8 +415,10 @@ describe('whole-node Visual transitions', () => {
     const deletion = nodeVisualTransition(document, location, 'd', 'a', 'a', undefined, '', true, createId)
 
     expect(deletion.kind).toBe('changed')
-    if (deletion.kind === 'changed')
+    if (deletion.kind === 'changed') {
       expect(deletion.transition.document.roots.map((node) => node.id)).toEqual(['new-1'])
+      expect(deletion.transition.document.trash).toBeUndefined()
+    }
   })
 
   it('scopes a visible descendant’s range to its own real siblings and falls back to its own real parent', () => {

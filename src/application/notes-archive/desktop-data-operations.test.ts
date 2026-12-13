@@ -277,6 +277,10 @@ describe('desktop notes operations', () => {
 
     h.change({ status: 'error' })
 
+    h.command('export')
+
+    expect(h.api.chooseNotesExportDestination).not.toHaveBeenCalled()
+    expect(h.api.chooseNotesImportArchive).not.toHaveBeenCalled()
     expect(h.api.setNotesMenuState).toHaveBeenLastCalledWith({
       canExport: false,
       canImport: true,
