@@ -311,10 +311,20 @@ test.describe('Trash Vim navigation', () => {
     const status = window.locator('.status-bar')
     const notice = status.getByText('Deleted nodes are read-only', { exact: true })
     await expect(notice).toHaveCount(0)
+    const mode = status.locator('.vim-mode')
+    const modeBefore = await mode.boundingBox()
+
     await window.keyboard.press('i')
+
     await expect(notice).toBeVisible()
     await expect(focus('second')).toBeFocused()
-    await expect(status.locator('.vim-mode')).toHaveText('NORMAL')
+    await expect(mode).toHaveText('NORMAL')
+    await expect(mode).toBeVisible()
+    expect(await mode.boundingBox()).toEqual(modeBefore)
+    const left = await status.evaluate(
+      (bar) => bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft),
+    )
+    expect((await notice.boundingBox())!.x).toBe(left)
     for (const colorScheme of ['light', 'dark'] as const) {
       await window.emulateMedia({ colorScheme })
       await expect(status).toHaveScreenshot(`trash-read-only-${colorScheme}.png`)

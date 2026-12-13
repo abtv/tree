@@ -15,7 +15,7 @@ import { toggleKeywordAtCaret } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { createOutlineStore } from '../application/read-only-outline'
-import { ReadOnlyOutline, type ReadOnlyOutlineControls } from './ReadOnlyOutline'
+import { ReadOnlyNotice, ReadOnlyOutline, type ReadOnlyOutlineControls } from './ReadOnlyOutline'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
@@ -169,6 +169,7 @@ export function App({
   const [vimMode, setVimMode] = useState<VimMode>(vimEnabled ? 'normal' : 'insert')
   const [outlineStatusTarget, setOutlineStatusTarget] = useState<HTMLDivElement | null>(null)
   const outlineControls = useRef<ReadOnlyOutlineControls | undefined>(undefined)
+  const showReadOnlyNotice = useRef<(() => void) | null>(null)
   const richEditingEnabled = !deferRichEditing || !vimEnabled || vimMode === 'insert' || vimMode === 'replace'
   const [nodeVisualSelection, setNodeVisualSelection] = useState<{ anchorId: string; focusId: string }>()
   const leftCommandKeyPressed = useLeftCommandKey(shortcuts)
@@ -784,6 +785,7 @@ export function App({
           lineNumbers={lineNumbers}
           shortcuts={shortcuts}
           statusTarget={outlineStatusTarget}
+          onBlockedEdit={() => showReadOnlyNotice.current?.()}
           controlsRef={outlineControls}
           onClose={closeTrashView}
           branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}
@@ -974,6 +976,7 @@ export function App({
       <StatusBar>
         <div className="status-notifications">
           {workspaceTabsAvailable && <NoteSizeStatus shortcuts={shortcuts} />}
+          {trashOpen && !!deletedRoots?.length && <ReadOnlyNotice ref={showReadOnlyNotice} />}
           {state.saveError === undefined ? null : (
             <span className="save-error" role="status">
               {SAVE_ERROR_PREFIX} {state.saveError}

@@ -56,7 +56,7 @@ export interface ReadOnlyOutlineControls {
 const isOutlineRow = (target: Element): boolean => target.matches('.read-only-node')
 
 // Keep the timer and its renders local to the status bar, independent of the outline rows.
-function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> }) {
+export function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> }) {
   const [visible, setVisible] = useState(false)
   const timer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -70,11 +70,7 @@ function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> }) {
     [],
   )
 
-  return visible ? (
-    <span className="status-bar-message" role="status">
-      Deleted nodes are read-only
-    </span>
-  ) : null
+  return visible ? <span role="status">Deleted nodes are read-only</span> : null
 }
 
 export interface ReadOnlyOutlineProps {
@@ -89,6 +85,7 @@ export interface ReadOnlyOutlineProps {
   lineNumbers: boolean
   shortcuts: ShortcutProfile
   statusTarget: HTMLElement | null
+  onBlockedEdit(): void
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
   branches: DeletedNodeCommands
@@ -123,6 +120,7 @@ function ReadyReadOnlyOutline({
   lineNumbers,
   shortcuts,
   statusTarget,
+  onBlockedEdit,
   controlsRef,
   onClose,
   branches,
@@ -154,7 +152,6 @@ function ReadyReadOnlyOutline({
   const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
   const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
   const view = useRef<HTMLElement>(null)
-  const showReadOnlyNotice = useRef<(() => void) | null>(null)
   const viewportElement = useCallback(() => view.current ?? undefined, [])
   const lastParentId = useRef(currentParentId)
   const rowElement = useCallback(
@@ -344,7 +341,7 @@ function ReadyReadOnlyOutline({
             }
           }
           if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) {
-            if (!event.ctrlKey && !event.metaKey && event.key !== ' ') showReadOnlyNotice.current?.()
+            if (!event.ctrlKey && !event.metaKey && event.key !== ' ') onBlockedEdit()
             return
           }
           navigateReadOnlyOutline({
@@ -360,7 +357,7 @@ function ReadyReadOnlyOutline({
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
             openFind,
-            onBlockedEdit: () => showReadOnlyNotice.current?.(),
+            onBlockedEdit,
             branches: vimEnabled && !empty ? branches : undefined,
           })
         }}
@@ -422,7 +419,6 @@ function ReadyReadOnlyOutline({
         ? null
         : createPortal(
             <>
-              {!empty && <ReadOnlyNotice ref={showReadOnlyNotice} />}
               {vimEnabled && search.visible && !searchBlocked ? (
                 <div className="vim-search-line" aria-label={`Find in ${title}`}>
                   {search.draft !== undefined ? (
