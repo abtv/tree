@@ -14,7 +14,7 @@ import {
 } from './data-helpers.mts'
 
 // @requirement PRODUCT.md §27.6
-test('browser deletion has ordinary undo and creates no Trash entry in a folder backup', async ({ newContext }) => {
+test('browser deletion has ordinary undo and creates no Archive entry in a folder backup', async ({ newContext }) => {
   const context = await newContext()
   await installBackupPicker(context)
   const page = await context.newPage()
@@ -22,13 +22,13 @@ test('browser deletion has ordinary undo and creates no Trash entry in a folder 
   await ready(page)
 
   await page.keyboard.press(`${primaryKey}+Shift+p`)
-  await page.getByRole('combobox', { name: 'Command' }).fill('Deleted Nodes')
+  await page.getByRole('combobox', { name: 'Command' }).fill('Archive')
   await expect(page.getByRole('option')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press(`${primaryKey}+;`)
-  await page.getByRole('searchbox').fill('Deleted Nodes')
+  await page.getByRole('searchbox').fill('Archive')
   await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
-  await expect(page.getByRole('option', { name: 'Deleted Nodes', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: 'Archive', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   const png = await noisePng(page, 16)

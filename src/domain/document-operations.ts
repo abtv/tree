@@ -4,7 +4,6 @@ import {
   type AttachmentSummary,
   type BuildNode,
   type Document,
-  TRASH_LIMIT,
   type LinkRange,
   type LocatedNode,
   type Location,
@@ -348,11 +347,12 @@ export function replaceSiblingRange(
   if (wouldExceedMaximumDepth(document, nodeId, replacements)) {
     throw new Error(MAX_DOCUMENT_DEPTH_ERROR)
   }
-  // Stryker disable next-line ArithmeticOperator: Increasing the bound cannot change the result; slice and splice both clamp at the end of the same sibling array.
+  // Stryker disable next-line ArithmeticOperator: Both slices clamp an increased bound at the end of the same sibling array.
   const boundedCount = Math.max(0, Math.min(count, located.siblings.length - located.index))
-  const removed = located.siblings.slice(located.index, located.index + boundedCount)
-  const siblings = located.siblings.slice()
-  siblings.splice(located.index, boundedCount, ...replacements)
+  const end = located.index + boundedCount
+  const removed = located.siblings.slice(located.index, end)
+  // A single put from Archive can exceed the engine's argument limit for splice.
+  const siblings = located.siblings.slice(0, located.index).concat(replacements, located.siblings.slice(end))
   const replaced = copyToRoot(document, located, siblings)
   const removedImages = countAttachmentIdsByTraversal(removed)
   const next = retainDeleted ? withDeletedNodes(replaced, removed, removedImages) : replaced
@@ -422,7 +422,7 @@ export function deleteNode(document: Document, nodeId: NodeId, retainDeleted = f
 
 const EMPTY_TRASH: readonly TreeNode[] = []
 
-/** An empty leaf has nothing to recover, so Trash does not keep it (`docs/PRODUCT.md` §27.6). */
+/** An empty leaf has nothing to recover, so Archive does not keep it (`docs/PRODUCT.md` §27.6). */
 function hasRetainedContent(node: TreeNode): boolean {
   return node.text !== '' || node.attachment !== undefined || node.children.length > 0
 }
@@ -436,12 +436,10 @@ function withDeletedNodes(
   if (retained.length === 0) return document
   const previous = document.trash ?? EMPTY_TRASH
   // Give each deletion a distinct root identity, even after undo and another deletion of the same node.
-  const added = retained.slice(0, TRASH_LIMIT).map((node) => ({ ...node }))
-  const kept = TRASH_LIMIT - added.length
-  const trash = added.concat(previous.slice(0, kept))
-  // Empty leaves hold no image, so the removed images are those of the retained branches unless the limit cut some.
-  const addedImages = added.length === retained.length ? removedImages : countAttachmentIdsByTraversal(added)
-  updateTrashAttachmentSummary(previous, trash, addedImages, previous.slice(kept))
+  const added = retained.map((node) => ({ ...node }))
+  const trash = added.concat(previous)
+  // Empty leaves have no images, so every removed image is retained.
+  updateTrashAttachmentSummary(previous, trash, removedImages, [])
   return { ...document, trash }
 }
 
@@ -462,9 +460,11 @@ export function removeFromTrash(
 /** Only the register from this exact cut shares roots with the archive. */
 export function releaseMovedNodes(document: Document, nodes: readonly TreeNode[]): Document {
   if (!document.trash?.length) return document
-  const archived = new Set(document.trash)
-  const moved = nodes.filter((node) => archived.delete(node))
-  return moved.length ? removeFromTrash(document, [...archived], moved) : document
+  const cut = new Set(nodes)
+  const moved = document.trash.filter((root) => cut.has(root))
+  if (!moved.length) return document
+  const remaining = document.trash.filter((root) => !cut.has(root))
+  return removeFromTrash(document, remaining, moved)
 }
 
 export type SubtreeMove = { kind: 'moved'; document: Document } | { kind: 'impossible' } | { kind: 'too-deep' }

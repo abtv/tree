@@ -497,7 +497,7 @@ describe('file services', () => {
     const { directory, services } = await servicesForTest()
     const primary = join(directory, 'document.json')
     const temporary = join(directory, 'document.json.tmp')
-    const future = JSON.stringify({ ...stateWithoutImage('Future notes'), version: 10 })
+    const future = JSON.stringify({ ...stateWithoutImage('Future notes'), version: 11 })
     const previous = JSON.stringify(stateWithoutImage('Earlier notes'))
     await writeFile(primary, future)
     const past = new Date(Date.now() - 60_000)
@@ -595,7 +595,7 @@ describe('file services', () => {
     const primary = join(directory, 'document.json')
     const temporary = join(directory, 'document.json.tmp')
     const previous = JSON.stringify(stateWithoutImage('Previous'))
-    const future = JSON.stringify({ ...stateWithoutImage('Latest'), version: 10 })
+    const future = JSON.stringify({ ...stateWithoutImage('Latest'), version: 11 })
     const now = new Date()
     const earlier = new Date(+now - age * 1000)
     await writeFile(primary, previous)
@@ -672,31 +672,41 @@ describe('file services', () => {
   })
 
   // @requirement PRODUCT.md §27.6
-  it('keeps a Trash-only image through load, cleanup and rotation into a recovery generation', async () => {
+  it.each([9, 10] as const)('keeps an Archive-only image through rotation in format %i', async (version) => {
     const { directory, services } = await servicesForTest()
     const png = transparentPng
     const live = stateWithoutImage()
     const deleted = { ...stateWithImage('trashed-image').document.roots[0]!, id: 'deleted' }
+    const newer = Array.from({ length: version === 10 ? 500 : 0 }, (_, i) => ({
+      id: `newer-${i}`,
+      text: 'Newer entry',
+      children: [],
+    }))
     const archived = {
       ...live,
-      version: 9 as const,
-      document: { ...live.document, trash: [deleted] },
+      version,
+      document: { ...live.document, trash: [...newer, deleted] },
       view: { expandedIds: [] },
     }
     await services.writeAttachment('trashed-image', png)
 
     await services.save(archived)
     await services.cleanupAttachments([])
+
     expect(await services.load()).toEqual(archived)
     expect(await services.readAttachment('trashed-image')).toEqual(png)
+
     await services.save(live)
     await services.cleanupAttachments([])
+
     expect(await services.readAttachment('trashed-image')).toEqual(png)
 
     const [generation] = await generationFiles(directory)
     expect(JSON.parse(await readFile(join(directory, generation!), 'utf8'))).toEqual(archived)
+
     await rm(join(directory, generation!))
     await services.cleanupAttachments([])
+
     expect(await services.readAttachment('trashed-image')).toBeNull()
   })
 

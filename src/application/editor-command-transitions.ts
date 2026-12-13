@@ -398,15 +398,23 @@ export function deleteSiblingRangeTransition(
     nextDocument = ensureRoot(nextDocument, createId())
     nextLocation = { currentParentId: null, selectedNodeId: nextDocument.roots[0]!.id }
   }
-  const archived =
-    retainDeleted && nextDocument.trash ? new Map(nextDocument.trash.map((root) => [root.id, root])) : undefined
+  // The new archive entries follow the cut's order, skipping empty leaves.
+  if (retainDeleted && nextDocument.trash) {
+    let index = 0
+    for (const [position, node] of removed.entries()) {
+      const entry = nextDocument.trash[index]
+      if (entry?.id !== node.id) continue
+      removed[position] = entry
+      index++
+    }
+  }
   return {
     transition: {
       document: nextDocument,
       location: nextLocation,
       focus: { nodeId: nextLocation.selectedNodeId, cursor: 0 },
     },
-    removed: archived ? removed.map((node) => archived.get(node.id) ?? node) : removed,
+    removed,
   }
 }
 

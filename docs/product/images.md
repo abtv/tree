@@ -93,9 +93,9 @@ Deleting a node must also delete its attachment when that attachment is no longe
 
 Deleting a subtree must clean up attachments belonging to deleted nodes when they are no longer referenced.
 
-Cleanup keeps attachments referenced by notes, Deleted Nodes, undo or redo history, or any valid recovery document. A temporary or backup document keeps its attachments available until a later save rotation removes the reference and a subsequent cleanup runs.
+Cleanup keeps attachments referenced by notes, Archive, undo or redo history, or any valid recovery document. A temporary or backup document keeps its attachments available until a later save rotation removes the reference and a subsequent cleanup runs.
 
-The local Vim register and the last repeatable change each keep images in every branch they can put, including descendants. A cut from Deleted Nodes can therefore be pasted after its undo entry expires. Replacing one source releases only its references. Once all references are gone, the next ordinary cleanup can remove the file. Neither Vim source survives a restart.
+The local Vim register and the last repeatable change each keep images in every branch they can put, including descendants. A cut from Archive can therefore be pasted after its undo entry expires. Replacing one source releases only its references. Once all references are gone, the next ordinary cleanup can remove the file. Neither Vim source survives a restart.
 
 A failed attachment cleanup does not lock the editor and does not trigger document saves. It is surfaced to the user, retried at the idle interval for at most three consecutive failed attempts, and attempted again on the next document save or quit.
 

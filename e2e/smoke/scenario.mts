@@ -330,7 +330,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
     ...(desktop
       ? [
           [null, 'Top level'],
-          [null, 'Deleted Nodes'],
+          [null, 'Archive'],
         ]
       : []),
     ['Marked', parentText],

@@ -28,7 +28,7 @@ function selectedCommandIndex(matches: readonly ApplicationCommand[], name: stri
 export function useCommandPanel(options: {
   readOnly?: boolean
   showAbout?: (() => void) | undefined
-  showTrash?: () => void
+  showArchive?: () => void
   searchCommand?: (command: 'find' | 'next' | 'previous' | 'all') => void
   store: EditorStore
   vimEnabled: boolean
@@ -62,7 +62,7 @@ export function useCommandPanel(options: {
   const { isEditorComposing } = options
   const searchCommand = options.searchCommand
   const showAbout = options.showAbout
-  const showTrash = options.showTrash
+  const showArchive = options.showArchive
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
   const workspaceTabs = options.workspaceTabs
@@ -114,7 +114,7 @@ export function useCommandPanel(options: {
                   : command.requires === 'workspaceTabs'
                     ? {
                         ...command,
-                        enabled: workspaceTabsReady && (command.name === 'show-trash' || workspaceTabCount > 1),
+                        enabled: workspaceTabsReady && (command.name === 'show-archive' || workspaceTabCount > 1),
                       }
                     : command,
         ),
@@ -226,7 +226,7 @@ export function useCommandPanel(options: {
               if (text !== undefined) setMessage(text)
             },
             reindexAllImages: async () => store.reindexAllImages(),
-            showTrash: async () => showTrash?.(),
+            showArchive: async () => showArchive?.(),
             showAbout: async () => {
               showAbout?.()
             },
@@ -266,7 +266,7 @@ export function useCommandPanel(options: {
       marked,
       searchCommand,
       showAbout,
-      showTrash,
+      showArchive,
       input,
       alwaysOnTop,
       appearance,

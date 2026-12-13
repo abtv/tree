@@ -91,7 +91,7 @@ edit at a time.
 
 **Export Notes…** in the Data block downloads one ZIP archive with the saved
 live notes and their images, in the layout of the desktop data directory.
-It omits [Deleted Nodes](../../docs/product/workspace-tabs.md#276-deleted-nodes)
+It omits [Archive](../../docs/product/workspace-tabs.md#276-archive)
 and images used only by those subtrees.
 A module worker writes the archive, so editing continues meanwhile. The archive
 format, limits and messages are defined in

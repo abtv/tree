@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Document, Location, TreeNode } from '../domain/document'
 import { assertDocument, MAX_DOCUMENT_DEPTH, MAX_DOCUMENT_DEPTH_ERROR } from '../domain/document'
+import { buildVisibleRows } from './visible-rows'
 import {
   isPasteIntoSourceDescendant,
   forwardJoinTransition,
@@ -65,6 +66,26 @@ describe('whole-node Visual transitions', () => {
     if (result.kind !== 'shifted') throw new Error('Expected shift')
     expect(result.transition.document.roots[0]?.children[0]?.children.map((node) => node.id)).toEqual(['b'])
     expect(result.transition.location).toEqual(at)
+  })
+
+  // @requirement PRODUCT.md §27.6
+  it('puts a large Archive selection between siblings and displays every restored branch', () => {
+    const siblings = ['a', 'b'].map((id) => ({ id, text: id, children: [] }))
+    const input = { roots: [{ id: 'root', text: 'Root', children: siblings }] }
+    const nodes = Array.from({ length: 200_000 }, (_, i) => ({ id: `old-${i}`, text: String(i), children: [] }))
+    let nextId = 0
+
+    const result = pasteNodeForestTransition(input, location, 'a', 'after', { nodes, sourceIds: [] }, () =>
+      String(nextId++),
+    )
+    if (result.kind === 'rejected') throw new Error('Expected paste')
+    const rows = buildVisibleRows(result.document.roots, () => true)
+
+    expect(rows).toHaveLength(nodes.length + 3)
+    expect(rows[1]?.node).toBe(siblings[0])
+    expect(rows[2]?.node.text).toBe('0')
+    expect(rows.at(-2)?.node.text).toBe('199999')
+    expect(rows.at(-1)?.node).toBe(siblings[1])
   })
 
   it('puts before a current-parent heading as its sibling rather than its first child', () => {

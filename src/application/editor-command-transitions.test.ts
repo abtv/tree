@@ -1046,6 +1046,29 @@ describe('editor command transitions', () => {
     const at = (selectedNodeId: string, currentParentId: string | null = 'p') => ({ currentParentId, selectedNodeId })
     const ids = (nodes: readonly TreeNode[]): string[] => nodes.map((node) => node.id)
 
+    // @requirement PRODUCT.md §27.6
+    it('matches cut entries across empty leaves without indexing the previous archive', () => {
+      let reads = 0
+      const previous = {
+        ...leaf('old'),
+        get id() {
+          reads++
+          return 'old'
+        },
+      }
+      const blank = { ...leaf('blank'), text: '' }
+      const roots = [leaf('a'), blank, leaf('b'), leaf('keep')]
+      const source = { roots, trash: Array.from({ length: 1_000 }, (_, i) => (i ? leaf(`old-${i}`) : previous)) }
+
+      const cut = deleteSiblingRangeTransition(source, at('a', null), 3, () => 'unused', true)!
+
+      expect(reads).toBe(0)
+      expect(cut.removed[0]).toBe(cut.transition.document.trash![0])
+      expect(cut.removed[1]).toBe(blank)
+      expect(cut.removed[2]).toBe(cut.transition.document.trash![1])
+      expect(cut.transition.document.trash![2]).toBe(previous)
+    })
+
     it('removes the range with its descendants, clamps the count and selects the next sibling', () => {
       const result = deleteSiblingRangeTransition(document, at('b'), 2, () => 'unused')
 

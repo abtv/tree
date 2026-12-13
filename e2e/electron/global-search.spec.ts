@@ -138,7 +138,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveText('Top level')
       await window.keyboard.press('ArrowDown')
-      await expect(selected).toHaveText('Deleted Nodes')
+      await expect(selected).toHaveText('Archive')
       await window.keyboard.press('ArrowDown')
       await expect(selected).toHaveAccessibleDescription('Project 00')
       await expect(selected.locator('.recent-node-text')).toHaveText('Starred item 0')

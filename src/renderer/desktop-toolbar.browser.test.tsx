@@ -10,31 +10,31 @@ const root = () => document.querySelector('.tab-column-root')!
 
 // @requirement PRODUCT.md §27.4
 // @requirement PRODUCT.md §27.6
-it('aligns Deleted Nodes with other titles when the close button takes the place of the bin', async () => {
+it('aligns Archive with other titles when the close button takes the place of the archive box', async () => {
   await page.viewport(480, 480)
   const { store, container } = await renderApp({ vimEnabled: false })
   await editorAt(container, 1)
   store.openWorkspaceTab(0, 'trash')
-  const tab = page.getByRole('tab', { name: 'Deleted Nodes' })
+  const tab = page.getByRole('tab', { name: 'Archive' })
   await expect.element(tab).toBeVisible()
   const start = container.querySelector('.workspace-tab-root .workspace-tab-text')!.getBoundingClientRect().left
   const title = tab.element().querySelector('.workspace-tab-text')!
-  const bin = tab.element().querySelector('.workspace-tab-icon')!
+  const icon = tab.element().querySelector('.workspace-tab-icon')!
   const close = tab.getByRole('button', { name: 'Close tab' })
 
   expect(title.getBoundingClientRect().left).toBe(start)
-  expect(bin.getBoundingClientRect().right).toBeLessThan(start)
+  expect(icon.getBoundingClientRect().right).toBeLessThan(start)
 
   await tab.hover()
 
   await expect.element(close).toBeVisible()
-  expect(bin).not.toBeVisible()
+  expect(icon).not.toBeVisible()
   expect(title.getBoundingClientRect().left).toBe(start)
   expect(close.element().getBoundingClientRect().right).toBeLessThan(start)
 
   await page.getByRole('tab', { name: 'Top level' }).click()
 
-  expect(bin).toBeVisible()
+  expect(icon).toBeVisible()
   expect(title.getBoundingClientRect().left).toBe(start)
   await tab.hover()
   await close.click()

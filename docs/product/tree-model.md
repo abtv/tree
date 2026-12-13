@@ -122,7 +122,7 @@ Browsers may reserve Ctrl+L for their address bar; the command panel remains ava
 
 A thin location bar at the top of the application displays the current location.
 
-On desktop, the location bar leaves the path empty at the root. Below the root it starts with a house button followed by the ancestors. The editable heading completes the path while any part of its text area remains in view. When the heading scrolls fully above the content area, its name appears as the last segment in the bar. Scrolling back restores the single heading. Deleted Nodes keeps its section and path in the bar (§27.6).
+On desktop, the location bar leaves the path empty at the root. Below the root it starts with a house button followed by the ancestors. The editable heading completes the path while any part of its text area remains in view. When the heading scrolls fully above the content area, its name appears as the last segment in the bar. Scrolling back restores the single heading. Archive keeps its section and path in the bar (§27.6).
 
 In the browser, the outline-root glyph represents the implicit document container. It appears alone at the root. Below the root it precedes every ancestor and the current parent, which always appears as the final segment.
 

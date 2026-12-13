@@ -26,7 +26,7 @@ import type { VimPendingCommand } from './vim-keyboard-types'
 import { NodeList } from './NodeList'
 import { SearchCount } from './SearchCount'
 import { SearchPrompt } from './SearchPrompt'
-import { EmptyTrashIcon } from './TrashIcon'
+import { EmptyArchiveIcon } from './ArchiveIcon'
 import { useSearchDecorations } from './search-decorations'
 import type { ShortcutProfile } from './shortcut-profile'
 import { useLocalSearch } from './use-local-search'
@@ -70,7 +70,7 @@ export function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> })
     [],
   )
 
-  return visible ? <span role="status">Deleted nodes are read-only</span> : null
+  return visible ? <span role="status">Archived nodes are read-only</span> : null
 }
 
 export interface ReadOnlyOutlineProps {
@@ -362,7 +362,7 @@ function ReadyReadOnlyOutline({
           })
         }}
       >
-        <div className={empty ? 'empty-trash' : current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
+        <div className={empty ? 'empty-archive' : current ? 'editor-shell' : 'editor-shell editor-shell-top-level'}>
           {current === undefined ? null : (
             <div
               className="current-parent"
@@ -375,8 +375,8 @@ function ReadyReadOnlyOutline({
           )}
           {empty ? (
             <div className="read-only-node" data-read-only-node={selectedNodeId} tabIndex={0}>
-              <EmptyTrashIcon />
-              No deleted nodes
+              <EmptyArchiveIcon />
+              Archive is empty
             </div>
           ) : (
             <NodeList

@@ -1,7 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propertyRuns } from '../test/property-runs'
-import { TRASH_LIMIT } from './document-types'
 import {
   assertDocument,
   attachImage,
@@ -1105,11 +1104,11 @@ describe('document invariants', () => {
   })
 
   // @requirement PRODUCT.md §27.6
-  it('retains the latest deleted roots in command order without splitting their subtrees', () => {
+  it('retains all archived roots in command order without splitting their subtrees', () => {
     fc.assert(
       fc.property(forest, fc.array(fc.nat(30), { minLength: 2, maxLength: 12 }), (raw, selections) => {
         const survivor = { id: 'keep', text: 'Still here', children: [] }
-        const archived = Array.from({ length: TRASH_LIMIT }, (_, index) => ({
+        const archived = Array.from({ length: 500 }, (_, index) => ({
           id: `already-deleted-${index}`,
           text: '',
           children: [],
@@ -1125,7 +1124,7 @@ describe('document invariants', () => {
           const removed = document.roots.slice(first, first + size)
           document = replaceSiblingRange(document, removed[0]!.id, size, [], true)
           const retained = removed.filter((node) => node.text || node.attachment || node.children.length)
-          expected = [...retained, ...expected].slice(0, TRASH_LIMIT)
+          expected = [...retained, ...expected]
           expect(document.trash).toEqual(expected)
           expect(locateNode(document, removed[0]!.id)).toBeUndefined()
         }

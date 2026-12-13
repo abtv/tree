@@ -41,14 +41,14 @@ const fieldNotes = {
     },
   ],
 }
-const outline = (page: Page) => page.getByRole('region', { name: 'Deleted Nodes', exact: true })
-const trashTab = (page: Page) => page.getByRole('tab', { name: 'Deleted Nodes', exact: true })
+const outline = (page: Page) => page.getByRole('region', { name: 'Archive', exact: true })
+const trashTab = (page: Page) => page.getByRole('tab', { name: 'Archive', exact: true })
 const topLevel = (page: Page) => page.getByRole('tab', { name: 'Top level', exact: true })
 
 async function openTrash(page: Page) {
   await page.keyboard.press('Meta+Shift+p')
-  await page.getByRole('combobox', { name: 'Command' }).fill('Deleted Nodes')
-  const command = page.getByRole('option', { name: 'Show Deleted Nodes', exact: true })
+  await page.getByRole('combobox', { name: 'Command' }).fill('Archive')
+  const command = page.getByRole('option', { name: 'Show Archive', exact: true })
   await expect(command.locator('svg')).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(outline(page)).toBeVisible()
@@ -56,17 +56,17 @@ async function openTrash(page: Page) {
 
 async function searchForTrash(page: Page) {
   await page.keyboard.press('Meta+;')
-  await page.getByRole('searchbox').fill('Deleted Nodes')
+  await page.getByRole('searchbox').fill('Archive')
   const results = page.getByRole('listbox', { name: 'Search results' })
   await expect(results).toHaveAttribute('aria-busy', 'false')
-  const destination = results.getByRole('option', { name: 'Deleted Nodes', exact: true, selected: true })
+  const destination = results.getByRole('option', { name: 'Archive', exact: true, selected: true })
   await expect(destination.locator('svg')).toBeVisible()
   await page.keyboard.press('Enter')
 }
 
-describeForEachEditingMode('Trash history and persistence', (mode) => {
+describeForEachEditingMode('Archive history and persistence', (mode) => {
   test(
-    'saves a deleted branch and its image across restart and exports from the Deleted Nodes tab',
+    'saves a deleted branch and its image across restart and exports from the Archive tab',
     {
       tag: ['@boundary', '@render'],
     },
@@ -80,7 +80,7 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
       const first = await launchTree(userDataDir, { initialMode: 'normal' })
       const page = first.window
       await openTrash(page)
-      const empty = outline(page).getByText('No deleted nodes', { exact: true })
+      const empty = outline(page).getByText('Archive is empty', { exact: true })
       await expect(empty).toBeFocused()
       await expect(empty.locator('svg')).toBeVisible()
       const area = (await outline(page).boundingBox())!
@@ -175,7 +175,7 @@ describeForEachEditingMode('Trash history and persistence', (mode) => {
   )
 })
 
-test.describe('Trash in standard editing', () => {
+test.describe('Archive in standard editing', () => {
   test.use({ editingMode: 'standard' })
 
   // Only the real renderer can check the selection after native focus and clipboard dispatch.
@@ -255,7 +255,7 @@ test.describe('Trash in standard editing', () => {
   )
 })
 
-test.describe('Trash Vim navigation', () => {
+test.describe('Archive Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
   // @requirement PRODUCT.md §20.2.19
@@ -309,7 +309,7 @@ test.describe('Trash Vim navigation', () => {
     await expect(focus('second')).toBeFocused()
 
     const status = window.locator('.status-bar')
-    const notice = status.getByText('Deleted nodes are read-only', { exact: true })
+    const notice = status.getByText('Archived nodes are read-only', { exact: true })
     await expect(notice).toHaveCount(0)
     const mode = status.locator('.vim-mode')
     const modeBefore = await mode.boundingBox()
@@ -504,7 +504,7 @@ test.describe('Trash Vim navigation', () => {
   // @requirement PRODUCT.md §16.1.4
   // Only Electron lays out the hidden notes viewport while the quit flush captures its position.
   test(
-    'saves the notes heading while Deleted Nodes scrolls',
+    'saves the notes heading while Archive scrolls',
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }, info) => {
       const children = Array.from({ length: 100 }, (_, i) => note(`old-${i}`, `Archived row ${i + 1}`))
@@ -606,7 +606,7 @@ test.describe('Trash Vim navigation', () => {
   // @requirement PRODUCT.md §27.6
   // @requirement PRODUCT.md §20.2.21
   test(
-    'moves cuts between notes and Deleted Nodes',
+    'moves cut branches between notes and Archive across restarts',
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }, testInfo) => {
       seedDocument(userDataDir, {
@@ -669,7 +669,7 @@ test.describe('Trash Vim navigation', () => {
         'Previous outline',
       ])
       await restarted.window.keyboard.type('2dd')
-      await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+      await expect(outline(restarted.window).getByText('Archive is empty')).toBeFocused()
       await restarted.window.keyboard.press('u')
       await expect(trashTab(restarted.window)).toHaveAttribute('aria-selected', 'true')
       await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
@@ -681,7 +681,7 @@ test.describe('Trash Vim navigation', () => {
       await restarted.window.keyboard.press('v')
       await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('VISUAL')
       await restarted.window.keyboard.press('Meta+Shift+z')
-      await expect(outline(restarted.window).getByText('No deleted nodes')).toBeFocused()
+      await expect(outline(restarted.window).getByText('Archive is empty')).toBeFocused()
       await expect(restarted.window.locator('.status-controls .vim-mode')).toHaveText('READ ONLY')
       await restarted.window.screenshot({ path: testInfo.outputPath('after-deleted-redo.png') })
       await restarted.window.keyboard.press('u')
@@ -725,7 +725,7 @@ test.describe('Trash Vim navigation', () => {
       await window.keyboard.type('1gg')
       await expect(list.getByText('Line 1', { exact: true })).toBeFocused()
       await window.keyboard.press('d')
-      await window.getByRole('button', { name: 'Deleted Nodes', exact: true }).click()
+      await window.getByRole('button', { name: 'Archive', exact: true }).click()
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
       await window.keyboard.press('d')
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
@@ -769,7 +769,7 @@ test.describe('Trash Vim navigation', () => {
       await window.keyboard.type('gt')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
-      await expect(window.getByLabel('Find in Deleted Nodes')).toHaveCount(0)
+      await expect(window.getByLabel('Find in Archive')).toHaveCount(0)
       await window.keyboard.type('2u')
       await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
       await window.keyboard.press('u')
@@ -779,7 +779,7 @@ test.describe('Trash Vim navigation', () => {
 
       await searchForTrash(window)
       await expect(trashTab(window)).toHaveCount(1)
-      await expect(list.getByText('No deleted nodes')).toBeFocused()
+      await expect(list.getByText('Archive is empty')).toBeFocused()
       await window.keyboard.press('Control+r')
       await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
       await expect(node(window, 1)).toHaveValue('Project notebook')
@@ -856,7 +856,7 @@ test.describe('Trash Vim navigation', () => {
 
   // @requirement PRODUCT.md §20.14
   test(
-    'lets the Trash Find input finish composition before a native Search menu command',
+    'lets the Archive Find input finish composition before a native Search menu command',
     { tag: ['@boundary', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -903,7 +903,7 @@ test.describe('Trash Vim navigation', () => {
       })
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await openTrash(window)
-      const vimFind = window.getByLabel('Find in Deleted Nodes')
+      const vimFind = window.getByLabel('Find in Archive')
       const match = outline(window).locator('[data-read-only-node="archive-1"]')
 
       await window.keyboard.press('/')

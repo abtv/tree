@@ -3,10 +3,10 @@ import type { Location, TreeNode } from '../domain/document'
 import { EditorStore } from './editor-store'
 import { createOutlineStore } from './read-only-outline'
 
-const ROOTS = 500
+const ROOTS = 1_000
 const CHILDREN = 40
 
-/** A full Trash: 500 deleted roots with 40 lines each, 20,500 nodes in all. */
+/** An archive larger than the former limit, with 41,000 nodes in all. */
 function deletedBranches(): TreeNode[] {
   return Array.from({ length: ROOTS }, (_, root) => ({
     id: `deleted-${root}`,
@@ -49,10 +49,10 @@ async function fastestOpening(open: () => () => Promise<void> | void): Promise<n
 }
 
 // @requirement PRODUCT.md §22.1
-it('opens a full Trash in less time than loading the same branches from a file', async () => {
+it('opens a large archive in less time than loading the same branches from a file', async () => {
   const roots = deletedBranches()
   const location = { currentParentId: null, selectedNodeId: roots[0]!.id }
-  // Every deletion gives Trash a new list that shares the earlier branches.
+  // Every deletion gives Archive a new list that shares the earlier branches.
   const openTrash = () => {
     const store = createOutlineStore()
     const branches = roots.slice()

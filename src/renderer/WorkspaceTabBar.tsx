@@ -8,7 +8,7 @@ import {
   type WorkspaceTabs,
   type WorkspaceTabTitle,
 } from '../application/workspace-tabs'
-import { TrashIcon } from './TrashIcon'
+import { ArchiveIcon } from './ArchiveIcon'
 import { tabColumnWidth, workspaceTabDragStep } from './workspace-tab-drag'
 import { autoScrollStep, computeListWindow, shouldWindow, WINDOW_OVERSCAN } from './list-window'
 
@@ -233,7 +233,7 @@ export function WorkspaceTabBar({
           const tab = tabs.tabs[index]!
           const selected = index === tabs.active
           const title: WorkspaceTabTitle = tab.trash
-            ? { kind: 'text', text: 'Deleted Nodes' }
+            ? { kind: 'text', text: 'Archive' }
             : workspaceTabTitle(
                 document,
                 selected ? active : { currentParentId: tab.place?.location.currentParentId ?? null },
@@ -280,7 +280,7 @@ export function WorkspaceTabBar({
               <span className="workspace-tab-title">
                 {tab.trash ? (
                   <span className="workspace-tab-icon">
-                    <TrashIcon />
+                    <ArchiveIcon />
                   </span>
                 ) : null}
                 <span className="workspace-tab-text">{titleLabel(title)}</span>

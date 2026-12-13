@@ -252,7 +252,7 @@ it('keeps every group divider while selection moves through the desktop list', (
   expect(dividers()).toEqual([false, false, true, true])
 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
-  expect(selected()).toBe('Deleted Nodes')
+  expect(selected()).toBe('Archive')
   fireEvent.keyDown(input, { key: 'ArrowDown' })
 
   expect(selected()).toContain('First')

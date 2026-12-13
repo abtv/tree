@@ -130,7 +130,7 @@ it.each(['starred', 'marked'] as const)('preserves the %s indicator and dates in
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §2.5
 // @requirement PRODUCT.md §20.5
-it('keeps the same link and struck text colors in notes and Deleted Nodes', async () => {
+it('keeps the same link and struck text colors in notes and Archive', async () => {
   const url = 'https://example.com'
   const linked = (id: string) => ({ id, text: url, links: [{ start: 0, end: url.length, url }], children: [] })
   const done = (id: string) => ({ ...linked(id), struckThrough: true as const })
@@ -142,7 +142,7 @@ it('keeps the same link and struck text colors in notes and Deleted Nodes', asyn
   const struck = element('[aria-label="Node 2"]')
 
   store.openWorkspaceTab(0, 'trash')
-  await expect.element(page.getByRole('region', { name: 'Deleted Nodes' })).toBeVisible()
+  await expect.element(page.getByRole('region', { name: 'Archive' })).toBeVisible()
 
   const archived = element('[data-read-only-node="closed"]')
   for (const appearance of appearances) {

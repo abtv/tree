@@ -86,7 +86,7 @@ export function createActiveLineHighlight() {
       const rects = mark.getClientRects()
       rect = rects[backwards ? 0 : rects.length - 1]
     } else if (input.dataset.readOnlyCursor !== undefined) {
-      // A collapsed standard selection in Deleted Nodes has no visible caret mark.
+      // A collapsed standard selection in Archive has no visible caret mark.
       rect = caretLineRect(input, Number(input.dataset.readOnlyCursor))
     } else if (input instanceof HTMLTextAreaElement) {
       rect = textareaCaretRect(input, root.classList.contains('vim-state-normal') && !hasMultiCharacterSelection(input))

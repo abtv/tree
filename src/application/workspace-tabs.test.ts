@@ -86,7 +86,7 @@ describe('opening and closing workspace tabs', () => {
 // @requirement PRODUCT.md §27.2
 describe('choosing a workspace tab', () => {
   // @requirement PRODUCT.md §20.14.7
-  it('matches a missing parent as the root but never uses the notes place of Deleted Nodes', () => {
+  it('matches a missing parent as the root but never uses the notes place of Archive', () => {
     const document = { roots: [{ id: 'a', text: 'a', children: [] }] }
     const current = { currentParentId: null, selectedNodeId: 'a' }
     const missing = { ...place('a'), location: { ...current, currentParentId: 'gone' } }

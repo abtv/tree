@@ -52,7 +52,7 @@ async function open({
 const ready = (store: EditorStore): ReadySnapshot => store.getSnapshot() as ReadySnapshot
 
 // @requirement PRODUCT.md §27.6
-describe('Deleted Nodes cuts', () => {
+describe('Archive cuts', () => {
   it('retains a cut after a refused put and distinguishes a later deletion of the same node', async () => {
     const { store } = await open({ workspaceTabs: true })
     const nodes = store.deleteSiblingRange(1)!
@@ -467,7 +467,7 @@ describe('workspace tabs in the editor', () => {
   })
 
   // @requirement PRODUCT.md §20.14.7
-  it('prefers the unmarked leaf tab over its active parent and the notes place under Deleted Nodes', async () => {
+  it('prefers the unmarked leaf tab over its active parent and the notes place under Archive', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.openSearchResult('x')
     store.toggleMarkNode()

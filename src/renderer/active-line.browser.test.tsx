@@ -17,7 +17,7 @@ function lineTop(editor: Element) {
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §27.6
-it('reserves a line for a blank Deleted Nodes heading and a focused standard image caption', async () => {
+it('reserves a line for a blank Archive heading and a focused standard image caption', async () => {
   const bytes = await syntheticImage()
   vi.stubGlobal('treeApi', { ...window.treeApi, readAttachment: async () => bytes })
   const attachment = { id: 'photo', mimeType: 'image/png' as const }
@@ -31,7 +31,7 @@ it('reserves a line for a blank Deleted Nodes heading and a focused standard ima
   })
   await editorAt(container, 1)
   store.openWorkspaceTab(0, 'trash')
-  const outline = page.getByRole('region', { name: 'Deleted Nodes' })
+  const outline = page.getByRole('region', { name: 'Archive' })
   await outline.getByRole('button', { name: 'Enter node 1' }).click()
   const image = outline.getByRole('img', { name: 'Attached image' })
   await expect.element(image).toBeVisible()
@@ -55,7 +55,7 @@ it('reserves a line for a blank Deleted Nodes heading and a focused standard ima
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §27.6
-it('tracks a wrapped standard Deleted Nodes cursor without a visible caret', async () => {
+it('tracks a wrapped standard Archive cursor without a visible caret', async () => {
   const { store, container } = await renderApp({
     vimEnabled: false,
     document: {
@@ -84,7 +84,7 @@ it('tracks a wrapped standard Deleted Nodes cursor without a visible caret', asy
 
 // @requirement PRODUCT.md §2.1
 // @requirement PRODUCT.md §27.6
-it('tints only the active line of wrapped Deleted Nodes text and follows both selection directions', async () => {
+it('tints only the active line of wrapped Archive text and follows both selection directions', async () => {
   await page.viewport(650, 480)
   const { store, container } = await renderApp({
     vimEnabled: true,

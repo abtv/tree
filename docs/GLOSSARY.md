@@ -22,6 +22,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Application command** (product) — A named command of the command registry. The command panel, the menus and the shortcuts run the same commands. `PRODUCT.md §20.2.30`, `ARCHITECTURE.md §7.2.1`. *Avoid:* "command" alone where a Vim command is possible. *In code:* `ApplicationCommand`, `commandRegistry`.
 
+**Archive** (product) — The desktop workspace tab that keeps deleted branches and their images until explicitly removed or moved back to notes. It has its own navigation and folds within the shared document. `PRODUCT.md §27.6`, `ARCHITECTURE.md §13.5.9`, ADR 0044 and ADR 0045. *In code:* `Document.trash`, `createOutlineStore`.
+
 **Attachment** (domain) — The stored PNG data that a node references. The user sees it as the image of the node. `PRODUCT.md §17`, `ARCHITECTURE.md §14`. *In code:* `AttachmentReference`.
 
 **Attachment search text** (domain) — The text recognized in the image of an attachment, kept hidden for global search. `PRODUCT.md §15.1`, `ARCHITECTURE.md §5.2`. *Avoid:* OCR, image-to-text, hidden text. *In code:* `searchText`, `image-to-text-queue.ts`.
@@ -49,8 +51,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Current parent** (domain) — The node that the user has entered. Tree displays its children. `PRODUCT.md §2`, `ARCHITECTURE.md §10`. *Avoid:* zoomed node, focused parent. *In code:* `currentParentId`.
 
 **Current-parent heading** (product) — The editable presentation of the current parent above its children. `PRODUCT.md §2.1`. *Avoid:* parent heading.
-
-**Deleted Nodes** (product) — The desktop workspace tab for retained deleted subtrees. It has its own navigation and folds within the shared document. `PRODUCT.md §27.6`, `ARCHITECTURE.md §13.5.9`, ADR 0044. *In code:* `Document.trash`, `createOutlineStore`.
 
 **Desktop application** (product) — Tree as the macOS application. `PRODUCT.md §1`. *Avoid:* desktop app, Electron app. *In code:* `src/electron/`.
 
@@ -116,7 +116,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Notes** (product) — The saved data of the user as a whole: the document and its attachments. `PRODUCT.md §24`, `PRODUCT.md §25`. *Avoid:* notes for the document alone. *In code:* the `Notes*` types.
 
-**Notes archive** (product) — One ZIP file for transferring notes. Export includes live notes and omits Deleted Nodes. `PRODUCT.md §24.2`, ADR 0022, ADR 0024. *Avoid:* backup, export file. *In code:* `src/application/notes-archive/`.
+**Notes archive** (product) — One ZIP file for transferring notes. Export includes live notes and omits Archive. `PRODUCT.md §24.2`, ADR 0022, ADR 0024. *Avoid:* backup, export file. *In code:* `src/application/notes-archive/`.
 
 **Operation error** (product) — The message that reports a rejected or failed command. It is separate from a save error. `PRODUCT.md §20.15`. *In code:* `operationError`.
 
@@ -176,4 +176,4 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Windowing** (architecture) — The rendering of only the rows near the viewport of a long list. `PRODUCT.md §20.1`, `ARCHITECTURE.md §8.4.1`, ADR 0007. *Avoid:* virtualization. *In code:* `list-window.ts`.
 
-**Workspace tab** (product) — One of the desktop window's tabs: a separate place (location, selected node and caret) in the one shared document. Tabs share the document and undo history and reopen after a restart. Notes tabs share node folds. Deleted Nodes keeps its own folds. Starred and marked nodes have protected tabs before ordinary places. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window. *UI:* Close Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.
+**Workspace tab** (product) — One of the desktop window's tabs: a separate place (location, selected node and caret) in the one shared document. Tabs share the document and undo history and reopen after a restart. Notes tabs share node folds. Archive keeps its own folds. Starred and marked nodes have protected tabs before ordinary places. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window. *UI:* Close Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.

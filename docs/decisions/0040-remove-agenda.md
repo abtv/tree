@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-09
 
-The format 7 write rule below describes the build that removed Agenda. Deleted Nodes later introduced [format 9](../architecture/persistence.md#1359-deleted-nodes-in-schema-version-9). [ADR 0044](0044-deleted-nodes-outline.md) uses that format for the outline without adding saved fields.
+The format 7 write rule below describes the build that removed Agenda. Deleted Nodes later introduced [format 9](../architecture/persistence.md#1359-archive-in-schema-versions-9-and-10). [ADR 0044](0044-deleted-nodes-outline.md) uses that format for the outline without adding saved fields.
 
 ## Context
 

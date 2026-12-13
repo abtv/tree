@@ -2,12 +2,14 @@ import { SAVE_IDLE_MILLISECONDS } from '../../src/application/save-policy'
 import { expect, largeSeed, launchTree, round, seedDocument, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
-async function measureSaveResponsiveness(userDataDir: string, cpuRate: number, withTrash = false): Promise<void> {
-  const seed = largeSeed(100, 100)
+async function measureSaveResponsiveness(userDataDir: string, cpuRate: number, withArchive = false): Promise<void> {
+  const seed = withArchive ? largeSeed(2_000, 5) : largeSeed(100, 100)
   const { roots } = seed.document
   seedDocument(
     userDataDir,
-    withTrash ? { ...seed, version: 9, document: { roots: roots.slice(0, 50), trash: roots.slice(50) } } : seed,
+    withArchive
+      ? { ...seed, version: 10, document: { roots: roots.slice(0, 1_000), trash: roots.slice(1_000) } }
+      : seed,
   )
   const { app, window } = await launchTree(userDataDir)
   const cpuSession = cpuRate === 1 ? undefined : await window.context().newCDPSession(window)
@@ -91,7 +93,7 @@ async function measureSaveResponsiveness(userDataDir: string, cpuRate: number, w
 
   recordPerfResult({
     kind: 'state',
-    scenario: `typing-during-save-large-10000-cpu-${cpuRate}x${withTrash ? '-with-trash' : ''}`,
+    scenario: `typing-during-save-large-10000-cpu-${cpuRate}x${withArchive ? '-with-archive-1000' : ''}`,
     metrics: { triggerPaintMs: round(paints['z']!), inFlightPaintMs: round(paints['x']!) },
   })
 
@@ -112,7 +114,7 @@ test('typing remains responsive during automatic save with four-times renderer C
 })
 
 // @requirement PRODUCT.md §22.1
-test('typing remains responsive during a save with half the tree in Trash', async ({ userDataDir }) => {
+test('typing remains responsive during a save with 1000 roots in Archive', async ({ userDataDir }) => {
   await measureSaveResponsiveness(userDataDir, 4, true)
 })
 

@@ -17,7 +17,7 @@ async function setup(roots: TreeNode[] = [node('a'), node('b'), node('c')]) {
 }
 
 // @requirement PRODUCT.md §27.6
-describe('cutting from Deleted Nodes', () => {
+describe('cutting from Archive', () => {
   // @requirement PRODUCT.md §20.2.19
   it('records the actual cut span for dot in notes and keeps it when the next cut is refused', () => {
     const store = createEditorStoreDouble()

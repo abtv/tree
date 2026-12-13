@@ -25,7 +25,7 @@ Instead, it should invoke the appropriate application/domain operation.
 
 A top-level React error boundary wraps the application in `src/renderer/ErrorBoundary.tsx`. It catches render and lifecycle errors that would otherwise leave an empty window, logs diagnostics, and shows a fallback with a `Reload` action that restarts the renderer from persisted state. Errors from event handlers and asynchronous work flow through the application error surface rather than the boundary.
 
-`outline-input.ts` owns Deleted Nodes command assembly and text selection. The outline store supplies the active end. Only an anchor with the current focus token extends it. The row mode follows the empty state, Vim preference and selection. Borrowing focus clears command assembly and preserves the selection. Navigation ends the selection. The owner retains one anchor and one command state, clamps offsets within the selected text and schedules no writes or syncs.
+`outline-input.ts` owns Archive command assembly and text selection. The outline store supplies the active end. Only an anchor with the current focus token extends it. The row mode follows the empty state, Vim preference and selection. Borrowing focus clears command assembly and preserves the selection. Navigation ends the selection. The owner retains one anchor and one command state, clamps offsets within the selected text and schedules no writes or syncs.
 
 ### 8.7 Shortcut Profile
 
@@ -37,7 +37,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * local search, the search prompt and the global search popup;
 * the image preview and its transform hook;
 * the workspace tabs hook and tab keys;
-* the outline of Deleted Nodes, its navigation and its whole-branch cut command.
+* the outline of Archive, its navigation and its whole-branch cut command.
 
 A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
 
@@ -76,7 +76,7 @@ History itself is never walked. Documents that share a node index hold the same 
 No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`, or `installAppUpdates` in `src/web/app-updates.ts`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
 * `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Find, Ctrl+L, the tab actions and the browser view commands do nothing while it is true. The tab shortcut listener still claims its keys (`preventDefault`) before `runWorkspaceTabAction` refuses the action.
-* The command panel and Deleted Nodes are not blocking surfaces. Global Search and Find receive the open command panel through `blocked` props, and the notes Find is also blocked while Deleted Nodes, with its own Find, is shown; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
+* The command panel and Archive are not blocking surfaces. Global Search and Find receive the open command panel through `blocked` props, and the notes Find is also blocked while Archive, with its own Find, is shown; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
 | Module | Target | Keys it owns |

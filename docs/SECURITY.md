@@ -137,7 +137,7 @@ implemented in `src/web/services.ts`.
   ([ADR 0022](decisions/0022-notes-archive-format-and-worker.md)).
 * **Notes export.** **Export Notes…** builds a ZIP in a module worker and hands
   it to the browser as a download. It omits deleted branches and images used
-  only by them ([PRODUCT §27.6](product/workspace-tabs.md#276-deleted-nodes)).
+  only by them ([PRODUCT §27.6](product/workspace-tabs.md#276-archive)).
   Nothing is uploaded. The downloaded archive is unencrypted: anyone who can read
   that file can read the notes, and copying it to a synchronized folder sends it
   to that service.

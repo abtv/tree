@@ -1,7 +1,6 @@
 import {
   EMPTY_PERSISTED_VIEW,
   MAX_DOCUMENT_DEPTH,
-  TRASH_LIMIT,
   type AttachmentReference,
   type BuildNode,
   type Document,
@@ -19,24 +18,26 @@ import { normalizeLinks } from './document-links'
 import { normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
-import { INVALID_DELETED_NODES_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
+import { INVALID_ARCHIVE_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { buildNodeIndex, locateNode } from './document-index'
 
 // Documents are immutable. Remember validation, without retaining an ID set for every history snapshot.
 const validatedDocuments = new WeakSet<Document>()
 
-/** Base write version. Trash data and the Trash tab require version 9. */
+/** Older readers must recognize large archives as newer files before attempting recovery. */
+const version9ArchiveLimit = 500
 const writtenVersion = 7
 
 /**
- * Version 9 stores deleted branches in the document. Version 8 added `document.agendaDays`, the notes of the removed
+ * Version 10 lifts the archive size limit from version 9. Version 8 added `document.agendaDays`, the notes of the removed
  * Agenda, with `view.agendaFolds` and an `agenda` flag on a workspace tab. Both readers accept such a
  * file and ignore those fields without checking them, so a file that an earlier build saved never
  * becomes an invalid candidate; parsing drops them (ADR 0040).
  */
-const newestReadableVersion = 9
+const newestReadableVersion = 10
 
-function versionFor(document: Document, tabs: PersistedWorkspaceTabs | undefined): 7 | 9 {
+function versionFor(document: Document, tabs: PersistedWorkspaceTabs | undefined): 7 | 9 | 10 {
+  if ((document.trash?.length ?? 0) > version9ArchiveLimit) return 10
   return document.trash?.length || tabs?.list.some((tab) => tab.trash) ? 9 : writtenVersion
 }
 
@@ -302,7 +303,7 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
   if (!isLocationReachable(selectedFound, currentParentFound, currentParentId, selectedNodeId, parentOf)) {
     throw new Error('The saved document location does not match its tree.')
   }
-  const trash = trashRoots(value.document.trash)
+  const trash = trashRoots(value.document.trash, value.version)
   if (trash !== undefined) walkNodes(trash, nodeIds, false)
   return value as unknown as PersistedEditorState
 }
@@ -349,7 +350,8 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
 
   // Domain documents are immutable and already normalized, so one validated in memory is kept, not copied.
   const known = value.document as unknown as Document
-  const document = validatedDocuments.has(known) ? known : parseDocument(value.document)
+  const trash = trashRoots(value.document.trash, value.version)
+  const document = validatedDocuments.has(known) ? known : parseDocument(value.document, trash)
   if (document.roots.length === 0) {
     throw new Error('The saved document must contain at least one root node.')
   }
@@ -372,11 +374,10 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   }
 }
 
-function parseDocument(value: Record<string, unknown>): Document {
+function parseDocument(value: Record<string, unknown>, trash: unknown[] | undefined): Document {
   const nodeIds = new Set<NodeId>()
   const keywords = parseKeywords(value.keywords)
   const roots = parseNodes(value.roots, nodeIds)
-  const trash = trashRoots(value.trash)
   return {
     roots,
     ...(trash?.length ? { trash: parseNodes(trash, nodeIds) } : {}),
@@ -410,9 +411,11 @@ export function assertDocument(document: Document): void {
   assertDocumentIds(document)
 }
 
-function trashRoots(value: unknown): unknown[] | undefined {
+function trashRoots(value: unknown, version = newestReadableVersion): unknown[] | undefined {
   if (value === undefined) return undefined
-  if (!Array.isArray(value) || value.length > TRASH_LIMIT) throw new Error(INVALID_DELETED_NODES_ERROR)
+  if (!Array.isArray(value) || (version <= 9 && value.length > version9ArchiveLimit)) {
+    throw new Error(INVALID_ARCHIVE_ERROR)
+  }
   return value
 }
 

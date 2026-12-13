@@ -771,7 +771,7 @@ function characterCount(text: string, start: number, end: number): number {
   return characterBoundaries(text.slice(start, end)).length - 1
 }
 
-/** Deleted Nodes supplies the rows from its outline and publishes through the notes store. */
+/** Archive supplies the rows from its outline and publishes through the notes store. */
 export function yankSiblingRange(
   source: EditorStore,
   node: TreeNode,

@@ -40,7 +40,7 @@ const selectedRows = () =>
     row.getAttribute('data-node-id'),
   )
 
-const readOnlyMessage = 'Deleted nodes are read-only'
+const readOnlyMessage = 'Archived nodes are read-only'
 
 // @requirement PRODUCT.md §27.6
 it('explains blocked Insert for five seconds from the last attempt without moving the caret', async () => {
@@ -116,7 +116,7 @@ it('waits for a complete command and never runs undo for the u in guu', async ()
   expect(screen.getByText(readOnlyMessage)).toBeVisible()
   expect(f.snapshot().document.trash).toHaveLength(1)
   await f.keys('ddia')
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
 })
 
@@ -161,7 +161,7 @@ it('selects deleted siblings with descendants and cuts the backward range in one
 
   await f.keys('d')
 
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   await f.keys('u')
   expect(f.snapshot().document.trash).toEqual(original)
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
@@ -172,13 +172,13 @@ it('selects deleted siblings with descendants and cuts the backward range in one
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.19
-it('repeats dd in Deleted Nodes and undoes each deletion separately', async () => {
+it('repeats dd in Archive and undoes each deletion separately', async () => {
   const f = await openDeletedNodes()
   await f.keys('dd')
 
   await f.keys('.')
 
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   await f.keys('u')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
   expect(f.snapshot().document.trash).toHaveLength(1)
@@ -215,7 +215,7 @@ it.each(['df.', 'ct.', 'di.', 'ca.', 'dg.', 'yf.'])('consumes the dot in %s with
   expect(f.snapshot().document).toBe(original)
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
   await f.keys('.')
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
 })
 
 it('rejects unrelated repeats and text edits even after a prior cut', async () => {
@@ -242,7 +242,7 @@ it.each(['Vjx', 'VjD', 'VjX', 'dj', 'jdk'])('repeats a deleted sibling range aft
 
   expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['extra-0', 'extra-1'])
   await f.keys('.')
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   expect(f.clipboard.content).toBeUndefined()
 })
 
@@ -383,7 +383,7 @@ it.each([
 })
 
 // @requirement PRODUCT.md §27.6
-it('keeps the pin after the mode badge across notes and Deleted Nodes', async () => {
+it('keeps the pin after the mode badge across notes and Archive', async () => {
   const f = await openDeletedNodes()
   const controls = () => Array.from(document.querySelectorAll('.status-controls .vim-mode, .always-on-top-toggle'))
   const pin = screen.getByRole('button', { name: 'Pin window on top' })
@@ -410,13 +410,13 @@ it('drops a pending cut when keyboard focus leaves the deleted row and returns',
 })
 
 // @requirement PRODUCT.md §27.6
-it('drops a pending cut when the Deleted Nodes breadcrumb changes level', async () => {
+it('drops a pending cut when the Archive breadcrumb changes level', async () => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash
   await f.press(document.activeElement as HTMLElement, 'Enter')
   await f.keys('d')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Deleted Nodes' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
   await settleApp()
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   await f.keys('d')
@@ -447,7 +447,7 @@ it('drops a counted cut before Find Next selects another deleted branch', async 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.6
 // @requirement PRODUCT.md §20.2.26
-it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Deleted Nodes after %s', async (key) => {
+it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Archive after %s', async (key) => {
   const f = await openDeletedNodes()
   await f.keys('lvl')
 
@@ -570,7 +570,7 @@ it('copies counted deleted branches into notes without consuming their archive e
 it('keeps tab switching and the last cut available on the empty view', async () => {
   const f = await openDeletedNodes()
   await f.keys('2dd')
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
 
   await f.keys('v')
 
@@ -582,7 +582,7 @@ it('keeps tab switching and the last cut available on the empty view', async () 
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.28
-it.each([true, false])('keeps live titles and flags out of Deleted Nodes actions (empty: %s)', async (empty) => {
+it.each([true, false])('keeps live titles and flags out of Archive actions (empty: %s)', async (empty) => {
   const f = await createAppHarness({
     vimEnabled: !empty,
     document: {
@@ -625,17 +625,17 @@ it('keeps the empty outline and the restored selection through standard undo and
   const undo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true })
   const redo = () => f.press(document.activeElement as HTMLElement, 'z', { metaKey: true, shiftKey: true })
   await f.keys('2dd')
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
 
   await undo()
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   await f.keys('v')
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
   await redo()
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
   await redo()
-  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
   await f.keys('u')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
 
@@ -668,7 +668,7 @@ it('recounts Find without dismissing it when dd removes the first deleted root',
   await f.keys('dd')
 
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
-  expect(screen.getByLabelText('Find in Deleted Nodes')).toHaveTextContent('/match')
+  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
   expect(document.querySelector('.search-count')?.textContent).toBe('1')
 
   await f.keys('n')
@@ -678,7 +678,7 @@ it('recounts Find without dismissing it when dd removes the first deleted root',
   await f.keys('u')
 
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  expect(screen.getByLabelText('Find in Deleted Nodes')).toHaveTextContent('/match')
+  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
   expect(document.querySelector('.search-count')?.textContent).toBe('2')
 })
 

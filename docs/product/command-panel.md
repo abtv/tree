@@ -2,11 +2,11 @@
 
 #### 20.2.7 Mode Indicator and Status Bar
 
-* In notes with Vim editing enabled, a persistent indicator displays `INSERT`, `REPLACE`, `NORMAL`, `VISUAL`, or `VISUAL NODE`. The badge in Deleted Nodes follows §27.6.
+* In notes with Vim editing enabled, a persistent indicator displays `INSERT`, `REPLACE`, `NORMAL`, `VISUAL`, or `VISUAL NODE`. The badge in Archive follows §27.6.
 * The indicator sits at the right end of a status bar fixed at the bottom of the window. On desktop it sits immediately to the left of the always-on-top pin toggle (§2.2). It remains visible while the command input or feedback occupies the left side (§20.2.28).
 * The indicator is not editable text, so the pointer over it shows the default arrow cursor (§20).
 * The content scrolls above the status bar, which never covers it, and the scrollbar ends where the status bar begins.
-* When writing or revising a short status-bar message, omit the final period. Complete sentences like `Deleted nodes are read-only` follow the same rule.
+* When writing or revising a short status-bar message, omit the final period. Complete sentences like `Archived nodes are read-only` follow the same rule.
 * Operation status messages, including save failures, export/import and folder backup, appear in the bottom status bar. Messages in the bar share one row with the controls on the right; the ordinary bar height stays 27px when they fit. Persistent save, operation and backup failures remain visible alongside other operations and while the command panel is open. Messages and actions may wrap when space is insufficient, increasing the bar height; the content and popups remain above it. The status-bar placement of operation status messages does not apply to confirmation dialogs. App update feedback follows the priority rules of §26.
 * The browser ellipsis menu shows routine save status, storage protection and successful offline setup (§24.1, §24.7).
 
@@ -20,7 +20,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 Desktop opens a compact action palette centered above the status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Shortcut labels appear on small keycaps. The palette and Search share a tinted selection and distinct section headings. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
 
-In Deleted Nodes, the disabled node actions use the heading `Node actions`. They show no title, mark or star from the notes tab, even when the deleted list is empty.
+In Archive, the disabled node actions use the heading `Node actions`. They show no title, mark or star from the notes tab, even when the archive is empty.
 
 The browser uses the following docked presentation:
 
@@ -87,7 +87,7 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `set-appearance-gray` | — | Use the gray appearance | Gray | — | Same as View > Appearance > Gray |
 | `set-appearance-white` | — | Use the white appearance | White | — | Same as View > Appearance > White |
 | `export-notes` | — | Export Notes… | — | — | Same as Export Notes in the desktop File menu or browser Data block (§24–25) |
-| `show-trash` | — | Show Deleted Nodes | — | — | Opens or selects the desktop Deleted Nodes tab (§27.6) |
+| `show-archive` | — | Show Archive | — | — | Opens or selects the desktop Archive tab (§27.6) |
 | `import-notes` | — | Import Notes… | — | — | Same as Import Notes in the desktop File menu or browser Data block (§24–25) |
 | `back-up-to-folder` | — | Back Up to Folder… | — | — | Same as the browser Data action when folder backup is off (§24.5) |
 | `stop-backing-up` | — | Stop Backing Up | — | — | Same as the browser Data action when folder backup is active (§24.5) |

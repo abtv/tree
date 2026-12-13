@@ -82,7 +82,7 @@ it.each(['jj', '2j', 'jgj', '2gj', 'gj1j'])('keeps the Visual column across a sh
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §22.1
-describe('Deleted Nodes navigation work per command', () => {
+describe('Archive navigation work per command', () => {
   it('handles counts and local text motions without reading the visible list', () => {
     const { store, press, place } = outline(1_000, 'abc')
     const rows = vi.spyOn(store, 'getVisibleRows')

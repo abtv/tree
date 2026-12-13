@@ -3,7 +3,6 @@ export type AttachmentId = string
 export type AttachmentSummary = ReadonlyMap<AttachmentId, number>
 
 export const MAX_DOCUMENT_DEPTH = 20
-export const TRASH_LIMIT = 500
 
 export interface AttachmentReference {
   readonly id: AttachmentId
@@ -83,7 +82,7 @@ export interface PersistedWorkspaceTab {
 
 export interface PersistedEditorState {
   /** Version 8 is read only: it stored the removed Agenda days, which parsing drops (ADR 0040). */
-  readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+  readonly version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
   readonly document: Document
   readonly location: Location
   readonly view?: PersistedView

@@ -9,7 +9,7 @@ function selectedRowElement(store: EditorStore, nodeId?: string): HTMLElement | 
   const state = store.getSnapshot()
   if (state.status !== 'ready') return undefined
   const selectedNodeId = nodeId ?? state.location.selectedNodeId
-  // Deleted Nodes can show its own heading and rows beside the hidden notes viewport.
+  // Archive can show its own heading and rows beside the hidden notes viewport.
   const notes = viewportContent()
   if (selectedNodeId === state.location.currentParentId)
     return notes.querySelector<HTMLElement>('.current-parent') ?? undefined

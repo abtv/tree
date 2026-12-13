@@ -50,7 +50,7 @@ it.each([false, true])(
     expect(dialog.querySelector('.node-search-results-heading > span')).toHaveTextContent('Destinations')
     expect(popup().getByText('Starred', { exact: true }).element()).toBeVisible()
     expect(position()).toBe('1 / 4')
-    expect(titles()).toEqual(['Top level', 'Deleted Nodes', 'Alpha', 'Beta'])
+    expect(titles()).toEqual(['Top level', 'Archive', 'Alpha', 'Beta'])
     expect(popup().getByRole('img', { name: 'Top level' }).elements()).toHaveLength(2)
     expect(dialog.querySelector('.recent-node-text')).toHaveStyle({
       fontSize: getComputedStyle(await editorAt(container, 2)).fontSize,
@@ -69,7 +69,7 @@ it.each([false, true])(
     await openSearch()
     await userEvent.keyboard('{ArrowDown}')
 
-    expect(popup().element().querySelector('[aria-selected="true"]')).toHaveTextContent('Deleted Nodes')
+    expect(popup().element().querySelector('[aria-selected="true"]')).toHaveTextContent('Archive')
 
     await userEvent.keyboard('{ArrowDown}{Enter}')
 
@@ -134,7 +134,7 @@ it('uses the available height for many matches and shrinks to one match', async 
   await page.viewport(1156, 1000)
   const roots = Array.from({ length: 80 }, (_, i) => ({
     id: `n${i}`,
-    text: `Node ${i}`,
+    text: `Archive entry ${i}`,
     children: [],
     ...(i < 8 ? { starred: true as const } : {}),
   }))
@@ -146,17 +146,17 @@ it('uses the available height for many matches and shrinks to one match', async 
   expect(options()).toHaveLength(10)
   expect(options()[0]!.getBoundingClientRect().height).toBe(28)
 
-  await input.fill('Node')
+  await input.fill('Archive')
 
   await expect.poll(position).toBe('1 / 81')
-  expect(options()[0]).toHaveTextContent('Deleted Nodes')
+  expect(options()[0]).toHaveTextContent('Archive')
   expect(options()[0]!.getBoundingClientRect().height).toBe(28)
   const bounds = popup().element().getBoundingClientRect()
   expect(bounds.width).toBeCloseTo(690, 0)
   expect(bounds.height).toBeGreaterThan(560)
   expect(bounds.bottom).toBeLessThanOrEqual(container.querySelector('.status-bar')!.getBoundingClientRect().top)
 
-  await input.fill('Node 79')
+  await input.fill('Archive entry 79')
 
   await expect.poll(options).toHaveLength(1)
   expect(popup().element().getBoundingClientRect().height).toBeLessThan(bounds.height)
@@ -165,11 +165,11 @@ it('uses the available height for many matches and shrinks to one match', async 
 // @requirement PRODUCT.md §20.14
 it('fades only overflowing Search edges and keeps the selected result clear of them', async () => {
   await page.viewport(1000, 700)
-  const roots = Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, text: `Result node ${i}`, children: [] }))
+  const roots = Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, text: `Result archive ${i}`, children: [] }))
   await renderApp({ vimEnabled: true, document: { roots } })
   await startEditing()
   const input = await openSearch()
-  await input.fill('node')
+  await input.fill('archive')
   const list = results()
 
   await expect.element(popup().getByRole('option').first()).toBeVisible()
@@ -197,7 +197,7 @@ it('fades only overflowing Search edges and keeps the selected result clear of t
   await expect.element(list).not.toHaveAttribute('data-scroll-after')
   expect(list).toHaveAttribute('data-scroll-before', '')
 
-  await input.fill('node 29')
+  await input.fill('archive 29')
 
   await expect.poll(titles).toHaveLength(1)
   expect(list.querySelectorAll('[role="option"]')).toHaveLength(1)

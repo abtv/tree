@@ -37,8 +37,26 @@ const attachment = { id: 'shared-image', mimeType: 'image/png' as const }
 const url = 'https://a.test'
 
 // @requirement PRODUCT.md §27.6
+it('archives an entire large cut in sibling order ahead of older branches and keeps their images', () => {
+  const older = { id: 'older', text: 'Older', attachment, children: [] }
+  const cut = Array.from({ length: 600 }, (_, index) => ({
+    id: `draft-${index}`,
+    text: 'Draft',
+    attachment,
+    children: [],
+  }))
+  const document = { roots: [...cut, { id: 'keep', text: 'Keep', children: [] }], trash: [older] }
+
+  const next = replaceSiblingRange(document, 'draft-0', cut.length, [], true)
+
+  expect(next.trash).toEqual([...cut, older])
+  expect(next.trash?.at(-1)).toBe(older)
+  expect(retainedAttachmentSummary(next).get(attachment.id)).toBe(601)
+})
+
+// @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §22.1
-it('releases only matching cut roots and shares unrelated branches and the live index at capacity', () => {
+it('releases only matching cut roots and shares unrelated branches and the live index in a large archive', () => {
   const roots = [{ id: 'keep', text: 'Keep', children: [] }]
   const trash = Array.from({ length: 500 }, (_, i) => ({
     id: `root-${i}`,

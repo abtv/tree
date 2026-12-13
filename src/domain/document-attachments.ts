@@ -25,15 +25,15 @@ export function forestAttachmentSummary(roots: readonly TreeNode[]): AttachmentS
   return counts
 }
 
-/** Update from the added and evicted branches without revisiting the rest of Trash. */
+/** Update only the branches added to or removed from Archive. */
 export function updateTrashAttachmentSummary(
   from: readonly TreeNode[],
   to: readonly TreeNode[],
   added: AttachmentSummary,
-  evicted: readonly TreeNode[],
+  removedBranches: readonly TreeNode[],
 ): void {
   const previous = forestAttachmentSummary(from)
-  const removed = countAttachmentIdsByTraversal(evicted)
+  const removed = countAttachmentIdsByTraversal(removedBranches)
   if (added.size === 0 && removed.size === 0) {
     forestImages.set(to, previous)
     return

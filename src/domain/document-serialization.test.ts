@@ -33,7 +33,7 @@ const rootLocation = { currentParentId: null, selectedNodeId: 'root' }
 // @requirement PRODUCT.md §16
 it('distinguishes a newer document version from malformed recovery metadata', () => {
   const written = serializeState(validState.document, validState.location).version
-  const newestReadable = 9
+  const newestReadable = 10
   const newer = newestReadable + 1
 
   expect(written).toBe(7)
@@ -51,7 +51,7 @@ it('distinguishes a newer document version from malformed recovery metadata', ()
 })
 
 // @requirement PRODUCT.md §27.6
-it('round trips the Trash forest and tab without adding their nodes to the saved live view', () => {
+it('round trips the Archive forest and tab without adding their nodes to the saved live view', () => {
   const child = { id: 'child', text: 'Child', children: [] }
   const deleted = { id: 'deleted', text: 'Deleted', children: [child] }
   const document = { ...validState.document, trash: [deleted] }
@@ -81,13 +81,31 @@ it('keeps an in-memory document it validated instead of rebuilding it', () => {
   expect(fromFile.document).toEqual(document)
 })
 
+// @requirement PRODUCT.md §16.1.3
+// @requirement PRODUCT.md §27.6
+it('uses version 10 only beyond the capacity of older readers', () => {
+  const trash = Array.from({ length: 501 }, (_, index) => ({ id: `archived-${index}`, text: 'Entry', children: [] }))
+  const document = { ...validState.document, trash }
+
+  const saved = serializeState(document, rootLocation)
+  const disk = JSON.parse(JSON.stringify(saved))
+
+  expect(saved.version).toBe(10)
+  expect(validatePersistedState(disk)).toEqual(saved)
+  expect(parsePersistedState(disk)).toEqual(saved)
+  expect(parsePersistedState(saved).document).toBe(document)
+  expect(serializeState({ ...document, trash: trash.slice(1) }, rootLocation).version).toBe(9)
+
+  // Reject a mislabeled file even if the immutable document was already validated.
+  const mislabeled = { ...saved, version: 9 }
+  expect(() => validatePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
+  expect(() => parsePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
+  expect(() => parsePersistedState({ ...disk, version: 9 })).toThrow('The saved archive is invalid.')
+})
+
 it.each([
   [validState.document.roots, 'Node IDs must be unique.'],
-  [null, 'The saved deleted nodes are invalid.'],
-  [
-    Array.from({ length: 501 }, (_, index) => ({ id: `archived-${index}`, text: '', children: [] })),
-    'The saved deleted nodes are invalid.',
-  ],
+  [null, 'The saved archive is invalid.'],
   [[{ id: 'broken', text: '', children: null }], 'Node children must be an array.'],
 ])('rejects malformed deleted nodes before saving or loading (case %#)', (trash, message) => {
   const saved = {
@@ -224,7 +242,7 @@ const cases: PersistedStateCase[] = [
   },
   {
     name: 'rejects an unsupported version',
-    state: { ...validState, version: 10, view: { expandedIds: [] } },
+    state: { ...validState, version: 11, view: { expandedIds: [] } },
     decision: 'reject',
     error: 'The saved document has an unsupported format.',
   },

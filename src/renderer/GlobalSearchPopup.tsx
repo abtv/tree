@@ -27,7 +27,7 @@ import {
   type SearchDestination,
 } from './global-search-session'
 import { OutlineRootIcon } from './LocationBar'
-import { TrashIcon } from './TrashIcon'
+import { ArchiveIcon } from './ArchiveIcon'
 import { SearchPendingLabel } from './SearchPendingLabel'
 import { matchingSearchDestinations, SEARCH_DESTINATIONS } from './search-destinations'
 import { useSearchDecorations } from './search-decorations'
@@ -753,7 +753,7 @@ export function GlobalSearchPopup({
                       <span className="recent-node-title-line">
                         {item.destination !== undefined ? (
                           <span className="recent-node-root recent-node-leading-icon location-icon" aria-hidden="true">
-                            {item.destination === 'root' ? <OutlineRootIcon /> : <TrashIcon />}
+                            {item.destination === 'root' ? <OutlineRootIcon /> : <ArchiveIcon />}
                           </span>
                         ) : item.starred ? (
                           <span className="node-star" role="img" aria-label="Starred">

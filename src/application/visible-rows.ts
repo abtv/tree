@@ -36,11 +36,14 @@ export function buildVisibleRows(
   depth = 0,
 ): VisibleRow[] {
   const rows: VisibleRow[] = []
-  for (let index = 0; index < nodes.length; index += 1) {
-    const node = nodes[index]!
-    rows.push({ node, depth, parentId, siblingIndex: index, siblingCount: nodes.length })
-    if (node.children.length > 0 && isExpanded(node.id))
-      rows.push(...buildVisibleRows(node.children, isExpanded, node.id, depth + 1))
+  function append(siblings: readonly TreeNode[], parent: string | null, level: number): void {
+    for (let index = 0; index < siblings.length; index += 1) {
+      const node = siblings[index]!
+      rows.push({ node, depth: level, parentId: parent, siblingIndex: index, siblingCount: siblings.length })
+      if (node.children.length > 0 && isExpanded(node.id)) append(node.children, node.id, level + 1)
+    }
   }
+
+  append(nodes, parentId, depth)
   return rows
 }

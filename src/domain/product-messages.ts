@@ -1,6 +1,6 @@
 export const MAX_DOCUMENT_DEPTH_ERROR = 'Nodes cannot be nested deeper than 20 levels.'
 
-export const INVALID_DELETED_NODES_ERROR = 'The saved deleted nodes are invalid.'
+export const INVALID_ARCHIVE_ERROR = 'The saved archive is invalid.'
 
 export const JOIN_ATTACHMENTS_ERROR = 'Cannot join nodes that both have attachments'
 

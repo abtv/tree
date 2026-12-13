@@ -51,7 +51,7 @@ interface KeyboardContext {
   branches: DeletedNodeCommands | undefined
 }
 
-// Deleted Nodes keeps text read-only. The notes store handles whole-branch cuts.
+// Archive keeps text read-only. The notes store handles whole-branch cuts.
 export function navigateReadOnlyOutline({
   event,
   store,

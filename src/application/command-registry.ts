@@ -23,7 +23,7 @@ export interface CommandCapabilities {
 export type WorkspaceTabCommand = TabMenuCommand
 
 export interface CommandServices {
-  showTrash?(): Promise<void>
+  showArchive?(): Promise<void>
   toggleStarNode?(): Promise<void>
   toggleMarkNode?(): Promise<void>
   toggleKeyword?(): Promise<void>
@@ -83,14 +83,14 @@ export interface ApplicationCommand {
 
 export const commandRegistry: readonly ApplicationCommand[] = [
   {
-    name: 'show-trash',
-    label: 'Deleted Nodes',
+    name: 'show-archive',
+    label: 'Archive',
     aliases: [],
-    description: 'Show Deleted Nodes',
+    description: 'Show Archive',
     requires: 'workspaceTabs',
     active: () => false,
     run: async (services) => {
-      await services.showTrash?.()
+      await services.showArchive?.()
     },
   },
   {

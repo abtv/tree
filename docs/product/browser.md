@@ -124,7 +124,7 @@ The ellipsis menu shows the result below the save status: `Storage is protected 
 
 A notes archive is one ZIP file with the layout of the desktop data directory:
 
-* `document.json` is the first entry. It holds the saved notes in the document schema as compact JSON, compressed with Deflate. Export omits Deleted Nodes (§27.6).
+* `document.json` is the first entry. It holds the saved notes in the document schema as compact JSON, compressed with Deflate. Export omits Archive (§27.6).
 * Each referenced image follows as `attachments/<id>.png`, in ascending order of attachment ID, stored without further compression.
 * The archive contains no other entries, no directory entries and no preferences.
 

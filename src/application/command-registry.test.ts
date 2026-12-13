@@ -193,15 +193,17 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'show-trash', 'toggle-sidebar']
+    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'show-archive', 'toggle-sidebar']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceTab = vi.fn(async () => undefined)
+    const showArchive = vi.fn(async () => undefined)
 
     for (const name of tabNames) {
-      await desktop.find((command) => command.name === name)!.run({ workspaceTab } as never, {} as never)
+      await desktop.find((command) => command.name === name)!.run({ workspaceTab, showArchive } as never, {} as never)
     }
 
+    expect(showArchive).toHaveBeenCalledOnce()
     expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames.slice(0, 3))
     expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
     expect(matchCommands('tab', tabNames, browser)).toEqual([])
@@ -253,7 +255,7 @@ describe('command registry', () => {
     ['dark', ['set-appearance-dark']],
     ['vim', ['toggle-vim-editing']],
     ['editing', ['toggle-vim-editing']],
-    ['show', ['show-next-tab', 'show-previous-tab', 'show-trash']],
+    ['show', ['show-archive', 'show-next-tab', 'show-previous-tab']],
     ['tree', ['about-tree']],
     ['about', ['about-tree']],
     [
@@ -299,9 +301,9 @@ describe('command registry', () => {
       'set-appearance-auto',
       'set-appearance-gray',
       'set-appearance-white',
+      'show-archive',
       'show-next-tab',
       'show-previous-tab',
-      'show-trash',
       'toggle-always-on-top',
       'toggle-keyword',
       'toggle-line-numbers',

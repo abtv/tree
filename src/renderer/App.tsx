@@ -300,7 +300,7 @@ export function App({
     [store, vimEnabled, vimTextCommandState],
   )
   const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
-  const showTrash = (): void => {
+  const showArchive = (): void => {
     if (!workspaceTabsAvailable || state.status !== 'ready' || trashOpen) return
     const cursor = prepareForPlaceChange() ?? state.focus.cursor
     store.openWorkspaceTab(cursor, 'trash')
@@ -323,7 +323,7 @@ export function App({
   )
   const { bindInput: bindCommandInput, ...commandPanel } = useCommandPanel({
     readOnly: trashOpen,
-    showTrash,
+    showArchive,
     showAbout,
     searchCommand: (command) => {
       window.setTimeout(() => searchAction.current(command), 0)
@@ -776,7 +776,7 @@ export function App({
         <ReadOnlyOutline
           refreshActiveLine={refreshActiveLine}
           store={trashStore}
-          title="Deleted Nodes"
+          title="Archive"
           empty={!deletedRoots?.length}
           vimEnabled={vimEnabled}
           searchBlocked={commandPanel.open || updateBlocked}
@@ -873,7 +873,7 @@ export function App({
         beforeVisit={prepareForPlaceChange}
         visitDestination={(destination) => {
           if (destination === 'trash') {
-            showTrash()
+            showArchive()
             return
           }
           const current = store.getSnapshot()
