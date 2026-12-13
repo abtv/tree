@@ -1462,15 +1462,17 @@ export function useNodeInputBindings({
       const deferred = searchFocus.takeRestoration(state.focus, id)
       const selection = searchFocus.takeSelection(state.focus, id)
       input.focus({ preventScroll: true })
+      const mode = caretProjection.current.mode
       if (deferred !== undefined) {
-        if (caretProjection.current.mode === 'normal') applyCaretState(id, caretProjection.current.authority.caret)
+        if (mode === 'normal') applyCaretState(id, caretProjection.current.authority.caret)
         else setCaret(input, deferred.cursor)
       } else if (selection !== undefined) setSelectionRange(input, selection.anchor, selection.focus)
-      else if (caretProjection.current.mode !== 'insert') {
+      // A repeat from the editor leaves the live Visual range in place until a match takes focus.
+      else if (mode !== 'insert' && mode !== 'visual') {
         const authority = caretProjection.current.authority
         if (authority.nodeId === id) applyCaretState(id, authority.caret)
       }
-      if (caretProjection.current.mode === 'replace') {
+      if (mode === 'replace') {
         sessionFinish.resumeVimReplace(store, vimSession.current, id, input)
       }
     },

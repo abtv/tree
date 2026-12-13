@@ -20,6 +20,7 @@ import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
+import { clearPending } from './vim-command-state'
 import { deletedNodeCommands } from './deleted-node-commands'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
@@ -443,6 +444,7 @@ export function App({
         active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
       )
     },
+    beforeNavigate: () => clearPending(vimTextCommandState.commandState),
     beforeJump: () => {
       const active = document.activeElement
       prepareVimCommand(

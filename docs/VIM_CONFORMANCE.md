@@ -53,6 +53,8 @@ editing retains the Find panel and its input focus after confirmation. Cmd+F ope
 the local search for the current editing mode; Cmd+; opens global search. The both-mode scenarios
 in `src/renderer/local-search.browser.test.tsx` cover repetition, close and selection restoration.
 `src/renderer/find-viewport.browser.test.tsx` covers the oversized row and a double-click that closes Find.
+`src/renderer/App.local-search.test.tsx` checks that Find Next and Previous interrupt pending commands
+with an empty query, a match on the same row or a match on another row.
 `e2e/electron/local-search.spec.ts` retains native menu, composition, pending-input and quit paths.
 Tree scope includes folded descendants and its heading; search does not cross node
 boundaries. `src/application/editor-search.test.ts` covers current-data navigation

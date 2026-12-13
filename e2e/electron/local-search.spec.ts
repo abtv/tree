@@ -295,6 +295,55 @@ test.describe('Local search standard editing', () => {
 test.describe('Local search Vim modes', () => {
   test.use({ editingMode: 'vim' })
 
+  // @requirement PRODUCT.md §20.2.26
+  // Exercise both document capture and the native Edit menu while the same input keeps focus.
+  test('cancels a Vim cut on Find navigation', { tag: '@boundary' }, async ({ userDataDir }, testInfo) => {
+    seedDocument(userDataDir, {
+      document: {
+        roots: [
+          { id: 'one', text: 'alpha beta alpha', children: [] },
+          { id: 'two', text: 'next row', children: [] },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'one' },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const first = window.getByRole('textbox', { name: 'Node 1', exact: true })
+    await first.focus()
+    await window.keyboard.press('d')
+    await window.keyboard.press('Meta+g')
+    await window.keyboard.press('d')
+    await expect(first).toHaveValue('alpha beta alpha')
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('/')
+    await window.getByRole('textbox', { name: 'Search', exact: true }).fill('alpha')
+    await window.keyboard.press('Enter')
+    await expect(window.locator('.search-count')).toHaveText('2 / 2')
+
+    await window.keyboard.type('2d')
+    await clickApplicationMenuItem(app, 'Edit', 'Find Previous')
+    await expect(window.locator('.search-count')).toHaveText('1 / 2')
+    await window.keyboard.press('d')
+
+    await expect(first).toBeFocused()
+    await expect(first).toHaveText('alpha beta alpha')
+    await expect(window.locator('.node-row')).toHaveCount(2)
+    await window.screenshot({ path: testInfo.outputPath('find-cancels-cut.png') })
+
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('/')
+    await window.getByRole('textbox', { name: 'Search', exact: true }).fill('missing')
+    await window.keyboard.press('Enter')
+    await expect(window.locator('.search-count')).toHaveText('0')
+    await window.keyboard.type('0vll2')
+
+    await window.keyboard.press('Meta+g')
+
+    await expect(window.getByLabel('Vim mode')).toHaveText('VISUAL')
+    await expect(first).toBeFocused()
+    await window.screenshot({ path: testInfo.outputPath('find-keeps-visual.png') })
+  })
+
   test('keeps newer Replace input when a confirmed Find is still pending', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: { roots: [{ id: 'one', text: 'alpha needle', children: [] }] },

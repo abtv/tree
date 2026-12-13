@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { nodeText, setCaret } from './editor-dom'
+import { getSelectionEndpoints, nodeText, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
 
 // Electron retains application-menu dispatch, quit and paused renderer tasks.
@@ -215,6 +215,30 @@ it('commits pending Replace when reopening Find after a text click', async () =>
 
   await expect.poll(count).toBe('1')
   expect(mode()).toBe('REPLACE')
+})
+
+// @requirement PRODUCT.md §20.2.26
+it.each(['0vll', '0llvhh'])('keeps the visible Visual range on a failed Find Next after %s', async (keys) => {
+  const editor = await renderFind(true, 'alpha beta')
+  await userEvent.keyboard('/missing{Enter}')
+  await expect.poll(count).toBe('0')
+  await userEvent.keyboard(keys + '2')
+  const before = getSelectionEndpoints(editor())
+  expect([before.anchor, before.focus].sort((a, b) => a - b)).toEqual([0, 3])
+
+  await userEvent.keyboard('{Meta>}g{/Meta}')
+
+  expect(mode()).toBe('VISUAL')
+  expect(getSelectionEndpoints(editor())).toEqual(before)
+
+  const backward = keys === '0llvhh'
+  if (backward) {
+    await userEvent.keyboard('l')
+    expect(getSelectionEndpoints(editor())).toEqual({ anchor: 1, focus: 3 })
+  }
+  await userEvent.keyboard('d')
+
+  expect(nodeText(editor())).toBe(backward ? 'aha beta' : 'ha beta')
 })
 
 it('retains Visual for empty and absent results and finishes it only on a match', async () => {

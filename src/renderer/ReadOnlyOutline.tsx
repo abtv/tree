@@ -177,8 +177,7 @@ function ReadyReadOnlyOutline({
     readEditorCaret: readCaret,
     restoreEditor: restoreRow,
     beforeOpen: resetAssembly,
-    beforeJump: resetAssembly,
-    onEmptyNavigation: resetAssembly,
+    beforeNavigate: resetAssembly,
     vimEnabled,
     completionOpen: false,
   })

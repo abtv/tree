@@ -43,6 +43,10 @@ An empty confirmation reuses the last confirmed query, or does nothing if none e
 In Vim Normal, `n` and `N` navigate forward/backward from the current position, with numeric prefixes.
 
 In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat forward and backward.
+In notes and Archive, Find Next and Find Previous discard an unfinished Vim command
+before looking for a match, even when there is no previous query. Without a match,
+the current Visual selection stays visible and keeps its direction.
+
 `Shift+Enter` confirms backward. In the standard Find panel, the previous/next
 buttons beside the count also navigate matches. Focus stays in the input. Repeated Enter
 or Shift+Enter moves to the next or previous match. The query remains editable.
