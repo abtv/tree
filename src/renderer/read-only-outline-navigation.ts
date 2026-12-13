@@ -2,17 +2,26 @@ import type { KeyboardEvent } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
 import { handleRowTextKey } from './row-text-keys'
+import type { DeletedNodeCommands } from './deleted-node-commands'
 import type { OutlineCaret } from './outline-input'
 import type { VimCaretState } from './vim-caret-transition'
 import { visualLineCursor, visualTextGeometry } from './editor-dom'
-import { appendVimCount, clearPending } from './vim-command-state'
-import { firstNonWhitespace } from './vim-editing'
+import {
+  appendVimCount,
+  beginVimCharacter,
+  clearPending,
+  isVimCountDigit,
+  takeNodeVisualKey,
+  takeVimCharacter,
+} from './vim-command-state'
+import { rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
+import { firstNonWhitespace, normalLineCursor } from './vim-editing'
 import { navigateHorizontalRows } from './vim-horizontal-navigation'
 import { FOLD_COMMANDS } from './vim-keyboard-handler'
 import { isNeutralKeydown } from './vim-key-aliases'
 import type { VimViewportMotion } from './vim-keyboard-types'
 import type { VimTextCommandState } from './vim-session-finish'
-import { isTextMotion, parseCount, textMotion } from './vim-text-commands'
+import { isTextMotion, isTextObjectKey, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { navigateVertically, withRowGeometry } from './vim-vertical-navigation'
 import { viewportMotionTarget } from './vim-viewport-motion'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -38,8 +47,7 @@ interface KeyboardContext {
   place(caret: OutlineCaret): void
   copy(text: string): void
   openFind(): void
-  deleteRange(count: number): void
-  yankRange(count: number): void
+  branches: DeletedNodeCommands | undefined
 }
 
 // Deleted Nodes keeps text read-only. The notes store handles whole-branch cuts.
@@ -56,8 +64,7 @@ export function navigateReadOnlyOutline({
   place,
   copy,
   openFind,
-  deleteRange,
-  yankRange,
+  branches,
 }: KeyboardContext): void {
   const { key } = event
   if (isNeutralKeydown(key) || event.nativeEvent.isComposing || key === 'Tab') return
@@ -71,6 +78,30 @@ export function navigateReadOnlyOutline({
   const vertical = ['j', 'k', 'J', 'K', 'ArrowDown', 'ArrowUp'].includes(key)
   const viewportMotion = VIEWPORT_KEYS[key]
   const position = (id: string, cursor: number): void => place({ key: id, anchor: cursor, focus: cursor })
+  const sibling = (key: string, steps: number): string => {
+    const { siblings, index } = requireNode(state.document, node.id)
+    const last = siblings.length - 1
+    if (key === 'g') return siblings[0]!.id
+    if (key === 'G') return siblings[last]!.id
+    const delta = key.toLowerCase() === 'j' ? steps : -steps
+    return siblings[Math.max(0, Math.min(last, index + delta))]!.id
+  }
+  const selectNodes = (anchorId: string, focusId: string): void => {
+    if (!branches || focusId === heading) return
+    rememberNodeRange(branches.commandState, state.document, anchorId, focusId)
+    vim.setMode('visual-node')
+    const next = focusId === node.id ? caret : { key: focusId, anchor: 0, focus: 0 }
+    place({ ...next, nodeAnchorId: anchorId })
+  }
+  const yankText = (motion: string, steps: number): void => {
+    if (!branches || caret.image) return
+    const range = textMotion(node.text, caret.focus, motion, steps, false, true)
+    if (!range || range.end <= range.start) return
+    const value = node.text.slice(range.start, range.end)
+    if (branches.register) branches.register.current = { kind: 'text', value }
+    branches.copyText(value)
+    if (range.start !== caret.focus) position(node.id, range.start)
+  }
   const motionCaret = (): VimCaretState => ({
     cursor: caret.focus,
     imageActive: caret.image !== undefined,
@@ -111,6 +142,7 @@ export function navigateReadOnlyOutline({
       clearPending(commands)
       store.search.interruptNavigation()
       document.getSelection()?.removeAllRanges()
+      if (vim.mode === 'visual-node') vim.setMode('normal')
     }
     if (normal && event.ctrlKey && !event.metaKey && ['d', 'u', 'o'].includes(lower)) {
       event.preventDefault()
@@ -146,12 +178,82 @@ export function navigateReadOnlyOutline({
   }
 
   event.preventDefault()
-  // Holding either d must not start or complete another destructive command.
-  if (normal && key === 'd' && event.repeat) return
+  // Holding a destructive key must not start or complete another cut.
+  if (event.repeat && (pending?.operator === 'd' || ['d', 'D', 'x', 'X', '.'].includes(key))) return
   if (key !== 'n' && key !== 'N') store.search.interruptNavigation()
-  if (!vertical) commands.verticalGoal = undefined
+  const startsG = key === 'g' && !pending?.operator && !pending?.prefix && !pending?.awaiting
+  if (!vertical && !startsG && !isVimCountDigit(key, pending?.count ?? '')) commands.verticalGoal = undefined
+  if (caret.nodeAnchorId !== undefined && branches) {
+    const input = takeNodeVisualKey(commands, key)
+    if (!input) return
+    const anchor = caret.nodeAnchorId
+    const exit = (): void => {
+      vim.setMode('normal')
+      place(caret)
+    }
+    if (key === 'V') exit()
+    else if (key === 'j' || key === 'k' || key === 'g' || (!input.prefixed && ['J', 'K', 'G'].includes(key))) {
+      const target = sibling(key, input.count * (key === 'J' || key === 'K' ? 10 : 1))
+      if (target !== node.id) selectNodes(anchor, target)
+    } else if (!input.prefixed && key === 'o') selectNodes(node.id, anchor)
+    else if (!input.prefixed && ['y', 'Y', 'd', 'D', 'x', 'X'].includes(key)) {
+      const command = key.toLowerCase() === 'y' ? 'y' : 'd'
+      if (branches.range(command, anchor, node.id)) {
+        if (command === 'y') exit()
+        else vim.setMode('normal')
+      }
+    }
+    return
+  }
+  if (pending?.operator !== undefined) {
+    // Consume the entire motion even for a forbidden text edit. The dot in df. is data.
+    const { operator, prefix } = pending
+    const total = count * parseCount(pending.motionCount)
+    if (pending.awaiting) {
+      if (operator === 'y') {
+        const found = takeVimCharacter(commands, key)
+        if (found?.kind === 'find') yankText(found.motion, found.totalCount)
+      } else clearPending(commands)
+      return
+    }
+    if (prefix) {
+      clearPending(commands)
+      if (operator !== 'y') return
+      if (prefix === 'g' && key === 'e') yankText('ge', total)
+      if ((prefix === 'i' || prefix === 'a') && isTextObjectKey(key)) yankText(prefix + key, total)
+      return
+    }
+    if (appendVimCount(commands, key, 'editor') || beginVimCharacter(commands, key, 'operator')) return
+    if (key === 'i' || key === 'a' || key === 'g') {
+      commands.pending = { ...pending, prefix: key }
+      return
+    }
+    clearPending(commands)
+    if (!normal || !branches) return
+    if ((operator === 'd' || operator === 'y') && (key === 'j' || key === 'k')) {
+      if (node.id !== heading) branches.range(operator, node.id, sibling(key, total))
+    } else if (operator === 'd' && key === 'd' && !pending.motionCount) branches.cut(count, !!caret.image)
+    else if (operator === 'y') {
+      if (key === 'y' && !pending.motionCount) branches.yank(node, count, !!caret.image)
+      else if (isTextMotion(key)) yankText(key, total)
+      else if (key === ';' || key === ',') {
+        const motion = repeatedFindMotion(commands.lastFind, key === ',')
+        if (motion) yankText(motion, total)
+      }
+    }
+    return
+  }
   const textKey = (visualLine?: (offset: number, direction: 'up' | 'down', steps: number) => number): boolean =>
-    handleRowTextKey({ event, vim, shortcuts, text: node.text, caret, setCaret: place, copy, visualLine })
+    handleRowTextKey({
+      event,
+      vim,
+      shortcuts,
+      text: node.text,
+      caret,
+      setCaret: place,
+      copy: branches?.copyText ?? copy,
+      visualLine,
+    })
   if (pending?.awaiting !== undefined) {
     textKey()
     return
@@ -162,27 +264,36 @@ export function navigateReadOnlyOutline({
     if (fold !== undefined) store.applyFold(fold, node.id)
     return
   }
-  if (pending?.prefix === 'g') {
+  if (pending?.prefix === 'g' && key !== 'j' && key !== 'k') {
     if (key === 'e' && textKey()) return
     clearPending(commands)
     if (!normal) return
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()
-    return
-  }
-  if (appendVimCount(commands, key, 'read-only-row')) return
-  if (pending?.operator !== undefined) {
-    clearPending(commands)
-    if (normal && pending.operator === 'd' && key === 'd' && !pending.motionCount) deleteRange(count)
-    if (pending.operator !== 'y') return
-    if (key === 'y' && !pending.motionCount) yankRange(count)
-    else if (isTextMotion(key)) {
-      const range = textMotion(node.text, caret.focus, key, count)
-      if (range !== undefined && range.end > range.start) copy(node.text.slice(range.start, range.end))
+    else if (key === 'v' && branches) {
+      const restore = resolveVisualMemory(
+        branches.commandState.lastVisual,
+        state.document,
+        heading,
+        (id) => id === heading || store.getVisibleRows().some((row) => row.node.id === id),
+      )
+      if (restore?.kind === 'nodes') selectNodes(restore.anchorId, restore.focusId)
+      else if (restore?.kind === 'text') {
+        vim.setMode('visual')
+        place({ key: restore.nodeId, anchor: restore.anchor, focus: restore.focus })
+      }
     }
     return
   }
-  if (normal && key === '/') {
+  if (pending?.prefix === 'g') commands.pending = { count: pending.count, motionCount: '' }
+  if (appendVimCount(commands, key, 'read-only-row')) return
+  if (normal && key === 'V') {
+    clearPending(commands)
+    selectNodes(node.id, node.id)
+  } else if (normal && key === '.') {
+    clearPending(commands)
+    branches?.repeat(count, !!caret.image)
+  } else if (normal && key === '/') {
     openFind()
   } else if (normal && (key === 'n' || key === 'N')) {
     clearPending(commands)
@@ -193,7 +304,7 @@ export function navigateReadOnlyOutline({
     commands.pending = { operator: key as 'd' | 'c' | 'y', count: pending?.count ?? '', motionCount: '' }
   } else if (normal && key === 'Y') {
     clearPending(commands)
-    copy(node.text.slice(caret.focus))
+    yankText('$', count)
   } else if (normal && (viewportMotion !== undefined || ['G', 'Enter', 'Home', 'End'].includes(key))) {
     clearPending(commands)
     if (viewportMotion !== undefined) viewportMove(viewportMotion)
@@ -234,9 +345,9 @@ export function navigateReadOnlyOutline({
       const line = (row: TreeNode, offset: number, entering = false, resetColumn = false): number | undefined => {
         if (resetColumn) left = 0
         const measured = geometry(row)
-        return measured === undefined
-          ? undefined
-          : visualLineCursor(row.text, measured.position, offset, direction, left, entering)
+        if (!measured) return undefined
+        const target = visualLineCursor(row.text, measured.position, offset, direction, left, entering)
+        return normal && !standard && target !== undefined ? normalLineCursor(row.text, target) : target
       }
 
       if (normal) {

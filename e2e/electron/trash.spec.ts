@@ -258,6 +258,61 @@ test.describe('Trash in standard editing', () => {
 test.describe('Trash Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
+  // @requirement PRODUCT.md §20.2.19
+  // @requirement PRODUCT.md §20.2.23
+  // Only Electron can check the painted range and actual keyboard focus after switching out of inert notes.
+  test('selects and cuts deleted branches', { tag: ['@render', '@boundary'] }, async ({ userDataDir }) => {
+    const url = 'https://example.com'
+    const link = { ...note('link', url), links: [{ start: 0, end: url.length, url }] }
+    const branch = { ...archived, children: [link] }
+    const second = { ...note('second', 'Second branch'), struckThrough: true }
+    seedDocument(userDataDir, {
+      document: { roots: [notebook], trash: [branch, second, note('third', 'Last branch')] },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 660, height: 480 })
+    await openTrash(window)
+    const list = outline(window)
+    const selected = list.locator('.node-row-visual-selected')
+    const focus = (id: string) => list.locator(`[data-read-only-node="${id}"]`)
+
+    await window.keyboard.type('za')
+    await pressShifted(window, 'V')
+    await window.keyboard.press('j')
+
+    await expect(window.locator('.vim-mode')).toHaveText('VISUAL NODE')
+    await expect(focus('second')).toBeFocused()
+    await expect(selected).toHaveCount(3)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await window.emulateMedia({ colorScheme })
+      await expect(window).toHaveScreenshot(`trash-visual-${colorScheme}.png`)
+    }
+    await window.keyboard.press('o')
+    await expect(focus('older')).toBeFocused()
+    await lockSystemClipboard()
+    await window.keyboard.press('y')
+    const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText())
+    await expect.poll(clipboard).toBe(`Previous outline\n    ${url}\nSecond branch`)
+    await expect(selected).toHaveCount(0)
+    await window.keyboard.type('yiw')
+    await expect.poll(clipboard).toBe('Previous')
+    await window.keyboard.type('dddf.')
+    await expect(focus('second')).toBeFocused()
+    await window.keyboard.press('.')
+    await expect(focus('third')).toBeFocused()
+    await expect.poll(clipboard).toBe('Second branch')
+    await unlockSystemClipboard()
+    await window.keyboard.type('ugt')
+    await expect(node(window, 1)).toBeFocused()
+    await window.keyboard.type('xgt')
+    await expect(focus('second')).toBeFocused()
+    await window.keyboard.press('.')
+    await expect(focus('second')).toHaveText('Second branch')
+    await window.keyboard.type('gt')
+    await expect(node(window, 1)).toHaveValue('roject notebook')
+  })
+
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.5
   // @requirement PRODUCT.md §27.4
@@ -356,6 +411,10 @@ test.describe('Trash Vim navigation', () => {
 
       await expect(image).toBeInViewport()
       await expect(text).toHaveCount(0)
+      await pressShifted(window, 'V')
+      await window.keyboard.press('k')
+      await window.keyboard.press('Escape')
+      await expect(image).toBeInViewport()
       const expectFrame = async (imageOnly: boolean) => {
         const frame = await image.evaluate((button) => {
           const row = button.closest('.node-row')!

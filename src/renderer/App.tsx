@@ -20,8 +20,7 @@ import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
-import { cutDeletedNodes } from './vim-structural-repeat'
-import { yankSiblingRange } from './vim-keyboard-handler'
+import { deletedNodeCommands } from './deleted-node-commands'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
@@ -787,11 +786,7 @@ export function App({
           statusTarget={outlineStatusTarget}
           controlsRef={outlineControls}
           onClose={closeTrashView}
-          onYank={(node, count, imageCaret) => {
-            const register = vimTextCommandState.register
-            if (register) yankSiblingRange(trashStore, node, count, register, { clipboard: store, imageCaret })
-          }}
-          onDelete={(count, imageCaret) => cutDeletedNodes(store, trashStore, vimTextCommandState, count, imageCaret)}
+          branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}
           onHistory={(action) => {
             store[action]()
             const { tabs, active } = store.getWorkspaceTabs()

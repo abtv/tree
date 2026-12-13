@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
-async function openDeletedNodes(withImage = false, vimEnabled = true) {
+async function openDeletedNodes(withImage = false, vimEnabled = true, extra = 0) {
   const child = {
     id: 'child',
     text: 'Child',
@@ -19,17 +19,219 @@ async function openDeletedNodes(withImage = false, vimEnabled = true) {
       trash: [
         { id: 'first', text: 'First match', children: [child] },
         { id: 'second', text: 'Second match', children: [] },
+        ...Array.from({ length: extra }, (_, i) => ({ id: `extra-${i}`, text: `Extra ${i}`, children: [] })),
       ],
     },
   })
   f.store.openWorkspaceTab(0, 'trash')
   await settleApp()
   const keys = async (sequence: string) => {
-    for (const key of sequence) await f.press(document.activeElement as HTMLElement, key)
+    for (const key of sequence) {
+      if (/[A-Z$]/u.test(key)) await f.press(document.activeElement as HTMLElement, 'Shift', { shiftKey: true })
+      await f.press(document.activeElement as HTMLElement, key, { shiftKey: /[A-Z$]/u.test(key) })
+    }
   }
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   return { ...f, keys }
 }
+
+const selectedRows = () =>
+  Array.from(document.querySelectorAll('.read-only-outline .node-row-visual-selected'), (row) =>
+    row.getAttribute('data-node-id'),
+  )
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.23
+it('selects deleted siblings with descendants and cuts the backward range in one step', async () => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document.trash
+
+  await f.keys('zaVjo')
+
+  expect(screen.getByText('VISUAL NODE')).toBeVisible()
+  expect(selectedRows()).toEqual(['first', 'child', 'second'])
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+
+  await f.keys('d')
+
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  await f.keys('u')
+  expect(f.snapshot().document.trash).toEqual(original)
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  await f.keys('gtp')
+  expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
+  expect(f.snapshot().document.trash).toEqual(original)
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.19
+it('repeats dd in Deleted Nodes and undoes each deletion separately', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('dd')
+
+  await f.keys('.')
+
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  await f.keys('u')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  expect(f.snapshot().document.trash).toHaveLength(1)
+  await f.keys('u')
+  expect(f.snapshot().document.trash).toHaveLength(2)
+})
+
+// @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.2.19
+it('repeats the actual cut size, stops before a short range and preserves dot across yanks', async () => {
+  const f = await openDeletedNodes(false, true, 5)
+  await f.keys('Gk9ddggyy')
+  const remaining = f.snapshot().document.trash
+
+  await f.keys('101.')
+  await f.press(document.activeElement as HTMLElement, '.', { repeat: true })
+
+  expect(f.snapshot().document.trash).toBe(remaining)
+  await f.keys('3.')
+  expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['extra-2'])
+  await f.keys('u')
+  expect(f.snapshot().document.trash).toEqual(remaining?.slice(2))
+  await f.keys('gtp')
+  expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'Extra 0', 'Extra 1'])
+})
+
+it.each(['df.', 'ct.', 'di.', 'ca.', 'dg.', 'yf.'])('consumes the dot in %s without repeating a cut', async (keys) => {
+  const f = await openDeletedNodes()
+  await f.keys('dd')
+  const original = f.snapshot().document
+
+  await f.keys(keys)
+
+  expect(f.snapshot().document).toBe(original)
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  await f.keys('.')
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+})
+
+it('rejects unrelated repeats and text edits even after a prior cut', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('ddgtxgt')
+  const original = f.snapshot().document
+  // jsdom allows focus in inert notes. The Electron case checks the actual tab handoff.
+  await f.focus(document.querySelector<HTMLElement>('[data-read-only-node="second"]')!)
+
+  await f.keys('.xipVcsRpuU~><gJ.')
+
+  expect(f.snapshot().document).toBe(original)
+  expect(selectedRows()).toEqual(['second'])
+  await f.keys('Vgt.')
+  expect(f.snapshot().document.roots[0]?.text).toBe('ve')
+})
+
+it.each(['Vjx', 'VjD', 'VjX', 'dj', 'jdk'])('repeats a deleted sibling range after %s', async (keys) => {
+  const f = await openDeletedNodes(false, true, 2)
+
+  await f.keys(keys)
+
+  expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['extra-0', 'extra-1'])
+  await f.keys('.')
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(f.clipboard.content).toBeUndefined()
+})
+
+// @requirement PRODUCT.md §20.2.23
+// @requirement PRODUCT.md §20.2.25
+it('restores reversed sibling endpoints and retains the selection through folds and Find cancellation', async () => {
+  const f = await openDeletedNodes(false, true, 2)
+  await f.keys('V2jo')
+  await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
+  expect(selectedRows()).toEqual(['first', 'child', 'second', 'extra-0'])
+  await f.keys('g')
+  await f.press(document.activeElement as HTMLElement, 'Escape')
+  expect(selectedRows()).toEqual([])
+
+  await f.keys('Ggv')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
+  const search = screen.getByRole('textbox', { name: 'Search' })
+  fireEvent.change(search, { target: { value: 'Second' } })
+  await settleApp()
+  await f.press(search, 'Escape')
+  await f.keys('gj')
+
+  expect(selectedRows()).toEqual(['second', 'extra-0'])
+  await f.keys('G')
+  expect(selectedRows()).toEqual(['extra-0', 'extra-1'])
+  await f.keys('ggY')
+  expect(f.clipboard.content).toEqual({ kind: 'text', text: 'First match\n    Child\nSecond match\nExtra 0' })
+  expect(selectedRows()).toEqual([])
+})
+
+it('keeps a clamped selection inside one branch and rejects its heading', async () => {
+  const f = await openDeletedNodes()
+  await f.press(document.activeElement as HTMLElement, 'Enter')
+  await f.keys('2lVJKggGV')
+
+  expect(document.querySelector('.read-only-node .row-caret')).toHaveTextContent('i')
+  await f.keys('ddVdjj.')
+  expect(selectedRows()).toEqual([])
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+  expect(f.snapshot().document.trash).toHaveLength(2)
+})
+
+it('ends branch selection on a click or select all', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('Vj')
+
+  fireEvent.click(screen.getByText('First match'))
+  await settleApp()
+  expect(selectedRows()).toEqual([])
+  await f.keys('V')
+  await f.press(document.activeElement as HTMLElement, 'a', { metaKey: true })
+
+  expect(selectedRows()).toEqual([])
+  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('First match')
+})
+
+it.each([
+  ['Vjy', 'First match', 'Second match'],
+  ['jyk', 'First match', 'Second match'],
+  ['2y1j', 'First match', 'Second match', 'Extra 0'],
+])('puts ordered branches in notes after %s without changing the archive', async (keys, ...expected) => {
+  const f = await openDeletedNodes(false, true, 2)
+  const original = f.snapshot().document.trash
+
+  await f.keys(keys + 'gtp')
+
+  expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', ...expected])
+  expect(f.snapshot().document.trash).toBe(original)
+})
+
+it.each([
+  ['v2ly', 'Fir'],
+  ['llvlvgvy', 'rs'],
+  ['yiw', 'First'],
+  ['yf ', 'First '],
+  ['wY', 'match'],
+  ['wyge', 't m'],
+])('shares deleted text copied with %s with the notes register', async (keys, text) => {
+  const f = await openDeletedNodes()
+
+  await f.keys(keys)
+
+  expect(f.clipboard.content).toEqual({ kind: 'text', text })
+  await f.keys('gtp')
+  expect(f.snapshot().document.roots[0]?.text).toBe('L' + text + 'ive')
+})
+
+it('reports a refused text yank export without losing the register', async () => {
+  const f = await openDeletedNodes()
+  vi.spyOn(f.store, 'copyVimContent').mockRejectedValueOnce(new Error('Clipboard unavailable'))
+
+  await f.keys('yiw')
+
+  expect(f.snapshot().operationError).toBe('Clipboard unavailable')
+  await f.keys('gtp')
+  expect(f.snapshot().document.roots[0]?.text).toBe('LFirstive')
+})
 
 // @requirement PRODUCT.md §17
 it('releases a cut image when Visual delete replaces both Vim sources', async () => {
@@ -207,6 +409,11 @@ it('keeps a Visual range through Find cancellation and ends it on a match', asyn
 // @requirement PRODUCT.md §27.6
 it('selects the whole deleted row without entering Visual in standard editing', async () => {
   const f = await openDeletedNodes(false, false)
+  const original = f.snapshot().document
+  await f.keys('Vjdd.')
+
+  expect(f.snapshot().document).toBe(original)
+  expect(selectedRows()).toEqual([])
 
   await f.press(document.activeElement as HTMLElement, 'a', { metaKey: true })
 

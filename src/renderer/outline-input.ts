@@ -2,10 +2,11 @@ import { caretMarks, clampCaret, type RowCaret } from './row-caret'
 import { clearCommandAssembly, createVimCommandState } from './vim-command-state'
 import type { VimTextCommandState } from './vim-session-finish'
 
-export type OutlineMode = 'standard' | 'normal' | 'visual' | 'empty'
+export type OutlineMode = 'standard' | 'normal' | 'visual' | 'visual-node' | 'empty'
 
 export interface OutlineCaret extends RowCaret {
   image?: { returnCursor: number | undefined }
+  nodeAnchorId?: string
 }
 
 interface OutlineInput {
@@ -13,6 +14,7 @@ interface OutlineInput {
   selection?:
     | { token: number; anchor: number; kind: 'standard' | 'visual' }
     | { token: number; kind: 'image'; returnCursor: number | undefined }
+    | { token: number; kind: 'nodes'; anchorId: string; image: OutlineCaret['image'] }
 }
 
 export function createOutlineInput(): OutlineInput {
@@ -29,6 +31,16 @@ export function outlineRow(
   hasImage = false,
 ): { mode: OutlineMode; caret: OutlineCaret } {
   const selection = input.selection?.token === focus.token ? input.selection : undefined
+  if (vimEnabled && !empty && selection?.kind === 'nodes') {
+    const caret: OutlineCaret = {
+      key: focus.nodeId,
+      anchor: focus.cursor,
+      focus: focus.cursor,
+      nodeAnchorId: selection.anchorId,
+    }
+    if (hasImage && (selection.image || !text)) caret.image = selection.image ?? { returnCursor: undefined }
+    return { mode: 'visual-node', caret }
+  }
   const mode = empty ? 'empty' : !vimEnabled ? 'standard' : selection?.kind === 'visual' ? 'visual' : 'normal'
   if (mode === 'normal' && hasImage && (text.length === 0 || selection?.kind === 'image')) {
     const image = { returnCursor: selection?.kind === 'image' ? selection.returnCursor : undefined }
@@ -44,7 +56,8 @@ export function outlineRow(
 }
 
 export function outlineMarks(mode: OutlineMode, caret: OutlineCaret, text: string) {
-  if (caret.image || mode === 'empty' || (mode === 'standard' && caret.anchor === caret.focus)) return []
+  if (caret.image || mode === 'empty' || mode === 'visual-node') return []
+  if (mode === 'standard' && caret.anchor === caret.focus) return []
   return caretMarks(caret, text, mode === 'standard' ? 'insert' : mode)
 }
 
@@ -60,6 +73,8 @@ export function selectOutlineText(
   caret: OutlineCaret,
   mode: OutlineMode,
 ): OutlineInput {
+  if (mode === 'visual-node' && caret.nodeAnchorId !== undefined)
+    return { ...input, selection: { token, kind: 'nodes', anchorId: caret.nodeAnchorId, image: caret.image } }
   if (mode === 'normal' && caret.image)
     return { ...input, selection: { token, kind: 'image', returnCursor: caret.image.returnCursor } }
   if (mode === 'visual' || (mode === 'standard' && caret.anchor !== caret.focus))
@@ -73,14 +88,18 @@ export function outlineKey(
   mode: OutlineMode,
   place: (caret: OutlineCaret, mode: OutlineMode) => void,
   endSelection: () => void,
+  register?: VimTextCommandState['register'],
 ) {
   let destination = mode
   const vim: VimTextCommandState = {
-    mode: mode === 'visual' ? 'visual' : 'normal',
+    get mode() {
+      return destination === 'visual' || destination === 'visual-node' ? destination : 'normal'
+    },
+    ...(register && { register }),
     commandState: input.commands,
     setMode(next) {
       if (mode === 'empty' || mode === 'standard') return
-      destination = next === 'visual' ? 'visual' : 'normal'
+      destination = next === 'visual' || next === 'visual-node' ? next : 'normal'
       if (destination === 'normal') endSelection()
     },
   }

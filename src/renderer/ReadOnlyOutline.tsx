@@ -40,6 +40,8 @@ import {
   type OutlineMode,
 } from './outline-input'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
+import type { DeletedNodeCommands } from './deleted-node-commands'
+import { rememberTextVisual } from './vim-command-state'
 import type { VimTextCommandState } from './vim-session-finish'
 
 export interface ReadOnlyOutlineControls {
@@ -66,8 +68,7 @@ export interface ReadOnlyOutlineProps {
   statusTarget: HTMLElement | null
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
-  onDelete(count: number, imageCaret: boolean): void
-  onYank(node: TreeNode, count: number, imageCaret: boolean): void
+  branches: DeletedNodeCommands
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
@@ -101,8 +102,7 @@ function ReadyReadOnlyOutline({
   statusTarget,
   controlsRef,
   onClose,
-  onDelete,
-  onYank,
+  branches,
   onHistory,
   handleTabKey,
   vimEnabled,
@@ -125,7 +125,9 @@ function ReadyReadOnlyOutline({
     selected.attachment !== undefined,
   )
   const imageActive = caret.image !== undefined
-  const vimMode = mode === 'visual' ? 'visual' : 'normal'
+  const vimMode = mode === 'visual' || mode === 'visual-node' ? mode : 'normal'
+  const nodeSelection =
+    caret.nodeAnchorId === undefined ? undefined : { anchorId: caret.nodeAnchorId, focusId: selectedNodeId }
   const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
   const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
   const view = useRef<HTMLElement>(null)
@@ -213,6 +215,10 @@ function ReadyReadOnlyOutline({
       store.selectNode(next.key, next.focus)
     const after = store.getSnapshot()
     if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
+    if (nextMode === 'visual') {
+      const text = requireNode(after.document, next.key).node.text
+      rememberTextVisual(branches.commandState, next.key, next.anchor, next.focus, text.length > 0)
+    }
     setInput(selectOutlineText(input, after.focus.token, next, nextMode))
   }
   const goTo = (id: string | null): void => {
@@ -277,7 +283,7 @@ function ReadyReadOnlyOutline({
           const target = event.target
           if (event.defaultPrevented || event.nativeEvent.isComposing || !(target instanceof Element)) return
           const onRow = isOutlineRow(target)
-          const vimNormal = vimEnabled && mode !== 'visual'
+          const vimNormal = vimEnabled && vimMode === 'normal'
           if (onRow && vimNormal && handleTabKey?.(event.nativeEvent, commandState.pending)) {
             resetAssembly()
             event.preventDefault()
@@ -286,7 +292,10 @@ function ReadyReadOnlyOutline({
           if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
-            if (commandState.pending !== undefined) resetAssembly()
+            if (mode === 'visual-node') {
+              resetAssembly()
+              place(caret, 'normal')
+            } else if (commandState.pending !== undefined) resetAssembly()
             else if (mode === 'visual' || caret.anchor !== caret.focus) navigate()
             else if (search.visible) {
               store.hideSearch()
@@ -303,7 +312,7 @@ function ReadyReadOnlyOutline({
             if (primaryZ || undo || redo) {
               event.preventDefault()
               const pending = commandState.pending
-              if (imageActive) resetAssembly()
+              if (imageActive && !nodeSelection) resetAssembly()
               else navigate()
               if (primaryZ || pending === undefined) onHistory(redo || event.shiftKey ? 'redo' : 'undo')
               return
@@ -311,7 +320,7 @@ function ReadyReadOnlyOutline({
           }
           if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) return
           navigateReadOnlyOutline({
-            ...outlineKey(input, mode, place, navigate),
+            ...outlineKey(input, mode, place, navigate, branches.register),
             event,
             store,
             node: selected,
@@ -323,12 +332,7 @@ function ReadyReadOnlyOutline({
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
             openFind,
-            deleteRange: (count) => {
-              if (vimEnabled && !empty) onDelete(count, imageActive)
-            },
-            yankRange: (count) => {
-              if (vimEnabled && !empty) onYank(selected, count, imageActive)
-            },
+            branches: vimEnabled && !empty ? branches : undefined,
           })
         }}
       >
@@ -358,6 +362,7 @@ function ReadyReadOnlyOutline({
               nodes={displayedNodes(state.document, currentParentId)}
               colorDepthOffset={path.length}
               focusedNodeId={selectedNodeId}
+              visualNodeSelection={nodeSelection}
               isExpanded={(id) => isNodeExpanded(state.expansion, id)}
               onToggleExpansion={(node) => {
                 resetAssembly()
@@ -406,7 +411,7 @@ function ReadyReadOnlyOutline({
                 </div>
               ) : null}
               <span className={`vim-mode vim-mode-${vimMode}`}>
-                {mode === 'visual' ? 'VISUAL' : mode === 'normal' ? 'NORMAL' : 'READ ONLY'}
+                {mode === 'empty' || mode === 'standard' ? 'READ ONLY' : mode.replace('-', ' ').toUpperCase()}
               </span>
             </>,
             statusTarget,
@@ -455,7 +460,7 @@ function OutlineNodeText({
       className={classes.filter(Boolean).join(' ')}
       data-read-only-node={node.id}
       data-caret-end={selected && caret.focus < caret.anchor ? 'start' : undefined}
-      data-read-only-cursor={selected && mode === 'standard' ? caret.focus : undefined}
+      data-read-only-cursor={selected && (mode === 'standard' || mode === 'visual-node') ? caret.focus : undefined}
       tabIndex={selected ? 0 : -1}
       onClick={(event) => {
         const text = document.getSelection()

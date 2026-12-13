@@ -55,6 +55,7 @@ interface EditableNodeListProps {
 
 interface ReadOnlyNodeListProps {
   readOnly: true
+  visualNodeSelection?: EditableNodeListProps['visualNodeSelection']
   nodes: readonly TreeNode[]
   lineNumbers?: boolean
   colorDepthOffset?: number

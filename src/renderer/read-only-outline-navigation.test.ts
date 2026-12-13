@@ -36,8 +36,7 @@ function outline(length: number, text: string) {
       rowElement: () => viewport,
       openFind: vi.fn(),
       copy: vi.fn(),
-      deleteRange: vi.fn(),
-      yankRange: vi.fn(),
+      branches: undefined,
     })
   }
 
@@ -46,8 +45,7 @@ function outline(length: number, text: string) {
 
 afterEach(() => vi.restoreAllMocks())
 
-// @requirement PRODUCT.md §20.2.20
-it.each(['jj', '2j'])('keeps the Visual column across a short line with %s', (keys) => {
+function shortMiddleLine() {
   const { press, place } = outline(1, 'abcdef\nx\nabcdef')
   vi.spyOn(editorDom, 'visualTextGeometry').mockReturnValue({
     position: (offset) => {
@@ -56,6 +54,25 @@ it.each(['jj', '2j'])('keeps the Visual column across a short line with %s', (ke
     },
     dispose: vi.fn(),
   })
+
+  return { press, place }
+}
+
+// @requirement PRODUCT.md §20.2.9
+// @requirement PRODUCT.md §20.2.33
+it('clamps Normal gj to the final character before a line break and restores its column', () => {
+  const { press, place } = shortMiddleLine()
+
+  for (const key of '4lgj') press(key)
+
+  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 7, focus: 7 }, 'normal')
+  for (const key of '1gj') press(key)
+  expect(place).toHaveBeenLastCalledWith({ key: '0', anchor: 13, focus: 13 }, 'normal')
+})
+
+// @requirement PRODUCT.md §20.2.20
+it.each(['jj', '2j', 'jgj', '2gj', 'gj1j'])('keeps the Visual column across a short line with %s', (keys) => {
+  const { press, place } = shortMiddleLine()
 
   for (const key of '4lv' + keys) press(key)
 

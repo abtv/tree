@@ -1009,7 +1009,8 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 }
 
 /* Inside the whole-node Visual highlight the struck text takes the highlight pair, keeping its line. */
-.node-row-visual-selected .node-input.node-input-struck {
+.node-row-visual-selected .node-input.node-input-struck,
+.node-row-visual-selected .read-only-node.node-text-struck {
   color: var(--highlight-foreground);
 }
 
@@ -1400,7 +1401,8 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   background: var(--highlight-background);
 }
 
-.node-row-visual-selected .node-input a {
+.node-row-visual-selected .node-input a,
+.node-row-visual-selected .read-only-node a {
   color: var(--highlight-foreground);
 }
 

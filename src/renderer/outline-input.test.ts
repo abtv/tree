@@ -34,6 +34,20 @@ it('selects the sole image stop in Normal mode without a saved return', () => {
   expect(outlineMarks(row.mode, row.caret, '')).toEqual([])
 })
 
+// @requirement PRODUCT.md §20.2.23
+it('keeps an image return through whole-node selection only while focus stays on that row', () => {
+  const image = { ...focus, cursor: 4 }
+  const caret = { key: 'row', anchor: 4, focus: 4, image: { returnCursor: 1 } }
+  const input = selectOutlineText(createOutlineInput(), image.token, { ...caret, nodeAnchorId: 'row' }, 'visual-node')
+
+  const selected = outlineRow(input, image, 'abcd', true, false, true)
+  const exited = selectOutlineText(input, image.token, selected.caret, 'normal')
+
+  expect(selected.mode).toBe('visual-node')
+  expect(outlineRow(exited, image, 'abcd', true, false, true).caret).toEqual(caret)
+  expect(outlineRow(input, { ...focus, token: 4 }, 'abcd', true, false, true).mode).toBe('normal')
+})
+
 // @requirement PRODUCT.md §27.6
 it('keeps only the anchor of the current Visual selection while a dialog borrows focus', () => {
   const input = selectOutlineText(createOutlineInput(), focus.token, range, 'visual')
