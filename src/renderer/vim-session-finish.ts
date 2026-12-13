@@ -3,26 +3,22 @@ import { requireNode } from '../domain/document'
 import { characterBoundaries } from '../domain/text-characters'
 import { getCaret, hasMultiCharacterSelection, nodeText, readEditableContent, setEditableText } from './editor-dom'
 import { editCaretTransition, type VimCaretState } from './vim-caret-transition'
+import { clearCommandAssembly, clearPending, recordRepeatChange, type VimCommandState } from './vim-command-state'
 import {
-  clearCommandAssembly,
-  clearPending,
-  recordRepeatChange,
-  structuralRepeatChange,
-  takeStructuralInsert,
-  type VimCommandState,
-} from './vim-command-state'
-import {
+  beginInsertSession,
   beginReplaceClick,
   beginReplaceSession,
   continueReplaceClickAfterBlur,
   countedReplaceSession,
   insertRepeatChange,
   resolveReplaceCommit,
+  structuralRepeatChange,
   takeInsertSession,
   takeReplaceSession,
   takeReplaceClick,
   type VimEditSessionState,
   type VimReplaceSession,
+  type VimStructuralInsert,
 } from './vim-edit-session'
 import type { VimMode } from './vim-editing'
 import type { NodeVisualSelection } from './node-input-types'
@@ -218,8 +214,11 @@ export function finishVimBlur(
   } else clearCommandAssembly(commandState)
   if (focus.verticalArrival) commandState.verticalGoal = goal
 
-  // Creating a structural Insert session blurs its origin before the new input receives focus.
-  if (input !== undefined && commandState.structuralInsert?.originNodeId !== nodeId) deps.finishVimInsert(input)
+  // Only the transfer to a different destination is part of opening the new row.
+  const insert = session.insert
+  const transferring =
+    insert && 'structural' in insert && insert.structural.originNodeId === nodeId && insert.nodeId !== nodeId
+  if (input !== undefined && !transferring) deps.finishVimInsert(input)
   deps.finishVimReplace()
   if (deps.getMode() === 'replace' && !continueReplaceClickAfterBlur(session, focus.windowFocused))
     deps.changeVimMode('normal')
@@ -349,20 +348,26 @@ export function finishReplaceSession(
 // another pass when this call committed an edit.
 export function finishPendingEditSessions(deps: {
   session: VimEditSessionState
-  commandState: VimCommandState
   finishVimReplace: FinishReplace
   getMode: () => VimMode
   changeVimMode: (mode: VimMode) => void
 }): boolean {
-  const { session, commandState, finishVimReplace, getMode, changeVimMode } = deps
-  // A shutdown flush interrupts a pending plain Insert session: consume it without recording, so a
-  // later Escape cannot capture the session the flush already ended (PRODUCT §20.2.19). The
-  // structural session is interrupted by the same flush and must not be captured later either.
+  const { session, finishVimReplace, getMode, changeVimMode } = deps
+  // Shutdown ends either kind of Insert without recording it (PRODUCT §20.2.19).
   takeInsertSession(session)
-  takeStructuralInsert(commandState)
   const committed = finishVimReplace()
   if (getMode() === 'replace') changeVimMode('normal')
   return committed
+}
+
+/** The store has already selected the destination, which may reuse the initiating node. */
+export function startStructuralInsert(
+  store: EditorStore,
+  session: VimEditSessionState,
+  structural: VimStructuralInsert,
+): void {
+  const state = store.getSnapshot()
+  if (state.status === 'ready') beginInsertSession(session, { nodeId: state.location.selectedNodeId, structural })
 }
 
 /**
@@ -379,17 +384,14 @@ export function finishInsertSession(
   completion?: 'escape',
 ): VimInsertCopies | undefined {
   const { commandState, getInput } = deps
-  const structural = takeStructuralInsert(commandState)
   const session = takeInsertSession(deps.session)
-  if (completion !== 'escape') return
+  if (completion !== 'escape' || session === undefined || getInput(session.nodeId) !== input) return
 
-  if (structural !== undefined) {
-    const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-    recordRepeatChange(commandState, structuralRepeatChange(structural, text))
+  const finalText = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
+  if ('structural' in session) {
+    recordRepeatChange(commandState, structuralRepeatChange(session.structural, finalText))
     return
   }
-  if (session === undefined || getInput(session.nodeId) !== input) return
-  const finalText = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
   const change = insertRepeatChange(session, finalText)
   if (change === undefined) return
   recordRepeatChange(commandState, change)

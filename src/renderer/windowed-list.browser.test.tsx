@@ -238,3 +238,27 @@ it('editing a row to wrapped text grows the row and the list height', async () =
   await expect.poll(() => inViewport(63)).toBe(true)
   expect(tilingProblems()).toEqual([])
 })
+
+// @requirement PRODUCT.md §20.2.19
+it('ends recording when leaving a pinned Insert row that can unmount before blur', async () => {
+  const { row, focusedOn, viewport, snapshot } = await renderChildren(200, (i) => 'Row ' + i, true)
+  row(1)!.focus()
+  await userEvent.keyboard('GoX')
+  await focusedOn(201)
+  expect(row(201)!.value).toBe('X')
+  viewport().scrollTop = 0
+  await expect.poll(() => !!row(201)?.closest('.node-row-pinned') && row(200) === null).toBe(true)
+  expect(row(201)).toHaveFocus()
+  expect(row(200)).toBeNull()
+
+  await userEvent.keyboard('{ArrowUp}')
+  await focusedOn(200)
+  await userEvent.keyboard('{ArrowDown}')
+  await focusedOn(201)
+  await userEvent.keyboard('{Escape}.')
+
+  const children = snapshot().document.roots[0]!.children
+  expect(children).toHaveLength(201)
+  expect(children.at(-1)?.text).toBe('X')
+  await focusedOn(201)
+})

@@ -232,7 +232,10 @@ describe('whole-node Visual mutations', () => {
 
     commandNodeVisual(deps, command)
 
-    expect(deps.commandState.structuralInsert).toEqual({ kind: 'visual', originNodeId: 'c', command, span: 2 })
+    expect(deps.session.insert).toEqual({
+      nodeId: deps.snapshot().location.selectedNodeId,
+      structural: { kind: 'visual', originNodeId: 'c', command, span: 2 },
+    })
     expect(deps.changeVimMode).toHaveBeenCalledWith('insert')
     expect(deps.setNodeVisualSelection).toHaveBeenCalledWith(undefined)
     expect(deps.session.register.kind).toBe('nodes')
@@ -416,7 +419,10 @@ describe('whole-node Visual mutations', () => {
 
       expect(deps.session.register).toMatchObject({ kind: 'nodes', value: { sourceIds: ['a', 'b'] } })
       if (operator === 'c') {
-        expect(deps.commandState.structuralInsert).toEqual({ kind: 'visual', originNodeId: 'b', command: 'c', span: 2 })
+        expect(deps.session.insert).toEqual({
+          nodeId: deps.snapshot().location.selectedNodeId,
+          structural: { kind: 'visual', originNodeId: 'b', command: 'c', span: 2 },
+        })
         expect(deps.changeVimMode).toHaveBeenCalledWith('insert')
       } else {
         expect(deps.changeVimMode).not.toHaveBeenCalled()

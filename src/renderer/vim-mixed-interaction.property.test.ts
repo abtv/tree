@@ -97,7 +97,7 @@ async function assertSequence(
   }
   store.subscribe(syncFocus)
   const vim: VimKeyboardState = {
-    ...createVimKeyboardDouble('node').vim,
+    ...createVimKeyboardDouble().vim,
     mode,
     imageTextCursor: { current: undefined },
     getCaretState: () => caret,

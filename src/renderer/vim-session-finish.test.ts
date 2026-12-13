@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRealStoreHarness } from './test/real-store-harness'
-import { beginStructuralOpen, clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
+import { clearVisualRange, createVimCommandState, setVisualRange } from './vim-command-state'
 import { beginInsertSession, beginReplaceSession, createVimEditSessionState } from './vim-edit-session'
 import {
   finishInsertSession,
@@ -54,12 +54,33 @@ async function fixture(attached = false) {
 }
 
 describe('structural and plain Insert completion', () => {
+  it.each([false, true])('rejects another row on Escape after a structural edit (removed %s)', async (removed) => {
+    const f = await fixture()
+    const target = input('created')
+    const other = input('neighbor')
+    const previous = { kind: 'delete' as const, motion: 'l', count: 1 }
+    f.commandState.lastChange = previous
+    beginInsertSession(f.session, {
+      nodeId: 'node',
+      structural: { kind: 'open', originNodeId: 'origin', position: 'after' },
+    })
+    const getInput = (id: string) => (id === 'node' && !removed ? target : undefined)
+
+    finishInsertSession({ ...f.deps, getInput }, other, 'escape')
+
+    expect(f.commandState.lastChange).toBe(previous)
+    expect(f.session.insert).toBeUndefined()
+  })
+
   it.each([false, true])('captures structural text once (rich: %s)', (rich) => {
     const commandState = createVimCommandState()
-
-    beginStructuralOpen(commandState, 'node', 'after')
+    const session = createVimEditSessionState()
+    beginInsertSession(session, {
+      nodeId: 'child',
+      structural: { kind: 'open', originNodeId: 'node', position: 'after' },
+    })
     const element = input('created', rich)
-    const deps = { commandState, session: createVimEditSessionState(), getInput: () => element }
+    const deps = { commandState, session, getInput: (id: string) => (id === 'child' ? element : undefined) }
 
     finishInsertSession(deps, element, 'escape')
 
@@ -378,34 +399,41 @@ describe('command interruption policy', () => {
     if (expected.preserve) expect([f.element.selectionStart, f.element.selectionEnd]).toEqual([1, 3])
   })
 
-  it.each([
-    { reason: 'text-edit', consumed: true, clear: false },
-    { reason: 'navigation', consumed: true, clear: true },
-    { reason: 'view-change', consumed: true, clear: true },
-    { reason: 'search-open', consumed: false, clear: true },
-    { reason: 'search-jump', consumed: true, clear: false },
-    { reason: 'history', consumed: true, clear: true },
-    { reason: 'selection-command', consumed: false, clear: true },
-    { reason: 'text-read', consumed: true, clear: true },
-    { reason: 'command', consumed: false, clear: true },
-  ] as const)('preserves Insert mode and previous repeat through $reason', async ({ reason, consumed, clear }) => {
-    const f = await commandFixture('insert')
-    beginInsertSession(f.session, {
-      nodeId: 'node',
-      baseline: 'hello',
-      position: 0,
-      change: { kind: 'insert', entry: 'i' },
+  describe.each(['plain', 'structural'])('%s Insert', (kind) => {
+    it.each([
+      { reason: 'text-edit', consumed: true, clear: false },
+      { reason: 'navigation', consumed: true, clear: true },
+      { reason: 'view-change', consumed: true, clear: true },
+      { reason: 'search-open', consumed: false, clear: true },
+      { reason: 'search-jump', consumed: true, clear: false },
+      { reason: 'history', consumed: true, clear: true },
+      { reason: 'selection-command', consumed: false, clear: true },
+      { reason: 'text-read', consumed: true, clear: true },
+      { reason: 'command', consumed: false, clear: true },
+    ] as const)('keeps mode and dot through $reason', async ({ reason, consumed, clear }) => {
+      const f = await commandFixture('insert')
+      if (kind === 'plain') {
+        beginInsertSession(f.session, {
+          nodeId: 'node',
+          baseline: 'hello',
+          position: 0,
+          change: { kind: 'insert', entry: 'i' },
+        })
+      } else {
+        beginInsertSession(f.session, {
+          nodeId: 'node',
+          structural: { kind: 'open', originNodeId: 'origin', position: 'after' },
+        })
+      }
+
+      prepareVimCommand(f.vim, reason, f.element)
+
+      expect(f.vim.mode).toBe('insert')
+      expect(f.session.insert === undefined).toBe(consumed)
+      expect(f.commandState.pending === undefined).toBe(clear)
+      expect(f.commandState.lastChange).toBe(f.previous)
+      expect(f.node().text).toBe('hello')
     })
-    beginStructuralOpen(f.commandState, 'origin', 'after')
-
-    prepareVimCommand(f.vim, reason, f.element)
-
-    expect(f.vim.mode).toBe('insert')
-    expect(f.session.insert === undefined).toBe(consumed)
-    expect(f.commandState.structuralInsert === undefined).toBe(consumed)
-    expect(f.commandState.pending === undefined).toBe(clear)
-    expect(f.commandState.lastChange).toBe(f.previous)
-    expect(f.node().text).toBe('hello')
   })
 
   it.each(['text-edit', 'text-read', 'navigation', 'view-change', 'history', 'selection-command', 'command'] as const)(
@@ -464,13 +492,15 @@ describe('pending edit flush', () => {
   it('commits a real Replace session once while discarding structural capture', async () => {
     const f = await fixture()
 
-    beginStructuralOpen(f.commandState, 'node', 'after')
+    beginInsertSession(f.session, {
+      nodeId: 'node',
+      structural: { kind: 'open', originNodeId: 'origin', position: 'after' },
+    })
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
     f.session.replace!.typed = 'X'
     const changeVimMode = vi.fn()
     const deps = {
       session: f.session,
-      commandState: f.commandState,
       finishVimReplace: () => finishReplaceSession(f.deps),
       getMode: () => 'replace' as const,
       changeVimMode,
@@ -479,7 +509,7 @@ describe('pending edit flush', () => {
     expect(finishPendingEditSessions(deps)).toBe(true)
     expect(finishPendingEditSessions(deps)).toBe(false)
     expect(f.node().text).toBe('Xello')
-    expect(f.commandState.structuralInsert).toBeUndefined()
+    expect(f.session.insert).toBeUndefined()
     expect(f.applyCaretState).toHaveBeenCalledTimes(1)
   })
   it.each([true, false])('consumes plain Insert and forwards the commit flag (%s)', (committed) => {
@@ -501,7 +531,6 @@ describe('pending edit flush', () => {
     expect(
       finishPendingEditSessions({
         session,
-        commandState: createVimCommandState(),
         finishVimReplace,
         getMode: () => (committed ? 'replace' : 'insert'),
         changeVimMode,
@@ -517,7 +546,10 @@ describe('Vim editing switch', () => {
     const element = input('created') as HTMLTextAreaElement
     element.focus()
 
-    beginStructuralOpen(f.commandState, 'node', 'after')
+    beginInsertSession(f.session, {
+      nodeId: 'node',
+      structural: { kind: 'open', originNodeId: 'origin', position: 'after' },
+    })
     const events: string[] = []
 
     switchVimEditing(

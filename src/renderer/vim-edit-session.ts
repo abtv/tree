@@ -2,7 +2,7 @@ import type { NodeForest, NodeVisualCommand } from '../application/editor-store'
 import { cloneNode, type TreeNode } from '../domain/document'
 import { characterBoundaries, moveCharacterOffset } from '../domain/text-characters'
 import { canRepeatVimText } from '../domain/vim-repeat-limits'
-import type { VimRegister, VimTextChange } from './vim-keyboard-types'
+import type { VimRegister, VimStructuralChange, VimTextChange } from './vim-keyboard-types'
 
 export interface VimTextDiff {
   insertedText: string
@@ -63,6 +63,21 @@ export interface VimInsertSession {
   change: VimTextChange
 }
 
+export type VimStructuralInsert =
+  | { kind: 'open'; originNodeId: string; position: 'before' | 'after' }
+  | { kind: 'child-open'; originNodeId: string }
+  | { kind: 'visual'; originNodeId: string; command: 'c' | 's'; span: number }
+
+/** Only one recording owns the Insert destination, even when the command reused its origin. */
+export type VimInsertRecording = VimInsertSession | { nodeId: string; structural: VimStructuralInsert }
+
+/** The repeat-change payload a structural Insert session captures from its typed text. */
+export function structuralRepeatChange(session: VimStructuralInsert, text: string): VimStructuralChange {
+  if (session.kind === 'open') return { kind: 'structural-open', position: session.position, text }
+  if (session.kind === 'child-open') return { kind: 'structural-child-open', text }
+  return { kind: 'structural-visual', command: session.command, span: session.span, text }
+}
+
 export interface VimReplaceSession {
   nodeId: string
   baseline: string
@@ -111,7 +126,7 @@ function replaceLength(session: Pick<VimReplaceSession, 'baseline' | 'position' 
  */
 export interface VimEditSessionState {
   register: VimRegister
-  insert?: VimInsertSession | undefined
+  insert?: VimInsertRecording | undefined
   replace?: VimReplaceSession | undefined
   replaceGesture: VimReplaceGesture
 }
@@ -171,15 +186,20 @@ export function takeReplaceClick(state: VimEditSessionState, identity?: object):
   return true
 }
 
-export function beginInsertSession(state: VimEditSessionState, session: VimInsertSession): void {
+export function beginInsertSession(state: VimEditSessionState, session: VimInsertRecording): void {
   state.insert = session
 }
 
 /** Consume the pending Insert session, clearing it before the caller can observe it. */
-export function takeInsertSession(state: VimEditSessionState): VimInsertSession | undefined {
+export function takeInsertSession(state: VimEditSessionState): VimInsertRecording | undefined {
   const session = state.insert
   state.insert = undefined
   return session
+}
+
+/** A windowed row can unmount without blur. Refocusing the same row still belongs to the same edit. */
+export function reconcileInsertFocus(state: VimEditSessionState, nodeId: string): void {
+  if (state.insert && state.insert.nodeId !== nodeId) takeInsertSession(state)
 }
 
 export function beginReplaceSession(state: VimEditSessionState, session: Omit<VimReplaceSession, 'typed'>): void {

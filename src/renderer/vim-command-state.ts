@@ -1,11 +1,6 @@
-import type { VimFindCommand, VimPendingCommand, VimRepeatChange, VimStructuralChange } from './vim-keyboard-types'
+import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-keyboard-types'
 import { parseCount } from './vim-text-commands'
 import { moveCharacterOffset } from '../domain/text-characters'
-
-export type VimStructuralInsertSession =
-  | { kind: 'open'; originNodeId: string; position: 'before' | 'after' }
-  | { kind: 'child-open'; originNodeId: string }
-  | { kind: 'visual'; originNodeId: string; command: 'c' | 's'; span: number }
 
 /**
  * The latest Visual selection, remembered for `gv` (`docs/PRODUCT.md` §20.2.25). A character-wise
@@ -19,9 +14,8 @@ export type VimVisualMemory =
 
 /**
  * The single owner of the renderer-local Vim command state: the pending command being assembled,
- * the last repeatable change and character find, the character-wise Visual endpoints, the latest
- * Visual selection for `gv`, and the one
- * structural Insert session. `use-node-input-bindings.ts` holds one instance in a ref and exposes
+ * the last repeatable change and character find, the character-wise Visual endpoints and the latest
+ * Visual selection for `gv`. `use-node-input-bindings.ts` holds one instance in a ref and exposes
  * it through the keyboard state, so `vim-keyboard-handler.ts` and `editor-input-handlers.ts` read
  * and write the same object and clear pending and Visual state only through the transitions below.
  * This module must stay free of React, DOM, Electron, filesystem, and store dependencies so its
@@ -53,14 +47,13 @@ export interface VimCommandState {
   visualFocus?: number | undefined
   /** Survives every clear below: only a later Visual selection replaces it. */
   lastVisual?: VimVisualMemory | undefined
-  structuralInsert?: VimStructuralInsertSession | undefined
 }
 
 export function createVimCommandState(): VimCommandState {
   return {}
 }
 
-/** Clear an unfinished command without disturbing dot-repeat, find, Visual, or structural state. */
+/** Clear an unfinished command without disturbing dot-repeat, find or Visual state. */
 export function clearPending(state: VimCommandState): void {
   state.pending = undefined
 }
@@ -255,40 +248,9 @@ export function clearVisualRange(state: VimCommandState): void {
  * of the assembly: it belongs to character Visual mode and ends only with it, so a command that
  * keeps Visual mode also keeps its range, and one that leaves Visual mode changes the mode, whose
  * writer clears the range (`docs/PRODUCT.md` §20.2.6). Repeat changes, the last character find,
- * the `gv` memory, and the structural insert session survive.
+ * and the `gv` memory survive.
  */
 export function clearCommandAssembly(state: VimCommandState): void {
   state.verticalGoal = undefined
   clearPending(state)
-}
-
-export function beginStructuralOpen(state: VimCommandState, originNodeId: string, position: 'before' | 'after'): void {
-  state.structuralInsert = { kind: 'open', originNodeId, position }
-}
-
-export function beginStructuralChildOpen(state: VimCommandState, originNodeId: string): void {
-  state.structuralInsert = { kind: 'child-open', originNodeId }
-}
-
-export function beginStructuralVisual(
-  state: VimCommandState,
-  originNodeId: string,
-  command: 'c' | 's',
-  span: number,
-): void {
-  state.structuralInsert = { kind: 'visual', originNodeId, command, span }
-}
-
-/** Consume the pending structural session, clearing it before the caller can observe it. */
-export function takeStructuralInsert(state: VimCommandState): VimStructuralInsertSession | undefined {
-  const session = state.structuralInsert
-  state.structuralInsert = undefined
-  return session
-}
-
-/** The repeat-change payload a structural Insert session captures from its typed text. */
-export function structuralRepeatChange(session: VimStructuralInsertSession, text: string): VimStructuralChange {
-  if (session.kind === 'open') return { kind: 'structural-open', position: session.position, text }
-  if (session.kind === 'child-open') return { kind: 'structural-child-open', text }
-  return { kind: 'structural-visual', command: session.command, span: session.span, text }
 }

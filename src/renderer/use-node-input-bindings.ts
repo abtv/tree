@@ -184,7 +184,7 @@ export function useNodeInputBindings({
     }),
     [vimSession],
   )
-  // The pending command, dot-repeat, find, Visual endpoints, and structural insert live in one
+  // The pending command, dot-repeat, find and Visual endpoints live in one
   // pure owner. The keyboard state exposes it through an access-time getter, so the handlers read
   // and write that owner and clear through its transitions; the getter reads the ref only when a
   // handler accesses it, not during render.
@@ -585,7 +585,6 @@ export function useNodeInputBindings({
   const finishPendingEdits = useCallback((): boolean => {
     return sessionFinish.finishPendingEditSessions({
       session: vimSession.current,
-      commandState: vimCommandState.current,
       finishVimReplace,
       getMode: () => caretProjection.current.mode,
       changeVimMode,

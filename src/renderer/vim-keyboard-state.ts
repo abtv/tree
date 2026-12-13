@@ -1,5 +1,5 @@
 import { applyReplaceKey, beginInsertSession, type VimEditSessionState } from './vim-edit-session'
-import { resumeVimReplace, startVimReplace } from './vim-session-finish'
+import { resumeVimReplace, startStructuralInsert, startVimReplace } from './vim-session-finish'
 import type { EditorStore } from '../application/editor-store'
 import { moveSelectionBoundaryTransition } from '../application/editor-command-transitions'
 import { requireNode, type TreeNode } from '../domain/document'
@@ -7,12 +7,7 @@ import { caretStateFor } from './caret-projection-state'
 import { setCaret, setEditableText } from './editor-dom'
 import type { NodeVisualSelection, PendingCaret } from './node-input-types'
 import type { VimCaretState } from './vim-caret-transition'
-import {
-  beginStructuralChildOpen,
-  beginStructuralOpen,
-  swapNodeVisual,
-  type VimCommandState,
-} from './vim-command-state'
+import { swapNodeVisual, type VimCommandState } from './vim-command-state'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { rememberNodeRange } from './vim-visual-memory'
 import { firstNonWhitespace } from './vim-editing'
@@ -194,10 +189,10 @@ export function createVimKeyboardState(deps: VimKeyboardStateDeps, node: TreeNod
     restoreVisual,
     verticalOperator,
     beginStructuralOpen: (position) => {
-      beginStructuralOpen(commandState, node.id, position)
+      startStructuralInsert(store, session, { kind: 'open', originNodeId: node.id, position })
     },
     beginStructuralChildOpen: () => {
-      beginStructuralChildOpen(commandState, node.id)
+      startStructuralInsert(store, session, { kind: 'child-open', originNodeId: node.id })
     },
     repeatStructural,
     fold: onFoldCommand,

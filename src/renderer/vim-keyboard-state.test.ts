@@ -380,16 +380,23 @@ describe('whole-node Visual and structural owners', () => {
     expect(absent.deps.setNodeVisualSelection).not.toHaveBeenCalled()
   })
 
-  it('starts structural open and child-open on the adapter node', async () => {
+  it('records structural open and child-open for the selected destination', async () => {
     const f = await fixture()
 
+    f.store.enter(0, 'node')
     f.vim.beginStructuralOpen('before')
 
-    expect(f.commandState.structuralInsert).toEqual({ kind: 'open', originNodeId: 'node', position: 'before' })
+    expect(f.session.insert).toEqual({
+      nodeId: 'child',
+      structural: { kind: 'open', originNodeId: 'node', position: 'before' },
+    })
 
     f.vim.beginStructuralChildOpen()
 
-    expect(f.commandState.structuralInsert).toEqual({ kind: 'child-open', originNodeId: 'node' })
+    expect(f.session.insert).toEqual({
+      nodeId: 'child',
+      structural: { kind: 'child-open', originNodeId: 'node' },
+    })
   })
 
   it('refuses image projection and Visual entry when the store is unavailable', async () => {

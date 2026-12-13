@@ -40,7 +40,7 @@ async function run(start: number, keys: string[]) {
   const input = document.createElement('textarea')
   input.value = TEXT
   document.body.append(input)
-  const double = createVimKeyboardDouble('node', { mode: 'normal' })
+  const double = createVimKeyboardDouble({ mode: 'normal' })
   const vim = double.vim
   const publish = vim.applyCaretState
   vim.applyCaretState = vi.fn((id, caret, fromFocus, timing) => {

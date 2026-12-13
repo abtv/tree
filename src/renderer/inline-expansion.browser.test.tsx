@@ -43,6 +43,29 @@ async function renderNested(vimEnabled: boolean, roots = nested, selectedNodeId 
 
 const vimMode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 
+// @requirement PRODUCT.md §20.2.19
+it.each(['', 'x'])('keeps dot (%s) on leaving an empty child that o moved to the root', async (previous) => {
+  const { row, button, texts, focusedOn, snapshot } = await renderNested(true, [
+    { id: 'a', text: 'Alpha', children: [{ id: 'empty', text: '', children: [] }] },
+    { id: 'b', text: 'Bravo', children: [] },
+  ])
+  await userEvent.click(button('Expand node 1'))
+  if (previous) {
+    row(1).focus()
+    await userEvent.keyboard(previous)
+  }
+  row(2).focus()
+  await userEvent.keyboard('o')
+  expect(snapshot().document.roots[1]?.id).toBe('empty')
+  expect(vimMode()).toBe('INSERT')
+
+  await userEvent.keyboard('{ArrowDown}{Escape}.')
+
+  expect(texts()).toEqual(previous ? ['lpha', '', 'ravo'] : ['Alpha', '', 'Bravo'])
+  await focusedOn(3)
+  expect(vimMode()).toBe('NORMAL')
+})
+
 // @requirement PRODUCT.md §2.4
 it('selects the collapsing node with the caret at the start when collapse hides the caret', async () => {
   const { row, button, texts, focusedOn, snapshot } = await renderNested(false)

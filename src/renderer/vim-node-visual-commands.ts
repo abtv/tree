@@ -2,13 +2,8 @@ import type { EditorStore, NodeVisualCommand } from '../application/editor-store
 import { locateNode, requireNode } from '../domain/document'
 import { characterStart, moveCharacterOffset } from '../domain/text-characters'
 import type { NodeVisualSelection, PendingVisualSelection } from './node-input-types'
-import {
-  beginStructuralVisual,
-  clearCommandAssembly,
-  recordRepeatChange,
-  setVisualRange,
-  type VimCommandState,
-} from './vim-command-state'
+import { clearCommandAssembly, recordRepeatChange, setVisualRange, type VimCommandState } from './vim-command-state'
+import { startStructuralInsert } from './vim-session-finish'
 import { rememberIncomingNodes, rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
 import type { VimMode } from './vim-editing'
 import { registerSource, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
@@ -144,7 +139,7 @@ export function commandNodeVisual(deps: CommandNodeVisualDeps, command: NodeVisu
       rememberIncomingNodes(commandState, next.document, next.location.selectedNodeId, source.nodes.length * repeat)
   }
   if (command === 'c' || command === 's') {
-    beginStructuralVisual(commandState, nodeVisualSelection.focusId, command, span)
+    startStructuralInsert(store, session, { kind: 'visual', originNodeId: nodeVisualSelection.focusId, command, span })
     changeVimMode('insert')
   } else {
     if (command !== 'y')
@@ -200,7 +195,7 @@ export function verticalOperator(
   // `yj` and `yk` yank whole sibling subtrees, so they copy what whole-node Visual `y` copies.
   if (operator === 'y') void store.copyVimForest(result.nodes).catch((error: unknown) => store.reportError(error))
   if (operator === 'c') {
-    beginStructuralVisual(commandState, nodeId, 'c', span)
+    startStructuralInsert(store, session, { kind: 'visual', originNodeId: nodeId, command: 'c', span })
     changeVimMode('insert')
   } else if (operator === 'd') {
     recordRepeatChange(commandState, { kind: 'structural-visual', command: 'd', span })

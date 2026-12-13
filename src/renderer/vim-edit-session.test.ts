@@ -10,6 +10,7 @@ import {
   createVimEditSessionState,
   diffTypedText,
   insertRepeatChange,
+  structuralRepeatChange,
   forestRegister,
   registerSource,
   rememberReplaceWord,
@@ -402,5 +403,47 @@ describe('register transitions', () => {
     expect(register.value.nodes[0]).not.toBe(node)
     expect(register.value.nodes[1]).not.toBe(second)
     expect(forestRegister([node])).toEqual({ kind: 'nodes', value: forest })
+  })
+})
+
+describe('structural insert session', () => {
+  it('takes each begun kind exactly once and replaces a prior session', () => {
+    const state = createVimEditSessionState()
+    const open = { kind: 'open', originNodeId: 'a', position: 'after' } as const
+    const child = { kind: 'child-open', originNodeId: 'b' } as const
+    const visual = { kind: 'visual', originNodeId: 'c', command: 'c', span: 4 } as const
+
+    beginInsertSession(state, { nodeId: 'new', structural: open })
+
+    expect(takeInsertSession(state)).toEqual({ nodeId: 'new', structural: open })
+    expect(takeInsertSession(state)).toBeUndefined()
+
+    beginInsertSession(state, { nodeId: 'child', structural: child })
+
+    expect(takeInsertSession(state)).toEqual({ nodeId: 'child', structural: child })
+
+    beginInsertSession(state, { nodeId: 'first', structural: open })
+    beginInsertSession(state, { nodeId: 'last', structural: visual })
+
+    expect(takeInsertSession(state)).toEqual({ nodeId: 'last', structural: visual })
+    expect(takeInsertSession(state)).toBeUndefined()
+  })
+
+  it('maps each session kind to its repeat-change descriptor', () => {
+    expect(structuralRepeatChange({ kind: 'open', originNodeId: 'a', position: 'before' }, 'typed')).toEqual({
+      kind: 'structural-open',
+      position: 'before',
+      text: 'typed',
+    })
+    expect(structuralRepeatChange({ kind: 'child-open', originNodeId: 'a' }, 'typed')).toEqual({
+      kind: 'structural-child-open',
+      text: 'typed',
+    })
+    expect(structuralRepeatChange({ kind: 'visual', originNodeId: 'a', command: 's', span: 3 }, 'typed')).toEqual({
+      kind: 'structural-visual',
+      command: 's',
+      span: 3,
+      text: 'typed',
+    })
   })
 })

@@ -4,22 +4,15 @@ import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-k
 import {
   appendVimCount,
   beginVimCharacter,
-  beginStructuralChildOpen,
-  beginStructuralOpen,
-  beginStructuralVisual,
   clearCommandAssembly,
   clearPending,
   clearVisualRange,
   createVimCommandState,
   recordRepeatChange,
-  structuralRepeatChange,
-  takeStructuralInsert,
   takeVimCharacter,
-  type VimStructuralInsertSession,
 } from './vim-command-state'
 
 const characterKey = fc.integer({ min: 0x20, max: 0x7e }).map((code) => String.fromCharCode(code))
-const nodeId = fc.string({ minLength: 1, maxLength: 6 })
 
 it('preserves counted find meaning and consumes each sequence once across both surfaces', () => {
   fc.assert(
@@ -52,74 +45,6 @@ it('preserves counted find meaning and consumes each sequence once across both s
         expect(state.lastFind).toEqual({ kind: command, character })
       },
     ),
-  )
-})
-
-const sessionArbitrary: fc.Arbitrary<VimStructuralInsertSession> = fc.oneof(
-  fc.record({
-    kind: fc.constant('open' as const),
-    originNodeId: nodeId,
-    position: fc.constantFrom('before' as const, 'after' as const),
-  }),
-  fc.record({ kind: fc.constant('child-open' as const), originNodeId: nodeId }),
-  fc.record({
-    kind: fc.constant('visual' as const),
-    originNodeId: nodeId,
-    command: fc.constantFrom('c' as const, 's' as const),
-    span: fc.integer({ min: 1, max: 40 }),
-  }),
-)
-
-function beginSession(state: ReturnType<typeof createVimCommandState>, session: VimStructuralInsertSession): void {
-  if (session.kind === 'open') beginStructuralOpen(state, session.originNodeId, session.position)
-  else if (session.kind === 'child-open') beginStructuralChildOpen(state, session.originNodeId)
-  else beginStructuralVisual(state, session.originNodeId, session.command, session.span)
-}
-
-it('takes the last begun structural session exactly once without touching the other slots', () => {
-  fc.assert(
-    fc.property(fc.array(sessionArbitrary, { maxLength: 20 }), (sessions) => {
-      const state = createVimCommandState()
-      const pending: VimPendingCommand = { count: '2', motionCount: '' }
-      const change: VimRepeatChange = { kind: 'delete', motion: 'w', count: 1 }
-      const find: VimFindCommand = { kind: 'f', character: 'x' }
-      state.pending = pending
-      state.lastChange = change
-      state.lastFind = find
-      state.visualAnchor = 1
-      state.visualFocus = 2
-
-      for (const session of sessions) beginSession(state, session)
-
-      const last = sessions.at(-1)
-
-      if (last === undefined) {
-        expect(takeStructuralInsert(state)).toBeUndefined()
-      } else {
-        expect(takeStructuralInsert(state)).toEqual(last)
-        expect(takeStructuralInsert(state)).toBeUndefined()
-      }
-      expect(state.pending).toBe(pending)
-      expect(state.lastChange).toBe(change)
-      expect(state.lastFind).toBe(find)
-      expect(state.visualAnchor).toBe(1)
-      expect(state.visualFocus).toBe(2)
-    }),
-  )
-})
-
-it('maps every structural session to its complete repeat-change descriptor', () => {
-  fc.assert(
-    fc.property(sessionArbitrary, fc.string({ maxLength: 60 }), (session, text) => {
-      const expected =
-        session.kind === 'open'
-          ? { kind: 'structural-open' as const, position: session.position, text }
-          : session.kind === 'child-open'
-            ? { kind: 'structural-child-open' as const, text }
-            : { kind: 'structural-visual' as const, command: session.command, span: session.span, text }
-
-      expect(structuralRepeatChange(session, text)).toEqual(expected)
-    }),
   )
 })
 

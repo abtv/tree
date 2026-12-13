@@ -66,7 +66,7 @@ function assertImageMotionSequence(
     }),
     moveSelection: vi.fn(),
   })
-  const double = createVimKeyboardDouble(node.id)
+  const double = createVimKeyboardDouble()
   const { vim } = double
   const publish = vim.applyCaretState
   vim.applyCaretState = (id, caret, fromFocus, timing) => {
@@ -266,7 +266,7 @@ function assertSiblingMotionSequence(
     }),
   })
 
-  const double = createVimKeyboardDouble(selectedNodeId)
+  const double = createVimKeyboardDouble()
   const vim: VimKeyboardState = {
     ...double.vim,
     imageTextCursor,
@@ -404,7 +404,7 @@ function assertImagePutReturnSequence(text: string, cursor: number, pastedText: 
       return true
     }),
   })
-  const double = createVimKeyboardDouble(node.id, { register: { kind: 'text', value: pastedText } })
+  const double = createVimKeyboardDouble({ register: { kind: 'text', value: pastedText } })
   const vim: VimKeyboardState = {
     ...double.vim,
     applyCaretState: (id, caret, fromFocus, timing) => {

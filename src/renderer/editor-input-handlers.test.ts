@@ -102,7 +102,7 @@ it('leaves browser Cmd+V to the native paste event without changing a pending Vi
   const node: TreeNode = { id: 'node', text: 'hello', children: [] }
   const input = document.createElement('textarea')
   input.value = node.text
-  const { vim } = createVimKeyboardDouble(node.id, { mode: 'replace' })
+  const { vim } = createVimKeyboardDouble({ mode: 'replace' })
   const event = keyEvent(input, 'v', { metaKey: true })
 
   createEditorKeyDownHandler({
@@ -128,7 +128,7 @@ function vimHandler(
   isComposing: () => boolean = () => false,
 ) {
   const onPreviewAttachment = vi.fn()
-  const double = createVimKeyboardDouble(node.id, { mode, onPreviewAttachment })
+  const double = createVimKeyboardDouble({ mode, onPreviewAttachment })
   const { vim } = double
   let currentInput: HTMLElement | undefined
   const publish = vim.applyCaretState
@@ -599,7 +599,7 @@ it.each([APPLE_SHORTCUTS, OTHER_SHORTCUTS])(
     const input = document.createElement('textarea')
     input.value = node.text
     input.setSelectionRange(0, 0)
-    const { vim } = createVimKeyboardDouble(node.id, { mode: 'normal' })
+    const { vim } = createVimKeyboardDouble({ mode: 'normal' })
     const selectAll = vi.fn()
     const handle = createEditorKeyDownHandler({
       store,

@@ -2,6 +2,7 @@
 import {
   replaceClickMoved,
   continueReplaceClickAfterBlur,
+  beginInsertSession,
   beginReplaceClick,
   beginReplaceSession,
   rememberReplaceWord,
@@ -12,7 +13,7 @@ import type { TreeNode } from '../domain/document'
 import { getCaret, setCaret } from './editor-dom'
 import { createPointerHandlers } from './node-input-pointer-handlers'
 import { createRealStoreHarness } from './test/real-store-harness'
-import { beginStructuralOpen, createVimCommandState } from './vim-command-state'
+import { createVimCommandState } from './vim-command-state'
 import { pointerCaretTransition, type VimCaretState } from './vim-caret-transition'
 
 import type { MouseEvent } from 'react'
@@ -245,19 +246,28 @@ describe('blur', () => {
     expect(f.deps.finishVimReplace).toHaveBeenCalledOnce()
   })
 
-  it('leaves a structural session to the blur of the node it did not begin on', async () => {
+  it.each(['node', 'other'])('ends structural Insert when the destination blurs (origin %s)', async (originNodeId) => {
+    const f = await fixture()
+    const input = textarea('created')
+    f.inputs.set('node', input)
+    beginInsertSession(f.session, { nodeId: 'node', structural: { kind: 'open', originNodeId, position: 'after' } })
+
+    f.handlers().onBlur()
+
+    expect(f.deps.finishVimInsert).toHaveBeenCalledExactlyOnceWith(input)
+  })
+
+  it('ignores the initial transfer from the origin to a different structural Insert target', async () => {
     const f = await fixture()
 
     f.inputs.set('node', textarea('hello'))
-    beginStructuralOpen(f.commandState, 'node', 'after')
+    beginInsertSession(f.session, {
+      nodeId: 'other',
+      structural: { kind: 'open', originNodeId: 'node', position: 'after' },
+    })
     f.handlers().onBlur()
 
     expect(f.deps.finishVimInsert).not.toHaveBeenCalled()
-
-    beginStructuralOpen(f.commandState, 'other', 'after')
-    f.handlers().onBlur()
-
-    expect(f.deps.finishVimInsert).toHaveBeenCalledOnce()
   })
 
   it.each([
@@ -398,7 +408,10 @@ describe('mouse down', () => {
   it('interrupts a structural session even when there is no blur', async () => {
     const f = await fixture()
 
-    beginStructuralOpen(f.commandState, 'node', 'after')
+    beginInsertSession(f.session, {
+      nodeId: 'node',
+      structural: { kind: 'open', originNodeId: 'node', position: 'after' },
+    })
     const input = textarea('hello')
 
     f.handlers().onMouseDown(mouse(input))

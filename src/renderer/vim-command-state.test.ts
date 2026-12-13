@@ -3,9 +3,6 @@ import type { VimFindCommand, VimPendingCommand, VimRepeatChange } from './vim-k
 import {
   appendVimCount,
   beginVimCharacter,
-  beginStructuralChildOpen,
-  beginStructuralOpen,
-  beginStructuralVisual,
   clearCommandAssembly,
   clearPending,
   clearVisualRange,
@@ -15,9 +12,7 @@ import {
   rememberNodeVisual,
   rememberTextVisual,
   setVisualRange,
-  structuralRepeatChange,
   swapNodeVisual,
-  takeStructuralInsert,
   takeVimCharacter,
   visualTextRange,
   type VimCommandState,
@@ -34,7 +29,6 @@ function populatedState(): VimCommandState {
   state.lastFind = find
   state.visualAnchor = 1
   state.visualFocus = 3
-  state.structuralInsert = { kind: 'open', originNodeId: 'a', position: 'after' }
   return state
 }
 
@@ -62,7 +56,6 @@ describe('createVimCommandState', () => {
     expect(state.lastFind).toBeUndefined()
     expect(state.visualAnchor).toBeUndefined()
     expect(state.visualFocus).toBeUndefined()
-    expect(state.structuralInsert).toBeUndefined()
   })
 })
 
@@ -266,7 +259,6 @@ describe('clearPending', () => {
     expect(state.lastFind).toBe(find)
     expect(state.visualAnchor).toBe(1)
     expect(state.visualFocus).toBe(3)
-    expect(state.structuralInsert).toEqual({ kind: 'open', originNodeId: 'a', position: 'after' })
   })
 })
 
@@ -311,46 +303,5 @@ describe('clearCommandAssembly', () => {
     expect([state.visualAnchor, state.visualFocus]).toEqual(range)
     expect(state.lastChange).toBe(change)
     expect(state.lastFind).toBe(find)
-    expect(state.structuralInsert).toEqual({ kind: 'open', originNodeId: 'a', position: 'after' })
-  })
-})
-
-describe('structural insert session', () => {
-  it('takes each begun kind exactly once and replaces a prior session', () => {
-    const state = createVimCommandState()
-
-    beginStructuralOpen(state, 'a', 'after')
-    const open = takeStructuralInsert(state)
-
-    expect(open).toEqual({ kind: 'open', originNodeId: 'a', position: 'after' })
-    expect(takeStructuralInsert(state)).toBeUndefined()
-
-    beginStructuralChildOpen(state, 'b')
-
-    expect(takeStructuralInsert(state)).toEqual({ kind: 'child-open', originNodeId: 'b' })
-
-    beginStructuralOpen(state, 'first', 'before')
-    beginStructuralVisual(state, 'c', 'c', 4)
-
-    expect(takeStructuralInsert(state)).toEqual({ kind: 'visual', originNodeId: 'c', command: 'c', span: 4 })
-    expect(takeStructuralInsert(state)).toBeUndefined()
-  })
-
-  it('maps each session kind to its repeat-change descriptor', () => {
-    expect(structuralRepeatChange({ kind: 'open', originNodeId: 'a', position: 'before' }, 'typed')).toEqual({
-      kind: 'structural-open',
-      position: 'before',
-      text: 'typed',
-    })
-    expect(structuralRepeatChange({ kind: 'child-open', originNodeId: 'a' }, 'typed')).toEqual({
-      kind: 'structural-child-open',
-      text: 'typed',
-    })
-    expect(structuralRepeatChange({ kind: 'visual', originNodeId: 'a', command: 's', span: 3 }, 'typed')).toEqual({
-      kind: 'structural-visual',
-      command: 's',
-      span: 3,
-      text: 'typed',
-    })
   })
 })

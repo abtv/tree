@@ -1,4 +1,4 @@
-import { replaceClickMoved, takeReplaceClick, type VimEditSessionState } from './vim-edit-session'
+import { reconcileInsertFocus, replaceClickMoved, takeReplaceClick, type VimEditSessionState } from './vim-edit-session'
 import { getCaret, getSelectionRange, isCollapsedSelection, readEditableContent, setNormalCaret } from './editor-dom'
 import { executeEditorContextMenuCommand } from './editor-input-handlers'
 import {
@@ -151,6 +151,7 @@ export function createPointerHandlers(
       // Placing a caret in a contenteditable focuses it before React re-renders this handler, so the
       // store's live selection, not the rendered prop, decides whether focus selects another node.
       if (snapshot.status !== 'ready') return
+      reconcileInsertFocus(session, node.id)
       if (snapshot.location.selectedNodeId !== node.id) store.selectNode(node.id, getCaret(event.currentTarget))
       else if (
         getMode() === 'normal' &&

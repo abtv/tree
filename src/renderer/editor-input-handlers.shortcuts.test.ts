@@ -61,7 +61,7 @@ function setup(platform: ShortcutPlatform, mode: Mode) {
   input.value = node.text
   input.setSelectionRange(1, 3)
   const onPreviewAttachment = vi.fn()
-  const double = mode === 'standard' ? undefined : createVimKeyboardDouble(node.id, { mode, onPreviewAttachment })
+  const double = mode === 'standard' ? undefined : createVimKeyboardDouble({ mode, onPreviewAttachment })
   const handle = createEditorKeyDownHandler({
     store,
     node: { ...node, attachment: { id: 'attachment', mimeType: 'image/png' } },

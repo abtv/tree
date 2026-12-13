@@ -1,11 +1,5 @@
 import { vi } from 'vitest'
-import {
-  beginStructuralChildOpen,
-  beginStructuralOpen,
-  clearVisualRange,
-  createVimCommandState,
-  type VimCommandState,
-} from '../vim-command-state'
+import { clearVisualRange, createVimCommandState, type VimCommandState } from '../vim-command-state'
 import { caretStateFor } from '../caret-projection-state'
 import type { VimCaretState } from '../vim-caret-transition'
 import type { VimKeyboardState, VimRegister } from '../vim-keyboard-types'
@@ -39,7 +33,6 @@ export interface VimKeyboardDouble {
 }
 
 export function createVimKeyboardDouble(
-  nodeId: string,
   options: { mode?: VimMode; register?: VimRegister; onPreviewAttachment?: (attachmentId: string) => void } = {},
 ): VimKeyboardDouble {
   const authority: { nodeId?: string; caret: VimCaretState } = { caret: { cursor: 0, imageActive: false } }
@@ -113,12 +106,8 @@ export function createVimKeyboardDouble(
     shiftCurrentNode: vi.fn(),
     restoreVisual: vi.fn(),
     verticalOperator: vi.fn(),
-    beginStructuralOpen: vi.fn((position: 'before' | 'after') => {
-      beginStructuralOpen(commandState, nodeId, position)
-    }),
-    beginStructuralChildOpen: vi.fn(() => {
-      beginStructuralChildOpen(commandState, nodeId)
-    }),
+    beginStructuralOpen: vi.fn(),
+    beginStructuralChildOpen: vi.fn(),
     repeatStructural: vi.fn(() => true),
     fold: vi.fn(),
   }
