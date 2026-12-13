@@ -47,6 +47,7 @@ interface KeyboardContext {
   place(caret: OutlineCaret): void
   copy(text: string): void
   openFind(): void
+  onBlockedEdit(): void
   branches: DeletedNodeCommands | undefined
 }
 
@@ -64,6 +65,7 @@ export function navigateReadOnlyOutline({
   place,
   copy,
   openFind,
+  onBlockedEdit,
   branches,
 }: KeyboardContext): void {
   const { key } = event
@@ -137,6 +139,12 @@ export function navigateReadOnlyOutline({
   if (event.altKey || (event.metaKey && !shortcuts.isPrimary(event))) return
   if (shortcuts.isPrimary(event) || event.ctrlKey) {
     const lower = key.toLowerCase()
+    if (normal && !standard && event.ctrlKey && !event.metaKey && ['a', 'x'].includes(lower)) {
+      event.preventDefault()
+      clearPending(commands)
+      if (!pending?.operator && !pending?.prefix && !pending?.awaiting) onBlockedEdit()
+      return
+    }
     if (shortcuts.isPrimary(event) && lower === 'c' && document.getSelection()?.isCollapsed === false) return
     if (shortcuts.isPrimary(event) && lower === 'a' && !event.shiftKey) {
       clearPending(commands)
@@ -173,6 +181,8 @@ export function navigateReadOnlyOutline({
       // Do not give editing shortcuts or the primary-modifier Print shortcut to the browser.
       event.preventDefault()
       clearPending(commands)
+      const edit = ['v', 'x', 'backspace'].includes(lower) || (lower === 'enter' && !event.shiftKey)
+      if (shortcuts.isPrimary(event) && edit) onBlockedEdit()
     }
     return
   }
@@ -202,7 +212,7 @@ export function navigateReadOnlyOutline({
         if (command === 'y') exit()
         else vim.setMode('normal')
       }
-    }
+    } else if (input.prefixed ? key === 'J' : key.length === 1 && 'csCSRpPuU~><'.includes(key)) onBlockedEdit()
     return
   }
   if (pending?.operator !== undefined) {
@@ -213,14 +223,18 @@ export function navigateReadOnlyOutline({
       if (operator === 'y') {
         const found = takeVimCharacter(commands, key)
         if (found?.kind === 'find') yankText(found.motion, found.totalCount)
-      } else clearPending(commands)
+      } else {
+        clearPending(commands)
+        if (key.length === 1) onBlockedEdit()
+      }
       return
     }
     if (prefix) {
       clearPending(commands)
-      if (operator !== 'y') return
-      if (prefix === 'g' && key === 'e') yankText('ge', total)
-      if ((prefix === 'i' || prefix === 'a') && isTextObjectKey(key)) yankText(prefix + key, total)
+      if (prefix === 'g' ? key === 'e' : isTextObjectKey(key)) {
+        if (operator === 'y') yankText(prefix + key, total)
+        else onBlockedEdit()
+      }
       return
     }
     if (appendVimCount(commands, key, 'editor') || beginVimCharacter(commands, key, 'operator')) return
@@ -240,6 +254,14 @@ export function navigateReadOnlyOutline({
         const motion = repeatedFindMotion(commands.lastFind, key === ',')
         if (motion) yankText(motion, total)
       }
+    } else if (
+      isTextMotion(key) ||
+      key === ';' ||
+      key === ',' ||
+      (operator === 'c' && (key === 'j' || key === 'k')) ||
+      (operator === key && !pending.motionCount)
+    ) {
+      onBlockedEdit()
     }
     return
   }
@@ -255,6 +277,7 @@ export function navigateReadOnlyOutline({
       visualLine,
     })
   if (pending?.awaiting !== undefined) {
+    if (pending.awaiting === 'r' && key.length === 1) onBlockedEdit()
     textKey()
     return
   }
@@ -267,9 +290,15 @@ export function navigateReadOnlyOutline({
   if (pending?.prefix === 'g' && key !== 'j' && key !== 'k') {
     if (key === 'e' && textKey()) return
     clearPending(commands)
+    if (key === 'u' || key === 'U' || key === '~') {
+      if (normal) commands.pending = { operator: key, count: pending.count, motionCount: '' }
+      else onBlockedEdit()
+      return
+    }
     if (!normal) return
     if (key === 'g') boundary('first')
     else if (key === 'd') visit()
+    else if (key === 'J' || key === 'p' || key === 'P') onBlockedEdit()
     else if (key === 'v' && branches) {
       const restore = resolveVisualMemory(
         branches.commandState.lastVisual,
@@ -292,7 +321,7 @@ export function navigateReadOnlyOutline({
     selectNodes(node.id, node.id)
   } else if (normal && key === '.') {
     clearPending(commands)
-    branches?.repeat(count, !!caret.image)
+    if (branches?.repeat(count, !!caret.image) === 'read-only') onBlockedEdit()
   } else if (normal && key === '/') {
     openFind()
   } else if (normal && (key === 'n' || key === 'N')) {
@@ -386,5 +415,9 @@ export function navigateReadOnlyOutline({
         text: requireNode(latest.document, nodeId).node.text,
       }
     })
-  } else if (!textKey()) clearPending(commands)
+  } else if (!textKey()) {
+    clearPending(commands)
+    const edits = normal ? 'iaIAoORxXsDCS~pP' : 'dxcsuU~pP><'
+    if (key === 'Delete' || (key.length === 1 && edits.includes(key))) onBlockedEdit()
+  }
 }

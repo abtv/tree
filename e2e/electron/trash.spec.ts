@@ -307,6 +307,19 @@ test.describe('Trash Vim navigation', () => {
     await expect(node(window, 1)).toBeFocused()
     await window.keyboard.type('xgt')
     await expect(focus('second')).toBeFocused()
+
+    const status = window.locator('.status-bar')
+    const notice = status.getByText('Deleted nodes are read-only', { exact: true })
+    await expect(notice).toHaveCount(0)
+    await window.keyboard.press('i')
+    await expect(notice).toBeVisible()
+    await expect(focus('second')).toBeFocused()
+    await expect(status.locator('.vim-mode')).toHaveText('NORMAL')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await window.emulateMedia({ colorScheme })
+      await expect(status).toHaveScreenshot(`trash-read-only-${colorScheme}.png`)
+    }
+
     await window.keyboard.press('.')
     await expect(focus('second')).toHaveText('Second branch')
     await window.keyboard.type('gt')

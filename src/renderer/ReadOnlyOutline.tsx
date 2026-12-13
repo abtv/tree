@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -53,6 +54,28 @@ export interface ReadOnlyOutlineControls {
 }
 
 const isOutlineRow = (target: Element): boolean => target.matches('.read-only-node')
+
+// Keep the timer and its renders local to the status bar, independent of the outline rows.
+function ReadOnlyNotice({ ref }: { ref: RefObject<(() => void) | null> }) {
+  const [visible, setVisible] = useState(false)
+  const timer = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useImperativeHandle(
+    ref,
+    () => () => {
+      window.clearTimeout(timer.current)
+      setVisible(true)
+      timer.current = window.setTimeout(() => setVisible(false), 5_000)
+    },
+    [],
+  )
+
+  return visible ? (
+    <span className="status-bar-message" role="status">
+      Deleted nodes are read-only
+    </span>
+  ) : null
+}
 
 export interface ReadOnlyOutlineProps {
   refreshActiveLine(): void
@@ -131,6 +154,7 @@ function ReadyReadOnlyOutline({
   const resetAssembly = useCallback(() => interruptOutline(input, 'borrow'), [input])
   const navigate = useCallback(() => setInput(interruptOutline(input, 'navigate')), [input, setInput])
   const view = useRef<HTMLElement>(null)
+  const showReadOnlyNotice = useRef<(() => void) | null>(null)
   const viewportElement = useCallback(() => view.current ?? undefined, [])
   const lastParentId = useRef(currentParentId)
   const rowElement = useCallback(
@@ -307,18 +331,22 @@ function ReadyReadOnlyOutline({
           if (onHistory && !event.altKey) {
             const primaryZ = shortcuts.isPrimary(event) && event.key.toLowerCase() === 'z'
             const historyKey = vimNormal && !event.metaKey && !event.shiftKey
-            const undo = historyKey && !event.ctrlKey && event.key === 'u' && !commandState.pending?.awaiting
+            const pending = commandState.pending
+            const undoKey = historyKey && !event.ctrlKey && event.key === 'u'
+            const undo = undoKey && !pending?.awaiting && !pending?.operator && !pending?.prefix
             const redo = historyKey && event.ctrlKey && event.key === 'r'
             if (primaryZ || undo || redo) {
               event.preventDefault()
-              const pending = commandState.pending
               if (imageActive && !nodeSelection) resetAssembly()
               else navigate()
               if (primaryZ || pending === undefined) onHistory(redo || event.shiftKey ? 'redo' : 'undo')
               return
             }
           }
-          if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) return
+          if (!vimEnabled && event.key.length === 1 && !shortcuts.isPrimary(event)) {
+            if (!event.ctrlKey && !event.metaKey && event.key !== ' ') showReadOnlyNotice.current?.()
+            return
+          }
           navigateReadOnlyOutline({
             ...outlineKey(input, mode, place, navigate, branches.register),
             event,
@@ -332,6 +360,7 @@ function ReadyReadOnlyOutline({
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
             openFind,
+            onBlockedEdit: () => showReadOnlyNotice.current?.(),
             branches: vimEnabled && !empty ? branches : undefined,
           })
         }}
@@ -393,6 +422,7 @@ function ReadyReadOnlyOutline({
         ? null
         : createPortal(
             <>
+              {!empty && <ReadOnlyNotice ref={showReadOnlyNotice} />}
               {vimEnabled && search.visible && !searchBlocked ? (
                 <div className="vim-search-line" aria-label={`Find in ${title}`}>
                   {search.draft !== undefined ? (

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
@@ -39,6 +39,113 @@ const selectedRows = () =>
   Array.from(document.querySelectorAll('.read-only-outline .node-row-visual-selected'), (row) =>
     row.getAttribute('data-node-id'),
   )
+
+const readOnlyMessage = 'Deleted nodes are read-only'
+
+// @requirement PRODUCT.md §27.6
+it('explains blocked Insert for five seconds from the last attempt without moving the caret', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('l')
+  const row = document.activeElement!
+  const original = f.snapshot().document
+
+  fireEvent.keyDown(row, { key: 'i' })
+
+  expect(screen.getByText(readOnlyMessage)).toHaveRole('status')
+  expect(screen.getByText(readOnlyMessage).closest('.status-bar')).not.toBeNull()
+  expect(screen.getByText('NORMAL')).toBeVisible()
+  expect(row).toHaveFocus()
+  expect(row.querySelector('.row-caret')).toHaveTextContent('i')
+
+  await act(async () => vi.advanceTimersByTimeAsync(4_000))
+  fireEvent.keyDown(row, { key: 'a' })
+  await act(async () => vi.advanceTimersByTimeAsync(4_999))
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  await act(async () => vi.advanceTimersByTimeAsync(1))
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  expect(f.snapshot().document).toBe(original)
+})
+
+it.each(['R', 'x', 'p', 'dw', 'ciw', 'df.', 'r.', 'gJ'])('explains the blocked edit %s', async (keys) => {
+  const f = await openDeletedNodes()
+  const original = f.snapshot().document
+
+  await f.keys(keys)
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(screen.getByText('NORMAL')).toBeVisible()
+  expect(f.snapshot().document).toBe(original)
+})
+
+it('preserves both Visual selections on blocked edits and clears the message on tab change', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('vld')
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('Fi')
+
+  await f.keys('vgt')
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  await f.keys('gt')
+  await f.focus(document.querySelector<HTMLElement>('[data-read-only-node="first"]')!)
+  await f.keys('Vj')
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+  await f.keys('p')
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(selectedRows()).toEqual(['first', 'second'])
+})
+
+it('keeps unknown keys, motion arguments, yanks, folds and branch cuts silent', async () => {
+  const f = await openDeletedNodes(false, true, 4)
+  await f.keys('qfiyiwzaVjoy')
+  await f.keys('dd.Vjd')
+
+  expect(f.snapshot().document.trash).toHaveLength(2)
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+})
+
+it('waits for a complete command and never runs undo for the u in guu', async () => {
+  const f = await openDeletedNodes()
+  await f.keys('ddgu')
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+
+  await f.keys('u')
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(f.snapshot().document.trash).toHaveLength(1)
+  await f.keys('ddia')
+  expect(screen.getByText('No deleted nodes')).toHaveFocus()
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+})
+
+it('explains a blocked paste in standard editing without changing the selection', async () => {
+  const f = await openDeletedNodes(false, false)
+  const row = document.activeElement as HTMLElement
+  await f.press(row, 'a', { metaKey: true })
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+
+  await f.press(row, 'v', { metaKey: true })
+
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(row.querySelector('.row-selection')).toHaveTextContent('First match')
+})
+
+// @requirement PRODUCT.md §2.5
+// @requirement PRODUCT.md §27.6
+it.each([true, false])('only explains the active strikethrough shortcut with Vim enabled=%s', async (vimEnabled) => {
+  const f = await openDeletedNodes(false, vimEnabled)
+  const row = document.activeElement as HTMLElement
+  const original = f.snapshot().document
+
+  await f.press(row, 'Enter', { metaKey: true, shiftKey: true })
+  expect(screen.queryByText(readOnlyMessage)).toBeNull()
+
+  await f.press(row, 'Enter', { metaKey: true })
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  expect(f.snapshot().document).toBe(original)
+})
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.23
@@ -118,7 +225,9 @@ it('rejects unrelated repeats and text edits even after a prior cut', async () =
   // jsdom allows focus in inert notes. The Electron case checks the actual tab handoff.
   await f.focus(document.querySelector<HTMLElement>('[data-read-only-node="second"]')!)
 
-  await f.keys('.xipVcsRpuU~><gJ.')
+  await f.keys('.')
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
+  await f.keys('xipVcsRpuU~><gJ.')
 
   expect(f.snapshot().document).toBe(original)
   expect(selectedRows()).toEqual(['second'])
@@ -412,6 +521,7 @@ it('selects the whole deleted row without entering Visual in standard editing', 
   const original = f.snapshot().document
   await f.keys('Vjdd.')
 
+  expect(screen.getByText(readOnlyMessage)).toBeVisible()
   expect(f.snapshot().document).toBe(original)
   expect(selectedRows()).toEqual([])
 

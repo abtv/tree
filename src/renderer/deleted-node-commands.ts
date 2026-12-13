@@ -38,10 +38,11 @@ export function deletedNodeCommands(
     return true
   }
 
-  function repeat(count: number, imageCaret: boolean): void {
+  function repeat(count: number, imageCaret: boolean): 'read-only' | undefined {
     const change = commandState.lastChange
-    const visual = change?.kind === 'structural-visual' && (change.command === 'd' || change.command === 'x')
-    if (change?.kind !== 'structural-delete' && !visual) return
+    if (!change) return
+    const visual = change.kind === 'structural-visual' && (change.command === 'd' || change.command === 'x')
+    if (change.kind !== 'structural-delete' && !visual) return 'read-only'
     if (!canRepeatStructuralChange(change, count)) return
 
     for (let i = 0; i < count; i++) {

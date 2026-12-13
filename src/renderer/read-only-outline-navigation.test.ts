@@ -35,6 +35,7 @@ function outline(length: number, text: string) {
       viewport,
       rowElement: () => viewport,
       openFind: vi.fn(),
+      onBlockedEdit: vi.fn(),
       copy: vi.fn(),
       branches: undefined,
     })
