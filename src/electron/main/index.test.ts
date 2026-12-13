@@ -235,6 +235,7 @@ async function setup(packaged = false) {
 }
 
 beforeEach(async () => {
+  vi.stubGlobal('__TREE_DEVELOPMENT__', true)
   vi.stubGlobal('process', { ...process, resourcesPath: '/Tree.app/Contents/Resources' })
   vi.resetModules()
   vi.clearAllMocks()
@@ -1900,20 +1901,37 @@ describe('desktop entry wiring', () => {
   })
 
   // @requirement PRODUCT.md §28.1
-  it.each([
-    [false, '/example/fake-claude'],
-    [true, undefined],
-  ])('passes the E2E Claude binary only to an unpackaged application (packaged: %s)', async (packaged, override) => {
+  it('passes the E2E Claude binary to the development runner', async () => {
     vi.stubEnv('TREE_CLAUDE_PATH', '/example/fake-claude')
 
-    await setup(packaged)
+    await setup()
 
     expect(mocks.createAgent.mock.lastCall?.[0]).toEqual({
       homeDirectory: '/profile/home',
       workingDirectory: '/profile/userData/agent',
-      ...(packaged ? {} : { binaryOverride: override }),
+      binaryOverride: '/example/fake-claude',
     })
-    vi.unstubAllEnvs()
+  })
+
+  // @requirement PRODUCT.md §28
+  it.each([
+    { development: false, packaged: true },
+    { development: false, packaged: false },
+    { development: true, packaged: true },
+  ])('omits Claude outside local development ($development, $packaged)', async ({ development, packaged }) => {
+    vi.stubGlobal('__TREE_DEVELOPMENT__', development)
+    vi.stubEnv('TREE_CLAUDE_PATH', '/example/fake-claude')
+    mocks.booleanStore.load.mockReturnValue(true)
+
+    const { ipc, actions, state } = await setup(packaged)
+
+    expect(mocks.createAgent).not.toHaveBeenCalled()
+    expect(mocks.preferencePath).not.toHaveBeenCalledWith('boolean', '/profile/userData/data/agent-enabled.json')
+    expect(ipc.askAgent).toBeUndefined()
+    expect(ipc.getAgentEnabled).toBeUndefined()
+    expect(state().agentEnabled).toBe(false)
+    expect(actions().setAgentEnabled).toBeUndefined()
+    expect(actions().showAgentTools).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.4

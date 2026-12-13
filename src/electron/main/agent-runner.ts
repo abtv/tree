@@ -83,19 +83,6 @@ const DISALLOWED_TOOLS = [
   'ReadMcpResourceTool',
 ]
 /**
- * Arguments of every run. User settings (terminal permissions, hooks, plugins) do not apply, only
- * the listed built-in tools exist, and `--no-session-persistence` tells Claude Code to store no
- * session transcript: a transcript would keep the text of every document a tool returned in plain
- * text under `~/.claude/projects/`.
- */
-const BASE_ARGUMENTS = [
-  '--setting-sources',
-  'project,local',
-  '--tools',
-  BUILT_IN_TOOLS.join(','),
-  '--no-session-persistence',
-]
-/**
  * The discovery prompt: a built-in command that `-p` mode cannot run. Claude Code documents that such
  * a command returns without a model turn, so reading the tool list costs no tokens.
  */
@@ -151,25 +138,6 @@ export function refusedMcpToolMatcher(allowed: readonly string[]): string {
   const names = allowed.map((tool) => tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   return `^(?!(?:${names.join('|')})$)mcp__`
 }
-
-/**
- * The `--settings` of a request. Its PreToolUse hook refuses each call of an MCP tool outside the
- * fixed list when Claude makes it, so a tool that a server lists after the run started, or one that
- * a server-wide allow rule from a settings level permits, is refused too. Exit code 2 blocks a call
- * even when a permission rule allows it; the owner confirmed this with the real CLI. Only a managed
- * setting can turn the hook off.
- */
-const REQUEST_SETTINGS = JSON.stringify({
-  disableAllHooks: false,
-  hooks: {
-    PreToolUse: [
-      {
-        matcher: refusedMcpToolMatcher(ALLOWED_MCP_TOOLS),
-        hooks: [{ type: 'command', command: `echo '${MCP_REFUSAL}' >&2; exit 2` }],
-      },
-    ],
-  },
-})
 
 export interface McpToolRules {
   readonly allowed: string[]
@@ -545,6 +513,39 @@ function runClaude(
 }
 
 export function createAgentRunner({ homeDirectory, workingDirectory, binaryOverride }: AgentRunnerOptions) {
+  /**
+   * Arguments of every run. User settings (terminal permissions, hooks, plugins) do not apply, only
+   * the listed built-in tools exist, and `--no-session-persistence` tells Claude Code to store no
+   * session transcript: a transcript would keep the text of every document a tool returned in plain
+   * text under `~/.claude/projects/`.
+   */
+  const BASE_ARGUMENTS = [
+    '--setting-sources',
+    'project,local',
+    '--tools',
+    BUILT_IN_TOOLS.join(','),
+    '--no-session-persistence',
+  ]
+
+  /**
+   * The `--settings` of a request. Its PreToolUse hook refuses each call of an MCP tool outside the
+   * fixed list when Claude makes it, so a tool that a server lists after the run started, or one that
+   * a server-wide allow rule from a settings level permits, is refused too. Exit code 2 blocks a call
+   * even when a permission rule allows it; the owner confirmed this with the real CLI. Only a managed
+   * setting can turn the hook off.
+   */
+  const REQUEST_SETTINGS = JSON.stringify({
+    disableAllHooks: false,
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: refusedMcpToolMatcher(ALLOWED_MCP_TOOLS),
+          hooks: [{ type: 'command', command: `echo '${MCP_REFUSAL}' >&2; exit 2` }],
+        },
+      ],
+    },
+  })
+
   const children = new Set<ChildProcess>()
   let mcpRules: Promise<McpToolRules> | undefined
   /** Tools that the init events of requests listed, such as those of a server that connected late. */

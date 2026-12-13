@@ -625,6 +625,7 @@ export async function launchTree(
     /** Simulates a display scale before the canonical E2E scale is applied, for stability coverage. */
     initialDeviceScaleFactor?: 1 | 2
     appUpdates?: boolean
+    developmentMain?: boolean
     expectReady?: boolean
     windows?: WindowMode
     shortcut?: ShortcutMode
@@ -682,6 +683,7 @@ export async function launchTree(
         options.shortcut !== undefined ||
         options.expectReady === false ||
         options.appUpdates !== undefined ||
+        options.developmentMain !== undefined ||
         options.appearance !== undefined ||
         options.initialDeviceScaleFactor !== undefined ||
         options.vimPreference === 'saved')
@@ -759,6 +761,7 @@ export async function launchTree(
               ...(process.platform === 'darwin' ? ['-AppleShowScrollBars', 'WhenScrolling'] : []),
               ...(options.appearance === undefined ? [] : [`--tree-test-appearance=${options.appearance}`]),
               ...(options.appUpdates ? ['--tree-test-app-updates'] : []),
+              ...(options.developmentMain ? [`--tree-test-development-main=${test.info().parallelIndex}`] : []),
             ],
             cwd: process.cwd(),
             env: launchEnvironment(windowMode, shortcutMode),

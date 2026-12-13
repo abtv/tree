@@ -47,7 +47,7 @@ The command panel (§20.2.28) also runs Quit, Float on Top, Vim Editing, and the
 
 The menu bar follows macOS conventions (§1.3). Standard desktop editing adds commands while Vim is off.
 
-* **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and the Claude answers items (§28), then a separator and **Quit Tree** (`Cmd+Q`, §9.1).
+* **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and **Quit Tree** (`Cmd+Q`, §9.1). Only local development adds a separate Claude answers group (§28) between the updates and Quit.
 * **File** holds **Close Tab** (`Cmd+W`) (§27.1), then a separator, **Export Notes…** and **Import Notes…** (§25).
 * **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Find in Current View…, Find Next, Find Previous, Search All Notes… and Vim Editing. With Vim enabled it holds the Find commands (§20.2.26), **Search…** (`Cmd+;`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
 * **Outline** in standard editing holds Add Item Below, Add Child, Indent, Outdent, Move to…, Toggle Star, Toggle Mark, Strikethrough, Cut Branch, Copy Branch, Paste Branch, Duplicate Branch, Delete Branch and Show Archive. These act on the selected node under the same rules as the row menu (§2.1).

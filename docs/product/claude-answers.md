@@ -2,7 +2,9 @@
 
 ## 28. Claude Answers
 
-The desktop application can ask the locally installed Claude Code about a node and insert the answer into the notes. The browser version has no Claude answers (§1.4); `Cmd+P` does nothing there.
+Claude answers are available only in local desktop development (`npm run dev`). Production builds, including local previews (`npm run start`), packaged applications and the browser version (§1.4) have no Claude menu items. `Cmd+P` does nothing there. Production ignores any saved opt-in without changing it, rejects direct requests and never starts Claude Code.
+
+The rest of this section applies to local desktop development. Tree can ask the locally installed Claude Code about a node and insert the answer into the notes.
 
 The feature is experimental and off by default. **Tree > Claude Answers (Experimental)** turns it on or off, and the choice persists across restarts like the other menu preferences. While it is off, `Cmd+P` does nothing and Tree starts no Claude process; requests already running when it is turned off finish, and `Cmd+Option+P` can still stop them. While it is on, **Tree > Claude Tool Access** is also shown (§28.4). Both items are unavailable while About Tree or the Claude Tool Access dialog is open (§9.4).
 

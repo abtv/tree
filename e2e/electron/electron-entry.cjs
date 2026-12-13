@@ -211,4 +211,6 @@ workerThreads.Worker = class extends OriginalWorker {
   }
 }
 
-require(join(__dirname, '..', '..', 'out', 'main', 'index.js'))
+const development = process.argv.find((arg) => /^--tree-test-development-main=\d+$/.test(arg))
+const main = development ? `development-main-${development.split('=')[1]}` : 'main'
+require(join(__dirname, '..', '..', 'out', main, 'index.js'))

@@ -42,7 +42,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Character Visual mode** (product) — The Vim Visual mode that selects characters inside one node. `PRODUCT.md §20.2.20`. *Avoid:* character-wise Visual. *UI:* `VISUAL`.
 
-**Claude answers** (product) — The experimental desktop feature that asks the locally installed Claude Code about the selected node and inserts the answer into the notes. `PRODUCT.md §28`, `ARCHITECTURE.md §17.2`, ADR 0036, ADR 0037. *UI:* `Claude Answers (Experimental)`. *In code:* `createAgentRunner`, `EditorStore.evaluateWithAgent`.
+**Claude answers** (product) — The experimental feature available only in local desktop development that asks the locally installed Claude Code about the selected node and inserts the answer into the notes. `PRODUCT.md §28`, `ARCHITECTURE.md §17.2`, ADR 0036, ADR 0037. *UI:* `Claude Answers (Experimental)`. *In code:* `createAgentRunner`, `EditorStore.evaluateWithAgent`.
 
 **Command panel** (product) — The surface that lists and runs application commands: the action palette above the status bar on desktop, and an input in the status bar in the browser. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 

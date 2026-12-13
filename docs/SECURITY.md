@@ -301,7 +301,9 @@ telemetry of its own. User-invoked features can disclose content:
   permissions; Electron accesses it through validated IPC.
 * **Search with Google (desktop).** `src/electron/main/editor-context-menu.ts` sends
   selected text as a Google search query through the system browser.
-* **Claude answers (desktop, off by default).** `Cmd+P` sends the selected node's text to
+* **Claude answers (local desktop development only, off by default).** Production builds
+  cannot start Claude Code, even with a saved opt-in or a direct IPC request.
+  When enabled in development, `Cmd+P` sends the selected node's text to
   Anthropic through the installed Claude Code CLI and the user's subscription login
   (`src/electron/main/agent-runner.ts`). Claude may read and search Jira, Confluence, the
   third-party sources connected to the Atlassian site, Google Docs, Google Drive and Slack,

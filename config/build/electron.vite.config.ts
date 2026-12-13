@@ -38,8 +38,9 @@ function contentSecurityPolicyPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   main: {
+    define: { __TREE_DEVELOPMENT__: command === 'serve' },
     build: {
       rolldownOptions: {
         input: {
@@ -67,4 +68,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

@@ -182,6 +182,47 @@ function answerTexts(prompt: string): string[] {
   ]
 }
 
+// The development cases use the same main configuration as npm run dev, alongside the built
+// preload and renderer. Keep each worker's main outside the directories included in the package.
+test.beforeAll(async ({}, worker) => {
+  const { resolveConfig } = await import('electron-vite')
+  const { build } = await import('vite')
+  const previous = process.env['NODE_ENV']
+  try {
+    const { config } = await resolveConfig({ configFile: 'config/build/electron.vite.config.ts' }, 'serve')
+    const main = config?.main
+    if (!main) throw new Error('Missing Electron development main configuration.')
+    await build({
+      ...main,
+      logLevel: 'warn',
+      build: { ...main.build, outDir: `out/development-main-${worker.parallelIndex}` },
+    })
+  } finally {
+    if (previous === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = previous
+  }
+})
+
+// @requirement PRODUCT.md §28
+test('production ignores a saved Claude opt-in and CLI path', { tag: '@boundary' }, async ({ userDataDir, claude }) => {
+  seed(userDataDir, ['Question'])
+  const { app, window } = await launchTree(userDataDir)
+  await node(window, 1).click()
+
+  await window.keyboard.press('Meta+p')
+  const enabled = await window.evaluate(() => (globalThis as AgentBridge).treeApi.getAgentEnabled())
+
+  expect(enabled).toBe(false)
+  await expect(
+    window.evaluate(() => (globalThis as AgentBridge).treeApi.askAgent('Question', 'top-level')),
+  ).rejects.toThrow('Claude is unavailable.')
+  expect(await applicationMenuItemChecked(app, 'Tree', 'Claude Answers (Experimental)')).toBeUndefined()
+  expect(await applicationMenuItemChecked(app, 'Tree', 'Claude Tool Access')).toBeUndefined()
+  await expect(window.locator('.agent-pending, .agent-notice')).toHaveCount(0)
+  expect(claude.calls()).toEqual([])
+  expect(readFileSync(join(userDataDir, 'data', 'agent-enabled.json'), 'utf8')).toBe('true')
+})
+
 test.describe('Claude answers', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §28.1
   // @requirement PRODUCT.md §28.2
@@ -192,7 +233,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     { tag: '@linux' },
     async ({ userDataDir, claude }) => {
       seed(userDataDir, ['Hello', 'Next'])
-      const { window } = await launchTree(userDataDir)
+      const { window } = await launchTree(userDataDir, { developmentMain: true })
       await node(window, 1).click()
       await window.keyboard.press('Escape')
       await window.keyboard.press('A')
@@ -329,7 +370,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §28.4
   test('keeps Cmd+P inert until the Tree menu turns the setting on', async ({ userDataDir, claude }) => {
     seed(userDataDir, ['Question'], false)
-    const { app, window } = await launchTree(userDataDir)
+    const { app, window } = await launchTree(userDataDir, { developmentMain: true })
     await node(window, 1).click()
 
     await window.keyboard.press('Meta+p')
@@ -423,7 +464,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       allowRendererError(/Claude Code offers a tool that Tree does not allow/)
       seed(userDataDir, ['please fail'])
       claude.setAuthMethod('api_key_helper')
-      const { window } = await launchTree(userDataDir)
+      const { window } = await launchTree(userDataDir, { developmentMain: true })
       await node(window, 1).click()
 
       await window.keyboard.press('Meta+p')
@@ -475,7 +516,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
       const saved = process.env['TREE_CLAUDE_PATH']
       process.env['TREE_CLAUDE_PATH'] = outer
       try {
-        const { app, window } = await launchTree(userDataDir)
+        const { app, window } = await launchTree(userDataDir, { developmentMain: true })
         await node(window, 1).click()
 
         await window.keyboard.press('Meta+p')
@@ -510,7 +551,7 @@ test.describe('Claude answers', { tag: '@boundary' }, () => {
     { tag: '@linux' },
     async ({ userDataDir, claude }) => {
       seed(userDataDir, ['Question'])
-      const { window } = await launchTree(userDataDir)
+      const { window } = await launchTree(userDataDir, { developmentMain: true })
 
       const outcomes = await window.evaluate(async () => {
         const { treeApi } = globalThis as AgentBridge
@@ -533,7 +574,7 @@ describeForEachEditingMode('Claude answer keys while editing', ({ mode }) => {
   test('continues typing after Cmd+P', { tag: '@input' }, async ({ userDataDir, claude }, testInfo) => {
     seed(userDataDir, ['hello'])
     claude.hold(true)
-    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    const { window } = await launchTree(userDataDir, { developmentMain: true, initialMode: 'normal' })
     const editor = node(window, 1)
     await editor.focus()
     await setCursor(editor, 0)
@@ -572,7 +613,7 @@ test.describe('Claude answer keys (Vim editing only)', { tag: '@boundary' }, () 
     async ({ userDataDir, claude }) => {
       seed(userDataDir, ['hello'])
       claude.hold(true)
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const { app, window } = await launchTree(userDataDir, { developmentMain: true, initialMode: 'normal' })
       const editor = node(window, 1)
       allowRendererError(exactMessage('Changes could not be saved: save blocked'))
       allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
@@ -614,7 +655,7 @@ test.describe('Claude answer keys', { tag: '@input' }, () => {
     claude,
   }) => {
     seed(userDataDir, ['A slow question', 'Next'])
-    const { window } = await launchTree(userDataDir)
+    const { window } = await launchTree(userDataDir, { developmentMain: true })
     await node(window, 1).click()
     claude.hold(true)
 

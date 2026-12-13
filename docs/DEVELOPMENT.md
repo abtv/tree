@@ -152,6 +152,8 @@ Persistence failures remain logged regardless of this flag.
 
 This command should start the Electron application in development mode with the Vite development environment.
 
+Only `npm run dev` offers **Tree > Claude Answers (Experimental)**. Production builds ignore the saved choice, including when previewed locally.
+
 To run an existing production build locally:
 
 ```bash
@@ -798,7 +800,8 @@ No test starts a real agent CLI, such as Claude Code or Codex: it would use the 
 
 * `e2e/electron/agent-process-guard.cjs` refuses to start a known agent command or agent package, directly or through a shell, `env` or `npx`. Every Vitest worker installs it through `src/test/agent-process-guard-setup.ts`, and every Electron launch installs it through `e2e/electron/electron-entry.cjs`. Add a new agent's command and package names to the guard together with its integration.
 * The Electron test entry sets `TREE_CLAUDE_PATH` to the fake command that a test names in `TREE_E2E_FAKE_CLAUDE`, or else to a path that does not exist. The value of the test process's own `TREE_CLAUDE_PATH` is ignored, and the unpackaged application tries no other path.
-* The release check `scripts/packaged-smoke.mts` starts the packaged application, which accepts no test path, with a new profile; Claude Answers is off there and the run sends no request.
+* `e2e/electron/claude-answers.spec.ts` verifies refusal in the production build with a saved opt-in and a fake CLI. For development cases it builds the `serve` main process in a separate worker directory outside the packaged files and uses the built preload and renderer.
+* The release check `scripts/packaged-smoke.mts` starts the packaged application with a new profile. Claude Answers is unavailable there.
 
 The tests show what Tree passes to Claude Code, not what Claude Code does with it. `npm run verify:claude-answers` (`scripts/verify-claude-answers.mts`) checks that with the real Claude Code. It is not a test: no suite, Git hook or CI job runs it. Only the Product Owner runs it, for example after an update of Claude Code, because it uses the owner's account, subscription and connected services. Both coding tools deny it to agents (`docs/DEVELOPMENT_REFERENCE.md` §3).
 

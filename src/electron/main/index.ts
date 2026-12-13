@@ -59,6 +59,8 @@ import {
   windowBackgroundColor,
 } from './window'
 
+declare const __TREE_DEVELOPMENT__: boolean
+
 app.setName('Tree')
 // Privileged schemes must be registered before the app is ready.
 registerRendererScheme(protocol)
@@ -69,7 +71,7 @@ let closeSavedMainWindow: (() => void) | undefined
 let quitControl!: QuitControl
 let alwaysOnTopStore: BooleanPreferenceStore | null = null
 let vimEnabledStore: BooleanPreferenceStore | null = null
-let agentEnabledStore: BooleanPreferenceStore | null = null
+let agent: ReturnType<typeof createDevelopmentAgent> | undefined
 let lineNumbersStore: BooleanPreferenceStore | null = null
 let appearanceStore: AppearancePreferenceStore | null = null
 let selectedAppearance: AppearancePreference = 'system'
@@ -80,8 +82,6 @@ const packagedRendererDirectory = join(__dirname, '../renderer')
 let renderer: ReturnType<typeof resolveRendererUrl> | null = null
 let appUpdates: AppUpdates | undefined
 let updateRecovery: { window: BrowserWindow; message: string } | undefined
-/** Shows the tools Claude may use from Tree; set once the agent runner exists. */
-let showAgentTools: (() => void) | undefined
 
 const nativeClipboard: NativeClipboard = {
   read: () => clipboard.read(),
@@ -109,8 +109,36 @@ function isVimEnabled(): boolean {
   return vimEnabledStore?.load() ?? false
 }
 
-function isAgentEnabled(): boolean {
-  return agentEnabledStore?.load() ?? false
+function createDevelopmentAgent(dataDirectory: string) {
+  const enabled = createBooleanPreferenceStore(join(dataDirectory, 'agent-enabled.json'))
+  const runner = createAgentRunner({
+    homeDirectory: app.getPath('home'),
+    workingDirectory: join(app.getPath('userData'), 'agent'),
+    binaryOverride: process.env['TREE_CLAUDE_PATH'],
+  })
+  app.on('will-quit', () => runner.cancelAll())
+
+  return {
+    ipc: { askAgent: runner.ask, getAgentEnabled: enabled.load },
+    menu: {
+      setAgentEnabled(value: boolean) {
+        if (!rendererState.modalOpen) {
+          enabled.save(value)
+          rendererState.send(ipcEvents.agentEnabledChanged, value)
+        }
+        rebuildApplicationMenu()
+      },
+      showAgentTools() {
+        void runner
+          .toolPolicy()
+          .then(
+            (policy): AgentToolAccess => policy,
+            (error: unknown): AgentToolAccess => ({ error: error instanceof Error ? error.message : String(error) }),
+          )
+          .then((access) => rendererState.sendToLoaded(ipcEvents.agentToolsRequested, access))
+      },
+    },
+  }
 }
 
 function currentAppearance(): AppearancePreference {
@@ -149,7 +177,7 @@ function rebuildApplicationMenu(): void {
       applicationMenuTemplate(
         {
           vimEnabled: isVimEnabled(),
-          agentEnabled: isAgentEnabled(),
+          agentEnabled: agent?.ipc.getAgentEnabled() ?? false,
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
           notes: rendererState.notesMenu,
@@ -206,7 +234,7 @@ function rebuildApplicationMenu(): void {
             }
           },
           setAppearance,
-          showAgentTools: () => showAgentTools?.(),
+          ...agent?.menu,
           showAbout: () => {
             rendererState.sendToLoaded(ipcEvents.aboutRequested)
           },
@@ -217,13 +245,6 @@ function rebuildApplicationMenu(): void {
             }
             vimEnabledStore?.save(value)
             rendererState.send(ipcEvents.vimEnabledChanged, value)
-          },
-          setAgentEnabled: (value) => {
-            if (!rendererState.modalOpen) {
-              agentEnabledStore?.save(value)
-              rendererState.send(ipcEvents.agentEnabledChanged, value)
-            }
-            rebuildApplicationMenu()
           },
           setAlwaysOnTop: (value) => {
             if (rendererState.modalOpen) {
@@ -434,25 +455,6 @@ bootstrapApplication({
           )
         : undefined
     app.on('will-quit', () => imageToText?.cancel())
-    const agentRunner = createAgentRunner({
-      homeDirectory: app.getPath('home'),
-      workingDirectory: join(app.getPath('userData'), 'agent'),
-      // The E2E hook, like ELECTRON_RENDERER_URL, never applies to a packaged application.
-      ...(app.isPackaged ? {} : { binaryOverride: process.env['TREE_CLAUDE_PATH'] }),
-    })
-    app.on('will-quit', () => agentRunner.cancelAll())
-    showAgentTools = () => {
-      void agentRunner
-        .toolPolicy()
-        .then(
-          (policy): AgentToolAccess => policy,
-          (error: unknown): AgentToolAccess => ({ error: error instanceof Error ? error.message : String(error) }),
-        )
-        .then((access) => {
-          // The renderer shows the lists in a scrollable window, like About.
-          rendererState.sendToLoaded(ipcEvents.agentToolsRequested, access)
-        })
-    }
     notesArchive = createNotesArchiveController({
       fileServices,
       attachmentsDirectory: join(dataDirectory, 'attachments'),
@@ -478,7 +480,7 @@ bootstrapApplication({
     const emojiHistory = createEmojiHistoryStore(join(app.getPath('userData'), 'data', 'emoji-history.json'))
     alwaysOnTopStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'window-always-on-top.json'))
     vimEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'vim-enabled.json'))
-    agentEnabledStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'agent-enabled.json'))
+    if (__TREE_DEVELOPMENT__ && !app.isPackaged) agent = createDevelopmentAgent(dataDirectory)
     lineNumbersStore = createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'line-numbers.json'))
     const noteSize = createNoteSizePreferenceStore(join(app.getPath('userData'), 'data', 'note-size.json'))
     appearanceStore = createAppearancePreferenceStore(join(app.getPath('userData'), 'data', 'appearance.json'))
@@ -490,8 +492,7 @@ bootstrapApplication({
     }
     registerIpcHandlers({
       ...(imageToText === undefined ? {} : { imageToText }),
-      askAgent: (prompt, conversation, signal, onProgress) => agentRunner.ask(prompt, conversation, signal, onProgress),
-      getAgentEnabled: isAgentEnabled,
+      ...agent?.ipc,
       getUpdateCommands,
       runUpdateCommand: (command) => {
         const item = Menu.getApplicationMenu()?.getMenuItemById(command)
