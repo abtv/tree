@@ -1323,6 +1323,10 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 .search-match-current {
   background: var(--highlight-background);
 }
+/* A Find draft can remove the highlight on blur, between pointer down and click. Target the stable row. */
+.read-only-node .search-match {
+  pointer-events: none;
+}
 .command-error {
   min-width: 0;
   margin-right: auto;

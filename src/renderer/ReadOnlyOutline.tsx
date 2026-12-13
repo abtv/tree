@@ -44,6 +44,7 @@ import { copyRange } from './row-caret'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { DeletedNodeCommands } from './deleted-node-commands'
 import { rememberTextVisual } from './vim-command-state'
+import { pointerSelectionTransition } from './vim-caret-transition'
 import type { VimTextCommandState } from './vim-session-finish'
 
 export interface ReadOnlyOutlineControls {
@@ -279,7 +280,11 @@ function ReadyReadOnlyOutline({
         currentMatch={searchResult?.destination?.nodeId === node.id ? searchResult.destination : undefined}
         onSelect={(anchor, focus) => {
           resetAssembly()
-          place({ key: node.id, anchor, focus }, vimEnabled && anchor !== focus ? 'visual' : 'normal')
+          if (search.visible) store.hideSearchAtPointer()
+          const caret = { key: node.id, anchor, focus }
+          if (!vimEnabled) return place(caret, 'standard')
+          const next = pointerSelectionTransition(node.text, caret)
+          place(next.mode === 'visual' ? { key: node.id, anchor: next.anchor, focus: next.focus } : caret, next.mode)
         }}
       />
       {node.attachment && onPreview && (

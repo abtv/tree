@@ -34,7 +34,7 @@ and mounted-text highlighting are independent of that cap. Query entry updates
 counts and highlights without moving the document caret, scrolling or unfolding.
 Scrolling and disclosure clicks retain the prompt and its captured logical origin,
 even if folding hides that origin; ordinary fold selection still applies underneath.
-Ordinary node-text clicks close the panel, discard any draft and hide highlights,
+Ordinary node-text clicks in notes and Archive close Find, discard any draft and hide highlights,
 while preserving the clicked caret or selection. The last confirmed query remains
 available to Cmd+F and repeat commands. Scrolling and disclosure clicks keep search open.
 

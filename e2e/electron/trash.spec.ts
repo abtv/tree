@@ -255,6 +255,15 @@ test.describe('Archive in standard editing', () => {
       await find.getByRole('button', { name: 'Close search' }).click()
       await expect(find).toHaveCount(0)
       await expect(older).toBeFocused()
+
+      await window.keyboard.press('Meta+f')
+      await expect(input).toHaveValue('l')
+      await window.keyboard.press('Enter')
+      await older.dblclick({ position: { x: 12, y: 8 } })
+
+      await expect(find).toHaveCount(0)
+      await expect(older).toBeFocused()
+      await expect(older.locator('.row-selection')).toHaveText('Previous')
     },
   )
 })
@@ -825,7 +834,7 @@ test.describe('Archive Vim navigation', () => {
   test(
     'finds deleted rows with n and N and opens notes Search from the native menu over a Find draft',
     { tag: ['@linux', '@input', '@boundary'] },
-    async ({ userDataDir }) => {
+    async ({ userDataDir }, testInfo) => {
       seedDocument(userDataDir, {
         document: {
           roots: [notebook],
@@ -847,6 +856,11 @@ test.describe('Archive Vim navigation', () => {
       await window.keyboard.press('Enter')
       await expect(first).toBeFocused()
       await expect(list.locator('.search-match-current')).toHaveText('Deleted')
+      await first.click({ position: { x: 12, y: 8 } })
+      await expect(window.getByLabel('Find in Archive')).toHaveCount(0)
+      await expect(list.locator('.search-match, .search-match-current')).toHaveCount(0)
+      await expect(first).toBeFocused()
+      await window.screenshot({ path: testInfo.outputPath('archive-dismiss.png') })
       await window.keyboard.press('n')
       await expect(next).toBeFocused()
       await window.keyboard.press('N')
