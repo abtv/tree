@@ -4,7 +4,7 @@ This index lists work that spans multiple sessions: initiatives and review follo
 
 | Plan | Status | Next task |
 | --- | --- | --- |
-| [Archive and Vim transitions](archive-vim-transitions.md) | In progress | V3. End Insert recording on a successful Tab shift |
+| [Archive and Vim transitions](archive-vim-transitions.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Agent delegation](agent-delegation.md) | Awaiting owner acceptance | Confirm that no review items remain |
 | [Shared skill review](skill-review.md) | Awaiting owner acceptance | Owner deferred client trials. Retire after confirmation that no items remain |
 | [Agent workflow review](agent-workflow.md) | Awaiting owner acceptance | Confirm that no review items remain |

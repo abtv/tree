@@ -59,6 +59,78 @@ const undo = (f: Harness): Promise<void> => f.press(focused(), 'z', { metaKey: t
 
 // @requirement PRODUCT.md §20.2.24
 describe('Tab structure state matrix', () => {
+  // @requirement PRODUCT.md §20.2.19
+  it.each([false, true])('stops counted Insert only on a successful shift (outdent %s)', async (outdent) => {
+    const f = await createAppHarness({
+      vimEnabled: true,
+      document: { roots: [leaf('a', 'Alpha'), leaf('b', 'Bravo')] },
+      location: { currentParentId: null, selectedNodeId: 'b' },
+    })
+    await f.focus(inputOf('b'), 0)
+    if (outdent) await f.press(focused(), 'Tab')
+    await f.press(focused(), '3')
+    await f.press(focused(), 'i')
+    await f.input(focused(), 'XBravo', 1)
+
+    await f.press(focused(), 'Tab', { shiftKey: outdent })
+
+    expect(inputOf('b')).toHaveFocus()
+    expect(f.selection(inputOf('b'))).toEqual({ start: 1, end: 1 })
+    expect(mode()).toBe('INSERT')
+    expect(depthOf('b')).toBe(outdent ? '0' : '1')
+
+    await f.press(focused(), 'Escape')
+
+    expect(f.node('b').text).toBe('XBravo')
+
+    await f.press(focused(), 'u')
+
+    expect(depthOf('b')).toBe(outdent ? '1' : '0')
+    expect(f.node('b').text).toBe('XBravo')
+
+    await f.press(focused(), '.')
+
+    expect(depthOf('b')).toBe(outdent ? '0' : '1')
+    expect(f.node('b').text).toBe('XBravo')
+  })
+
+  it('repeats the shift after Tab interrupts a structural Insert', async () => {
+    const f = await createAppHarness({
+      vimEnabled: true,
+      document: { roots: [leaf('a', 'Alpha'), leaf('b', 'Bravo')] },
+    })
+    await f.focus(inputOf('a'), 0)
+    await f.press(focused(), 'o')
+    await f.input(focused(), 'Opened', 6)
+    const id = f.snapshot().location.selectedNodeId
+
+    await f.press(focused(), 'Tab')
+    await f.press(focused(), 'Escape')
+    await f.press(focused(), 'u')
+
+    expect(depthOf(id)).toBe('0')
+    expect(f.node(id).text).toBe('Opened')
+
+    await f.press(focused(), '.')
+
+    expect(depthOf(id)).toBe('1')
+    expect(rowTexts()).toEqual(['Alpha', 'Opened', 'Bravo'])
+  })
+
+  it.each([false, true])('keeps counted Insert on a refused first-root shift (outdent %s)', async (outdent) => {
+    const f = await createAppHarness({ vimEnabled: true, document: { roots: [leaf('a', 'Alpha')] } })
+    await f.focus(inputOf('a'), 0)
+    await f.press(focused(), '3')
+    await f.press(focused(), 'i')
+    await f.input(focused(), 'XAlpha', 1)
+
+    await f.press(focused(), 'Tab', { shiftKey: outdent })
+    await f.press(focused(), 'Escape')
+
+    expect(f.node('a').text).toBe('XXXAlpha')
+    expect(depthOf('a')).toBe('0')
+  })
+
   it.each(STATES)(
     'indents and outdents the focused node in %s while keeping its mode, focus, selection and history',
     async (state) => {

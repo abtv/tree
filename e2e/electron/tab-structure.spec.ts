@@ -25,7 +25,7 @@ const imageBytes = Buffer.from(
 )
 
 // The Tab state matrix, the root and zoom boundaries and deeper outdents live in src/renderer/App.structure.test.tsx.
-// Electron keeps the trusted Tab key with its native focus traversal suppressed: standard editing, a Replace session
+// Electron keeps the trusted Tab key with its native focus traversal suppressed: standard editing, counted Insert, Replace
 // with Escape and Cmd+Z history, and an image caret on real attachment files.
 // @requirement PRODUCT.md §20.2.24
 describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
@@ -263,6 +263,39 @@ describeForEachEditingMode('node editor Tab structure commands', ({ mode }) => {
   })
 
   if (mode === 'vim') {
+    // @requirement PRODUCT.md §20.2.19
+    // A real Tab must keep focus in the same editor after typing, through Escape and the subsequent undo.
+    test('ends counted Insert on a Tab shift', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
+      seedSiblings(userDataDir)
+      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const row = window.locator('.node-row[data-node-id="b"]')
+      const input = row.locator('.node-input')
+      await input.focus()
+      await window.keyboard.type('03iX')
+
+      await window.keyboard.press('Tab')
+
+      await expect(input).toBeFocused()
+      await expect(row).toHaveAttribute('data-depth', '1')
+      await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')
+
+      await window.keyboard.press('Escape')
+
+      await expect(input).toHaveValue('XBravo')
+      await expect(input).toBeFocused()
+      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+      await window.screenshot({ path: testInfo.outputPath('insert-shift.png') })
+
+      await window.keyboard.press('u')
+
+      await expect(row).toHaveAttribute('data-depth', '0')
+      await expect(input).toHaveValue('XBravo')
+
+      await window.keyboard.press('u')
+
+      await expect(input).toHaveValue('Bravo')
+    })
+
     test('keeps native Tab traversal from status-bar focus outside the editor', async ({ userDataDir }) => {
       const { window } = await launchTree(userDataDir)
       const pinToggle = window.getByRole('button', { name: 'Pin window on top' })

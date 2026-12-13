@@ -544,6 +544,7 @@ export function useNodeInputBindings({
       nodeVisualCommands.shiftCurrentNode(
         {
           store,
+          session: vimSession.current,
           commandState: vimCommandState.current,
           schedulePendingVisualSelection,
         },
@@ -555,7 +556,7 @@ export function useNodeInputBindings({
         confineOutdentToCurrentParent,
       )
     },
-    [store],
+    [store, vimSession],
   )
 
   const repeatStructural = useCallback(

@@ -6,7 +6,7 @@ import { clearCommandAssembly, recordRepeatChange, setVisualRange, type VimComma
 import { startStructuralInsert } from './vim-session-finish'
 import { rememberIncomingNodes, rememberNodeRange, resolveVisualMemory } from './vim-visual-memory'
 import type { VimMode } from './vim-editing'
-import { registerSource, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
+import { registerSource, takeInsertSession, visualCommandRegister, type VimEditSessionState } from './vim-edit-session'
 
 interface RestoreVisualDeps {
   store: EditorStore
@@ -249,6 +249,7 @@ export function joinNodeVisual(deps: JoinNodeVisualDeps): void {
 
 interface ShiftCurrentNodeDeps {
   store: EditorStore
+  session: VimEditSessionState
   commandState: VimCommandState
   schedulePendingVisualSelection: (selection: PendingVisualSelection) => void
 }
@@ -264,6 +265,8 @@ export function shiftCurrentNode(
 ): void {
   const { store, commandState, schedulePendingVisualSelection } = deps
   if (!store.shiftNodeVisual(direction, nodeId, nodeId, count, cursor, confineOutdentToCurrentParent)) return
+  // The shift ends the text step. Escape must neither repeat its count nor overwrite the shift for dot.
+  takeInsertSession(deps.session)
   recordRepeatChange(commandState, { kind: 'structural-shift', direction, span: 1, count })
   // The store's focus intent collapses the caret when the moved row renders; the layout effect
   // below restores the selection once it has.
