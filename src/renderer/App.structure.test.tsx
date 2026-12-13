@@ -227,7 +227,126 @@ describe('Tab structure state matrix', () => {
 })
 
 // @requirement PRODUCT.md §8.1
-describe('Cmd+Backspace node deletion', () => {
+describe('standard desktop editing', () => {
+  it('filters invalid move targets before limiting search results', async () => {
+    const children = Array.from({ length: 101 }, (_, i) => leaf('c' + i, 'Inbox'))
+    await createAppHarness({
+      vimEnabled: false,
+      document: { roots: [leaf('moving', 'Folder', children), leaf('destination', 'Inbox')] },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Folder' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }))
+    fireEvent.change(screen.getByPlaceholderText('Find a destination'), { target: { value: 'Inbox' } })
+    await settleApp()
+
+    expect(screen.getAllByRole('button', { name: 'Inbox' })).toHaveLength(1)
+  })
+
+  it('allows copying and striking the editable heading but protects it from cut and deletion', async () => {
+    const f = await createAppHarness({
+      vimEnabled: false,
+      document: { roots: [leaf('parent', 'Parent', [leaf('child', 'Child')])] },
+      location: { currentParentId: 'parent', selectedNodeId: 'child' },
+    })
+    const editor = heading()!
+    await f.focus(editor)
+    await f.focus(editor, 2)
+    expect(f.selection(editor)).toEqual({ start: 2, end: 2 })
+    const show = async () => f.press(editor, 'P', { metaKey: true, shiftKey: true })
+    const action = (name: string) => document.getElementById('command-' + name)!
+
+    await show()
+    expect(action('cut-branch')).toHaveAttribute('aria-disabled', 'true')
+    expect(action('delete-branch')).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(action('copy-branch'))
+    await settleApp()
+
+    expect(f.clipboard.content).toMatchObject({ kind: 'text', text: expect.stringContaining('Child') })
+    expect(editor).toHaveFocus()
+    expect(f.selection(editor)).toEqual({ start: 2, end: 2 })
+
+    await show()
+    fireEvent.click(action('toggle-strikethrough'))
+    await settleApp()
+
+    expect(f.node('parent').struckThrough).toBe(true)
+    expect(f.node('child').struckThrough).toBeUndefined()
+    expect(editor).toHaveFocus()
+    expect(f.selection(editor)).toEqual({ start: 2, end: 2 })
+  })
+
+  it.each([false, true])('reserves Cmd+Backspace for text, including Shift %s', async (shiftKey) => {
+    const original = { roots: [leaf('a', 'hello', [leaf('b', 'child')]), leaf('c', 'next')] }
+    const f = await createAppHarness({ vimEnabled: false, document: original })
+    await f.focus(inputOf('a'), 4)
+
+    const native = fireEvent.keyDown(focused(), { key: 'Backspace', metaKey: true, shiftKey })
+    await settleApp()
+
+    expect(native).toBe(true)
+    expect(f.snapshot().document).toEqual(original)
+    expect(f.selection(focused())).toEqual({ start: 4, end: 4 })
+  })
+
+  it.each([
+    leaf('empty', '', [leaf('b', 'child')]),
+    { ...leaf('empty', ''), attachment: { id: 'photo', mimeType: 'image/png' as const } },
+  ])('protects an empty node with children or an image', async (target) => {
+    const original = { roots: [target, leaf('other', 'other')] }
+    const f = await createAppHarness({ vimEnabled: false, document: original })
+    await f.focus(inputOf('empty'), 0)
+
+    await f.press(focused(), 'Backspace')
+
+    expect(f.snapshot().document).toEqual(original)
+    expect(inputOf('empty')).toHaveFocus()
+    expect(f.store.canUndo).toBe(false)
+  })
+
+  it('keeps selection when opening and dismissing a different row menu and toggling a flag', async () => {
+    const f = await createAppHarness({
+      vimEnabled: false,
+      document: { roots: [leaf('a', 'alpha'), leaf('b', 'beta')] },
+    })
+    await f.focus(inputOf('a'), 1)
+    inputOf('a').setSelectionRange(1, 4)
+    const more = screen.getByRole('button', { name: 'Actions for beta' })
+
+    fireEvent.click(more)
+    await f.press(focused(), 'Escape')
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    fireEvent.click(more)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Star' }))
+    await settleApp()
+
+    expect(f.node('b').starred).toBe(true)
+    expect(inputOf('a')).toHaveFocus()
+    expect(f.selection(focused())).toEqual({ start: 1, end: 4 })
+  })
+
+  it('replaces a backwards text selection from the keyboard and restores it with one undo', async () => {
+    const f = await createAppHarness({
+      vimEnabled: false,
+      services: { readClipboard: async () => ({ kind: 'text', text: 'XY' }) },
+    })
+    const input = inputOf('node')
+    await f.focus(input, 1)
+    input.setSelectionRange(1, 4, 'backward')
+
+    await f.press(input, 'v', { metaKey: true })
+
+    expect(f.node().text).toBe('hXYo')
+    expect(f.selection(input)).toEqual({ start: 3, end: 3 })
+
+    await undo(f)
+
+    expect(f.node().text).toBe('hello')
+  })
+})
+
+describe('Cmd+Backspace node deletion in Vim or the browser', () => {
   it.each([
     [false, false],
     [true, false],
@@ -236,6 +355,7 @@ describe('Cmd+Backspace node deletion', () => {
   ])('deletes a middle sibling and focuses the next sibling (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
     const f = await createAppHarness({
       vimEnabled,
+      browser: !vimEnabled,
       document: { roots: [leaf('A', 'A'), leaf('B', 'B'), leaf('C', 'C')] },
       location: { currentParentId: null, selectedNodeId: 'B' },
     })
@@ -257,6 +377,7 @@ describe('Cmd+Backspace node deletion', () => {
   ])('keeps the node when Option joins the shortcut (Vim %s, Shift %s)', async (vimEnabled, shiftKey) => {
     const f = await createAppHarness({
       vimEnabled,
+      browser: !vimEnabled,
       document: { roots: [leaf('A', 'A'), leaf('B', ''), leaf('C', 'C')] },
       location: { currentParentId: null, selectedNodeId: 'B' },
     })
@@ -271,6 +392,7 @@ describe('Cmd+Backspace node deletion', () => {
   it.each([false, true])('replaces the only root with a focused empty root (Vim %s)', async (vimEnabled) => {
     const f = await createAppHarness({
       vimEnabled,
+      browser: !vimEnabled,
       document: { roots: [leaf('only', 'Only')] },
       location: { currentParentId: null, selectedNodeId: 'only' },
     })
@@ -291,6 +413,7 @@ describe('Cmd+Backspace node deletion', () => {
     const original: Document = { roots: [leaf('projects', 'Projects', [leaf('work', 'Work')])] }
     const f = await createAppHarness({
       vimEnabled,
+      browser: !vimEnabled,
       document: original,
       location: { currentParentId: 'projects', selectedNodeId: 'work' },
     })

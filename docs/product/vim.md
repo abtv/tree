@@ -14,8 +14,8 @@
 
 #### 20.2.2 Standard Editing While Vim Is Disabled
 
-* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or Find or cancel a node drag under their own rules (§20.9, §20.2.26, §11). Other application commands and editing behavior apply unchanged.
-* The commands that exist only as Vim keys in this section — among them the local Vim register with `yy` and `p`, whole-node Visual mode, the Normal-mode image caret, `.` repeat, `Ctrl+d` and `Ctrl+u`, and the `z` fold keys — are unavailable; `Cmd+E` (§2.4), `Cmd+Enter` (§2.5), and `Cmd+Y` (§17.1) remain.
+* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or Find or cancel a node drag under their own rules (§20.9, §20.2.26, §11). Standard desktop editing adds the controls in §2.1–2.2 and §9.3, protects branches during text deletion (§8) and replaces selected text on paste (§13).
+* The commands that exist only as Vim keys in this section — among them the key sequences `yy` and `p`, whole-node Visual mode, the Normal-mode image caret, `.` repeat, `Ctrl+d` and `Ctrl+u`, and the `z` fold keys — are unavailable; `Cmd+E` (§2.4), `Cmd+Enter` (§2.5), and `Cmd+Y` (§17.1) remain. The desktop branch commands share the same register across editing modes (§27.6).
 
 #### 20.2.3 Switching Vim Editing On and Off
 

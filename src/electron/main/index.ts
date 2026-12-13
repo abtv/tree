@@ -154,6 +154,7 @@ function rebuildApplicationMenu(): void {
           appearance: currentAppearance(),
           notes: rendererState.notesMenu,
           tabs: rendererState.tabMenu,
+          outline: rendererState.outlineMenu,
           modalOpen:
             rendererState.modalOpen || (appUpdates?.isApplying() ?? false) || (appUpdates?.isNotifying() ?? false),
           updatesSupported: appUpdates !== undefined,
@@ -186,6 +187,10 @@ function rebuildApplicationMenu(): void {
             void appUpdates
               ?.checkManually()
               .catch((error: unknown) => reportMainProcessError('Could not show update status', error))
+          },
+          outlineCommand: (command) => {
+            if (!rendererState.modalOpen && !isVimEnabled() && rendererState.outlineMenu.includes(command))
+              rendererState.sendToLoaded(ipcEvents.outlineCommand, command)
           },
           findCommand: (command) => {
             if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.findMenuCommand, command)
@@ -553,6 +558,9 @@ bootstrapApplication({
       },
       setTabMenuState: (value) => {
         if (rendererState.setTabMenu(value)) rebuildApplicationMenu()
+      },
+      setOutlineMenuState: (value) => {
+        if (rendererState.setOutlineMenu(value)) rebuildApplicationMenu()
       },
     })
   },

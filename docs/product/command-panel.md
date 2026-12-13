@@ -8,6 +8,7 @@
 * The content scrolls above the status bar, which never covers it, and the scrollbar ends where the status bar begins.
 * When writing or revising a short status-bar message, omit the final period. Complete sentences like `Archived nodes are read-only` follow the same rule.
 * Operation status messages, including save failures, export/import and folder backup, appear in the bottom status bar. Messages in the bar share one row with the controls on the right; the ordinary bar height stays 27px when they fit. Persistent save, operation and backup failures remain visible alongside other operations and while the command panel is open. Messages and actions may wrap when space is insufficient, increasing the bar height; the content and popups remain above it. The status-bar placement of operation status messages does not apply to confirmation dialogs. App update feedback follows the priority rules of §26.
+* In standard desktop editing, show `Branch copied`, `Branch cut`, `Branch pasted` or `Branch deleted` in the left status area for five seconds, with no popup. Cutting from Archive uses `Branch cut. Paste before closing Tree`. A subsequent branch action replaces the message and Undo clears it.
 * The browser ellipsis menu shows routine save status, storage protection and successful offline setup (§24.1, §24.7).
 
 #### 20.2.28 Command Panel
@@ -94,13 +95,15 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `resume-backing-up` | — | Resume Backing Up… | — | — | Same as the browser Data action when folder backup is paused (§24.5) |
 | `restore-from-folder` | — | Restore from Folder… | — | — | Same as the supported browser Data action (§24.6) |
 
+With Vim off, desktop also lists the actions of §9.3 under their visible labels. The identifiers are `undo`, `redo`, `cut`, `copy`, `paste`, `select-all`, `add-item-below`, `add-child`, `indent`, `outdent`, `move-branch`, `toggle-strikethrough`, `cut-branch`, `copy-branch`, `paste-branch`, `duplicate-branch`, `delete-branch` and `show-shortcuts`. Edit and branch actions group with the target node, except history actions. Star, mark, Archive and search reuse their existing entries. Opening the command panel is the entry point itself.
+
 The desktop application also lists `check-for-updates` and the current update action, `download-update` or `update-app` (§26). The browser version lists `update-app` whenever **Update App** is present in its menu, using the same save-first reload action (§24.7).
 
 Results match the corresponding menu item or toggle, including saved preferences, menu checks, status-bar state and focus. Pin and appearance commands remain available during the locked save-failure state; they change preferences rather than the document.
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Tree writes this preference once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

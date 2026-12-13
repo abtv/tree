@@ -91,10 +91,14 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
 
       await page.keyboard.press('Meta+w')
       await node(page, 1).focus()
-      await page.keyboard.press('Meta+Backspace')
+      const remove = async (shortcut: string) => {
+        if (mode.mode === 'vim') await page.keyboard.press(shortcut)
+        else await clickApplicationMenuItem(first.app, 'Outline', 'Delete Branch')
+      }
+      await remove('Meta+Backspace')
       await expect(node(page, 1)).toHaveValue('Field notes')
-      // Shift+Cmd+Backspace deletes a node as Cmd+Backspace does (PRODUCT §8.1).
-      await page.keyboard.press('Shift+Meta+Backspace')
+      // Vim also accepts Shift+Cmd+Backspace (PRODUCT §8.1).
+      await remove('Shift+Meta+Backspace')
       await expect(node(page, 1)).toHaveValue('Project notebook')
 
       await openTrash(page)

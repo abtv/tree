@@ -61,7 +61,7 @@ export function CommandPanel({
               </span>
               <span className="command-state">{command.active(context) ? '✓' : ''}</span>
               <span className="command-shortcut">
-                {command.shortcut === undefined ? '' : shortcuts.format(command.shortcut)}
+                {command.shortcut === undefined ? (command.shortcutLabel ?? '') : shortcuts.format(command.shortcut)}
               </span>
             </div>
           </Fragment>

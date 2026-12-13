@@ -84,6 +84,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
 | `use-workspace-tabs.ts` | window capture | tab shortcuts, `Cmd+W`, Vim `gt`/`gT` (desktop only) |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
+| `StandardTools.tsx` | document capture, while a standard desktop overlay is open | Escape, row menu navigation and Enter, shortcut sheet dismissal |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+;`; while open, its navigation keys and Escape |
 | `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
 | `use-local-search.ts` | document capture | `Cmd+F`, `Cmd+G`, `Cmd+Shift+G`; Escape for standard Find |

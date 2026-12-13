@@ -163,6 +163,7 @@ function pasteContent({ text, links = [] }: TreeNode) {
 
 interface PendingClipboardEdit {
   readonly kind: 'cut' | 'paste'
+  selection?: { start: number; end: number } | undefined
   readonly nodeId: NodeId
   readonly order: number
   // Starting a local editing draft invalidates the original target even before its text is committed.
@@ -320,13 +321,17 @@ export class EditorStore {
   }
 
   public get starTarget(): TreeNode | undefined {
-    const state = this.getSnapshot()
-    if (state.status !== 'ready' || this.isPersistenceLocked()) return undefined
-    return locateNode(state.document, state.location.selectedNodeId)?.node
+    return this.flagTarget()
   }
 
-  public toggleStarNode(): boolean {
-    const target = this.starTarget
+  private flagTarget(id?: NodeId): TreeNode | undefined {
+    const state = this.getSnapshot()
+    if (state.status !== 'ready' || this.isPersistenceLocked()) return undefined
+    return locateNode(state.document, id ?? state.location.selectedNodeId)?.node
+  }
+
+  public toggleStarNode(id?: NodeId): boolean {
+    const target = this.flagTarget(id)
     if (target === undefined) return false
     this.finishPendingEdits()
     const state = this.runtime.ready()
@@ -335,8 +340,8 @@ export class EditorStore {
   }
 
   /** Marks or unmarks the node `starTarget` names (`docs/PRODUCT.md` §2.7). */
-  public toggleMarkNode(): boolean {
-    const target = this.starTarget
+  public toggleMarkNode(id?: NodeId): boolean {
+    const target = this.flagTarget(id)
     if (target === undefined) return false
     this.finishPendingEdits()
     const state = this.runtime.ready()
@@ -1443,7 +1448,7 @@ export class EditorStore {
       }
       const next = removeTextRange(target.document, nodeId, transition.from, transition.to)
       if (this.applyStructural(next, target.location, this.runtime.newFocus(nodeId, transition.from))) {
-        this.advancePendingPastes(cut.order, current, next)
+        this.advancePendingPastes(cut.order, current, next, transition.from, transition.to)
       }
     })()
     this.pendingClipboardOperation = operation
@@ -1672,6 +1677,37 @@ export class EditorStore {
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
     )
     return true
+  }
+
+  /** Explicit row actions keep the current view and do not depend on the fold state. */
+  public addOutlineItem(action: 'child' | 'below' | 'duplicate'): boolean {
+    if (this.isPersistenceLocked()) return false
+    const { document, location, expansion } = this.runtime.ready()
+    const id = location.selectedNodeId
+    if (id === location.currentParentId && action !== 'child') return false
+    const transition =
+      action === 'child'
+        ? createFirstChildTransition(document, location, this.createId)
+        : action === 'below'
+          ? createSiblingTransition(document, location, 'after', this.createId)
+          : pasteNodeForestTransition(
+              document,
+              location,
+              id,
+              'after',
+              { nodes: [requireNode(document, id).node], sourceIds: [id] },
+              this.createId,
+            )
+    if (transition.kind === 'rejected') {
+      this.reportError(new Error(transition.message))
+      return false
+    }
+    return this.applyStructural(
+      transition.document,
+      { ...location, selectedNodeId: transition.focus.nodeId },
+      this.runtime.newFocus(transition.focus.nodeId, 0),
+      action === 'child' ? expandNode(expansion, id) : expansion,
+    )
   }
 
   public createSibling(position: 'before' | 'after'): boolean {
@@ -2097,11 +2133,11 @@ export class EditorStore {
    * document: a destination inside the moved subtree or the current place changes nothing, and a
    * subtree that would pass the maximum depth is reported.
    */
-  public moveNodeToParent(nodeId: NodeId, parentId: NodeId | null, index: number): boolean {
+  public moveNodeToParent(nodeId: NodeId, parentId: NodeId | null, index: number, caret?: number): boolean {
     const state = this.runtime.ready()
     // Keep the early guard: a locked command must avoid building a moved document, not only publishing it.
     if (this.isPersistenceLocked()) return false
-    const cursor = state.focus.nodeId === nodeId ? state.focus.cursor : 0
+    const cursor = caret ?? (state.focus.nodeId === nodeId ? state.focus.cursor : 0)
     const result = moveNodeToParentTransition(state.document, state.location, nodeId, parentId, index, cursor)
     if (result.kind === 'none') return false
     if (result.kind === 'rejected') {
@@ -2118,12 +2154,18 @@ export class EditorStore {
     return true
   }
 
-  public async paste(nodeId: NodeId, cursor: number, readClipboard?: EditorServices['readClipboard']): Promise<void> {
+  public async paste(
+    nodeId: NodeId,
+    cursor: number,
+    readClipboard?: EditorServices['readClipboard'],
+    selectionEnd?: number,
+  ): Promise<void> {
     if (this.isPersistenceLocked()) return
     this.runtime.ready()
     const state = this.clipboardTarget(nodeId)
     if (state === undefined) return
     const paste = this.beginClipboardEdit('paste', requireNode(state.document, nodeId).node)
+    if (selectionEnd !== undefined && selectionEnd > cursor) paste.selection = { start: cursor, end: selectionEnd }
     try {
       await this.trackEdit(this.pasteFromClipboard(paste, cursor, readClipboard))
     } finally {
@@ -2150,7 +2192,14 @@ export class EditorStore {
 
   // A clipboard edit requested before this paste belongs to its starting content.
   // Preserve rapid cut/paste and repeated paste without accepting an unrelated text edit.
-  private advancePendingPastes(order: number, before: TreeNode, next: Document): void {
+  private advancePendingPastes(
+    order: number,
+    before: TreeNode,
+    next: Document,
+    from: number,
+    to: number,
+    split = false,
+  ): void {
     for (const paste of this.pendingClipboardEdits) {
       if (
         paste.kind === 'paste' &&
@@ -2160,6 +2209,17 @@ export class EditorStore {
         sameNodeContent(before, paste.expected)
       ) {
         paste.expected = pasteContent(requireNode(next, before.id).node)
+        // Keep a disjoint selection anchored to the original text. Overlap consumes it only once.
+        const range = paste.selection
+        if (!range) continue
+        if (split && from < range.end) {
+          // Returning to the original row cannot restore a selection moved into a new sibling.
+          paste.expected = undefined
+        } else if (to <= range.start) {
+          const delta = paste.expected.text.length - before.text.length
+          range.start += delta
+          range.end += delta
+        } else if (from < range.end) paste.selection = undefined
       }
     }
   }
@@ -2202,7 +2262,7 @@ export class EditorStore {
 
   private async pasteFromClipboard(
     paste: PendingClipboardEdit,
-    cursor: number,
+    requestedCursor: number,
     readClipboard?: EditorServices['readClipboard'],
   ): Promise<void> {
     const { nodeId } = paste
@@ -2243,8 +2303,16 @@ export class EditorStore {
       return
     }
 
-    const transition = textPasteTransition(current.document, current.location, nodeId, cursor, clipboard, (count) =>
-      Array.from({ length: count }, () => this.createId()),
+    // Replace only after the clipboard read succeeds. Publish the replacement as one undo step.
+    const cursor = paste.selection?.start ?? requestedCursor
+    const transition = textPasteTransition(
+      current.document,
+      current.location,
+      nodeId,
+      cursor,
+      clipboard,
+      (count) => Array.from({ length: count }, () => this.createId()),
+      paste.selection?.end,
     )
     const node = requireNode(current.document, nodeId).node
     const position = Math.max(0, Math.min(cursor, node.text.length))
@@ -2256,9 +2324,23 @@ export class EditorStore {
       this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor),
     )
     if (applied) {
-      this.advancePendingPastes(paste.order, node, transition.document)
+      this.advancePendingPastes(
+        paste.order,
+        node,
+        transition.document,
+        cursor,
+        paste.selection?.end ?? cursor,
+        transition.focus.nodeId !== nodeId,
+      )
       this.noteChange(insertedWords, clipboardIntroducesLink(clipboard))
     }
+  }
+
+  get canUndo(): boolean {
+    return this.history.canUndo
+  }
+  get canRedo(): boolean {
+    return this.history.canRedo
   }
 
   public undo(cursor?: number): void {

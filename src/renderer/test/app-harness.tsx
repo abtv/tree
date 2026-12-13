@@ -19,6 +19,7 @@ beforeEach(() => {
   })
   // Only host services are substituted. App, NodeInput, popup, handlers and store stay real.
   vi.stubGlobal('treeApi', {
+    readAttachment: async () => null,
     getAlwaysOnTop: async () => false,
     setAlwaysOnTop: async () => undefined,
     getAppearance: async () => 'system',

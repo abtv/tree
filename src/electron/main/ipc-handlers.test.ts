@@ -74,6 +74,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   }
   const setNotesMenuState = vi.fn()
   const setTabMenuState = vi.fn()
+  const setOutlineMenuState = vi.fn()
   const setAppUpdateBlocked = vi.fn()
   const getUpdateCommands = vi.fn<NonNullable<IpcHandlerDependencies['getUpdateCommands']>>(() => ({
     'check-for-updates': true,
@@ -112,6 +113,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     notesArchive,
     setNotesMenuState,
     setTabMenuState,
+    setOutlineMenuState,
   }
   configure?.(dependencies)
   registerIpcHandlers(dependencies)
@@ -125,6 +127,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setEmojiHistory,
     setNotesMenuState,
     setTabMenuState,
+    setOutlineMenuState,
     notesArchive,
     getAppearance,
     setAppearance,
@@ -1217,6 +1220,23 @@ it('validates notes menu availability and forwards it only for a trusted caller'
   })
 
   expect(() => invoke(event, { canExport: false, canImport: false, canInstallUpdate: false })).toThrow('Menu failed')
+})
+
+it('accepts only bounded distinct outline commands from the trusted window', () => {
+  const { handlers, setOutlineMenuState } = createHarness()
+  const invoke = handlers.get(ipcChannels.setOutlineMenuState)!
+  const event = { senderFrame: { url: rendererUrl } }
+  const valid = ['undo', 'child', 'cutBranch']
+
+  invoke(event, valid)
+  for (const invalid of [null, {}, 'undo', ['quit'], [0], ['undo', 'undo'], Array(100).fill('undo')]) {
+    expect(() => invoke(event, invalid)).toThrow('Invalid outline menu state.')
+  }
+  expect(() => invoke(event, valid, 'extra')).toThrow('This request takes no arguments.')
+  expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, valid)).toThrow(
+    'Untrusted renderer IPC call.',
+  )
+  expect(setOutlineMenuState).toHaveBeenCalledExactlyOnceWith(valid)
 })
 
 // @requirement PRODUCT.md §27.1

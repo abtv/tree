@@ -180,8 +180,10 @@ export function useNodeListDrag({
     (node: TreeNode, index: number, event: ReactPointerEvent<HTMLDivElement>): void => {
       if (locked) return
       if (!event.isPrimary) return
+      const handle = event.target instanceof Element && event.target.closest('.branch-grip')
+      if (event.target instanceof Element && event.target.closest('.branch-more')) return
       if (event.pointerType === 'touch') {
-        if (!(event.target instanceof Element) || !event.target.closest('.node-touch-drag-surface')) return
+        if (!handle && (!(event.target instanceof Element) || !event.target.closest('.node-touch-drag-surface'))) return
         event.preventDefault()
         if (listRef.current !== null) setCapture(listRef.current, event.pointerId)
       }
@@ -204,6 +206,10 @@ export function useNodeListDrag({
         isPrimary: event.isPrimary,
         pointerType: event.pointerType,
       })
+      if (handle && event.button === 0) {
+        event.preventDefault()
+        dispatch({ type: 'hold', pointerId: event.pointerId })
+      }
     },
     [dragFreeze, locked, listRef],
   )

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { TreeNode } from '../domain/document'
 import { caretOffset, renderApp } from './test/browser-harness'
 
@@ -604,7 +604,7 @@ it.each([false, true])(
 const expanded = ['Alpha', 'Alpha child one', 'Alpha grandchild', 'Alpha child two', 'Bravo']
 
 it.each([
-  { vim: false, remove: '{Meta>}{Backspace}{/Meta}', restore: undo },
+  { vim: false, remove: 'Delete branch', restore: undo },
   { vim: true, remove: '{Meta>}{Backspace}{/Meta}', restore: undo },
   { vim: true, remove: 'dd', restore: 'u' },
 ])(
@@ -616,7 +616,11 @@ it.each([
     await userEvent.click(button('Expand node 2'))
     await userEvent.click(row(3))
 
-    await userEvent.keyboard(remove)
+    if (vim) await userEvent.keyboard(remove)
+    else {
+      await userEvent.click(button('Actions for Alpha grandchild'))
+      await page.getByRole('menuitem', { name: remove }).click()
+    }
 
     expect(texts()).toEqual(['Alpha', 'Alpha child one', 'Alpha child two', 'Bravo'])
     await focusedOn(2)

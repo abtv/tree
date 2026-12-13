@@ -2,7 +2,7 @@ import type { MenuItem, MenuItemConstructorOptions, NativeImage } from 'electron
 import { describe, expect, it, vi } from 'vitest'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import type { TabMenuState } from '../../shared/ipc'
+import { outlineCommands, type TabMenuState } from '../../shared/ipc'
 import {
   applicationMenuTemplate as createTemplate,
   electronAccelerator,
@@ -31,6 +31,7 @@ function createActions() {
     setAppearance: vi.fn(),
     notesCommand: vi.fn(),
     findCommand: vi.fn(),
+    outlineCommand: vi.fn(),
     tabCommand: vi.fn(),
   }
 }
@@ -52,6 +53,7 @@ function state(
   return {
     modalOpen: false,
     vimEnabled: false,
+    outline: outlineCommands,
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
@@ -107,6 +109,8 @@ it('disables main-window commands while About is modal but keeps About, Quit and
   const blocked = [
     ...submenuItems(template, 'File'),
     ...submenuItems(template, 'Edit'),
+    ...submenuItems(template, 'Outline'),
+    ...submenuItems(template, 'Help'),
     ...submenuItems(template, 'Window'),
   ].filter((item) => item.type !== 'separator')
 
@@ -121,6 +125,47 @@ it('disables main-window commands while About is modal but keeps About, Quit and
 })
 
 describe('application menu template', () => {
+  it('offers standard editing actions without stealing editor shortcuts', () => {
+    const actions = createActions()
+    const template = applicationMenuTemplate(state(), actions)
+
+    expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'Outline', 'View', 'Window', 'Help'])
+    for (const [menu, label, command] of [
+      ['Edit', 'Undo', 'undo'],
+      ['Edit', 'Redo', 'redo'],
+      ['Edit', 'Select All', 'selectAll'],
+      ['Edit', 'Cut', 'cut'],
+      ['Edit', 'Copy', 'copy'],
+      ['Edit', 'Paste', 'paste'],
+      ['Outline', 'Add Child', 'child'],
+      ['Outline', 'Add Item Below', 'below'],
+      ['Outline', 'Indent', 'indent'],
+      ['Outline', 'Outdent', 'outdent'],
+      ['Outline', 'Strikethrough', 'strike'],
+      ['Outline', 'Move to…', 'move'],
+      ['Outline', 'Toggle Star', 'star'],
+      ['Outline', 'Toggle Mark', 'mark'],
+      ['Outline', 'Show Archive', 'archive'],
+      ['Outline', 'Copy Branch', 'copyBranch'],
+      ['Outline', 'Cut Branch', 'cutBranch'],
+      ['Outline', 'Paste Branch', 'pasteBranch'],
+      ['Outline', 'Duplicate Branch', 'duplicate'],
+      ['Outline', 'Delete Branch', 'delete'],
+      ['View', 'Command Panel…', 'commands'],
+      ['Help', 'Tree Shortcuts', 'help'],
+      ['Help', 'Command Panel…', 'commands'],
+    ] as const) {
+      const entry = menuItem(template, menu, label)
+      expect(entry.enabled).toBe(true)
+      if (entry.accelerator) expect(entry.registerAccelerator).toBe(false)
+      clickWithChecked(entry, false)
+      expect(actions.outlineCommand).toHaveBeenLastCalledWith(command)
+    }
+    const limited = applicationMenuTemplate({ ...state(), outline: ['copyBranch'] }, actions)
+    expect(menuItem(limited, 'Outline', 'Copy Branch').enabled).toBe(true)
+    expect(menuItem(limited, 'Outline', 'Paste Branch').enabled).toBe(false)
+  })
+
   it.each([
     [false, false, false],
     [true, true, false],
@@ -225,7 +270,7 @@ describe('application menu template', () => {
 
   // @requirement PRODUCT.md §20.2.30
   it('shows the shortcut of each command panel command as the accelerator of its menu item', () => {
-    const template = applicationMenuTemplate(state(), createActions())
+    const template = applicationMenuTemplate(state({ vimEnabled: true }), createActions())
     const registryShortcut = (name: string): CommandShortcut => {
       const shortcut = commandRegistry.find((command) => command.name === name)?.shortcut
       if (shortcut === undefined) throw new Error(`Missing shortcut for ${name}`)
@@ -271,6 +316,7 @@ describe('application menu template', () => {
       setAppearance: vi.fn(),
       notesCommand: vi.fn(),
       findCommand: vi.fn(),
+      outlineCommand: vi.fn(),
       tabCommand: vi.fn(),
     }
     const items = submenuItems(applicationMenuTemplate(state(), actions), 'Tree')
@@ -353,7 +399,9 @@ describe('application menu template', () => {
   it('routes Update App and all find commands through their own actions', () => {
     const actions = createActions()
     const template = applicationMenuTemplate(state(), actions)
-    const find = submenuItems(template, 'Edit').slice(0, 4)
+    const find = submenuItems(template, 'Edit').filter(
+      (item) => item.label?.startsWith('Find') || item.label === 'Search All Notes…',
+    )
 
     for (const item of find) clickWithChecked(item, false)
     clickWithChecked(
@@ -429,7 +477,7 @@ describe('application menu template', () => {
   })
   // @requirement PRODUCT.md §9.3
   it('follows the macOS layout: Quit in the app menu, Vim in Edit, Appearance in View, Float on Top in Window', () => {
-    const template = applicationMenuTemplate(state(), createActions())
+    const template = applicationMenuTemplate(state({ vimEnabled: true }), createActions())
 
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'View', 'Window'])
     expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([

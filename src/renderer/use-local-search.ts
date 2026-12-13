@@ -82,6 +82,7 @@ export function useLocalSearch({
       if (
         event.key === 'Escape' &&
         !vimEnabled &&
+        !document.querySelector('.outline-menu') &&
         !completionOpen &&
         store.search.session.getSnapshot().draft === undefined &&
         store.search.session.getSnapshot().visible

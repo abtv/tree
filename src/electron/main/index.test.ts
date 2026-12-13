@@ -1672,6 +1672,39 @@ describe('desktop entry wiring', () => {
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.aboutRequested)
   })
 
+  // @requirement PRODUCT.md §9.3
+  it('forwards only currently available outline actions and forgets availability on reload', async () => {
+    const { ipc, window, state, actions } = await setup()
+    ipc.setVimEnabled!(false)
+    expect(state().outline).toEqual([])
+    ipc.setOutlineMenuState!(['child'])
+    const rebuilds = mocks.menu.mock.calls.length
+
+    ipc.setOutlineMenuState!(['child'])
+
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
+    expect(state().outline).toEqual(['child'])
+    vi.mocked(window.webContents.send).mockClear()
+    actions().outlineCommand('delete')
+    actions().outlineCommand('child')
+
+    expect(window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.outlineCommand, 'child')
+
+    ipc.setRendererModalOpen!(true)
+    actions().outlineCommand('child')
+    ipc.setRendererModalOpen!(false)
+    mocks.booleanStore.load.mockReturnValue(true)
+    ipc.setVimEnabled!(true)
+    actions().outlineCommand('child')
+    expect(
+      vi.mocked(window.webContents.send).mock.calls.filter(([channel]) => channel === ipcEvents.outlineCommand),
+    ).toHaveLength(1)
+
+    window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+
+    expect(state().outline).toEqual([])
+  })
+
   // @requirement PRODUCT.md §27
   it('publishes tab availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()

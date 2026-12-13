@@ -695,6 +695,23 @@ describe('select', () => {
 })
 
 describe('paste', () => {
+  it.each([
+    [1, 1, 'hXello'],
+    [1, 4, 'hXo'],
+  ] as const)('uses the standard text selection %i–%i for event paste', async (start, end, expected) => {
+    const f = await fixture()
+    const input = textarea('hello')
+    input.setSelectionRange(start, end)
+    f.clipboard.current = { kind: 'text', text: 'X' }
+
+    createPointerHandlers({ ...f.deps, standardActions: true }, f.node()).onPaste({
+      currentTarget: input,
+      preventDefault: vi.fn(),
+    } as never)
+
+    await vi.waitFor(() => expect(f.node().text).toBe(expected))
+  })
+
   it('captures event clipboard data and forwards its reader to the real store', async () => {
     const f = await fixture()
     const source = vi.fn(async () => ({ kind: 'text' as const, text: ' event' }))
@@ -868,6 +885,18 @@ describe('context menu', () => {
     f.handlers().onContextMenu(event)
 
     expect((event as { preventDefault: () => void }).preventDefault).toHaveBeenCalledOnce()
+  })
+
+  it('replaces selected rich text on standard desktop context-menu paste', async () => {
+    const f = await fixture()
+    window.treeApi = { showEditorContextMenu: async () => 'paste' } as never
+    f.clipboard.current = { kind: 'text', text: 'X' }
+    const input = richInput('hello')
+    getSelection()!.setBaseAndExtent(input.firstChild!, 4, input.firstChild!, 1)
+
+    createPointerHandlers({ ...f.deps, standardActions: true }, f.node()).onContextMenu(menuEvent(input))
+
+    await vi.waitFor(() => expect(f.node().text).toBe('hXo'))
   })
 
   it('requests a menu describing a textarea selection and runs the chosen command', async () => {

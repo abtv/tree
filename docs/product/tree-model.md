@@ -49,6 +49,10 @@ Nodes with one or more direct children display a muted outer circle surrounding 
 
 Nodes with children display a disclosure chevron to the left of their circular indicator: it points right when the node is collapsed and down when it is expanded. Clicking it expands or collapses that node inline without entering it, moving the text caret, or editing the node. Leaf rows retain the same text alignment without an active disclosure control. The selected node has a separate visible focus indication, whether or not it has children: its bullet is drawn in the ordinary text color instead of the muted gutter color, with the same size and center as the bullet of an unselected node. The editable current-parent heading has no disclosure chevron.
 
+In standard desktop editing, the focused or hovered row shows a drag grip (§11) on the left and a **Branch actions** button (ellipsis) on the right. Archived rows omit the grip. The button or a secondary click on the row's enter control opens actions for that row. Secondary click in text retains its own menu (§13.2). Escape or a click outside dismisses the row menu. Up and Down highlight available actions and Enter runs the highlighted action.
+
+Actions create or duplicate nodes (§5.1), indent and outdent like Tab and Shift+Tab, move a branch, toggle its star, mark or strikethrough, cut, copy or paste branches (§27.6), or delete a branch (§8.1). Star and mark preserve the editor selection, including when invoked for another row. **Move to…** offers Top level and destination nodes, with search across notes. Exclude the moving branch and its descendants. A move appends the branch to the chosen list and selects it. Cancel or Escape leaves the editor and selection in place.
+
 Node text is always edited inline. A node must not have a persistent input border or card-like container.
 
 Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
@@ -66,7 +70,7 @@ While the node list contains keyboard focus, only its selected row has a subtle 
 
 Other rows retain their normal background and text contrast; hover does not tint rows. Dragging and whole-node Visual selection suppress this tint so their own feedback takes precedence.
 
-The selected node keeps its bullet in the ordinary text color and has no more-options or selection-dot ornament. When the editable Tree current-parent heading has the caret, its active line uses the same full-width tint as a node row. Moving focus to a child moves the tint to that child.
+The selected node keeps its bullet in the ordinary text color without an extra selection dot. When the editable Tree current-parent heading has the caret, its active line uses the same full-width tint as a node row. Moving focus to a child moves the tint to that child.
 
 The current parent is presented above its children as a larger, bold, editable heading without a bullet. On desktop, rows with children use a heavier weight than leaves. Thin vertical guides follow the ancestor bullet columns through expanded rows, leaving the disclosure chevrons and drop markers clear.
 
@@ -119,6 +123,8 @@ This explicit Control shortcut follows the keyboard-first model (§1.3).
 Browsers may reserve Ctrl+L for their address bar; the command panel remains available.
 
 ### 2.2 Location Path
+
+In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search all notes, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls, including the sidebar toggle, use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
 
 A thin location bar at the top of the application displays the current location.
 

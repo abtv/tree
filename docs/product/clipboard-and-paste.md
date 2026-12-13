@@ -30,7 +30,7 @@ In the browser version, both primary-modifier click and Vim Normal `Enter` open 
 
 ## 13. Plain Text Paste
 
-Plain text is inserted at the current cursor position.
+Plain text is inserted at the current cursor position. In standard desktop editing, text paste replaces a nonempty selection, starting at its lower offset. This applies to keyboard, menu, command panel, context menu and paste events, including links (§13.1) and multiple lines (§14). Keep the original selection range until a valid read succeeds and apply the change as one undo step. Empty or failed reads preserve the text. If an earlier cut or paste consumed the range, a queued paste must not remove text at those offsets again. Image paste keeps its existing placement rules.
 
 It does not replace the entire node.
 
@@ -94,7 +94,7 @@ Each pasted line becomes a separate node.
 
 Paste accepts LF, CRLF, and CR line endings. Normalizing these line endings preserves the text covered by every clipboard hyperlink.
 
-The first line is inserted at the current cursor position.
+The first line is inserted at the insertion point from §13.
 
 The remaining original text is moved to the final resulting node.
 

@@ -275,6 +275,50 @@ describe('EditorStore invariants under command sequences', () => {
     )
   })
 
+  // @requirement PRODUCT.md §5.1
+  it('keeps standard row insertion and duplication visible and reversible across generated trees', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        forest,
+        fc.constantFrom('child' as const, 'below' as const, 'duplicate' as const),
+        async (raw, action) => {
+          const document = materialize(raw)
+          const location = firstLocation(document)
+          const store = new EditorStore(
+            createServices({ version: 1, document, location }, () => ({ kind: 'text', text: '' })),
+            freshIds(),
+          )
+          await store.initialize()
+          const before = store.getSnapshot() as ReadyState
+          const source = before.document.roots[0]!
+          expect(store.canUndo).toBe(false)
+
+          expect(store.addOutlineItem(action)).toBe(true)
+
+          assertInvariants(store)
+          const after = store.getSnapshot() as ReadyState
+          const inserted = action === 'child' ? after.document.roots[0]!.children[0]! : after.document.roots[1]!
+          expect(after.location).toEqual({ ...location, selectedNodeId: inserted.id })
+          expect(after.focus).toMatchObject({ nodeId: inserted.id, cursor: 0 })
+          expect(inserted.text).toBe(action === 'duplicate' ? source.text : '')
+          expect(inserted.children).toHaveLength(action === 'duplicate' ? source.children.length : 0)
+          expect(store.canUndo).toBe(true)
+
+          store.undo()
+
+          expect((store.getSnapshot() as ReadyState).document).toEqual(before.document)
+          expect(store.canRedo).toBe(true)
+
+          store.redo()
+
+          expect((store.getSnapshot() as ReadyState).document).toEqual(after.document)
+          assertInvariants(store)
+        },
+      ),
+      { numRuns: propertyRuns(100) },
+    )
+  })
+
   it('keeps the document and location valid after any command sequence', async () => {
     await fc.assert(
       fc.asyncProperty(forest, fc.array(command, { minLength: 1, maxLength: 30 }), async (rawForest, commands) => {

@@ -40,6 +40,7 @@ import {
   selectOutlineText,
   type OutlineMode,
 } from './outline-input'
+import { copyRange } from './row-caret'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { DeletedNodeCommands } from './deleted-node-commands'
 import { rememberTextVisual } from './vim-command-state'
@@ -50,6 +51,7 @@ export interface ReadOnlyOutlineControls {
   find(command: Exclude<EditorFindCommand, 'all'>): void
   closeFind(): void
   prepareOverlay(): void
+  edit(command: 'copy' | 'selectAll' | 'undo' | 'redo'): void
   disableVim(): void
 }
 
@@ -89,6 +91,7 @@ export interface ReadOnlyOutlineProps {
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
   onClose(): void
   branches: DeletedNodeCommands
+  onTextSelection?(hasSelection: boolean): void
   onHistory?(action: 'undo' | 'redo'): void
   handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
@@ -125,6 +128,7 @@ function ReadyReadOnlyOutline({
   onClose,
   branches,
   onHistory,
+  onTextSelection,
   handleTabKey,
   vimEnabled,
   images,
@@ -177,6 +181,20 @@ function ReadyReadOnlyOutline({
     vimEnabled,
     completionOpen: false,
   })
+  const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
+    const before = store.getSnapshot()
+    if (before.status !== 'ready') return
+    if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
+      store.selectNode(next.key, next.focus)
+    const after = store.getSnapshot()
+    if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
+    if (nextMode === 'visual') {
+      const text = requireNode(after.document, next.key).node.text
+      rememberTextVisual(branches.commandState, next.key, next.anchor, next.focus, text.length > 0)
+    }
+    setInput(selectOutlineText(input, after.focus.token, next, nextMode))
+  }
+
   useLayoutEffect(() => {
     const closeFind = (): void => {
       const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line') != null
@@ -199,6 +217,18 @@ function ReadyReadOnlyOutline({
         if (drafting) store.search.cancelDraft()
         if (drafting || fromFind) restoreRow()
       },
+      edit(command) {
+        if (command === 'undo' || command === 'redo') {
+          navigate()
+          onHistory?.(command)
+        } else if (command === 'selectAll') {
+          place({ key: selected.id, anchor: 0, focus: selected.text.length }, 'standard')
+        } else {
+          const range = copyRange(caret, selected.text, 'insert')
+          const value = window.getSelection()?.toString() || selected.text.slice(range.start, range.end)
+          if (value) branches.copyText(value)
+        }
+      },
       disableVim() {
         navigate()
         closeFind()
@@ -207,7 +237,7 @@ function ReadyReadOnlyOutline({
     return () => {
       controlsRef.current = undefined
     }
-  }, [commandState, controlsRef, navigate, openFind, repeatFind, resetAssembly, restoreRow, store, vimMode])
+  })
 
   useLayoutEffect(() => {
     const scroller = view.current
@@ -228,20 +258,9 @@ function ReadyReadOnlyOutline({
 
   // Moving a drawn caret can update just this outline without a native selectionchange or an App render.
   useLayoutEffect(refreshActiveLine)
+  const hasSelection = mode === 'standard' && caret.anchor !== caret.focus
+  useLayoutEffect(() => onTextSelection?.(hasSelection), [onTextSelection, hasSelection])
 
-  const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
-    const before = store.getSnapshot()
-    if (before.status !== 'ready') return
-    if (before.location.selectedNodeId !== next.key || before.focus.cursor !== next.focus)
-      store.selectNode(next.key, next.focus)
-    const after = store.getSnapshot()
-    if (after.status !== 'ready' || after.location.selectedNodeId !== next.key) return
-    if (nextMode === 'visual') {
-      const text = requireNode(after.document, next.key).node.text
-      rememberTextVisual(branches.commandState, next.key, next.anchor, next.focus, text.length > 0)
-    }
-    setInput(selectOutlineText(input, after.focus.token, next, nextMode))
-  }
   const goTo = (id: string | null): void => {
     navigate()
     if (id === null) onClose()

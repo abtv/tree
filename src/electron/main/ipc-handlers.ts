@@ -18,6 +18,8 @@ import {
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
+  isOutlineMenuState,
+  type OutlineCommand,
   isTabMenuState,
   type NotesMenuState,
   type TabMenuState,
@@ -83,6 +85,7 @@ export interface IpcHandlerDependencies {
   notesArchive: NotesArchiveController
   setNotesMenuState: (state: NotesMenuState) => void
   setTabMenuState: (state: TabMenuState) => void
+  setOutlineMenuState: (enabled: readonly OutlineCommand[]) => void
 }
 
 export function registerIpcHandlers({
@@ -119,6 +122,7 @@ export function registerIpcHandlers({
   notesArchive,
   setNotesMenuState,
   setTabMenuState,
+  setOutlineMenuState,
 }: IpcHandlerDependencies): void {
   const requireTrustedRenderer = (event: IpcInvokeEvent): void => {
     if (!isTrustedRendererUrl(event.senderFrame?.url, rendererUrl)) throw new Error('Untrusted renderer IPC call.')
@@ -416,6 +420,13 @@ export function registerIpcHandlers({
       canImport: value.canImport,
       canInstallUpdate: value.canInstallUpdate,
     })
+  })
+
+  ipcMain.handle(ipcChannels.setOutlineMenuState, (event, value, ...extra) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(extra)
+    if (!isOutlineMenuState(value)) throw new Error('Invalid outline menu state.')
+    setOutlineMenuState(value)
   })
 
   ipcMain.handle(ipcChannels.setTabMenuState, (event, value, ...extra) => {

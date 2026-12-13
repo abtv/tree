@@ -72,6 +72,7 @@ import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 interface UseNodeInputBindingsOptions {
+  standardActions?: boolean
   store: EditorStore
   capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
   selectedNodeId?: string | undefined
@@ -115,6 +116,8 @@ interface HeldTextPress {
 }
 
 export interface NodeInputBindingsResult {
+  shiftFocusedNode(id: string, direction: 'in' | 'out', selection: { start: number; end: number }, cursor: number): void
+  setSelectAllNodeId(id: string): void
   readSearchCaret: () => number
   restoreSearchFocus: () => void
   completionPopup: CompletionPopupPresentation | undefined
@@ -131,6 +134,7 @@ export interface NodeInputBindingsResult {
 }
 
 export function useNodeInputBindings({
+  standardActions = false,
   store,
   capturePasteClipboard,
   selectedNodeId,
@@ -1262,6 +1266,14 @@ export function useNodeInputBindings({
     }
   }, [applyCaretState, changeVimMode, finishVimReplace, endFollowedVisual, setNodeVisualSelection, shortcuts, store])
 
+  const shiftFocusedNode = useCallback<NodeInputBindingsResult['shiftFocusedNode']>(
+    (id, direction, selection, cursor) => {
+      if (store.shiftNodeVisual(direction, id, id, 1, cursor, true))
+        schedulePendingVisualSelection({ nodeId: id, start: selection.start, end: selection.end })
+    },
+    [store],
+  )
+
   const bindings = useCallback(
     (node: TreeNode): NodeInputBindings =>
       decorateCompletionBindings(node, {
@@ -1302,6 +1314,7 @@ export function useNodeInputBindings({
         ),
         ...createPointerHandlers(
           {
+            standardActions,
             store,
             capturePasteClipboard,
             persistenceLocked,
@@ -1322,6 +1335,7 @@ export function useNodeInputBindings({
           node,
         ),
         onKeyDown: createEditorKeyDownHandler({
+          standardActions,
           store,
           shortcuts,
           nativePaste: capturePasteClipboard !== undefined,
@@ -1329,10 +1343,7 @@ export function useNodeInputBindings({
           isComposing: composition.owns,
           setSelectAllNodeId,
           onPreviewAttachment,
-          shiftFocusedNode: (direction, selection, cursor) => {
-            if (store.shiftNodeVisual(direction, node.id, node.id, 1, cursor, true))
-              schedulePendingVisualSelection({ nodeId: node.id, start: selection.start, end: selection.end })
-          },
+          shiftFocusedNode: (direction, selection, cursor) => shiftFocusedNode(node.id, direction, selection, cursor),
           vim: !vimEnabled
             ? undefined
             : createVimKeyboardState(
@@ -1387,6 +1398,8 @@ export function useNodeInputBindings({
       onPreviewAttachment,
       persistenceLocked,
       selectAllNodeId,
+      shiftFocusedNode,
+      standardActions,
       repeatStructural,
       nodeVisualSelection,
       onFoldCommand,
@@ -1437,6 +1450,8 @@ export function useNodeInputBindings({
   }, [selectedNodeId, searchFocus])
 
   return {
+    shiftFocusedNode,
+    setSelectAllNodeId,
     readSearchCaret,
     restoreSearchFocus: () => {
       const state = store.getSnapshot()

@@ -43,3 +43,31 @@ it('keeps rich link offsets through mixed line endings', () => {
     { numRuns: propertyRuns(50) },
   )
 })
+
+// @requirement PRODUCT.md §13
+it('pastes a replacement between the original prefix and suffix with the caret immediately after the insertion', () => {
+  fc.assert(
+    fc.property(
+      fc.string(),
+      fc.string({ minLength: 1 }),
+      fc.string(),
+      fc.stringMatching(/^[a-z]{1,20}$/),
+      (prefix, selected, suffix, inserted) => {
+        const node = { id: 'n', text: prefix + selected + suffix, children: [] }
+        const result = textPasteTransition(
+          { roots: [node] },
+          { currentParentId: null, selectedNodeId: 'n' },
+          'n',
+          prefix.length,
+          { kind: 'text', text: inserted },
+          () => [],
+          prefix.length + selected.length,
+        )
+
+        expect(result.document.roots[0]?.text).toBe(prefix + inserted + suffix)
+        expect(result.focus).toEqual({ nodeId: 'n', cursor: prefix.length + inserted.length })
+      },
+    ),
+    { numRuns: propertyRuns(100) },
+  )
+})

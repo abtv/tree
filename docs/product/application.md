@@ -45,13 +45,17 @@ Closing the main window quits the application on macOS, including when the appli
 
 The command panel (§20.2.28) also runs Quit, Float on Top, Vim Editing, and the Appearance choices through the same application services as these menu items.
 
-The menu bar has five menus, laid out as macOS applications do (§1.3):
+The menu bar follows macOS conventions (§1.3). Standard desktop editing adds commands while Vim is off.
 
 * **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and the Claude answers items (§28), then a separator and **Quit Tree** (`Cmd+Q`, §9.1).
 * **File** holds **Close Tab** (`Cmd+W`) (§27.1), then a separator, **Export Notes…** and **Import Notes…** (§25).
-* **Edit** holds the Find commands (§20.2.26), **Search…** (`Cmd+;`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
-* **View** holds **Hide Sidebar** (`Ctrl+Cmd+S`), which reads **Show Sidebar** while the tab column is hidden (§27.4), then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
+* **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Find in Current View…, Find Next, Find Previous, Search All Notes… and Vim Editing. With Vim enabled it holds the Find commands (§20.2.26), **Search…** (`Cmd+;`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
+* **Outline** in standard editing holds Add Item Below, Add Child, Indent, Outdent, Move to…, Toggle Star, Toggle Mark, Strikethrough, Cut Branch, Copy Branch, Paste Branch, Duplicate Branch, Delete Branch and Show Archive. These act on the selected node under the same rules as the row menu (§2.1).
+* **View** starts with Command Panel… in standard editing. It holds **Hide Sidebar** (`Ctrl+Cmd+S`), which reads **Show Sidebar** while the tab column is hidden (§27.4), then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
 * **Window** holds **Show Previous Tab** (`Cmd+Shift+[`) and **Show Next Tab** (`Cmd+Shift+]`) (§27.2), then a separator and a **Float on Top** check item, checked while the window floats above other windows.
+* **Help** in standard editing holds Tree Shortcuts (§2.2) and Command Panel… (§20.2.28).
+
+Unavailable actions are disabled. Cut and Copy require selected text. Paste and Select All apply to the focused editor, including while the command panel borrows its focus. Undo and Redo use document history (§10), including from Archive. Archive permits copying and selecting text, cutting and copying a displayed branch, and returning to notes via the usual navigation (§27.6). Paste Branch requires a branch in the shared register and a notes destination.
 
 The Appearance and Vim Editing items have no status-bar toggles. Choosing Vim Editing enters Normal mode or returns to standard editing with the caret kept (§20.2.3); the choice is saved and restored at the next start. Float on Top agrees with the pin toggle: either control pins or unpins the window, keeps editor focus, and saves the choice. The menu check marks and corresponding window, appearance and editing states always agree, including at startup. A newer selection made during startup takes precedence over an earlier preference read, including for the first editor keystroke.
 

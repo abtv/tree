@@ -68,6 +68,8 @@ At any other caret position, `←` and `→` retain their ordinary text-editing 
 
 ### 5.1 Enter
 
+In standard desktop editing, explicit row actions (§2.1) also create nodes. **Add item below** creates an empty next sibling even on an expanded row. **Add child** inserts the first child and expands the row in the current view. **Duplicate branch** creates a next sibling with a copy of the whole branch and fresh node IDs. These actions select the new node at offset zero. Only Add child is available on the editable heading. Each creation is one undo step and leaves the branch register intact.
+
 In standard editing and Vim Insert, `Enter` on a note creates a node or splits its text according to the caret position. Vim Normal `Enter` on a note keeps its image-preview and hyperlink behavior (see §20.2).
 
 When a completion popup is open in standard editing or Vim Insert, plain `Enter` accepts its selected suggestion instead (§20.9, §20.12). Dismiss it with `Escape` before pressing `Enter` to keep the literal expression and create or split a node.
@@ -274,7 +276,9 @@ At the root level:
 
 ### 8.1 Cmd+Backspace
 
-`Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same. With Option added, the shortcut does nothing, so a mistyped modifier cannot delete a branch.
+In standard desktop editing, `Cmd+Backspace` and `Shift+Cmd+Backspace` use native text deletion. Neither removes the node or its children. Adding Option does nothing. Use **Delete branch** to remove a displayed node and its subtree.
+
+With Vim enabled or in the browser, `Cmd+Backspace` deletes the selected displayed node and its entire subtree. `Shift+Cmd+Backspace`, the delete-line key of other editors, does the same. With Option added, the shortcut does nothing, so a mistyped modifier cannot delete a branch.
 
 This is different from normal `Backspace`, which is ordinary text editing except when the node is empty or the caret is at its beginning (see §8.2–§8.3).
 
@@ -287,15 +291,15 @@ After deleting a selected node, keep the current location and choose the next se
 
 The same selection and location rules apply to `dd`.
 
-When the editable current parent is focused, `Cmd+Backspace` does nothing. The current parent and its subtree can only be removed by explicitly deleting that node from its displayed parent level.
+When the editable current parent is focused, the branch deletion command is unavailable. The current parent and its subtree can only be removed by explicitly deleting that node from its displayed parent level.
 
 ### 8.2 Backspace on an Empty Node
 
-Pressing `Backspace` on a node whose text is empty deletes that node and its entire subtree.
+Pressing `Backspace` on an empty leaf without an attachment deletes that node, subject to the guards below.
 
 This applies to nodes on the displayed level. It does not apply to the editable current-parent heading, where `Backspace` is ordinary text editing.
 
-An empty node that has an attachment or children is still deleted this way, including its subtree and its attachment.
+In standard desktop editing, an empty node with an attachment or children stays in place. Use Delete branch for explicit removal. In the browser and Vim Insert, Backspace on such a node still removes the node with its subtree and attachment.
 
 After the deletion:
 
@@ -386,7 +390,9 @@ Mouse drag-and-drop moves one node together with its subtree. Between-row gaps c
 
 On touch devices, holding the empty gutter beside a node or its trailing row margin starts the same drag after 200 ms. Holding text uses native text selection and its magnifier. The node dot and fold arrow keep the actions of §2.1 and §2.4. Touch dragging uses Tree's destinations and cancellation rules. Moving more than 4 pixels before activation or releasing early cancels the hold. Browser scrolling, text selection and callouts are disabled only on the empty drag surfaces, preserving native gestures over text and elsewhere.
 
-Node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the caret at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row.
+In standard desktop editing, dragging the grip at the left of a row starts immediately on primary press. When line numbers are visible, the number serves as the grip. The grip uses the same targets, feedback, cancellation and drop rules as a held press. The row menu button never starts a drag.
+
+Elsewhere, node movement begins when the primary mouse button is pressed and held on a node row for 200 ms. A quick press and release edits text and places the caret at the clicked position. Pointer movement within 4 pixels does not cancel the pending hold, but moving farther before the threshold cancels the pending drag so the gesture selects text instead; the pending hold also cancels if the pointer leaves the row.
 
 * Once drag mode activates, the cursor changes to `grabbing`, text selection and caret movement stop, and the source row stays in place with its gray drag highlight. Keeping the source visible preserves its outline context while the user chooses a destination.
 * The node's text surface loses focus while the drag is active: any transient selection is cleared, no text can be selected, and pointer movement cannot move the caret.

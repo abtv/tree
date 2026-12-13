@@ -54,6 +54,8 @@ const desktopMembers = {
   getAgentEnabled: true,
   onAgentEnabledChanged: true,
   onFindMenuCommand: true,
+  onOutlineCommand: true,
+  setOutlineMenuState: true,
   onTabMenuCommand: true,
   setTabMenuState: true,
   chooseNotesExportDestination: true,
@@ -709,6 +711,27 @@ it('delivers notes menu commands and preserves menu-state errors', async () => {
   await expect(
     treeApi.setNotesMenuState?.({ canExport: false, canImport: false, canInstallUpdate: false }),
   ).rejects.toThrow('Menu failed')
+})
+
+it('validates outline actions, removes the listener and reports the enabled commands', async () => {
+  const { treeApi } = await import('./index')
+  const listener = vi.fn()
+  mocks.on.mockClear()
+  mocks.removeListener.mockClear()
+  mocks.invoke.mockClear()
+  const remove = treeApi.onOutlineCommand(listener)
+  const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
+
+  for (const value of ['pasteBranch', 'undo', 'quit', null, {}, ['delete']]) handler({}, value)
+  remove()
+  await treeApi.setOutlineMenuState(['undo', 'pasteBranch'])
+
+  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:outline-command')
+  expect(listener.mock.calls).toEqual([['pasteBranch'], ['undo']])
+  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.outlineCommand, handler)
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-outline-menu-state', ['undo', 'pasteBranch'])
+  mocks.invoke.mockRejectedValueOnce(new Error('Menu failed'))
+  await expect(treeApi.setOutlineMenuState([])).rejects.toThrow('Menu failed')
 })
 
 it('validates search menu commands and disposes their listener', async () => {

@@ -77,12 +77,17 @@ export function executeEditorContextMenuCommand(
     void store.cut(node.id, selection.start, selection.end).catch((error: unknown) => store.reportError(error))
   } else if (command === 'paste') {
     prepareVimCommand(vim, 'text-edit', input)
-    void store.paste(node.id, getCaret(input)).catch((error: unknown) => store.reportError(error))
+    const paste =
+      !vim && selection.end > selection.start
+        ? store.paste(node.id, selection.start, undefined, selection.end)
+        : store.paste(node.id, getCaret(input))
+    void paste.catch((error: unknown) => store.reportError(error))
   }
 }
 
 export interface EditorKeyboardHandlerDependencies {
   store: EditorStore
+  standardActions?: boolean
   nativePaste?: boolean
   node: TreeNode
   isComposing: (input: HTMLElement) => boolean
@@ -98,6 +103,7 @@ export interface EditorKeyboardHandlerDependencies {
 
 export function createEditorKeyDownHandler({
   store,
+  standardActions = false,
   nativePaste = false,
   node,
   isComposing,
@@ -331,7 +337,12 @@ export function createEditorKeyDownHandler({
       // A paste edits this node's text, so any session or command assembly describing the old text
       // must resolve before the store changes.
       prepareVimCommand(vim, 'text-edit', event.currentTarget)
-      void store.paste(node.id, getCaret(event.currentTarget)).catch((error: unknown) => store.reportError(error))
+      const selection = standardActions ? getSelectionRange(event.currentTarget) : undefined
+      const paste =
+        selection && selection.end > selection.start
+          ? store.paste(node.id, selection.start, undefined, selection.end)
+          : store.paste(node.id, getCaret(event.currentTarget))
+      void paste.catch((error: unknown) => store.reportError(error))
     } else if (primary && event.key.toLowerCase() === 'x') {
       const selection = getSelectionRange(event.currentTarget)
       if (selection.start !== selection.end) {
@@ -388,6 +399,10 @@ export function createEditorKeyDownHandler({
       store.leave(cursor)
       vim?.syncImageCaretToFocus()
     } else if (primary && event.key === 'Backspace') {
+      if (standardActions) {
+        if (event.altKey) event.preventDefault()
+        return
+      }
       // Cmd+Backspace and Shift+Cmd+Backspace delete the node (`docs/PRODUCT.md` §8.1). Every other Cmd-modified
       // Backspace is claimed too, so it cannot fall through to the plain Backspace of an empty node.
       event.preventDefault()
@@ -406,6 +421,7 @@ export function createEditorKeyDownHandler({
     } else if (primary && event.key === '0') event.preventDefault()
     else if (event.key === 'Backspace' && node.text === '') {
       event.preventDefault()
+      if (standardActions && (node.children.length || node.attachment)) return
       // Removing the editor can skip blur. A refused removal leaves its recording intact.
       if (store.deleteEmptySelected() && vim?.mode === 'insert') vim.finishInsert(event.currentTarget)
     } else if (

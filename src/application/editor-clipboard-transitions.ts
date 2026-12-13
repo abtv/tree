@@ -1,5 +1,8 @@
 import {
   attachImage,
+  editNodeContent,
+  replaceLinkedText,
+  removeTextRange,
   insertSiblingAfter,
   pasteMultilineText,
   pasteText,
@@ -43,9 +46,33 @@ export function textPasteTransition(
   cursor: number,
   clipboard: Extract<ClipboardPayload, { kind: 'text' }>,
   createIds: (count: number) => NodeId[],
+  selectionEnd = cursor,
 ): StructuralTransition {
   const pasted = normalizePasteLines(clipboard)
-  if (!pasted.text.includes('\n')) {
+  const multiline = pasted.text.includes('\n')
+  if (selectionEnd > cursor) {
+    const node = requireNode(document, nodeId).node
+    // Try a single splice first. Deleting the selected part alone could invalidate a URL
+    // that stays valid after replacement. Otherwise use the normal clipboard link rules.
+    if (
+      !multiline &&
+      node.links?.some(
+        (link) => link.start <= cursor && selectionEnd <= link.end && (cursor > link.start || selectionEnd < link.end),
+      )
+    ) {
+      const replacement = replaceLinkedText(node.text, node.links, cursor, selectionEnd, pasted.text)
+      const end = cursor + pasted.text.length
+      if (replacement.links.some((link) => link.start <= cursor && end <= link.end)) {
+        return {
+          document: editNodeContent(document, nodeId, replacement.text, replacement.links),
+          location,
+          focus: { nodeId, cursor: end },
+        }
+      }
+    }
+    document = removeTextRange(document, nodeId, cursor, selectionEnd)
+  }
+  if (!multiline) {
     return {
       document: pasteText(document, nodeId, cursor, pasted.text, pasted.links),
       location,

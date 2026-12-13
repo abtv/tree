@@ -107,7 +107,8 @@ it('drops places in a deleted branch and restores flagged nodes on undo', async 
   await editorAt(container, 1)
   expect(titles()).toHaveLength(5)
 
-  await userEvent.keyboard('{Meta>}{Backspace}{/Meta}')
+  await page.getByRole('button', { name: 'Actions for Branch', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete branch' }).click()
 
   expect(titles()).toEqual(['Other', 'Top level'])
   expect(active()).toBe('Top level')

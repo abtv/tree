@@ -1,4 +1,4 @@
-import type { TabMenuCommand } from '../shared/ipc'
+import type { OutlineCommand, TabMenuCommand } from '../shared/ipc'
 import { dataMenuCommands } from './menu-commands'
 
 const appearanceCommands = [
@@ -69,6 +69,7 @@ export interface ApplicationCommand {
   name: string
   aliases: readonly string[]
   description: string
+  shortcutLabel?: string
   shortcut?: CommandShortcut
   /**
    * Further shortcuts that run the command, familiar from other editors (`docs/PRODUCT.md` §20.14). The menu and
@@ -79,6 +80,47 @@ export interface ApplicationCommand {
   enabled?: boolean
   active(context: CommandContext): boolean
   run(services: CommandServices, context: CommandContext): Promise<void>
+}
+
+// Standard desktop actions share the same availability and dispatch as the native menu.
+// Star, mark and Archive already have registry entries in both editing modes.
+const standardCommands = [
+  ['undo', 'undo', 'Undo', { key: 'Z' }],
+  ['redo', 'redo', 'Redo', { key: 'Z', shift: true }],
+  ['cut', 'cut', 'Cut', { key: 'X' }],
+  ['copy', 'copy', 'Copy', { key: 'C' }],
+  ['paste', 'paste', 'Paste', { key: 'V' }],
+  ['selectAll', 'select-all', 'Select all', { key: 'A' }],
+  ['below', 'add-item-below', 'Add item below'],
+  ['child', 'add-child', 'Add child'],
+  ['indent', 'indent', 'Indent', 'Tab'],
+  ['outdent', 'outdent', 'Outdent', '⇧Tab'],
+  ['move', 'move-branch', 'Move to…'],
+  ['strike', 'toggle-strikethrough', 'Strikethrough', { key: '↩' }],
+  ['cutBranch', 'cut-branch', 'Cut branch'],
+  ['copyBranch', 'copy-branch', 'Copy branch'],
+  ['pasteBranch', 'paste-branch', 'Paste branch'],
+  ['duplicate', 'duplicate-branch', 'Duplicate branch'],
+  ['delete', 'delete-branch', 'Delete branch'],
+  ['help', 'show-shortcuts', 'Tree shortcuts'],
+] as const satisfies readonly (readonly [OutlineCommand, string, string, (CommandShortcut | string)?])[]
+
+export interface StandardCommandSource {
+  enabled: readonly OutlineCommand[]
+  run(command: OutlineCommand): void
+}
+
+export function standardPanelCommands(source?: StandardCommandSource): ApplicationCommand[] {
+  if (!source) return []
+  return standardCommands.map(([command, name, description, shortcut]) => ({
+    name,
+    description,
+    aliases: [],
+    ...(typeof shortcut === 'string' ? { shortcutLabel: shortcut } : shortcut ? { shortcut } : {}),
+    enabled: source.enabled.includes(command),
+    active: () => false,
+    run: async () => source.run(command),
+  }))
 }
 
 export const commandRegistry: readonly ApplicationCommand[] = [
@@ -237,6 +279,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
 export function normalizeCommandHistory(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   const names = new Set(commandRegistry.filter((command) => command.name !== 'quit').map((command) => command.name))
+  for (const [, name] of standardCommands) names.add(name)
   for (const name of Object.keys(dataMenuCommands)) names.add(name)
   return [...new Set(value.filter((name): name is string => typeof name === 'string' && names.has(name)))].slice(0, 100)
 }
@@ -289,7 +332,11 @@ export function matchCommands(
 }
 
 export function isNodeAction(name: string | undefined): boolean {
-  return name === 'toggle-mark-node' || name === 'toggle-star-node'
+  return (
+    name === 'toggle-mark-node' ||
+    name === 'toggle-star-node' ||
+    standardCommands.some(([command, key]) => key === name && !['undo', 'redo', 'help'].includes(command))
+  )
 }
 
 export function actionLabel(command: ApplicationCommand, context: CommandContext): string {

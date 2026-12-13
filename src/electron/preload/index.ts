@@ -7,6 +7,7 @@ import {
   ipcEvents,
   isAppUpdateVersion,
   isFindMenuCommand,
+  isOutlineCommand,
   isTabMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
@@ -99,6 +100,13 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.appUpdateFinished, handler)
     return () => ipcRenderer.removeListener(ipcEvents.appUpdateFinished, handler)
   },
+  onOutlineCommand: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
+      if (isOutlineCommand(command)) listener(command)
+    }
+    ipcRenderer.on(ipcEvents.outlineCommand, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.outlineCommand, handler)
+  },
   onFindMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
       if (isFindMenuCommand(command)) listener(command)
@@ -114,6 +122,7 @@ export const treeApi: DesktopTreeApi = {
     return () => ipcRenderer.removeListener(ipcEvents.tabMenuCommand, handler)
   },
   setTabMenuState: (state) => invoke(ipcChannels.setTabMenuState, state),
+  setOutlineMenuState: (enabled) => invoke(ipcChannels.setOutlineMenuState, enabled),
   getAppearance: () => invoke(ipcChannels.getAppearance),
   setAppearance: (value) => invoke(ipcChannels.setAppearance, value),
   getCommandHistory: () => invoke(ipcChannels.getCommandHistory),

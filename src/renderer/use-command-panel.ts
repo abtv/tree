@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { emptyMenuCommands, type MenuCommandSource } from '../application/menu-commands'
 import {
   availableCommands,
+  standardPanelCommands,
+  type StandardCommandSource,
   actionLabel,
   matchCommands,
   normalizeCommandHistory,
@@ -26,6 +28,7 @@ function selectedCommandIndex(matches: readonly ApplicationCommand[], name: stri
 }
 
 export function useCommandPanel(options: {
+  standard?: StandardCommandSource | undefined
   readOnly?: boolean
   showAbout?: (() => void) | undefined
   showArchive?: () => void
@@ -118,6 +121,7 @@ export function useCommandPanel(options: {
                       }
                     : command,
         ),
+        ...standardPanelCommands(options.standard),
         ...menuEntries,
       ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
     [
@@ -125,6 +129,7 @@ export function useCommandPanel(options: {
       alwaysOnTopAvailable,
       imageToTextAvailable,
       menuEntries,
+      options.standard,
       canStar,
       options.readOnly,
       workspaceTabs,
@@ -433,6 +438,7 @@ export function useCommandPanel(options: {
 
   return {
     targetTitle,
+    openPanel,
     open,
     input,
     selected,

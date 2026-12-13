@@ -67,6 +67,9 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
   )
 
   const double: EditorStorePublic = {
+    addOutlineItem: vi.fn(() => false),
+    canUndo: false,
+    canRedo: false,
     imageToTextAvailable: false,
     canAskAgent: vi.fn(() => true),
     evaluateWithAgent: vi.fn(() => Promise.resolve()),

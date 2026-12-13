@@ -1,4 +1,10 @@
-import { sameTabMenuState, type ipcEvents, type NotesMenuState, type TabMenuState } from '../../shared/ipc'
+import {
+  sameTabMenuState,
+  type ipcEvents,
+  type NotesMenuState,
+  type OutlineCommand,
+  type TabMenuState,
+} from '../../shared/ipc'
 
 type RendererEvent = (typeof ipcEvents)[keyof typeof ipcEvents]
 
@@ -29,6 +35,7 @@ const UNAVAILABLE_TAB_MENU: TabMenuState = {
 export class RendererState {
   private notes = NO_NOTES_MENU
   private tabs = UNAVAILABLE_TAB_MENU
+  private outline: readonly OutlineCommand[] = []
   private modal = false
   private updateBlocked = false
 
@@ -40,6 +47,17 @@ export class RendererState {
 
   public get tabMenu(): TabMenuState {
     return this.tabs
+  }
+
+  public get outlineMenu(): readonly OutlineCommand[] {
+    return this.outline
+  }
+
+  public setOutlineMenu(value: readonly OutlineCommand[]): boolean {
+    if (this.outline.length === value.length && value.every((action, index) => action === this.outline[index]))
+      return false
+    this.outline = value
+    return true
   }
 
   public get modalOpen(): boolean {
@@ -82,6 +100,7 @@ export class RendererState {
   public reset(): void {
     this.notes = NO_NOTES_MENU
     this.tabs = UNAVAILABLE_TAB_MENU
+    this.outline = []
     this.modal = false
     this.updateBlocked = false
   }

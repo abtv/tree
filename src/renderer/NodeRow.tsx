@@ -1,4 +1,5 @@
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
+import { BranchActions } from './standard-actions'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { TreeNode } from '../domain/document'
 import type { TextMatch } from '../domain/text-search'
@@ -82,6 +83,7 @@ export const NodeRow = memo(function NodeRow({
   const attach = useCallback((element: HTMLDivElement | null) => rowRef?.(node.id, element), [node.id, rowRef])
 
   const hasChildren = node.children.length > 0
+  const actions = useContext(BranchActions)
   const horizontalRule = node.text === HORIZONTAL_RULE_TEXT && node.attachment === undefined
   const enterClass = `node-enter-control${hasChildren ? ' node-enter-control-has-children' : ''}`
   const className = [
@@ -139,6 +141,26 @@ export const NodeRow = memo(function NodeRow({
         </span>
       )}
       {focused ? <span aria-hidden="true" className="node-focus-marker" /> : null}
+      {actions && (
+        <>
+          {!readOnly && <span className="branch-grip" title="Drag to move branch" aria-hidden="true" />}
+          <button
+            className="branch-more"
+            type="button"
+            aria-haspopup="menu"
+            aria-label={`Actions for ${node.text || 'Untitled'}`}
+            title="Branch actions"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => actions(node.id, event.currentTarget)}
+          >
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              {[3, 8, 13].map((x) => (
+                <circle key={x} cx={x} cy="8" r="1.35" />
+              ))}
+            </svg>
+          </button>
+        </>
+      )}
       {onEnter === undefined || (readOnly && !hasChildren) ? (
         <span aria-hidden="true" className={enterClass} data-starred={node.starred} data-marked={node.marked} />
       ) : (
@@ -146,16 +168,26 @@ export const NodeRow = memo(function NodeRow({
           aria-label={`Enter node ${index + 1}`}
           data-starred={node.starred}
           data-marked={node.marked}
-          title={nodeFlagsLabel(node)}
+          title={actions ? 'Open branch' : nodeFlagsLabel(node)}
+          onContextMenu={
+            actions
+              ? (event) => {
+                  event.preventDefault()
+                  actions(node.id, event.currentTarget)
+                }
+              : undefined
+          }
           className={enterClass}
           onClick={() => onEnter(node)}
           onMouseDown={(event) => {
             event.preventDefault()
-            globalThis.getSelection()?.removeAllRanges()
+            if (actions && (event.button === 2 || event.ctrlKey)) clearSelectionOutsideFocusedEditor()
+            else globalThis.getSelection()?.removeAllRanges()
           }}
           onPointerDown={(event) => {
             event.preventDefault()
-            globalThis.getSelection()?.removeAllRanges()
+            if (actions && (event.button === 2 || event.ctrlKey)) clearSelectionOutsideFocusedEditor()
+            else globalThis.getSelection()?.removeAllRanges()
           }}
           type="button"
         />

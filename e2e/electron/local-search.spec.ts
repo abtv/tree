@@ -81,6 +81,13 @@ describeForEachEditingMode('Local search', ({ mode }) => {
 
       await expect(window.locator('.search-count')).toHaveText('2 / 3')
       await expect(prompt).toHaveValue('apple')
+
+      await window.locator('.node-row .node-enter-control').first().click({ button: 'right' })
+      const menu = window.getByRole('menu', { name: 'Branch actions' })
+      await expect(menu).toBeVisible()
+      await window.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      await expect(window.locator('.search-count')).toHaveText('2 / 3')
       await window.getByRole('button', { name: 'Next match', exact: true }).focus()
       await window.keyboard.press('Space')
       await expect(window.locator('.search-count')).toHaveText('3 / 3')
@@ -112,7 +119,7 @@ describeForEachEditingMode('Local search', ({ mode }) => {
       await expect(window.locator('.search-count')).toHaveCount(0)
       await window.keyboard.press('Escape')
 
-      await clickApplicationMenuItem(app, 'Edit', 'Find…')
+      await clickApplicationMenuItem(app, 'Edit', 'Find in Current View…')
       await expect(prompt).toBeFocused()
       await window.keyboard.press('Shift+Enter')
       await expect(window.locator('.search-count')).toHaveText('2 / 3')

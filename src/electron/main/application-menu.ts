@@ -1,7 +1,14 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import type { FindMenuCommand, NotesMenuCommand, NotesMenuState, TabMenuCommand, TabMenuState } from '../../shared/ipc'
+import type {
+  FindMenuCommand,
+  NotesMenuCommand,
+  NotesMenuState,
+  OutlineCommand,
+  TabMenuCommand,
+  TabMenuState,
+} from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -21,6 +28,7 @@ export interface ApplicationMenuState {
   appearance: AppearancePreference
   notes: NotesMenuState
   tabs: TabMenuState
+  outline: readonly OutlineCommand[]
 }
 
 export interface ApplicationMenuActions {
@@ -37,6 +45,7 @@ export interface ApplicationMenuActions {
   setAppearance: (appearance: AppearancePreference) => void
   notesCommand: (command: NotesMenuCommand) => void
   findCommand: (command: FindMenuCommand) => void
+  outlineCommand: (command: OutlineCommand) => void
   tabCommand: (command: TabMenuCommand) => void
 }
 
@@ -78,6 +87,14 @@ export function applicationMenuTemplate(
   // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
   const available = state.tabs.available && !state.modalOpen
   const canChangeTab = available && state.tabs.multiple
+  const standard = !state.vimEnabled
+  const separator = { type: 'separator' as const }
+  const item = (label: string, command: OutlineCommand, accelerator?: string): MenuItemConstructorOptions => ({
+    label,
+    enabled: !state.modalOpen && state.outline.includes(command),
+    ...(accelerator ? { accelerator, registerAccelerator: false } : {}),
+    click: () => actions.outlineCommand(command),
+  })
   return [
     {
       label: 'Tree',
@@ -162,8 +179,20 @@ export function applicationMenuTemplate(
     {
       label: 'Edit',
       submenu: [
+        ...(standard
+          ? [
+              item('Undo', 'undo', 'Cmd+Z'),
+              item('Redo', 'redo', 'Shift+Cmd+Z'),
+              separator,
+              item('Cut', 'cut', 'Cmd+X'),
+              item('Copy', 'copy', 'Cmd+C'),
+              item('Paste', 'paste', 'Cmd+V'),
+              item('Select All', 'selectAll', 'Cmd+A'),
+              separator,
+            ]
+          : []),
         {
-          label: 'Find…',
+          label: standard ? 'Find in Current View…' : 'Find…',
           enabled: !state.modalOpen,
           accelerator: commandAccelerator('find'),
           registerAccelerator: false,
@@ -184,7 +213,7 @@ export function applicationMenuTemplate(
           click: () => actions.findCommand('previous'),
         },
         {
-          label: 'Search…',
+          label: standard ? 'Search All Notes…' : 'Search…',
           enabled: !state.modalOpen,
           accelerator: commandAccelerator('search-all-nodes'),
           registerAccelerator: false,
@@ -200,9 +229,37 @@ export function applicationMenuTemplate(
         },
       ],
     },
+    ...(standard
+      ? [
+          {
+            label: 'Outline',
+            submenu: [
+              item('Add Item Below', 'below'),
+              item('Add Child', 'child'),
+              separator,
+              item('Indent', 'indent', 'Tab'),
+              item('Outdent', 'outdent', 'Shift+Tab'),
+              item('Move to…', 'move'),
+              separator,
+              item('Toggle Star', 'star'),
+              item('Toggle Mark', 'mark'),
+              item('Strikethrough', 'strike', 'Cmd+Enter'),
+              separator,
+              item('Cut Branch', 'cutBranch'),
+              item('Copy Branch', 'copyBranch'),
+              item('Paste Branch', 'pasteBranch'),
+              item('Duplicate Branch', 'duplicate'),
+              separator,
+              item('Delete Branch', 'delete'),
+              item('Show Archive', 'archive'),
+            ],
+          },
+        ]
+      : []),
     {
       label: 'View',
       submenu: [
+        ...(standard ? [item('Command Panel…', 'commands', 'Cmd+Shift+P'), separator] : []),
         {
           label: state.tabs.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
           enabled: available && state.tabs.hasColumn,
@@ -249,5 +306,13 @@ export function applicationMenuTemplate(
         },
       ],
     },
+    ...(standard
+      ? [
+          {
+            label: 'Help',
+            submenu: [item('Tree Shortcuts', 'help'), item('Command Panel…', 'commands', 'Cmd+Shift+P')],
+          },
+        ]
+      : []),
   ]
 }

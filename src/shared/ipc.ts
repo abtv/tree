@@ -66,6 +66,7 @@ export const ipcChannels = {
   showReplacedNotesFolder: 'tree:notes-show-replaced-folder',
   setNotesMenuState: 'tree:notes-set-menu-state',
   setTabMenuState: 'tree:set-tab-menu-state',
+  setOutlineMenuState: 'tree:set-outline-menu-state',
 } as const
 
 /** Main-to-renderer notifications: menu commands, preference changes, the quit handshake and notes archive progress. */
@@ -83,6 +84,7 @@ export const ipcEvents = {
   notesProgress: 'tree:notes-progress',
   notesMenuCommand: 'tree:notes-menu-command',
   findMenuCommand: 'tree:find-menu-command',
+  outlineCommand: 'tree:outline-command',
   tabMenuCommand: 'tree:tab-menu-command',
   quitRequested: 'tree:quit-requested',
   quitFailed: 'tree:quit-failed',
@@ -158,6 +160,46 @@ export interface NotesMenuState {
 export type NotesMenuCommand = 'export' | 'import'
 // The one list of the Find menu commands: the type and its runtime check both come from it.
 const FIND_MENU_COMMANDS = ['find', 'next', 'previous', 'all'] as const
+
+export const outlineCommands = [
+  'undo',
+  'redo',
+  'cut',
+  'copy',
+  'paste',
+  'selectAll',
+  'below',
+  'child',
+  'indent',
+  'outdent',
+  'move',
+  'star',
+  'mark',
+  'strike',
+  'copyBranch',
+  'cutBranch',
+  'pasteBranch',
+  'duplicate',
+  'delete',
+  'archive',
+  'commands',
+  'help',
+] as const
+export type OutlineCommand = (typeof outlineCommands)[number]
+
+export function isOutlineCommand(value: unknown): value is OutlineCommand {
+  return (outlineCommands as readonly unknown[]).includes(value)
+}
+
+export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= outlineCommands.length &&
+    new Set(value).size === value.length &&
+    Array.from(value).every(isOutlineCommand)
+  )
+}
+
 // The one list of the tab menu commands: the type and its runtime check both come from it.
 const TAB_MENU_COMMANDS = ['close-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
 // The one list of the tab menu state fields: the type, its runtime check and its comparison all come from it.
@@ -290,6 +332,8 @@ export interface TreeApi {
   getAgentEnabled?: () => Promise<boolean>
   onAgentEnabledChanged?: (listener: (enabled: boolean) => void) => () => void
   onFindMenuCommand?: (listener: (command: FindMenuCommand) => void) => () => void
+  onOutlineCommand?: (listener: (command: OutlineCommand) => void) => () => void
+  setOutlineMenuState?: (enabled: readonly OutlineCommand[]) => Promise<void>
   onTabMenuCommand?: (listener: (command: TabMenuCommand) => void) => () => void
   setTabMenuState?: (state: TabMenuState) => Promise<void>
   /** Notes export and import (PRODUCT §25); one operation runs at a time. */

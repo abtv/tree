@@ -53,6 +53,180 @@ function ids(...values: string[]): () => string {
 }
 
 describe('event-supplied paste source', () => {
+  // @requirement PRODUCT.md §13.1
+  it('replaces selected text and links only after a successful read, in one history step', async () => {
+    const url = 'https://example.com'
+    const services = loadedState(
+      { roots: [{ id: 'a', text: 'a link here', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids('next'), new FakeClock())
+    await store.initialize()
+    const before = store.getSnapshot() as ReadySnapshot
+
+    await store.paste('a', 2, undefined, 6)
+    await expect(
+      store.paste(
+        'a',
+        2,
+        async () => {
+          throw new Error('read failed')
+        },
+        6,
+      ),
+    ).rejects.toThrow('read failed')
+
+    expect(store.getSnapshot()).toEqual(before)
+    expect(store.canUndo).toBe(false)
+
+    await store.paste('a', 2, async () => ({ kind: 'text', text: url, links: [{ start: 0, end: url.length, url }] }), 6)
+
+    expect(store.getSnapshot()).toMatchObject({
+      document: { roots: [{ text: `a ${url} here`, links: [{ start: 2, end: 2 + url.length, url }] }] },
+      focus: { nodeId: 'a', cursor: 2 + url.length },
+    })
+
+    store.undo()
+
+    expect((store.getSnapshot() as ReadySnapshot).document).toEqual(before.document)
+    expect(store.canUndo).toBe(false)
+  })
+
+  it.each(['plain', 'rich'] as const)(
+    'keeps a %s pasted URL when replacing text breaks the surrounding link',
+    async (kind) => {
+      const url = 'https://example.com'
+      const pasted = 'https://paste.example'
+      const prefix = kind === 'rich' ? 'see:' : ''
+      const services = loadedState(
+        { roots: [{ id: 'a', text: url, links: [{ start: 0, end: url.length, url }], children: [] }] },
+        { currentParentId: null, selectedNodeId: 'a' },
+      )
+      const store = new EditorStore(services, ids(), new FakeClock())
+      await store.initialize()
+      const start = 5 + prefix.length
+
+      await store.paste(
+        'a',
+        5,
+        async () => ({
+          kind: 'text',
+          text: prefix + pasted,
+          ...(kind === 'rich'
+            ? { links: [{ start: prefix.length, end: prefix.length + pasted.length, url: pasted }] }
+            : {}),
+        }),
+        6,
+      )
+
+      expect(store.getSnapshot()).toMatchObject({
+        document: {
+          roots: [
+            {
+              text: 'https' + prefix + pasted + '//example.com',
+              links: [{ start, end: start + pasted.length, url: pasted }],
+            },
+          ],
+        },
+        focus: { nodeId: 'a', cursor: start + pasted.length },
+      })
+    },
+  )
+
+  it('keeps a partially replaced URL clickable, shifts the next address and restores both on undo', async () => {
+    const url = 'https://old.example/a'
+    const other = 'https://example.com'
+    const services = loadedState(
+      {
+        roots: [
+          {
+            id: 'a',
+            text: url + ' ' + other,
+            links: [
+              { start: 0, end: url.length, url },
+              { start: url.length + 1, end: url.length + 1 + other.length, url: other },
+            ],
+            children: [],
+          },
+        ],
+      },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
+    const before = store.getSnapshot() as ReadySnapshot
+    const changed = 'https://newer.example/a'
+
+    await store.paste('a', 8, async () => ({ kind: 'text', text: 'newer' }), 11)
+
+    expect(store.getSnapshot()).toMatchObject({
+      document: {
+        roots: [
+          {
+            text: changed + ' ' + other,
+            links: [
+              { start: 0, end: changed.length, url: changed },
+              { start: changed.length + 1, end: changed.length + 1 + other.length, url: other },
+            ],
+          },
+        ],
+      },
+    })
+
+    store.undo()
+
+    expect((store.getSnapshot() as ReadySnapshot).document).toEqual(before.document)
+  })
+
+  it.each([
+    [6, 'aXdef!'],
+    [0, '!aXdef'],
+  ] as const)('preserves a queued selection when an earlier paste at %i is outside it', async (cursor, expected) => {
+    const services = loadedState(
+      { roots: [{ id: 'a', text: 'abcdef', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
+
+    const first = store.paste('a', cursor, async () => ({ kind: 'text', text: '!' }))
+    const second = store.paste('a', 1, async () => ({ kind: 'text', text: 'X' }), 3)
+    await Promise.all([first, second])
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: expected }] } })
+  })
+
+  it('consumes the selection once for rapid cut then paste and preserves the suffix', async () => {
+    const services = loadedState(
+      { roots: [{ id: 'a', text: 'abcdefg', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    services.writeClipboard = async () => undefined
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
+
+    const cut = store.cut('a', 1, 4)
+    const paste = store.paste('a', 1, async () => ({ kind: 'text', text: 'x' }), 4)
+    await Promise.all([cut, paste])
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'axefg' }] } })
+  })
+
+  it('does not replace a selection if the original text changed while the clipboard was pending', async () => {
+    const services = loadedState(
+      { roots: [{ id: 'a', text: 'abcdef', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'a' },
+    )
+    const store = new EditorStore(services, ids(), new FakeClock())
+    await store.initialize()
+
+    const paste = store.paste('a', 1, async () => ({ kind: 'text', text: 'x' }), 4)
+    store.editText('a', 'new text')
+    await paste
+
+    expect(store.getSnapshot()).toMatchObject({ document: { roots: [{ text: 'new text' }] } })
+  })
+
   it('uses the captured source instead of reading the system clipboard', async () => {
     const services = loadedState(
       { roots: [{ id: 'root', text: 'Hello', children: [] }] },
@@ -7025,6 +7199,36 @@ describe('EditorStore', () => {
       expect(rootText(store)).toBe('bca')
       store.undo()
       expect(rootText(store)).toBe('bc')
+    })
+
+    it('rejects a delayed replacement after a multiline paste moves the selection to another row', async () => {
+      const pending = gate()
+      const store = new EditorStore(textState('abcdef'), ids('next'), new FakeClock())
+      await store.initialize()
+
+      const split = store.paste('root', 0, async () => ({ kind: 'text', text: '1234567\nZ' }))
+      const replace = store.paste(
+        'root',
+        2,
+        async () => {
+          await pending.promise
+          return { kind: 'text', text: 'X' }
+        },
+        4,
+      )
+      await split
+      store.selectNode('root', 0)
+      pending.open()
+      await replace
+
+      expect(store.getSnapshot()).toMatchObject({
+        document: { roots: [{ text: '1234567' }, { text: 'Zabcdef' }] },
+        operationError: 'The paste could not finish because editing continued.',
+      })
+
+      store.undo()
+
+      expect(rootText(store)).toBe('abcdef')
     })
 
     it.each(['first', 'second'] as const)(

@@ -25,6 +25,9 @@ import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
 import { NodeInput } from './NodeInput'
 import { AgentStatus } from './AgentStatus'
+import type { OutlineCommand } from '../shared/ipc'
+import { availableOutlineCommands, useStandardTextTarget } from './standard-actions'
+import { BranchStatus, StandardTools } from './StandardTools'
 import { SearchPrompt } from './SearchPrompt'
 import { findPromptComposition } from './editor-composition'
 import { createBlankPressFocus } from './blank-press-focus'
@@ -214,8 +217,11 @@ export function App({
     (command: VimFoldCommand, nodeId: string): void => store.applyFold(command, nodeId),
     [store],
   )
+  const standardEnabled = workspaceTabsAvailable && !vimEnabled
   const {
     bindings: nodeInputBindings,
+    shiftFocusedNode,
+    setSelectAllNodeId,
     dragFreeze,
     setVimEditing,
     isEditorComposing,
@@ -225,6 +231,7 @@ export function App({
     restoreSearchFocus,
     readSearchCaret,
   } = useNodeInputBindings({
+    standardActions: standardEnabled,
     store,
     selectedNodeId,
     focus,
@@ -321,7 +328,16 @@ export function App({
         : undefined,
     [workspaceTabsAvailable, workspaceTabsReady],
   )
+  const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
+  const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
+  const archive = trashOpen ? trashStore : undefined
   const { bindInput: bindCommandInput, ...commandPanel } = useCommandPanel({
+    standard: standardEnabled
+      ? {
+          enabled: availableOutlineCommands({ store, archive, session: vimTextCommandState, textTarget }),
+          run: (command) => standardCommand.current?.(command),
+        }
+      : undefined,
     readOnly: trashOpen,
     showArchive,
     showAbout,
@@ -738,23 +754,8 @@ export function App({
   const showsTabColumn = hasTabColumn && !tabColumnHidden
   const tabColumnAction = showsTabColumn ? 'Hide Sidebar' : 'Show Sidebar'
 
-  return (
-    <main
-      ref={activeLineRoot}
-      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
-        showsTabColumn ? ' tree-app-tab-column' : ''
-      }`}
-      style={tabColumnStyle(store.getTabColumnWidth())}
-      onMouseDown={(event) => blankPress.press(event.nativeEvent)}
-      onContextMenu={() => blankPress.contextMenu()}
-      onMouseUp={() => blankPress.settle()}
-      onKeyDownCapture={() => blankPress.settle()}
-      onKeyDown={(event) => {
-        // Cmd+P asks Claude in a node editor (`docs/PRODUCT.md` §28.1); elsewhere it does nothing.
-        // Tree has no print command, so the shortcut never opens the browser's Print dialog.
-        if (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'p') event.preventDefault()
-      }}
-    >
+  const content = (
+    <>
       {showsTabColumn ? (
         <WorkspaceTabBar
           document={state.document}
@@ -787,6 +788,7 @@ export function App({
           statusTarget={outlineStatusTarget}
           onBlockedEdit={() => showReadOnlyNotice.current?.()}
           controlsRef={outlineControls}
+          onTextSelection={setArchiveRange}
           onClose={closeTrashView}
           branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}
           onHistory={(action) => {
@@ -977,6 +979,7 @@ export function App({
         <div className="status-notifications">
           {workspaceTabsAvailable && <NoteSizeStatus shortcuts={shortcuts} />}
           {trashOpen && !!deletedRoots?.length && <ReadOnlyNotice ref={showReadOnlyNotice} />}
+          <BranchStatus />
           {state.saveError === undefined ? null : (
             <span className="save-error" role="status">
               {SAVE_ERROR_PREFIX} {state.saveError}
@@ -1059,6 +1062,45 @@ export function App({
           onClose={() => setPreviewAttachmentId(undefined)}
         />
       )}
+    </>
+  )
+
+  return (
+    <main
+      ref={activeLineRoot}
+      className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
+        showsTabColumn ? ' tree-app-tab-column' : ''
+      }`}
+      style={tabColumnStyle(store.getTabColumnWidth())}
+      onMouseDown={(event) => blankPress.press(event.nativeEvent)}
+      onContextMenu={() => blankPress.contextMenu()}
+      onMouseUp={() => blankPress.settle()}
+      onKeyDownCapture={() => blankPress.settle()}
+      onKeyDown={(event) => {
+        // Cmd+P asks Claude in a node editor (`docs/PRODUCT.md` §28.1); elsewhere it does nothing.
+        // Tree has no print command, so the shortcut never opens the browser's Print dialog.
+        if (shortcuts.isPrimary(event) && !event.shiftKey && event.key.toLowerCase() === 'p') event.preventDefault()
+      }}
+    >
+      <StandardTools
+        enabled={standardEnabled}
+        blocked={updateBlocked || globalSearchOpen}
+        panelOpen={commandPanel.open}
+        tabId={tabs.tabs[tabs.active]?.id}
+        runRef={standardCommand}
+        textTarget={textTarget}
+        shiftFocusedNode={shiftFocusedNode}
+        setSelectAllNodeId={setSelectAllNodeId}
+        outlineControls={outlineControls}
+        store={store}
+        archive={archive}
+        session={vimTextCommandState}
+        showArchive={showArchive}
+        commands={commandPanel.openPanel}
+        search={() => searchAction.current('all')}
+      >
+        {content}
+      </StandardTools>
     </main>
   )
 }

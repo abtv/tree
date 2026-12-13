@@ -462,7 +462,7 @@ test(
 
     await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])
 
-    await visitSearch(first.window, 'Alpha one', () => clickApplicationMenuItem(first.app, 'Edit', 'Search…'))
+    await visitSearch(first.window, 'Alpha one', () => clickApplicationMenuItem(first.app, 'Edit', 'Search All Notes…'))
 
     await expect(tabs(first.window)).toHaveCount(3)
     await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])

@@ -20,6 +20,7 @@ import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 
 interface PointerHandlerDeps {
+  standardActions?: boolean
   store: EditorStore
   capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
   persistenceLocked: boolean
@@ -122,7 +123,14 @@ export function createPointerHandlers(
       void window.treeApi
         .showEditorContextMenu(request)
         .then((command) =>
-          executeEditorContextMenuCommand(command, store, node, input, vimTextCommandState, setSelectAllNodeId),
+          executeEditorContextMenuCommand(
+            command,
+            store,
+            node,
+            input,
+            deps.standardActions ? undefined : vimTextCommandState,
+            setSelectAllNodeId,
+          ),
         )
         .catch((error: unknown) => store.reportError(error))
     },
@@ -228,9 +236,12 @@ export function createPointerHandlers(
       event.preventDefault()
       prepareVimCommand(vimTextCommandState, 'text-edit', event.currentTarget)
       const source = capturePasteClipboard?.(event.clipboardData)
-      void store
-        .paste(node.id, getCaret(event.currentTarget), source)
-        .catch((error: unknown) => store.reportError(error))
+      const selection = deps.standardActions ? getSelectionRange(event.currentTarget) : undefined
+      const paste =
+        selection && selection.end > selection.start
+          ? store.paste(node.id, selection.start, source, selection.end)
+          : store.paste(node.id, getCaret(event.currentTarget), source)
+      void paste.catch((error: unknown) => store.reportError(error))
     },
     onSelect: (event: SyntheticEvent<HTMLElement>) => {
       if (vimMode === 'normal') return

@@ -2704,7 +2704,7 @@ describe('App', () => {
     })
 
     // @requirement PRODUCT.md §20.2.2
-    it('routes Cmd+Backspace and Cmd+Z through the store when Vim editing is disabled', async () => {
+    it('routes Cmd+Backspace and Cmd+Z through the browser store when Vim editing is disabled', async () => {
       const store = await createSeededStore(
         {
           roots: [
@@ -2714,7 +2714,7 @@ describe('App', () => {
         },
         { currentParentId: null, selectedNodeId: 'sibling' },
       )
-      renderReact(<App initialVimEnabled={false} store={store} />)
+      renderReact(<App initialVimEnabled={false} workspaceTabsAvailable={false} store={store} />)
 
       fireEvent.keyDown(screen.getByRole('textbox', { name: 'Node 2' }), { key: 'Backspace', metaKey: true })
 

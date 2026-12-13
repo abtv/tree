@@ -19,6 +19,7 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/renderer-input-lock.ts', registrations: 1, role: 'owner', covers: 'every key while locked' },
   { module: 'renderer/use-workspace-tabs.ts', registrations: 1, role: 'owner', covers: 'tab shortcuts and gt' },
   { module: 'renderer/use-node-list-drag.ts', registrations: 1, role: 'owner', covers: 'Escape during a drag' },
+  { module: 'renderer/StandardTools.tsx', registrations: 1, role: 'owner', covers: 'branch menus, move and shortcuts' },
   { module: 'renderer/use-command-panel.ts', registrations: 1, role: 'owner', covers: 'the command panel' },
   { module: 'renderer/GlobalSearchPopup.tsx', registrations: 1, role: 'owner', covers: 'Global Search' },
   { module: 'renderer/use-local-search.ts', registrations: 1, role: 'owner', covers: 'Find' },
