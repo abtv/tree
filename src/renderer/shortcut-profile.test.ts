@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { APPLE_SHORTCUTS, OTHER_SHORTCUTS, isMappedPrimaryKey, shortcutProfile } from './shortcut-profile'
+import {
+  APPLE_SHORTCUTS,
+  OTHER_SHORTCUTS,
+  isMappedPrimaryKey,
+  matchesShortcut,
+  shortcutProfile,
+} from './shortcut-profile'
 
 interface Flags {
   metaKey: boolean
@@ -45,6 +51,23 @@ describe('apple shortcut profile', () => {
   it('formats shortcut labels with the Command symbol', () => {
     expect(APPLE_SHORTCUTS.format({ key: 'Q' })).toBe('⌘Q')
     expect(APPLE_SHORTCUTS.format({ key: 'p', shift: true })).toBe('⇧⌘P')
+  })
+
+  // @requirement PRODUCT.md §20.2.30
+  it.each([
+    { key: 'L', control: true },
+    { key: 'S', withControl: true },
+  ])('rejects Cmd+$key when the shortcut requires Control', (shortcut) => {
+    const event = {
+      key: shortcut.key.toLowerCase(),
+      code: `Key${shortcut.key}`,
+      metaKey: true,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+    }
+
+    expect(matchesShortcut(APPLE_SHORTCUTS, event, shortcut)).toBe(false)
   })
 
   // @requirement PRODUCT.md §20.2.30

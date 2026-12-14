@@ -130,18 +130,18 @@ describe('application menu template', () => {
     const template = applicationMenuTemplate(state(), actions)
 
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'Outline', 'View', 'Window', 'Help'])
-    for (const [menu, label, command] of [
-      ['Edit', 'Undo', 'undo'],
-      ['Edit', 'Redo', 'redo'],
-      ['Edit', 'Select All', 'selectAll'],
-      ['Edit', 'Cut', 'cut'],
-      ['Edit', 'Copy', 'copy'],
-      ['Edit', 'Paste', 'paste'],
+    for (const [menu, label, command, shortcut] of [
+      ['Edit', 'Undo', 'undo', 'Cmd+Z'],
+      ['Edit', 'Redo', 'redo', 'Shift+Cmd+Z'],
+      ['Edit', 'Select All', 'selectAll', 'Cmd+A'],
+      ['Edit', 'Cut', 'cut', 'Cmd+X'],
+      ['Edit', 'Copy', 'copy', 'Cmd+C'],
+      ['Edit', 'Paste', 'paste', 'Cmd+V'],
       ['Outline', 'Add Child', 'child'],
       ['Outline', 'Add Item Below', 'below'],
-      ['Outline', 'Indent', 'indent'],
-      ['Outline', 'Outdent', 'outdent'],
-      ['Outline', 'Strikethrough', 'strike'],
+      ['Outline', 'Indent', 'indent', 'Tab'],
+      ['Outline', 'Outdent', 'outdent', 'Shift+Tab'],
+      ['Outline', 'Strikethrough', 'strike', 'Cmd+Enter'],
       ['Outline', 'Move to…', 'move'],
       ['Outline', 'Toggle Star', 'star'],
       ['Outline', 'Toggle Mark', 'mark'],
@@ -151,13 +151,14 @@ describe('application menu template', () => {
       ['Outline', 'Paste Branch', 'pasteBranch'],
       ['Outline', 'Duplicate Branch', 'duplicate'],
       ['Outline', 'Delete Branch', 'delete'],
-      ['View', 'Command Panel…', 'commands'],
+      ['View', 'Command Panel…', 'commands', 'Cmd+Shift+P'],
       ['Help', 'Tree Shortcuts', 'help'],
-      ['Help', 'Command Panel…', 'commands'],
+      ['Help', 'Command Panel…', 'commands', 'Cmd+Shift+P'],
     ] as const) {
       const entry = menuItem(template, menu, label)
       expect(entry.enabled).toBe(true)
-      if (entry.accelerator) expect(entry.registerAccelerator).toBe(false)
+      expect(entry.accelerator).toBe(shortcut)
+      if (shortcut) expect(entry.registerAccelerator).toBe(false)
       clickWithChecked(entry, false)
       expect(actions.outlineCommand).toHaveBeenLastCalledWith(command)
     }

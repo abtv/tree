@@ -12,14 +12,39 @@ import {
   removeTextRange,
   pasteText,
   editNodeContent,
+  ensureRoot,
   retainedAttachmentSummary,
   type Document,
   type TreeNode,
 } from './document'
-import { seedEmptyAttachmentSummary } from './document-attachments'
+import { forestAttachmentSummary, seedEmptyAttachmentSummary } from './document-attachments'
 import { requireNode } from './document-index'
 
 describe('derived attachment accounting', () => {
+  // @requirement PRODUCT.md §22.1
+  it('reuses the live counts when Archive contains only text', () => {
+    const document = attachImage(createInitialDocument('root'), 'root', { id: 'image', mimeType: 'image/png' })
+    const archived = deleteNode(insertSiblingAfter(document, 'root', 'note', 'Note'), 'note', true)
+
+    expect(retainedAttachmentSummary(archived)).toBe(attachmentSummary(archived))
+  })
+
+  // @requirement PRODUCT.md §22.1
+  it('counts shared images across notes and Archive once per reference and reuses the result while typing', () => {
+    const attachment = { id: 'shared', mimeType: 'image/png' } as const
+    const document: Document = {
+      roots: [{ id: 'live', text: '', attachment, children: [] }],
+      trash: [{ id: 'archived', text: '', attachment, children: [] }],
+    }
+    const retained = retainedAttachmentSummary(document)
+
+    const edited = editNodeContent(document, 'live', 'Caption', [])
+
+    expect(retained.get('shared')).toBe(2)
+    expect(attachmentSummary(edited).get('shared')).toBe(1)
+    expect(retainedAttachmentSummary(edited)).toBe(retained)
+  })
+
   // @requirement PRODUCT.md §22.1
   it('does not revisit a retained branch when editing live text or deleting another node', () => {
     let reads = 0
@@ -44,9 +69,13 @@ describe('derived attachment accounting', () => {
 
     const edited = editNodeContent(document, 'root', 'Edited', [])
     const deleted = deleteNode(edited, 'remove', true)
+    const withImage = attachImage(document, 'remove', { id: 'image', mimeType: 'image/png' })
+    const archived = deleteNode(withImage, 'remove', true)
 
+    expect(previous).toBe(forestAttachmentSummary(document.trash!))
     expect(retainedAttachmentSummary(edited)).toBe(previous)
     expect(retainedAttachmentSummary(deleted)).toBe(previous)
+    expect(retainedAttachmentSummary(archived).get('image')).toBe(2)
     expect(previous).toEqual(new Map([['image', 1]]))
     expect(reads).toBe(before)
   })
@@ -105,8 +134,10 @@ describe('derived attachment accounting', () => {
     expect(reads).toBe(0)
   })
 
-  it('seeds the initial document summary before its first query', () => {
-    const document = createInitialDocument('root')
+  it.each([
+    ['initial', createInitialDocument('root')],
+    ['replacement', ensureRoot({ roots: [] }, 'root')],
+  ] as const)('seeds the %s root summary before its first query', (_, document) => {
     let reads = 0
     // Instrument the synthetic fixture only, retaining its original value.
     Object.defineProperty(document.roots[0]!, 'attachment', {

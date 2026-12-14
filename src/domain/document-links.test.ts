@@ -381,19 +381,20 @@ describe('link normalization and edit outcomes', () => {
     expect(reconcileLinkTextEdit(url, [link], '')).toEqual({ links: [], createsNewLink: false })
   })
 
-  it('restores a corrected link through its draft without linking the adjacent characters', () => {
+  it.each(['htps://a.test', 'ttps://a.test'])('restores the draft %s without linking adjacent characters', (draft) => {
     const text = `A${url}B`
     const linked = { start: 1, end: 1 + url.length, url }
+    const changed = `A${draft}B`
 
-    const invalid = reconcileLinkTextEdit(text, [linked], 'Ahtps://a.testB')
+    const invalid = reconcileLinkTextEdit(text, [linked], changed)
 
     expect(invalid).toEqual({
       links: [],
-      draft: { start: 1, end: url.length, url: 'htps://a.test' },
+      draft: { start: 1, end: url.length, url: draft },
       createsNewLink: false,
     })
 
-    const restored = reconcileLinkTextEdit('Ahtps://a.testB', [], text, invalid.draft)
+    const restored = reconcileLinkTextEdit(changed, [], text, invalid.draft)
 
     expect(restored).toEqual({ links: [linked], createsNewLink: false })
   })
@@ -858,6 +859,10 @@ describe('Vim case change', () => {
     ]
 
     expect(caseEdits(text, links, start, end, 'upper')).toEqual([{ start, end, inserted: 'ALPHA' }])
+    expect(caseEdits(text, links, 0, text.length, 'upper')).toEqual([
+      { start: first.length, end: secondStart, inserted: ' ALPHA BETA ' },
+      { start: secondStart + second.length, end: text.length, inserted: ' TAIL' },
+    ])
   })
 
   // @requirement PRODUCT.md §20.2.11

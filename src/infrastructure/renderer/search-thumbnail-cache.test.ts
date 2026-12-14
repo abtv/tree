@@ -70,6 +70,7 @@ describe('Search thumbnail decoding', () => {
       resizeQuality: 'high',
     })
     const source = createBitmap.mock.calls[0]![0] as Blob
+    expect(source.type).toBe('image/png')
     expect(new Uint8Array(await source.arrayBuffer())).toEqual(bytes)
     expect(drawImage).not.toHaveBeenCalled()
     expect(transfer).not.toHaveBeenCalled()

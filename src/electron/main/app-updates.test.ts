@@ -84,6 +84,12 @@ describe('desktop app updates', () => {
     expect(updates.getStatus()).toBe('ready')
     expect(updates.isChecking()).toBe(false)
     expect(updates.isNotifying()).toBe(false)
+
+    updates.notAvailable()
+    await updates.checkManually()
+
+    expect(updates.getStatus()).toBeNull()
+    expect(updates.isChecking()).toBe(false)
   })
 
   it('clears prior failures on retry and returns to ready after a failed save', () => {
@@ -330,7 +336,8 @@ describe('desktop app updates', () => {
     expect(statuses.at(-1)).toBe('available')
   })
 
-  it('replaces both failures with the manual check result without retrying the download', async () => {
+  // @requirement PRODUCT.md §26
+  it.each(['manual', 'online'])('clears both failures on a successful %s check', async (origin) => {
     const { updates, ports } = harness()
     ports.download.mockRejectedValueOnce(new Error('transfer interrupted'))
     ports.check
@@ -342,11 +349,30 @@ describe('desktop app updates', () => {
     expect(updates.getStatus()).toBe('download-failed')
     await updates.check()
     expect(updates.getStatus()).toBe('failed')
-    await updates.checkManually()
+
+    if (origin === 'manual') await updates.checkManually()
+    else await updates.check('online')
 
     expect(ports.notifyCheck).not.toHaveBeenCalled()
     expect(updates.getStatus()).toBe('available')
     expect(ports.download).toHaveBeenCalledOnce()
+  })
+
+  // @requirement PRODUCT.md §26
+  it('publishes the waiting status as soon as a manual check joins a background check', async () => {
+    const { updates, ports } = harness()
+    updates.available('1.2.4')
+    const background = updates.check()
+    const states: unknown[] = []
+    ports.changed.mockImplementation(() => states.push(updates.getStatus()))
+
+    const manual = updates.checkManually()
+    const waiting = states[0]
+    await Promise.all([background, manual])
+
+    expect(waiting).toBeNull()
+    expect(states.at(-1)).toBe('available')
+    expect(ports.check).toHaveBeenCalledOnce()
   })
 
   // @requirement PRODUCT.md §26

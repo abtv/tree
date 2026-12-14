@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ipcChannels, ipcEvents, type AgentAnswer } from '../../shared/ipc'
+import { ipcChannels, ipcEvents, outlineCommands, type AgentAnswer } from '../../shared/ipc'
 import type { FileServices } from '../../infrastructure/main/file-services'
 import type { NativeClipboard } from '../../infrastructure/main/clipboard'
 import { registerIpcHandlers, type IpcHandlerDependencies, type IpcInvokeEvent } from './ipc-handlers'
@@ -1108,7 +1108,7 @@ describe('main IPC handlers', () => {
     vi.mocked(fileServices.readAttachmentDimensions).mockResolvedValueOnce([{ width: 4, height: 3 }, null])
 
     for (const ids of [undefined, 'image-1', [], ['../escape'], [1], tooMany]) {
-      await expect(Promise.resolve().then(() => read(event, ids))).rejects.toThrow()
+      await expect(Promise.resolve().then(() => read(event, ids))).rejects.toThrow('Attachment IDs')
     }
     await expect(
       Promise.resolve().then(() => read({ senderFrame: { url: 'https://untrusted.test/' } }, ['image-1'])),
@@ -1227,16 +1227,19 @@ it('accepts only bounded distinct outline commands from the trusted window', () 
   const invoke = handlers.get(ipcChannels.setOutlineMenuState)!
   const event = { senderFrame: { url: rendererUrl } }
   const valid = ['undo', 'child', 'cutBranch']
+  const states = [valid, [], [...outlineCommands]]
+  const invalidStates = [null, {}, 'undo', ['quit'], [0], ['undo', 'quit'], ['undo', 'undo'], Array(100).fill('undo')]
 
-  invoke(event, valid)
-  for (const invalid of [null, {}, 'undo', ['quit'], [0], ['undo', 'undo'], Array(100).fill('undo')]) {
+  for (const state of states) invoke(event, state)
+
+  for (const invalid of invalidStates) {
     expect(() => invoke(event, invalid)).toThrow('Invalid outline menu state.')
   }
   expect(() => invoke(event, valid, 'extra')).toThrow('This request takes no arguments.')
   expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, valid)).toThrow(
     'Untrusted renderer IPC call.',
   )
-  expect(setOutlineMenuState).toHaveBeenCalledExactlyOnceWith(valid)
+  expect(setOutlineMenuState.mock.calls).toEqual(states.map((state) => [state]))
 })
 
 // @requirement PRODUCT.md §27.1

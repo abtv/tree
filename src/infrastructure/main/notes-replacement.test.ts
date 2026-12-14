@@ -269,17 +269,20 @@ describe('notes replacement', () => {
     expect(await readFile(join(folder!, 'attachments', 'orphan.png'), 'utf8')).toBe('orphan')
   })
 
-  it('refuses an incomplete staging directory and changes nothing', async () => {
+  // @requirement PRODUCT.md §25.4
+  it.each(['document.json', 'attachments'])('refuses staging without %s and changes nothing', async (missing) => {
     const layout = await userData()
     await seedOldNotes(layout)
+    const partial = join(layout.importDirectory, 'partial')
+    await mkdir(partial, { recursive: true })
+    if (missing === 'document.json') await mkdir(join(partial, 'attachments'))
+    else await writeFile(join(partial, 'document.json'), 'new document')
 
-    await mkdir(join(layout.importDirectory, 'partial'), { recursive: true })
-    await writeFile(join(layout.importDirectory, 'partial', 'document.json'), 'new document')
+    const replacement = commitReplacement(nodeReplacementFileSystem, layout, 'partial', NOW)
 
-    await expect(commitReplacement(nodeReplacementFileSystem, layout, 'partial', NOW)).rejects.toThrow(
-      'The prepared notes are incomplete.',
-    )
+    await expect(replacement).rejects.toThrow('The prepared notes are incomplete.')
     expect(await readFile(join(layout.dataDirectory, 'document.json'), 'utf8')).toBe('old document.json')
+    expect(await readFile(join(layout.dataDirectory, 'attachments', 'old.png'), 'utf8')).toBe('old image')
     expect(await sortedEntries(layout.importDirectory)).toEqual(['partial'])
   })
 

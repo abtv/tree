@@ -1140,8 +1140,9 @@ describe('attachment durability', () => {
       } as unknown as Awaited<ReturnType<typeof open>>
     })
 
-    await services.writeAttachment('durable', bytes)
+    const result = await services.writeAttachment('durable', bytes)
 
+    expect(result).toBe('written')
     expect(events).toEqual(['write', 'sync-file', 'close-file', 'sync-directory', 'close-directory'])
     expect(new Uint8Array(await readFile(join(directory, 'attachments', 'durable.png')))).toEqual(bytes)
   })
@@ -1510,7 +1511,7 @@ describe('notes export and import support', () => {
 
     await expect(restarted.load()).resolves.toEqual(imported)
 
-    expect(restarted.takeRecoveredReplacement()).toEqual({
+    expect(restarted.takeRecoveredReplacement()).toStrictEqual({
       replacedFolder: join(userData, 'Replaced Notes', 'interrupted'),
     })
     expect(restarted.takeRecoveredReplacement()).toBeUndefined()
@@ -1715,7 +1716,8 @@ describe('notes export and import support', () => {
     )
   })
 
-  it('leaves the notes unchanged and staging in place when replacement fails before its journal', async () => {
+  // @requirement PRODUCT.md §25.4
+  it('keeps the old notes writable and staging available for cleanup when replacement fails before its journal', async () => {
     const { directory, services } = await archiveServicesForTest()
 
     await services.load()
@@ -1730,10 +1732,17 @@ describe('notes export and import support', () => {
 
     await expect(services.replaceNotes(staging)).rejects.toThrow('disk full')
 
-    await services.save(saved)
-
+    expect(services.isNotesRecoveryRequired()).toBe(false)
     expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(saved)
     await expect(stat(join(staging, 'document.json'))).resolves.toBeDefined()
+
+    const edited = stateWithoutImage('Edited after failure')
+
+    await services.discardStagingDirectory(staging)
+    await services.save(edited)
+
+    await expect(stat(staging)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(JSON.parse(await readFile(join(directory, 'document.json'), 'utf8'))).toEqual(edited)
   })
 
   it('snapshots the document files so a later save cannot change what export reads', async () => {

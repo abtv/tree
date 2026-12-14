@@ -475,6 +475,10 @@ describe('agentUsage', () => {
     expect(agentUsage({ type: 'result', result: 'Answer' })).toBeUndefined()
   })
 
+  it.each([null, [], 'unavailable'])('ignores malformed usage %j', (usage) => {
+    expect(agentUsage({ type: 'result', usage })).toBeUndefined()
+  })
+
   // @requirement PRODUCT.md §28.5
   it('counts cache tokens as input, names the model with most output and counts denied tool calls', () => {
     const usage = agentUsage({
@@ -869,6 +873,7 @@ describe('createAgentRunner', () => {
       1,
       assistant({ input_tokens: 1000 }),
       assistant({ input_tokens: 2000, cache_read_input_tokens: 7000, cache_creation_input_tokens: 1000 }),
+      { type: 'user', message: { usage: { input_tokens: 1 } } },
       result({
         usage: { input_tokens: 3000, output_tokens: 40 },
         modelUsage: { 'claude-haiku-example': { outputTokens: 40, contextWindow: 200_000 } },
@@ -897,6 +902,22 @@ describe('createAgentRunner', () => {
     await answer(1, assistant({ input_tokens: 1000 }), result())
 
     await expect(pending).resolves.toStrictEqual({ text: 'Answer' })
+  })
+
+  // @requirement PRODUCT.md §28.5
+  it.each([
+    { modelUsage: undefined, expected: {} },
+    { modelUsage: { haiku: null }, expected: { model: 'haiku' } },
+  ])('keeps token counts without usable model details (case %#)', async ({ modelUsage, expected }) => {
+    const pending = createRunner().ask('Question', 'parent-1')
+    await discover()
+
+    await answer(1, { type: 'assistant' }, result({ usage: { output_tokens: 40 }, modelUsage }))
+
+    await expect(pending).resolves.toStrictEqual({
+      text: 'Answer',
+      usage: { ...expected, inputTokens: 0, outputTokens: 40, deniedTools: 0, effort: 'medium' },
+    })
   })
 
   // @requirement PRODUCT.md §28.5
@@ -965,6 +986,8 @@ describe('createAgentRunner', () => {
 
     expect(await Promise.race([outcome, settle()])).toBe(failure)
     runner.cancelAll()
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
+
     expect(running.kill).not.toHaveBeenCalled()
   })
 
@@ -1177,6 +1200,25 @@ describe('createAgentRunner', () => {
   })
 
   // @requirement PRODUCT.md §28.3
+  it('does not restart termination when the timeout expires during cancellation', async () => {
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    const pending = createRunner().ask('Question', 'parent-1', controller.signal)
+    const rejected = expect(pending).rejects.toThrow('The request was canceled.')
+    await discover()
+    const running = await child(1)
+    running.kill.mockImplementation(() => true)
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 - 1000)
+
+    controller.abort()
+    await vi.advanceTimersByTimeAsync(1000)
+    running.emit('close', null, 'SIGTERM')
+
+    await rejected
+    expect(running.kill.mock.calls).toEqual([['SIGTERM']])
+  })
+
+  // @requirement PRODUCT.md §28.3
   it.each([
     { exitCode: 0, signalCode: null },
     { exitCode: null, signalCode: 'SIGTERM' },
@@ -1338,6 +1380,7 @@ describe('createAgentRunner', () => {
     ['a model message', [assistant({ input_tokens: 1000 }), init(), result()]],
     ['a tool result', [{ type: 'user', message: { content: [{ type: 'tool_result', content: 'Found' }] } }, init()]],
     ['a tool list that Tree cannot read', [init('ToolSearch'), result()]],
+    ['a non-system init', [{ ...init(), type: 'assistant' }, result()]],
   ])('stops a request whose run writes %s before it reports its tools', async (_name, events) => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
@@ -1352,8 +1395,10 @@ describe('createAgentRunner', () => {
   it('waits for the tool list through events that no model wrote', async () => {
     const pending = createRunner().ask('Question', 'parent-1')
     await discover()
+    const running = await child(1)
 
-    await respond(1, { type: 'system', subtype: 'hook_started' }, { type: 'rate_limit_event' }, init(), result())
+    running.stdout.emit('data', 'null\n')
+    running.emitEvents({ type: 'system', subtype: 'hook_started' }, { type: 'rate_limit_event' }, init(), result())
 
     await expect(pending).resolves.toMatchObject({ text: 'Answer' })
   })
@@ -1394,6 +1439,7 @@ describe('createAgentRunner', () => {
     ['an answer', [result()]],
     ['a model message', [assistant({ input_tokens: 1000 }), init()]],
     ['a tool list that Tree cannot read', [init({ tools: ['ToolSearch'] })]],
+    ['a non-system init', [{ ...init(), type: 'assistant' }]],
   ])('reports a discovery run that writes %s before it reports its tools', async (_name, events) => {
     const runner = createRunner()
 
@@ -1440,6 +1486,7 @@ describe('createAgentRunner', () => {
     await discover()
     await child(2)
 
+    runner.cancelAll()
     runner.cancelAll()
 
     expect((await settled).map((outcome) => outcome.status)).toEqual(['rejected', 'rejected'])

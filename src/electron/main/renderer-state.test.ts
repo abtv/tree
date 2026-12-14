@@ -39,6 +39,18 @@ describe('renderer-reported state', () => {
     }).toEqual(initial)
   })
 
+  it('updates the available outline commands when a command changes or the list shrinks', () => {
+    const state = new RendererState(() => null)
+    state.setOutlineMenu(['undo', 'indent'])
+
+    expect(state.setOutlineMenu(['undo', 'outdent'])).toBe(true)
+    expect(state.outlineMenu).toEqual(['undo', 'outdent'])
+    expect(state.setOutlineMenu(['undo', 'outdent'])).toBe(false)
+
+    expect(state.setOutlineMenu(['undo'])).toBe(true)
+    expect(state.outlineMenu).toEqual(['undo'])
+  })
+
   it('reports a changed menu state only when a field differs from the stored one', () => {
     const state = new RendererState(() => null)
 

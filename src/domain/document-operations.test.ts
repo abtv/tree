@@ -58,13 +58,26 @@ it('archives an entire large cut in sibling order ahead of older branches and ke
 // @requirement PRODUCT.md §22.1
 it('releases only matching cut roots and shares unrelated branches and the live index in a large archive', () => {
   const roots = [{ id: 'keep', text: 'Keep', children: [] }]
+  let retainedReads = 0
   const trash = Array.from({ length: 500 }, (_, i) => ({
     id: `root-${i}`,
     text: 'Identical text',
-    children: [{ id: `child-${i}`, text: '', attachment, children: [] }],
+    children: [
+      {
+        id: `child-${i}`,
+        text: '',
+        get attachment() {
+          if (i === 1) retainedReads += 1
+          return attachment
+        },
+        children: [],
+      },
+    ],
   }))
   const document = { roots, trash }
   const before = retainedAttachmentSummary(document)
+  const live = attachmentSummary(document)
+  const reads = retainedReads
 
   expect(releaseMovedNodes(document, [{ ...trash[0]! }])).toBe(document)
   const result = releaseMovedNodes(document, [trash[0]!, trash[499]!])
@@ -74,7 +87,9 @@ it('releases only matching cut roots and shares unrelated branches and the live 
   expect(result.trash).toHaveLength(498)
   expect(result.trash?.[0]).toBe(trash[1])
   expect(result.trash?.at(-1)).toBe(trash[498])
+  expect(attachmentSummary(result)).toBe(live)
   expect(retainedAttachmentSummary(result).get(attachment.id)).toBe(498)
+  expect(retainedReads).toBe(reads)
   expect(before.get(attachment.id)).toBe(500)
 })
 const link = { start: 0, end: url.length, url }
@@ -298,6 +313,15 @@ describe('document operation content and retention outcomes', () => {
     expect(ensureRoot(document, 'new')).toBe(document)
   })
 
+  // @requirement PRODUCT.md §20.16
+  it('keeps the supplied keywords when the last root is replaced', () => {
+    const document = createInitialDocument('old', ['New York'])
+
+    const next = ensureRoot(deleteNode(document, 'old'), 'new')
+
+    expect(next.keywords).toEqual(['New York'])
+  })
+
   it('clones all nested content without sharing mutable copies', () => {
     const leaf: TreeNode = { id: 'leaf', text: url, links: [link], attachment, starred: true, children: [] }
     const document: Document = {
@@ -390,6 +414,7 @@ describe('document operation content and retention outcomes', () => {
     expect(result.roots[0]!.text).toBe(urls[0]! + urls[2]!)
     expect(result.roots[0]!.links).toEqual([links[0], { start: length, end: length * 2, url: urls[2] }])
     expect(removeTextRange(document, 'root', length, length).roots[0]).toEqual(document.roots[0])
+    expect(removeTextRange(document, 'root', length + 1, length + 1).roots[0]).toEqual(document.roots[0])
 
     const partial = removeTextRange(document, 'root', length + 1, length + 2)
 

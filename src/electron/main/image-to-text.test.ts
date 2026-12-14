@@ -81,6 +81,19 @@ it('rejects concurrent work and cancels an attachment read before a process star
   expect(execFile).not.toHaveBeenCalled()
 })
 
+it('reports a launch failure even when the helper has no input pipe', async () => {
+  vi.mocked(execFile).mockImplementationOnce((...args: unknown[]) => {
+    const callback = args[3] as typeof finish
+    queueMicrotask(() => callback(new Error('Failed to spawn'), ''))
+    return { stdin: null } as unknown as ReturnType<typeof execFile>
+  })
+  const worker = createImageToText('/helper')
+
+  const pending = worker.recognize(async () => new Uint8Array([1]))
+
+  await expect(pending).rejects.toThrow('Apple Vision could not recognize the image. Please try again.')
+})
+
 it('kills active work, tolerates a closed input pipe and permits a retry', async () => {
   const worker = createImageToText('/helper')
   const pending = worker.recognize(async () => new Uint8Array([1]))

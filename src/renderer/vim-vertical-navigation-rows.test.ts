@@ -169,6 +169,31 @@ describe('Normal-mode vertical motion between rows', () => {
     expect(vim.commandState.verticalGoal).toMatchObject({ nodeId: 'c', cursor: 6, left: 6 * CELL })
   })
 
+  // @requirement PRODUCT.md §20.2.9
+  it('restores the desired column after moving up through an image and its short caption', async () => {
+    const first = node('a', 'abcdefgh')
+    const middle = { ...node('b', 'ij'), attachment: IMAGE }
+    const last = node('c', 'qrstuvwx')
+    const f = await createRealStoreHarness({
+      document: { roots: [first, middle, last] },
+      location: { currentParentId: null, selectedNodeId: 'c' },
+    })
+    const input = boxed(document.createElement('textarea'), 200)
+    document.body.append(input)
+    const vim = vimFixture()
+
+    navigateNormalRows({ store: f.store, input, node: last, cursor: 6, direction: 'up', count: 3, vim })
+
+    expect(vim.applyCaretState).toHaveBeenNthCalledWith(
+      1,
+      'b',
+      { cursor: 2, imageActive: true, imageTextReturnCursor: 1 },
+      true,
+    )
+    expect(vim.applyCaretState).toHaveBeenNthCalledWith(2, 'b', { cursor: 1, imageActive: false })
+    expect(vim.applyCaretState).toHaveBeenLastCalledWith('a', { cursor: 6, imageActive: false }, true)
+  })
+
   it('records no goal while the window has no measurable width', async () => {
     const { f, vim } = await treeFixture()
     const unlaidOut = boxed(document.createElement('textarea'), 0)
@@ -342,6 +367,21 @@ describe('Normal-mode vertical motion details', () => {
     document.body.append(input)
     return { f, input }
   }
+
+  // @requirement PRODUCT.md §4.3
+  it('skips measuring the next row when leaving an image without layout', async () => {
+    const first = { ...node('a', 'caption'), attachment: IMAGE }
+    const { f, input } = await pairFixture(first, node('b', 'next'))
+    boxed(input, 0)
+    const cursor = first.text.length
+    const vim = { ...vimFixture(), getCaretState: () => ({ cursor, imageActive: true }) }
+
+    navigateNormalRows({ store: f.store, input, node: first, cursor, direction: 'down', count: 1, vim })
+
+    expect(vim.applyCaretState).toHaveBeenLastCalledWith('b', { cursor: 0, imageActive: false }, true)
+    expect(unmountedNodeGeometry).not.toHaveBeenCalled()
+    expect(vim.commandState.verticalGoal).toBeUndefined()
+  })
 
   // @requirement PRODUCT.md §4.3
   it('measures the text column again after leaving an image and asks for its first column', async () => {

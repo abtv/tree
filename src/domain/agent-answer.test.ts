@@ -54,6 +54,18 @@ describe('Claude answer outline', () => {
   })
 
   // @requirement PRODUCT.md §28.2
+  it('recognizes indented headings and fences but keeps the same markers inside a line', () => {
+    const answer = ['  ##   Checklist', '10.   Last step', '  ~~~text', 'Keep # and ~~~ here', '  ~~~'].join('\n')
+
+    const outline = agentAnswerOutline(answer)
+
+    expect(shape(outline)).toEqual([
+      { text: 'Checklist', children: [{ text: '10. Last step' }] },
+      { text: 'Keep # and ~~~ here' },
+    ])
+  })
+
+  // @requirement PRODUCT.md §28.2
   it('starts with list items at the top level and drops blank and code-fence lines', () => {
     const answer = ['* Alpha', '  + Beta', '```ts', 'const value = 1', '```', '', '~~~', 'Gamma', '~~~'].join('\r\n')
 
@@ -142,6 +154,12 @@ describe('Claude answer outline', () => {
       [{ start: 6, end: 41, url: 'https://example.atlassian.net/a_(b)' }],
     ],
     [
+      'a path continuing after parentheses in a labeled URL',
+      '[wiki](https://example.atlassian.net/a_(plan)/edit)',
+      'wiki (https://example.atlassian.net/a_(plan)/edit)',
+      [{ start: 6, end: 49, url: 'https://example.atlassian.net/a_(plan)/edit' }],
+    ],
+    [
       'an autolink',
       'Go to <https://docs.google.com/document/d/example/edit>',
       'Go to https://docs.google.com/document/d/example/edit',
@@ -179,6 +197,11 @@ describe('Claude answer outline', () => {
       'https://example.com/docs',
     ],
     ['an autolink', 'Go to <https://example.org/a>', 'Go to https://example.org/a'],
+    [
+      'HTTP links with a label, angle brackets and bold-like path text',
+      '[docs](http://example.org/a) <http://example.org/b> http://example.org/__init__.py',
+      'docs (http://example.org/a) http://example.org/b http://example.org/__init__.py',
+    ],
     ['a bare URL', 'Read https://example.net/page.', 'Read https://example.net/page.'],
     ['a bold bare URL', '**https://example.com/x**', 'https://example.com/x'],
     [
@@ -340,10 +363,12 @@ describe('allowed answer link', () => {
     ['a path that leaves the document section', 'https://docs.google.com/document/../forms/d/e/example/viewform'],
     ['an encoded path that leaves the document section', 'https://docs.google.com/document/%2e%2e/forms/d/example'],
     ['the Google documents host without a document path', 'https://docs.google.com/'],
+    ['a document path inside another section', 'https://docs.google.com/forms/document/d/example'],
     ['a document path without its final slash', 'https://docs.google.com/document'],
     ['another Google host', 'https://sites.google.com/view/example'],
     ['a subdomain of the Drive host', 'https://example.drive.google.com/'],
     ['the Drive host without a file or folder path', 'https://drive.google.com/'],
+    ['a file path inside another section', 'https://drive.google.com/other/file/d/example'],
     [
       'a Drive page that takes another address',
       'https://drive.google.com/viewerng/viewer?url=https://example.com/?d=data',

@@ -94,13 +94,31 @@ it('uses version 10 only beyond the capacity of older readers', () => {
   expect(validatePersistedState(disk)).toEqual(saved)
   expect(parsePersistedState(disk)).toEqual(saved)
   expect(parsePersistedState(saved).document).toBe(document)
-  expect(serializeState({ ...document, trash: trash.slice(1) }, rootLocation).version).toBe(9)
+
+  const atLimit = serializeState({ ...document, trash: trash.slice(1) }, rootLocation)
+  const legacyDisk = JSON.parse(JSON.stringify(atLimit))
+
+  expect(atLimit.version).toBe(9)
+  expect(validatePersistedState(legacyDisk)).toEqual(atLimit)
+  expect(parsePersistedState(legacyDisk)).toEqual(atLimit)
 
   // Reject a mislabeled file even if the immutable document was already validated.
   const mislabeled = { ...saved, version: 9 }
   expect(() => validatePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
   expect(() => parsePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
   expect(() => parsePersistedState({ ...disk, version: 9 })).toThrow('The saved archive is invalid.')
+})
+
+// @requirement PRODUCT.md §27.6
+it.each([
+  { reason: 'a false marker', list: [{ trash: false }] },
+  { reason: 'two Archive tabs', list: [{ trash: true }, { location: rootLocation, trash: true }] },
+])('rejects a saved tab list with $reason', ({ list }) => {
+  const workspaceTabs = { active: 0, list }
+  const saved = { ...validState, version: 9, view: { expandedIds: [], workspaceTabs } }
+
+  expect(() => validatePersistedState(saved)).toThrow('The saved view state is invalid.')
+  expect(() => parsePersistedState(saved)).toThrow('The saved view state is invalid.')
 })
 
 it.each([
@@ -882,27 +900,27 @@ describe('persisted state validator conformance', () => {
   })
 
   it('validates node text without rereading it to construct unused copies', () => {
-    let reads = 0
-    const document = {
-      roots: [
-        {
-          id: 'root',
-          get text() {
-            reads += 1
-            return ''
-          },
-          children: [],
-        },
-      ],
-    }
+    const reads = { root: 0, archived: 0 }
+    const node = (id: keyof typeof reads) => ({
+      id,
+      get text() {
+        reads[id] += 1
+        return id
+      },
+      children: [],
+    })
+    const document = { roots: [node('root')], trash: [node('archived')] }
+    const saved = { ...validState, version: 9, document, view: { expandedIds: [] } }
 
-    expect(validatePersistedState({ ...validState, document }).document).toBe(document)
-    expect(reads).toBe(2) // Type validation and link validation each need the text.
+    expect(validatePersistedState(saved).document).toBe(document)
+    // Type validation and link validation each need the text.
+    expect(reads).toEqual({ root: 2, archived: 2 })
 
-    reads = 0
+    reads.root = 0
+    reads.archived = 0
 
     assertDocument(document)
-    expect(reads).toBe(2)
+    expect(reads).toEqual({ root: 2, archived: 2 })
   })
 
   it('rejects an empty root array with the exact empty-document error', () => {
