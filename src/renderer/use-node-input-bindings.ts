@@ -763,9 +763,10 @@ export function useNodeInputBindings({
             })
           } else if (firstPass && focus.revealLine === true) {
             const destination = () => inputs.current.get(focus.nodeId)
+            // A Search result on its match reveals the caret line, and still leaves a visible row in place.
             viewportReveal.beginLine(destination, focus.cursor, isCurrentLine, {
               rowIfFits: '.node-row',
-              keepContext,
+              keepContext: keepContext && focus.revealOnlyIfNeeded !== true,
             })
           } else if (firstPass && focus.returnRowTop !== undefined)
             viewportReveal.beginAt(row, focus.returnRowTop, isCurrent)

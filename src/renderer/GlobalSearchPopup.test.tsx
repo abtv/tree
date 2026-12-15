@@ -154,7 +154,7 @@ it('names the list parts once per result list instead of rescanning it while the
 // @requirement PRODUCT.md §20.14.7
 it.each([true, false])('opens a node with the live caret (tabs available: %s)', (workspaceTabsAvailable) => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
-  vi.mocked(store.initialSearchResults).mockReturnValue([{ id: 'note', text: 'Note', path: null }])
+  vi.mocked(store.initialSearchResults).mockReturnValue([{ id: 'note', text: 'Note', path: null, firstMatch: 2 }])
   render(
     <>
       <textarea className="node-input" defaultValue="alpha beta" aria-label="Editor" />
@@ -180,8 +180,9 @@ it.each([true, false])('opens a node with the live caret (tabs available: %s)', 
 
   openAndChoose(/^Note/)
 
-  // The store decides whether workspace tabs apply, so the popup sends the same command either way.
-  expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4)
+  // The store decides whether workspace tabs apply, so the popup sends the same command either way:
+  // the result, the caret of the place being left and where the query first matches the result's text.
+  expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4, 2)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
@@ -375,7 +376,7 @@ it('navigates group headings in display order and visits the selected parent by 
   const results = [
     { id: 'a', text: 'First needle\nFull second line', path: 'Project', parentId: 'p' },
     { id: 'b', text: 'Second needle', path: 'Project', parentId: 'p' },
-    { id: 'c', text: 'Third needle', path: 'Other', parentId: 'other' },
+    { id: 'c', text: 'Third needle', path: 'Other', parentId: 'other', firstMatch: 6 },
     { id: 'd', text: 'Fourth needle', path: 'Project', parentId: 'p' },
     { id: 'root', text: 'Root needle', path: null },
   ]
@@ -405,7 +406,8 @@ it('navigates group headings in display order and visits the selected parent by 
   fireEvent.keyDown(input, { key: 'ArrowDown' })
   fireEvent.keyDown(input, { key: 'Enter' })
 
-  expect(store.openSearchResult).toHaveBeenCalledWith('other', 2)
+  // The heading opens the parent: the match offset of its first node does not describe the parent's text.
+  expect(store.openSearchResult).toHaveBeenCalledWith('other', 2, undefined)
 })
 
 // @requirement PRODUCT.md §20.14
@@ -597,7 +599,7 @@ it('visits only on confirmation and permits dismissing an empty history', () => 
   fireEvent.keyDown(document, { key: 'Enter' })
 
   expect(beforeVisit).toHaveBeenCalledOnce()
-  expect(store.openSearchResult).toHaveBeenCalledWith('1', 2)
+  expect(store.openSearchResult).toHaveBeenCalledWith('1', 2, undefined)
   expect(screen.queryByRole('dialog')).toBeNull()
 
   cleanup()
@@ -752,6 +754,6 @@ it.each(['keyboard', 'pointer'])(
     else fireEvent.click(screen.getAllByRole('option')[0]!)
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(store.openSearchResult).toHaveBeenCalledWith('0', 2)
+    expect(store.openSearchResult).toHaveBeenCalledWith('0', 2, undefined)
   },
 )

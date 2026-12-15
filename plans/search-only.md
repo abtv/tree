@@ -38,8 +38,8 @@ Delegated details settled under the minor-gap rule, each to be reported at deliv
 | ID | Outcome | Depends on | Tier | Status |
 | --- | --- | --- | --- | --- |
 | S1 | Search follows the active tab: in Archive it searches deleted branches and opens results there | — | Moderate | Done |
-| S2 | Opening a result places the caret on the first match in the node's own text | — | Moderate | In progress |
-| S3 | Local search removed; `Cmd+F` and Vim Normal `/` open Search; other Search shortcuts removed | S1, S2 | High | Planned |
+| S2 | Opening a result places the caret on the first match in the node's own text | — | Moderate | Done |
+| S3 | Local search removed; `Cmd+F` and Vim Normal `/` open Search; other Search shortcuts removed | S1, S2 | High | In progress |
 
 ### S1
 
@@ -77,7 +77,7 @@ Review: independent reviewer and product verifier (shared interaction state, IPC
 
 ## Next task
 
-S2.
+S3.
 
 ## Owner Involvement
 

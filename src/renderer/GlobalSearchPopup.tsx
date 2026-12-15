@@ -332,7 +332,7 @@ export function GlobalSearchPopup({
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
     // The store decides whether workspace tabs apply. A result records the live caret of the place being left.
-    store.openSearchResult(target.id, caret ?? openingCaret.current)
+    store.openSearchResult(target.id, caret ?? openingCaret.current, target.firstMatch)
   }
 
   useEffect(

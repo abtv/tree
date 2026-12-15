@@ -138,12 +138,16 @@ export function* searchNodes(document: Document, query: string): Generator<undef
     const own: number[] = []
     let ownImages: number[] | undefined
     let ownImage: ImageEvidence | undefined
+    // The earliest match of any term in the node's own text: where opening the result places the caret.
+    let firstVisible: number | undefined
     const recognizedText = node.attachment?.searchText
     for (let index = 0; index < terms.length; index++) {
       yield undefined
       const term = terms[index]!
-      const visible = (yield* firstMatch(searchText(node.text, term))) !== undefined
-      if (!visible) {
+      const visible = yield* firstMatch(searchText(node.text, term))
+      if (visible !== undefined) {
+        if (firstVisible === undefined || visible.start < firstVisible) firstVisible = visible.start
+      } else {
         if (!recognizedText) continue
         const range = yield* firstMatch(searchText(recognizedText, term))
         if (range === undefined) continue
@@ -183,6 +187,7 @@ export function* searchNodes(document: Document, query: string): Generator<undef
         ...parent.presentation,
         ...nodePresentation(node),
         ...(excerpt === undefined ? {} : { imageExcerpt: excerpt }),
+        ...(firstVisible === undefined ? {} : { firstMatch: firstVisible }),
       })
     }
     if (node.children.length > 0) {

@@ -237,6 +237,20 @@ describe('workspace tabs in the editor', () => {
     },
   )
 
+  // @requirement PRODUCT.md §20.14.7
+  it('carries the first match through a Search result that waits for a paste', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.enter()
+    store.selectNode('x', 0)
+    const paste = store.paste('x', 0, async () => ({ kind: 'text', text: 'new ' }))
+
+    store.openSearchResult('other', 0, 8)
+    await paste
+
+    expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 8, revealLine: true })
+  })
+
   it('keeps the caret published by a paste when the tab switch prepares with a stale caret', async () => {
     const { store } = await open({ workspaceTabs: true })
     store.openWorkspaceTab(0)
@@ -636,6 +650,77 @@ describe('workspace tabs in the editor', () => {
 
     expect(store.getWorkspaceTabs().active).toBe(0)
     expect(ready(store).structuralVersion).toBeGreaterThan(before)
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it.each([false, true])(
+    'places the caret on the first match of a result and asks to reveal its line (tabs: %s)',
+    async (workspaceTabs) => {
+      const { store } = await open({ workspaceTabs })
+
+      store.openSearchResult('other', 0, 8)
+
+      expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
+      expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 8, revealLine: true })
+
+      // A result that the query matched only through other text keeps the start of the node.
+      store.openSearchResult('x', 8)
+
+      expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0 })
+      expect(ready(store).focus.revealLine).toBeUndefined()
+    },
+  )
+
+  // @requirement PRODUCT.md §20.14.7
+  it('moves the caret of an already selected result to its first match and keeps it without one', async () => {
+    const { store } = await open({ workspaceTabs: true })
+    store.openSearchResult('other', 0)
+
+    store.openSearchResult('other', 3, 8)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 8, revealOnlyIfNeeded: true })
+
+    store.openSearchResult('other', 5)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'other', cursor: 5 })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('places the caret on the first match in a reused tab, also when the result is selected there', async () => {
+    const { store, measure } = await open({ workspaceTabs: true })
+    enter(store, measure, 'a', 200)
+    store.openWorkspaceTab(0)
+    store.navigateToRoot()
+
+    store.openSearchResult('x', 0, 2)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 2, revealLine: true })
+
+    store.switchWorkspaceTab(1, 2)
+    store.openSearchResult('x', 0, 4)
+
+    expect(store.getWorkspaceTabs().active).toBe(0)
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 4 })
+  })
+
+  // @requirement PRODUCT.md §20.14.7
+  it('snaps a match that starts inside a visible character to the start of that character', async () => {
+    const { store } = await open({
+      loaded: {
+        version: 7,
+        document: { roots: [node('a'), node('accent', [], 'aéb')] },
+        location: { currentParentId: null, selectedNodeId: 'a' },
+        view: { expandedIds: [] },
+      } as PersistedEditorState,
+    })
+
+    // The query is the combining accent alone: it starts one unit into the visible character.
+    store.openSearchResult('accent', 0, 2)
+
+    expect(ready(store).focus).toMatchObject({ nodeId: 'accent', cursor: 1 })
   })
 
   // @requirement PRODUCT.md §20.14.7

@@ -52,6 +52,42 @@ it.each(['Tree root list', 'nested location'] as const)(
   },
 )
 
+// @requirement PRODUCT.md §20.14.7
+it.each([false, true])('places the caret on the first match of the opened result (Vim %s)', async (vimEnabled) => {
+  const f = await createAppHarness({
+    vimEnabled,
+    document: {
+      roots: [
+        { id: 'first', text: 'Start', children: [] },
+        { id: 'target', text: 'Plan the garden roses', children: [] },
+        { id: 'branch', text: 'Seeds', children: [{ id: 'inherited', text: 'Order', children: [] }] },
+      ],
+    },
+    location: { currentParentId: null, selectedNodeId: 'first' },
+  })
+  await settleApp()
+  const first = await openSearch(f)
+  // `garden` starts before `roses` in the text, whatever the order of the terms.
+  await first.query('roses garden')
+
+  await f.press(first.input, 'Enter')
+  await settleApp()
+
+  const editor = document.activeElement as HTMLTextAreaElement
+  expect(editor).toHaveAccessibleName('Node 2')
+  expect(editor.selectionStart).toBe(9)
+
+  // The node matches `order`; `seeds` matches only its ancestor, and the caret follows the node's own text.
+  const second = await openSearch(f)
+  await second.query('seeds der')
+  await f.press(second.input, 'ArrowDown')
+  await f.press(second.input, 'Enter')
+  await settleApp()
+
+  expect(ready(f).location).toEqual({ currentParentId: 'branch', selectedNodeId: 'inherited' })
+  expect((document.activeElement as HTMLTextAreaElement).selectionStart).toBe(2)
+})
+
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.3
 it('combines literal terms through ancestors and highlights them in each result path and title', async () => {

@@ -41,6 +41,22 @@ describe('global Search session', () => {
     expect(session.takeResult()).toEqual({ id: 'second', kind: 'node' })
   })
 
+  // @requirement PRODUCT.md §20.14.7
+  it('hands over where the query first matches a chosen node, and nothing for its path heading', () => {
+    const results = [{ id: 'a', text: 'First note', path: 'Project', parentId: 'parent', firstMatch: 6 }]
+    const node = fixture()
+    node.session.edit('note')
+    node.requests[0]!.publish(results)
+
+    expect(node.session.takeResult(0, 'node')).toEqual({ id: 'a', kind: 'node', firstMatch: 6 })
+
+    const heading = fixture()
+    heading.session.edit('note')
+    heading.requests[0]!.publish(results)
+
+    expect(heading.session.takeResult(0, 'heading')).toEqual({ id: 'parent', kind: 'node' })
+  })
+
   it('reuses the completed result list and selection when only repeated terms or spacing change', () => {
     const { session, requests } = fixture()
     session.edit('#al')

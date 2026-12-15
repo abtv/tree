@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { editorAt, renderApp } from './test/browser-harness'
+import { caretLineRect } from './editor-dom'
+import { SCROLL_VIEWPORT_CLASS } from './scroll-viewport'
+import { caretOffset, editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
 
 const popup = () => page.getByRole('dialog', { name: 'Search' })
@@ -23,6 +25,46 @@ async function openSearch() {
   await expect.element(input).toHaveFocus()
   return input
 }
+
+// @requirement PRODUCT.md §20.14.7
+it.each([false, true])(
+  'puts the caret on the first match and shows its line in a node taller than the window (Vim %s)',
+  async (vimEnabled) => {
+    await page.viewport(1080, 720)
+    const lines = Array.from({ length: 120 }, (_, index) => `Filler line ${index + 1}`)
+    const text = [...lines, 'the quartz sample is here', ...lines].join('\n')
+    const { container } = await renderApp({
+      vimEnabled,
+      document: {
+        roots: [
+          { id: 'first', text: 'Start', children: [] },
+          { id: 'tall', text, children: [] },
+        ],
+      },
+    })
+    await expect.element(page.getByRole('textbox', { name: 'Node 1', exact: true })).toHaveFocus()
+    const scroller = container.querySelector<HTMLElement>(`.${SCROLL_VIEWPORT_CLASS}`)!
+    expect(scroller.scrollTop).toBe(0)
+
+    const input = await openSearch()
+    await input.fill('sample quartz')
+    await expect.poll(titles).toHaveLength(1)
+    await userEvent.keyboard('{Enter}')
+
+    const editor = await editorAt(container, 2)
+    await expect.element(editor).toHaveFocus()
+    // `quartz` is the earliest match in the node, although the query names `sample` first.
+    expect(caretOffset(editor)).toBe(text.indexOf('quartz'))
+    await expect
+      .poll(() => {
+        const line = caretLineRect(editor, text.indexOf('quartz'))
+        const view = scroller.getBoundingClientRect()
+        return line.top >= view.top && line.bottom <= view.bottom
+      })
+      .toBe(true)
+    expect(scroller.scrollTop).toBeGreaterThan(0)
+  },
+)
 
 // @requirement PRODUCT.md §20.14
 it.each([false, true])(

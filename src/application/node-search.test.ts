@@ -53,16 +53,51 @@ it('restores ancestor paths after leaving nested branches and separates breadcru
   while (!next.done) next = work.next()
 
   expect(next.value).toEqual([
-    { id: 'root', text: 'needle root', path: null },
+    { id: 'root', text: 'needle root', path: null, firstMatch: 0 },
     {
       id: 'deep',
       text: 'needle deep',
       path: 'needle root › Done branch',
       parentId: 'branch',
       pathStruckMatches: [{ start: 14, end: 25 }],
+      firstMatch: 0,
     },
-    { id: 'sibling', text: 'needle sibling', path: 'needle root', parentId: 'root' },
-    { id: 'outside', text: 'needle outside', path: null },
+    { id: 'sibling', text: 'needle sibling', path: 'needle root', parentId: 'root', firstMatch: 0 },
+    { id: 'outside', text: 'needle outside', path: null, firstMatch: 0 },
+  ])
+})
+
+// @requirement PRODUCT.md §20.14.7
+it('reports where the earliest term match starts in the node own text, and nothing for an image match', () => {
+  const work = searchNodes(
+    {
+      roots: [
+        {
+          id: 'context',
+          text: 'Garden plan',
+          children: [
+            { id: 'late-term-first', text: 'Notes: water the roses in the garden', children: [] },
+            { id: 'inherited', text: 'Buy roses', children: [] },
+            {
+              id: 'image',
+              text: 'Photo',
+              attachment: { id: 'photo', mimeType: 'image/png', searchText: 'roses in the garden' },
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+    'garden roses',
+  )
+  let next = work.next()
+  while (!next.done) next = work.next()
+
+  // `roses` precedes `garden` in the first node; the second node matches `garden` only through its ancestor.
+  expect(next.value.map(({ id, firstMatch }) => ({ id, firstMatch }))).toEqual([
+    { id: 'late-term-first', firstMatch: 17 },
+    { id: 'inherited', firstMatch: 4 },
+    { id: 'image', firstMatch: undefined },
   ])
 })
 

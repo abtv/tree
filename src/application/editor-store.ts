@@ -137,6 +137,7 @@ import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
 import type { NodeResult } from './node-result'
 import { imageSearchTextEnrichment } from '../domain/image-search-text'
+import { characterStart } from '../domain/text-characters'
 import { ImageToTextQueue } from './image-to-text-queue'
 import { canRepeatVimForest } from '../domain/vim-repeat-limits'
 import { documentKeywords, keywordPhraseAt, toggleKeyword } from '../domain/keywords'
@@ -1524,10 +1525,11 @@ export class EditorStore {
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
    * selected as the editable parent heading; a leaf is selected within its parent unless it has its own desktop tab. An
    * open tab that already shows that location takes priority over the ordinary tab; `cursor` is the live caret
-   * that the place being left records. Without tabs `cursor` is unused.
+   * that the place being left records. Without tabs `cursor` is unused. `firstMatch` is where the query first
+   * matches the target's own text: the caret goes to the character there, in every case below.
    */
-  public openSearchResult(nodeId: NodeId, cursor?: number): void {
-    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving))) return
+  public openSearchResult(nodeId: NodeId, cursor?: number, firstMatch?: number): void {
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving, firstMatch))) return
     const tabs = this.services.workspaceTabs === true
     if (tabs) this.finishPendingEdits()
     const found = locateNode(this.runtime.ready().document, nodeId)
@@ -1537,10 +1539,12 @@ export class EditorStore {
     this.hideSearch()
     const current = this.runtime.ready()
     const { location, tab } = searchResultDestination(found, current.location, tabs ? this.workspaceTabs : undefined)
+    // Segment only the chosen node's text: a match can start inside a visible character.
+    const match = firstMatch === undefined ? undefined : characterStart(found.node.text, firstMatch)
     if (tabs) {
       const leavingCursor = cursor ?? current.focus.cursor
       if (tab === this.workspaceTabs.active) {
-        this.runtime.replaceReady(this.revealSearchSelection(current, location, leavingCursor))
+        this.runtime.replaceReady(this.revealSearchSelection(current, location, leavingCursor, match))
         if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
         return
       }
@@ -1549,11 +1553,12 @@ export class EditorStore {
         const leaving = this.captureWorkspacePlace(current, leavingCursor)
         const switched = switchWorkspaceTab(this.workspaceTabs, tab, leaving)!
         this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) => {
-          if (shown.location.selectedNodeId === nodeId) return shown
+          if (shown.location.selectedNodeId === nodeId && match === undefined) return shown
           return this.revealSearchSelection(
             shown,
             { ...shown.location, selectedNodeId: nodeId },
             0,
+            match,
             switched.show.viewportTop,
           )
         })
@@ -1561,20 +1566,22 @@ export class EditorStore {
       }
 
       this.showWorkspaceDestination(current, leavingCursor, {
-        state: this.searchResultState(current, location),
+        state: this.searchResultState(current, location, match),
         changedStructure: true,
         persistLocation: true,
       })
       return
     }
-    this.runtime.replaceReady(this.searchResultState(current, location), true)
+    this.runtime.replaceReady(this.searchResultState(current, location, match), true)
     this.markPersistedChange()
   }
 
+  /** Selects a Search target where it is already shown: an unmatched target that is selected keeps `cursor`. */
   private revealSearchSelection(
     state: ReadySnapshot,
     location: Location,
     cursor: number,
+    match: number | undefined,
     viewportTop?: number,
   ): ReadySnapshot {
     const sameNode = state.location.selectedNodeId === location.selectedNodeId
@@ -1582,15 +1589,17 @@ export class EditorStore {
       ...state,
       location,
       focus: {
-        ...this.runtime.newFocus(location.selectedNodeId, sameNode ? cursor : 0),
+        ...this.runtime.newFocus(location.selectedNodeId, match ?? (sameNode ? cursor : 0)),
         revealOnlyIfNeeded: true,
+        ...(match === undefined ? {} : { revealLine: true as const }),
         ...(viewportTop === undefined ? {} : { restoreViewportTop: viewportTop }),
       },
     }
   }
 
-  private searchResultState(current: ReadySnapshot, location: Location): ReadySnapshot {
-    return { ...current, location, focus: this.runtime.newFocus(location.selectedNodeId, 0) }
+  private searchResultState(current: ReadySnapshot, location: Location, match?: number): ReadySnapshot {
+    const focus = this.runtime.newFocus(location.selectedNodeId, match ?? 0)
+    return { ...current, location, focus: match === undefined ? focus : { ...focus, revealLine: true } }
   }
 
   public leave(cursor?: number): void {

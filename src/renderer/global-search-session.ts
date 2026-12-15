@@ -132,7 +132,10 @@ export class GlobalSearchSession {
   public takeResult(
     index = this.snapshot.selected,
     part = this.snapshot.selectedPart,
-  ): { id: string; kind: 'node' } | { kind: 'destination'; destination: SearchDestination } | undefined {
+  ):
+    | { id: string; kind: 'node'; firstMatch?: number }
+    | { kind: 'destination'; destination: SearchDestination }
+    | undefined {
     if (this.snapshot.pending) return undefined
     const item = this.snapshot.items?.[index]
     if (item?.destination !== undefined) {
@@ -142,7 +145,9 @@ export class GlobalSearchSession {
     const target = part === 'heading' ? item?.parentId : item?.id
     if (target === undefined) return undefined
     this.close()
-    return { id: target, kind: 'node' }
+    // A path heading opens the parent, whose own text the match offset does not describe.
+    const firstMatch = part === 'heading' ? undefined : item?.firstMatch
+    return { id: target, kind: 'node', ...(firstMatch === undefined ? {} : { firstMatch }) }
   }
 
   private search(query: string, change: 'edit' | 'refresh'): void {

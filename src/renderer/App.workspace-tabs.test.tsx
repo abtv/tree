@@ -659,6 +659,19 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
   expect(document.querySelector('.read-only-outline .current-parent-input')).toHaveTextContent('First match')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'child')
   expect(f.snapshot().location.selectedNodeId).toBe('live')
+
+  // The caret goes to the first match in the deleted node's text (§20.14.7).
+  await f.press(document.activeElement as HTMLElement, ';', { metaKey: true })
+  const again = screen.getByRole('searchbox', { name: 'Search query' })
+  fireEvent.change(again, { target: { value: 'ild' } })
+  await settleApp()
+  await f.press(again, 'Enter')
+  await settleApp()
+
+  const row = document.activeElement
+  expect(row).toHaveAttribute('data-read-only-node', 'child')
+  if (vim) expect(row?.querySelector('.row-caret')).toHaveTextContent('i')
+  else expect(row).toHaveAttribute('data-read-only-cursor', '2')
 })
 
 // @requirement PRODUCT.md §20.14

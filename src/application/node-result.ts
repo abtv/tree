@@ -19,6 +19,8 @@ export interface NodeResult {
   readonly marked?: true
   readonly pathStruckMatches?: readonly TextMatch[]
   readonly imageExcerpt?: SearchImageExcerpt
+  /** Where the earliest query match starts in the node's own text; absent when only other text matched. */
+  readonly firstMatch?: number
   /** The node's image, so Search can show a thumbnail; its natural size reserves the thumbnail box. */
   readonly attachment?: { readonly id: string; readonly width?: number; readonly height?: number }
 }
