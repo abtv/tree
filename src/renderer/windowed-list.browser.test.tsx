@@ -111,7 +111,8 @@ it('keyboard navigation reaches and types into an off-screen row', async () => {
   await press('{ArrowDown}', 60)
 
   await focusedOn(61)
-  expect(row(1)).toBeNull()
+  // The row window follows native scroll delivery, which can trail the focus by a frame.
+  await expect.poll(() => row(1)).toBeNull()
 
   await userEvent.keyboard('x')
 
@@ -134,7 +135,7 @@ it('undo and redo while scrolled restore the edited row', async () => {
 
   await press('{ArrowDown}', 60)
   await focusedOn(101)
-  expect(row(41)).toBeNull()
+  await expect.poll(() => row(41)).toBeNull()
 
   await userEvent.keyboard('{Meta>}z{/Meta}')
 
