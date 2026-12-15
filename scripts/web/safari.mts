@@ -324,6 +324,7 @@ async function runSafariAttempt(smoke: boolean, signal: AbortSignal, ci: boolean
             ArrowRight: '\uE014',
             Shift: '\uE008',
             Control: '\uE009',
+            Alt: '\uE00A',
             Primary: '\uE03D',
           }
           const values = key.split('+').map((part) => specialKeys[part] ?? part)

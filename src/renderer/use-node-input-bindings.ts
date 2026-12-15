@@ -67,6 +67,7 @@ import { createPointerHandlers } from './node-input-pointer-handlers'
 import { createTextEditHandlers } from './node-input-text-handlers'
 import { useCompletion } from './use-completion'
 import { EditorComposition } from './editor-composition'
+import { blockNativeEdits } from './native-edit-guard'
 import type { CompletionPopupPresentation } from './CompletionPopup'
 import type { EditorServices } from '../application/editor-store-types'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
@@ -679,6 +680,13 @@ export function useNodeInputBindings({
       document.removeEventListener('keydown', onKey, true)
     }
   }, [])
+
+  // Rich fields and textareas stay natively editable in every Vim mode, so the browser's own editing
+  // commands are rejected where the application owns every edit (docs/PRODUCT.md §20.2.27).
+  useEffect(
+    () => blockNativeEdits(document, () => (vimEnabled ? caretProjection.current.mode : 'insert'), composition.owns),
+    [composition, vimEnabled],
+  )
 
   // A Vim Insert session is one undo step however long the user pauses (docs/PRODUCT.md §10). Standard
   // editing also runs in the `insert` mode internally, so the hold needs Vim editing to be enabled.

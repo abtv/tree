@@ -21,6 +21,7 @@ export interface SmokeDriver {
       | 'Shift+Tab'
       | 'Shift+ArrowRight'
       | 'Backspace'
+      | 'Alt+Backspace'
       | 'ArrowUp'
       | 'ArrowDown'
       | 'Primary+z'
@@ -71,6 +72,8 @@ export async function browserEditing(driver: SmokeDriver) {
   await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL' &&
     document.activeElement?.matches('.node-input') && document.activeElement.isContentEditable === false &&
     document.activeElement.textContent === ${JSON.stringify(text)}`)
+  // The browser's own word deletion must not edit a Normal-mode field; the text check below proves it.
+  await driver.press(editor, 'Alt+Backspace')
   await driver.press(editor, '0')
   await driver.press(editor, 'i')
   await driver.type(editor, 'X')

@@ -3188,6 +3188,39 @@ describe('App', () => {
     expect(screen.getByRole('textbox', { name: 'Node 2' })).toBeInTheDocument()
   })
 
+  // @requirement PRODUCT.md §20.2.27
+  it.each([
+    ['Vim', true],
+    ['standard', false],
+  ] as const)('rejects the native edits of a node editor that %s editing does not own', async (_editing, vim) => {
+    const nativeEdit = (target: Element, inputType: string): boolean => {
+      const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType })
+      target.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const store = createStore()
+
+    await act(async () => {
+      await store.initialize()
+    })
+    render(<App initialVimEnabled={vim} store={store} />)
+    const node = screen.getByRole('textbox', { name: 'Node 1' })
+
+    if (vim) {
+      fireEvent.keyDown(node, { key: 'Escape' })
+
+      expect(screen.getByLabelText('Vim mode')).toHaveTextContent('NORMAL')
+      expect(nativeEdit(node, 'deleteWordBackward')).toBe(true)
+
+      fireEvent.keyDown(node, { key: 'i' })
+
+      expect(screen.getByLabelText('Vim mode')).toHaveTextContent('INSERT')
+    }
+
+    expect(nativeEdit(node, 'deleteWordBackward')).toBe(false)
+    expect(nativeEdit(node, 'formatBold')).toBe(true)
+  })
+
   it('handles cut as a standalone text edit', async () => {
     const store = createStore()
 
