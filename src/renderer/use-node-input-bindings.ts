@@ -75,7 +75,6 @@ interface UseNodeInputBindingsOptions {
   standardActions?: boolean
   store: EditorStore
   capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
-  selectedNodeId?: string | undefined
   focus?: FocusIntent | undefined
   onPreviewAttachment: (attachmentId: string) => void
   persistenceLocked?: boolean
@@ -137,7 +136,6 @@ export function useNodeInputBindings({
   standardActions = false,
   store,
   capturePasteClipboard,
-  selectedNodeId,
   focus,
   onPreviewAttachment,
   persistenceLocked = false,
@@ -1318,7 +1316,6 @@ export function useNodeInputBindings({
             store,
             capturePasteClipboard,
             persistenceLocked,
-            vimMode,
             commandState: vimCommandState.current,
             session: vimSession.current,
             vimTextCommandState,
@@ -1409,7 +1406,6 @@ export function useNodeInputBindings({
       syncImageCaretToFocus,
       store,
       vimEnabled,
-      vimMode,
       vimSession,
       vimCommandState,
       vimTextCommandState,
@@ -1442,12 +1438,16 @@ export function useNodeInputBindings({
     [beginFrozenCaret, releaseFrozenCaret],
   )
 
+  // Row callbacks depend on this reader, so it reads the selection when called. Depending on the selected
+  // node instead would give every mounted row new props on each row move.
   const readSearchCaret = useCallback(() => {
-    const input = selectedNodeId === undefined ? undefined : inputs.current.get(selectedNodeId)
+    const state = store.getSnapshot()
+    const selected = state.status === 'ready' ? state.location.selectedNodeId : undefined
+    const input = selected === undefined ? undefined : inputs.current.get(selected)
     return caretProjection.current.mode === 'insert' && input !== undefined && searchFocus.canReadNativeCaret()
       ? getCaret(input)
       : caretProjection.current.authority.caret.cursor
-  }, [selectedNodeId, searchFocus])
+  }, [store, searchFocus])
 
   return {
     shiftFocusedNode,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { useNodeInputBindings } from './use-node-input-bindings'
@@ -28,7 +28,6 @@ async function fixture() {
   // functions on each render and would obscure the dependency identities under test.
   const options: Options = {
     store,
-    selectedNodeId: snapshot().location.selectedNodeId,
     focus: snapshot().focus,
     persistenceLocked: false,
     vimEnabled: true,
@@ -40,7 +39,12 @@ async function fixture() {
     onPreviewAttachment: vi.fn(),
     onFoldCommand: vi.fn(),
   }
-  return { options, ...renderHook((props: Options) => useNodeInputBindings(props), { initialProps: options }) }
+  return {
+    store,
+    snapshot,
+    options,
+    ...renderHook((props: Options) => useNodeInputBindings(props), { initialProps: options }),
+  }
 }
 
 function expectStableControls(before: ReturnType<typeof useNodeInputBindings>, after: typeof before) {
@@ -67,14 +71,27 @@ describe('input bindings callback identity', () => {
     const f = await fixture()
     const before = f.result.current
 
-    f.rerender({ ...f.options, selectedNodeId: 'second' })
+    act(() => f.store.selectNode('second', 0))
+    f.rerender({ ...f.options, focus: f.snapshot().focus })
+
+    expect(f.snapshot().location.selectedNodeId).toBe('second')
+    expect(f.result.current.readSearchCaret).toBe(before.readSearchCaret)
+    expect(f.result.current.bindings).toBe(before.bindings)
+    expectStableControls(before, f.result.current)
+  })
+
+  // Every row receives these bindings, so a new identity renders every mounted row again.
+  it('keeps bindings and controls stable when only the Vim mode changes', async () => {
+    const f = await fixture()
+    const before = f.result.current
+
+    f.rerender({ ...f.options, vimMode: 'insert' })
 
     expect(f.result.current.bindings).toBe(before.bindings)
     expectStableControls(before, f.result.current)
   })
 
   const changes: { name: keyof Options; patch: Partial<Options> }[] = [
-    { name: 'vimMode', patch: { vimMode: 'insert' } },
     { name: 'vimEnabled', patch: { vimEnabled: false } },
     { name: 'persistenceLocked', patch: { persistenceLocked: true } },
     { name: 'nodeVisualSelection', patch: { nodeVisualSelection: { anchorId: 'first', focusId: 'second' } } },

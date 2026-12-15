@@ -26,7 +26,6 @@ async function harness(roots: TreeNode[]) {
     const [nodeVisualSelection, setNodeVisualSelection] = useState<{ anchorId: string; focusId: string }>()
     return useNodeInputBindings({
       store: real.store,
-      selectedNodeId: state.status === 'ready' ? state.location.selectedNodeId : undefined,
       focus: state.status === 'ready' ? state.focus : undefined,
       persistenceLocked: false,
       vimEnabled: true,

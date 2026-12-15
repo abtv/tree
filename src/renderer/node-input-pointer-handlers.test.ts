@@ -83,7 +83,6 @@ async function fixture(options: { mode?: VimMode; node?: Partial<TreeNode> } = {
   const deps = {
     store: harness.store,
     persistenceLocked: false as boolean,
-    vimMode: mode,
     commandState,
     session,
     vimTextCommandState,

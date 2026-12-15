@@ -192,7 +192,6 @@ export function App({
     }
   }, [preferences, startupPreferences, store])
   const focus = state.status === 'ready' ? state.focus : undefined
-  const selectedNodeId = state.status === 'ready' ? state.location.selectedNodeId : undefined
   const persistenceLocked = state.status === 'ready' && state.persistenceLocked === true
   const isExpanded = useCallback(
     (nodeId: string): boolean =>
@@ -235,7 +234,6 @@ export function App({
   } = useNodeInputBindings({
     standardActions: standardEnabled,
     store,
-    selectedNodeId,
     focus,
     onPreviewAttachment: setPreviewAttachmentId,
     capturePasteClipboard,

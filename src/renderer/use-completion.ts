@@ -31,6 +31,12 @@ export function useCompletion(
   const input = useRef<HTMLElement | undefined>(undefined)
   const context = useRef<{ parentId: string | null } | undefined>(undefined)
   const [presentation, setPresentation] = useState<CompletionPopupPresentation>()
+  // Every row receives the decorated handlers. They read the committed mode here when called, so a mode
+  // change keeps their identity and renders no row again.
+  const committedMode = useRef(mode)
+  useLayoutEffect(() => {
+    committedMode.current = mode
+  }, [mode])
   const project = useCallback((): void => {
     const popup = owner.current.popup
     const element = input.current
@@ -70,12 +76,12 @@ export function useCompletion(
       selection.end,
       element.isConnected &&
         element.ownerDocument.activeElement === element &&
-        mode === 'insert' &&
+        committedMode.current === 'insert' &&
         !locked &&
         !composition.owns(element),
     )
     project()
-  }, [mode, locked, project, composition])
+  }, [locked, project, composition])
   useLayoutEffect(() => {
     if (mode !== 'insert' || locked) close()
   }, [mode, locked, close])
@@ -138,7 +144,7 @@ export function useCompletion(
       input.current = element
       const event = native as InputEvent
       if (
-        mode !== 'insert' ||
+        committedMode.current !== 'insert' ||
         locked ||
         composition.owns(element) ||
         event?.isComposing ||
@@ -171,7 +177,7 @@ export function useCompletion(
       context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined
       project()
     },
-    [mode, locked, close, project, store, composition],
+    [locked, close, project, store, composition],
   )
   const decorate = useCallback(
     (node: TreeNode, bindings: NodeInputBindings): NodeInputBindings => ({
@@ -239,7 +245,7 @@ export function useCompletion(
         // let the same key navigate a node or leave Insert mode.
         if (
           owner.current.popup?.nodeId === node.id &&
-          mode === 'insert' &&
+          committedMode.current === 'insert' &&
           !locked &&
           !event.metaKey &&
           !event.altKey &&
@@ -281,7 +287,7 @@ export function useCompletion(
         bindings.onKeyDown(event)
       },
     }),
-    [edit, close, observe, accept, move, mode, locked, shortcuts, composition],
+    [edit, close, observe, accept, move, locked, shortcuts, composition],
   )
   return { presentation, accept, decorate, reconcile: observe }
 }

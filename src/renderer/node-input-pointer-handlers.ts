@@ -24,7 +24,6 @@ interface PointerHandlerDeps {
   store: EditorStore
   capturePasteClipboard?: ((data: DataTransfer) => EditorServices['readClipboard']) | undefined
   persistenceLocked: boolean
-  vimMode: VimMode
   commandState: VimCommandState
   session: VimEditSessionState
   vimTextCommandState: VimTextCommandState
@@ -55,7 +54,6 @@ export function createPointerHandlers(
     store,
     capturePasteClipboard,
     persistenceLocked,
-    vimMode,
     commandState,
     session,
     vimTextCommandState,
@@ -245,7 +243,7 @@ export function createPointerHandlers(
       void paste.catch((error: unknown) => store.reportError(error))
     },
     onSelect: (event: SyntheticEvent<HTMLElement>) => {
-      if (vimMode === 'normal') return
+      if (getMode() === 'normal') return
       const target = event.currentTarget
       if (target instanceof HTMLTextAreaElement) {
         if (target.selectionStart !== target.selectionEnd) store.endTextSession()

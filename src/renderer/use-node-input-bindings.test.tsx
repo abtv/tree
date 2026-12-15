@@ -86,7 +86,6 @@ async function fixture(
     const [imageCaretNodeId, setImageCaretNodeId] = useState<string>()
     const binding = useNodeInputBindings({
       store,
-      selectedNodeId: state.status === 'ready' ? state.location.selectedNodeId : undefined,
       focus: state.status === 'ready' ? state.focus : undefined,
       persistenceLocked: state.status === 'ready' && state.persistenceLocked === true,
       vimEnabled: options.vimEnabled ?? true,
