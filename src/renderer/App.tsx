@@ -87,8 +87,6 @@ interface AppProps {
   registerTabCommands?: (run: (command: TabMenuCommand) => void) => () => void
   /** Reports which native tab menu commands apply. */
   onTabMenuStateChange?: (state: TabMenuState) => void
-  /** Enable native rich editing only in text-entry modes in the browser adapter. */
-  deferRichEditing?: boolean
   capturePasteClipboard?: (data: DataTransfer) => EditorServices['readClipboard']
   /** The platform whose primary-modifier convention shortcuts follow (`docs/ARCHITECTURE.md` §8). */
   shortcutPlatform?: ShortcutPlatform
@@ -118,7 +116,6 @@ export function App({
   workspaceTabsAvailable = true,
   registerTabCommands,
   onTabMenuStateChange,
-  deferRichEditing = false,
   capturePasteClipboard,
   shortcutPlatform = 'apple',
   attachmentImages = attachmentImageCache,
@@ -175,7 +172,6 @@ export function App({
   const [outlineStatusTarget, setOutlineStatusTarget] = useState<HTMLDivElement | null>(null)
   const outlineControls = useRef<ReadOnlyOutlineControls | undefined>(undefined)
   const showReadOnlyNotice = useRef<(() => void) | null>(null)
-  const richEditingEnabled = !deferRichEditing || !vimEnabled || vimMode === 'insert' || vimMode === 'replace'
   const [nodeVisualSelection, setNodeVisualSelection] = useState<{ anchorId: string; focusId: string }>()
   const leftCommandKeyPressed = useLeftCommandKey(shortcuts)
   useLayoutEffect(() => {
@@ -592,7 +588,6 @@ export function App({
           decorations={treeDecorations(node, treeToday)}
           searchQuery={searchQuery}
           currentMatch={match}
-          richEditingEnabled={richEditingEnabled}
           {...nodeInputBindings(node)}
         />
         {node.attachment === undefined ? null : (
@@ -609,7 +604,7 @@ export function App({
         )}
       </>
     ),
-    [attachmentImages, nodeInputBindings, recordImageSize, richEditingEnabled, searchQuery, treeToday],
+    [attachmentImages, nodeInputBindings, recordImageSize, searchQuery, treeToday],
   )
   const commandList = commandPanel.open ? (
     <CommandPanel
@@ -916,7 +911,6 @@ export function App({
                 currentMatch={
                   searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
                 }
-                richEditingEnabled={richEditingEnabled}
                 {...nodeInputBindings(currentParent)}
               />
               {currentParent.attachment === undefined ? null : (

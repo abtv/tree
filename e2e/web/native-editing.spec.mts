@@ -2,7 +2,8 @@
 import { test, expect, capture, pressPaste, primaryKey } from './fixtures.mts'
 
 // @requirement PRODUCT.md §1.4
-// Real browser events exercise the browser-only App policy, including all three rich-input sites.
+// Real browser events exercise rich fields in the tree and the current parent. A field stays the
+// same natively editable element in every Vim mode, as on desktop.
 test('preserves native editing across modes and input scopes', async ({ newContext, baseURL }) => {
   const context = await newContext({ viewport: { width: 1100, height: 760 } })
 
@@ -39,9 +40,9 @@ test('preserves native editing across modes and input scopes', async ({ newConte
     scope === 'parent'
       ? page.getByRole('textbox', { name: 'Current parent', exact: true })
       : page.locator('.node-row[data-node-id="first"] .node-input')
-  const mode = async (label: string, editable: boolean) => {
+  const mode = async (label: string) => {
     await expect(page.getByLabel('Vim mode')).toHaveText(label)
-    expect(await page.evaluate(() => (document.activeElement as HTMLElement).isContentEditable)).toBe(editable)
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).isContentEditable)).toBe(true)
     expect(
       await page.evaluate(() => document.activeElement === window.nativeEditingField),
       'Mode change replaced focus',
@@ -54,15 +55,15 @@ test('preserves native editing across modes and input scopes', async ({ newConte
     await input.evaluate((element: HTMLElement) => {
       window.nativeEditingField = element
     })
-    await mode('NORMAL', false)
+    await mode('NORMAL')
     const original = await input.innerText()
 
     await page.keyboard.press('0')
     await page.keyboard.press('i')
-    await mode('INSERT', true)
+    await mode('INSERT')
     await page.keyboard.type('Probe ')
     await page.keyboard.press('Escape')
-    await mode('NORMAL', false)
+    await mode('NORMAL')
 
     await expect(input).toHaveText('Probe ' + original)
 
@@ -72,10 +73,10 @@ test('preserves native editing across modes and input scopes', async ({ newConte
 
     await page.keyboard.press('0')
     await page.keyboard.press('R')
-    await mode('REPLACE', true)
+    await mode('REPLACE')
     await page.keyboard.type('Z')
     await page.keyboard.press('Escape')
-    await mode('NORMAL', false)
+    await mode('NORMAL')
 
     await expect(input).not.toHaveText(original)
 
@@ -84,15 +85,22 @@ test('preserves native editing across modes and input scopes', async ({ newConte
     await expect(input).toHaveText(original)
 
     await page.keyboard.type('0vl')
-    await mode('VISUAL', false)
+    await mode('VISUAL')
 
     expect(await page.evaluate(() => getSelection()!.toString())).toBe(original.slice(0, 2))
 
     await page.keyboard.press('Escape')
-    await mode('NORMAL', false)
+    await mode('NORMAL')
+
+    // The field is editable, but the browser's own word deletion must not edit it outside Insert (§20.2.27).
+    await page.keyboard.press('$')
+    await page.keyboard.press('Alt+Backspace')
+    await page.keyboard.press('Alt+Delete')
+
+    await expect(input).toHaveText(original)
   }
 
-  // Whole-node Visual does not need a native editing host either.
+  // Whole-node Visual keeps the field editable too.
   const input = field('tree')
 
   await input.click()
@@ -100,11 +108,11 @@ test('preserves native editing across modes and input scopes', async ({ newConte
   await page.keyboard.press('j')
 
   await expect(page.locator('.node-row-visual-selected')).toHaveCount(2)
-  expect(await page.evaluate(() => (document.activeElement as HTMLElement).isContentEditable)).toBe(false)
+  expect(await page.evaluate(() => (document.activeElement as HTMLElement).isContentEditable)).toBe(true)
 
   await page.keyboard.press('Escape')
   await input.click()
-  // Double-click selection and a held drag both start on the non-editable field.
+  // Double-click selection and a held node drag both start on the Normal-mode field.
   await input.dblclick({ position: { x: 120, y: 10 } })
 
   expect((await page.evaluate(() => getSelection()!.toString())).length > 1).toBeTruthy()
@@ -123,7 +131,7 @@ test('preserves native editing across modes and input scopes', async ({ newConte
   await expect(page.locator('body')).not.toHaveClass(/node-drag-active/)
   await expect(input).toBeFocused()
 
-  // Disabling Vim completes a buffered Replace session and makes the same field natively editable.
+  // Disabling Vim completes a buffered Replace session in the same field.
   const beforeReplace = await input.innerText()
 
   await page.keyboard.type('0RZ')

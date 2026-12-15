@@ -32,7 +32,7 @@ Each section number is listed once, with the file that holds its heading.
 
 | Sections | File |
 | --- | --- |
-| 1, 2, 2.1, 2.2, 2.3, 3, 12, 18, 19, 20, 21, 22, 23 | [overview.md](architecture/overview.md) |
+| 1, 2, 2.1, 2.3, 3, 12, 18, 19, 20, 21, 22, 23 | [overview.md](architecture/overview.md) |
 | 4, 5, 5.1, 5.2, 5.3, 5.4, 5.5, 6, 10, 11, 11.1, 11.3 | [domain-model.md](architecture/domain-model.md) |
 | 7, 7.1, 7.4, 7.5, 7.6, 7.8, 7.8.1, 7.9 | [application.md](architecture/application.md) |
 | 8, 8.7, 8.9, 8.10, 8.12, 9, 9.1, 9.2, 9.3, 9.4 | [interaction.md](architecture/interaction.md) |
@@ -58,4 +58,5 @@ A number whose content leaves the architecture is listed here with the document 
 | 8.8.4 | Removed. The tag, people and event catalogs left with their product feature (`PRODUCT.md` Retired Numbers, §20.13). |
 | 4.1, 7.3, 7.3.1–7.3.3, 8.1, 8.1.1–8.1.7, 11.2, 13.5.3 | Removed. Agenda left the product (2026-12-09); see [ADR 0040](decisions/0040-remove-agenda.md). §13.5.8 states how the readers treat the Agenda fields of a stored document. |
 | 7.7, 13.3.5 | Removed. The keyword view, keyword recognition and its presentation, and keyword rows in Search left the product (2026-12-10); see [ADR 0041](decisions/0041-reduce-keywords-to-completion.md). §13.5.6 owns the stored keyword list and §13.5.7 how the readers treat the `keyword` field of a saved tab. |
+| 2.2 | Removed. Deferred rich editing left the browser build (2026-12-15). §8.4.1 states the measurement and why rich fields stay natively editable in every Vim mode. |
 | 13.2 | Removed. Finished-task visibility left the product (2026-11-22); `PRODUCT.md §2.5` owns the display of struck-through nodes. |

@@ -543,12 +543,13 @@ function clampedOffsetAtBoundary(element: HTMLElement, container: Node, boundary
 }
 
 /**
- * The selection endpoints a released pointer gesture left, within the pressed editor. A browser
- * rich field that is not editable lets a drag leave it, so an end outside it is clamped to its
- * nearer edge. A macOS text area reports no selection direction, so the release decides it: a
- * press selects backward when it is released before the pressed offset, which also keeps a
- * multi-click without movement forward, as in Vim; a Shift press extends to the end under the
- * released pointer. A release beside the text area is measured at its nearest point inside it.
+ * The selection endpoints a released pointer gesture left, within the pressed editor. A rich field
+ * that is not editable, as while a save failure locks editing, lets a drag leave it, so an end
+ * outside it is clamped to its nearer edge. A macOS text area reports no selection direction, so
+ * the release decides it: a press selects backward when it is released before the pressed offset,
+ * which also keeps a multi-click without movement forward, as in Vim; a Shift press extends to the
+ * end under the released pointer. A release beside the text area is measured at its nearest point
+ * inside it.
  */
 export function getPointerSelectionEndpoints(
   element: HTMLElement,

@@ -84,7 +84,7 @@ function characterPoint(element: HTMLElement) {
 
 type Point = { x: number; y: number }
 
-async function drag(from: Point, to: Point, steps = 4) {
+async function drag(from: Point, to: Point, steps = 4, clicks = 1) {
   // Vitest advances fake timers while userEvent.pointer is pending. On a busy
   // machine this can turn a text press into a held node drag. Drive Chromium
   // directly so its trusted input and frames run with the hold clock paused.
@@ -100,7 +100,17 @@ async function drag(from: Point, to: Point, steps = 4) {
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {
-    await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, ...down, clickCount: 1 })
+    // A multi-click drag holds its last press: the earlier clicks are complete presses at the start.
+    for (let click = 1; click < clicks; click += 1) {
+      await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, ...down, clickCount: click })
+      await session.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...start,
+        button: 'left',
+        clickCount: click,
+      })
+    }
+    await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, ...down, clickCount: clicks })
     try {
       for (const { coords } of path(from, to, steps)) {
         await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point(coords), ...down })
@@ -110,7 +120,7 @@ async function drag(from: Point, to: Point, steps = 4) {
         type: 'mouseReleased',
         ...point(to),
         button: 'left',
-        clickCount: 1,
+        clickCount: clicks,
       })
     }
     vi.advanceTimersByTime(0)
@@ -245,6 +255,46 @@ for (const rich of [false, true]) {
     expect(selectedText(second)).toBe('epsilon')
   })
 }
+
+// A save failure locks editing (PRODUCT.md §16.2). A locked rich field is not editable, so the native drag selects
+// text outside it; an editable field keeps the native selection inside itself.
+it.each([
+  ['single press', 1, 6],
+  ['double-click', 2, 7],
+])('keeps the Visual selection of a %s drag that leaves a locked rich node inside it', async (_kind, clicks, press) => {
+  const text = sample + ' 2026-10-09'
+  const { container, store } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [plain('first', text), plain('second', 'delta epsilon')] },
+    services: {
+      save: async () => {
+        throw new Error('Synthetic save failure')
+      },
+    },
+  })
+  const editor = await editorAt(container, 1)
+  await expect.element(editor).toHaveFocus()
+  await document.fonts.ready
+  await expect.poll(() => selectedText(editor), { interval: 10 }).toBe(text[0])
+  for (const edit of ['delta one', 'delta two', 'delta three']) {
+    store.editText('second', edit)
+    await store.flushPersistence().catch(() => undefined)
+  }
+  await expect.poll(() => store.getSnapshot()).toMatchObject({ persistenceLocked: true })
+  await expect.poll(() => editor.isContentEditable).toBe(false)
+  const at = characterPoint(editor)
+  const second = await editorAt(container, 2)
+
+  // The pointer finishes inside the text of the node below.
+  await drag(at(press), center(second, 40), 6, clicks)
+
+  const selection = document.getSelection()!
+
+  expect(mode()).toBe('VISUAL')
+  expect(editor).toHaveFocus()
+  expect(editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)).toBe(true)
+  expect(selection.toString()).toBe(text.slice(6))
+})
 
 it('places the Normal block by character on lines separated by hard line breaks', async () => {
   const { editor } = await mount('alpha\n\nbeta gamma')

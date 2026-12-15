@@ -1081,7 +1081,7 @@ export function useNodeInputBindings({
         return
       }
       const endpoints = heldEndpoints(pressed)
-      // A drag that left a browser rich field also selected other nodes. The release keeps the range
+      // A drag that left a rich field that is not editable also selected other nodes. The release keeps the range
       // within this node, so the mode, the highlight and the commands all use the same text; a
       // rewrite before it would reset the native drag.
       if (released && !isSelectionWithin(input)) setSelectionRange(input, endpoints.anchor, endpoints.focus)
@@ -1137,7 +1137,7 @@ export function useNodeInputBindings({
       if (pointerPhase === 'held' && holdsPressedEditor(pressed)) settlePointerSelection(pressed, false)
     }
     // A Visual command typed while the press is still held reads the native selection. A range that
-    // left a browser rich field is therefore kept within the pressed node before the key is handled,
+    // left a rich field is therefore kept within the pressed node before the key is handled,
     // as the release would keep it; the key gives up the native drag.
     const onKeyDown = (event: KeyboardEvent): void => {
       const pressed = heldTextPress.current

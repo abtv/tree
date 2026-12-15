@@ -55,7 +55,7 @@ export interface SmokeDriver {
   quitAndReopen: () => Promise<SmokeDriver>
 }
 
-// Browser-only coverage: Electron has a different editing policy and no Tree menu.
+// Browser-only coverage: Electron has no Tree menu.
 export async function browserEditing(driver: SmokeDriver) {
   const editor = '.node-input:focus'
   const url = 'https://example.com'
@@ -70,7 +70,7 @@ export async function browserEditing(driver: SmokeDriver) {
 
   await driver.press(editor, 'Escape')
   await driver.waitFor(`return document.querySelector('.vim-mode')?.textContent === 'NORMAL' &&
-    document.activeElement?.matches('.node-input') && document.activeElement.isContentEditable === false &&
+    document.activeElement?.matches('.node-input') && document.activeElement.isContentEditable === true &&
     document.activeElement.textContent === ${JSON.stringify(text)}`)
   // The browser's own word deletion must not edit a Normal-mode field; the text check below proves it.
   await driver.press(editor, 'Alt+Backspace')

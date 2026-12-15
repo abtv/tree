@@ -79,35 +79,47 @@ describe('native rich editing', () => {
     expect(text()).toBe(original)
   })
 
-  it('retains native editing by default and locks either rich editing policy', () => {
-    const value = node('2026-10-18 Review')
-    const field = (disabled: boolean, richEditingEnabled?: boolean) => (
-      <NodeInput
-        {...bindings}
-        node={value}
-        label="Node 1"
-        decorations={treeDecorations(value)}
-        disabled={disabled}
-        {...(richEditingEnabled === undefined ? {} : { richEditingEnabled })}
-      />
+  it('keeps the same focused rich field, focusable and not editable, while editing is locked', () => {
+    const value = node('2026-10-18 Review the details')
+    const field = (disabled: boolean) => (
+      <NodeInput {...bindings} node={value} label="Node 1" decorations={treeDecorations(value)} disabled={disabled} />
     )
     const { rerender } = render(field(false))
+    const input = screen.getByLabelText('Node 1')
 
-    expect(screen.getByLabelText('Node 1')).toHaveAttribute('contenteditable', 'true')
+    expect(input.getAttribute('contenteditable')).toBe('true')
+    expect(input.hasAttribute('tabindex')).toBe(false)
 
-    for (const enabled of [true, false]) {
-      rerender(field(true, enabled))
+    input.focus()
 
-      expect(screen.getByLabelText('Node 1')).toHaveAttribute('contenteditable', 'false')
-    }
+    rerender(field(true))
+
+    expect(screen.getByLabelText('Node 1')).toBe(input)
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('contenteditable')).toBe('false')
+    expect(input.tabIndex).toBe(0)
+    expect(input.textContent).toBe(value.text)
+
+    rerender(field(false))
+
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('contenteditable')).toBe('true')
+    expect(input.hasAttribute('tabindex')).toBe(false)
   })
 
-  it('keeps plain textareas editable when rich editing is deferred', () => {
-    render(<NodeInput {...bindings} node={node('Plain text')} label="Node 1" richEditingEnabled={false} />)
+  it('locks a plain textarea as read-only', () => {
+    const field = (disabled: boolean) => (
+      <NodeInput {...bindings} node={node('Plain text')} label="Node 1" disabled={disabled} />
+    )
+    const { rerender } = render(field(false))
     const input = screen.getByLabelText('Node 1') as HTMLTextAreaElement
 
     expect(input.tagName).toBe('TEXTAREA')
     expect(input.readOnly).toBe(false)
+
+    rerender(field(true))
+
+    expect(input.readOnly).toBe(true)
   })
 
   it('disables spellcheck in both the plain and the rich field', () => {
@@ -122,38 +134,6 @@ describe('native rich editing', () => {
 
     expect(rich.tagName).not.toBe('TEXTAREA')
     expect(rich).toHaveAttribute('spellcheck', 'false')
-  })
-
-  it('keeps the same focused rich field when native editing changes', () => {
-    const value = node('2026-10-18 Review the details')
-    const field = (enabled: boolean) => (
-      <NodeInput
-        {...bindings}
-        node={value}
-        label="Node 1"
-        decorations={treeDecorations(value)}
-        richEditingEnabled={enabled}
-      />
-    )
-    const { rerender } = render(field(false))
-    const input = screen.getByLabelText('Node 1')
-
-    expect(input.getAttribute('contenteditable')).toBe('false')
-    expect(input.tabIndex).toBe(0)
-
-    input.focus()
-
-    rerender(field(true))
-
-    expect(screen.getByLabelText('Node 1')).toBe(input)
-    expect(document.activeElement).toBe(input)
-    expect(input.getAttribute('contenteditable')).toBe('true')
-
-    rerender(field(false))
-
-    expect(document.activeElement).toBe(input)
-    expect(input.getAttribute('contenteditable')).toBe('false')
-    expect(input.textContent).toBe(value.text)
   })
 
   // @requirement PRODUCT.md §20.2.6

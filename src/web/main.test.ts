@@ -134,7 +134,6 @@ describe('browser entry wiring', () => {
       alwaysOnTopAvailable: false,
       workspaceTabsAvailable: false,
       shortcutPlatform: apple ? 'apple' : 'other',
-      deferRichEditing: true,
     })
     expect(mocks.updates).toHaveBeenCalledWith(store, data, { close: mocks.close }, tryBeginUpdate, commands)
     expect(mocks.menu).toHaveBeenCalledExactlyOnceWith(store, document.getElementById('tree-menu'), data, {

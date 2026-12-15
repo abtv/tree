@@ -4,6 +4,8 @@
 
 Use a production-like build in a visible foreground window for Electron measurements. Record the revision and diff, reproducible fixture, action sequence, platform, relevant versions, refresh rate, scale, viewport, power and background load, and instrumentation. Keep them comparable. Separate cold launch and first use from warmed interactions.
 
+A key that arrives after an idle interval can run several times slower than the same key in a burst, because the processor has left its fast state. A busy thread, a profiler or a wide trace keeps the processor fast and hides the effect. To measure such a key, send it from the test driver's own process after an idle interval and compare the same build before and after. Measure bursts separately.
+
 Vary workload shape as needed, including depth, width, wrapping, mounted versus expanded rows, history and background saves. Assert real input delivery, focus, selection and document results. A store call or synthetic DOM event cannot establish native keyboard responsiveness. Record burst delivery and backlog. Waiting for each action to settle can hide overload.
 
 Define the endpoints before measuring. Distinguish input arrival, first meaningful feedback, stable correct state and deferred completion. Separate queueing, processing and presentation where observable. Report sample counts, typical and tail latency, stalls and relevant incorrect intermediate states. A handful of samples cannot establish a reliable 95th percentile.

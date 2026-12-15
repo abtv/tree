@@ -45,7 +45,6 @@ interface NodeInputProps extends NodeInputBindings {
   imageOnly?: boolean
   imageCaretActive?: boolean
   decorations?: readonly TextDecoration[] | undefined
-  richEditingEnabled?: boolean
   searchQuery?: string
   currentMatch?: { start: number; end: number } | undefined
 }
@@ -59,7 +58,6 @@ export function NodeInput({
   decorations: baseDecorations,
   searchQuery = '',
   currentMatch,
-  richEditingEnabled = true,
   selectedAll,
   disabled,
   readReplaceDraft,
@@ -195,12 +193,12 @@ export function NodeInput({
     )
   }
 
-  const editable = richEditingEnabled && !disabled
+  // A field locked by a save failure is not editable. It stays focusable, so navigation keeps working.
   return (
     <div
       {...commonProps}
-      contentEditable={editable}
-      tabIndex={editable ? undefined : 0}
+      contentEditable={!disabled}
+      tabIndex={disabled ? 0 : undefined}
       ref={attach}
       aria-multiline="true"
       role="textbox"

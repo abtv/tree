@@ -36,12 +36,6 @@ The browser entry detects Apple device identity through `src/web/device.ts` and 
 
 The browser implementation under `src/web/` reuses the React renderer, application store and domain through a browser `TreeApi` adapter, using IndexedDB and Web Locks. A separate Vite build writes a standalone static package to `out/web/` with the same browser adapter and storage identity; the host serves files without a Node.js runtime. The package is published at <https://tree-editor.github.io> through the verified release pipeline (§2.3); its browser compatibility and storage constraints are in [Browser version](../../src/web/README.md).
 
-### 2.2 Browser Deferred Rich Editing
-
-The browser composition opts into `App.deferRichEditing`. App derives native editing availability from the Vim preference and mode and passes it to row and current-parent inputs. `NodeInput` changes `contenteditable` on the rich field and keeps a non-editable field focusable with `tabindex`. Electron keeps the default native-editing path, and the option does not apply to plain textareas.
-
-Performance assessment (PRODUCT.md §22.1): deferred rich editing causes no document writes, syncs, retained snapshots or document traversal. Mode changes update attributes on the bounded set of mounted inputs.
-
 ### 2.3 Validation and Release Pipeline
 
 The validation workflow's jobs and release gate are listed under

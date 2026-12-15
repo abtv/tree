@@ -41,12 +41,6 @@ these checks. Vim editing then remains available.
 When Tree disables Vim this way, it ignores the saved Vim preference without
 overwriting it.
 
-In the browser, rich text fields enable native editing in standard editing and
-Vim Insert/Replace modes. Normal and Visual modes keep the same focusable field
-without native editing, avoiding browser editing work during navigation. Mode
-changes preserve text, focus, caret, selection and application editing commands.
-These rules do not apply to plain textareas or to desktop editing.
-
 Existing browser notes must not be cleared or migrated by building or installing
 the package. Notes belong to the browser profile and exact origin: localhost and
 the permanent HTTPS address have separate storage. The browser save and storage

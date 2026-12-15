@@ -72,7 +72,6 @@ try {
         workspaceTabsAvailable={false}
         shortcutPlatform={isApplePlatform(navigator) ? 'apple' : 'other'}
         store={store}
-        deferRichEditing
         capturePasteClipboard={capturePasteClipboard}
         attachmentImages={createAttachmentImageCache(
           (id) => window.treeApi.readAttachment(id),

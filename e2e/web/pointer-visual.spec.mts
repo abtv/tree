@@ -22,7 +22,7 @@ const textPoint = (field: Locator, offset: number) =>
   }, offset)
 
 // @requirement PRODUCT.md §20.2.6
-// Normal-mode rich fields are not editable in the browser, so a native drag can leave the node.
+// The pointer leaves the pressed node during the drag. The selection and its commands stay in that node.
 test('keeps a pointer Visual selection inside the pressed rich node when the drag leaves it', async ({
   newContext,
   baseURL,

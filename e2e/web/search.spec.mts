@@ -50,7 +50,7 @@ describeForEachEditingMode('Browser search', (vimEnabled) => {
   })
 })
 
-test('searches through noneditable Normal text and resumes native Insert editing', async ({ newContext, baseURL }) => {
+test('searches through rich Normal text and resumes native Insert editing', async ({ newContext, baseURL }) => {
   const context = await newContext()
   const page = await context.newPage()
 
@@ -86,13 +86,10 @@ test('searches through noneditable Normal text and resumes native Insert editing
 
   await expect(prompt).toHaveCount(0)
   await expect(editor).toBeFocused()
-  await expect(editor).toHaveAttribute('contenteditable', 'false')
+  await expect(editor).toHaveAttribute('contenteditable', 'true')
   await expect(page.locator('.search-count')).toHaveText('2 / 3')
 
   await page.keyboard.press('i')
-
-  await expect(editor).toHaveAttribute('contenteditable', 'true')
-
   await page.keyboard.type('X')
 
   await expect(editor).toHaveText('apple Xapple')
