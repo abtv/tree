@@ -93,18 +93,18 @@ export interface ShortcutKeyEvent extends ShortcutModifierEvent {
 }
 
 /**
- * Whether a keydown presses a primary-modifier shortcut with exactly its Shift and Option (Alt). The reported
- * character decides when it is a Latin letter, so a layout such as Dvorak keeps its own letters. Only when Option
- * changes the character (`Option+F` gives `ƒ` on macOS) does a letter shortcut match by its physical key.
+ * Whether a keydown presses a primary-modifier shortcut with exactly its Shift and without Option (Alt). The
+ * reported character decides when it is a Latin letter, so a layout such as Dvorak keeps its own letters. Only when
+ * the layout reports another character does a letter shortcut match by its physical key.
  */
 export function matchesShortcut(
   profile: ShortcutProfile,
   event: ShortcutKeyEvent,
-  shortcut: ShortcutLabelSource & { alt?: boolean },
+  shortcut: ShortcutLabelSource,
 ): boolean {
   if (shortcut.control === true || shortcut.withControl === true) return false
   if (!profile.isPrimary(event) || profile.hasNonPrimaryCtrl(event)) return false
-  if (event.shiftKey !== (shortcut.shift === true) || event.altKey !== (shortcut.alt === true)) return false
+  if (event.shiftKey !== (shortcut.shift === true) || event.altKey) return false
   const key = shortcut.key.toLowerCase()
   const pressed = event.key.toLowerCase()
   if (pressed === key) return true

@@ -151,7 +151,7 @@ describe('viewport reveal lifecycle', () => {
     }
   })
 
-  it.each(['wheel', 'ArrowLeft'])('keeps a Tree Find match reveal through layout until %s takes over', (action) => {
+  it.each(['wheel', 'ArrowLeft'])('keeps a Search match reveal through layout until %s takes over', (action) => {
     const { viewport, row, reveal } = fixture()
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600)
     row.className = 'node-row'
@@ -160,10 +160,6 @@ describe('viewport reveal lifecycle', () => {
     const input = document.createElement('textarea')
     input.className = 'node-input'
     row.append(input)
-    const panel = document.createElement('div')
-    panel.className = 'local-search-panel'
-    panel.getBoundingClientRect = () => new DOMRect(120, 8, 280, 40)
-    document.body.append(panel)
 
     reveal.beginLine(
       () => input,
@@ -181,7 +177,7 @@ describe('viewport reveal lifecycle', () => {
 
     expect(caretLineRect).toHaveBeenCalledOnce()
     expect(caretLineRect).toHaveBeenCalledWith(input, 80)
-    expect(revealRectInViewport).toHaveBeenLastCalledWith(new DOMRect(0, 700, 400, 20), false, input, 48)
+    expect(revealRectInViewport).toHaveBeenLastCalledWith(new DOMRect(0, 700, 400, 20), false, input)
 
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }))
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
@@ -219,7 +215,7 @@ describe('viewport reveal lifecycle', () => {
     )
 
     expect(caretLineRect).toHaveBeenCalledExactlyOnceWith(input, 80)
-    expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(expected, true, input, 0)
+    expect(revealRectInViewport).toHaveBeenCalledExactlyOnceWith(expected, true, input)
   })
 
   it.each(['layout', 'resize', 'observer', 'scroll'])(

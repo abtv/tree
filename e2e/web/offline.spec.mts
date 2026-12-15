@@ -439,7 +439,7 @@ test('retries the replacement package when the waiting worker changes during a d
   }
 })
 
-test('keeps the confirmed Find result and its caret after an update save fails', async ({ newContext }) => {
+test('keeps an opened Search result and its caret after an update save fails', async ({ newContext }) => {
   const server = await releaseServer()
   const context = await newContext()
   try {
@@ -454,12 +454,15 @@ test('keeps the confirmed Find result and its caret after an update save fails',
     await controlPostedTasksWithClock(page)
     await input(page).fill('Edited origin')
     await page.keyboard.press(`${primaryKey}+f`)
-    const find = page.getByRole('textbox', { name: 'Search', exact: true })
-    await find.fill('cond')
-    await find.press('Enter')
+    const search = page.getByRole('searchbox')
+    await search.fill('cond')
     await page.clock.runFor(60)
-    await expect(page.locator('.search-count')).toHaveText('1 / 1')
-    await expect(find).toBeFocused()
+    await page.getByRole('option', { name: 'Second step', exact: true }).click()
+    const result = page.locator('[data-node-id="second"] .node-input')
+    const resultText = () =>
+      result.evaluate((element) => (element instanceof HTMLTextAreaElement ? element.value : element.textContent))
+    await expect(search).toHaveCount(0)
+    await expect(result).toBeFocused()
     await abortNextHeadWrite(page)
     const update = page.getByRole('button', { name: 'Update App', exact: true })
 
@@ -471,20 +474,17 @@ test('keeps the confirmed Find result and its caret after an update save fails',
       await page.evaluate(() => (window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).location.selectedNodeId),
     ).toBe('second')
     await page.keyboard.press('Escape')
-    const result = page.locator('[data-node-id="second"] .node-input')
-    const resultText = () =>
-      result.evaluate((element) => (element instanceof HTMLTextAreaElement ? element.value : element.textContent))
     await expect(result).toBeFocused()
+    // The caret stands on the first match of the opened result.
     await page.keyboard.type('!')
     await expect.poll(resultText).toBe('Se!cond step')
-    await expect(input(page)).toHaveValue('Edited origin')
     await menu(page)
     await update.click()
 
     await expect(page).toHaveTitle('Tree release 2')
     await expect.poll(resultText).toBe('Se!cond step')
-    await expect(input(page)).toHaveValue('Edited origin')
     const head = await readStored(page, 'document', 'head')
+    expect(head.document.roots[0]?.text).toBe('Edited origin')
     expect(head.location.selectedNodeId).toBe('second')
     expect(head.document.roots[1]?.children[1]?.text).toBe('Se!cond step')
   } finally {
@@ -851,21 +851,13 @@ test('keeps the old offline version after an incomplete update and refuses a fai
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect(page.locator('#tree-menu-button')).toHaveClass(/update-attention/)
     await input(page).click()
-    await page.keyboard.press(`${primaryKey}+f`)
-    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Second step')
-    await page.keyboard.press('Enter')
-    await expect(page.locator('.search-count')).toHaveText('1 / 1')
-    await page.keyboard.press('Escape')
-    await input(page).click()
     await page.evaluate(() => window.prototypeStore.flushPersistence())
     const savedHead = await readStored(page, 'document', 'head')
     await page.clock.install()
     await page.clock.pauseAt(new Date(Date.now() + 1000))
-    await controlPostedTasksWithClock(page)
     await abortNextHeadWrite(page)
     await input(page).fill('Keep this text after failure')
     await input(page).press('End')
-    await page.keyboard.press(`${primaryKey}+g`)
     await menu(page)
     await page.getByRole('button', { name: 'Update App', exact: true }).click()
     await expect(page.locator('#offline-status')).toHaveText('Local save failed.')
@@ -873,10 +865,6 @@ test('keeps the old offline version after an incomplete update and refuses a fai
     await expect(input(page)).toHaveValue('Keep this text after failure')
     expect(await page.locator('#root').evaluate((element) => (element as HTMLElement).inert)).toBe(false)
     expect(await readStored(page, 'document', 'head')).toEqual(savedHead)
-    await page.clock.runFor(100)
-    expect(
-      await page.evaluate(() => (window.prototypeStore.getSnapshot() as ReadyEditorSnapshot).location.selectedNodeId),
-    ).toBe('welcome')
     await page.keyboard.press('Escape')
     await page.keyboard.type('!')
     await expect(input(page)).toHaveValue('Keep this text after failure!')

@@ -39,13 +39,28 @@ import { AttachmentThumbnail } from './AttachmentPreview'
 import { computeSearchResultWindow, SEARCH_RESULT_VIEWPORT_ROWS } from './search-result-window'
 import { SearchResultLayout } from './search-result-layout'
 import { estimateSearchThumbnailBlockHeight } from './search-thumbnail-layout'
+import { clearPending } from './vim-command-state'
+import type { VimTextCommandState } from './vim-session-finish'
 
 const RESULT_EDGE_INSET = 12
 const IMAGE_EXCERPT_LINE_HEIGHT = 16
 const DESTINATIONS = SEARCH_DESTINATIONS
-const searchCommand = commandRegistry.find(({ name }) => name === 'search-all-nodes')
-// `Cmd+;` and the alternates familiar from other editors, `Shift+Cmd+F` and `Option+Cmd+F` (`docs/PRODUCT.md` §20.14).
-const SEARCH_SHORTCUTS = [searchCommand!.shortcut!, ...(searchCommand!.alternateShortcuts ?? [])]
+// `Cmd+F` (`docs/PRODUCT.md` §20.14): the command registry holds the shortcut once.
+const SEARCH_SHORTCUT = commandRegistry.find(({ name }) => name === 'search-all-nodes')!.shortcut!
+
+/** Vim Normal `/` opens Search unless a command awaits a character or another text field has the key. */
+function isVimSearchKey(
+  event: KeyboardEvent,
+  vim: Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined,
+): boolean {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return false
+  if (vim?.mode !== 'normal' || vim.commandState.pending?.awaiting !== undefined) return false
+  const target = event.target
+  if (!(target instanceof Element) || target.closest('[role="dialog"], dialog[open]') !== null) return false
+  const field = target.closest('input, textarea, [contenteditable]')
+
+  return field === null || field.matches('.node-input')
+}
 
 function updateResultEdges(element: HTMLElement): void {
   element.toggleAttribute('data-scroll-before', element.scrollTop > 1)
@@ -142,7 +157,7 @@ function SearchResultText({
   struckMatches?: readonly TextMatch[] | undefined
   excerpt?: boolean
 }): React.JSX.Element {
-  const matches = useSearchDecorations(text, query, true)
+  const matches = useSearchDecorations(text, query)
   const firstMatch = useRef<HTMLElement>(null)
   const reveal = useRef<{ key: symbol; ready: boolean }>(undefined)
   useEffect(() => {
@@ -209,10 +224,15 @@ export function GlobalSearchPopup({
   workspaceTabsAvailable = false,
   openRef,
   attachmentImages,
+  vimEnabled = false,
+  getVimState,
 }: {
   store: EditorStore
   shortcuts: ShortcutProfile
   blocked: boolean
+  vimEnabled?: boolean
+  /** The Vim state of the surface that has the keyboard: the editor's, or Archive's. */
+  getVimState?(): Pick<VimTextCommandState, 'mode' | 'commandState'> | undefined
   isEditorComposing(target: EventTarget | null): boolean
   beforeOpen(): void
   onOpenChange?: ((open: boolean) => void) | undefined
@@ -381,7 +401,7 @@ export function GlobalSearchPopup({
         return
       }
       if (event.isComposing || queryComposing) return
-      const searchShortcut = SEARCH_SHORTCUTS.some((shortcut) => matchesShortcut(shortcuts, event, shortcut))
+      const searchShortcut = matchesShortcut(shortcuts, event, SEARCH_SHORTCUT)
       if (items !== undefined) {
         if (searchShortcut) {
           event.preventDefault()
@@ -403,9 +423,13 @@ export function GlobalSearchPopup({
         event.stopImmediatePropagation()
         return
       }
-      if (!searchShortcut || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
+      const vim = vimEnabled ? getVimState?.() : undefined
+      const vimSearch = !searchShortcut && isVimSearchKey(event, vim)
+      if ((!searchShortcut && !vimSearch) || store.getSnapshot().status !== 'ready' || blockingSurfaceOpen()) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      // A count typed before `/` does not survive into the next command.
+      if (vimSearch && vim !== undefined) clearPending(vim.commandState)
       show()
     }
     const outside = (event: PointerEvent): void => {

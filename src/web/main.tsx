@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { App, type EditorFindCommand } from '../renderer/App'
+import { App } from '../renderer/App'
 import { ErrorBoundary } from '../renderer/ErrorBoundary'
 import { EditorStore } from '../application/editor-store'
 import { installBrowserPrototype } from './services'
@@ -32,10 +32,8 @@ try {
   bridge.connect(store)
   await store.initialize()
   const menu = document.getElementById('tree-menu')!
-  let searchCommand: ((command: EditorFindCommand) => void) | undefined
-  const menuFocus = installMenuFocus(menu, document.getElementById('tree-menu-button')!, () =>
-    searchCommand?.('restore-editor'),
-  )
+  let openSearch: (() => void) | undefined
+  const menuFocus = installMenuFocus(menu, document.getElementById('tree-menu-button')!)
   const version = document.getElementById('app-version')!
   const versionLabel = version.textContent!
   version.remove()
@@ -51,10 +49,10 @@ try {
     dismissTransientStatus,
   } = installDataMenu(store, menu, bridge.data, menuFocus)
   installAppUpdates(store, bridge.data, menuFocus, tryBeginUpdate, menuCommands)
-  const registerSearchCommands = (run: NonNullable<typeof searchCommand>) => {
-    searchCommand = run
+  const registerSearchCommand = (open: () => void) => {
+    openSearch = open
     return () => {
-      searchCommand = undefined
+      openSearch = undefined
     }
   }
   createRoot(document.getElementById('root')!).render(
@@ -63,7 +61,7 @@ try {
         platformStatus={<BrowserStatus />}
         dismissTransientStatus={dismissTransientStatus}
         showAbout={showAbout}
-        registerSearchCommands={registerSearchCommands}
+        registerSearchCommand={registerSearchCommand}
         menuCommands={menuCommands}
         initialVimEnabled={await window.treeApi.getVimEnabled()}
         initialLineNumbers={await window.treeApi.getLineNumbers()}
@@ -89,8 +87,7 @@ try {
       store.reportError(error)
     }
   }
-  document.getElementById('local-find')!.onclick = run(() => searchCommand?.('find'))
-  document.getElementById('global-search')!.onclick = run(() => searchCommand?.('all'))
+  document.getElementById('global-search')!.onclick = run(() => openSearch?.())
   document.getElementById('prototype-vim')!.onclick = run(async () => {
     await window.treeApi.setVimEnabled(!(await window.treeApi.getVimEnabled()))
   })

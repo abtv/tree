@@ -20,7 +20,6 @@ import {
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { onePixelPng } from '../../src/shared/png-test-utils'
-import { controlPostedTasksWithClock } from '../search-clock'
 import { captureQuitTimer } from './quit-timer'
 
 interface UpdateRetryProbe {
@@ -146,56 +145,6 @@ for (const file of ['document.json', 'document.json.tmp']) {
     },
   )
 }
-
-test(
-  'a failed update keeps a delayed Find result from redirecting the next keystroke',
-  { tag: '@boundary' },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'a', text: 'Origin', children: [] },
-          { id: 'b', text: 'Target', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'a' },
-    })
-    const { app, window } = await launchTree(userDataDir, { appUpdates: true, vimPreference: false })
-    const origin = window.locator('[data-node-id="a"] .node-input')
-    await window.keyboard.press('Meta+f')
-    await window.getByRole('textbox', { name: 'Search', exact: true }).fill('Target')
-    await window.keyboard.press('Enter')
-    await expect(window.locator('.search-count')).toHaveText('1 / 1')
-    await window.keyboard.press('Escape')
-    await origin.click()
-    await window.clock.install()
-    await window.clock.pauseAt(new Date(Date.now() + 1000))
-    await controlPostedTasksWithClock(window)
-    await origin.fill('Origin!')
-    await setCursor(origin, 'Origin!'.length)
-    await window.keyboard.press('Meta+g')
-    await expect(origin).toBeFocused()
-    await blockSaves(app)
-    allowRendererError(/save blocked/)
-    await app.evaluate(() => {
-      ;(globalThis as unknown as { __treeUpdates: { downloaded(): void } }).__treeUpdates.downloaded()
-    })
-
-    await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
-    await expect(window.getByText(/Changes could not be saved:/)).toBeVisible()
-    await expect(window.locator('#root')).toHaveJSProperty('inert', false)
-    await window.clock.runFor(1000)
-    await window.keyboard.type('X')
-
-    await expect(origin).toBeFocused()
-    await expect(origin).toHaveValue('Origin!X')
-    await restoreSaves(app)
-    const closed = app.waitForEvent('close')
-    await clickApplicationMenuItem(app, 'Tree', 'Restart and Install 1.2.4')
-    await closed
-    expect(readPersisted(userDataDir).document.roots.map((row) => row.text)).toEqual(['Origin!X', 'Target'])
-  },
-)
 
 test(
   'closing the window while the update saves drains the edit before ordinary quit',

@@ -131,7 +131,7 @@ function runContainer(smoke: boolean, electron?: 'electron' | 'memory') {
                 ...[
                   'fixtures',
                   'state.spec',
-                  'search.spec',
+                  'node-search.spec',
                   'expansion.spec',
                   'memory-detector.spec',
                   'memory-probe',

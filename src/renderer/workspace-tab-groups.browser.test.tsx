@@ -144,7 +144,7 @@ it('search opens each flagged leaf in its own existing tab', async () => {
   })
   await editorAt(container, 1)
   async function search(query: string, exact = true) {
-    await userEvent.keyboard('{Meta>};{/Meta}')
+    await userEvent.keyboard('{Meta>}f{/Meta}')
     await page.getByRole('searchbox').fill(query)
     return page.getByRole('option', { name: query, exact })
   }
@@ -175,7 +175,7 @@ it('search opens each flagged leaf in its own existing tab', async () => {
 
   await expect.element(tab('Budget note')).toHaveAttribute('aria-selected', 'true')
 
-  await userEvent.keyboard('{Meta>};{/Meta}')
+  await userEvent.keyboard('{Meta>}f{/Meta}')
   await page.getByRole('option', { name: 'Top level', exact: true }).click()
 
   expect(titles()).toEqual(['Design note', 'Top level', 'Projects'])

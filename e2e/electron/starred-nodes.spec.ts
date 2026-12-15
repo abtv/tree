@@ -59,7 +59,7 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toBeVisible()
       await expect(window).toHaveScreenshot(`star-heading-${appearance}.png`)
 
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
       const starredRows = popup.locator('.recent-node-entry:not([data-search-destination])')
       await expect(starredRows.locator('.recent-node-row')).toHaveCount(3)

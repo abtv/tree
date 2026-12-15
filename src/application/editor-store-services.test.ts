@@ -41,75 +41,6 @@ it('only allows adding a child from the current-parent heading', async () => {
   expect(store.getSnapshot()).toMatchObject({ location: { currentParentId: 'root', selectedNodeId: 'created' } })
 })
 
-it('does not save the view when hiding search has no folds to close', async () => {
-  vi.useFakeTimers()
-  const save = vi.fn<EditorServices['save']>(async () => undefined)
-  const store = await setup({ save })
-  await store.flushPersistence()
-  save.mockClear()
-
-  store.hideSearch()
-  await store.flushPersistence()
-
-  expect(save).not.toHaveBeenCalled()
-})
-
-it('keeps search ownership of descendants after a nonrecursive manual fold', async () => {
-  vi.useFakeTimers()
-  const store = await setup({
-    load: async () => ({
-      version: 1,
-      document: {
-        roots: [
-          {
-            id: 'root',
-            text: 'Root',
-            children: [{ id: 'context', text: 'Context', children: [{ id: 'match', text: 'needle', children: [] }] }],
-          },
-          { id: 'other', text: 'Other', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    }),
-  })
-  store.search.begin(store.searchOrigin(0))
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.advanceTimersByTimeAsync(100)
-  store.selectNode('other', 0)
-
-  store.applyFold('open', 'root')
-  store.hideSearch()
-
-  expect(store.getVisibleRows().map((row) => row.node.id)).toEqual(['root', 'context', 'other'])
-})
-
-it('keeps search ownership of other branches when manually opening one branch', async () => {
-  vi.useFakeTimers()
-  const store = await setup({
-    load: async () => ({
-      version: 1,
-      document: {
-        roots: [
-          { id: 'root', text: 'Root', children: [{ id: 'match', text: 'needle', children: [] }] },
-          { id: 'other', text: 'Other', children: [{ id: 'child', text: 'Child', children: [] }] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    }),
-  })
-  store.search.begin(store.searchOrigin(0))
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.advanceTimersByTimeAsync(100)
-  store.selectNode('other', 0)
-
-  store.applyFold('open', 'other')
-  store.hideSearch()
-
-  expect(store.getVisibleRows().map((row) => row.node.id)).toEqual(['root', 'other', 'child'])
-})
-
 it.each(['backspace', 'empty-selection'] as const)('uses the visible preceding descendant for %s', async (command) => {
   vi.useFakeTimers()
   const store = await setup({
@@ -242,14 +173,11 @@ it('persists the location of an opened search result without requiring an edit',
   vi.useFakeTimers()
   const save = vi.fn<EditorServices['save']>(async () => undefined)
   const store = await setup({ save })
-  store.search.begin({ nodeId: 'root', offset: 0 })
-  store.search.edit('root')
 
   store.openSearchResult('other')
   await store.flushPersistence()
 
   expect(save).toHaveBeenCalledOnce()
-  expect(store.search.session.getSnapshot().visible).toBe(false)
   expect(save.mock.calls[0]?.[0].location).toEqual({ currentParentId: null, selectedNodeId: 'other' })
 })
 
@@ -335,25 +263,6 @@ it.each(['starred', 'marked'] as const)('finishes pending text before toggling %
   expect(root().text).toBe(originalText)
 })
 
-it('cancels a Find jump started during the quit flush even if the final seal is later lifted', async () => {
-  vi.useFakeTimers()
-  const store = await setup()
-  const jumped = vi.fn()
-  store.search.onJump(jumped)
-  const seal = new AbortController()
-  const saving = store.flushPersistence({ sealEditsUntil: seal.signal })
-
-  store.search.begin({ nodeId: 'root', offset: 0 })
-  store.search.edit('other')
-  store.search.confirm()
-  await saving
-  seal.abort()
-  await vi.runAllTimersAsync()
-
-  expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'root' } })
-  expect(jumped).not.toHaveBeenCalled()
-})
-
 it('ignores an unchanged text notification without creating an undo step or a save', async () => {
   vi.useFakeTimers()
   const save = vi.fn<EditorServices['save']>(async () => undefined)
@@ -375,138 +284,6 @@ it('does not read the clipboard for an unselected target', async () => {
 
   expect(readClipboard).not.toHaveBeenCalled()
   expect(store.canUndo).toBe(false)
-})
-
-it('blocks a late Find jump during the final save seal and allows it after cancellation', async () => {
-  vi.useFakeTimers()
-  const store = await setup()
-  const seal = new AbortController()
-  await store.flushPersistence({ sealEditsUntil: seal.signal })
-  const jumped = vi.fn()
-  const stop = store.search.onJump(jumped)
-  const origin = { nodeId: 'root', offset: 0 }
-
-  store.search.begin(origin)
-  store.search.edit('other')
-  store.search.confirm()
-  await vi.runAllTimersAsync()
-
-  expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'root' } })
-  expect(jumped).not.toHaveBeenCalled()
-
-  seal.abort()
-  store.search.navigate(origin, 1, 1)
-  await vi.runAllTimersAsync()
-  stop()
-
-  expect(store.getSnapshot()).toMatchObject({ location: { selectedNodeId: 'other' } })
-  expect(jumped).toHaveBeenCalledOnce()
-})
-
-it('reveals a search match inside a nested scope without expanding ancestors outside that scope', async () => {
-  vi.useFakeTimers()
-  const store = await setup({
-    load: async () => ({
-      version: 1,
-      document: {
-        roots: [
-          {
-            id: 'root',
-            text: 'Root',
-            children: [
-              {
-                id: 'scope',
-                text: 'Scope',
-                children: [
-                  { id: 'context', text: 'Context', children: [{ id: 'leaf', text: 'needle', children: [] }] },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      location: { currentParentId: 'scope', selectedNodeId: 'context' },
-    }),
-  })
-
-  store.search.begin({ nodeId: 'context', offset: 0 })
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.runAllTimersAsync()
-
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') throw new Error('Expected ready editor')
-  expect(state.location).toEqual({ currentParentId: 'scope', selectedNodeId: 'leaf' })
-  expect([...state.expansion.expandedIds]).toEqual(['context'])
-  expect(store.getVisibleRows().map((row) => row.node.id)).toEqual(['context', 'leaf'])
-})
-
-it.each(['open-all', 'open-recursive'] as const)('retains manual %s folds when hiding search', async (command) => {
-  vi.useFakeTimers()
-  const store = await setup({
-    load: async () => ({
-      version: 1,
-      document: {
-        roots: [
-          {
-            id: 'root',
-            text: 'Root',
-            children: [{ id: 'child', text: 'Child', children: [{ id: 'leaf', text: 'needle', children: [] }] }],
-          },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    }),
-  })
-  store.search.begin({ nodeId: 'root', offset: 0 })
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.runAllTimersAsync()
-  store.selectNode('root', 0)
-
-  store.applyFold(command, 'root')
-  store.hideSearch()
-
-  const state = store.getSnapshot()
-  if (state.status !== 'ready') throw new Error('Expected ready editor')
-  expect([...state.expansion.expandedIds]).toEqual(['root', 'child'])
-})
-
-it('persists search navigation without search-owned folds, then the same folds when Find closes', async () => {
-  vi.useFakeTimers()
-  const save = vi.fn<EditorServices['save']>(async () => undefined)
-  const store = await setup({
-    save,
-    load: async () => ({
-      version: 1,
-      document: {
-        roots: ['root', 'other'].map((id) => ({
-          id,
-          text: id,
-          children: [{ id: `${id}-child`, text: 'needle', children: [] }],
-        })),
-      },
-      location: { currentParentId: null, selectedNodeId: 'root' },
-    }),
-  })
-  store.search.begin({ nodeId: 'root', offset: 0 })
-  store.search.edit('needle')
-  store.search.confirm()
-  await vi.runAllTimersAsync()
-  store.search.navigate({ nodeId: 'root-child', offset: 0 }, 1, 1)
-  await vi.runAllTimersAsync()
-  await store.flushPersistence()
-
-  expect(save.mock.calls.at(-1)?.[0].location.selectedNodeId).toBe('other-child')
-  expect(save.mock.calls.at(-1)?.[0].view?.expandedIds).toEqual(['other'])
-
-  save.mockClear()
-  store.hideSearch()
-  await store.flushPersistence()
-
-  // Closing rows moves the selected row, so Find closing saves its position with the same folds.
-  expect(save).toHaveBeenCalledOnce()
-  expect(save.mock.calls[0]?.[0].view?.expandedIds).toEqual(['other'])
 })
 
 it('reports failed emoji preference writes through the editor snapshot', async () => {

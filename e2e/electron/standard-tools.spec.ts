@@ -329,7 +329,7 @@ test.describe('Standard editing', () => {
     const { app, window: w } = await launchTree(userDataDir)
     const toolbar = w.getByRole('toolbar', { name: 'Note tools' })
     const button = (name: string) => toolbar.getByRole('button', { name, exact: true })
-    const labels = ['Undo (⌘Z)', 'Redo (⇧⌘Z)', 'Search all notes (⌘;)', 'Command panel (⇧⌘P)', 'Tree shortcuts']
+    const labels = ['Undo (⌘Z)', 'Redo (⇧⌘Z)', 'Search (⌘F)', 'Command panel (⇧⌘P)', 'Tree shortcuts']
     const show = async (name: string) => {
       const b = button(name)
       await b.hover()
@@ -367,7 +367,7 @@ test.describe('Standard editing', () => {
     await setMainWindowBounds(app, { width: 640, height: 480 })
     await w.mouse.move(350, 340)
     await show('Tree shortcuts')
-    await show('Search all notes (⌘;)')
+    await show('Search (⌘F)')
     await clickApplicationMenuItem(app, 'Outline', 'Show Archive')
     await w.mouse.move(350, 340)
     await expect(w.getByRole('region', { name: 'Archive' })).toBeVisible()
@@ -381,8 +381,8 @@ test.describe('Standard editing', () => {
     await expect(button('Archive')).toHaveCount(0)
     await w.mouse.move(300, 350)
     await w.keyboard.press('Tab')
-    await button('Search all notes (⌘;)').focus()
-    await expect(button('Search all notes (⌘;)').locator('.status-tooltip')).toBeVisible()
+    await button('Search (⌘F)').focus()
+    await expect(button('Search (⌘F)').locator('.status-tooltip')).toBeVisible()
   })
 
   // Check the desktop title strip's actual hit target and Electron's cursor event.

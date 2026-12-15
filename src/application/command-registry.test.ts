@@ -132,10 +132,10 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   it.each([
-    [true, true, 17],
-    [false, true, 16],
-    [false, false, 15],
-    [true, false, 16],
+    [true, true, 14],
+    [false, true, 13],
+    [false, false, 12],
+    [true, false, 13],
   ])('filters capabilities before matching and history ordering (%s, %s)', (alwaysOnTop, vim, count) => {
     const commands = availableCommands({ alwaysOnTop, vim })
 
@@ -152,9 +152,6 @@ describe('command registry', () => {
       ...(vim ? ['toggle-vim-editing'] : []),
       'set-appearance-dark',
       'about-tree',
-      'find',
-      'find-next',
-      'find-previous',
       'quit',
       'search-all-nodes',
       'set-appearance-auto',
@@ -174,29 +171,13 @@ describe('command registry', () => {
     const shortcuts = commandRegistry.filter((command) => command.shortcut !== undefined)
 
     expect(shortcuts.map((command) => [command.name, command.shortcut])).toEqual([
-      ['find', { key: 'F', shift: false }],
-      ['find-next', { key: 'G', shift: false }],
-      ['find-previous', { key: 'G', shift: true }],
-      ['search-all-nodes', { key: ';', shift: false }],
+      ['search-all-nodes', { key: 'F' }],
       ['close-tab', { key: 'W' }],
       ['show-previous-tab', { key: '[', shift: true }],
       ['show-next-tab', { key: ']', shift: true }],
       ['toggle-sidebar', { key: 'S', withControl: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
-    ])
-    expect(
-      commandRegistry
-        .filter((command) => command.alternateShortcuts !== undefined)
-        .map((command) => [command.name, command.alternateShortcuts]),
-    ).toEqual([
-      [
-        'search-all-nodes',
-        [
-          { key: 'F', shift: true },
-          { key: 'F', alt: true },
-        ],
-      ],
     ])
   })
 
@@ -302,9 +283,6 @@ describe('command registry', () => {
       'set-appearance-dark',
       'about-tree',
       'close-tab',
-      'find',
-      'find-next',
-      'find-previous',
       'quit',
       'reindex-all-images',
       'search-all-nodes',
@@ -348,9 +326,6 @@ describe('command registry', () => {
     const services = {
       reindexAllImages: vi.fn(async () => undefined),
       showAbout: vi.fn(async () => undefined),
-      find: vi.fn(async () => undefined),
-      findNext: vi.fn(async () => undefined),
-      findPrevious: vi.fn(async () => undefined),
       searchAllNodes: vi.fn(async () => undefined),
       toggleStarNode: vi.fn(async () => undefined),
       toggleMarkNode: vi.fn(async () => undefined),
@@ -370,9 +345,6 @@ describe('command registry', () => {
 
     expect(services.reindexAllImages).toHaveBeenCalledExactlyOnceWith()
     expect(services.showAbout).toHaveBeenCalledExactlyOnceWith()
-    expect(services.find).toHaveBeenCalledExactlyOnceWith()
-    expect(services.findNext).toHaveBeenCalledExactlyOnceWith()
-    expect(services.findPrevious).toHaveBeenCalledExactlyOnceWith()
     expect(services.searchAllNodes).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleStarNode).toHaveBeenCalledExactlyOnceWith()
     expect(services.toggleMarkNode).toHaveBeenCalledExactlyOnceWith()
@@ -423,9 +395,6 @@ describe('command registry', () => {
       'toggle-mark-node',
       'reindex-all-images',
       'about-tree',
-      'find',
-      'find-next',
-      'find-previous',
       'search-all-nodes',
     ]) {
       const command = commandRegistry.find((candidate) => candidate.name === name)!

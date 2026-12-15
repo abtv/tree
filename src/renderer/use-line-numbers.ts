@@ -23,7 +23,7 @@ export function useLineNumbers(initialValue: boolean, store: EditorStore) {
         store.getSnapshot().status !== 'ready' ||
         !(event.target instanceof Element) ||
         !event.target.closest('.tree-app') ||
-        event.target.closest('.command-input-line, .search-controls, [role="dialog"]') ||
+        event.target.closest('.command-input-line, [role="dialog"]') ||
         blockingSurfaceOpen()
       )
         return

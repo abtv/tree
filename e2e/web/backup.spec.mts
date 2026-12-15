@@ -25,7 +25,7 @@ test('browser deletion has ordinary undo and creates no Archive entry in a folde
   await page.getByRole('combobox', { name: 'Command' }).fill('Archive')
   await expect(page.getByRole('option')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.keyboard.press(`${primaryKey}+;`)
+  await page.keyboard.press(`${primaryKey}+f`)
   await page.getByRole('searchbox').fill('Archive')
   await expect(page.getByRole('listbox', { name: 'Search results' })).toHaveAttribute('aria-busy', 'false')
   await expect(page.getByRole('option', { name: 'Archive', exact: true })).toHaveCount(0)

@@ -39,7 +39,6 @@ If a save for quit or an app update times out, the user can start a new editing 
 If a save fails, the pending changes are retained and the failure is surfaced (§20.15). The application retries at the next idle interval. After three consecutive failed save attempts, the application enters the locked save-failure state defined in §16.2. A later successful save clears the error.
 
 When the user quits, the application waits for queued automatic saves to finish. If saving cannot finish within five seconds or reports an error, the application remains open and displays the failure so the user can retry without silently losing changes. In the locked save-failure state, the user can also explicitly confirm quitting without saving, as defined in §16.2. A terminated renderer process is the exception defined in §21.
-If a Find jump completes during saving, the final save includes its destination and the folds that Escape would leave (§20.2.31). A jump still pending when the final save completes cannot move the selection afterward.
 
 Pending cut and paste operations, including image attachment writes, must finish and their resulting document changes must be saved before quit completes. Successful attachment cleanup does not resolve a failed document save; that failure remains visible and blocks quit until a document save succeeds.
 
@@ -114,6 +113,6 @@ Quitting and closing the window from the locked state still attempt a final save
 * if the save succeeds, the application exits with every pending change persisted;
 * if the save fails, the application asks `Quit without saving? Changes made since the last successful save will be lost.` Confirming quits without saving, and the next launch opens the last saved version that can be parsed and validated (§16.1). Cancelling keeps the application open.
 
-The quit confirmation takes focus above other open surfaces, including About, Search and a Find draft. Cancel restores the previous surface and its input. The user can immediately retry a reported save failure.
+The quit confirmation takes focus above other open surfaces, including About and Search. Cancel restores the previous surface and its input. The user can immediately retry a reported save failure.
 
 A failed save, including when the storage is full, must never destroy or damage the previously saved document. The next launch opens the document that the load rule of §16.1 selects.

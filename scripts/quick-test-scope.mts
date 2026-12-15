@@ -21,10 +21,6 @@ export const samples: { sources: string[]; tests: string[] }[] = [
     tests: [app('command-panel'), ...browser('command-panel')],
   },
   {
-    sources: renderer('use-local-search', 'LocalSearchPanel'),
-    tests: [app('local-search'), ...browser('local-search')],
-  },
-  {
     sources: renderer('global-search-session', 'GlobalSearchPopup', 'search-result-window', 'search-destinations'),
     tests: [app('global-search'), ...browser('global-search-results', 'global-search-window')],
   },
@@ -82,7 +78,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
     sources: [...renderer('search-thumbnail-layout'), 'src/shared/search-thumbnail-dimensions'],
     tests: renderer('AttachmentPreview.test.tsx', 'GlobalSearchPopup.test.tsx'),
   },
-  { sources: renderer('SearchPendingLabel'), tests: renderer('SearchCount.test.tsx', 'GlobalSearchPopup.test.tsx') },
+  { sources: renderer('SearchPendingLabel'), tests: renderer('GlobalSearchPopup.test.tsx') },
   {
     sources: renderer('ReadOnlyOutline', 'row-text-keys'),
     tests: [app('workspace-tabs'), ...renderer('read-only-outline-navigation.test.ts')],

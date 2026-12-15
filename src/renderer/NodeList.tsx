@@ -2,8 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from 'react'
 import type { TreeNode } from '../domain/document'
-import type { TextMatch } from '../domain/text-search'
-import type { SearchDestination } from '../application/search-executor'
 import { buildVisibleRows, selectedSubtreeRowRange, type VisibleRow } from '../application/visible-rows'
 import { NodeRow } from './NodeRow'
 import { NOTE_SIZE_COMMAND, noteRowHeight } from './note-size'
@@ -36,8 +34,7 @@ interface EditableNodeListProps {
   nodes: readonly TreeNode[]
   visibleRows?: readonly VisibleRow[]
   colorDepthOffset?: number
-  renderInput: (node: TreeNode, label: string, match?: TextMatch, imageCaretActive?: boolean) => ReactNode
-  currentMatch?: SearchDestination | undefined
+  renderInput: (node: TreeNode, label: string, imageCaretActive?: boolean) => ReactNode
   onActivate?: (node: TreeNode) => void
   onEnter: (node: TreeNode) => void
   onDrop: (nodeId: string, target: DropTarget) => void
@@ -133,7 +130,6 @@ function WindowedNodeList({
   visibleRows: suppliedVisibleRows,
   colorDepthOffset = 0,
   renderInput,
-  currentMatch,
   onActivate,
   onEnter,
   onDrop,
@@ -432,7 +428,6 @@ function WindowedNodeList({
       pinned={pinned}
       pinnedOffset={pinnedOffset}
       renderInput={renderInput}
-      currentMatch={currentMatch?.nodeId === node.id ? currentMatch : undefined}
       rowRef={measureRow}
     />
   )

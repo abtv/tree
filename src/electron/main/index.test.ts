@@ -1338,7 +1338,7 @@ describe('desktop entry wiring', () => {
     vi.mocked(f.window.webContents.send).mockClear()
     mocks.menu.mockClear()
 
-    actions.findCommand('find')
+    actions.search()
     actions.tabCommand('next-tab')
     actions.showAbout()
     actions.notesCommand('export')
@@ -1604,7 +1604,7 @@ describe('desktop entry wiring', () => {
     else vi.mocked(window.webContents.isLoadingMainFrame).mockReturnValue(true)
     vi.mocked(window.webContents.send).mockClear()
 
-    actions().findCommand('all')
+    actions().search()
     actions().tabCommand('next-tab')
     actions().showAbout()
     actions().notesCommand('export')
@@ -1658,16 +1658,16 @@ describe('desktop entry wiring', () => {
     expect(mocks.surface).toHaveBeenCalledWith(window)
   })
 
-  it('dispatches find, notes and About to the ready renderer', async () => {
+  it('dispatches Search, notes and About to the ready renderer', async () => {
     const { ipc, window, actions } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
 
-    actions().findCommand('next')
+    actions().search()
     actions().notesCommand('export')
     actions().notesCommand('import')
     actions().showAbout()
 
-    expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.findMenuCommand, 'next')
+    expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.searchMenuCommand)
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.notesMenuCommand, 'export')
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.notesMenuCommand, 'import')
     expect(window.webContents.send).toHaveBeenCalledWith(ipcEvents.aboutRequested)
@@ -1744,7 +1744,7 @@ describe('desktop entry wiring', () => {
     vi.mocked(window.webContents.send).mockClear()
     const rebuilds = mocks.menu.mock.calls.length
 
-    actions().findCommand('find')
+    actions().search()
     actions().tabCommand('next-tab')
     actions().notesCommand('export')
     actions().setVimEnabled(true)
@@ -1827,8 +1827,8 @@ describe('desktop entry wiring', () => {
 
       expect(f.state()).toMatchObject({ modalOpen: false, updateBlocked: false })
       vi.mocked(f.window.webContents.send).mockClear()
-      f.actions().findCommand('find')
-      expect(f.window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.findMenuCommand, 'find')
+      f.actions().search()
+      expect(f.window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.searchMenuCommand)
     },
   )
 

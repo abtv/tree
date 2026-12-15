@@ -21,7 +21,7 @@ import {
 } from './workspace-tab-keys'
 
 /** Text fields where `t` is typed text even after a pending Vim `g`. */
-const TEXT_ENTRY_SURFACES = '.command-input-line, .search-controls, .search-input-line'
+const TEXT_ENTRY_SURFACES = '.command-input-line'
 
 /**
  * Routes workspace tab shortcuts, Vim `gt`/`gT` and the native tab menu to `run`, and reports whether the
@@ -109,8 +109,8 @@ export function useWorkspaceTabs({
       if (action === undefined) return
       event.preventDefault()
       event.stopPropagation()
-      // `Cmd+W` on the last tab or a tab for a flagged node does nothing at all: it neither closes the window nor ends Find
-      // or Visual.
+      // `Cmd+W` on the last tab or a tab for a flagged node does nothing at all: it neither closes the window nor ends
+      // Visual.
       if (action === 'close' && !canCloseWorkspaceTab(current)) return
       // A held `Ctrl+Cmd+S` hides or shows the column once, as a held `Ctrl+L` toggles line numbers once.
       if (action === 'sidebar' && event.repeat) return

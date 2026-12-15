@@ -1,4 +1,5 @@
-import { expect, launchTree, seedDocument, test } from './fixtures'
+import { datedSeed, expect, launchTree, seedDocument, test } from './fixtures'
+import { MemoryProbe } from './memory-probe'
 import { recordPerfResult } from '../results'
 
 for (const script of ['ASCII', 'Cyrillic'] as const) {
@@ -27,7 +28,7 @@ for (const script of ['ASCII', 'Cyrillic'] as const) {
       location: { currentParentId: 'r0', selectedNodeId: 'n1' },
     })
     const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const input = window.getByRole('searchbox')
     await expect(input).toBeFocused()
     const start = performance.now()
@@ -67,7 +68,7 @@ test('complete-document search keeps rendered results bounded and accepts fresh 
     location: { currentParentId: null, selectedNodeId: 'parent' },
   })
   const { window } = await launchTree(userDataDir)
-  await window.keyboard.press('Meta+;')
+  await window.keyboard.press('Meta+f')
   const input = window.getByRole('searchbox')
   await expect(input).toBeFocused()
   const start = performance.now()
@@ -168,7 +169,7 @@ test('keeps full multiline result navigation and late-match reveal responsive', 
     location: { currentParentId: null, selectedNodeId: 'n0' },
   })
   const { window } = await launchTree(userDataDir)
-  await window.keyboard.press('Meta+;')
+  await window.keyboard.press('Meta+f')
   const input = window.getByRole('searchbox')
   await expect(input).toBeFocused()
   const start = performance.now()
@@ -202,4 +203,45 @@ test('keeps full multiline result navigation and late-match reveal responsive', 
   })
   expect(completeMs).toBeLessThan(2000)
   expect(navigationMs).toBeLessThan(3000)
+})
+
+// @requirement PRODUCT.md §20.14
+test('releases canceled scans across query refinement', { tag: '@memory' }, async ({ userDataDir }) => {
+  seedDocument(userDataDir, datedSeed(6000))
+  const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', memoryProbe: true })
+  const probe = new MemoryProbe(test.info())
+  const input = window.getByRole('searchbox')
+  const burst = async () => {
+    for (let index = 0; index < 12; index++) {
+      await window.keyboard.press('/')
+
+      await expect(input).toBeFocused()
+
+      await input.fill(`absent ${index}`)
+      await input.fill(`Item ${index}`)
+      await window.keyboard.press('Escape')
+      await expect(input).toHaveCount(0)
+    }
+  }
+
+  await burst()
+  const warm = (await probe.sample('warm', { app, window })).rendererHeap!
+  await burst()
+  const middle = (await probe.sample('middle', { app, window })).rendererHeap!
+  await burst()
+  const final = (await probe.sample('final', { app, window })).rendererHeap!
+  recordPerfResult({
+    kind: 'node-search',
+    scenario: 'canceled-search-retention',
+    metrics: {
+      warmHeapBytes: warm,
+      middleHeapBytes: middle,
+      finalHeapBytes: final,
+      retainedGrowthBytes: final - warm,
+    },
+  })
+
+  // A retained complete corpus per abandoned job would exceed this across both bursts.
+  expect(final - warm).toBeLessThan(2_000_000)
+  expect(final - middle).toBeLessThan(1_000_000)
 })

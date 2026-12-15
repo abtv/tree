@@ -72,7 +72,7 @@ test.describe('Vim editing only: keywords', { tag: ['@boundary', '@render'] }, (
     await expect(window).toHaveScreenshot('keywords-tree.png')
 
     // Search lists the notes that mention a keyword, never the keyword itself.
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const search = window.getByRole('dialog', { name: 'Search' })
     await search.getByRole('searchbox', { name: 'Search query' }).fill('alex')
     await expect(search.getByRole('option')).toHaveCount(3)

@@ -14,7 +14,7 @@ const ready = (f: { store: { getSnapshot(): unknown } }): ReadySnapshot => f.sto
 const texts = (elements: Iterable<Element>): string[] => [...elements].map((element) => element.textContent ?? '')
 
 async function openSearch(f: Awaited<ReturnType<typeof createAppHarness>>) {
-  await f.press(document.activeElement as HTMLElement, ';', { metaKey: true })
+  await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
   const input = screen.getByRole('searchbox', { name: 'Search query' })
   const query = async (value: string): Promise<void> => {
     fireEvent.change(input, { target: { value } })

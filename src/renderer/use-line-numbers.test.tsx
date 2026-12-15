@@ -28,7 +28,6 @@ async function setup() {
       <main className="tree-app">
         <textarea aria-label="Editor" />
         <output>{String(lineNumbers)}</output>
-        <input aria-label="Search" className="search-controls" />
         <input aria-label="Command" className="command-input-line" />
       </main>
     )
@@ -71,8 +70,7 @@ it.each([
 
 it('leaves prompts and modal dialogs alone and reports persistence errors', async () => {
   const { editor, write, error } = await setup()
-  for (const label of ['Search', 'Command'])
-    fireEvent.keyDown(screen.getByLabelText(label), { key: 'l', ctrlKey: true })
+  fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'l', ctrlKey: true })
   const dialog = document.createElement('dialog')
   dialog.open = true
   document.body.append(dialog)

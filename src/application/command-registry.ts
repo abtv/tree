@@ -29,9 +29,6 @@ export interface CommandServices {
   toggleKeyword?(): Promise<void>
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
-  find?(): Promise<void>
-  findNext?(): Promise<void>
-  findPrevious?(): Promise<void>
   searchAllNodes?(): Promise<void>
   workspaceTab?(command: WorkspaceTabCommand): Promise<void>
   quit(): Promise<void>
@@ -60,8 +57,6 @@ export interface CommandShortcut {
   control?: boolean
   /** Control together with the primary modifier, as in `Ctrl+Cmd+S`. */
   withControl?: boolean
-  /** Option (Alt) together with the primary modifier, as in `Option+Cmd+F`. */
-  alt?: boolean
 }
 
 export interface ApplicationCommand {
@@ -71,11 +66,6 @@ export interface ApplicationCommand {
   description: string
   shortcutLabel?: string
   shortcut?: CommandShortcut
-  /**
-   * Further shortcuts that run the command, familiar from other editors (`docs/PRODUCT.md` §20.14). The menu and
-   * the command panel show only `shortcut`.
-   */
-  alternateShortcuts?: readonly CommandShortcut[]
   requires?: keyof CommandCapabilities
   enabled?: boolean
   active(context: CommandContext): boolean
@@ -181,31 +171,16 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       await services.showAbout?.()
     },
   },
-  ...(
-    [
-      ['find', 'Find in the current view', 'F', false, 'find'],
-      ['find-next', 'Find next match', 'G', false, 'findNext'],
-      ['find-previous', 'Find previous match', 'G', true, 'findPrevious'],
-      ['search-all-nodes', 'Search', ';', false, 'searchAllNodes'],
-    ] as const
-  ).map(([name, description, key, shift, service]): ApplicationCommand => ({
-    name,
-    description,
+  {
+    name: 'search-all-nodes',
     aliases: [],
-    shortcut: { key, shift },
-    ...(name === 'search-all-nodes'
-      ? {
-          alternateShortcuts: [
-            { key: 'F', shift: true },
-            { key: 'F', alt: true },
-          ],
-        }
-      : {}),
+    description: 'Search',
+    shortcut: { key: 'F' },
     active: () => false,
     run: async (services) => {
-      await services[service]?.()
+      await services.searchAllNodes?.()
     },
-  })),
+  },
   // Tab commands use the names of their menu items, as the data commands do.
   ...(
     [

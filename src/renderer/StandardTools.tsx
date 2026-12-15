@@ -239,7 +239,7 @@ function Tools(
         {tool(<Icon name="undo" />, 'Undo (⌘Z)', () => run('undo'), !enabled.includes('undo'))}
         {tool(<Icon name="redo" />, 'Redo (⇧⌘Z)', () => run('redo'), !enabled.includes('redo'))}
         <span />
-        {tool(<Icon name="search" />, 'Search all notes (⌘;)', search)}
+        {tool(<Icon name="search" />, 'Search (⌘F)', search)}
         {tool(<Icon name="commands" />, 'Command panel (⇧⌘P)', commands)}
         {tool(<Icon name="help" />, 'Tree shortcuts', () => run('help'))}
       </div>
@@ -299,8 +299,7 @@ function Tools(
                 ['Go up one level', '⌘,'],
                 ['Expand or collapse', '⌘E'],
                 ['Strikethrough', '⌘↩'],
-                ['Find in current view', '⌘F'],
-                ['Search all notes', '⌘;'],
+                ['Search', '⌘F'],
                 ['Command panel', '⇧⌘P'],
                 ['Undo', '⌘Z'],
                 ['Redo', '⇧⌘Z'],

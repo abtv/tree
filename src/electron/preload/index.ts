@@ -6,7 +6,6 @@ import {
   ipcChannels,
   ipcEvents,
   isAppUpdateVersion,
-  isFindMenuCommand,
   isOutlineCommand,
   isTabMenuCommand,
   type NotesArchiveProgress,
@@ -107,12 +106,10 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.outlineCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.outlineCommand, handler)
   },
-  onFindMenuCommand: (listener) => {
-    const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
-      if (isFindMenuCommand(command)) listener(command)
-    }
-    ipcRenderer.on(ipcEvents.findMenuCommand, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.findMenuCommand, handler)
+  onSearchMenuCommand: (listener) => {
+    const handler = (): void => listener()
+    ipcRenderer.on(ipcEvents.searchMenuCommand, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.searchMenuCommand, handler)
   },
   onTabMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {

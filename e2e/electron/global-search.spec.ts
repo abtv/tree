@@ -52,7 +52,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
           await state.searchResizeReady
           delete state.searchResizeReady
         })
-        await window.keyboard.press('Meta+;')
+        await window.keyboard.press('Meta+f')
         const popup = window.getByRole('dialog', { name: 'Search' })
         const input = popup.getByRole('searchbox')
         await input.fill('Example')
@@ -124,7 +124,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await setMainWindowBounds(app, { width: 1156, height: 860 })
       await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
       await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const list = window.getByRole('listbox', { name: 'Search results' })
       const selected = list.locator('[aria-selected="true"]')
 
@@ -185,7 +185,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
         location: { currentParentId: null, selectedNodeId: 'n0' },
       })
       const { window, app } = await launchTree(userDataDir)
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await expect(window.getByLabel('Result position')).toHaveText('1 / 2')
       const input = window.getByRole('searchbox')
       await input.fill('needle')
@@ -266,7 +266,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       location: { currentParentId: null, selectedNodeId: 'n0' },
     })
     const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const input = window.getByRole('searchbox')
     await input.fill('res')
     await expect(window.getByLabel('Result position')).toHaveText('1 / 21')
@@ -332,7 +332,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       window.on('console', (message) => {
         if (message.type() === 'error') rendererErrors.push(message.text())
       })
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await window.getByRole('searchbox').fill('result')
       await expect(window.getByLabel('Result position')).toHaveText('1 / 100')
 
@@ -459,7 +459,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await setMainWindowBounds(app, { width: 700, height: 740 })
       await window.evaluate(() => globalThis.window.treeApi.setAppearance('gray'))
       await expect(window.locator('html')).toHaveAttribute('data-appearance', 'gray')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
       const input = popup.getByRole('searchbox')
       const list = popup.getByRole('listbox', { name: 'Search results' })
@@ -546,7 +546,7 @@ test.describe('Search popup geometry (mode-independent)', () => {
       location: { currentParentId: null, selectedNodeId: 'n0' },
     })
     const { window } = await launchTree(userDataDir)
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const popup = window.getByRole('dialog', { name: 'Search' })
     const input = popup.getByRole('searchbox')
     const initialPopup = (await popup.boundingBox())!

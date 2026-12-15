@@ -172,10 +172,6 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
 .date-popup {
   -webkit-app-region: no-drag;
 }
-/* Find sits over the content, clear of the column, in a narrow window too. */
-.tree-app-tab-column .local-search-panel {
-  width: min(420px, calc(100% - var(--tab-column-width) - 24px));
-}
 .workspace-tab-column {
   --tab-list-top: calc(var(--root-row-top) + 40px);
   timeline-scope: --tab-scroll;
@@ -363,7 +359,6 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
 }
 .command-shortcut,
 .command-input-line > span,
-.vim-search-line,
 .line-number,
 .line-number-sizer,
 .node-row[data-active-line]::after {

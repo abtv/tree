@@ -112,6 +112,6 @@
 }
 
 /* Tooltips use the secondary gray-violet in place of the palette's teal. */
-:root:is([data-appearance='gray'], [data-appearance='white']) :is(.status-tooltip, .search-tooltip) {
+:root:is([data-appearance='gray'], [data-appearance='white']) .status-tooltip {
   background: var(--color-secondary);
 }

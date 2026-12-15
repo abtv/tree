@@ -11,7 +11,7 @@ export default defineConfig({
     {
       name: 'memory-regressions',
       testDir: '../../perf/electron',
-      testMatch: /(?:state|search|expansion|memory-detector)\.spec\.ts$/,
+      testMatch: /(?:state|node-search|expansion|memory-detector)\.spec\.ts$/,
       grep: /@memory\b/,
       timeout: 120_000,
       expect: { timeout: 15_000 },

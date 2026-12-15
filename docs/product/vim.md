@@ -14,7 +14,7 @@
 
 #### 20.2.2 Standard Editing While Vim Is Disabled
 
-* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or Find or cancel a node drag under their own rules (§20.9, §20.2.26, §11). Standard desktop editing adds the controls in §2.1–2.2 and §9.3, protects branches during text deletion (§8) and replaces selected text on paste (§13).
+* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or cancel a node drag under their own rules (§20.9, §11). Standard desktop editing adds the controls in §2.1–2.2 and §9.3, protects branches during text deletion (§8) and replaces selected text on paste (§13).
 * The commands that exist only as Vim keys in this section — among them the key sequences `yy` and `p`, whole-node Visual mode, the Normal-mode image caret, `.` repeat, `Ctrl+d` and `Ctrl+u`, and the `z` fold keys — are unavailable; `Cmd+E` (§2.4), `Cmd+Enter` (§2.5), and `Cmd+Y` (§17.1) remain. The desktop branch commands share the same register across editing modes (§27.6).
 
 #### 20.2.3 Switching Vim Editing On and Off
@@ -62,7 +62,7 @@
 * When a drag selects text in the same editor and Replace stays active, typing resumes at the start of the selection. It overwrites one character at a time (§20.2.4). This includes a drag that extends a double-click selection beyond the original word.
 * A select-all, cut, or paste drops an unfinished Normal-mode command before it runs and ends character Visual mode for Normal mode, while a cut or paste leaves whole-node Visual mode and its selected range unchanged. In Normal, character Visual, whole-node Visual and Replace mode, a select-all (`Cmd+A` or the context menu's Select All) then selects the whole text of the node in character Visual mode, as `ggVG` would in Vim, so Visual commands act on it and `Escape` returns to Normal mode; empty text stays in Normal mode, and Insert mode keeps its native selection.
 * An application undo or redo, `Cmd+.`, `Cmd+,`, `Cmd+Backspace`, and a click on the location breadcrumb or a node's enter control likewise drop an unfinished Normal-mode command and end character Visual mode for Normal mode at the caret of the node reached.
-* A strikethrough toggle (§2.5), a fold command such as `Cmd+E`, asking Claude with `Cmd+P` (§28.1), and opening Find, Search or the command panel keep character Visual mode with its selection. Collapsing a fold that hides the selected node ends it. Confirming a Find match ends Visual (§20.2.26), and opening a Search result in another workspace tab returns to Normal (§27.1).
+* A strikethrough toggle (§2.5), a fold command such as `Cmd+E`, asking Claude with `Cmd+P` (§28.1), and opening Search or the command panel keep character Visual mode with its selection. Collapsing a fold that hides the selected node ends it. Opening a Search result in another workspace tab returns to Normal (§27.1).
 * When `Cmd+A` ends whole-node Visual mode, the whole text of the node is selected in character Visual mode.
 
 #### 20.2.8 Drops and Whole-Node Visual Mode
@@ -321,7 +321,7 @@ Normal mode also supports:
 * In character Visual mode, uppercase `S` is unsupported and leaves the selection and mode unchanged.
 * Application shortcuts using modifier keys retain their existing behavior.
 * Vim handling is suspended during native text composition in the editor that started it. Removing that editor or moving focus to another control releases the suspension, even if the original editor receives no composition-end event.
-* While the same editor has focus, a new text decoration, such as a Find match or date, waits until composition ends before changing the editor or its markup.
+* While the same editor has focus, a new text decoration, such as a date, waits until composition ends before changing the editor or its markup.
 * The caret placement that follows a completed composition does not override a newer native caret movement.
 * Reading a text selection's offsets preserves its endpoints and direction, including backward selections in rich text editors.
 

@@ -2,7 +2,6 @@ import type { LinkRange, TreeNode } from '../domain/document'
 import { findDateLikeTokens } from '../domain/date-recognition'
 import { markedPieces, type CaretMark } from './row-caret'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
-import type { TextMatch } from '../domain/text-search'
 import { cellAtPoint, type CellBox } from './text-cell-hit'
 
 /** Measure a windowed-out Tree row with the same row styles and indentation as a mounted row. */
@@ -319,8 +318,6 @@ export interface TextDecoration {
   start: number
   end: number
   className: string
-  /** Shared identity of the rendered fragments of a nonoverlapping local search hit. */
-  localMatch?: string
 }
 
 export const DATE_LIKE_CLASS = 'date-like-text'
@@ -390,13 +387,11 @@ export function richTextHtml(
       const next = Math.min(end, events[eventIndex]?.offset ?? end)
       const html = markedHtml(cursor, next, false)
       let classes = ''
-      let localMatch = ''
       for (const range of active.values()) {
         if (classes) classes += ' '
         classes += range.className
-        if (range.localMatch !== undefined) localMatch = ` data-local-match="${escapeHtml(range.localMatch)}"`
       }
-      result.push(classes ? `<span class="${escapeHtml(classes)}"${localMatch}>${html}</span>` : html)
+      result.push(classes ? `<span class="${escapeHtml(classes)}">${html}</span>` : html)
       cursor = next
     }
     if (start === end && includeEnd) result.push(markedHtml(start, end, true))
@@ -420,19 +415,6 @@ export function richTextHtml(
     marks.some((mark) => mark.start === node.text.length && mark.end === node.text.length)
   )
     parts.push(markedHtml(node.text.length, node.text.length, true))
-  return parts.join('')
-}
-
-/** A local search stream is ordered and nonoverlapping, with no other markup in this path. */
-export function plainLocalSearchHtml(text: string, matches: readonly TextMatch[]): string {
-  const parts: string[] = []
-  let position = 0
-  for (const { start, end } of matches) {
-    if (start > position) parts.push(escapeHtml(text.slice(position, start)))
-    parts.push(`<span class="search-match">${escapeHtml(text.slice(start, end))}</span>`)
-    position = end
-  }
-  parts.push(escapeHtml(text.slice(position)))
   return parts.join('')
 }
 

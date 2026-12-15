@@ -373,14 +373,11 @@ describe('workspace tabs in the editor', () => {
     store.registerPendingEditFinisher(finish)
     const read = vi.fn(() => 75)
     store.registerSelectedRowTopReader(read)
-    store.search.begin({ nodeId: 'x', offset: 0 })
-    store.search.edit('text')
     const version = ready(store).structuralVersion
 
     store.enter(3, 'b')
 
     expect(finish).toHaveBeenCalledOnce()
-    expect(store.search.session.getSnapshot().visible).toBe(false)
     expect(read).toHaveBeenCalledWith('b')
     expect(ready(store).structuralVersion).toBeGreaterThan(version)
     expect(store.getWorkspaceTabs()).toMatchObject({ active: 1, tabs: [{ flag: 'starred' }, {}] })
@@ -896,24 +893,6 @@ describe('workspace tabs in the editor', () => {
     expect(ready(store).focus.returnRowTop).toBe(300)
   })
 
-  it('keeps the Back position when a Find subscriber switches tabs again', async () => {
-    const { store, measure } = await open({ workspaceTabs: true })
-    enter(store, measure, 'a', 180)
-    store.openWorkspaceTab(0)
-    enter(store, measure, 'b', 180)
-    const unsubscribe = store.search.subscribe(() => {
-      unsubscribe()
-      store.switchWorkspaceTab(1, 0)
-    })
-
-    store.switchWorkspaceTab(0, 0)
-    store.leave()
-
-    expect(store.getWorkspaceTabs().active).toBe(0)
-    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'b' })
-    expect(ready(store).focus.returnRowTop).toBe(180)
-  })
-
   it('keeps the parent with its heading selected when another tab deleted the selected node', async () => {
     const { store, measure } = await open()
     enter(store, measure, 'a', 0)
@@ -1194,32 +1173,14 @@ describe('the actions that mark a pending change', () => {
     })
   }
 
-  async function find(store: EditorStore, query: string): Promise<void> {
-    store.search.begin(store.searchOrigin(ready(store).focus.cursor))
-    store.search.edit(query)
-    store.search.confirm()
-    await vi.waitFor(() => expect(store.search.getResult()?.destination).toBeDefined())
-  }
-
   const actions = [
     { name: 'select another row', act: (store: EditorStore) => store.moveSelection('down', 0) },
     { name: 'scroll', act: (store: EditorStore) => store.noteViewportChange() },
-    { name: 'reveal a Find result', act: (store: EditorStore) => find(store, 'third') },
-    {
-      name: 'close the folds Find opened',
-      // Find keeps a fold that shows the selection open, so the selection moves away first.
-      prepare: async (store: EditorStore) => {
-        await find(store, 'inner')
-        store.selectNode('third', 0)
-      },
-      act: (store: EditorStore) => store.hideSearch(),
-    },
-    { name: 'open a Tree Search result', act: (store: EditorStore) => store.openSearchResult('inner') },
+    { name: 'open a Search result', act: (store: EditorStore) => store.openSearchResult('inner') },
   ]
 
   it.each(actions)('saves once after "$name"', async (action) => {
     const { store, saves } = await show()
-    await action.prepare?.(store)
     await store.flushPersistence()
     const before = saves.length
 

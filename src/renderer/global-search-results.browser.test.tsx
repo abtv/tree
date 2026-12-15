@@ -20,7 +20,7 @@ async function startEditing(vimEnabled = true) {
 }
 
 async function openSearch() {
-  await userEvent.keyboard('{Meta>};{/Meta}')
+  await userEvent.keyboard('{Meta>}f{/Meta}')
   const input = popup().getByRole('searchbox')
   await expect.element(input).toHaveFocus()
   return input
@@ -370,5 +370,30 @@ it('recenters Search, shows the last result in a short viewport and restores foc
   await userEvent.click(outside, { position: { x: 10 - rect.left, y: 70 - rect.top } })
 
   expect(popup().query()).toBeNull()
+  await expect.element(editor).toHaveFocus()
+})
+
+// A status message left up while Search is open is cleared by the next key, and that render used to replace the
+// Search key listener in the middle of the key's dispatch. Search then missed the key. Only `/` reached this by
+// keyboard: it is one key, and Search consumes it before the status bar sees it.
+// @requirement PRODUCT.md §20.14.7
+it('drops a status message as / opens Search, so the first Escape closes it', async () => {
+  await renderApp({ vimEnabled: true, document: { roots: [{ id: 'first', text: 'Start', children: [] }] } })
+  const editor = page.getByRole('textbox', { name: 'Node 1', exact: true })
+  await expect.element(editor).toHaveFocus()
+  const message = () => document.querySelector('.command-error')?.textContent
+  await userEvent.keyboard(':')
+  await userEvent.keyboard('nope{Enter}')
+  await expect.poll(message).toBe('Not a command: nope')
+  await expect.element(editor).toHaveFocus()
+
+  await userEvent.keyboard('/')
+
+  await expect.element(popup().getByRole('searchbox')).toHaveFocus()
+  expect(message()).toBeUndefined()
+
+  await userEvent.keyboard('{Escape}')
+
+  await expect.poll(() => popup().query()).toBeNull()
   await expect.element(editor).toHaveFocus()
 })

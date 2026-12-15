@@ -196,93 +196,99 @@ it('continues Visual motions after closing an image preview', async () => {
   expect(getSelectionEndpoints(editor)).toEqual({ anchor: 7, focus: 10 })
 })
 
-// @requirement PRODUCT.md §20.2.26
 // @requirement PRODUCT.md §20.14
-it.each(
-  ['standard', 'insert', 'visual'].flatMap((mode) =>
-    [false, true].flatMap((rich) => [false, true].map((global) => ({ mode, rich, global }))),
-  ),
-)('restores search selection ($mode, rich=$rich, global=$global)', async ({ mode, rich, global }) => {
-  const text = 'alpha apple https://example.com'
-  const store = await createSeededStore(
-    {
-      roots: [
-        {
-          id: 'one',
-          text,
-          children: [],
-          ...(rich ? { links: [{ start: 12, end: text.length, url: 'https://example.com' }] } : {}),
-        },
-      ],
-    },
-    { currentParentId: null, selectedNodeId: 'one' },
-  )
-  renderReact(<App store={store} initialVimEnabled={mode !== 'standard'} />)
-  const editor = screen.getByRole('textbox', { name: 'Node 1' })
-  act(() => editor.focus())
-  if (mode === 'insert') fireEvent.keyDown(editor, { key: 'i' })
-  if (mode === 'visual') {
+it.each(['standard', 'insert', 'visual'].flatMap((mode) => [false, true].map((rich) => ({ mode, rich }))))(
+  'restores the selection when Cmd+F Search is cancelled ($mode, rich=$rich)',
+  async ({ mode, rich }) => {
+    const text = 'alpha apple https://example.com'
+    const store = await createSeededStore(
+      {
+        roots: [
+          {
+            id: 'one',
+            text,
+            children: [],
+            ...(rich ? { links: [{ start: 12, end: text.length, url: 'https://example.com' }] } : {}),
+          },
+        ],
+      },
+      { currentParentId: null, selectedNodeId: 'one' },
+    )
+    renderReact(<App store={store} initialVimEnabled={mode !== 'standard'} />)
+    const editor = screen.getByRole('textbox', { name: 'Node 1' })
+    act(() => editor.focus())
+    if (mode === 'insert') fireEvent.keyDown(editor, { key: 'i' })
+    if (mode === 'visual') {
+      act(() => setSelectionRange(editor, 1, 2))
+      fireEvent.keyDown(editor, { key: 'v' })
+      fireEvent.keyDown(editor, { key: 'l' })
+    } else act(() => setSelectionRange(editor, 3, 1))
+    const selection = getSelectionEndpoints(editor)
+
+    fireEvent.keyDown(editor, { key: 'f', metaKey: true })
+    const query = screen.getByRole('searchbox', { name: 'Search query' })
+    expect(query).toHaveFocus()
+    fireEvent.change(query, { target: { value: 'apple' } })
+    fireEvent.keyDown(query, { key: 'Escape' })
+
+    expect(screen.queryByRole('searchbox', { name: 'Search query' })).toBeNull()
+    // Search leaves no highlight in the notes.
+    expect(document.querySelector('.node-row mark, .node-row .node-search-match')).toBeNull()
+    const restored = screen.getByRole('textbox', { name: 'Node 1' })
+    expect(restored).toHaveFocus()
+    expect(getSelectionEndpoints(restored)).toEqual(selection)
+    if (mode === 'visual') {
+      fireEvent.keyDown(restored, { key: 'l' })
+
+      expect(getSelectionEndpoints(restored)).toEqual({ anchor: 1, focus: 4 })
+    }
+  },
+)
+
+// @requirement PRODUCT.md §20.14.7
+it.each(['aZpha', 'absent'])(
+  'commits Replace text for Search and continues Replace after cancelling %s',
+  async (query) => {
+    const store = await createSeededStore(
+      { roots: [{ id: 'one', text: 'alpha apple', children: [] }] },
+      { currentParentId: null, selectedNodeId: 'one' },
+    )
+    renderReact(<App store={store} initialVimEnabled />)
+    const editor = screen.getByRole('textbox', { name: 'Node 1' })
+    act(() => editor.focus())
     act(() => setSelectionRange(editor, 1, 2))
-    fireEvent.keyDown(editor, { key: 'v' })
-    fireEvent.keyDown(editor, { key: 'l' })
-  } else act(() => setSelectionRange(editor, 3, 1))
-  const selection = getSelectionEndpoints(editor)
+    fireEvent.keyDown(editor, { key: 'R' })
+    fireEvent.keyDown(editor, { key: 'Z' })
 
-  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'apple' } })
-  expect(document.querySelector('.search-match')).not.toBeNull()
-  if (global) fireEvent.keyDown(document.activeElement!, { key: ';', metaKey: true })
-  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    fireEvent.keyDown(editor, { key: 'f', metaKey: true })
+    const prompt = screen.getByRole('searchbox', { name: 'Search query' })
+    const text = () => {
+      const state = store.getSnapshot()
+      return state.status === 'ready' ? state.document.roots[0]!.text : undefined
+    }
 
-  const restored = screen.getByRole('textbox', { name: 'Node 1' })
-  expect(restored).toHaveFocus()
-  expect(getSelectionEndpoints(restored)).toEqual(selection)
-  if (mode === 'visual') {
-    fireEvent.keyDown(restored, { key: 'l' })
+    // Search reads the store, so the replacement typed so far is already there.
+    expect(text()).toBe('aZpha apple')
 
-    expect(getSelectionEndpoints(restored)).toEqual({ anchor: 1, focus: 4 })
-  }
-})
+    fireEvent.change(prompt, { target: { value: query } })
+    if (query === 'aZpha') expect(await screen.findByRole('option', { name: /aZpha apple/ })).toBeInTheDocument()
+    fireEvent.keyDown(prompt, { key: 'Escape' })
+    const restored = screen.getByRole('textbox', { name: 'Node 1' })
+    fireEvent.keyDown(restored, { key: 'Q' })
+    fireEvent.keyDown(restored, { key: 'Escape' })
 
-// @requirement PRODUCT.md §20.2.26
-it.each([
-  { query: 'apple', key: 'Escape' },
-  { query: 'absent', key: 'Escape' },
-  { query: 'absent', key: 'Enter' },
-])('continues Replace after search $key with $query and preserves separate Undo edits', async ({ query, key }) => {
-  const store = await createSeededStore(
-    { roots: [{ id: 'one', text: 'alpha apple', children: [] }] },
-    { currentParentId: null, selectedNodeId: 'one' },
-  )
-  renderReact(<App store={store} initialVimEnabled />)
-  const editor = screen.getByRole('textbox', { name: 'Node 1' })
-  act(() => editor.focus())
-  act(() => setSelectionRange(editor, 1, 2))
-  fireEvent.keyDown(editor, { key: 'R' })
-  fireEvent.keyDown(editor, { key: 'Z' })
+    expect(text()).toBe('aZQha apple')
 
-  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: query } })
-  fireEvent.keyDown(prompt, { key })
-  const restored = screen.getByRole('textbox', { name: 'Node 1' })
-  fireEvent.keyDown(restored, { key: 'Q' })
-  fireEvent.keyDown(restored, { key: 'Escape' })
+    // The commit before Search is its own undo step; typing after the cancel is the next one.
+    act(() => store.undo())
 
-  const text = () => {
-    const state = store.getSnapshot()
-    return state.status === 'ready' ? state.document.roots[0]!.text : undefined
-  }
-  expect(text()).toBe('aZQha apple')
+    expect(text()).toBe('aZpha apple')
 
-  act(() => store.undo())
+    act(() => store.undo())
 
-  expect(text()).toBe('aZpha apple')
-
-  act(() => store.undo())
-
-  expect(text()).toBe('alpha apple')
-})
+    expect(text()).toBe('alpha apple')
+  },
+)
 
 // @requirement PRODUCT.md §20.2.7
 it('shows an operation failure in the status bar without taking editor focus', async () => {
@@ -2956,13 +2962,13 @@ describe('App', () => {
 
   // @requirement PRODUCT.md §11
   it.each([false, true])(
-    'cancels an active drag with Escape while Find feedback stays visible (Vim %s)',
+    'cancels an active drag with Escape and leaves the outline unchanged (Vim %s)',
     async (vim) => {
       const original = { roots: ['apple', 'B', 'C', 'D'].map((text) => ({ id: text, text, children: [] })) }
       const store = await createSeededStore(original, { currentParentId: null, selectedNodeId: 'D' })
       renderReact(<App initialVimEnabled={vim} store={store} />)
-      // jsdom lays out nothing, so only geometry is substituted. Find, its document-level Escape owner, the drag's
-      // window-level Escape claim and the store are real; DOM capture order decides which owner acts first.
+      // jsdom lays out nothing, so only geometry is substituted. The drag's window-level Escape claim and the
+      // store are real.
       mockAppDragRects()
       Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
         configurable: true,
@@ -2979,21 +2985,6 @@ describe('App', () => {
 
       settle()
       act(() => source().focus())
-      fireEvent.keyDown(source(), vim ? { key: '/' } : { key: 'f', metaKey: true })
-      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'apple' } })
-      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search' }), { key: 'Enter' })
-      settle()
-
-      expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
-
-      if (!vim) {
-        // Leave the query, then show its feedback again without a draft, as in the reported flow.
-        fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-        fireEvent.keyDown(document.activeElement!, { key: 'g', metaKey: true })
-        settle()
-
-        expect(document.querySelector('.local-search-panel')).not.toBeNull()
-      }
 
       // Rows start at y=48 and are 24 pixels tall: press D and move into the upper band of B.
       fireEvent.pointerDown(source(), {
@@ -3015,8 +3006,6 @@ describe('App', () => {
 
       expect(document.querySelector('.node-row-dragging')).toBeNull()
       expect(document.querySelector('.node-row-drop-before, .node-row-drop-after')).toBeNull()
-      expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
-      if (!vim) expect(document.querySelector('.local-search-panel')).not.toBeNull()
 
       fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 74 })
       settle()

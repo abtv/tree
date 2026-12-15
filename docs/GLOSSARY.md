@@ -80,7 +80,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
-**Global search** (product) — The search across live nodes, with additional destinations on desktop. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* Search with only a capital letter, node search. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
+**Global search** (product) — The only search in Tree. It covers the nodes of the active tab: live nodes from a notes tab, deleted branches from Archive, with additional destinations on desktop. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* node search, local search, Find. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
 
@@ -97,8 +97,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Leave** (product) — To return from the current parent to the location of its parent. `PRODUCT.md §7`. *Avoid:* go back, navigate out. *In code:* `EditorStore.leave`.
 
 **Level** (domain) — The depth of a node, counted from the root nodes. A root node is at level 1. `PRODUCT.md §2.3`, `ARCHITECTURE.md §5.3`. *Avoid:* level for a location. *In code:* `MAX_DOCUMENT_DEPTH`; `VisibleRow.depth` starts at zero and is relative to the location.
-
-**Local search** (product) — The search inside the current view that moves between matches. `PRODUCT.md §20.2.26`, `ARCHITECTURE.md §4.2`. *Avoid:* Find, Vim search. *UI:* `Find…`. *In code:* `EditorSearch`, `SearchSession`.
 
 **Local Vim register** (product) — The single in-memory register that holds the most recent yanked or deleted content: text, one subtree, or sibling subtrees. `PRODUCT.md §20.2.26`, `ARCHITECTURE.md §21.1.6`. *Avoid:* subtree register, node register.
 

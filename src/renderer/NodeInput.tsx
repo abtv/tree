@@ -10,9 +10,13 @@ import type {
 } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { TreeNode } from '../domain/document'
-import { getSelectionEndpoints, setSelectionRange, type TextDecoration } from './editor-dom'
-import { RichTextProjection } from './rich-text-projection'
-import { useSearchDecorations } from './search-decorations'
+import {
+  getSelectionEndpoints,
+  richTextHtml,
+  setSelectionRange,
+  syncRichTextHtml,
+  type TextDecoration,
+} from './editor-dom'
 import { nodeFlagsLabel } from './node-flags'
 
 export interface NodeInputBindings {
@@ -45,8 +49,6 @@ interface NodeInputProps extends NodeInputBindings {
   imageOnly?: boolean
   imageCaretActive?: boolean
   decorations?: readonly TextDecoration[] | undefined
-  searchQuery?: string
-  currentMatch?: { start: number; end: number } | undefined
 }
 
 export function NodeInput({
@@ -56,8 +58,6 @@ export function NodeInput({
   imageOnly = false,
   imageCaretActive = false,
   decorations: baseDecorations,
-  searchQuery = '',
-  currentMatch,
   selectedAll,
   disabled,
   readReplaceDraft,
@@ -80,7 +80,6 @@ export function NodeInput({
   onSelect,
 }: NodeInputProps): React.JSX.Element {
   const draft = readReplaceDraft()
-  const matches = useSearchDecorations(node.text, searchQuery)
   const hasLinks = (node.links?.length ?? 0) > 0
   const [compositionProjection, setCompositionProjection] = useState<'plain' | 'rich'>()
   const [richEditor, setRichEditor] = useState<{ nodeId: string; enabled: boolean }>({
@@ -91,20 +90,15 @@ export function NodeInput({
   // decoration while typing never swaps the focused element back.
   if (
     compositionProjection === undefined &&
-    ((baseDecorations?.length ?? 0) > 0 || matches.length > 0) &&
+    (baseDecorations?.length ?? 0) > 0 &&
     !(richEditor.nodeId === node.id && richEditor.enabled)
   )
     setRichEditor({ nodeId: node.id, enabled: true })
   const canStayPlain =
-    baseDecorations === undefined &&
-    matches.length === 0 &&
-    !hasLinks &&
-    !(richEditor.nodeId === node.id && richEditor.enabled)
+    baseDecorations === undefined && !hasLinks && !(richEditor.nodeId === node.id && richEditor.enabled)
   // A new decoration during composition must not replace the element receiving native input.
   const plain = compositionProjection === undefined ? canStayPlain : compositionProjection === 'plain'
   const element = useRef<HTMLElement | null>(null)
-  const projection = useRef<RichTextProjection | null>(null)
-  useLayoutEffect(() => () => projection.current?.reset(), [])
   const retainedSelection = useRef<{ anchor: number; focus: number } | undefined>(undefined)
   useLayoutEffect(() => {
     const input = element.current
@@ -127,13 +121,11 @@ export function NodeInput({
     // Commit the projection before registration/row measurement. Native input often already made
     // exactly this edit; replacing its DOM would discard selection and disturb scroll anchoring.
     if (input !== null && !plain && compositionProjection === undefined) {
-      if (draft === undefined)
-        (projection.current ??= new RichTextProjection()).apply(input, node, baseDecorations, matches, currentMatch)
-      else {
-        projection.current?.reset()
-        if (input.textContent !== draft) input.textContent = draft
-      }
-    } else if (input !== null) projection.current?.reset()
+      if (draft === undefined) {
+        const html = richTextHtml(node, baseDecorations)
+        syncRichTextHtml(input, html + (node.text.endsWith('\n') ? '<br data-trailing-line>' : ''))
+      } else if (input.textContent !== draft) input.textContent = draft
+    }
     inputRef(input)
   }
   const className = [

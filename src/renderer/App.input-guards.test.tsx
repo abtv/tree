@@ -21,18 +21,19 @@ it('does not let the command panel claim a colon from a composing editor', async
 })
 
 // @requirement PRODUCT.md §20.14
-it('keeps the composing editor focused when Global Search receives its shortcut', async () => {
+it('keeps the composing editor focused when Search receives its shortcut or the Vim / key', async () => {
   const f = await createAppHarness({ vimEnabled: true })
   const input = screen.getByRole('textbox', { name: 'Node 1' })
   fireEvent.compositionStart(input)
 
-  await f.press(input, ';', { metaKey: true, isComposing: false })
+  await f.press(input, 'f', { metaKey: true, isComposing: false })
+  await f.press(input, '/', { isComposing: false })
 
   expect(screen.queryByRole('searchbox')).toBeNull()
   expect(input).toBe(document.activeElement)
 
   fireEvent.compositionEnd(input)
-  await f.press(input, ';', { metaKey: true })
+  await f.press(input, 'f', { metaKey: true })
 
   expect(screen.getByRole('searchbox')).toBe(document.activeElement)
 })
@@ -56,7 +57,7 @@ it('does not carry an abandoned composition between focused editors', async () =
 
   await f.focus(second)
   await f.focus(first)
-  await f.press(first, ';', { metaKey: true })
+  await f.press(first, '/')
 
   expect(screen.getByRole('searchbox')).toBe(document.activeElement)
 })

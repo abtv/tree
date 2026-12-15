@@ -62,7 +62,7 @@ describe('input bindings callback identity', () => {
 
     f.rerender({ ...f.options, focus: { ...focus, token: focus.token + 1, cursor: focus.cursor + 1 } })
 
-    expect(f.result.current.readSearchCaret).toBe(before.readSearchCaret)
+    expect(f.result.current.readEditorCaret).toBe(before.readEditorCaret)
     expect(f.result.current.bindings).toBe(before.bindings)
     expectStableControls(before, f.result.current)
   })
@@ -75,7 +75,7 @@ describe('input bindings callback identity', () => {
     f.rerender({ ...f.options, focus: f.snapshot().focus })
 
     expect(f.snapshot().location.selectedNodeId).toBe('second')
-    expect(f.result.current.readSearchCaret).toBe(before.readSearchCaret)
+    expect(f.result.current.readEditorCaret).toBe(before.readEditorCaret)
     expect(f.result.current.bindings).toBe(before.bindings)
     expectStableControls(before, f.result.current)
   })

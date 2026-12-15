@@ -71,7 +71,7 @@ for (const metadata of ['ICC profile', 'chromaticities and gamma'] as const) {
       const popup = window.getByRole('dialog', { name: 'Search' })
       const input = popup.getByRole('searchbox')
       const thumbnail = popup.getByRole('img', { name: 'Attached image' })
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await input.fill('Wide gamut screenshot')
       await expect(thumbnail).toBeVisible()
       await expect(thumbnail).toHaveJSProperty('width', 320)

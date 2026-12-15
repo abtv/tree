@@ -130,7 +130,7 @@ test(
     await window.keyboard.press('Escape')
     await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     await window.getByRole('searchbox', { name: 'Search query', exact: true }).fill('gray')
     await expect(window.locator('.recent-node-row')).toHaveCount(1)
     await expect(window.locator('.global-search-popup')).toHaveScreenshot('gray-search.png')

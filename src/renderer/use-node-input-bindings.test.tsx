@@ -34,8 +34,8 @@ afterEach(() => {
 const node = (id: string, text: string, children: TreeNode[] = []): TreeNode => ({ id, text, children })
 const image = (text = 'ab'): TreeNode => ({ ...node('node', text), attachment: { id: 'image', mimeType: 'image/png' } })
 
-// @requirement PRODUCT.md §20.2.26
-it('reveals the matching text line while Search retains focus', async () => {
+// @requirement PRODUCT.md §20.14.7
+it('reveals the text line of the first match of an opened Search result', async () => {
   const createReveal = revealModule.createViewportReveal
   const beginLine = vi.fn()
   vi.spyOn(revealModule, 'createViewportReveal').mockImplementation(() => {
@@ -50,23 +50,12 @@ it('reveals the matching text line while Search retains focus', async () => {
   const f = await fixture({
     document: { roots: [node('origin', 'Tree origin'), node('node', '2026-10-09 Head needle')] },
   })
-  f.input('node')
-  const line = document.createElement('div')
-  line.className = 'search-input-line'
-  const prompt = document.createElement('input')
-  line.append(prompt)
-  document.body.append(line)
-  prompt.focus()
+  const input = f.input('node')
 
-  act(() => {
-    f.store.search.begin(f.store.searchOrigin(0))
-    f.store.search.edit('needle')
-    f.store.search.confirm()
-  })
-  await act(async () => vi.advanceTimersByTimeAsync(100))
+  act(() => f.store.openSearchResult('node', 0, 16))
 
   expect(f.snapshot().focus).toMatchObject({ nodeId: 'node', cursor: 16, revealLine: true })
-  expect(document.activeElement).toBe(prompt)
+  expect(document.activeElement).toBe(input)
   expect(beginLine).toHaveBeenCalledWith(expect.any(Function), 16, expect.any(Function), {
     keepContext: true,
     rowIfFits: '.node-row',
@@ -171,97 +160,27 @@ async function fixture(
 }
 
 describe('useNodeInputBindings', () => {
-  it.each(['normal', 'insert'] as const)('defers the %s match caret until Find closes', async (mode) => {
-    const f = await fixture({ document: { roots: [node('node', 'apple apple')] }, mode })
-    const input = f.input()
-    input.classList.add('node-input')
-    input.focus()
-    setCaret(input, 0)
-    const label = document.createElement('label')
-    label.className = 'search-input-line'
-    const prompt = document.createElement('input')
-    label.append(prompt)
-    document.body.append(label)
-    prompt.focus()
+  it.each([false, true])(
+    'keeps the editor caret readable while controls borrow focus (Vim: %s)',
+    async (vimEnabled) => {
+      const f = await fixture({
+        document: { roots: [node('node', 'apple apple apple')] },
+        vimEnabled,
+        mode: vimEnabled ? 'normal' : 'insert',
+      })
+      const input = f.input()
+      input.focus()
+      setCaret(input, 6)
+      act(() => f.bindings().onMouseUp({ currentTarget: input, button: 0 } as never))
+      act(() => f.bindings().onSelect({ currentTarget: input } as never))
+      const control = document.createElement('button')
+      control.setAttribute('data-editor-focus-borrow', '')
+      document.body.append(control)
+      control.focus()
 
-    await act(async () => {
-      f.store.search.begin({ nodeId: 'node', offset: 0 })
-      f.store.search.edit('apple')
-      f.store.search.confirm()
-      await vi.runAllTimersAsync()
-    })
-
-    expect(document.activeElement).toBe(prompt)
-    expect(f.result.current.readSearchCaret()).toBe(6)
-
-    const next = document.createElement('button')
-    document.body.append(next)
-    next.focus()
-
-    expect(f.result.current.readSearchCaret()).toBe(6)
-
-    act(() => {
-      f.store.hideSearch()
-      f.result.current.restoreSearchFocus()
-    })
-
-    expect(document.activeElement).toBe(input)
-    expect(getCaret(input)).toBe(6)
-  })
-
-  it('discards a deferred match caret when the user selects another Insert position', async () => {
-    const f = await fixture({ document: { roots: [node('node', 'apple apple')] }, mode: 'insert' })
-    const input = f.input()
-    input.classList.add('node-input')
-    input.focus()
-    const label = document.createElement('label')
-    label.className = 'search-input-line'
-    const prompt = document.createElement('input')
-    label.append(prompt)
-    document.body.append(label)
-    prompt.focus()
-
-    await act(async () => {
-      f.store.search.begin({ nodeId: 'node', offset: 0 })
-      f.store.search.edit('apple')
-      f.store.search.confirm()
-      await vi.runAllTimersAsync()
-    })
-    input.focus()
-    setCaret(input, 2)
-    prompt.focus()
-    act(() => {
-      f.store.hideSearch()
-      f.result.current.restoreSearchFocus()
-    })
-
-    expect(document.activeElement).toBe(input)
-    expect(getCaret(input)).toBe(2)
-  })
-
-  it.each([false, true])('keeps the current search origin when controls borrow focus (Vim: %s)', async (vimEnabled) => {
-    const f = await fixture({
-      document: { roots: [node('node', 'apple apple apple')] },
-      vimEnabled,
-      mode: vimEnabled ? 'normal' : 'insert',
-    })
-    const input = f.input()
-    input.focus()
-    setCaret(input, 6)
-    act(() => f.bindings().onMouseUp({ currentTarget: input, button: 0 } as never))
-    act(() => f.bindings().onSelect({ currentTarget: input } as never))
-    const control = document.createElement('button')
-    control.setAttribute('data-editor-focus-borrow', '')
-    document.body.append(control)
-    control.focus()
-
-    expect(f.result.current.readSearchCaret()).toBe(6)
-
-    act(() => f.result.current.restoreSearchFocus())
-
-    expect(document.activeElement).toBe(input)
-    expect(getCaret(input)).toBe(6)
-  })
+      expect(f.result.current.readEditorCaret()).toBe(6)
+    },
+  )
 
   // @requirement PRODUCT.md §20.2.9
   it('moves with Normal arrows, including counts and outer boundaries', async () => {
@@ -292,62 +211,6 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().location.selectedNodeId).toBe('third')
     expect(f.result.current.vimMode).toBe('normal')
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['Alpha', 'Bravo', 'Charlie'])
-  })
-
-  it('restores the saved image caret after search cancellation without a new selection owner', async () => {
-    const f = await fixture({ document: { roots: [image('apple text')] } })
-    const input = f.input()
-    input.focus()
-    input.setSelectionRange(1, 1)
-
-    f.press('j')
-
-    expect(f.result.current.imageCaretNodeId).toBe('node')
-
-    f.press('/')
-    const prompt = document.createElement('input')
-    document.body.append(prompt)
-    prompt.focus()
-
-    act(() => f.store.search.cancelDraft())
-    act(() => f.result.current.restoreSearchFocus())
-
-    expect(document.activeElement).toBe(input)
-    expect(f.result.current.imageCaretNodeId).toBe('node')
-
-    f.press('k')
-
-    expect(input.selectionStart).toBe(1)
-  })
-
-  it('updates underlying fold selection without projecting focus into a draft search', async () => {
-    const f = await fixture({ document: { roots: [node('parent', 'parent', [node('child', 'apple')])] } })
-    const parent = f.input('parent')
-    const child = f.input('child')
-
-    act(() => {
-      f.store.toggleExpansion('parent')
-      f.store.selectNode('child', 2)
-    })
-    child.focus()
-
-    f.press('/')
-    const prompt = document.createElement('input')
-    document.body.append(prompt)
-    prompt.focus()
-
-    act(() => f.store.toggleExpansion('parent'))
-
-    expect(f.snapshot().location.selectedNodeId).toBe('parent')
-    expect(document.activeElement).toBe(prompt)
-
-    act(() => {
-      f.store.search.cancelDraft()
-      f.result.current.restoreSearchFocus()
-    })
-
-    expect(document.activeElement).toBe(parent)
-    expect(parent.selectionStart).toBe(0)
   })
 
   // @requirement PRODUCT.md §20.9
@@ -2610,7 +2473,7 @@ describe('useNodeInputBindings', () => {
 
     const destination = f.input(target)
     act(() => f.store.selectNode(target, 0))
-    expect(f.result.current.readSearchCaret()).toBe(0)
+    expect(f.result.current.readEditorCaret()).toBe(0)
 
     const unlockedTexts: string[] = []
     const unsubscribe = f.store.subscribe(() => {
@@ -2627,7 +2490,7 @@ describe('useNodeInputBindings', () => {
     expect(f.node('node').text).toBe(recoveredText)
     expect(f.bindings('node').readReplaceDraft?.()).toBeUndefined()
     expect(f.snapshot().location.selectedNodeId).toBe(target)
-    expect(f.result.current.readSearchCaret()).toBe(0)
+    expect(f.result.current.readEditorCaret()).toBe(0)
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ document: f.snapshot().document }))
 
     destination.setSelectionRange(1, 1)

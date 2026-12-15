@@ -90,17 +90,14 @@ describe('sending to the main window', () => {
     const target = window(options)
     const state = new RendererState(() => target)
 
-    const results = [
-      state.send(ipcEvents.vimEnabledChanged, true),
-      state.sendToLoaded(ipcEvents.findMenuCommand, 'find'),
-    ]
+    const results = [state.send(ipcEvents.vimEnabledChanged, true), state.sendToLoaded(ipcEvents.searchMenuCommand)]
 
     expect(results).toEqual([sent, sentToLoaded])
     // Electron throws when the web contents of a destroyed window are read, so that check comes first.
     if (options.destroyed) expect(target.webContents.isLoadingMainFrame).not.toHaveBeenCalled()
     expect(target.webContents.send.mock.calls).toEqual([
       ...(sent ? [[ipcEvents.vimEnabledChanged, true]] : []),
-      ...(sentToLoaded ? [[ipcEvents.findMenuCommand, 'find']] : []),
+      ...(sentToLoaded ? [[ipcEvents.searchMenuCommand]] : []),
     ])
   })
 

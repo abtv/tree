@@ -169,15 +169,15 @@ test('Tab keeps menu navigation and explicit outside clicks keep their destinati
   await page.locator('#tree-menu-button').click()
   await page.keyboard.press('Tab')
 
-  await expect(page.locator('#local-find')).toBeFocused()
+  await expect(page.locator('#global-search')).toBeFocused()
 
   await page.keyboard.press('Tab')
 
-  await expect(page.locator('#global-search')).toBeFocused()
+  await expect(page.locator('#prototype-vim')).toBeFocused()
 
   await page.keyboard.press('Shift+Tab')
 
-  await expect(page.locator('#local-find')).toBeFocused()
+  await expect(page.locator('#global-search')).toBeFocused()
 
   const other = page.locator('[data-node-id="project"] .node-input')
 
@@ -350,7 +350,7 @@ test('Tab leaving the menu commits the borrowed editor before another editing de
   await page.locator('#tree-menu-button').click()
 
   // The asynchronous popover toggle focuses the first item before we move to the last.
-  await expect(page.locator('#local-find')).toBeFocused()
+  await expect(page.locator('#global-search')).toBeFocused()
 
   await page.getByRole('button', { name: 'Restore from Folder…', exact: true }).focus()
 

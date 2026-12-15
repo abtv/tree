@@ -4,11 +4,10 @@ import { expect, it, vi } from 'vitest'
 import type { Document } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
-// Every change of place prepares the editor, Find and Search the same way before it happens (`docs/PRODUCT.md`
-// §20.7): a workspace tab change, a Search result and the Search destination `Top level` on desktop, and the
-// in-place Search result of the browser. Find belongs to the place it searched (§27.3). A desktop tab change returns
-// to Normal mode (§27.2); in-place navigation keeps Insert mode, as it does when
-// the user enters or leaves a node (§20.2.5).
+// Every change of place prepares the editor the same way before it happens (`docs/PRODUCT.md` §20.7): a workspace
+// tab change, a Search result and the Search destination `Top level` on desktop, and the in-place Search result of
+// the browser. A desktop tab change returns to Normal mode (§27.2); in-place navigation keeps Insert mode, as it
+// does when the user enters or leaves a node (§20.2.5).
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
@@ -39,7 +38,6 @@ const entries: [Platform, Entry][] = [
 ]
 
 const editor = (id: string) => document.querySelector<HTMLElement>(`.node-row[data-node-id="${id}"] .node-input`)!
-const findPanel = () => document.querySelector('.local-search-panel, .search-input-line')
 const vimMode = () => screen.getByLabelText('Vim mode').textContent
 
 async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> {
@@ -60,7 +58,7 @@ async function changePlace(f: Harness, entry: Entry): Promise<void> {
   const from = document.activeElement as HTMLElement
   if (entry === 'tab shortcut') await f.press(from, '1', { metaKey: true, code: 'Digit1' })
   else {
-    await f.press(from, ';', { metaKey: true })
+    await f.press(from, 'f', { metaKey: true })
     const query = screen.getByRole('searchbox', { name: 'Search query' })
     fireEvent.change(query, { target: { value: entry === 'Search result' ? 'other' : 'top lev' } })
     await settleApp()
@@ -74,22 +72,10 @@ function expectPlaceChanged(f: Harness, entry: Entry): void {
 }
 
 // @requirement PRODUCT.md §20.7
-// @requirement PRODUCT.md §27.3
-// @requirement PRODUCT.md §20.2.26
-it.each(entries)('closes a focused Find and gives focus to the new place: %s %s', async (platform, entry) => {
+it.each(entries)('records the caret being left and gives focus to the new place: %s %s', async (platform, entry) => {
   const f = await setUp(platform, false)
-  if (entry === 'tab shortcut') {
-    act(() => f.store.openWorkspaceTab(0))
-    await f.focus(editor('one'), 0)
-  }
-  await f.press(editor('one'), 'f', { metaKey: true })
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'apple' } })
-  await f.press(prompt, 'Enter')
-  expect(document.querySelector('.search-count')).toHaveTextContent('/ 2')
-  expect(prompt).toHaveFocus()
-  // The place being left keeps the caret at the Find match, wherever the preparation reads it.
-  const matchCaret = f.snapshot().focus.cursor
+  if (entry === 'tab shortcut') act(() => f.store.openWorkspaceTab(0))
+  await f.focus(editor('one'), 4)
   const recorders = {
     tab: vi.spyOn(f.store, 'switchWorkspaceTab'),
     rootTab: vi.spyOn(f.store, 'showRootTab'),
@@ -99,8 +85,6 @@ it.each(entries)('closes a focused Find and gives focus to the new place: %s %s'
   await changePlace(f, entry)
 
   expectPlaceChanged(f, entry)
-  expect(findPanel()).toBeNull()
-  expect(f.store.search.session.getSnapshot().visible).toBe(false)
   expect(document.activeElement?.closest('.node-input')).not.toBeNull()
   const recorded =
     entry === 'tab shortcut'
@@ -108,8 +92,7 @@ it.each(entries)('closes a focused Find and gives focus to the new place: %s %s'
       : entry === 'Search result'
         ? recorders.result.mock.calls[0]?.[1]
         : recorders.rootTab.mock.calls[0]?.[0]
-  // An omitted caret means the store's focus caret.
-  expect(recorded ?? matchCaret).toBe(matchCaret)
+  expect(recorded).toBe(4)
 })
 
 // @requirement PRODUCT.md §20.7
@@ -142,60 +125,4 @@ it.each(
   const switchesTabs = entry === 'tab shortcut' || platform === 'desktop starred'
   expect(vimMode()).toBe(mode === 'INSERT' && !switchesTabs ? 'INSERT' : 'NORMAL')
   if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
-})
-
-// @requirement PRODUCT.md §20.2.26
-it.each([
-  ['desktop', 'Search Top level'],
-  ['browser', 'Search result'],
-] as const)('closes visible Find from a focused Vim match on %s %s', async (platform, entry) => {
-  const f = await setUp(platform, true)
-  await f.press(editor('one'), '/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'apple' } })
-  await f.press(prompt, 'Enter')
-  const match = document.activeElement as HTMLElement
-  expect(f.store.search.session.getSnapshot().visible).toBe(true)
-  expect(match).toHaveClass('node-input')
-
-  await changePlace(f, entry)
-
-  expect(f.snapshot().location.currentParentId).toBeNull()
-  expect(f.store.search.session.getSnapshot().visible).toBe(false)
-  expect(vimMode()).toBe('NORMAL')
-  expect(document.activeElement?.closest('.node-input')).not.toBeNull()
-})
-
-// @requirement PRODUCT.md §20.2.31
-it('closes a branch that Find opened when Search goes to the top level, as Escape would', async () => {
-  const f = await createAppHarness({
-    vimEnabled: true,
-    document: {
-      roots: [
-        {
-          id: 'project',
-          text: 'Project',
-          children: [
-            { id: 'branch', text: 'Branch', children: [{ id: 'deep', text: 'apple deep', children: [] }] },
-            { id: 'one', text: 'apple one', children: [] },
-          ],
-        },
-      ],
-    },
-    location: { currentParentId: 'project', selectedNodeId: 'one' },
-  })
-  await f.focus(editor('one'), 0)
-  await f.press(editor('one'), '/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'apple' } })
-  await f.press(prompt, 'Enter')
-  expect(f.snapshot().location.selectedNodeId).toBe('deep')
-  expect(f.snapshot().expansion.expandedIds.has('branch')).toBe(true)
-  await f.press(document.activeElement as HTMLElement, 'n')
-  expect(f.snapshot().location.selectedNodeId).toBe('one')
-
-  await changePlace(f, 'Search Top level')
-
-  expect(f.snapshot().location.currentParentId).toBeNull()
-  expect(f.snapshot().expansion.expandedIds.has('branch')).toBe(false)
 })

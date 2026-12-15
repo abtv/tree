@@ -61,7 +61,6 @@ import * as nodeVisualCommands from './vim-node-visual-commands'
 import * as sessionFinish from './vim-session-finish'
 import { currentPendingCaretInput, normalCaretIsDrawn } from './caret-projection-rules'
 import { CaretProjectionState, caretStateFor } from './caret-projection-state'
-import { SearchFocusController } from './search-focus-controller'
 import { createVimKeyboardState } from './vim-keyboard-state'
 import { createPointerHandlers } from './node-input-pointer-handlers'
 import { createTextEditHandlers } from './node-input-text-handlers'
@@ -118,8 +117,8 @@ interface HeldTextPress {
 export interface NodeInputBindingsResult {
   shiftFocusedNode(id: string, direction: 'in' | 'out', selection: { start: number; end: number }, cursor: number): void
   setSelectAllNodeId(id: string): void
-  readSearchCaret: () => number
-  restoreSearchFocus: () => void
+  /** The live caret of the selected node's editor. */
+  readEditorCaret: () => number
   completionPopup: CompletionPopupPresentation | undefined
   acceptCompletion: (index: number) => void
   isEditorComposing: (target: EventTarget | null) => boolean
@@ -155,14 +154,6 @@ export function useNodeInputBindings({
   const initialFocusApplied = useRef(false)
   const normalCaretResizeObserver = useRef<ResizeObserver | undefined>(undefined)
   const caretProjection = useRef(new CaretProjectionState<HTMLElement>(focus, vimMode))
-  const searchFocus = useMemo(
-    () =>
-      new SearchFocusController(() => ({
-        draft: store.search.session.getSnapshot().draft !== undefined,
-        searchFocused: document.activeElement?.matches('.search-input-line input') === true,
-      })),
-    [store],
-  )
   const pendingLinkDraft = useRef<{ nodeId: string; range: LinkRange } | undefined>(undefined)
   const [composition] = useState(() => new EditorComposition())
   const [, requestProjectionCommit] = useReducer((revision: number) => revision + 1, 0)
@@ -308,15 +299,10 @@ export function useNodeInputBindings({
       })
       setImageCaretNodeId(caret.imageActive ? nodeId : undefined)
       if (timing === 'preserve-selection') return
-      if (
-        searchFocus.canProjectCaret() &&
-        timing !== 'after-edit' &&
-        input?.isConnected &&
-        heldTextPress.current?.input !== input
-      )
+      if (timing !== 'after-edit' && input?.isConnected && heldTextPress.current?.input !== input)
         setNormalCaret(input, caret.cursor)
     },
-    [store, setImageCaretNodeId, searchFocus],
+    [store, setImageCaretNodeId],
   )
 
   // The caret authority suspends the captured caret while a node drag freezes the text surface and
@@ -708,7 +694,7 @@ export function useNodeInputBindings({
     // A node drag freezes its editor with the selection cleared (docs/PRODUCT.md §11); its release
     // restores the caret, so a mode change during the drag leaves the frozen editor alone.
     const frozen = focus !== undefined && frozenCaret.current?.nodeId === focus.nodeId
-    if (searchFocus.canProjectCaret() && changes.modeChanged && focusedInput !== undefined && !frozen) {
+    if (changes.modeChanged && focusedInput !== undefined && !frozen) {
       if (vimMode === 'normal') {
         // Cmd+A's deliberate selection survives the transition to Normal, and a held press keeps its own.
         if (!hasMultiCharacterSelection(focusedInput) && heldTextPress.current?.input !== focusedInput)
@@ -742,12 +728,10 @@ export function useNodeInputBindings({
       }
       if (!viewportReveal.hasLine()) viewportReveal.cancel()
       const applyFocus = (firstPass = false): void => {
-        if (!searchFocus.canProjectFocus()) return
         const input = inputs.current.get(focus.nodeId)
         if (input === undefined) return
         // Suppress native scrolling; the reveal policy decides how far to scroll.
-        const keepSearchFocus = searchFocus.keepsSearchFocus()
-        if (!keepSearchFocus) input.focus({ preventScroll: true })
+        input.focus({ preventScroll: true })
         if (!preserve) {
           const row = input.closest('.node-row') ?? input
           if (firstPass && focus.restoreViewportTop !== undefined) {
@@ -777,8 +761,6 @@ export function useNodeInputBindings({
           } else if (firstPass) viewportReveal.begin(row, keepContext && focus.revealOnlyIfNeeded !== true, isCurrent)
           else viewportReveal.correct()
         }
-        searchFocus.completeFocusProjection(focus, keepSearchFocus)
-        if (keepSearchFocus) return
         if (projection.mode === 'normal') {
           // Vertical navigation can resolve an image while focus carries the originating text column.
           const authority = projection.authority
@@ -816,7 +798,7 @@ export function useNodeInputBindings({
       const state = store.getSnapshot()
       const registeredInput = inputs.current.get(pending.nodeId)
       const input = currentPendingCaretInput(pending, state, projection.currentRevision, registeredInput)
-      if (input !== undefined && searchFocus.canProjectFocus()) {
+      if (input !== undefined) {
         if (pending.refocus === true && input.ownerDocument.activeElement !== input)
           input.focus({ preventScroll: pending.retainedSelection !== undefined })
         if (pending.restoredCaret !== undefined) {
@@ -856,30 +838,6 @@ export function useNodeInputBindings({
     }
     completion.reconcile()
   })
-
-  useEffect(() => {
-    let drafting = store.search.session.getSnapshot().draft !== undefined
-    return store.search.subscribe(() => {
-      const draft = store.search.session.getSnapshot().draft !== undefined
-      const opening = draft && !drafting
-      drafting = draft
-      if (!opening) return
-      const state = store.getSnapshot()
-      if (state.status !== 'ready') return
-      const input = inputs.current.get(state.location.selectedNodeId)
-      // Capture before query decoration can replace the editor or its text nodes.
-      if (input !== undefined && document.activeElement === input)
-        searchFocus.borrowSelection(state.focus, getSelectionEndpoints(input))
-    })
-  }, [store, searchFocus])
-
-  useEffect(() => {
-    const releaseSearchFocus = (event: FocusEvent): void => {
-      if (event.target instanceof Element && event.target.matches('.node-input')) searchFocus.editorFocused()
-    }
-    document.addEventListener('focusin', releaseSearchFocus)
-    return () => document.removeEventListener('focusin', releaseSearchFocus)
-  }, [searchFocus])
 
   useEffect(() => {
     const update = (): void => {
@@ -1449,42 +1407,19 @@ export function useNodeInputBindings({
 
   // Row callbacks depend on this reader, so it reads the selection when called. Depending on the selected
   // node instead would give every mounted row new props on each row move.
-  const readSearchCaret = useCallback(() => {
+  const readEditorCaret = useCallback(() => {
     const state = store.getSnapshot()
     const selected = state.status === 'ready' ? state.location.selectedNodeId : undefined
     const input = selected === undefined ? undefined : inputs.current.get(selected)
-    return caretProjection.current.mode === 'insert' && input !== undefined && searchFocus.canReadNativeCaret()
+    return caretProjection.current.mode === 'insert' && input !== undefined
       ? getCaret(input)
       : caretProjection.current.authority.caret.cursor
-  }, [store, searchFocus])
+  }, [store])
 
   return {
     shiftFocusedNode,
     setSelectAllNodeId,
-    readSearchCaret,
-    restoreSearchFocus: () => {
-      const state = store.getSnapshot()
-      if (state.status !== 'ready') return
-      const id = state.location.selectedNodeId
-      const input = inputs.current.get(id)
-      if (input === undefined) return
-      const deferred = searchFocus.takeRestoration(state.focus, id)
-      const selection = searchFocus.takeSelection(state.focus, id)
-      input.focus({ preventScroll: true })
-      const mode = caretProjection.current.mode
-      if (deferred !== undefined) {
-        if (mode === 'normal') applyCaretState(id, caretProjection.current.authority.caret)
-        else setCaret(input, deferred.cursor)
-      } else if (selection !== undefined) setSelectionRange(input, selection.anchor, selection.focus)
-      // A repeat from the editor leaves the live Visual range in place until a match takes focus.
-      else if (mode !== 'insert' && mode !== 'visual') {
-        const authority = caretProjection.current.authority
-        if (authority.nodeId === id) applyCaretState(id, authority.caret)
-      }
-      if (mode === 'replace') {
-        sessionFinish.resumeVimReplace(store, vimSession.current, id, input)
-      }
-    },
+    readEditorCaret,
     bindings,
     dragFreeze,
     setVimEditing,

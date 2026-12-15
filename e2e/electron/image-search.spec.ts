@@ -131,7 +131,7 @@ describeForEachEditingMode('automatic image search', ({ mode, screenshotName }) 
         )
         .toBe(1)
       await expect(reopened.window.locator('.node-input')).toHaveCount(1)
-      await reopened.window.keyboard.press('Meta+;')
+      await reopened.window.keyboard.press('Meta+f')
       await reopened.window.getByRole('searchbox', { name: 'Search query' }).fill('secret zebra')
       await expect(reopened.window.getByRole('listbox', { name: 'Search results' }).getByRole('option')).toHaveCount(1)
       await expect(reopened.window.getByRole('listbox', { name: 'Search results' })).toContainText('Screenshot')
@@ -142,7 +142,7 @@ describeForEachEditingMode('automatic image search', ({ mode, screenshotName }) 
       await reopened.window.keyboard.press('Escape')
       await clickApplicationMenuItem(reopened.app, 'Outline', 'Delete Branch')
       await expect(reopened.window.locator('.attachment-button')).toHaveCount(0)
-      await reopened.window.keyboard.press('Meta+;')
+      await reopened.window.keyboard.press('Meta+f')
       await reopened.window.getByRole('searchbox', { name: 'Search query' }).fill('secret zebra')
       await expect(reopened.window.getByText('No results', { exact: true })).toBeVisible()
     },
@@ -219,7 +219,7 @@ test.describe('image thumbnails in Search', () => {
           }),
         )
       try {
-        await window.keyboard.press('Meta+;')
+        await window.keyboard.press('Meta+f')
         await input.fill('about')
         await expect(popup.getByLabel('Result position')).toHaveText('1 / 4')
         await expect(popup.locator('span.search-thumbnail')).toHaveCount(3)
@@ -272,7 +272,7 @@ test.describe('image thumbnails in Search', () => {
         })
       })
 
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
       await popup.getByRole('searchbox').fill('release')
       await expect(popup.getByLabel('Result position')).toHaveText('1 / 48')
@@ -289,7 +289,7 @@ test.describe('image thumbnails in Search', () => {
       expect(ids.length).toBeLessThanOrEqual(12)
 
       await window.keyboard.press('Escape')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await popup.getByRole('searchbox').fill('release')
       await expect(thumbnail).toBeVisible()
 
@@ -365,7 +365,7 @@ test.describe('image thumbnails in Search', () => {
       await window.evaluate(
         () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
       )
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
       await popup.getByRole('searchbox').fill('release Version')
       const rows = popup.locator('.recent-node-row')
@@ -430,14 +430,14 @@ test.describe('image thumbnails in Search', () => {
       await expect(window.locator('[data-node-id="tall"] .node-input')).toBeFocused()
 
       await window.keyboard.press('Meta+Enter')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await popup.getByRole('searchbox').fill('release Version')
       const struckExcerpt = popup.locator('[data-result-id="tall"] .recent-node-image-content')
       await expect(struckExcerpt).toHaveCSS('text-decoration-line', 'line-through')
       await expect(popup.locator('[data-result-id="tall"] .search-thumbnail')).toHaveCSS('text-decoration-line', 'none')
 
       await window.keyboard.press('Escape')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await popup.getByRole('searchbox').fill('milestone architecture')
       await expect(rows).toHaveCount(1)
       await expect(rows.getByText('Ancestor image', { exact: true })).toBeVisible()

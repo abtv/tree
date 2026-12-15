@@ -26,7 +26,6 @@ export interface SmokeDriver {
       | 'ArrowDown'
       | 'Primary+z'
       | 'Primary+Shift+z'
-      | 'Primary+;'
       | 'Primary+q'
       | 'Control+o'
       | 'Control+r'
@@ -100,7 +99,6 @@ export async function browserEditing(driver: SmokeDriver) {
 
 const first = '.node-row .node-input'
 const focused = '.node-input:focus'
-const searchInput = 'input[aria-label="Search"]'
 const editorText = '(element => element?.value ?? element?.textContent)'
 const textAt = (selector: string) => `${editorText}(document.querySelector(${JSON.stringify(selector)}))`
 const selectedText = (text: string) => `return ${textAt(focused)} === ${JSON.stringify(text)}`
@@ -108,22 +106,6 @@ const rendered = `return Array.from(document.querySelectorAll('.node-row')).some
   row.getAttribute('data-depth') === '0' && ${editorText}(row.querySelector('.node-input')) === ${JSON.stringify(parentText)}) &&
   Array.from(document.querySelectorAll('.node-row')).some(row =>
   row.getAttribute('data-depth') === '1' && ${editorText}(row.querySelector('.node-input')) === ${JSON.stringify(childText)})`
-
-async function search(driver: SmokeDriver, query: string) {
-  await driver.press(':focus', '/')
-  await driver.waitFor(`return document.activeElement?.matches(${JSON.stringify(searchInput)})`)
-  await driver.fill(searchInput, query)
-  await driver.waitFor(`return document.querySelector('.search-count')?.textContent === '1'`)
-  await driver.press(searchInput, 'Enter')
-  await driver.waitFor(`return !document.querySelector(${JSON.stringify(searchInput)}) &&
-    document.activeElement?.matches('.node-input') &&
-    document.querySelector('.search-count')?.textContent === '1 / 1' &&
-    document.querySelector('.search-match-current')?.textContent === ${JSON.stringify(query)}`)
-  await driver.press(':focus', 'Escape')
-  await driver.waitFor(`return !document.querySelector('.search-count') &&
-    !document.querySelector('.search-match-current') &&
-    document.activeElement?.matches('.node-input')`)
-}
 
 export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await driver.waitFor(`return !!document.querySelector(${JSON.stringify(first)})`)
@@ -222,8 +204,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.press(focused, 'j')
   await restored.waitFor(selectedText('Vim ' + childText))
 
-  // Start on the child and require search to move focus to another node in Tree.
-  await search(restored, parentText)
+  await restored.press(focused, 'k')
   await restored.waitFor(selectedText(parentText))
 
   const commandInput = 'input[aria-label="Command"]'
@@ -261,7 +242,9 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   const selectedResult = (text: string) =>
     `return document.querySelector('${popup} [aria-selected="true"] .recent-node-text')?.textContent === ${JSON.stringify(text)}`
 
-  await restored.press(focused, 'Primary+;')
+  // Vim Normal `/` opens Search with an empty query. The Electron and Chrome suites cover the primary shortcut.
+  await restored.press(focused, '/')
+  await restored.waitFor(`return document.activeElement?.matches('${query}') && document.activeElement.value === ''`)
   await restored.fill(query, parentText)
   await restored.waitFor(`return JSON.stringify(Array.from(document.querySelectorAll('${popup} [role="option"] .recent-node-text'),
     node => node.textContent)) === ${JSON.stringify(JSON.stringify([parentText, treeChild]))}`)
@@ -276,7 +259,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.waitFor(
     `return !document.querySelector('${popup}') && ${textAt(focused)} === ${JSON.stringify(parentText)}`,
   )
-  await restored.press(focused, 'Primary+;')
+  await restored.press(focused, '/')
   await restored.fill(query, parentText)
   await restored.waitFor(selectedResult(parentText))
   await restored.press(':focus', 'ArrowUp')
@@ -292,7 +275,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
     `return !document.querySelector('.current-parent') && ${textAt(focused)} === ${JSON.stringify(parentText)}`,
   )
 
-  await restored.press(focused, 'Primary+;')
+  await restored.press(focused, '/')
   await restored.fill(query, parentText)
   await restored.waitFor(selectedResult(parentText))
   await restored.press(query, 'Enter')
@@ -327,7 +310,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   await restored.click('.current-parent .node-input')
   await restored.waitFor(selectedText(parentText))
 
-  await restored.press(focused, 'Primary+;')
+  await restored.press(focused, '/')
   // A keyword is never a Search result.
   const expectedEntries = [
     ...(desktop

@@ -25,7 +25,7 @@ In Archive, the disabled node actions use the heading `Node actions`. They show 
 
 The browser uses the following docked presentation:
 
-* The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty, as the standard Find panel shows `Find` (§20.2.26). The prompt follows the editing mode, not the opening key.
+* The status bar's left side becomes an input line. With Vim editing enabled, it starts with `:` followed by the typed text. In standard editing, it has no prefix and shows the placeholder `Run Command` while empty. The prompt follows the editing mode, not the opening key.
 * At narrow widths, status messages wrap above the command controls as needed to keep the input visible and editable alongside the count and mode indicator.
 * Its right end shows `<matching> of <total>`, followed by the mode indicator when Vim editing is enabled. The browser has no window pin.
 * Command feedback also occupies the left side without hiding the mode indicator.
@@ -65,11 +65,8 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 
 | Name | Alias | Description | Active state | Shortcut | Effect |
 | --- | --- | --- | --- | --- | --- |
-| `find` | — | Find in the current view | — | `⌘F` | Open local Find (§20.2.26) |
 | `reindex-all-images` | — | Reindex English text from all images | — | — | Refresh hidden search text for all images in live notes (§15.1) |
-| `find-next` | — | Find next match | — | `⌘G` | Navigate to the next local match (§20.2.26) |
-| `find-previous` | — | Find previous match | — | `⌘Shift+G` | Navigate to the previous local match (§20.2.26) |
-| `search-all-nodes` | — | Search (browser: Search all nodes) | — | `⌘;` | Open global Search (§20.14); `⇧⌘F` and `⌥⌘F` also open it but are not shown |
+| `search-all-nodes` | — | Search (browser: Search all nodes) | — | `⌘F` | Open Search (§20.14) |
 | `quit` | `q` | Quit Tree | — | `⌘Q` (`Ctrl+Q` outside Apple platforms, §1.5) | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `close-tab` | — | Close Tab | — | `⌘W` | Same as File > Close Tab (§27.1); disabled with one tab or while the active tab is starred or marked (§27.5) |
@@ -103,7 +100,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `find` and `search` select search actions, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `search` opens Search, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions, and the tab commands use their menu item names, except `toggle-sidebar`, which switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Tree writes this preference once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

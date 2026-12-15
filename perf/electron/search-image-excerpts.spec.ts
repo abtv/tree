@@ -38,7 +38,7 @@ test('keeps image-heavy global search and result navigation responsive', async (
   const position = window.getByLabel('Result position')
   const results = window.getByRole('listbox', { name: 'Search results' })
   await expect(origin).toBeFocused()
-  await window.keyboard.press('Meta+;')
+  await window.keyboard.press('Meta+f')
   await expect(input).toBeFocused()
 
   const completes: number[] = []
@@ -133,7 +133,7 @@ test('reuses decoded thumbnails after crossing a list of distinct large attachme
     .getByRole('option', { selected: true })
     .locator('canvas.search-thumbnail, img.search-thumbnail')
   await expect(origin).toBeFocused()
-  await window.keyboard.press('Meta+;')
+  await window.keyboard.press('Meta+f')
   await input.fill('distinct screenshot')
   await expect(position).toHaveText(`1 / ${count}`)
   await expect(selectedThumbnail).toBeVisible()

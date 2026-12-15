@@ -29,7 +29,7 @@ window. Restoring a minimized main window must not dismiss About.
 
 Returning to the main window by any means — `Cmd+0`, the Dock, the application switcher or another window — keeps keyboard focus on the element that had it when the window was left, including after the application was hidden or minimized. The editor keeps its caret, selection and Vim mode, so the next key acts on it. Becoming active again does not move focus to another control, such as the first button of the location path.
 
-When leaving the window closes the focused surface, as it cancels unconfirmed search entry (§20.2.26), the editor that the surface came from takes focus back, as with Escape. When the element that had focus no longer exists for another reason, the platform's default focus applies.
+When leaving the window closes the focused surface, the editor that the surface came from takes focus back, as with Escape. When the element that had focus no longer exists for another reason, the platform's default focus applies.
 
 ### 9.1 Cmd+Q
 
@@ -49,7 +49,7 @@ The menu bar follows macOS conventions (§1.3). Standard desktop editing adds co
 
 * **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and **Quit Tree** (`Cmd+Q`, §9.1). Only local development adds a separate Claude answers group (§28) between the updates and Quit.
 * **File** holds **Close Tab** (`Cmd+W`) (§27.1), then a separator, **Export Notes…** and **Import Notes…** (§25).
-* **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Find in Current View…, Find Next, Find Previous, Search All Notes… and Vim Editing. With Vim enabled it holds the Find commands (§20.2.26), **Search…** (`Cmd+;`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
+* **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Search… and Vim Editing. With Vim enabled it holds **Search…** (`Cmd+F`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
 * **Outline** in standard editing holds Add Item Below, Add Child, Indent, Outdent, Move to…, Toggle Star, Toggle Mark, Strikethrough, Cut Branch, Copy Branch, Paste Branch, Duplicate Branch, Delete Branch and Show Archive. These act on the selected node under the same rules as the row menu (§2.1).
 * **View** starts with Command Panel… in standard editing. It holds **Hide Sidebar** (`Ctrl+Cmd+S`), which reads **Show Sidebar** while the tab column is hidden (§27.4), then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
 * **Window** holds **Show Previous Tab** (`Cmd+Shift+[`) and **Show Next Tab** (`Cmd+Shift+]`) (§27.2), then a separator and a **Float on Top** check item, checked while the window floats above other windows.

@@ -4,7 +4,6 @@ import type { Document, Location } from '../../domain/document'
 import { displayedNodes } from '../../domain/document'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../../application/expansion-state'
 import { buildVisibleRows } from '../../application/visible-rows'
-import { EditorSearch } from '../../application/editor-search'
 import { EmojiHistory } from '../../application/emoji-history'
 
 /** The public surface of `EditorStore`, without the class's private branding. */
@@ -96,16 +95,11 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     toggleMarkNode: vi.fn(() => false),
     keywords: vi.fn(() => []),
     toggleKeyword: vi.fn(() => undefined),
-    searchOrigin: vi.fn((offset: number) => ({ nodeId: 'a', offset })),
     searchAll: vi.fn((_query, publish) => {
       publish([])
       return () => undefined
     }),
     openSearchResult: vi.fn(),
-    search: new EditorSearch(() => false),
-    hideSearch: vi.fn(),
-    hideSearchAtPointer: vi.fn(),
-    disposeSearch: vi.fn(),
     showRootTab: vi.fn(),
     getSnapshot,
     isPersistenceLocked: vi.fn(() => {

@@ -34,7 +34,6 @@ function outline(length: number, text: string) {
       shortcuts: APPLE_SHORTCUTS,
       viewport,
       rowElement: () => viewport,
-      openFind: vi.fn(),
       onBlockedEdit: vi.fn(),
       copy: vi.fn(),
       branches: undefined,

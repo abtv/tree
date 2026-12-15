@@ -65,9 +65,9 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
     },
   )
 
-  for (const surface of ['About', 'Search', 'Find'] as const) {
+  for (const surface of ['About', 'Search'] as const) {
     test(`keeps the failed-save alert above ${surface} and returns focus on Cancel`, async ({ userDataDir }) => {
-      const { app, window } = await launchTree(userDataDir, surface === 'Find' ? { vimPreference: false } : {})
+      const { app, window } = await launchTree(userDataDir)
       allowRendererError(exactMessage('Changes could not be saved: save blocked'))
       allowRendererError(exactMessage('Operation failed: save blocked'))
       allowRendererError(exactMessage(SAVE_LOCKED_MESSAGE))
@@ -79,15 +79,10 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
         await expect.poll(() => readSaveAttempts(app), idleSavePoll).toBe(attempt)
       }
       await expect(window.getByText(SAVE_LOCKED_MESSAGE, { exact: true })).toBeVisible()
-      const previous =
-        surface === 'About'
-          ? window.locator('#about-close')
-          : surface === 'Find'
-            ? window.getByRole('textbox', { name: 'Search', exact: true })
-            : window.getByRole('searchbox')
+      const previous = surface === 'About' ? window.locator('#about-close') : window.getByRole('searchbox')
       if (surface === 'About') await clickApplicationMenuItem(app, 'Tree', 'About Tree')
       else {
-        await window.keyboard.press(surface === 'Find' ? 'Meta+f' : 'Meta+;')
+        await window.keyboard.press('Meta+f')
         await previous.fill('unfinished')
       }
       await expect(previous).toBeFocused()
@@ -109,7 +104,7 @@ test.describe('shutdown failure handling', { tag: '@boundary' }, () => {
       await expect(alert.getByRole('button', { name: 'Quit without saving' })).toBeFocused()
       await window.keyboard.press('Shift+Tab')
       await expect(cancel).toBeFocused()
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await window.keyboard.press('Meta+Shift+p')
       if (surface === 'Search') {
         await expect

@@ -53,8 +53,6 @@ type VimCommandInterruption =
   | 'navigation'
   | 'view-change'
   | 'search-open'
-  | 'focus-borrow'
-  | 'search-jump'
   | 'history'
   | 'select-all'
   | 'selection-command'
@@ -93,11 +91,12 @@ function leaveCharacterVisual(
 /**
  * Resolve the session before an application command. Callers name the interruption rather than
  * choosing commit flags, clearing owners and changing modes themselves. These policies deliberately
- * differ: search borrows the current mode, text edits preserve selection, and history retreats the
+ * differ: Search borrows the current mode, text edits preserve selection, and history retreats the
  * Replace caret. Text edits, navigation, view changes, history and select-all end character Visual
- * mode; search, a borrowed focus, a text read, a strikethrough toggle and a fold command keep it with
- * its range. A text read (asking Claude about the node, PRODUCT §28.1) commits Insert and Replace edits
- * so the store holds the text, and keeps every mode.
+ * mode; Search, a text read, a strikethrough toggle and a fold command keep it with
+ * its range. Search (PRODUCT §20.14.7) and a text read (asking Claude about the node, PRODUCT §28.1)
+ * commit a Replace edit so the store holds the text; a text read commits an Insert edit too. Both keep
+ * every mode.
  * None captures an Insert change for dot-repeat (PRODUCT §20.2.5/6/19).
  */
 export function prepareVimCommand(
@@ -144,16 +143,10 @@ export function prepareVimCommand(
       }
       return
     case 'search-open':
-    case 'focus-borrow':
-      if (reason === 'search-open' && mode === 'replace') vim.finishReplace?.(input, 'preserve-selection')
+      // Search reads the store, so the replacement typed so far is committed; Replace mode stays.
+      if (mode === 'replace') vim.finishReplace?.(input, 'preserve-selection')
       if (mode === 'visual') clearPending(vim.commandState)
       else clearCommandAssembly(vim.commandState)
-      return
-    case 'search-jump':
-      if (input !== undefined) {
-        vim.finishInsert?.(input)
-        vim.finishReplace?.(input, 'preserve-selection')
-      }
       return
     case 'history':
       if (mode === 'replace') {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { prepareSearch, searchText, type SearchPattern } from './text-search'
 
-// @requirement PRODUCT.md §20.2.26
+// @requirement PRODUCT.md §20.14.3
 
 export function pattern(query: string): SearchPattern {
   const work = prepareSearch(query)

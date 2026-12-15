@@ -327,7 +327,7 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     expect(shown).toHaveLength(1)
     expect(shown![0]!.endsWith(join('Replaced Notes', folderName!))).toBe(true)
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const query = window.getByRole('searchbox', { name: 'Search query' })
     await query.fill(secondNote.text)
     const result = window.getByRole('option').filter({ hasText: secondNote.text })

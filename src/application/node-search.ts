@@ -9,7 +9,7 @@ import {
   type NodeResult,
   type SearchImageExcerpt,
 } from './node-result'
-import { searchScheduler, type SearchScheduler } from './search-executor'
+import { searchScheduler, type SearchScheduler } from './search-scheduler'
 import { prepareSearch, searchText, type SearchPattern, type SearchWork, type TextMatch } from '../domain/text-search'
 
 interface ImageEvidence {

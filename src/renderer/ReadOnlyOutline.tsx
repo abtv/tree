@@ -14,22 +14,16 @@ import type { EditorStore } from '../application/editor-store'
 import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
-import type { EditorFindCommand } from './App'
 import { blockingSurfaceOpen } from './blocking-surface'
 import { treeDecorations } from './date-decorations'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
-import { LocalSearchPanel } from './LocalSearchPanel'
 import { AttachmentImage } from './AttachmentPreview'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
 import type { VimPendingCommand } from './vim-keyboard-types'
 import { NodeList } from './NodeList'
-import { SearchCount } from './SearchCount'
-import { SearchPrompt } from './SearchPrompt'
 import { EmptyArchiveIcon } from './ArchiveIcon'
-import { useSearchDecorations } from './search-decorations'
 import type { ShortcutProfile } from './shortcut-profile'
-import { useLocalSearch } from './use-local-search'
 import {
   createOutlineInput,
   interruptOutline,
@@ -49,8 +43,6 @@ import type { VimTextCommandState } from './vim-session-finish'
 
 export interface ReadOnlyOutlineControls {
   vim: Pick<VimTextCommandState, 'mode' | 'commandState'>
-  find(command: Exclude<EditorFindCommand, 'all'>): void
-  closeFind(): void
   prepareOverlay(): void
   edit(command: 'copy' | 'selectAll' | 'undo' | 'redo'): void
   disableVim(): void
@@ -82,7 +74,6 @@ export interface ReadOnlyOutlineProps {
   title: string
   empty?: boolean
   vimEnabled: boolean
-  searchBlocked?: boolean
   images?: AttachmentImageCache
   onPreview?: (id: string) => void
   lineNumbers: boolean
@@ -100,7 +91,6 @@ export interface ReadOnlyOutlineProps {
 export function ReadOnlyOutline(props: ReadOnlyOutlineProps): React.JSX.Element {
   const { store, onClose } = props
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  useEffect(() => () => store.disposeSearch(), [store])
   if (state.status !== 'ready') {
     return (
       <div className="location-bar">
@@ -134,7 +124,6 @@ function ReadyReadOnlyOutline({
   vimEnabled,
   images,
   onPreview,
-  searchBlocked = false,
 }: ReadOnlyOutlineProps & { state: Extract<EditorSnapshot, { status: 'ready' }> }): React.JSX.Element {
   const { currentParentId, selectedNodeId } = state.location
   const path = currentParentId === null ? [] : nodePath(state.document, currentParentId)
@@ -163,24 +152,6 @@ function ReadyReadOnlyOutline({
     (id: string) => view.current?.querySelector<HTMLElement>(`[data-read-only-node="${CSS.escape(id)}"]`) ?? null,
     [],
   )
-  const search = useSyncExternalStore(store.search.subscribe, store.search.session.getSnapshot)
-  const searchResult = useSyncExternalStore(store.search.subscribe, store.search.getResult)
-  const restoreRow = useCallback(() => {
-    const latest = store.getSnapshot()
-    if (latest.status === 'ready') rowElement(latest.location.selectedNodeId)?.focus({ preventScroll: true })
-  }, [rowElement, store])
-  const readCaret = (): number => caret.focus
-  const { open: openFind, navigate: repeatFind } = useLocalSearch({
-    store,
-    shortcuts,
-    blocked: searchBlocked,
-    readEditorCaret: readCaret,
-    restoreEditor: restoreRow,
-    beforeOpen: resetAssembly,
-    beforeNavigate: resetAssembly,
-    vimEnabled,
-    completionOpen: false,
-  })
   const place = (next: OutlineCaret, nextMode: OutlineMode): void => {
     const before = store.getSnapshot()
     if (before.status !== 'ready') return
@@ -196,27 +167,9 @@ function ReadyReadOnlyOutline({
   }
 
   useLayoutEffect(() => {
-    const closeFind = (): void => {
-      const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line') != null
-      store.hideSearch()
-      if (fromFind) restoreRow()
-    }
     controlsRef.current = {
       vim: { mode: vimMode, commandState },
-      find(command) {
-        if (command === 'find') openFind()
-        else if (command === 'restore-editor') restoreRow()
-        else repeatFind(command === 'next' ? 1 : -1)
-      },
-      closeFind,
-      prepareOverlay() {
-        resetAssembly()
-        store.search.interruptNavigation()
-        const fromFind = document.activeElement?.closest('.local-search-panel, .vim-search-line') != null
-        const drafting = store.search.session.getSnapshot().draft !== undefined
-        if (drafting) store.search.cancelDraft()
-        if (drafting || fromFind) restoreRow()
-      },
+      prepareOverlay: resetAssembly,
       edit(command) {
         if (command === 'undo' || command === 'redo') {
           navigate()
@@ -229,10 +182,7 @@ function ReadyReadOnlyOutline({
           if (value) branches.copyText(value)
         }
       },
-      disableVim() {
-        navigate()
-        closeFind()
-      },
+      disableVim: navigate,
     }
     return () => {
       controlsRef.current = undefined
@@ -242,19 +192,19 @@ function ReadyReadOnlyOutline({
   useLayoutEffect(() => {
     const scroller = view.current
     const row = rowElement(selectedNodeId)
-    if (scroller === null || row === null || search.draft !== undefined) return
+    if (scroller === null || row === null) return
     if (lastParentId.current !== currentParentId) {
       lastParentId.current = currentParentId
       scroller.scrollTop = 0
     }
     if (blockingSurfaceOpen()) return
-    if (!document.activeElement?.closest('.local-search-panel')) row.focus({ preventScroll: true })
+    row.focus({ preventScroll: true })
     const image = imageActive ? scroller.querySelector('.attachment-image-caret') : null
     const line = image?.getBoundingClientRect() ?? caretLineRect(row, caret.focus)
     const viewport = scroller.getBoundingClientRect()
     if (line.top < viewport.top) scroller.scrollBy(0, line.top - viewport.top)
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
-  }, [caret.focus, imageActive, currentParentId, rowElement, search.draft, selectedNodeId, state.focus.token])
+  }, [caret.focus, imageActive, currentParentId, rowElement, selectedNodeId, state.focus.token])
 
   // Moving a drawn caret can update just this outline without a native selectionchange or an App render.
   useLayoutEffect(refreshActiveLine)
@@ -266,7 +216,6 @@ function ReadyReadOnlyOutline({
     if (id === null) onClose()
     else store.navigateToAncestor(id)
   }
-  const query = search.visible ? (search.draft ?? search.confirmed) : ''
   const renderText = (node: TreeNode, parent = false): React.JSX.Element => (
     <>
       <OutlineNodeText
@@ -275,11 +224,8 @@ function ReadyReadOnlyOutline({
         selected={node.id === selectedNodeId}
         caret={caret}
         mode={mode}
-        query={query}
-        currentMatch={searchResult?.destination?.nodeId === node.id ? searchResult.destination : undefined}
         onSelect={(anchor, focus) => {
           resetAssembly()
-          if (search.visible) store.hideSearchAtPointer()
           const caret = { key: node.id, anchor, focus }
           if (!vimEnabled) return place(caret, 'standard')
           const next = pointerSelectionTransition(node.text, caret)
@@ -341,10 +287,6 @@ function ReadyReadOnlyOutline({
               place(caret, 'normal')
             } else if (commandState.pending !== undefined) resetAssembly()
             else if (mode === 'visual' || caret.anchor !== caret.focus) navigate()
-            else if (search.visible) {
-              store.hideSearch()
-              restoreRow()
-            }
             return
           }
           if (!onRow) return
@@ -379,7 +321,6 @@ function ReadyReadOnlyOutline({
             copy: (text) => {
               if (text) void window.treeApi.writeClipboardContent?.({ kind: 'text', text }).catch(() => undefined)
             },
-            openFind,
             onBlockedEdit,
             branches: vimEnabled && !empty ? branches : undefined,
           })
@@ -427,42 +368,12 @@ function ReadyReadOnlyOutline({
           )}
         </div>
       </section>
-      {!vimEnabled && search.visible && !searchBlocked && (
-        <LocalSearchPanel
-          store={store}
-          search={search}
-          ordinal={searchResult?.ordinal}
-          restoreEditor={restoreRow}
-          shortcuts={shortcuts}
-          navigate={repeatFind}
-          open={openFind}
-        />
-      )}
       {statusTarget === null
         ? null
         : createPortal(
-            <>
-              {vimEnabled && search.visible && !searchBlocked ? (
-                <div className="vim-search-line" aria-label={`Find in ${title}`}>
-                  {search.draft !== undefined ? (
-                    <SearchPrompt
-                      vim
-                      store={store}
-                      snapshot={search}
-                      shortcuts={shortcuts}
-                      restoreEditor={restoreRow}
-                      navigate={repeatFind}
-                    />
-                  ) : (
-                    <span>/{search.confirmed}</span>
-                  )}
-                  <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
-                </div>
-              ) : null}
-              <span className={`vim-mode vim-mode-${vimMode}`}>
-                {mode === 'empty' || mode === 'standard' ? 'READ ONLY' : mode.replace('-', ' ').toUpperCase()}
-              </span>
-            </>,
+            <span className={`vim-mode vim-mode-${vimMode}`}>
+              {mode === 'empty' || mode === 'standard' ? 'READ ONLY' : mode.replace('-', ' ').toUpperCase()}
+            </span>,
             statusTarget,
           )}
     </>
@@ -475,8 +386,6 @@ function OutlineNodeText({
   selected,
   caret,
   mode,
-  query,
-  currentMatch,
   onSelect,
 }: {
   node: TreeNode
@@ -484,18 +393,9 @@ function OutlineNodeText({
   selected: boolean
   caret: OutlineCaret
   mode: OutlineMode
-  query: string
-  currentMatch: { start: number; end: number } | undefined
   onSelect(anchor: number, focus: number): void
 }): React.JSX.Element {
-  const matches = useSearchDecorations(node.text, query)
-  const search = matches.map((match) =>
-    currentMatch?.start === match.start && currentMatch.end === match.end
-      ? { ...match, className: 'search-match search-match-current' }
-      : match,
-  )
-  const dates = useMemo(() => treeDecorations(node), [node])
-  const decorations = dates ? [...dates, ...search] : search
+  const decorations = useMemo(() => treeDecorations(node), [node])
   const classes = [
     'node-text read-only-node',
     node.struckThrough && 'node-text-struck',

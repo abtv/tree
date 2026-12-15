@@ -6,7 +6,6 @@
   "e2e/electron/hyperlink.spec.ts": 1,
   "e2e/electron/layout-density.spec.ts": 1,
   "e2e/electron/leave-layout-stability.spec.ts": 2,
-  "e2e/electron/local-search.spec.ts": 2,
   "e2e/electron/scroll-continuity.spec.ts": 2,
   "e2e/electron/tab-structure.spec.ts": 1
 }

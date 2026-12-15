@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { APPLE_SHORTCUTS } from './shortcut-profile'
+import { createVimCommandState } from './vim-command-state'
+import type { VimMode } from './vim-editing'
 import type { NodeResult } from '../application/node-result'
 
 afterEach(() => {
@@ -73,7 +75,7 @@ it('cancels pending feedback on clear, close and reopen', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => vi.advanceTimersByTime(300))
 
-  fireEvent.keyDown(document, { key: ';', metaKey: true })
+  fireEvent.keyDown(document, { key: 'f', metaKey: true })
   act(() => vi.advanceTimersByTime(300))
 
   expect(screen.getByRole('searchbox')).toHaveValue('')
@@ -138,7 +140,7 @@ it('names the list parts once per result list instead of rescanning it while the
   )
   const editor = screen.getByLabelText('Editor')
   editor.focus()
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
 
   expect(screen.getByText('Starred')).toBeInTheDocument()
 
@@ -174,7 +176,7 @@ it.each([true, false])('opens a node with the live caret (tabs available: %s)', 
   const openAndChoose = (name: RegExp): void => {
     editor.focus()
     editor.setSelectionRange(2, 2)
-    fireEvent.keyDown(editor, { key: ';', metaKey: true })
+    fireEvent.keyDown(editor, { key: 'f', metaKey: true })
     fireEvent.click(screen.getByRole('option', { name }))
   }
 
@@ -208,7 +210,7 @@ it('leads destination rows with their icon, before the title', () => {
   )
   const editor = screen.getByLabelText('Editor')
   editor.focus()
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
 
   const destinationLine = screen.getByRole('option', { name: 'Top level' }).querySelector('.recent-node-title-line')!
 
@@ -241,7 +243,7 @@ it('keeps every group divider while selection moves through the desktop list', (
   )
   const editor = screen.getByLabelText('Editor')
   editor.focus()
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
   const input = screen.getByRole('searchbox')
   const dividers = (): boolean[] =>
     Array.from(screen.getByRole('dialog', { name: 'Search' }).querySelectorAll('.recent-node-entry')).map(
@@ -290,7 +292,7 @@ function setupDestinations(workspaceTabsAvailable: boolean) {
   )
   const editor = screen.getByLabelText('Editor')
   editor.focus()
-  fireEvent.keyDown(editor, { key: ';', metaKey: true })
+  fireEvent.keyDown(editor, { key: 'f', metaKey: true })
   return { visitDestination }
 }
 
@@ -366,7 +368,7 @@ function setup(empty = false) {
   const input = screen.getByLabelText('Editor') as HTMLTextAreaElement
   input.focus()
   input.setSelectionRange(2, 7, 'backward')
-  fireEvent.keyDown(input, { key: ';', metaKey: true })
+  fireEvent.keyDown(input, { key: 'f', metaKey: true })
   return { store, input, beforeVisit }
 }
 
@@ -611,7 +613,7 @@ it('visits only on confirmation and permits dismissing an empty history', () => 
   expect(empty.input).toHaveFocus()
 })
 
-it('cancels obsolete searches, restores the initial list on clear and starts empty with Cmd+;', () => {
+it('cancels obsolete searches, restores the initial list on clear and starts empty with Cmd+F', () => {
   const { store } = setup()
   const cancel = vi.fn()
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
@@ -626,7 +628,7 @@ it('cancels obsolete searches, restores the initial list on clear and starts emp
   expect(screen.getAllByRole('option')).toHaveLength(8)
   fireEvent.change(input, { target: { value: 'next' } })
   fireEvent.keyDown(input, { key: 'Escape' })
-  fireEvent.keyDown(document, { key: ';', metaKey: true })
+  fireEvent.keyDown(document, { key: 'f', metaKey: true })
 
   expect(screen.getByRole('searchbox')).toHaveValue('')
   expect(screen.getByRole('searchbox')).toHaveFocus()
@@ -634,10 +636,10 @@ it('cancels obsolete searches, restores the initial list on clear and starts emp
 
 // @requirement PRODUCT.md §20.14
 it.each([
-  ['Cmd+;', { key: ';', code: 'Semicolon' }],
-  ['Shift+Cmd+F', { key: 'F', code: 'KeyF', shiftKey: true }],
-  ['Option+Cmd+F', { key: 'ƒ', code: 'KeyF', altKey: true }],
-  ['Shift+Cmd+F on Dvorak', { key: 'F', code: 'KeyY', shiftKey: true }],
+  ['Cmd+F', { key: 'f', code: 'KeyF' }],
+  ['Cmd+F on Dvorak', { key: 'f', code: 'KeyY' }],
+  // A layout without Latin letters reports its own character, so the physical key decides.
+  ['Cmd+F on a Cyrillic layout', { key: 'а', code: 'KeyF' }],
 ])('opens Search with %s', (_name, keys) => {
   setup()
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
@@ -650,12 +652,15 @@ it.each([
 
 // @requirement PRODUCT.md §20.14
 it.each([
-  ['Cmd+F', { key: 'f', code: 'KeyF' }],
+  ['Cmd+;', { key: ';', code: 'Semicolon' }],
+  ['Shift+Cmd+F', { key: 'F', code: 'KeyF', shiftKey: true }],
+  ['Option+Cmd+F', { key: 'ƒ', code: 'KeyF', altKey: true }],
   ['Shift+Option+Cmd+F', { key: 'Ï', code: 'KeyF', shiftKey: true, altKey: true }],
-  ['Shift+Cmd+;', { key: ':', code: 'Semicolon', shiftKey: true }],
   ['Ctrl+Cmd+F', { key: 'f', code: 'KeyF', ctrlKey: true }],
-  // On Dvorak the physical F key types U; the letter decides, so Shift+Cmd+U stays free.
-  ['Shift+Cmd+U on Dvorak', { key: 'U', code: 'KeyF', shiftKey: true }],
+  ['Cmd+G', { key: 'g', code: 'KeyG' }],
+  ['Shift+Cmd+G', { key: 'G', code: 'KeyG', shiftKey: true }],
+  // On Dvorak the physical F key types U; the letter decides, so Cmd+U stays free.
+  ['Cmd+U on Dvorak', { key: 'u', code: 'KeyF' }],
 ])('leaves %s to other commands', (_name, keys) => {
   setup()
   fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
@@ -663,6 +668,94 @@ it.each([
   fireEvent.keyDown(document, { ...keys, metaKey: true })
 
   expect(screen.queryByRole('searchbox')).toBeNull()
+})
+
+function setupVim(mode: VimMode, vimEnabled = true) {
+  const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
+  vi.mocked(store.initialSearchResults).mockReturnValue([])
+  const commandState = createVimCommandState()
+  const beforeOpen = vi.fn()
+  render(
+    <>
+      <textarea className="node-input" defaultValue="alpha/beta" aria-label="Editor" />
+      <input aria-label="Other field" />
+      <div role="dialog" tabIndex={0} aria-label="Other dialog" />
+      <GlobalSearchPopup
+        store={store}
+        shortcuts={APPLE_SHORTCUTS}
+        blocked={false}
+        isEditorComposing={() => false}
+        beforeOpen={beforeOpen}
+        beforeVisit={vi.fn()}
+        vimEnabled={vimEnabled}
+        getVimState={() => ({ mode, commandState })}
+      />
+    </>,
+  )
+  const editor = screen.getByLabelText('Editor')
+  editor.focus()
+  return { editor, commandState, beforeOpen }
+}
+
+// @requirement PRODUCT.md §20.14
+it('opens an empty Search with / in Vim Normal mode and drops a typed count', () => {
+  const { editor, commandState, beforeOpen } = setupVim('normal')
+  commandState.pending = { count: '3', motionCount: '' }
+  const reachedEditor = vi.fn()
+  editor.addEventListener('keydown', reachedEditor)
+
+  const delivered = fireEvent.keyDown(editor, { key: '/' })
+
+  expect(delivered).toBe(false)
+  expect(reachedEditor).not.toHaveBeenCalled()
+  expect(beforeOpen).toHaveBeenCalledOnce()
+  expect(commandState.pending).toBeUndefined()
+  expect(screen.getByRole('searchbox')).toHaveFocus()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+})
+
+// @requirement PRODUCT.md §20.14
+it.each([
+  ['Vim editing is off', { vimEnabled: false }],
+  ['Insert mode', { mode: 'insert' }],
+  ['Replace mode', { mode: 'replace' }],
+  ['Visual mode', { mode: 'visual' }],
+  ['node Visual mode', { mode: 'visual-node' }],
+  ['a pending f', { awaiting: 'f' }],
+  ['a pending r', { awaiting: 'r' }],
+  ['a pending operator and t', { awaiting: 't', operator: 'd' }],
+  ['Cmd held', { keys: { metaKey: true } }],
+  ['Ctrl held', { keys: { ctrlKey: true } }],
+  ['Option held', { keys: { altKey: true } }],
+  ['another text field', { target: 'Other field' }],
+  ['another dialog', { target: 'Other dialog' }],
+] as const)('leaves / to the editor with %s', (_name, options) => {
+  const o: {
+    vimEnabled?: boolean
+    mode?: VimMode
+    awaiting?: 'f' | 'r' | 't'
+    operator?: 'd'
+    keys?: KeyboardEventInit
+    target?: string
+  } = options
+  const { editor, commandState } = setupVim(o.mode ?? 'normal', o.vimEnabled ?? true)
+  if (o.awaiting !== undefined) {
+    commandState.pending = {
+      count: '',
+      motionCount: '',
+      awaiting: o.awaiting,
+      ...(o.operator && { operator: o.operator }),
+    }
+  }
+  const pending = commandState.pending
+  const target = o.target === undefined ? editor : screen.getByLabelText(o.target)
+  target.focus()
+
+  const delivered = fireEvent.keyDown(target, { key: '/', ...o.keys })
+
+  expect(delivered).toBe(true)
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  expect(commandState.pending).toBe(pending)
 })
 
 it.each(['#', '#work'])(
@@ -685,7 +778,7 @@ it.each(['#', '#work'])(
     expect(store.openSearchResult).not.toHaveBeenCalled()
     expect(beforeVisit).not.toHaveBeenCalled()
 
-    fireEvent.keyDown(editor, { key: ';', metaKey: true })
+    fireEvent.keyDown(editor, { key: 'f', metaKey: true })
 
     expect(screen.getByRole('searchbox')).toHaveValue('')
   },

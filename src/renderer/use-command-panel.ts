@@ -32,7 +32,7 @@ export function useCommandPanel(options: {
   readOnly?: boolean
   showAbout?: (() => void) | undefined
   showArchive?: () => void
-  searchCommand?: (command: 'find' | 'next' | 'previous' | 'all') => void
+  openSearch?: () => void
   store: EditorStore
   vimEnabled: boolean
   vimAvailable?: boolean
@@ -63,7 +63,7 @@ export function useCommandPanel(options: {
   const { lineNumbers, applyLineNumbers, toggleKeyword } = options
   const beforeOpen = options.beforeOpen
   const { isEditorComposing } = options
-  const searchCommand = options.searchCommand
+  const openSearch = options.openSearch
   const showAbout = options.showAbout
   const showArchive = options.showArchive
   const menuCommands = options.menuCommands ?? emptyMenuCommands
@@ -235,10 +235,7 @@ export function useCommandPanel(options: {
             showAbout: async () => {
               showAbout?.()
             },
-            find: async () => searchCommand?.('find'),
-            findNext: async () => searchCommand?.('next'),
-            findPrevious: async () => searchCommand?.('previous'),
-            searchAllNodes: async () => searchCommand?.('all'),
+            searchAllNodes: async () => openSearch?.(),
             workspaceTab: async (tabCommand) => {
               // Closing the panel has already restored the editor, whose caret the tab being left keeps.
               workspaceTabs?.run(tabCommand)
@@ -269,7 +266,7 @@ export function useCommandPanel(options: {
       close,
       starred,
       marked,
-      searchCommand,
+      openSearch,
       showAbout,
       showArchive,
       input,
@@ -357,8 +354,7 @@ export function useCommandPanel(options: {
         vimEnabled &&
         vim?.mode === 'normal' &&
         vim.commandState.pending?.awaiting === undefined &&
-        !isEditorComposing(target) &&
-        !(target instanceof Element && target.closest('.search-input-line'))
+        !isEditorComposing(target)
       if (
         (!shortcut && !colon) ||
         event.isComposing ||
@@ -443,6 +439,12 @@ export function useCommandPanel(options: {
     input,
     selected,
     message,
+    /**
+     * Search drops the status message as it opens, like any other keystroke. A message that stays up would be
+     * cleared by the first key pressed in Search, and that render replaces the Search key listener while the key is
+     * still being dispatched, so Search would miss it.
+     */
+    dismissMessage: () => setMessage(undefined),
     bindInput,
     matches,
     total: commands.length,

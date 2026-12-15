@@ -159,7 +159,6 @@ export function createPointerHandlers(
         setNormalCaret(event.currentTarget, node.text.length)
     },
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
-      store.search.interruptNavigation()
       applyCaretState(
         node.id,
         pointerCaretTransition(
@@ -230,7 +229,6 @@ export function createPointerHandlers(
       )
     },
     onPaste: (event: ClipboardEvent<HTMLElement>) => {
-      store.search.interruptNavigation()
       setSelectAllNodeId(undefined)
       event.preventDefault()
       prepareVimCommand(vimTextCommandState, 'text-edit', event.currentTarget)

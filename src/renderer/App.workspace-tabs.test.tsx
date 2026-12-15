@@ -2,7 +2,6 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
-import { setSelectionRange } from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 import { createRendererInputLock } from './renderer-input-lock'
 
@@ -266,7 +265,7 @@ it.each(['Vjx', 'VjD', 'VjX', 'dj', 'jdk'])('repeats a deleted sibling range aft
 
 // @requirement PRODUCT.md §20.2.23
 // @requirement PRODUCT.md §20.2.25
-it('restores reversed sibling endpoints and retains the selection through folds and Find cancellation', async () => {
+it('restores reversed sibling endpoints and retains the selection through folds and Search cancellation', async () => {
   const f = await openDeletedNodes(false, true, 2)
   await f.keys('V2jo')
   await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
@@ -277,11 +276,8 @@ it('restores reversed sibling endpoints and retains the selection through folds 
 
   await f.keys('Ggv')
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
-  const search = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(search, { target: { value: 'Second' } })
+  await f.press(await searchFor(f, 'Second'), 'Escape')
   await settleApp()
-  await f.press(search, 'Escape')
   await f.keys('gj')
 
   expect(selectedRows()).toEqual(['second', 'extra-0'])
@@ -445,26 +441,51 @@ it('drops a pending cut when the Archive breadcrumb changes level', async () => 
 })
 
 // @requirement PRODUCT.md §27.6
-it('drops a counted cut before Find Next selects another deleted branch', async () => {
+// @requirement PRODUCT.md §20.14
+it('drops a counted cut when / opens Search from Archive, and returns to the row on Escape', async () => {
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash
-  await f.keys('/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'match' } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
   await f.keys('2d')
 
-  await f.press(document.activeElement as HTMLElement, 'g', { metaKey: true })
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
+  await f.keys('/')
+
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+  expect(query).toHaveFocus()
+  expect(query).toHaveValue('')
+
+  await f.press(query, 'Escape')
+  await settleApp()
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
   await f.keys('d')
 
   expect(f.snapshot().document.trash).toBe(original)
 })
 
 // @requirement PRODUCT.md §27.6
+// @requirement PRODUCT.md §20.14
+it.each(['f/', 't/', 'n', 'N', 'Cmd+G', 'Shift+Cmd+G', 'Cmd+;', 'Shift+Cmd+F', 'Option+Cmd+F'])(
+  'does not open Search in Archive on %s',
+  async (key) => {
+    const f = await openDeletedNodes()
+    const press = (value: string, code: string, modifiers: KeyboardEventInit) =>
+      f.press(document.activeElement as HTMLElement, value, { code, metaKey: true, ...modifiers })
+
+    if (key === 'Cmd+G') await press('g', 'KeyG', {})
+    else if (key === 'Shift+Cmd+G') await press('G', 'KeyG', { shiftKey: true })
+    else if (key === 'Cmd+;') await press(';', 'Semicolon', {})
+    else if (key === 'Shift+Cmd+F') await press('F', 'KeyF', { shiftKey: true })
+    else if (key === 'Option+Cmd+F') await press('ƒ', 'KeyF', { altKey: true })
+    else await f.keys(key)
+
+    expect(screen.queryByRole('searchbox', { name: 'Search query' })).toBeNull()
+    expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+    expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('NORMAL')
+  },
+)
+
+// @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §20.2.6
-// @requirement PRODUCT.md §20.2.26
+// @requirement PRODUCT.md §20.14
 it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Archive after %s', async (key) => {
   const f = await openDeletedNodes()
   await f.keys('lvl')
@@ -472,7 +493,7 @@ it.each(['/', 'n', 'N', 'Cmd+E'])('keeps the visible Visual range in Archive aft
   if (key === 'Cmd+E') await f.press(document.activeElement as HTMLElement, 'e', { metaKey: true })
   else await f.keys(key)
 
-  expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull()
+  expect(screen.queryByRole('searchbox', { name: 'Search query' })).toBeNull()
   if (key === 'Cmd+E') expect(screen.getByText('Child')).toBeVisible()
   expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('ir')
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('VISUAL')
@@ -496,37 +517,20 @@ it.each(['gg', 'gd'])('ignores Normal navigation %s during a deleted row selecti
 })
 
 // @requirement PRODUCT.md §27.6
-it('drops a pending cut even when Find Next has no query to repeat', async () => {
-  const f = await openDeletedNodes()
-  const original = f.snapshot().document.trash
-  await f.keys('d')
-
-  await f.press(document.activeElement as HTMLElement, 'g', { metaKey: true })
-  await f.keys('d')
-
-  expect(f.snapshot().document.trash).toBe(original)
-})
-
-// @requirement PRODUCT.md §27.6
-it('keeps a Visual range through Find cancellation and ends it on a match', async () => {
+// @requirement PRODUCT.md §20.14
+it('keeps a Visual range through Search cancellation and ends it on an opened result', async () => {
   const f = await openDeletedNodes()
   const selection = () => document.querySelector('.read-only-node .row-selection')
-  const search = () => screen.getByRole('textbox', { name: 'Search' })
-  const find = async () => {
-    await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
-    fireEvent.change(search(), { target: { value: 'Second' } })
-    await settleApp()
-  }
   await f.keys('lvl')
   expect(selection()).toHaveTextContent('ir')
 
-  await find()
-  await f.press(search(), 'Escape')
+  await f.press(await searchFor(f, 'Second'), 'Escape')
+  await settleApp()
   await f.keys('l')
 
   expect(selection()).toHaveTextContent('irs')
-  await find()
-  await f.press(search(), 'Enter')
+  await f.press(await searchFor(f, 'Second'), 'Enter')
+  await settleApp()
 
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
   expect(selection()).toBeNull()
@@ -629,7 +633,7 @@ const searchTitles = (): (string | null)[] =>
   )
 
 async function searchFor(f: Awaited<ReturnType<typeof createAppHarness>>, query: string) {
-  await f.press(document.activeElement as HTMLElement, ';', { metaKey: true })
+  await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
   const input = screen.getByRole('searchbox', { name: 'Search query' })
   fireEvent.change(input, { target: { value: query } })
   await settleApp()
@@ -661,7 +665,8 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
   expect(f.snapshot().location.selectedNodeId).toBe('live')
 
   // The caret goes to the first match in the deleted node's text (§20.14.7).
-  await f.press(document.activeElement as HTMLElement, ';', { metaKey: true })
+  await f.keys(vim ? '/' : '')
+  if (!vim) await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
   const again = screen.getByRole('searchbox', { name: 'Search query' })
   fireEvent.change(again, { target: { value: 'ild' } })
   await settleApp()
@@ -743,138 +748,6 @@ it('keeps notes active when undoing a cut from the notes tab', async () => {
   expect(f.snapshot().document.trash).toHaveLength(2)
   expect(screen.getByRole('textbox', { name: 'Node 1' })).toHaveFocus()
 })
-
-// @requirement PRODUCT.md §27.6
-// @requirement PRODUCT.md §20.2.26
-it('keeps a backward standard text selection when the click dismisses Archive Find', async () => {
-  const f = await openDeletedNodes(false, false)
-  const first = document.activeElement as HTMLElement
-  await f.press(first, 'f', { metaKey: true })
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'match' } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
-
-  setSelectionRange(first, 5, 0)
-  fireEvent.click(first)
-  await settleApp()
-
-  expect(screen.queryByRole('textbox', { name: 'Search' })).toBeNull()
-  expect(first.querySelector('.row-selection')).toHaveTextContent('First')
-  expect(first).toHaveAttribute('data-caret-end', 'start')
-  expect(first).toHaveAttribute('data-read-only-cursor', '0')
-})
-
-// @requirement PRODUCT.md §27.6
-// @requirement PRODUCT.md §20.2.26
-it.each([false, true])('yanks the exact Archive word when dismissing Find (backward %s)', async (backward) => {
-  const f = await openDeletedNodes()
-  await f.keys('/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'match' } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
-  const first = document.activeElement as HTMLElement
-
-  setSelectionRange(first, backward ? 5 : 0, backward ? 0 : 5)
-  fireEvent.click(first)
-  await settleApp()
-
-  expect(first.querySelector('.row-selection')?.textContent).toBe('First')
-  await f.keys('y')
-  expect(f.clipboard.content).toEqual({ kind: 'text', text: 'First' })
-})
-
-// @requirement PRODUCT.md §27.6
-// @requirement PRODUCT.md §20.2.26
-it('dismisses Archive Find at the current caret before a pending repeat can jump', async () => {
-  const f = await openDeletedNodes()
-  await f.keys('/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'match' } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
-  const first = document.activeElement as HTMLElement
-  expect(first).toHaveAttribute('data-read-only-node', 'first')
-  expect(first.querySelector('.row-caret')).toHaveTextContent('m')
-  fireEvent.click(screen.getByRole('button', { name: 'Expand node 1' }))
-  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
-
-  fireEvent.keyDown(first, { key: 'n' })
-  setSelectionRange(first, 6, 6)
-  fireEvent.click(first)
-  await settleApp()
-
-  expect(screen.queryByLabelText('Find in Archive')).toBeNull()
-  expect(document.querySelector('.read-only-outline .search-match')).toBeNull()
-  expect(first).toHaveFocus()
-  expect(first.querySelector('.row-caret')).toHaveTextContent('m')
-
-  await f.keys('n')
-
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
-  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
-})
-
-// @requirement PRODUCT.md §27.6
-// @requirement PRODUCT.md §20.2.26
-it('recounts Find without dismissing it when dd removes the first deleted root', async () => {
-  const f = await openDeletedNodes()
-  await f.keys('/')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: 'match' } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  expect(document.querySelector('.search-count')).toHaveTextContent('1 / 2')
-
-  await f.keys('dd')
-
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'second')
-  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
-  expect(document.querySelector('.search-count')?.textContent).toBe('1')
-
-  await f.keys('n')
-
-  expect(document.querySelector('.search-count')).toHaveTextContent('1 / 1')
-
-  await f.keys('u')
-
-  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  expect(screen.getByLabelText('Find in Archive')).toHaveTextContent('/match')
-  expect(document.querySelector('.search-count')?.textContent).toBe('2')
-})
-
-// @requirement PRODUCT.md §27.3
-it.each([true, false])(
-  'closes Find only on actual activation after a paste (withdraw choice: %s)',
-  async (withdraw) => {
-    const f = await createAppHarness({
-      vimEnabled: false,
-      document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
-    })
-    f.store.openWorkspaceTab(0)
-    await settleApp()
-    let finish!: (value: { kind: 'text'; text: string }) => void
-    const clipboard = new Promise<{ kind: 'text'; text: string }>((resolve) => {
-      finish = resolve
-    })
-    const paste = f.store.paste('a', 0, () => clipboard)
-    const key = (value: string, code: string) =>
-      f.press(document.activeElement as HTMLElement, value, { code, metaKey: true })
-
-    await key('1', 'Digit1')
-    await key('f', 'KeyF')
-    if (withdraw) await key('2', 'Digit2')
-    expect(f.store.search.session.getSnapshot().visible).toBe(true)
-    finish({ kind: 'text', text: '' })
-    await paste
-    await settleApp()
-
-    expect(f.store.getWorkspaceTabs().active).toBe(withdraw ? 1 : 0)
-    expect(f.store.search.session.getSnapshot().visible).toBe(withdraw)
-  },
-)
 
 // @requirement PRODUCT.md §27.2
 it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing tabs through the %s', async (path) => {

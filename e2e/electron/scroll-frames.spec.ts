@@ -119,7 +119,7 @@ test(
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', appearance: 'light' })
     await window.emulateMedia({ colorScheme: 'light' })
     await setMainWindowContentSize(app, { width: 800, height: 600 })
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const input = window.getByRole('searchbox')
     const results = window.getByRole('listbox', { name: 'Search results' })
     await input.fill('Result')

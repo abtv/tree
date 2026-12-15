@@ -1,118 +1,16 @@
 # Search
 
-#### 20.2.26 Local Vim Register and Local Search
+#### 20.2.26 Local Vim Register
 
 * The local Vim register is held only for the running renderer session and does not persist across application restarts. It is separate from the system clipboard; every Vim yank and Normal `dd` also copy content to the system clipboard under the rules of §20.2.22, while other register-producing Vim commands, such as text deletions and changes, `dj`, `dk` and whole-node Visual deletions, do not modify the system clipboard. It holds either one plain-text value, one structured node subtree, or an ordered set of sibling subtrees, with only the most recent register-producing action retained.
 * Named registers, macros, and Vim marks are not supported.
 
-Tree supports literal text search in standard editing and Vim.
-Regular expressions and Vim's `?` backward-search command are not supported.
-These are deliberate product limitations; backward navigation through matches remains available.
-
-`Cmd+F` opens local search in either editing mode, including Vim Visual mode.
-The `/` shortcut opens local search only in Vim Normal mode.
-`Cmd+;` opens global search (§20.14).
-
-In standard editing, `Cmd+F` opens a nonmodal Find panel
-at the upper right without moving the document layout. It selects the last confirmed query for
-replacement, or starts empty. Smart case ignores case unless the query contains an
-uppercase character. Matches do not overlap and do not cross node boundaries.
-Displayed link text participates, including phrases crossing a link boundary.
-
-With Vim enabled, local search uses `/query` and the match count in the bottom status
-bar instead of the Find panel. Both `/` in Normal and `Cmd+F` use this entry.
-Enter (or Shift+Enter backward) confirms and returns focus to the editor; `n` and `N`
-repeat from the current position. Escape cancels entry or hides confirmed feedback.
-The confirmed query and count remain visible without an editable field. Navigation
-and close buttons belong only to the standard Find panel. The standard-panel focus
-and placement rules below apply only with Vim disabled; other search rules are shared.
-
-Tree scope includes the current-parent heading before all descendants, regardless of folds.
-
-Counting stops at the 101st match and reports `100+` without an ordinal. Navigation
-and mounted-text highlighting are independent of that cap. Query entry updates
-counts and highlights without moving the document caret, scrolling or unfolding.
-Scrolling and disclosure clicks retain the prompt and its captured logical origin,
-even if folding hides that origin; ordinary fold selection still applies underneath.
-Ordinary node-text clicks in notes and Archive close Find, discard any draft and hide highlights,
-while preserving the clicked caret or selection. The last confirmed query remains
-available to Cmd+F and repeat commands. Scrolling and disclosure clicks keep search open.
-
-Enter confirms and moves strictly after the captured origin, wrapping if necessary.
-An empty confirmation reuses the last confirmed query, or does nothing if none exists.
-In Vim Normal, `n` and `N` navigate forward/backward from the current position, with numeric prefixes.
-
-In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat forward and backward.
-In notes and Archive, Find Next and Find Previous discard an unfinished Vim command
-before looking for a match, even when there is no previous query. Without a match,
-the current Visual selection stays visible and keeps its direction.
-
-`Shift+Enter` confirms backward. In the standard Find panel, the previous/next
-buttons beside the count also navigate matches. Focus stays in the input. Repeated Enter
-or Shift+Enter moves to the next or previous match. The query remains editable.
-Escape or the close button hides the panel and restores editor focus at the last
-match, or preserves the original selection if no jump occurred. The compact panel
-shows an input with placeholder `Find`, the count, navigation arrows and close button.
-It has no scope label; scope follows the current presentation automatically.
-
-The count area reserves space for pending and completed counts so typing and
-recounting never resize the input or move its controls.
-While counting, the previous completed count remains visible until the new count
-replaces it, without an empty intermediate state. The status is marked busy for
-assistive technology. `Searching…` replaces the previous count only after 200ms
-of continuous pending work; the completed count appears immediately.
-Closing Find cancels the pending indicator delay.
-
-The previous/next and close buttons show application-drawn tooltips on hover and
-visible keyboard focus, naming only the action without shortcuts. Tooltips appear
-below the panel and do not intercept input.
-
-Edit menu and command-panel actions expose local Find, Find Next, Find Previous
-and Search. Search opening borrows editing focus; cancellation preserves
-the original mode and selection, including its direction, even when match highlighting
-replaces the text editor or its contents. Pending Replace text is committed before searching,
-without leaving Replace on opening; cancellation or confirmation without a match permits
-replacement typing to continue at the retained caret. This applies to the Edit menu, command panel and shortcuts. A confirmed jump ends Visual/Replace in Normal.
-
-Destinations place the text caret at a grapheme boundary. Exact totals show the current
-ordinal after navigation; wrapping updates the ordinal without a separate notice. Reveal only the destination's
-ancestor path. Successive jumps keep earlier search reveals open. Escape in standard
-editing or Vim Normal hides
-feedback and closes search-opened branches except the current path, preserving
-pre-existing expansion and explicit manual fold choices. Repeat commands restore feedback.
-
-A newer manual selection, text input, native composition, non-search command or command-panel opening cancels
-pending search jumps and queued repeats. A delayed result must not replace the
-newer caret or focus choice. Search feedback remains available.
-
-Escape during entry discards the draft, retains the prior confirmed query for recall,
-and closes the panel. Losing prompt focus,
-deactivating the window, or opening the command panel also cancels the unconfirmed
-draft; scrolling and disclosure controls retain the exceptions above. Prompt text,
-including `n`, `N` and `:`, remains literal. Native composition owns its input.
-
-Insert mode retains highlights. Edits update local matches and start a recount
-with the same delayed indicator described above. Document revisions invalidate obsolete destinations.
-Changing Tree location or presentation closes active search. Disabling Vim closes
-entry and hides search feedback. Both retain the last confirmed query for recall.
-
-Only that query is remembered in application-session memory; no search state is
-persisted in documents, view state, preferences or backups.
-
-Vim operators do not accept search motions.
-
-#### 20.2.31 Search-Opened Folds
-
-Branches that local search opens to reveal a destination (§20.2.26) belong to that search, not to the remembered expansion of §2.4.
-
-* While such branches remain, every save, including the save on quit, stores the folds that Escape would leave. The branches stay open on screen.
-* Changing Tree location closes the branches that search opened, as Escape would just before the change: only the path to the selection being left stays open.
-* A star change that switches the expansion view (§2.4) closes them in the view it leaves, as Escape does, before the new view copies its expansion.
-* An ordinary node-text click that closes search folds nothing, so rows stay under the pointer for a double-click. The branches stay open on screen. Saves still keep only the folds that Escape would leave, and a scope change closes the other search-opened folds.
-
 ### 20.14 Search
 
-`Cmd+;` opens the same Search in Tree and in Archive (§27.6), in standard editing and every Vim mode. `Shift+Cmd+F` and `Option+Cmd+F`, the search-everywhere keys of other editors, open it too; the menu and the command panel show only `Cmd+;`. `Cmd+F` opens local search in the current view (§20.2). Outside Apple platforms these shortcuts use Ctrl (§1.5). Cmd+; replaces macOS's check-spelling shortcut with frequently used navigation (§1.3).
+Search is the only search in Tree. `Cmd+F` opens it in Tree and in Archive (§27.6), in standard editing and every Vim mode. With Vim editing enabled, `/` in Normal mode opens it too. Outside Apple platforms the shortcut uses Ctrl (§1.5). The menu and the command panel show `Cmd+F`.
+
+* `/` opens Search in Vim Normal mode from a node editor, an Archive row or a focused control that takes no text, as `:` opens the command panel. In Visual mode, after a pending `f`, `F`, `t`, `T` or `r`, in every other text field and inside a dialog, `/` keeps its own meaning. A count or operator typed before `/` is dropped, and Search starts empty.
+* Tree has no search inside the current view, no match highlighting in the editor and no command that repeats a search. `Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F`, `Option+Cmd+F` and Vim `n`, `N` and `?` have no command. As unbound Vim keys, `n`, `N` and `?` end a pending count or operator and change nothing else. Vim operators do not accept search motions.
 
 * The input receives focus and starts empty on every opening. Empty input shows the initial list (§20.14.5). Its placeholder reads `Search text`.
 * Every nonempty query searches nodes using §20.14.3. Keywords (§20.16) are not results; their occurrences are ordinary node text. Results update as the input changes.
@@ -127,7 +25,7 @@ Branches that local search opens to reveal a destination (§20.2.26) belong to t
 * The counter does not move while the popup is open. The position and the total each reserve enough digits for the number of live nodes plus the available destinations. The position is right-aligned and the total left-aligned around a fixed ` / ` separator. No digit, separator or counter edge moves as selection moves between rows, wraps, or as the query changes the total. For example, a document of 3,200 live nodes shows `   1 / 5   ` and `3200 / 3200`. The reserved width can change only when that count gains or loses a digit.
 * The indicator is hidden when there are no results. The footer contains keyboard hints or the pending-search status, not the result counter.
 
-Search work yields between batches and obsolete queries are cancelled on refinement or dismissal. Result rendering is windowed. A document replacement refreshes the active query. Search text is not persisted or recalled; the independent Vim `/` search follows §20.2.26. Resource constraints are in §20.14.3. The list for empty input is specified in §20.14.5.
+Search work yields between batches and obsolete queries are cancelled on refinement or dismissal. Result rendering is windowed. A document replacement refreshes the active query. Search text is not persisted or recalled. Resource constraints are in §20.14.3. The list for empty input is specified in §20.14.5.
 
 * Up and Down cycle through destinations and nodes, with additional selectable path headings in the browser in display order. The first result is initially selected.
 * Arrow navigation keeps visible results in place and scrolls only far enough to reveal the next selected row. If that row exceeds the available list height, reveal its first highlighted match, or its beginning when no match exists. Late-arriving highlights also reveal that match for the active selection. Ordinary manual scrolling does not repeatedly return to the match. Crossing the list boundary wraps to the opposite end. Selection changes the highlight, not the text size or row geometry. Resizing invalidates measured row heights and preserves correct navigation and scrolling.
@@ -166,7 +64,7 @@ Search work yields between batches and obsolete queries are cancelled on refinem
 * Every nonempty query starts search, including one- and two-character terms. Whitespace separates required terms; repeated and leading/trailing whitespace is ignored. A whitespace-only query has no results. Term order is irrelevant, and repeating a term does not require multiple occurrences. Quotes and regular-expression syntax have no special meaning.
 * Every term must match somewhere in the result node or its complete ancestor chain up to the root, regardless of depth or the displayed parent-path cutoff. At least one term must match the result node itself. Intermediate ancestors need not match; siblings and other branches never contribute. A matching ancestor and its matching descendant may both appear.
 * Terms match literal substrings of node text, including hyperlink text. `#`, `@` and `&` have no special meaning: `#work` also matches `#worker` and `x#work`. Different terms may match different ancestors. For example, `alex k8s opensearch` can find a node containing `opensearch-dashboards` under ancestors containing `Alex` and `K8s`.
-* Smart case applies independently to each term: a term without uppercase letters ignores case; a term containing an uppercase letter requires that case. Local Cmd+F and Vim `/` retain their separate literal phrase-search rules (§20.2).
+* Smart case applies independently to each term: a term without uppercase letters ignores case; a term containing an uppercase letter requires that case.
 * Terms also match recognized image text (§15.1), including ancestor context. Results can show a short excerpt from the image text (§20.14.2). An image match never highlights unrelated visible text.
 
 Query preparation and matching retain only the current terms, result list and ancestor traversal state, without earlier query snapshots or a persistent full-text index. A bounded table of character-pair case-equivalence results may outlive a query; it holds neither document text nor queries. Ancestor term matches are accumulated during traversal, rather than rescanning all ancestor text for each descendant. Query input causes no document/history writes or syncs.
@@ -189,7 +87,7 @@ Query preparation and matching retain only the current terms, result list and an
 * On desktop, Search reuses a tab that already shows the location this rule opens: the target’s own tab for a branch or a leaf that already has one, otherwise its parent for a leaf. The root list counts as the open parent for a top-level leaf. Search uses the active tab when it matches, otherwise the most recently active matching tab. The tab scrolls only if needed to reveal the target. If the target is already selected in that tab and the query does not match its own text, it keeps its caret.
 * Without a matching tab, Search shows the result in the ordinary tab specified by §27.5. The browser opens results in place.
 * Escape and outside dismissal close without a jump and restore the originating editor selection and mode. Switching to another application keeps Search open with its query, results and selection; returning to the window focuses the search input again.
-* From Archive, dismissal restores the selected Archive row. A result opens inside Archive, which stays the active tab: Archive enters a deleted branch with children and selects its heading, and shows a leaf under its parent, or in the list of deleted branches for a top-level leaf. Choosing `Top level` leaves Archive. Opening global Search cancels the local Find draft or queued jump and retains the confirmed query.
-* Opening borrows editing focus, clears unfinished Vim commands and cancels a pending search draft as the command panel does. Modal dialogs, IME composition and the open command panel retain their input.
+* From Archive, dismissal restores the selected Archive row. A result opens inside Archive, which stays the active tab: Archive enters a deleted branch with children and selects its heading, and shows a leaf under its parent, or in the list of deleted branches for a top-level leaf. Choosing `Top level` leaves Archive.
+* Opening borrows editing focus and clears unfinished Vim commands as the command panel does, from the shortcut, the Edit menu and the command panel alike. Cancellation preserves the original mode and selection, including its direction and the Vim image caret. Pending Replace text is committed before Search opens, without leaving Replace, so Search finds it; after cancellation, replacement typing continues at the retained caret as a new undo step. A status-bar message is dismissed as Search opens (§20.2.28). Modal dialogs, IME composition and the open command panel retain their input.
 * IME composition in the search field owns its keys. Tab during composition does not move focus out of Search. Escape during composition neither clears the search field nor closes Search. Using the field's clear button ends composition and restores ordinary Search keys.
 * Opening, closing and list changes have no animation.

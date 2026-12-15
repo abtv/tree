@@ -258,32 +258,6 @@ describe('expansion views of starred nodes', () => {
     expect(rows(store)).toEqual(['project', 'notes'])
   })
 
-  it('keeps a fold of the root view when Find closes after a removed star switched to it', async () => {
-    vi.useFakeTimers()
-    const store = await open(
-      persistence({
-        version: 5,
-        document: document(),
-        location: { currentParentId: 'work', selectedNodeId: 'project' },
-        view: { expandedIds: ['work', 'project'], starredExpandedIds: { work: [] } },
-      }),
-    )
-    store.search.begin(store.searchOrigin(0))
-    store.search.edit('task')
-    store.search.confirm()
-    await vi.runAllTimersAsync()
-
-    expect(snapshot(store).location.selectedNodeId).toBe('task')
-    expect(rows(store)).toEqual(['project', 'task', 'notes'])
-
-    store.selectNode('work', 0)
-    store.toggleStarNode()
-    store.hideSearch()
-
-    expect(snapshot(store).expansion.viewOwnerId).toBeNull()
-    expect(rows(store)).toEqual(['project', 'task', 'notes'])
-  })
-
   it('drops the view of an unstarred node from the saved file', async () => {
     const services = persistence({
       version: 5,

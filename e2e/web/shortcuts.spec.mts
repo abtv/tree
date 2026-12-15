@@ -119,9 +119,6 @@ for (const [profile, modifier, label] of [
       'about-tree',
       'back-up-to-folder',
       'export-notes',
-      'find',
-      'find-next',
-      'find-previous',
       'import-notes',
       'quit',
       'restore-from-folder',
@@ -137,7 +134,7 @@ for (const [profile, modifier, label] of [
       'toggle-star-node',
       'toggle-vim-editing',
     ])
-    await expect(page.locator('.command-count')).toHaveText('20 of 20')
+    await expect(page.locator('.command-count')).toHaveText('17 of 17')
     await expect(panel.getByRole('option').filter({ hasText: 'search-all-nodes' })).toContainText('Search all nodes')
 
     await capture(page, `${profile}-available-commands.png`)
@@ -175,7 +172,7 @@ for (const [profile, modifier, label] of [
     await page.keyboard.press('Escape')
     await page.keyboard.press(':')
 
-    await expect(panel.locator('.command-name')).toHaveCount(20)
+    await expect(panel.locator('.command-name')).toHaveCount(17)
 
     const commandInput = page.getByRole('combobox', { name: 'Command', exact: true })
     await expect(commandInput).toBeVisible()
@@ -190,7 +187,7 @@ for (const [profile, modifier, label] of [
     await capture(page, `${profile}-narrow-command-input.png`)
 
     await expect(panel.getByRole('option')).toHaveCount(0)
-    await expect(page.locator('.command-count')).toHaveText('0 of 20')
+    await expect(page.locator('.command-count')).toHaveText('0 of 17')
 
     await page.keyboard.press('Enter')
 

@@ -5,8 +5,8 @@ import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
 import './test/block-native-history'
 
-// Real Chromium editing and composition. The Electron cases keep the Find race,
-// native shortcut routing, date and keyword presentation, and both editors' screenshots.
+// Real Chromium editing and composition. The Electron cases keep native shortcut routing,
+// date and keyword presentation, and both editors' screenshots.
 const node = (index = 1) => page.getByRole('textbox', { name: 'Node ' + index, exact: true })
 const mode = () => document.querySelector('[aria-label="Vim mode"]')?.textContent?.trim()
 const popup = () => document.querySelector('.date-popup')

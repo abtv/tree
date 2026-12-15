@@ -21,8 +21,7 @@ const LISTENERS: { module: string; registrations: number; role: Role; covers: st
   { module: 'renderer/use-node-list-drag.ts', registrations: 1, role: 'owner', covers: 'Escape during a drag' },
   { module: 'renderer/StandardTools.tsx', registrations: 1, role: 'owner', covers: 'branch menus, move and shortcuts' },
   { module: 'renderer/use-command-panel.ts', registrations: 1, role: 'owner', covers: 'the command panel' },
-  { module: 'renderer/GlobalSearchPopup.tsx', registrations: 1, role: 'owner', covers: 'Global Search' },
-  { module: 'renderer/use-local-search.ts', registrations: 1, role: 'owner', covers: 'Find' },
+  { module: 'renderer/GlobalSearchPopup.tsx', registrations: 1, role: 'owner', covers: 'Search' },
   { module: 'renderer/use-line-numbers.ts', registrations: 1, role: 'owner', covers: 'Ctrl+L' },
   { module: 'renderer/note-size.ts', registrations: 1, role: 'owner', covers: 'desktop note size' },
   { module: 'renderer/QuitWithoutSavingPrompt.tsx', registrations: 1, role: 'owner', covers: 'the quit prompt' },
@@ -63,14 +62,15 @@ it('declares every keydown listener of the renderer and the browser entry', () =
   )
 })
 
-type Surface = 'command panel' | 'Search' | 'Find' | 'image preview' | 'quit prompt' | 'About'
-type Key = 'Escape' | 'Cmd+F' | 'Cmd+1' | 'Cmd+;'
+type Surface = 'command panel' | 'Search' | 'image preview' | 'quit prompt' | 'About'
+type Key = 'Escape' | 'Cmd+F' | 'Cmd+1' | '/'
 
 const KEYS: Record<Key, string[]> = {
   Escape: ['{Escape}'],
   'Cmd+F': ['{Meta>}f{/Meta}'],
   'Cmd+1': ['{Meta>}1{/Meta}'],
-  'Cmd+;': ['{Meta>};{/Meta}'],
+  // The notes are in Vim Normal mode, where `/` opens Search.
+  '/': ['/'],
 }
 
 async function syntheticImage(): Promise<Uint8Array> {
@@ -85,7 +85,6 @@ const present = (selector: string) => document.querySelector(selector) !== null
 const OPEN: Record<Surface, () => boolean> = {
   'command panel': () => present('.action-palette'),
   Search: () => present('[aria-label="Search query"]'),
-  Find: () => present('.search-input-line, .local-search-panel'),
   'image preview': () => present('[aria-label="Close image preview"]'),
   'quit prompt': () => present('dialog[open][role="alertdialog"]'),
   About: () => present('dialog[open]#app-about-dialog'),
@@ -139,8 +138,7 @@ let about: ReturnType<typeof installAboutDialog> | undefined
 async function open(surface: Surface | 'notes', app: Awaited<ReturnType<typeof renderApp>>): Promise<void> {
   if (surface === 'notes') return
   if (surface === 'command panel') await userEvent.keyboard('{Meta>}{Shift>}p{/Shift}{/Meta}')
-  else if (surface === 'Search') await userEvent.keyboard('{Meta>};{/Meta}')
-  else if (surface === 'Find') await userEvent.keyboard('{Meta>}f{/Meta}')
+  else if (surface === 'Search') await userEvent.keyboard('{Meta>}f{/Meta}')
   else if (surface === 'image preview') await userEvent.keyboard('{Meta>}y{/Meta}')
   else if (surface === 'quit prompt') app.store.requestQuitWithoutSavingPrompt()
   else {
@@ -163,36 +161,32 @@ const outcome = (open: Surface[], tab: 0 | 1 = 1, text = 'alpha'): Outcome => ({
 const stays = (surface: Surface): Outcome => outcome([surface])
 
 // Each row: the surface that is open, the key, and what follows. The command panel, Search, the image preview, the
-// quit prompt and About keep the shortcuts; Find yields a tab change and Search.
+// quit prompt and About keep the shortcuts and the Vim `/` key.
 const TABLE: [Surface | 'notes', Key, Outcome][] = [
   ['notes', 'Escape', outcome([])],
-  ['notes', 'Cmd+F', outcome(['Find'])],
+  ['notes', 'Cmd+F', outcome(['Search'])],
   ['notes', 'Cmd+1', outcome([], 0)],
-  ['notes', 'Cmd+;', outcome(['Search'])],
+  ['notes', '/', outcome(['Search'])],
   ['command panel', 'Escape', outcome([])],
   ['command panel', 'Cmd+F', stays('command panel')],
   ['command panel', 'Cmd+1', stays('command panel')],
-  ['command panel', 'Cmd+;', stays('command panel')],
+  ['command panel', '/', stays('command panel')],
   ['Search', 'Escape', outcome([])],
   ['Search', 'Cmd+F', stays('Search')],
   ['Search', 'Cmd+1', stays('Search')],
-  ['Search', 'Cmd+;', stays('Search')],
-  ['Find', 'Escape', outcome([])],
-  ['Find', 'Cmd+F', stays('Find')],
-  ['Find', 'Cmd+1', outcome([], 0)],
-  ['Find', 'Cmd+;', outcome(['Search'])],
+  ['Search', '/', stays('Search')],
   ['image preview', 'Escape', outcome([])],
   ['image preview', 'Cmd+F', stays('image preview')],
   ['image preview', 'Cmd+1', stays('image preview')],
-  ['image preview', 'Cmd+;', stays('image preview')],
+  ['image preview', '/', stays('image preview')],
   ['quit prompt', 'Escape', outcome([])],
   ['quit prompt', 'Cmd+F', stays('quit prompt')],
   ['quit prompt', 'Cmd+1', stays('quit prompt')],
-  ['quit prompt', 'Cmd+;', stays('quit prompt')],
+  ['quit prompt', '/', stays('quit prompt')],
   ['About', 'Escape', outcome([])],
   ['About', 'Cmd+F', stays('About')],
   ['About', 'Cmd+1', stays('About')],
-  ['About', 'Cmd+;', stays('About')],
+  ['About', '/', stays('About')],
 ]
 
 describe('key precedence', () => {

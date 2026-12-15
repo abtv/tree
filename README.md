@@ -22,9 +22,9 @@ Keep projects, notes, and ideas in one outline. Expand the branches you are work
 
 The same outline, focused on “Plan the first meetup”: the node text and expanded branches are unchanged. The location path shows where it sits in the larger project. Here, the dark appearance and Vim Normal mode are enabled.
 
-<img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree search in the dark appearance, with two matches for book highlighted in the meetup branch.">
+<img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree Search in the dark appearance, listing the notes that match book with the matches highlighted.">
 
-Press `Cmd+F` to find text in the current view. In standard editing, `Enter` and `Shift+Enter` move between matches while Find has focus. The arrow buttons do the same. `Escape` closes Find at the last match. In either editing mode, `Cmd+G` and `Cmd+Shift+G` repeat the search. `Cmd+;` searches all live notes, including collapsed subtrees. On desktop, Search first looks for a tab showing the result’s location. Otherwise it reuses an ordinary tab or opens one if none is available. In the browser, it opens results in the same browser tab. Vim Normal also supports `/`, `n` and `N` for local search.
+Press `Cmd+F`, or `/` in Vim Normal mode, to search all live notes, including collapsed subtrees. Type to filter the results, choose one with the arrow keys and press `Enter` to open it with the caret on the first match. `Escape` closes Search and returns to where you were. On desktop, Search first looks for a tab showing the result’s location. Otherwise it reuses an ordinary tab or opens one if none is available. In the browser, it opens results in the same browser tab. In Archive, Search covers the deleted branches instead.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 

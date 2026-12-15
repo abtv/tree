@@ -112,7 +112,7 @@ it('adds the current name only after the last heading line scrolls out and remov
 })
 
 // @requirement PRODUCT.md §27.4
-it.each([false, true])('preserves editing and the Find draft across sidebar clicks (Vim %s)', async (vim) => {
+it.each([false, true])('preserves editing across sidebar clicks (Vim %s)', async (vim) => {
   const { editor } = await mount(vim)
   const hide = page.getByRole('button', { name: 'Hide Sidebar' })
   const show = page.getByRole('button', { name: 'Show Sidebar' })
@@ -128,17 +128,6 @@ it.each([false, true])('preserves editing and the Find draft across sidebar clic
   expect(column()).toBeVisible()
   expect(document.activeElement).toBe(editor)
   expect(editor).toHaveValue('!?Note 0')
-  if (vim) await userEvent.keyboard('{Escape}')
-
-  await userEvent.keyboard('{Meta>}f{/Meta}')
-  const find = page.getByRole('textbox', { name: 'Search', exact: true })
-  await find.fill('Note')
-  await hide.click()
-  await expect.element(find).toHaveFocus()
-  await show.click()
-
-  await expect.element(find).toHaveFocus()
-  await expect.element(find).toHaveValue('Note')
 })
 
 // @requirement PRODUCT.md §27.4

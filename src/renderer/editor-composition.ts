@@ -3,19 +3,6 @@ export function isCommittedCompositionInput(event: Event): boolean {
   return event.type === 'input' && (event as Partial<InputEvent>).isComposing !== true
 }
 
-const composingFindInputs = new WeakSet<HTMLInputElement>()
-
-/** Find prompts are separate surfaces. A removed prompt cannot keep the application locked. */
-export const findPromptComposition = {
-  owns: (target: EventTarget | null): boolean => target instanceof HTMLInputElement && composingFindInputs.has(target),
-  start: (input: HTMLInputElement): void => {
-    composingFindInputs.add(input)
-  },
-  end: (input: HTMLInputElement): void => {
-    composingFindInputs.delete(input)
-  },
-}
-
 /** One native composition belongs to an editor element, not the app or the node ID. */
 export class EditorComposition {
   private active: { input: HTMLElement; initialText: string } | undefined

@@ -115,7 +115,7 @@ test(
     const blocked = await menuState()
     await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
     await clickApplicationMenuItem(app, 'Window', 'Float on Top')
-    await clickApplicationMenuItem(app, 'Edit', 'Find…')
+    await clickApplicationMenuItem(app, 'Edit', 'Search…')
     await clickApplicationMenuItem(app, 'File', 'Export Notes…')
     await clickApplicationMenuItem(app, 'File', 'Import Notes…')
     expect(await menuState()).toEqual(blocked)

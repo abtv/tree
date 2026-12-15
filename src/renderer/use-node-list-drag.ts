@@ -287,8 +287,8 @@ export function useNodeListDrag({
     const pointerId = resolved.source?.pointerId
     const outsideList = (event: PointerEvent): boolean =>
       event.target instanceof Node && !listRef.current?.contains(event.target)
-    // An active drag claims Escape before document-level owners, such as visible Find, can act on it. A pending
-    // hold only cancels, leaving Escape to the focused editor, its popups and Find.
+    // An active drag claims Escape before document-level owners can act on it. A pending hold only cancels,
+    // leaving Escape to the focused editor and its popups.
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       if (resolved.phase === 'dragging') {

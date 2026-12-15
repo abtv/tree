@@ -1,24 +1,8 @@
 import ts from 'typescript'
-import { expect, expectTypeOf, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { EditorStore } from './editor-store'
 import storeSource from './editor-store.ts?raw'
 import generatorSource from './test/editor-store-arbitraries.ts?raw'
-
-it('keeps context and ownership mutations outside the consumer interfaces', () => {
-  expectTypeOf<keyof EditorStore['search']['session']>().toEqualTypeOf<'getSnapshot'>()
-  expectTypeOf<keyof EditorStore['search']>().toEqualTypeOf<
-    | 'subscribe'
-    | 'onJump'
-    | 'getResult'
-    | 'begin'
-    | 'edit'
-    | 'cancelDraft'
-    | 'confirm'
-    | 'interruptNavigation'
-    | 'navigate'
-    | 'session'
-  >()
-})
 
 // These omissions describe the current generator's scope, not claimed property coverage.
 const exclusions: Record<string, string> = {
@@ -35,12 +19,7 @@ const exclusions: Record<string, string> = {
   cancelAgentRequest:
     'Stops a pending external request without a document change; editor-store-agent.test.ts covers it.',
   canAskAgent: 'Read-only platform, setting and edit lock check covered by editor-store-agent.test.ts.',
-  disposeSearch: 'Renderer unmount retires search without document changes; editor-search.test.ts covers retirement.',
   openSearchResult: 'Search-result navigation is covered by focused store tests and real popup navigation tests.',
-  hideSearch:
-    'Search-owned folds require an active asynchronous search; editor-search-folds.property.test.ts generates it.',
-  hideSearchAtPointer:
-    'Closing search on a text click needs an active search; editor-search-folds.property.test.ts generates it.',
   getVisibleRows: 'Read-only projection used by the generator to choose displayed targets.',
   getRestoredSelectedRowTop: 'Read-only startup viewport metadata.',
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
@@ -89,7 +68,6 @@ const exclusions: Record<string, string> = {
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
   navigateToRoot: 'Convenience wrapper around navigateToAncestor, which the generator drives directly.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
-  searchOrigin: 'Read-only origin projection is covered by editor-search tests; it does not change state.',
   keywords: 'Read-only keyword list that completion offers; editor-store-keywords tests cover it.',
   foldHidesRow: 'Read-only fold query; editor-store-keywords tests and App collapse tests cover Tree folds.',
 }

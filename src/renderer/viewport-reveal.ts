@@ -19,11 +19,6 @@ function fitsWithContext(rect: DOMRect): boolean {
   return rect.height <= height - 2 * contextMargin(rect.height, height)
 }
 
-function findPanelInset(element: Element): number {
-  const panel = element.ownerDocument.querySelector('.local-search-panel')?.getBoundingClientRect()
-  return panel === undefined || panel.height === 0 ? 0 : Math.max(0, panel.bottom - viewportBounds().top)
-}
-
 function attachmentRevealRect(row: Element, line: DOMRect): DOMRect {
   const image = row.querySelector('.attachment-button, .attachment-placeholder')?.getBoundingClientRect()
   if (image === undefined || image.height === 0) return line
@@ -120,8 +115,7 @@ export function createViewportReveal() {
       } else {
         const line = caretLineRect(element as HTMLElement, intent.cursor)
         const rect = row !== undefined && intent.attachment ? attachmentRevealRect(row, line) : line
-        if (row !== undefined) revealRectInViewport(rect, intent.keepContext, element, findPanelInset(element))
-        else revealRectInViewport(rect, intent.keepContext, element)
+        revealRectInViewport(rect, intent.keepContext, element)
       }
     }
     rememberScroll()

@@ -68,8 +68,6 @@ import {
 import { clipboardIntroducesLink, nodeContent, sameNodeContent } from './editor-content-changes'
 import { EditorHistory, type HistoryRestore } from './editor-history'
 import { EditorRuntimeState, type ReadySnapshot } from './editor-runtime-state'
-import { EditorSearch } from './editor-search'
-import type { SearchDestination, SearchPosition } from './search-executor'
 import {
   forwardJoinTransition,
   isPasteIntoSourceDescendant,
@@ -210,33 +208,15 @@ export class EditorStore {
         rows: readonly VisibleRow[]
       }
     | undefined
-  private readonly searchOwner = new EditorSearch((destination) => this.revealSearchDestination(destination))
-  public readonly search: Pick<
-    EditorSearch,
-    | 'subscribe'
-    | 'onJump'
-    | 'getResult'
-    | 'begin'
-    | 'edit'
-    | 'cancelDraft'
-    | 'confirm'
-    | 'interruptNavigation'
-    | 'navigate'
-  > & { readonly session: Pick<EditorSearch['session'], 'getSnapshot'> } = this.searchOwner
-  private readonly runtime = new EditorRuntimeState(
-    (state) => {
-      const grouped = this.tabsForDocument(this.workspaceTabs, state)
-      if (grouped !== this.workspaceTabs) {
-        this.workspaceTabs = grouped
-        this.emitWorkspaceTabs()
-      }
-      this.imageToTextQueue.reconcile(state.document)
-      this.returnPositions.retainPath(state.document, state.location.currentParentId, state.structuralVersion)
-      // Updating Find can notify a subscriber that immediately enters a different tab.
-      this.searchOwner.update(state)
-    },
-    (next, previous) => this.searchOwner.closeFoldsLeavingScope(next, previous),
-  )
+  private readonly runtime = new EditorRuntimeState((state) => {
+    const grouped = this.tabsForDocument(this.workspaceTabs, state)
+    if (grouped !== this.workspaceTabs) {
+      this.workspaceTabs = grouped
+      this.emitWorkspaceTabs()
+    }
+    this.imageToTextQueue.reconcile(state.document)
+    this.returnPositions.retainPath(state.document, state.location.currentParentId, state.structuralVersion)
+  })
   // History records only the published document, so departing owners come from the published views.
   private readonly history = new EditorHistory(retainedAttachmentSummary, (recorded, replacement) =>
     departedViewOwners(this.runtime.ready().expansion, recorded, replacement),
@@ -287,7 +267,7 @@ export class EditorStore {
           // unavailable state rather than exposing the scheduler's callback publicly.
           if (state.status !== 'ready') return undefined
           this.captureTreeRowTop()
-          const { expandedIds, starredExpandedIds } = savedExpansionViews(this.searchOwner.persistentExpansion(state))
+          const { expandedIds, starredExpandedIds } = savedExpansionViews(state.expansion)
           const selectedRowTop = this.selectedRowTop
           const workspaceTabs =
             this.services.workspaceTabs === true ? persistedWorkspaceTabs(this.workspaceTabs) : undefined
@@ -770,7 +750,6 @@ export class EditorStore {
   }
 
   public toggleExpansion(nodeId: NodeId): void {
-    this.searchOwner.manualFold(nodeId)
     const state = this.runtime.ready()
     if (nodeId === state.location.currentParentId) return
     const collapsing = isNodeExpanded(state.expansion, nodeId)
@@ -792,7 +771,6 @@ export class EditorStore {
   }
 
   public applyFold(command: NodeFoldCommand | 'close-all' | 'open-all', nodeId?: NodeId): void {
-    this.searchOwner.manualFold(command.endsWith('-all') ? undefined : nodeId, command.endsWith('-recursive'))
     const state = this.runtime.ready()
     if (command === 'close-all') {
       // At the root level the location holds every node, so closing its folds forgets every choice of
@@ -867,8 +845,6 @@ export class EditorStore {
     options: { cancelImageRecognition?: boolean; sealEditsUntil?: AbortSignal } = {},
   ): Promise<void> {
     const seal = options.sealEditsUntil
-    // Quit or update takes focus authority even if its first save later fails.
-    if (seal && !seal.aborted) this.search.interruptNavigation()
     const resumeImageRecognition = options.cancelImageRecognition ? this.imageToTextQueue.suspend() : undefined
     try {
       let committed: boolean
@@ -895,7 +871,6 @@ export class EditorStore {
       )
       if (seal && !seal.aborted && !this.editSeals.has(seal)) {
         this.editSeals.add(seal)
-        this.search.interruptNavigation()
         seal.addEventListener('abort', () => this.editSeals.delete(seal), { once: true })
       }
     } finally {
@@ -1229,52 +1204,6 @@ export class EditorStore {
     if (document !== current.document) this.runtime.replaceReady({ ...current, document })
   }
 
-  public searchOrigin(offset: number): SearchPosition {
-    return this.searchOwner.origin(this.runtime.ready(), offset)
-  }
-
-  /** Retire asynchronous search on renderer unmount without changing persisted view state. */
-  public disposeSearch(): void {
-    this.searchOwner.hide()
-  }
-
-  /**
-   * A node-text click closes search without folding anything, so rows stay under the pointer for the rest
-   * of the click. The folds stay search-owned: saves leave them out, and the next change of location,
-   * presentation or expansion view closes them (§20.2.31).
-   */
-  public hideSearchAtPointer(): void {
-    this.searchOwner.hide()
-  }
-
-  public hideSearch(): void {
-    if (this.runtime.snapshot.status !== 'ready') return
-    const state = this.runtime.ready()
-    const view = this.searchOwner.hideView(state)
-    if (view !== undefined) {
-      this.runtime.replaceReady({ ...state, expansion: view.expansion })
-      // Saved folds already match (persistentExpansion), but closing rows moves the selected Tree row,
-      // whose measured position each save records.
-      this.markPersistedChange()
-    }
-  }
-
-  private revealSearchDestination(destination: SearchDestination): boolean {
-    if (this.editSeals.size > 0) return false
-    const state = this.runtime.ready()
-    const view = this.searchOwner.revealView(state, destination)
-    if (view === undefined) return false
-    const focus = { ...view.focus, ...this.runtime.newFocus(view.focus.nodeId, view.focus.cursor) }
-    this.runtime.replaceReady({
-      ...state,
-      expansion: view.expansion,
-      location: view.location,
-      focus,
-    })
-    this.markPersistedChange()
-    return this.runtime.ready().focus.token === focus.token
-  }
-
   public selectNode(nodeId: NodeId, cursor: number): void {
     const state = this.runtime.ready()
     const location = { currentParentId: state.location.currentParentId, selectedNodeId: nodeId }
@@ -1510,7 +1439,6 @@ export class EditorStore {
     if (this.services.workspaceTabs !== true) return false
     const existing = workspaceTabForParent(this.workspaceTabs, parentId)
     if (existing === undefined) return false
-    this.hideSearch()
     this.switchWorkspaceTab(existing, cursor)
     return true
   }
@@ -1536,7 +1464,6 @@ export class EditorStore {
     if (found === undefined) return
 
     this.endTextSession()
-    this.hideSearch()
     const current = this.runtime.ready()
     const { location, tab } = searchResultDestination(found, current.location, tabs ? this.workspaceTabs : undefined)
     // Segment only the chosen node's text: a match can start inside a visible character.
@@ -1634,10 +1561,7 @@ export class EditorStore {
     if (this.switchToOpenPlace(transition.location.currentParentId, leavingCursor)) return
     const active = this.workspaceTabs.tabs[this.workspaceTabs.active]!
     const keepSource = this.services.workspaceTabs === true && active.flag !== undefined
-    if (keepSource) {
-      this.finishPendingEdits()
-      this.hideSearch()
-    }
+    if (keepSource) this.finishPendingEdits()
     const state = this.runtime.ready()
     this.endTextSession()
     const positions = keepSource ? this.returnPositions.copy() : this.returnPositions
@@ -1852,7 +1776,7 @@ export class EditorStore {
 
   private pendingArchivePlace: { location: Location; cursor: number; expansion: ExpansionState } | undefined
 
-  /** Only the separate outline projects archived roots into its own rows, focus and Find session. */
+  /** Only the separate outline projects archived roots into its own rows and focus. */
   public showDeletedNodes(roots: readonly TreeNode[] | undefined, active: boolean, history = false): void {
     if (!this.services.readOnly) return
     const previous = this.runtime.snapshot

@@ -142,9 +142,9 @@ describe('command panel owner', () => {
       fireEvent.keyDown(input, { key: 'Enter' })
     }
 
-    run('find')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
-    run('find-next')
+    run('toggle-keyword')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-keyword']))
+    run('toggle-line-numbers')
     run('quit')
     await act(async () => {})
 
@@ -155,7 +155,7 @@ describe('command panel owner', () => {
       await act(async () => release(undefined))
     }
     expect(close).toHaveBeenCalledOnce()
-    expect(historyWrite).toHaveBeenLastCalledWith(['find-next', 'find'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['toggle-line-numbers', 'toggle-keyword'])
     expect(save).not.toHaveBeenCalled()
   })
 
@@ -170,7 +170,7 @@ describe('command panel owner', () => {
     )
     fireEvent.keyDown(editor, { key: ':' })
     const input = screen.getByLabelText('Command')
-    fireEvent.change(input, { target: { value: 'find' } })
+    fireEvent.change(input, { target: { value: 'toggle-keyword' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(historyWrite).toHaveBeenCalledOnce())
 
@@ -203,8 +203,8 @@ describe('command panel owner', () => {
       fireEvent.keyDown(input, { key: 'Enter' })
     }
 
-    run('find')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
+    run('toggle-keyword')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-keyword']))
     run('import-notes')
 
     try {
@@ -214,7 +214,7 @@ describe('command panel owner', () => {
     } finally {
       await act(async () => finishWrite(undefined))
     }
-    expect(historyWrite).toHaveBeenLastCalledWith(['import-notes', 'find'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['import-notes', 'toggle-keyword'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -225,11 +225,11 @@ describe('command panel owner', () => {
     })
     const { editor, historyWrite } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, () => initial)
     fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'find' } })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-keyword' } })
     await act(async () => fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' }))
     await act(async () => finishRead(['about-tree']))
 
-    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find', 'about-tree'])
+    expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-keyword', 'about-tree'])
   })
 
   // @requirement PRODUCT.md §20.2.28
@@ -275,12 +275,12 @@ describe('command panel owner', () => {
     }
 
     run('set-appearance-dark')
-    run('find')
-    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['find']))
+    run('toggle-keyword')
+    await waitFor(() => expect(historyWrite).toHaveBeenCalledExactlyOnceWith(['toggle-keyword']))
     await act(async () => finishAppearance())
 
     expect(historyWrite).toHaveBeenCalledTimes(2)
-    expect(historyWrite).toHaveBeenLastCalledWith(['set-appearance-dark', 'find'])
+    expect(historyWrite).toHaveBeenLastCalledWith(['set-appearance-dark', 'toggle-keyword'])
   })
 
   // @requirement PRODUCT.md §20.2.28

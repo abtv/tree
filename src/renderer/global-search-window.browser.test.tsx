@@ -31,7 +31,7 @@ for (const grouped of [false, true]) {
     })
     editor.focus()
 
-    await userEvent.keyboard('{Meta>};{/Meta}')
+    await userEvent.keyboard('{Meta>}f{/Meta}')
 
     const input = await vi.waitFor(() => {
       const element = document.querySelector<HTMLInputElement>('[aria-label="Search query"]')
@@ -101,14 +101,14 @@ it('preserves Replace on cancel and finishes it before a nested jump', async () 
   await expect.poll(mode).toBe('NORMAL')
   await userEvent.keyboard('{Meta>}..,,{/Meta}')
   await userEvent.click(beta())
-  await userEvent.keyboard('0RX{Meta>};{/Meta}')
+  await userEvent.keyboard('0RX{Meta>}f{/Meta}')
   await expect.poll(() => document.activeElement?.getAttribute('type')).toBe('search')
 
   await userEvent.keyboard('{Escape}')
 
   expect(mode()).toBe('REPLACE')
 
-  await userEvent.keyboard('Y{Meta>};{/Meta}')
+  await userEvent.keyboard('Y{Meta>}f{/Meta}')
   await userEvent.fill(container.querySelector<HTMLInputElement>('[aria-label="Search query"]')!, 'Nested')
   const match = await vi.waitFor(() => {
     const item = container.querySelector<HTMLElement>('[data-result-id="child"]')

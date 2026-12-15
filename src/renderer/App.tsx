@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { TextMatch } from '../domain/text-search'
 import { EditorStore } from '../application/editor-store'
 import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../application/expansion-state'
@@ -10,7 +9,6 @@ import { attachmentImageCache } from '../infrastructure/renderer/electron-servic
 import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
-import { LocalSearchPanel } from './LocalSearchPanel'
 import { toggleKeywordAtCaret } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
@@ -20,7 +18,6 @@ import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
 import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
-import { clearPending } from './vim-command-state'
 import { deletedNodeCommands } from './deleted-node-commands'
 import { breadcrumbDropTargets } from '../application/drop-targets'
 import { showsTreeRoot } from '../application/displayed-place'
@@ -29,11 +26,7 @@ import { AgentStatus } from './AgentStatus'
 import type { OutlineCommand } from '../shared/ipc'
 import { availableOutlineCommands, useStandardTextTarget } from './standard-actions'
 import { BranchStatus, StandardTools } from './StandardTools'
-import { SearchPrompt } from './SearchPrompt'
-import { findPromptComposition } from './editor-composition'
 import { createBlankPressFocus } from './blank-press-focus'
-import { SearchCount } from './SearchCount'
-import { useLocalSearch } from './use-local-search'
 import { NodeList } from './NodeList'
 import type { DropTarget } from '../application/drop-targets'
 import { QuitWithoutSavingPrompt } from './QuitWithoutSavingPrompt'
@@ -63,15 +56,14 @@ import { workspaceTabCommandAction, workspaceTabVimCommand, type WorkspaceTabAct
 import type { WorkspaceTabCommand } from '../application/command-registry'
 import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
 
-export type EditorFindCommand = import('../shared/ipc').FindMenuCommand | 'restore-editor'
-
 interface AppProps {
   startupPreferences?: EditingPreferences
   onQuitDialogChange?: () => void
   platformStatus?: React.ReactNode
   dismissTransientStatus?: () => void
   showAbout?: () => void
-  registerSearchCommands?: (run: (command: EditorFindCommand) => void) => () => void
+  /** Connects the host's own Search control, such as the browser menu button; returns the disconnect function. */
+  registerSearchCommand?: (open: () => void) => () => void
   menuCommands?: import('../application/menu-commands').MenuCommandSource
   store: EditorStore
   /** The saved Vim editing preference, read before the first render so no frame shows the wrong mode. */
@@ -106,7 +98,7 @@ export function App({
   platformStatus,
   dismissTransientStatus,
   showAbout,
-  registerSearchCommands,
+  registerSearchCommand,
   store,
   initialVimEnabled = false,
   startupPreferences,
@@ -128,11 +120,7 @@ export function App({
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const treeToday = localToday()
-  const search = useSyncExternalStore(store.search.subscribe, store.search.session.getSnapshot)
-  const searchResult = useSyncExternalStore(store.search.subscribe, store.search.getResult)
   const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
-  const searchQuery = search.visible ? (search.draft ?? search.confirmed) : ''
-  useEffect(() => () => store.disposeSearch(), [store])
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const tabs = useSyncExternalStore(store.subscribeWorkspaceTabs, store.getWorkspaceTabs)
@@ -224,8 +212,7 @@ export function App({
     vimTextCommandState,
     completionPopup,
     acceptCompletion,
-    restoreSearchFocus,
-    readSearchCaret,
+    readEditorCaret,
   } = useNodeInputBindings({
     standardActions: standardEnabled,
     store,
@@ -277,23 +264,11 @@ export function App({
     )
   }, [vimTextCommandState])
   // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, going to the
-  // root, and a Search result or destination. It prepares the editor as a view change does, and closes Find, which
-  // belongs to the place it searched (§27.3), with focus back in the editor. Returns the caret of the place being
-  // left, read from the live editor, when one has focus.
+  // root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
+  // the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
-    if (trashOpen) {
-      outlineControls.current?.closeFind()
-      return undefined
-    }
+    if (trashOpen) return undefined
     beforeViewChange()
-    store.search.interruptNavigation()
-    const focusedFind = document.activeElement
-    const findFocused =
-      focusedFind instanceof Element && focusedFind.closest('.local-search-panel, .search-input-line') !== null
-    const drafting = store.search.session.getSnapshot().draft !== undefined
-    if (drafting) store.search.cancelDraft()
-    if (drafting || findFocused) restoreSearchFocus()
-    if (store.search.session.getSnapshot().visible) store.hideSearch()
     const focused = document.activeElement
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
@@ -301,7 +276,7 @@ export function App({
     () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined),
     [store, vimEnabled, vimTextCommandState],
   )
-  const searchAction = useRef<(command: EditorFindCommand) => void>(() => undefined)
+  const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
     if (!workspaceTabsAvailable || state.status !== 'ready' || trashOpen) return
     const cursor = prepareForPlaceChange() ?? state.focus.cursor
@@ -336,8 +311,8 @@ export function App({
     readOnly: trashOpen,
     showArchive,
     showAbout,
-    searchCommand: (command) => {
-      window.setTimeout(() => searchAction.current(command), 0)
+    openSearch: () => {
+      window.setTimeout(() => openGlobalSearch.current?.(), 0)
     },
     menuCommands: menuCommands ?? dataOperations?.menuCommands,
     workspaceTabs: panelWorkspaceTabs,
@@ -361,14 +336,6 @@ export function App({
         outlineControls.current?.prepareOverlay()
         return
       }
-      store.search.interruptNavigation()
-      const active = document.activeElement
-      // The Find panel unmounts under the command panel, so its focus returns to the editor at the last match
-      // first, as Find's own restoration places it, and closing the command panel restores that editor.
-      const findFocused = active instanceof Element && active.closest('.local-search-panel') !== null
-      const drafting = store.search.session.getSnapshot().draft !== undefined
-      if (drafting) store.search.cancelDraft()
-      if (drafting || findFocused) restoreSearchFocus()
       if (vimEnabled && vimTextCommandState.mode === 'insert') {
         // Interrupt typing without recording a dot repeat, then capture the Normal block for dismissal.
         beforeViewChange()
@@ -378,7 +345,6 @@ export function App({
     toggleKeyword: panelToggleKeyword,
   })
   const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
-  const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   // Dialogs are not React state here, so each tab command also checks for an open one.
   const workspaceTabsChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) && !blockingSurfaceOpen()
@@ -398,7 +364,7 @@ export function App({
     }
     const prepare = () => tabPreparation.current(fromPanel)
     if (action === 'close') store.closeWorkspaceTab(undefined, prepare)
-    else store.switchWorkspaceTab(action.select, readSearchCaret(), prepare)
+    else store.switchWorkspaceTab(action.select, readEditorCaret(), prepare)
   }
   const workspaceTabs = useWorkspaceTabs({
     store,
@@ -421,72 +387,20 @@ export function App({
   const activeLineRoot = useRef<HTMLElement | null>(null)
   const blankPress = useMemo(() => createBlankPressFocus(), [])
   const refreshActiveLine = useActiveLineHighlight(activeLineRoot)
-  const localSearch = useLocalSearch({
-    vimEnabled,
-    completionOpen: completionPopup !== undefined,
-    store,
-    shortcuts,
-    blocked: commandPanel.open || previewAttachmentId !== undefined || trashOpen,
-    readEditorCaret: readSearchCaret,
-    restoreEditor: restoreSearchFocus,
-    beforeOpen: () => {
-      const active = document.activeElement
-      prepareVimCommand(
-        vimTextCommandState,
-        'search-open',
-        active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
-      )
-    },
-    beforeNavigate: () => clearPending(vimTextCommandState.commandState),
-    beforeJump: () => {
-      const active = document.activeElement
-      prepareVimCommand(
-        vimTextCommandState,
-        'search-jump',
-        active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
-      )
-    },
-  })
-  useEffect(() => {
-    return store.search.onJump(() => {
-      const mode = vimTextCommandState.mode
-      if (mode === 'visual' || mode === 'visual-node' || mode === 'replace') {
-        setNodeVisualSelection(undefined)
-        vimTextCommandState.setMode('normal')
-      }
-    })
-  }, [store, vimTextCommandState, setNodeVisualSelection])
-  useLayoutEffect(() => {
-    searchAction.current = (command) => {
-      if (command === 'all') openGlobalSearch.current?.()
-      else if (trashOpen) outlineControls.current?.find(command)
-      else if (command === 'find') localSearch.open()
-      else if (command === 'restore-editor') restoreSearchFocus()
-      else localSearch.navigate(command === 'next' ? 1 : -1)
-    }
-  }, [localSearch, restoreSearchFocus, trashOpen])
-  useEffect(() => window.treeApi.onFindMenuCommand?.((command) => searchAction.current(command)), [])
-  useEffect(() => registerSearchCommands?.((command) => searchAction.current(command)), [registerSearchCommands])
+  useEffect(() => window.treeApi.onSearchMenuCommand?.(() => openGlobalSearch.current?.()), [])
+  useEffect(() => registerSearchCommand?.(() => openGlobalSearch.current?.()), [registerSearchCommand])
   useLayoutEffect(() => {
     const apply = (): void => {
       const nextValue = preferences.vim.getSnapshot()
       if (appliedVim.current === nextValue) return
       appliedVim.current = nextValue
-      // Disabling Vim hides visible search as Escape does; folds that a text click left to search stay open
-      // (§20.2.31). A focused `/` prompt unmounts with it, so the editor takes focus back first.
       if (!nextValue && trashOpen) outlineControls.current?.disableVim()
-      if (!nextValue && store.search.session.getSnapshot().visible) {
-        const active = document.activeElement
-        const prompted = active instanceof Element && active.closest('.search-input-line') !== null
-        store.hideSearch()
-        if (prompted) searchAction.current('restore-editor')
-      }
       setVimEditing(nextValue)
     }
     const remove = preferences.vim.subscribe(apply)
     apply()
     return remove
-  }, [preferences, setVimEditing, store, trashOpen])
+  }, [preferences, setVimEditing, trashOpen])
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
   useScrollRestoration(store, state.status === 'ready')
   useLayoutEffect(() => {
@@ -503,7 +417,7 @@ export function App({
   }, [vimTextCommandState, setNodeVisualSelection])
   const enterNode = useCallback(
     (node: TreeNode): void => {
-      const cursor = readSearchCaret()
+      const cursor = readEditorCaret()
       // The disclosure control's own mousedown handler calls preventDefault to avoid stealing
       // focus while dragging, which also suppresses the browser's default blur on click. Blur the
       // active input explicitly so a pending Insert or Replace session finishes before navigating.
@@ -511,7 +425,7 @@ export function App({
       leaveVisualModes()
       store.enter(cursor, node.id)
     },
-    [store, leaveVisualModes, readSearchCaret],
+    [store, leaveVisualModes, readEditorCaret],
   )
   const activateNode = useCallback(
     (node: TreeNode): void => {
@@ -546,8 +460,7 @@ export function App({
         (isHiddenByCollapse(nodeVisualSelection.anchorId) || isHiddenByCollapse(nodeVisualSelection.focusId))
       // Finish a pending edit session before it is hidden, the same way entering or leaving a node
       // does; an unrelated collapse must not blur the currently focused row.
-      if (hidesSelection && search.draft === undefined && document.activeElement instanceof HTMLElement)
-        document.activeElement.blur()
+      if (hidesSelection && document.activeElement instanceof HTMLElement) document.activeElement.blur()
       // A hidden selection takes its character Visual range with it.
       if (hidesSelection && vimTextCommandState.mode === 'visual') vimTextCommandState.setMode('normal')
       store.toggleExpansion(node.id)
@@ -556,14 +469,14 @@ export function App({
         vimTextCommandState.setMode('normal')
       }
     },
-    [store, nodeVisualSelection, setNodeVisualSelection, vimTextCommandState, search.draft],
+    [store, nodeVisualSelection, setNodeVisualSelection, vimTextCommandState],
   )
   const navigateToAncestor = useCallback(
     (parentId: string | null): void => {
       leaveVisualModes()
-      store.navigateToAncestor(parentId, readSearchCaret())
+      store.navigateToAncestor(parentId, readEditorCaret())
     },
-    [store, leaveVisualModes, readSearchCaret],
+    [store, leaveVisualModes, readEditorCaret],
   )
   const dismissQuitWithoutSaving = useCallback((): void => {
     store.dismissQuitWithoutSavingPrompt()
@@ -578,7 +491,7 @@ export function App({
   )
   // Each row passes its own image-caret state, so a caret change renders only the rows it concerns.
   const renderInput = useCallback(
-    (node: TreeNode, label: string, match?: TextMatch, imageCaretActive = false): React.JSX.Element => (
+    (node: TreeNode, label: string, imageCaretActive = false): React.JSX.Element => (
       <>
         <NodeInput
           imageCaretActive={imageCaretActive}
@@ -586,8 +499,6 @@ export function App({
           node={node}
           label={label}
           decorations={treeDecorations(node, treeToday)}
-          searchQuery={searchQuery}
-          currentMatch={match}
           {...nodeInputBindings(node)}
         />
         {node.attachment === undefined ? null : (
@@ -604,7 +515,7 @@ export function App({
         )}
       </>
     ),
-    [attachmentImages, nodeInputBindings, recordImageSize, searchQuery, treeToday],
+    [attachmentImages, nodeInputBindings, recordImageSize, treeToday],
   )
   const commandList = commandPanel.open ? (
     <CommandPanel
@@ -768,7 +679,6 @@ export function App({
           title="Archive"
           empty={!deletedRoots?.length}
           vimEnabled={vimEnabled}
-          searchBlocked={commandPanel.open || updateBlocked}
           images={attachmentImages}
           onPreview={setPreviewAttachmentId}
           lineNumbers={lineNumbers}
@@ -779,11 +689,7 @@ export function App({
           onTextSelection={setArchiveRange}
           onClose={closeTrashView}
           branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}
-          onHistory={(action) => {
-            store[action]()
-            const { tabs, active } = store.getWorkspaceTabs()
-            if (!tabs[active]?.trash) trashStore.hideSearch()
-          }}
+          onHistory={(action) => store[action]()}
           handleTabKey={(event, pending) => {
             const index = workspaceTabVimCommand(event, pending, workspaceTabs)
             if (index === undefined) return false
@@ -848,18 +754,21 @@ export function App({
         attachmentImages={attachmentImages}
         shortcuts={shortcuts}
         blocked={commandPanel.open || state.quitWithoutSavingPrompt === true}
-        isEditorComposing={(target) => isEditorComposing(target) || findPromptComposition.owns(target)}
+        isEditorComposing={isEditorComposing}
+        vimEnabled={vimEnabled}
+        getVimState={() => (trashOpen ? outlineControls.current?.vim : vimTextCommandState)}
         beforeOpen={() => {
+          commandPanel.dismissMessage()
           if (trashOpen) {
             outlineControls.current?.prepareOverlay()
             return
           }
-          prepareVimCommand(vimTextCommandState, 'focus-borrow')
-          store.search.interruptNavigation()
-          if (store.search.session.getSnapshot().draft !== undefined) {
-            store.search.cancelDraft()
-            restoreSearchFocus()
-          }
+          const active = document.activeElement
+          prepareVimCommand(
+            vimTextCommandState,
+            'search-open',
+            active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
+          )
         }}
         beforeVisit={prepareForPlaceChange}
         visitDestination={(destination) => {
@@ -873,18 +782,7 @@ export function App({
         }}
       />
       <div className={SCROLL_VIEWPORT_CLASS} inert={trashOpen}>
-        <section
-          onClick={(event) => {
-            if (
-              event.button === 0 &&
-              search.visible &&
-              event.target instanceof Element &&
-              event.target.closest('.node-input')
-            )
-              store.hideSearchAtPointer()
-          }}
-          className={topLevel ? 'editor-shell editor-shell-top-level' : 'editor-shell'}
-        >
+        <section className={topLevel ? 'editor-shell editor-shell-top-level' : 'editor-shell'}>
           {currentParent === undefined ? null : (
             <section
               aria-label="Current parent"
@@ -908,10 +806,6 @@ export function App({
                 label="Current parent"
                 parent
                 decorations={treeDecorations(currentParent, treeToday)}
-                searchQuery={searchQuery}
-                currentMatch={
-                  searchResult?.destination?.nodeId === currentParent.id ? searchResult.destination : undefined
-                }
                 {...nodeInputBindings(currentParent)}
               />
               {currentParent.attachment === undefined ? null : (
@@ -946,24 +840,12 @@ export function App({
             onDrop={moveNode}
             onToggleExpansion={onToggleExpansion}
             renderInput={renderInput}
-            currentMatch={searchResult?.destination}
             structuralVersion={state.structuralVersion}
           />
         </section>
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />
       {commandOverlay}
-      {!trashOpen && search.visible && !commandPanel.open && !vimEnabled ? (
-        <LocalSearchPanel
-          store={store}
-          search={search}
-          ordinal={searchResult?.ordinal}
-          restoreEditor={restoreSearchFocus}
-          shortcuts={shortcuts}
-          navigate={localSearch.navigate}
-          open={localSearch.open}
-        />
-      ) : null}
       <StatusBar>
         <div className="status-notifications">
           {workspaceTabsAvailable && <NoteSizeStatus shortcuts={shortcuts} />}
@@ -993,23 +875,6 @@ export function App({
           {platformStatus}
         </div>
         <div className="status-controls">
-          {!trashOpen && vimEnabled && search.visible && !commandPanel.open ? (
-            <div className="vim-search-line" aria-label="Find in current view" data-editor-focus-borrow>
-              {search.draft !== undefined ? (
-                <SearchPrompt
-                  store={store}
-                  snapshot={search}
-                  restoreEditor={restoreSearchFocus}
-                  shortcuts={shortcuts}
-                  navigate={localSearch.navigate}
-                  vim
-                />
-              ) : (
-                <span>/{search.confirmed}</span>
-              )}
-              <SearchCount pending={search.pending} count={search.count} ordinal={searchResult?.ordinal} />
-            </div>
-          ) : null}
           {commandPanel.open && !desktopPalette ? (
             commandInput
           ) : commandPanel.message !== undefined ? (
@@ -1086,7 +951,7 @@ export function App({
         session={vimTextCommandState}
         showArchive={showArchive}
         commands={commandPanel.openPanel}
-        search={() => searchAction.current('all')}
+        search={() => openGlobalSearch.current?.()}
       >
         {content}
       </StandardTools>

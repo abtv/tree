@@ -18,7 +18,7 @@ test(
     const editor = node(window, 1)
     const search = window.getByRole('searchbox', { name: 'Search query' })
     await expect(editor).toBeFocused()
-    await keys(window, 'Meta+;')
+    await keys(window, 'Meta+f')
     await expect(search).toBeFocused()
     const ime = await window.context().newCDPSession(window)
     await ime.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 })
@@ -45,45 +45,36 @@ test(
 
 // @requirement PRODUCT.md §20.2.27
 test(
-  'keeps the IME editor through a new Find match and restores focus on commit',
+  'keeps the IME editor through a new date decoration and restores focus on commit',
   { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: {
-        roots: [
-          { id: 'first', text: 'begin 日本 end', children: [] },
-          { id: 'second', text: 'alpha beta', children: [] },
-        ],
-      },
-      location: { currentParentId: null, selectedNodeId: 'first' },
+      document: { roots: [{ id: 'one', text: 'due x later', children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'one' },
     })
     const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const find = window.getByRole('textbox', { name: 'Search', exact: true })
-    const editor = node(window, 2)
-    await keys(window, 'Meta+f')
-    await find.fill('日本')
-    await find.press('Enter')
-    await expect(node(window, 1).locator('.search-match')).toHaveText('日本')
-    await keys(window, 'j', '0', 'l', 'l')
+    const editor = node(window, 1)
+    await keys(window, '0', 'w')
     await expect(editor).toBeFocused()
-    await expect(editor).toHaveJSProperty('selectionStart', 2)
-    await expect(editor).toHaveJSProperty('selectionEnd', 3)
+    await expect(editor).toHaveJSProperty('tagName', 'TEXTAREA')
+    await expect(editor).toHaveJSProperty('selectionStart', 4)
+    await expect(editor).toHaveJSProperty('selectionEnd', 5)
     const ime = await window.context().newCDPSession(window)
 
-    await ime.send('Input.imeSetComposition', { text: '日本', selectionStart: 2, selectionEnd: 2 })
+    await ime.send('Input.imeSetComposition', { text: '2026-10-0', selectionStart: 9, selectionEnd: 9 })
+    await ime.send('Input.imeSetComposition', { text: '2026-10-08', selectionStart: 10, selectionEnd: 10 })
     await expect(editor).toHaveJSProperty('tagName', 'TEXTAREA')
-    await expect(editor).toHaveValue('al日本ha beta')
+    await expect(editor).toHaveValue('due 2026-10-08 later')
     await expect(editor).toBeFocused()
-    await ime.send('Input.imeSetComposition', { text: '日本語', selectionStart: 3, selectionEnd: 3 })
-    await ime.send('Input.insertText', { text: '日本語' })
+    await ime.send('Input.insertText', { text: '2026-10-08' })
 
-    await expect(editor).toHaveText('al日本語ha beta')
-    await expect(editor.locator('.search-match')).toHaveText('日本')
+    await expect(editor).toHaveText('due 2026-10-08 later')
+    await expect(editor.locator('.date-text')).toHaveText('2026-10-08')
     await expect(editor).toBeFocused()
     // After the commit the decorated editor takes Normal keys again.
     await keys(window, 'Escape', '0', 'x')
-    await expect(editor).toHaveText('l日本語ha beta')
-    await keys(window, 'Meta+;')
+    await expect(editor).toHaveText('ue 2026-10-08 later')
+    await keys(window, '/')
     await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
     await ime.detach()
   },
@@ -113,7 +104,7 @@ test(
     await window.keyboard.insertText('X')
 
     await expect(editor).toHaveText('2026-10-08 alpha日X本語')
-    await keys(window, 'Escape', 'Meta+;')
+    await keys(window, 'Escape', 'Meta+f')
     await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
     await ime.detach()
   },

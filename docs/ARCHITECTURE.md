@@ -40,7 +40,7 @@ Each section number is listed once, with the file that holds its heading.
 | 8.11, 8.11.1, 8.11.2, 8.11.3, 8.11.4, 8.11.5 | [appearance.md](architecture/appearance.md) |
 | 8.3, 8.3.1, 8.3.2, 8.3.3, 8.3.4, 21.1, 21.1.1, 21.1.2, 21.1.3, 21.1.4, 21.1.5, 21.1.6, 21.1.7 | [vim.md](architecture/vim.md) |
 | 7.2, 7.2.1, 7.2.2, 7.2.3, 8.6, 8.6.1, 8.6.2, 13.4 | [command-panel.md](architecture/command-panel.md) |
-| 4.2, 4.2.1, 4.2.2, 4.2.3, 4.2.4, 4.2.5, 13.3, 13.3.1, 13.3.2, 13.3.3, 13.3.4, 21.2 | [search.md](architecture/search.md) |
+| 4.2, 4.2.1, 4.2.2, 13.3, 13.3.1, 13.3.2, 13.3.3, 13.3.4 | [search.md](architecture/search.md) |
 | 8.8, 8.8.1, 8.8.2, 8.8.3, 13.1 | [completion.md](architecture/completion.md) |
 | 13, 13.5, 13.5.1, 13.5.2, 13.5.4, 13.5.5, 13.5.6, 13.5.7, 13.5.8, 13.5.9, 13.9, 13.9.1, 13.9.2, 13.9.3, 13.10, 13.10.1, 13.10.2, 13.11 | [persistence.md](architecture/persistence.md) |
 | 13.8, 13.8.1, 13.8.2, 13.8.3, 13.8.4, 13.8.5 | [save-scheduling.md](architecture/save-scheduling.md) |
@@ -59,4 +59,5 @@ A number whose content leaves the architecture is listed here with the document 
 | 4.1, 7.3, 7.3.1–7.3.3, 8.1, 8.1.1–8.1.7, 11.2, 13.5.3 | Removed. Agenda left the product (2026-12-09); see [ADR 0040](decisions/0040-remove-agenda.md). §13.5.8 states how the readers treat the Agenda fields of a stored document. |
 | 7.7, 13.3.5 | Removed. The keyword view, keyword recognition and its presentation, and keyword rows in Search left the product (2026-12-10); see [ADR 0041](decisions/0041-reduce-keywords-to-completion.md). §13.5.6 owns the stored keyword list and §13.5.7 how the readers treat the `keyword` field of a saved tab. |
 | 2.2 | Removed. Deferred rich editing left the browser build (2026-12-15). §8.4.1 states the measurement and why rich fields stay natively editable in every Vim mode. |
+| 4.2.3, 4.2.4, 4.2.5, 21.2 | Removed. Local search left the product (2026-12-15) with its search session, Find controls, editor search owner and the store's search interface (`PRODUCT.md` Retired Numbers, §20.2.31). §4.2.2 now owns the Search scheduler, and §13.3 owns Search. |
 | 13.2 | Removed. Finished-task visibility left the product (2026-11-22); `PRODUCT.md §2.5` owns the display of struck-through nodes. |

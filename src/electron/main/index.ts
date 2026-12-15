@@ -220,8 +220,8 @@ function rebuildApplicationMenu(): void {
             if (!rendererState.modalOpen && !isVimEnabled() && rendererState.outlineMenu.includes(command))
               rendererState.sendToLoaded(ipcEvents.outlineCommand, command)
           },
-          findCommand: (command) => {
-            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.findMenuCommand, command)
+          search: () => {
+            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.searchMenuCommand)
           },
           tabCommand: (command) => {
             if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.tabMenuCommand, command)

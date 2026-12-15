@@ -347,7 +347,6 @@ describe('command interruption policy', () => {
     { reason: 'history', keeps: false, block: 3 },
     { reason: 'select-all', keeps: false, block: undefined },
     { reason: 'search-open', keeps: true, block: undefined },
-    { reason: 'focus-borrow', keeps: true, block: undefined },
     { reason: 'selection-command', keeps: true, block: undefined },
     { reason: 'text-read', keeps: true, block: undefined },
     { reason: 'command', keeps: true, block: undefined },
@@ -373,8 +372,8 @@ describe('command interruption policy', () => {
     { reason: 'text-edit', normal: true, preserve: true, cursor: 1, clear: true },
     { reason: 'navigation', normal: true, preserve: false, cursor: 1, clear: true },
     { reason: 'view-change', normal: true, preserve: false, cursor: 1, clear: true },
+    // Search commits the replacement so the store holds the text it searches, and stays in Replace (§20.14.7).
     { reason: 'search-open', normal: false, preserve: true, cursor: 1, clear: true },
-    { reason: 'search-jump', normal: false, preserve: true, cursor: 1, clear: false },
     { reason: 'history', normal: true, preserve: false, cursor: 0, clear: true },
     { reason: 'selection-command', normal: true, preserve: true, cursor: 1, clear: true },
     { reason: 'text-read', normal: false, preserve: true, cursor: 1, clear: true },
@@ -405,7 +404,6 @@ describe('command interruption policy', () => {
       { reason: 'navigation', consumed: true, clear: true },
       { reason: 'view-change', consumed: true, clear: true },
       { reason: 'search-open', consumed: false, clear: true },
-      { reason: 'search-jump', consumed: true, clear: false },
       { reason: 'history', consumed: true, clear: true },
       { reason: 'selection-command', consumed: false, clear: true },
       { reason: 'text-read', consumed: true, clear: true },
@@ -469,15 +467,10 @@ describe('command interruption policy', () => {
     },
   )
 
-  it('ends a view mode without an editor, while a search jump with no editor leaves sessions alone', async () => {
+  it('ends a view mode without an editor and leaves the Replace text uncommitted', async () => {
     const f = await commandFixture('replace')
     beginReplaceSession(f.session, { nodeId: 'node', baseline: 'hello', position: 0 })
     f.session.replace!.typed = 'X'
-
-    prepareVimCommand(f.vim, 'search-jump')
-
-    expect(f.session.replace).toBeDefined()
-    expect(f.vim.mode).toBe('replace')
 
     prepareVimCommand(f.vim, 'view-change')
 

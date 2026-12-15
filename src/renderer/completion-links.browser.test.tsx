@@ -37,7 +37,7 @@ const color = (el: Element) => getComputedStyle(el).color
 const decoration = (el: Element) => getComputedStyle(el).textDecorationLine
 const title = (id: string) => element(`[data-result-id="${id}"] .recent-node-text`)
 const search = async () => {
-  await userEvent.keyboard('{Meta>};{/Meta}')
+  await userEvent.keyboard('{Meta>}f{/Meta}')
   const input = page.getByRole('searchbox')
   await expect.element(input).toHaveFocus()
   return input

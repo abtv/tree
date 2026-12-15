@@ -121,7 +121,6 @@ export function createTextEditHandlers(
     onCompositionStart: (event) => {
       const input = event.currentTarget
       const text = input instanceof HTMLTextAreaElement ? input.value : readEditableContent(input).text
-      store.search.interruptNavigation()
       clearPending(commandState)
       finishVimReplace(undefined, 'preserve-selection')
       composition.start(input, text)

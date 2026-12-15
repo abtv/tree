@@ -46,7 +46,6 @@ interface KeyboardContext {
   rowElement(id: string): HTMLElement | null
   place(caret: OutlineCaret): void
   copy(text: string): void
-  openFind(): void
   onBlockedEdit(): void
   branches: DeletedNodeCommands | undefined
 }
@@ -64,7 +63,6 @@ export function navigateReadOnlyOutline({
   rowElement,
   place,
   copy,
-  openFind,
   onBlockedEdit,
   branches,
 }: KeyboardContext): void {
@@ -148,7 +146,6 @@ export function navigateReadOnlyOutline({
     if (shortcuts.isPrimary(event) && lower === 'c' && document.getSelection()?.isCollapsed === false) return
     if (shortcuts.isPrimary(event) && lower === 'a' && !event.shiftKey) {
       clearPending(commands)
-      store.search.interruptNavigation()
       document.getSelection()?.removeAllRanges()
       if (vim.mode === 'visual-node') vim.setMode('normal')
     }
@@ -190,7 +187,6 @@ export function navigateReadOnlyOutline({
   event.preventDefault()
   // Holding a destructive key must not start or complete another cut.
   if (event.repeat && (pending?.operator === 'd' || ['d', 'D', 'x', 'X', '.'].includes(key))) return
-  if (key !== 'n' && key !== 'N') store.search.interruptNavigation()
   const startsG = key === 'g' && !pending?.operator && !pending?.prefix && !pending?.awaiting
   if (!vertical && !startsG && !isVimCountDigit(key, pending?.count ?? '')) commands.verticalGoal = undefined
   if (caret.nodeAnchorId !== undefined && branches) {
@@ -322,11 +318,6 @@ export function navigateReadOnlyOutline({
   } else if (normal && key === '.') {
     clearPending(commands)
     if (branches?.repeat(count, !!caret.image) === 'read-only') onBlockedEdit()
-  } else if (normal && key === '/') {
-    openFind()
-  } else if (normal && (key === 'n' || key === 'N')) {
-    clearPending(commands)
-    store.search.navigate(store.searchOrigin(caret.focus), key === 'n' ? 1 : -1, count)
   } else if (key === 'g' || (normal && key === 'z')) {
     commands.pending = { prefix: key, count: key === 'z' ? '' : (pending?.count ?? ''), motionCount: '' }
   } else if (normal && ['d', 'c', 'y'].includes(key)) {

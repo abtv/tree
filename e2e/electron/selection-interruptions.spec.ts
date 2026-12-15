@@ -147,7 +147,7 @@ test(
       await expect.poll(() => window.evaluate(() => document.hasFocus())).toBe(true)
     }
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const query = window.getByRole('searchbox', { name: 'Search query' })
     await query.fill('alp')
     await expect(window.getByLabel('Result position')).toHaveText('1 / 1')
@@ -263,14 +263,19 @@ test(
 
     await setCursor(rich, 0)
     await window.keyboard.press('/')
-    const prompt = window.getByRole('textbox', { name: 'Search', exact: true })
-    await expect(prompt).toBeFocused()
-    await prompt.pressSequentially('alp')
+    const query = window.getByRole('searchbox', { name: 'Search query' })
+    await expect(query).toBeFocused()
+    await query.pressSequentially('alp')
 
-    // Leaving cancels the unconfirmed entry, which removes the focused prompt.
+    // Search opened with `/` stays open with its query, and Escape returns to the Normal caret.
     await leaveAndReturn('hide')
 
-    await expect(prompt).toHaveCount(0)
+    await expect(query).toBeFocused()
+    await expect(query).toHaveValue('alp')
+
+    await window.keyboard.press('Escape')
+
+    await expect(query).toHaveCount(0)
     await expect(rich).toBeFocused()
 
     await window.keyboard.press('x')

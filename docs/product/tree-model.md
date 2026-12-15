@@ -124,7 +124,7 @@ Browsers may reserve Ctrl+L for their address bar; the command panel remains ava
 
 ### 2.2 Location Path
 
-In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search all notes, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls, including the sidebar toggle, use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
+In standard desktop editing, a compact toolbar on the right shows icons for Undo, Redo, Search, Command panel and Tree shortcuts. On narrow windows the history buttons yield space first. Archive and Top level stay accessible through the existing navigation. Each tool has an accessible name and shows its name and available shortcut on hover or keyboard focus. Enabled controls, including the sidebar toggle, use the hand pointer. Opening Tree shortcuts shows common editing and navigation keys. Done or Escape dismisses it.
 
 A thin location bar at the top of the application displays the current location.
 
@@ -186,7 +186,7 @@ An expansion change is a pending change like a selection change: the idle, volum
 
 Expansion choices are kept when the location changes: entering a node shows its children with the choices its view remembers, and leaving it or using the location path shows the destination with the choices made in its view before. Reopening the application restores every remembered choice of the root view and of each starred node's view.
 
-* Every fold change in a location — the disclosure chevron, `Cmd+E`, the Vim fold commands, and the folds that Find, a drop, a shift, `o` or a put opens — changes only that location's view. At the root level, `zM` closes every fold of the root view and leaves the starred nodes' views unchanged.
+* Every fold change in a location — the disclosure chevron, `Cmd+E`, the Vim fold commands, and the folds that a drop, a shift, `o` or a put opens — changes only that location's view. At the root level, `zM` closes every fold of the root view and leaves the starred nodes' views unchanged.
 * A starred node receives its own view the first time it governs the displayed location: a copy of the view its locations would use without the star — the nearest starred ancestor's view, or the root view — limited to the node's descendants. Its rows therefore look as they would without the star.
 * When a star is removed, the node's locations use the view of its nearest starred ancestor, or the root view. If that view hides the selected node, its nearest displayed ancestor becomes selected with the caret at the beginning of its text. Undo restores the star and its view; starring the node again in the same session also restores the view. A view is saved only while its node is starred.
 
@@ -220,7 +220,7 @@ The state belongs to the node and travels with it:
 * Copying and pasting text through the system clipboard does not transfer the node's struck-through state.
 * Saving and reopening the application keeps every node's state, including the parent states that earlier versions derived from their children. A document saved before struck-through nodes existed opens with every node normal.
 
-Struck-through nodes are always shown in the Tree view and in Find and Search, including marked and starred results.
+Struck-through nodes are always shown in the Tree view and in Search, including marked and starred results.
 
 ---
 

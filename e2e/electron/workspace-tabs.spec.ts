@@ -139,7 +139,7 @@ test(
 
     // Search and the command panel drawn over the column take their own areas out of the column's drag region.
     const region = (element: Element) => getComputedStyle(element).getPropertyValue('-webkit-app-region')
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     const search = window.locator('.global-search-popup')
     const searchBox = (await search.boundingBox())!
 
@@ -192,14 +192,6 @@ test(
 
     await expect.poll(width).toBe(280)
     expect(await contentStart()).toBe(280)
-
-    // Find opens over the content, clear of the column.
-    await window.keyboard.press('Meta+f')
-    const find = (await window.locator('.local-search-panel').boundingBox())!
-
-    expect(find.x).toBeGreaterThanOrEqual(280 + 12)
-
-    await window.keyboard.press('Escape')
 
     // A drag that the narrow window keeps from changing the column leaves the chosen width.
     await window.mouse.move(279, 300)
@@ -259,7 +251,7 @@ function savedPlaces(...parents: Array<string | null>) {
 
 const tabs = (window: Page) => window.locator('.workspace-tab')
 
-async function visitSearch(window: Page, result: string, open = () => window.keyboard.press('Meta+;')): Promise<void> {
+async function visitSearch(window: Page, result: string, open = () => window.keyboard.press('Meta+f')): Promise<void> {
   await open()
   const popup = window.getByRole('dialog', { name: 'Search', exact: true })
   if (result !== 'Top level') await popup.getByRole('searchbox').fill(result)
@@ -295,27 +287,23 @@ function sidebarMenu(app: ElectronApplication): Promise<Array<string | boolean |
 // @requirement PRODUCT.md §20.14.5
 // @requirement PRODUCT.md §20.14.7
 test(
-  'opens desktop Search with Cmd+;, Shift+Cmd+F and Option+Cmd+F but not Cmd+T, and reuses the Top level tab',
+  'opens desktop Search with Cmd+F alone, not with its former shortcuts or Cmd+T, and reuses the Top level tab',
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, { ...seed, location: { currentParentId: 'a', selectedNodeId: 'a1' } })
     const { window } = await launchTree(userDataDir, { vimPreference: false })
     const popup = window.getByRole('dialog', { name: 'Search', exact: true })
     const input = popup.getByRole('searchbox')
-    await window.keyboard.press('Meta+t')
-    await expect(popup).toHaveCount(0)
-    await expect(node(window, 1)).toBeFocused()
 
-    // The alternates leave the note text unchanged; Option would otherwise type `ƒ`.
-    for (const shortcut of ['Shift+Meta+f', 'Alt+Meta+f']) {
+    // The former shortcuts open nothing and leave the note text unchanged; Option would otherwise type `ƒ`.
+    for (const shortcut of ['Meta+t', 'Meta+;', 'Shift+Meta+f', 'Alt+Meta+f', 'Meta+g', 'Shift+Meta+g']) {
       await window.keyboard.press(shortcut)
-      await expect(input).toBeFocused()
-      await window.keyboard.press('Escape')
+      await expect(popup).toHaveCount(0)
       await expect(node(window, 1)).toBeFocused()
       await expect(node(window, 1)).toHaveValue('Alpha one')
     }
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
 
     await expect(input).toBeFocused()
     await expect(popup.getByRole('option')).toHaveText(['Top level', 'Archive'])
@@ -431,12 +419,13 @@ test(
     await expect(window.locator('.node-input:focus')).toHaveCount(1)
     expect(app.process().exitCode).toBeNull()
 
-    // On the last tab `Cmd+W` changes nothing at all, so an open Find stays open.
+    // On the last tab `Cmd+W` changes nothing at all, so an open Search stays open.
+    const search = window.getByRole('dialog', { name: 'Search', exact: true })
     await window.keyboard.press('Meta+f')
-    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await expect(search).toHaveCount(1)
     await window.keyboard.press('Meta+w')
 
-    await expect(window.locator('.local-search-panel')).toHaveCount(1)
+    await expect(search).toHaveCount(1)
     expect(app.process().exitCode).toBeNull()
 
     await window.keyboard.press('Escape')
@@ -462,7 +451,7 @@ test(
 
     await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])
 
-    await visitSearch(first.window, 'Alpha one', () => clickApplicationMenuItem(first.app, 'Edit', 'Search All Notes…'))
+    await visitSearch(first.window, 'Alpha one', () => clickApplicationMenuItem(first.app, 'Edit', 'Search…'))
 
     await expect(tabs(first.window)).toHaveCount(3)
     await expect.poll(() => tabMenuEnabled(first.app)).toEqual([true, true, true])
@@ -500,7 +489,7 @@ test(
         void rendererWindow.observeTabCommand(command)
       })
     })
-    await first.window.keyboard.press('Meta+;')
+    await first.window.keyboard.press('Meta+f')
     await expect(first.window.getByRole('dialog', { name: 'Search' })).toBeVisible()
     await expect.poll(() => tabMenuEnabled(first.app)).toEqual([false, false, false])
     await clickApplicationMenuItem(first.app, 'File', 'Close Tab')
@@ -776,7 +765,7 @@ test(
     const originalCaret = 'Alpha two'.length - 1
     expect(await caret(window)).toBe(originalCaret)
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     await window.getByRole('searchbox').fill('Beta one')
     const results = window.getByRole('listbox', { name: 'Search results' })
     await expect(results.getByRole('option', { name: 'Beta one', exact: true })).toBeVisible()
@@ -796,7 +785,7 @@ test(
     expect(await caret(window)).toBe(originalCaret)
     await window.screenshot({ path: testInfo.outputPath('search-origin-tab.png') })
 
-    await window.keyboard.press('Meta+;')
+    await window.keyboard.press('Meta+f')
     await window.getByRole('searchbox').fill('Beta one')
     await results.getByRole('option', { name: 'Beta one', exact: true }).locator('.recent-node-path').click()
 
@@ -865,7 +854,7 @@ test(
     const viewport = window.locator('.scroll-viewport')
     const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
     const visit = async (text: string): Promise<void> => {
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await window.getByRole('searchbox').fill(text)
       await window.getByRole('option', { name: text, exact: true }).click()
     }
@@ -890,36 +879,6 @@ test(
     await expect(window.locator('[data-node-id="r149"]')).toBeInViewport({ ratio: 1 })
     expect(await scrollTop()).toBeGreaterThan(original)
     await expect(tabs(window)).toHaveCount(2)
-  },
-)
-
-// @requirement PRODUCT.md §27.3
-test(
-  'closes Find when the tab changes and keeps focus in the editor',
-  { tag: ['@linux', '@input'] },
-  async ({ userDataDir }) => {
-    seedDocument(userDataDir, { ...seed, ...savedPlaces(null, 'a') })
-    const { window } = await launchTree(userDataDir, { vimPreference: false })
-    await visitSearch(window, 'Alpha one')
-    await window.keyboard.press('Meta+1')
-    await window.keyboard.press('Meta+f')
-    await window.keyboard.type('Beta')
-    await window.keyboard.press('Enter')
-
-    await expect(window.locator('.local-search-panel')).toHaveCount(1)
-
-    await window.keyboard.press('Meta+Shift+BracketRight')
-
-    await expect(window.locator('.local-search-panel')).toHaveCount(0)
-    await expect(window.locator('.node-input:focus')).toHaveCount(1)
-
-    await window.keyboard.press('Meta+f')
-    await window.keyboard.type('Alp')
-    await visitSearch(window, 'Beta one')
-
-    await expect(tabs(window)).toHaveCount(2)
-    await expect(window.locator('.local-search-panel')).toHaveCount(0)
-    await expect(window.locator('.node-input:focus')).toHaveCount(1)
   },
 )
 

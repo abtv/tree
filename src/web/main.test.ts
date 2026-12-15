@@ -73,7 +73,7 @@ beforeEach(() => {
   document.body.innerHTML = `
     <div id="root"></div><div id="tree-menu"></div><button id="tree-menu-button"></button>
     <span id="app-version">Tree 1.2.3</span><button id="app-about"></button>
-    <button id="local-find"></button><button id="global-search"></button><button id="prototype-vim"></button>
+    <button id="global-search"></button><button id="prototype-vim"></button>
     <button data-appearance="system"></button><button data-appearance="light"></button><button data-appearance="dark"></button>
     <span id="storage-status" hidden></span><div id="prototype-problem" hidden></div>`
   Object.assign(window, {
@@ -114,7 +114,6 @@ describe('browser entry wiring', () => {
     expect(mocks.focus).toHaveBeenCalledExactlyOnceWith(
       document.getElementById('tree-menu'),
       document.getElementById('tree-menu-button'),
-      expect.any(Function),
     )
     expect(window).toHaveProperty('prototypeStore', store)
     expect(mocks.store).toHaveBeenCalledWith({}, expect.any(Function), undefined, {
@@ -147,22 +146,18 @@ describe('browser entry wiring', () => {
     expect(mocks.readAttachment).toHaveBeenCalledExactlyOnceWith('image')
   })
 
-  it('routes local and global search only while a search handler is registered', async () => {
+  // @requirement PRODUCT.md §20.14
+  it('opens Search from the menu only while a Search handler is registered', async () => {
     const props = await setup()
     const search = vi.fn()
-    const unregister = props.registerSearchCommands!(search)
-    const restoreFind = mocks.focus.mock.lastCall![2] as () => void
+    const unregister = props.registerSearchCommand!(search)
 
-    button('local-find').click()
     button('global-search').click()
-    restoreFind()
     unregister()
-    button('local-find').click()
     button('global-search').click()
-    restoreFind()
     await Promise.resolve()
 
-    expect(search.mock.calls).toEqual([['find'], ['all'], ['restore-editor']])
+    expect(search.mock.calls).toEqual([[]])
     expect(mocks.reportError).not.toHaveBeenCalled()
   })
 

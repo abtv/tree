@@ -120,7 +120,7 @@ export class RendererState {
 
   /**
    * Sends a command only to a loaded main window. A command sent while the main frame loads would reach no
-   * listener, so Find, tab, About and Claude tool access commands are dropped instead.
+   * listener, so Search, tab, About and Claude tool access commands are dropped instead.
    */
   public sendToLoaded(channel: RendererEvent, ...args: unknown[]): boolean {
     const window = this.window()

@@ -55,7 +55,7 @@ async function openTrash(page: Page) {
 }
 
 async function searchForTrash(page: Page) {
-  await page.keyboard.press('Meta+;')
+  await page.keyboard.press('Meta+f')
   await page.getByRole('searchbox').fill('Archive')
   const results = page.getByRole('listbox', { name: 'Search results' })
   await expect(results).toHaveAttribute('aria-busy', 'false')
@@ -218,10 +218,10 @@ test.describe('Archive in standard editing', () => {
     await window.screenshot({ path: testInfo.outputPath('selected-second.png') })
   })
 
-  // @requirement PRODUCT.md §20.2.26
+  // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §20.2.28
   test(
-    'keeps focus for repeated Find and returns to the archive row after closing the command panel',
+    'returns to the Archive row after closing Search and the command panel',
     { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -230,38 +230,32 @@ test.describe('Archive in standard editing', () => {
       })
       const { window } = await launchTree(userDataDir)
       await openTrash(window)
-      const find = window.getByRole('region', { name: 'Find in current view' })
-      const input = find.getByRole('textbox', { name: 'Search' })
-      const count = find.getByRole('status')
+      const search = window.getByRole('searchbox', { name: 'Search query' })
       const older = outline(window).locator('[data-read-only-node="older"]')
       const command = window.getByRole('combobox', { name: 'Command' })
+      await older.click({ position: { x: 12, y: 8 } })
+      await expect(older).toBeFocused()
 
       await window.keyboard.press('Meta+f')
-      await input.fill('l')
-      await window.keyboard.press('Enter')
-      await expect(count).toHaveText('1 / 2')
-      await expect(input).toBeFocused()
-      await window.keyboard.press('Enter')
-      await expect(count).toHaveText('2 / 2')
-      await expect(input).toBeFocused()
+      await expect(search).toBeFocused()
+      await search.fill('North entrance')
+      await window.keyboard.press('Escape')
 
-      await input.fill('North entrance')
+      await expect(search).toHaveCount(0)
+      await expect(older).toBeFocused()
+
       await window.keyboard.press('Meta+Shift+p')
       await expect(command).toBeFocused()
       await window.keyboard.press('Escape')
 
       await expect(older).toBeFocused()
-      await expect(input).toHaveValue('l')
-      await find.getByRole('button', { name: 'Close search' }).click()
-      await expect(find).toHaveCount(0)
-      await expect(older).toBeFocused()
 
+      // A cancelled query is not kept for the next Search.
       await window.keyboard.press('Meta+f')
-      await expect(input).toHaveValue('l')
-      await window.keyboard.press('Enter')
+      await expect(search).toHaveValue('')
+      await window.keyboard.press('Escape')
       await older.dblclick({ position: { x: 12, y: 8 } })
 
-      await expect(find).toHaveCount(0)
       await expect(older).toBeFocused()
       await expect(older.locator('.row-selection')).toHaveText('Previous')
     },
@@ -798,9 +792,8 @@ test.describe('Archive Vim navigation', () => {
       await expect(list.getByText('Line 5000', { exact: true })).toBeFocused()
       await expect(list.getByText('Line 5000', { exact: true })).toBeInViewport()
       expect(await list.locator('.node-row').count()).toBeLessThan(120)
-      await window.keyboard.press('/')
-      await window.getByRole('textbox', { name: 'Search', exact: true }).fill('Line 4000')
-      await window.keyboard.press('Enter')
+      // Row 1 is the parent, so its child `Line 4000` is row 4001.
+      await window.keyboard.type('4001G')
       const match = list.locator('[data-read-only-node="child-3999"]')
       await expect(match).toHaveText('Line 4000')
       await expect(match).toBeFocused()
@@ -812,7 +805,6 @@ test.describe('Archive Vim navigation', () => {
       await window.keyboard.type('gt')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
-      await expect(window.getByLabel('Find in Archive')).toHaveCount(0)
       await window.keyboard.type('2u')
       await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
       await window.keyboard.press('u')
@@ -829,12 +821,12 @@ test.describe('Archive Vim navigation', () => {
     },
   )
 
-  // @requirement PRODUCT.md §20.2.26
   // @requirement PRODUCT.md §20.14
+  // @requirement PRODUCT.md §27.6
   test(
-    'finds deleted rows with n and N and opens notes Search from the native menu over a Find draft',
+    'opens Search in Archive from the native menu, / and Cmd+F, and searches the active tab',
     { tag: ['@linux', '@input', '@boundary'] },
-    async ({ userDataDir }, testInfo) => {
+    async ({ userDataDir }) => {
       seedDocument(userDataDir, {
         document: {
           roots: [notebook],
@@ -845,55 +837,36 @@ test.describe('Archive Vim navigation', () => {
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await openTrash(window)
       const list = outline(window)
-      const find = window.getByRole('textbox', { name: 'Search', exact: true })
       const search = window.getByRole('searchbox', { name: 'Search query' })
-      const first = list.locator('[data-read-only-node="alpha"]')
+      const dialog = window.getByRole('dialog', { name: 'Search' })
+      const kept = list.locator('[data-read-only-node="kept"]')
       const next = list.locator('[data-read-only-node="beta"]')
-      await expect(list.locator('[data-read-only-node="kept"]')).toBeFocused()
+      await expect(kept).toBeFocused()
 
-      await window.keyboard.press('/')
-      await find.fill('Deleted')
-      await window.keyboard.press('Enter')
-      await expect(first).toBeFocused()
-      await expect(list.locator('.search-match-current')).toHaveText('Deleted')
-      await first.click({ position: { x: 12, y: 8 } })
-      await expect(window.getByLabel('Find in Archive')).toHaveCount(0)
-      await expect(list.locator('.search-match, .search-match-current')).toHaveCount(0)
-      await expect(first).toBeFocused()
-      await window.screenshot({ path: testInfo.outputPath('archive-dismiss.png') })
-      await window.keyboard.press('n')
-      await expect(next).toBeFocused()
-      await window.keyboard.press('N')
-      await expect(first).toBeFocused()
-
-      await window.keyboard.type('2d')
-      await clickApplicationMenuItem(app, 'Edit', 'Find Next')
-      await expect(next).toBeFocused()
-      await window.keyboard.press('d')
-      await expect(next).toBeFocused()
-      await window.keyboard.press('Escape')
+      // `n`, `N`, `Cmd+G` and `Shift+Cmd+G` have no command.
+      await window.keyboard.type('nN')
+      await window.keyboard.press('Meta+g')
       await window.keyboard.press('Meta+Shift+g')
-      await expect(first).toBeFocused()
+      await expect(kept).toBeFocused()
+      await expect(search).toHaveCount(0)
 
-      await window.keyboard.press('Meta+f')
-      await expect(find).toHaveValue('Deleted')
-      await find.fill('unconfirmed draft')
+      // Opening Search drops a pending cut.
+      await window.keyboard.type('2d')
       await clickApplicationMenuItem(app, 'Edit', 'Search…')
 
       await expect(search).toBeFocused()
-      await expect(find).toHaveCount(0)
       // Search follows the active tab: Archive lists deleted rows and no note.
-      const dialog = window.getByRole('dialog', { name: 'Search' })
       await search.fill('Project notebook')
       await expect(dialog.getByText('No results')).toBeVisible()
       await window.keyboard.press('Escape')
-      await expect(first).toBeFocused()
-      await window.keyboard.press('Meta+f')
-      await expect(find).toHaveValue('Deleted')
+      await expect(kept).toBeFocused()
+      await window.keyboard.press('d')
       await window.keyboard.press('Escape')
-      await expect(first).toBeFocused()
+      await expect(list.locator('[data-read-only-node]')).toHaveCount(3)
 
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('/')
+      await expect(search).toBeFocused()
+      await expect(search).toHaveValue('')
       await search.fill('Deleted beta')
       await expect(dialog.locator('.recent-node-text', { hasText: 'Deleted beta' })).toBeVisible()
       await window.keyboard.press('Enter')
@@ -901,77 +874,11 @@ test.describe('Archive Vim navigation', () => {
       await expect(next).toBeFocused()
 
       await window.keyboard.type('gt')
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await search.fill('Deleted beta')
       await expect(dialog.getByText('No results')).toBeVisible()
       await search.fill('Project notebook')
       await expect(dialog.locator('.recent-node-text', { hasText: 'Project notebook' })).toBeVisible()
-    },
-  )
-
-  // @requirement PRODUCT.md §20.14
-  test(
-    'lets the Archive Find input finish composition before a native Search menu command',
-    { tag: ['@boundary', '@input'] },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: { roots: [notebook], trash: [archived] },
-        location: { currentParentId: null, selectedNodeId: notebook.id },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      await openTrash(window)
-      const row = outline(window).locator('[data-read-only-node="older"]')
-      const find = window.getByRole('textbox', { name: 'Search', exact: true })
-      const search = window.getByRole('searchbox', { name: 'Search query' })
-      await expect(row).toBeFocused()
-      await window.keyboard.press('/')
-      const ime = await window.context().newCDPSession(window)
-      await ime.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 })
-      await expect(find).toHaveValue('日')
-
-      await clickApplicationMenuItem(app, 'Edit', 'Search…')
-
-      await expect(find).toBeFocused()
-      await expect(find).toHaveValue('日')
-      await expect(search).toHaveCount(0)
-      await ime.send('Input.insertText', { text: '日本' })
-      await expect(find).toHaveValue('日本')
-      await clickApplicationMenuItem(app, 'Edit', 'Search…')
-      await expect(search).toBeFocused()
-      await window.keyboard.press('Escape')
-      await expect(row).toBeFocused()
-      await ime.detach()
-    },
-  )
-
-  // @requirement PRODUCT.md §20.2.26
-  test(
-    'shows the search count cap and closes Find when Vim is disabled',
-    { tag: ['@linux', '@input', '@boundary'] },
-    async ({ userDataDir }, testInfo) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [notebook],
-          trash: Array.from({ length: 101 }, (_, index) => note(`archive-${index}`, `Deleted note ${index + 1}`)),
-        },
-        location: { currentParentId: null, selectedNodeId: notebook.id },
-      })
-      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-      await openTrash(window)
-      const vimFind = window.getByLabel('Find in Archive')
-      const match = outline(window).locator('[data-read-only-node="archive-1"]')
-
-      await window.keyboard.press('/')
-      await vimFind.getByRole('textbox', { name: 'Search' }).fill('Deleted')
-      await window.keyboard.press('Enter')
-      await expect(match).toBeFocused()
-      await expect(vimFind.getByRole('status')).toHaveText('100+')
-      await window.screenshot({ path: testInfo.outputPath('trash-vim-find-count.png') })
-      await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
-
-      await expect(vimFind).toHaveCount(0)
-      await expect(window.getByRole('region', { name: 'Find in current view' })).toHaveCount(0)
-      await expect(match).toBeFocused()
     },
   )
 })

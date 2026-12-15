@@ -10,13 +10,7 @@ export class EditorRuntimeState {
   private focusToken = 0
   public snapshot: EditorSnapshot = { status: 'loading' }
 
-  public constructor(
-    private readonly beforePublish: (state: ReadySnapshot) => void = () => undefined,
-    /**
-     * Adjusts the next snapshot before expansion activation, which can copy expansion into a starred view.
-     */
-    private readonly beforeInstall: (next: ReadySnapshot, previous: EditorSnapshot) => void = () => undefined,
-  ) {}
+  public constructor(private readonly beforePublish: (state: ReadySnapshot) => void = () => undefined) {}
 
   public getSnapshot = (): EditorSnapshot => this.snapshot
 
@@ -49,7 +43,6 @@ export class EditorRuntimeState {
     const previous = this.snapshot
     if (changedStructure) this.structuralVersion += 1
     const next = { ...state, structuralVersion: this.structuralVersion }
-    this.beforeInstall(next, previous)
     this.showTreeLocation(next, previous)
     // Both branches install the same snapshot; the delete only drops an explicit `operationError: undefined` key.
     if (next.operationError === undefined) {

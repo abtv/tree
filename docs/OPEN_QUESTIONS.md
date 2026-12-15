@@ -161,25 +161,3 @@ The Product Owner chooses the intended behavior for §26. Check the menu and tab
 ### Evidence
 
 2026-12-12 — Repository fact from source inspection: `AppUpdates.request` in `src/electron/main/app-updates.ts` enters `awaiting-save` and signals a change before requesting the save. `src/electron/main/index.ts` rebuilds the menu with `modalOpen` set while `isApplying()` is true. In `src/electron/main/application-menu.ts`, that flag disables both Window tab commands through `canChangeTab`. The native interaction remains unverified.
-
-## TD-006: Search reveals as a runtime overlay over expansion
-
-Kind: technical
-Status: Idea
-
-### Question
-
-Repository fact:
-- Local search writes the Tree branches it opens into the real `ExpansionState`. `EditorSearch` in `src/application/editor-search.ts` remembers them in a side set (`opened`), so the store consults it in the runtime's before-install hook (`closeFoldsLeavingScope`), the save capture of Tree folds (`persistentExpansion`), and the manual fold command (`manualFold`).
-- Five of the ten fixes to that file between 2026-11-12 and 2026-12-08 concern these folds: `4eafa7d2`, `609d3067`, `456dfd9f`, `6f30c181` and `bb516077`.
-- The body of `609d3067` proposes keeping search reveals as a runtime overlay over expansion, as the fold memory of the since-removed Agenda did.
-
-Should search reveals move to such an overlay, so that saves and manual fold commands never see them?
-
-### What we are watching
-
-The next defect fix on search-opened folds, and any new consumer of expansion state that would need to consult the search owner.
-
-### What would settle it
-
-Product Owner statement (2026-12-08): do not build the overlay now; revisit it at the next fix on this theme or before a new consumer of expansion state. Agent inference: at that point, an estimate of the overlay's change to the runtime and the save capture, compared with the cost of one more consultation site, would decide it.

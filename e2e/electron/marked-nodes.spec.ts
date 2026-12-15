@@ -80,7 +80,7 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await expect(window.getByRole('textbox', { name: 'Current parent', exact: true })).toBeVisible()
       await expect(window).toHaveScreenshot(`mark-heading-${appearance}.png`)
 
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       const popup = window.getByRole('dialog', { name: 'Search' })
       const markedRows = popup.locator('.recent-node-entry:not([data-search-destination])')
       await expect(popup.getByText('Marked', { exact: true })).toBeVisible()
@@ -150,7 +150,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await closeApp(first.app)
 
     const second = await launchTree(userDataDir)
-    await second.window.keyboard.press('Meta+;')
+    await second.window.keyboard.press('Meta+f')
     const popup = second.window.getByRole('dialog', { name: 'Search' })
     const heading = popup.locator('.node-search-results-heading')
     const notes = popup.locator('.recent-node-entry:not([data-search-destination])')
@@ -184,7 +184,7 @@ test.describe('Marked and starred nodes', { tag: ['@linux', '@boundary'] }, () =
     await closeApp(second.app)
 
     const third = await launchTree(userDataDir)
-    await third.window.keyboard.press('Meta+;')
+    await third.window.keyboard.press('Meta+f')
     await expect(third.window.getByRole('dialog', { name: 'Search' }).getByRole('option')).toHaveText([
       'Top level',
       'Archive',

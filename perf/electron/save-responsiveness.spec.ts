@@ -171,7 +171,7 @@ test('global search refinements remain responsive while a 50000-node save finish
 
   const burst = async () => {
     for (let step = 0; step < 10; step += 1) {
-      await window.keyboard.press('Meta+;')
+      await window.keyboard.press('Meta+f')
       await input.fill('release')
       await input.fill(`absent probe ${step}`)
       await input.fill('Unique row 49999')

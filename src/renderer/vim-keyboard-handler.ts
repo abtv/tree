@@ -128,7 +128,6 @@ export function handleVimKey(
   }
   const assembly = commandState.pending
   const countDigit = isVimCountDigit(event.key, assembly?.count ?? '')
-  if (!countDigit && event.key !== 'n' && event.key !== 'N') store.search.interruptNavigation()
   const normalArrow = vim.mode === 'normal' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')
   // Keep the desired column while assembling gj/gk. Only an actual j/k continues a pending g.
   const startsG =
@@ -223,7 +222,6 @@ export function handleVimKey(
   }
 
   if (event.key === 'Escape') {
-    if (!visual && store.search.session.getSnapshot().visible) store.hideSearch()
     const exitCursor = visual ? motionCursor : selection.start
     clearCommandAssembly(commandState)
     vim.setMode('normal')
@@ -444,15 +442,6 @@ export function handleVimKey(
     return handled()
   }
   clearPending(commandState)
-
-  if (!visual && event.key === '/' && store.getSnapshot().status === 'ready') {
-    store.search.begin({ nodeId: node.id, offset: cursor })
-    return handled()
-  }
-  if (!visual && (event.key === 'n' || event.key === 'N')) {
-    store.search.navigate({ nodeId: node.id, offset: cursor }, event.key === 'n' ? 1 : -1, count)
-    return handled()
-  }
 
   if (!visual && (event.key === 'h' || event.key === 'l')) {
     const caret = vim.getCaretState(node.id, cursor, input.classList.contains('node-input-image-caret'))

@@ -16,7 +16,7 @@ import {
 } from './editor-dom'
 import { characterStart } from '../domain/text-characters'
 import { handleVimKey, handleVimNumberKey } from './vim-keyboard-handler'
-import { aliasVimKeyEvent, isNeutralKeydown } from './vim-key-aliases'
+import { aliasVimKeyEvent } from './vim-key-aliases'
 import { normalLineCursor } from './vim-editing'
 import type { VimKeyboardState } from './vim-keyboard-types'
 import { APPLE_SHORTCUTS, isMappedPrimaryKey, type ShortcutProfile } from './shortcut-profile'
@@ -125,13 +125,6 @@ export function createEditorKeyDownHandler({
     // Process keydown" in `editor-input-handlers.test.ts` pin both shapes.
     if (isComposing(event.currentTarget) || event.nativeEvent?.isComposing) return
     const primary = shortcuts.isPrimary(event)
-    const editing = vim === undefined || vim.mode === 'insert' || vim.mode === 'replace'
-    if (
-      (editing || primary || event.ctrlKey) &&
-      !['Control', 'Meta', 'Alt'].includes(event.key) &&
-      !isNeutralKeydown(event.key)
-    )
-      store.search.interruptNavigation()
     // Meta is only ever the primary modifier (Cmd); where it is not, the combination has no command.
     if (event.metaKey && !primary) return
     if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey) {

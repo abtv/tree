@@ -2,7 +2,6 @@ import { memo, useCallback, useContext } from 'react'
 import { BranchActions } from './standard-actions'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { TreeNode } from '../domain/document'
-import type { TextMatch } from '../domain/text-search'
 import { TouchDragSurface } from './TouchDragSurface'
 import { nodeFlagsLabel } from './node-flags'
 
@@ -34,8 +33,7 @@ interface NodeRowProps {
   index: number
   depth?: number
   colorDepth?: number
-  renderInput: (node: TreeNode, label: string, match?: TextMatch, imageCaretActive?: boolean) => ReactNode
-  currentMatch?: TextMatch | undefined
+  renderInput: (node: TreeNode, label: string, imageCaretActive?: boolean) => ReactNode
   imageCaretActive?: boolean
   onActivate?: (node: TreeNode) => void
   onEnter?: (node: TreeNode) => void
@@ -63,7 +61,6 @@ export const NodeRow = memo(function NodeRow({
   depth = 0,
   colorDepth = depth,
   renderInput,
-  currentMatch,
   imageCaretActive = false,
   onActivate,
   onEnter,
@@ -211,7 +208,7 @@ export const NodeRow = memo(function NodeRow({
           type="button"
         />
       ) : null}
-      {renderInput(node, `Node ${index + 1}`, currentMatch, imageCaretActive)}
+      {renderInput(node, `Node ${index + 1}`, imageCaretActive)}
     </div>
   )
 })

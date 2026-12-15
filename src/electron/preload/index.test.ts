@@ -53,7 +53,7 @@ const desktopMembers = {
   onVimEnabledChanged: true,
   getAgentEnabled: true,
   onAgentEnabledChanged: true,
-  onFindMenuCommand: true,
+  onSearchMenuCommand: true,
   onOutlineCommand: true,
   setOutlineMenuState: true,
   onTabMenuCommand: true,
@@ -734,22 +734,24 @@ it('validates outline actions, removes the listener and reports the enabled comm
   await expect(treeApi.setOutlineMenuState([])).rejects.toThrow('Menu failed')
 })
 
-it('validates search menu commands and disposes their listener', async () => {
+// @requirement PRODUCT.md §20.14
+it('delivers the Search menu command without its payload and disposes the listener', async () => {
   const { treeApi } = await import('./index')
   const listener = vi.fn()
   mocks.on.mockClear()
   mocks.removeListener.mockClear()
-  const remove = treeApi.onFindMenuCommand?.(listener)
-  const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
+  const remove = treeApi.onSearchMenuCommand?.(listener)
+  const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value?: unknown) => void
 
-  for (const value of ['find', 'next', 'previous', 'all', 'invalid', null, {}]) handler({}, value)
+  handler({})
+  handler({}, 'unexpected')
 
-  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:find-menu-command')
-  expect(listener.mock.calls).toEqual([['find'], ['next'], ['previous'], ['all']])
+  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:search-menu-command')
+  expect(listener.mock.calls).toEqual([[], []])
 
   remove?.()
 
-  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.findMenuCommand, handler)
+  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.searchMenuCommand, handler)
 })
 
 // @requirement PRODUCT.md §27.1

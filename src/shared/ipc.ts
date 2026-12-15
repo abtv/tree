@@ -83,7 +83,7 @@ export const ipcEvents = {
   appearanceChanged: 'tree:appearance-changed',
   notesProgress: 'tree:notes-progress',
   notesMenuCommand: 'tree:notes-menu-command',
-  findMenuCommand: 'tree:find-menu-command',
+  searchMenuCommand: 'tree:search-menu-command',
   outlineCommand: 'tree:outline-command',
   tabMenuCommand: 'tree:tab-menu-command',
   quitRequested: 'tree:quit-requested',
@@ -158,8 +158,6 @@ export interface NotesMenuState {
   readonly canImport: boolean
 }
 export type NotesMenuCommand = 'export' | 'import'
-// The one list of the Find menu commands: the type and its runtime check both come from it.
-const FIND_MENU_COMMANDS = ['find', 'next', 'previous', 'all'] as const
 
 export const outlineCommands = [
   'undo',
@@ -204,13 +202,6 @@ export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
 const TAB_MENU_COMMANDS = ['close-tab', 'previous-tab', 'next-tab', 'toggle-sidebar'] as const
 // The one list of the tab menu state fields: the type, its runtime check and its comparison all come from it.
 const TAB_MENU_STATE_FIELDS = ['available', 'multiple', 'closable', 'hasColumn', 'sidebarHidden'] as const
-
-/** The Find and Search commands of the Edit menu. */
-export type FindMenuCommand = (typeof FIND_MENU_COMMANDS)[number]
-
-export function isFindMenuCommand(value: unknown): value is FindMenuCommand {
-  return (FIND_MENU_COMMANDS as readonly unknown[]).includes(value)
-}
 
 /** The workspace tab commands of the File, View and Window menus (`docs/PRODUCT.md` §27). */
 export type TabMenuCommand = (typeof TAB_MENU_COMMANDS)[number]
@@ -331,7 +322,8 @@ export interface TreeApi {
   /** Whether the experimental Claude answers setting is on; Cmd+P does nothing while it is off. */
   getAgentEnabled?: () => Promise<boolean>
   onAgentEnabledChanged?: (listener: (enabled: boolean) => void) => () => void
-  onFindMenuCommand?: (listener: (command: FindMenuCommand) => void) => () => void
+  /** Fires when the Edit menu's Search item is chosen. */
+  onSearchMenuCommand?: (listener: () => void) => () => void
   onOutlineCommand?: (listener: (command: OutlineCommand) => void) => () => void
   setOutlineMenuState?: (enabled: readonly OutlineCommand[]) => Promise<void>
   onTabMenuCommand?: (listener: (command: TabMenuCommand) => void) => () => void

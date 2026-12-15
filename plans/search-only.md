@@ -1,6 +1,6 @@
 # Search Only
 
-Status: In progress
+Status: Awaiting owner acceptance
 
 ## Objective
 
@@ -26,11 +26,16 @@ Delegated details settled under the minor-gap rule, each to be reported at deliv
 - Search in Archive lists the same destinations and the marked and starred deleted nodes for an empty query. Principle: §20.14 specifies the same Search in Tree and in Archive.
 - A target that is already selected also moves its caret to the first match. Principle: the owner's answer applies whenever the query matches the node's own text.
 - TD-006 in `docs/OPEN_QUESTIONS.md` asks about search-opened folds. S3 removes those folds, so the entry is removed as moot and reported.
+- Vim `/` opens Search in Normal mode from a node editor, an Archive row or a focused control that takes no text, as `:` opens the command panel. In Visual mode, after a pending `f`, `F`, `t`, `T` or `r`, in another text field and inside a dialog it keeps its own meaning. A count or operator typed before `/` is dropped. Principle: the owner named Vim Normal `/`; a pending character argument consumes the next key in Vim.
+- The former shortcuts (`Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F`, `Option+Cmd+F`) and Vim `n`, `N`, `?` have no command. `n`, `N` and `?` are unbound Vim keys: like any of them, they end a pending count or operator and change nothing else. Principle: §20.2.27, unsupported keys do not edit.
+- Search commits pending Replace text as it opens, so the text on screen can be found, and Replace continues after a cancel. The commit is its own undo step. Principle: the rule the removed Find had for `Cmd+F` and `/`.
+- Search drops a status-bar message as it opens. Principle: §20.2.28, a message lasts until the next key press.
+- The Edit menu shows one `Search…` item in both editing modes. The browser menu keeps `Search All Nodes…`. Principle: the existing labels of the remaining command.
 
 ## Budget
 
 - Execution: 3 working tasks (S1–S3). Final owner acceptance applies.
-- Recovery: 4 fix cycles. Used: 0.
+- Recovery: 4 fix cycles. Used: 2, both in S3: the status message that made Search miss the first Escape after `/`, and Replace text that Search did not commit.
 - Closure allowance: 1 administrative task after acceptance.
 
 ## Tasks
@@ -39,7 +44,7 @@ Delegated details settled under the minor-gap rule, each to be reported at deliv
 | --- | --- | --- | --- | --- |
 | S1 | Search follows the active tab: in Archive it searches deleted branches and opens results there | — | Moderate | Done |
 | S2 | Opening a result places the caret on the first match in the node's own text | — | Moderate | Done |
-| S3 | Local search removed; `Cmd+F` and Vim Normal `/` open Search; other Search shortcuts removed | S1, S2 | High | In progress |
+| S3 | Local search removed; `Cmd+F` and Vim Normal `/` open Search; other Search shortcuts removed | S1, S2 | High | Done |
 
 ### S1
 
@@ -73,11 +78,28 @@ Files: delete `src/renderer/use-local-search.ts`, `LocalSearchPanel.tsx`, `Searc
 
 Acceptance: no Find panel, `/query` line, highlight or count remains; `Cmd+F` opens Search in standard editing and every Vim mode, in notes and Archive, on desktop and in the browser; Vim Normal `/` opens Search; `n`, `N`, `Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F` and `Option+Cmd+F` do nothing; the Edit menu and command panel offer one Search command showing `Cmd+F`; saved expansion is unaffected by Search.
 
+Navigation and caret inventory. S3 removes every search-driven caret move inside the view (Find confirmation, `n`/`N`, `Cmd+G`, the Find-panel restoration at the last match) and the folds they opened. No search state remains in `EditorStore`, so saves, fold commands and tab changes consult none. The remaining caret paths are those of S2.
+
+| Path | Before S3 | After S3 |
+| --- | --- | --- |
+| `Cmd+F`, notes, standard editing or any Vim mode | Find panel or `/query` line | Search opens; Escape restores the mode, selection and its direction |
+| `Cmd+F` or `/`, Archive row | Archive Find | Search opens over deleted branches; a pending command is dropped; Escape restores the row |
+| `/`, Vim Normal, node editor | `/query` line | Search opens empty; a typed count is dropped |
+| `/` in Visual mode, after pending `f`/`F`/`t`/`T`/`r`, in another field | Vim or text meaning | Unchanged |
+| Search opened in Replace or Insert | Find committed pending Replace text and kept the session; Search committed nothing | Search commits pending Replace text (`search-open`) and keeps the session; the commit and the continued Replace are two undo steps |
+| Search opened on the image caret | Find kept the image caret through a cancel | Search keeps it through a cancel; a result in the same node moves the caret to the first match |
+| `n`, `N`, `?` | Repeat or start a search | No command; caret and mode stay; a pending count or operator ends, as for any unbound Vim key |
+| `Cmd+G`, `Cmd+Shift+G`, `Cmd+;`, `Shift+Cmd+F`, `Option+Cmd+F` | Repeat a search or open Search | No command; caret and mode stay |
+| Node-text click, tab change, Escape | Closed Find and its folds | No search to close; ordinary behavior |
+| Opened Search result | Caret on the first match (S2) | Unchanged; the line reveal no longer reserves room for a Find panel |
+
+Removed tests are traced in the review to retained assertions: Search opening and cancellation in `GlobalSearchPopup.test.tsx`, `App.test.tsx`, `App.workspace-tabs.test.tsx` and `key-precedence.browser.test.tsx`; the image caret, dropped counts and operators, Replace text and the former keys in `search-openers.browser.test.tsx`; the status message in `global-search-results.browser.test.tsx`; native paths in `e2e/electron/trash.spec.ts`, `workspace-tabs.spec.ts`, `selection-interruptions.spec.ts`, `vim-composition.spec.ts` and `e2e/web/search.spec.mts`.
+
 Review: independent reviewer and product verifier (shared interaction state, IPC, bulk test removal).
 
 ## Next task
 
-S3.
+Owner acceptance. All three tasks are implemented and validated. Not verified by automation: a real-keyboard `Cmd+F` through the macOS menu, Chrome's own Find bar staying closed on `Cmd+F` in the browser version, a native input method, the system E2E selection, the Safari smoke and `npm run screenshots:readme` (it could not launch Electron in the agent sandbox).
 
 ## Owner Involvement
 

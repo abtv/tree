@@ -30,7 +30,7 @@ function createActions() {
     setAlwaysOnTop: vi.fn(),
     setAppearance: vi.fn(),
     notesCommand: vi.fn(),
-    findCommand: vi.fn(),
+    search: vi.fn(),
     outlineCommand: vi.fn(),
     tabCommand: vi.fn(),
   }
@@ -86,10 +86,7 @@ const TAB_ITEMS = [
 const SHORTCUT_ITEMS = [
   ['Tree', 'Quit Tree', 'quit', 'CommandOrControl+Q'],
   ['File', 'Close Tab', 'close-tab', 'CommandOrControl+W'],
-  ['Edit', 'Find…', 'find', 'CommandOrControl+F'],
-  ['Edit', 'Find Next', 'find-next', 'CommandOrControl+G'],
-  ['Edit', 'Find Previous', 'find-previous', 'CommandOrControl+Shift+G'],
-  ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+;'],
+  ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+F'],
   ['View', 'Hide Sidebar', 'toggle-sidebar', 'Control+Command+S'],
   ['Window', 'Show Previous Tab', 'show-previous-tab', 'CommandOrControl+Shift+['],
   ['Window', 'Show Next Tab', 'show-next-tab', 'CommandOrControl+Shift+]'],
@@ -316,7 +313,7 @@ describe('application menu template', () => {
       setAlwaysOnTop: vi.fn(),
       setAppearance: vi.fn(),
       notesCommand: vi.fn(),
-      findCommand: vi.fn(),
+      search: vi.fn(),
       outlineCommand: vi.fn(),
       tabCommand: vi.fn(),
     }
@@ -397,26 +394,24 @@ describe('application menu template', () => {
     }
   })
 
-  it('routes Update App and all find commands through their own actions', () => {
+  // @requirement PRODUCT.md §20.14
+  it('routes Update App and Search through their own actions', () => {
     const actions = createActions()
     const template = applicationMenuTemplate(state(), actions)
-    const find = submenuItems(template, 'Edit').filter(
-      (item) => item.label?.startsWith('Find') || item.label === 'Search All Notes…',
-    )
+    const search = menuItem(template, 'Edit', 'Search…')
 
-    for (const item of find) clickWithChecked(item, false)
+    clickWithChecked(search, false)
     clickWithChecked(
       submenuItems(template, 'Tree').find((item) => item.id === 'update-app')!,
       false,
     )
 
-    expect(actions.findCommand.mock.calls).toEqual([['find'], ['next'], ['previous'], ['all']])
+    expect(actions.search).toHaveBeenCalledExactlyOnceWith()
     expect(actions.updateApp).toHaveBeenCalledOnce()
-    expect(find.map((item) => [item.enabled, item.registerAccelerator, item.accelerator])).toEqual([
-      [true, false, 'CommandOrControl+F'],
-      [true, false, 'CommandOrControl+G'],
-      [true, false, 'CommandOrControl+Shift+G'],
-      [true, false, 'CommandOrControl+;'],
+    expect([search.enabled, search.registerAccelerator, search.accelerator]).toEqual([
+      true,
+      false,
+      'CommandOrControl+F',
     ])
     expect(menuItem(template, 'Window', 'Float on Top').enabled).toBe(true)
     expect(submenuItems(template, 'Edit').find((item) => item.label === 'Vim Editing')?.enabled).toBe(true)
@@ -495,14 +490,7 @@ describe('application menu template', () => {
       'Quit Tree',
     ])
     expect(submenuItems(template, 'Tree')[3]?.type).toBe('separator')
-    expect(submenuItems(template, 'Edit').map((item) => item.label)).toEqual([
-      'Find…',
-      'Find Next',
-      'Find Previous',
-      'Search…',
-      undefined,
-      'Vim Editing',
-    ])
+    expect(submenuItems(template, 'Edit').map((item) => item.label)).toEqual(['Search…', undefined, 'Vim Editing'])
     expect(submenuItems(template, 'View').map((item) => item.label ?? item.type)).toEqual([
       'Hide Sidebar',
       'separator',

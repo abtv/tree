@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest'
 import fc from 'fast-check'
 import { prepareSearch, searchText } from './text-search'
-import { searchScope } from './search-scope'
 
 function pattern(query: string, nativeShortText = false) {
   const work = prepareSearch(query, { nativeShortText })
@@ -81,25 +80,4 @@ it('uses bounded native work only when both the query and row fit the native lim
   expect([...searchText(atTextLimit, atQueryLimit)]).toEqual([undefined])
   expect([...searchText(beyondTextLimit, atQueryLimit)]).toHaveLength(64)
   expect([...searchText(atTextLimit, beyondQueryLimit)]).toHaveLength(64)
-})
-
-it('keeps DFS identity and order after moving branches without mutating nodes', () => {
-  fc.assert(
-    fc.property(fc.array(fc.string(), { maxLength: 50 }), (texts) => {
-      const roots = texts.map((text, index) => ({
-        id: `p${index}`,
-        text,
-        children: [{ id: `c${index}`, text, children: [] }],
-      }))
-      const document = { roots }
-      const moved = { roots: [...roots].reverse() }
-      for (const current of [document, moved]) {
-        const rows = [...searchScope(current, { parentId: null })].filter((row) => row !== undefined)
-
-        expect(rows.map((row) => row.nodeId)).toEqual(current.roots.flatMap((root) => [root.id, root.children[0]!.id]))
-      }
-
-      expect(document.roots).toBe(roots)
-    }),
-  )
 })

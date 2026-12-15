@@ -261,7 +261,7 @@ focus or reloads an open editor. Applying a waiting update requires no network c
 Update App saves pending work, including buffered Vim edits, before activating the new package
 and reloading this window. Interaction is temporarily unavailable during this operation.
 A save error or timeout keeps the editor open and displays a retryable message in the menu.
-After dismissing that menu, typing continues at the selected Find result and its text position.
+After dismissing that menu, typing continues at the selected node and its text position, including an opened Search result.
 Repeated requests do not start concurrent updates. A running data operation must finish first.
 An update can also run from the document-load error screen. It preserves the unopened document.
 

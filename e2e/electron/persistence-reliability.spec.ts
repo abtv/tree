@@ -2,7 +2,6 @@
 import type { ElectronApplication } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { historicalNotes, savedHistoricalNotes } from '../document-formats'
-import { controlPostedTasksWithClock } from '../search-clock'
 import { onePixelPng } from '../../src/shared/png-test-utils'
 import { join } from 'node:path'
 import {
@@ -305,71 +304,6 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
       const restarted = await launchTree(userDataDir)
 
       await expect(node(restarted.window, 1)).toHaveValue(`${before} late`)
-    },
-  )
-
-  test(
-    'keeps the saved selection when a Find repeat starts during the final quit save',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      seedDocument(userDataDir, {
-        document: {
-          roots: [
-            { id: 'a', text: 'Origin', children: [] },
-            { id: 'b', text: 'Target', children: [] },
-          ],
-        },
-        location: { currentParentId: null, selectedNodeId: 'a' },
-      })
-      const { app, window } = await launchTree(userDataDir, { vimPreference: false })
-      const origin = window.locator('[data-node-id="a"] .node-input')
-      await window.keyboard.press('Meta+f')
-      await window.getByRole('textbox', { name: 'Search', exact: true }).fill('Target')
-      await window.keyboard.press('Enter')
-      await expect(window.locator('[data-node-id="b"] .node-focus-marker')).toHaveCount(1)
-      await window.keyboard.press('Escape')
-      await origin.click()
-      await window.clock.install()
-      await window.clock.pauseAt(new Date(Date.now() + 1000))
-      await controlPostedTasksWithClock(window)
-      const gate = await app.evaluateHandle(() => {
-        const state = { saving: false, confirming: false, finishSave() {}, finishQuit() {} }
-        const save = new Promise<void>((resolve) => {
-          state.finishSave = resolve
-        })
-        const quit = new Promise<void>((resolve) => {
-          state.finishQuit = resolve
-        })
-        globalThis.__treeIpc.wrap('tree:save', async (original, ...args) => {
-          state.saving = true
-          await save
-          return original(...args)
-        })
-        globalThis.__treeIpc.wrap('tree:quit', async (original, ...args) => {
-          state.confirming = true
-          await quit
-          return original(...args)
-        })
-        return state
-      })
-      await origin.fill('Origin edited')
-      await clickApplicationMenuQuit(app)
-      await expect.poll(() => gate.evaluate((state) => state.saving)).toBe(true)
-
-      await window.keyboard.press('Meta+g')
-      await gate.evaluate((state) => state.finishSave())
-      await expect.poll(() => gate.evaluate((state) => state.confirming)).toBe(true)
-      await window.clock.runFor(100)
-      await expect(window.locator('[data-node-id="a"] .node-focus-marker')).toHaveCount(1)
-      const closed = app.waitForEvent('close')
-      await gate.evaluate((state) => state.finishQuit())
-      await closed
-
-      expect(readPersisted(userDataDir).location.selectedNodeId).toBe('a')
-      const reopened = await launchTree(userDataDir, { vimPreference: false })
-      const restored = reopened.window.locator('[data-node-id="a"] .node-input')
-      await expect(restored).toBeFocused()
-      await expect(restored).toHaveValue('Origin edited')
     },
   )
 

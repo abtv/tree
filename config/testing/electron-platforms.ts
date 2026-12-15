@@ -10,7 +10,6 @@ export const linuxFiles = [
   'emoji-completion',
   'external-drop',
   'leave-layout-stability',
-  'local-search',
   'notes-archive-boundary',
   'notes-import-dialog',
   'notes-replacement-recovery',

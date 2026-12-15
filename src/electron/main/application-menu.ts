@@ -1,14 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import type {
-  FindMenuCommand,
-  NotesMenuCommand,
-  NotesMenuState,
-  OutlineCommand,
-  TabMenuCommand,
-  TabMenuState,
-} from '../../shared/ipc'
+import type { NotesMenuCommand, NotesMenuState, OutlineCommand, TabMenuCommand, TabMenuState } from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -44,7 +37,8 @@ export interface ApplicationMenuActions {
   setAlwaysOnTop: (alwaysOnTop: boolean) => void
   setAppearance: (appearance: AppearancePreference) => void
   notesCommand: (command: NotesMenuCommand) => void
-  findCommand: (command: FindMenuCommand) => void
+  /** Opens Search in the active tab (`docs/PRODUCT.md` §20.14). */
+  search: () => void
   outlineCommand: (command: OutlineCommand) => void
   tabCommand: (command: TabMenuCommand) => void
 }
@@ -83,7 +77,7 @@ export function applicationMenuTemplate(
   actions: ApplicationMenuActions,
   icons: MenuIcons,
 ): MenuItemConstructorOptions[] {
-  // The renderer handles the tab shortcuts itself, as it does Find's, so the keys keep working while the
+  // The renderer handles the tab shortcuts itself, as it does Search's, so the keys keep working while the
   // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
   const available = state.tabs.available && !state.modalOpen
   const canChangeTab = available && state.tabs.multiple
@@ -192,32 +186,11 @@ export function applicationMenuTemplate(
             ]
           : []),
         {
-          label: standard ? 'Find in Current View…' : 'Find…',
-          enabled: !state.modalOpen,
-          accelerator: commandAccelerator('find'),
-          registerAccelerator: false,
-          click: () => actions.findCommand('find'),
-        },
-        {
-          label: 'Find Next',
-          enabled: !state.modalOpen,
-          accelerator: commandAccelerator('find-next'),
-          registerAccelerator: false,
-          click: () => actions.findCommand('next'),
-        },
-        {
-          label: 'Find Previous',
-          enabled: !state.modalOpen,
-          accelerator: commandAccelerator('find-previous'),
-          registerAccelerator: false,
-          click: () => actions.findCommand('previous'),
-        },
-        {
-          label: standard ? 'Search All Notes…' : 'Search…',
+          label: 'Search…',
           enabled: !state.modalOpen,
           accelerator: commandAccelerator('search-all-nodes'),
           registerAccelerator: false,
-          click: () => actions.findCommand('all'),
+          click: () => actions.search(),
         },
         { type: 'separator' },
         {

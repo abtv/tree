@@ -75,7 +75,7 @@ export function scrollViewportAfterMeasurement(deltaY: number, beforeTop: number
  */
 export function revealInViewport(element: Element, keepContext = false, clickedLine?: () => DOMRect): void {
   const rect = element.getBoundingClientRect()
-  revealRectInViewport(rect, keepContext, element, 0, clickedLine)
+  revealRectInViewport(rect, keepContext, element, clickedLine)
 }
 
 /** Apply the same context policy to a measured text line instead of a whole row. */
@@ -83,7 +83,6 @@ export function revealRectInViewport(
   rect: DOMRect,
   keepContext = false,
   element?: Element,
-  topInset = 0,
   clickedLine?: () => DOMRect,
 ): void {
   const { top: viewportTop, bottom } = viewportBounds()
@@ -97,7 +96,7 @@ export function revealRectInViewport(
   }
   // An element that is not laid out has no position to reveal.
   if (rect.width === 0 && rect.height === 0) return
-  const top = Math.min(viewportTop + topInset, bottom)
+  const top = viewportTop
   const height = bottom - top
   if (height <= 0) return
   const margin = contextMargin(rect.height, height)

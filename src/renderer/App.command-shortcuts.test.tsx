@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { commandRegistry, type CommandShortcut } from '../application/command-registry'
 import type { Document } from '../domain/document'
@@ -24,7 +24,6 @@ const notes: Document = {
 
 // The `code` of each symbol key on a US keyboard and the character it types with Shift.
 const SYMBOL_KEYS: Readonly<Record<string, { code: string; shifted: string }>> = {
-  ';': { code: 'Semicolon', shifted: ':' },
   '[': { code: 'BracketLeft', shifted: '{' },
   ']': { code: 'BracketRight', shifted: '}' },
 }
@@ -53,8 +52,6 @@ async function pressShortcut(f: Harness, name: string): Promise<void> {
 }
 
 const editor = (row: number) => screen.getByRole('textbox', { name: `Node ${row}` })
-const findDraft = (f: Harness) => f.store.search.session.getSnapshot().draft
-const findCount = () => document.querySelector('.search-count')?.textContent
 const searchPopup = () => screen.queryByRole('searchbox', { name: 'Search query' })
 
 /** Opens workspace tabs until `count` exist, then activates the tab at `active`. */
@@ -62,22 +59,6 @@ async function openTabs(f: Harness, count: number, active: number): Promise<void
   for (let open = 1; open < count; open += 1) f.store.openWorkspaceTab(0)
   f.store.switchWorkspaceTab(active, 0)
   await settleApp()
-}
-
-/**
- * Confirms a Find query and closes its prompt, so the first match after the first row is current. Returns the
- * match count that the confirmed query showed.
- */
-async function confirmFind(f: Harness, query: string): Promise<string | null | undefined> {
-  await pressShortcut(f, 'find')
-  const prompt = screen.getByRole('textbox', { name: 'Search' })
-  fireEvent.change(prompt, { target: { value: query } })
-  await settleApp()
-  await f.press(prompt, 'Enter')
-  const confirmed = findCount()
-  await f.press(prompt, 'Escape')
-
-  return confirmed
 }
 
 // Each case arranges its state, presses the shortcut of its command through `press`, and checks the effect.
@@ -89,34 +70,12 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
 
     expect(quit).toHaveBeenCalledOnce()
   },
-  find: async (f, press) => {
-    expect(findDraft(f)).toBeUndefined()
-
-    await press()
-
-    expect(findDraft(f)).toBe('')
-    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus()
-  },
-  'find-next': async (f, press) => {
-    expect(await confirmFind(f, 'apple')).toBe('1 / 3')
-
-    await press()
-
-    expect(findCount()).toBe('2 / 3')
-  },
-  'find-previous': async (f, press) => {
-    expect(await confirmFind(f, 'apple')).toBe('1 / 3')
-
-    await press()
-
-    expect(findCount()).toBe('3 / 3')
-  },
   'search-all-nodes': async (_f, press) => {
     expect(searchPopup()).toBeNull()
 
     await press()
 
-    expect(searchPopup()).not.toBeNull()
+    expect(searchPopup()).toHaveFocus()
   },
   'close-tab': async (f, press) => {
     await openTabs(f, 2, 1)
