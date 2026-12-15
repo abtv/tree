@@ -843,7 +843,8 @@ export function App({
         openRef={openGlobalSearch}
         onOpenChange={workspaceTabsAvailable ? setGlobalSearchOpen : undefined}
         workspaceTabsAvailable={workspaceTabsAvailable}
-        store={store}
+        // Search follows the active tab: Archive searches its deleted branches (`docs/PRODUCT.md` §20.14).
+        store={trashOpen && trashStore ? trashStore : store}
         attachmentImages={attachmentImages}
         shortcuts={shortcuts}
         blocked={commandPanel.open || state.quitWithoutSavingPrompt === true}

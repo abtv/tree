@@ -882,9 +882,10 @@ test.describe('Archive Vim navigation', () => {
 
       await expect(search).toBeFocused()
       await expect(find).toHaveCount(0)
+      // Search follows the active tab: Archive lists deleted rows and no note.
+      const dialog = window.getByRole('dialog', { name: 'Search' })
       await search.fill('Project notebook')
-      const result = window.getByRole('dialog', { name: 'Search' }).getByText('Project notebook', { exact: true })
-      await expect(result).toBeVisible()
+      await expect(dialog.getByText('No results')).toBeVisible()
       await window.keyboard.press('Escape')
       await expect(first).toBeFocused()
       await window.keyboard.press('Meta+f')
@@ -893,12 +894,18 @@ test.describe('Archive Vim navigation', () => {
       await expect(first).toBeFocused()
 
       await window.keyboard.press('Meta+;')
-      await search.fill('Project notebook')
-      await expect(result).toBeVisible()
+      await search.fill('Deleted beta')
+      await expect(dialog.locator('.recent-node-text', { hasText: 'Deleted beta' })).toBeVisible()
       await window.keyboard.press('Enter')
-      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
-      await expect(node(window, 1)).toBeFocused()
-      await expect(node(window, 1)).toHaveValue('Project notebook')
+      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(next).toBeFocused()
+
+      await window.keyboard.type('gt')
+      await window.keyboard.press('Meta+;')
+      await search.fill('Deleted beta')
+      await expect(dialog.getByText('No results')).toBeVisible()
+      await search.fill('Project notebook')
+      await expect(dialog.locator('.recent-node-text', { hasText: 'Project notebook' })).toBeVisible()
     },
   )
 

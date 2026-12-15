@@ -71,7 +71,7 @@ Standard desktop editing uses the same branch register, clipboard export, histor
 
 The archive box occupies the same space as other tabs' indicators. On hover, the close button replaces it without moving the title (§27.4). Deleted branches keep the active-line tint, text and heading indicators of notes (§2.1, §2.5–2.7), including link colors (§12) and date styling (§20.10–20.11).
 
-A user can expand and enter branches, find and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on an Archive row. Global Search returns live notes and desktop destinations (§20.14).
+A user can expand and enter branches, find and copy text, and view images. Text is read-only. Vim navigation and folds work when Vim is enabled. `Space` and `Backspace` do nothing on an Archive row. In the Archive tab, Search returns deleted branches and desktop destinations, never live notes, and opens a result inside Archive (§20.14).
 
 Archive first opens on the newest deletion. Deleting or moving branches in notes keeps an open Archive tab's current parent, selected row, text position and folds wherever they still apply (§27.3). A new branch appears at the top without taking the selection. If the selected branch disappears, the surviving heading or first remaining root takes focus at the start. Undo and Redo that return from Archive to notes still reveal the change in Archive on return.
 

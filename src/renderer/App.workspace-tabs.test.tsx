@@ -622,6 +622,66 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
   }
 })
 
+const searchTitles = (): (string | null)[] =>
+  Array.from(
+    screen.getByRole('listbox', { name: 'Search results' }).querySelectorAll('.recent-node-text'),
+    (title) => title.textContent,
+  )
+
+async function searchFor(f: Awaited<ReturnType<typeof createAppHarness>>, query: string) {
+  await f.press(document.activeElement as HTMLElement, ';', { metaKey: true })
+  const input = screen.getByRole('searchbox', { name: 'Search query' })
+  fireEvent.change(input, { target: { value: query } })
+  await settleApp()
+
+  return input
+}
+
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §20.14.7
+// @requirement PRODUCT.md §27.6
+it.each([true, false])('searches deleted branches from Archive and opens a result there (Vim %s)', async (vim) => {
+  const f = await openDeletedNodes(false, vim)
+
+  // The term also matches the note `Live`, which Archive does not list.
+  const input = await searchFor(f, 'i')
+
+  expect(searchTitles()).toEqual(['Archive', 'First match', 'Child'])
+
+  fireEvent.change(input, { target: { value: 'child' } })
+  await settleApp()
+  await f.press(input, 'Enter')
+  await settleApp()
+
+  // A leaf opens under its parent, inside Archive, and takes the focus.
+  expect(screen.queryByRole('searchbox', { name: 'Search query' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'Archive' })).toBeInTheDocument()
+  expect(document.querySelector('.read-only-outline .current-parent-input')).toHaveTextContent('First match')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'child')
+  expect(f.snapshot().location.selectedNodeId).toBe('live')
+})
+
+// @requirement PRODUCT.md §20.14
+// @requirement PRODUCT.md §20.14.7
+it('searches only live notes from a notes tab and returns to the Archive row on Escape', async () => {
+  const f = await openDeletedNodes()
+
+  const archiveInput = await searchFor(f, 'live')
+
+  expect(searchTitles()).toEqual([])
+
+  await f.press(archiveInput, 'Escape')
+  await settleApp()
+
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
+
+  await f.keys('gt')
+  await settleApp()
+  await searchFor(f, 'match')
+
+  expect(searchTitles()).toEqual([])
+})
+
 // @requirement PRODUCT.md §27.6
 it.each(['root', 'child'])('keeps an undone archive cut when putting a %s in notes', async (level) => {
   const f = await openDeletedNodes()
