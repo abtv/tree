@@ -34,8 +34,9 @@ interface NodeRowProps {
   index: number
   depth?: number
   colorDepth?: number
-  renderInput: (node: TreeNode, label: string, match?: TextMatch) => ReactNode
+  renderInput: (node: TreeNode, label: string, match?: TextMatch, imageCaretActive?: boolean) => ReactNode
   currentMatch?: TextMatch | undefined
+  imageCaretActive?: boolean
   onActivate?: (node: TreeNode) => void
   onEnter?: (node: TreeNode) => void
   onToggleExpansion?: (node: TreeNode) => void
@@ -63,6 +64,7 @@ export const NodeRow = memo(function NodeRow({
   colorDepth = depth,
   renderInput,
   currentMatch,
+  imageCaretActive = false,
   onActivate,
   onEnter,
   onToggleExpansion,
@@ -209,7 +211,7 @@ export const NodeRow = memo(function NodeRow({
           type="button"
         />
       ) : null}
-      {renderInput(node, `Node ${index + 1}`, currentMatch)}
+      {renderInput(node, `Node ${index + 1}`, currentMatch, imageCaretActive)}
     </div>
   )
 })

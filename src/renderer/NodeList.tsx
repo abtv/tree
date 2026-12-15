@@ -36,7 +36,7 @@ interface EditableNodeListProps {
   nodes: readonly TreeNode[]
   visibleRows?: readonly VisibleRow[]
   colorDepthOffset?: number
-  renderInput: (node: TreeNode, label: string, match?: TextMatch) => ReactNode
+  renderInput: (node: TreeNode, label: string, match?: TextMatch, imageCaretActive?: boolean) => ReactNode
   currentMatch?: SearchDestination | undefined
   onActivate?: (node: TreeNode) => void
   onEnter: (node: TreeNode) => void
@@ -45,6 +45,8 @@ interface EditableNodeListProps {
   onToggleExpansion?: ((node: TreeNode) => void) | undefined
   dragFreeze: NodeDragCaretFreeze
   focusedNodeId?: string | undefined
+  /** The row whose attached image holds the Vim Normal caret. Only that row receives the state. */
+  activeImageNodeId?: string | undefined
   structuralVersion?: number
   visualNodeSelection?: { anchorId: string; focusId: string } | undefined
   /** Whether no row drag may start, while persistence is locked. */
@@ -139,6 +141,7 @@ function WindowedNodeList({
   onToggleExpansion,
   dragFreeze,
   focusedNodeId,
+  activeImageNodeId,
   structuralVersion = 0,
   visualNodeSelection,
   locked = false,
@@ -416,6 +419,7 @@ function WindowedNodeList({
       dropOn={dropRow === index}
       expanded={isExpanded(node.id)}
       focused={focusedNodeId !== undefined && node.id === focusedNodeId}
+      imageCaretActive={activeImageNodeId !== undefined && node.id === activeImageNodeId}
       visualSelected={visualRange !== undefined && index >= visualRange.start && index <= visualRange.end}
       index={index}
       lineNumber={lineNumbers ? index + 1 : undefined}

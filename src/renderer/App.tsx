@@ -206,7 +206,6 @@ export function App({
     selectedImage?.attachment && (selectedImage.id === imageCaretNodeId || !selectedImage.text)
       ? selectedImage.id
       : undefined
-  const isImageCaretActive = useCallback((node: TreeNode): boolean => node.id === activeImageId, [activeImageId])
   const requestAlwaysOnTopToggle = useCallback(
     () => preferences.alwaysOnTop.toggle(window.treeApi.setAlwaysOnTop, window.treeApi.getAlwaysOnTop),
     [preferences],
@@ -581,11 +580,12 @@ export function App({
       store.recordAttachmentDimensions(attachmentId, width, height),
     [store],
   )
+  // Each row passes its own image-caret state, so a caret change renders only the rows it concerns.
   const renderInput = useCallback(
-    (node: TreeNode, label: string, match?: TextMatch): React.JSX.Element => (
+    (node: TreeNode, label: string, match?: TextMatch, imageCaretActive = false): React.JSX.Element => (
       <>
         <NodeInput
-          imageCaretActive={isImageCaretActive(node)}
+          imageCaretActive={imageCaretActive}
           imageOnly={node.text.length === 0 && node.attachment !== undefined}
           node={node}
           label={label}
@@ -601,7 +601,7 @@ export function App({
             width={node.attachment.width}
             height={node.attachment.height}
             recognitionComplete={node.attachment.searchText !== undefined}
-            imageCaretActive={isImageCaretActive(node)}
+            imageCaretActive={imageCaretActive}
             images={attachmentImages}
             onOpen={setPreviewAttachmentId}
             onNaturalSize={recordImageSize}
@@ -609,15 +609,7 @@ export function App({
         )}
       </>
     ),
-    [
-      attachmentImages,
-      isImageCaretActive,
-      nodeInputBindings,
-      recordImageSize,
-      richEditingEnabled,
-      searchQuery,
-      treeToday,
-    ],
+    [attachmentImages, nodeInputBindings, recordImageSize, richEditingEnabled, searchQuery, treeToday],
   )
   const commandList = commandPanel.open ? (
     <CommandPanel
@@ -914,7 +906,7 @@ export function App({
               }}
             >
               <NodeInput
-                imageCaretActive={isImageCaretActive(currentParent)}
+                imageCaretActive={currentParent.id === activeImageId}
                 imageOnly={currentParent.text.length === 0 && currentParent.attachment !== undefined}
                 node={currentParent}
                 label="Current parent"
@@ -933,7 +925,7 @@ export function App({
                   width={currentParent.attachment.width}
                   height={currentParent.attachment.height}
                   recognitionComplete={currentParent.attachment.searchText !== undefined}
-                  imageCaretActive={isImageCaretActive(currentParent)}
+                  imageCaretActive={currentParent.id === activeImageId}
                   images={attachmentImages}
                   onOpen={setPreviewAttachmentId}
                   onNaturalSize={recordImageSize}
@@ -948,6 +940,7 @@ export function App({
             onBreadcrumbTarget={setBreadcrumbTarget}
             dragFreeze={dragFreeze}
             focusedNodeId={focus?.nodeId}
+            activeImageNodeId={activeImageId}
             isExpanded={isExpanded}
             locked={persistenceLocked}
             nodes={nodes}
