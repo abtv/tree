@@ -32,7 +32,7 @@
           },
           {
             "type": "command",
-            "command": "jq -c 'if ((.tool_input.command // \"\") | test(\"(^|[^-=<>&0-9])[0-9]?>>?[[:space:]]*(?!&|/dev/null)[^[:space:]]|<<\")) then {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: \"Do not write files through shell redirection or heredocs (AGENTS.md section 4). Use the Write or Edit tool for files, the scratchpad directory for temporary files, and several -m flags for multi-line commit messages. Redirection to /dev/null and 2>&1 stay allowed.\"}} else empty end'",
+            "command": "jq -c '(.tool_input.command // \"\") as $c | (if ($c | test(\"[$][(\\\\x27]|`|\\n\")) then $c else ($c | gsub(\"(?<e>\\\\\\\\.)|\\\\x27[^\\\\x27]*\\\\x27|\\\"(\\\\\\\\.|[^\\\"\\\\\\\\])*\\\"\"; .e // \"Q\")) end) as $s | if ($s | test(\"(^|[^-=<>&0-9])[0-9]?>>?[[:space:]]*(?!&|/dev/null)[^[:space:]]|<<\")) then {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: \"Do not write files through shell redirection or heredocs (AGENTS.md section 4). Use the Write or Edit tool for files, the scratchpad directory for temporary files, and several -m flags for multi-line commit messages. Redirection to /dev/null and 2>&1 stay allowed.\"}} else empty end'",
             "statusMessage": "Checking for shell file writes"
           },
           {
