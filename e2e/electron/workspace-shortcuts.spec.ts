@@ -55,11 +55,15 @@ test.describe('Workspace shortcuts', () => {
           }
         })
 
-      // The window has no tabs, so the Window menu holds no tab items. Nothing is marked, so the marks pane is hidden
-      // and View offers Show Sidebar.
-      expect(await menus()).toEqual({ window: ['Float on Top'], sidebar: { label: 'Show Sidebar', enabled: true } })
+      // The window has no tabs, so the Window menu holds no tab items, only the pane focus items. Nothing is marked, so
+      // the marks pane is hidden and View offers Show Sidebar.
+      expect(await menus()).toEqual({
+        window: ['Focus Previous Pane', 'Focus Next Pane', '', 'Float on Top'],
+        sidebar: { label: 'Show Sidebar', enabled: true },
+      })
 
-      // The former shortcuts open nothing and leave the note text unchanged; Option would otherwise type `ƒ`.
+      // The former shortcuts open nothing and leave the note text unchanged; Option would otherwise type `ƒ`. The pane
+      // focus keys do nothing either while the pane is hidden.
       for (const shortcut of [
         'Meta+t',
         'Meta+;',

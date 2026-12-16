@@ -770,6 +770,9 @@ it('delivers only supported workspace menu commands, removes the exact listener 
     'previous-tab',
     'next-tab',
     'toggle-sidebar',
+    'focus-previous-pane',
+    'focus-next-pane',
+    'focus-pane',
     'tree',
     '',
     null,
@@ -778,11 +781,11 @@ it('delivers only supported workspace menu commands, removes the exact listener 
   ])
     handler({}, value)
   remove?.()
-  const state = { available: true, hasSidebar: true, sidebarHidden: false }
+  const state = { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true }
   await treeApi.setWorkspaceMenuState(state)
 
   expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:workspace-menu-command')
-  expect(listener.mock.calls).toEqual([['toggle-sidebar']])
+  expect(listener.mock.calls).toEqual([['toggle-sidebar'], ['focus-previous-pane'], ['focus-next-pane']])
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.workspaceMenuCommand, handler)
   expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-workspace-menu-state', state)
 })

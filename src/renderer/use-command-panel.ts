@@ -53,11 +53,18 @@ export function useCommandPanel(options: {
   menuCommands?: MenuCommandSource | undefined
   /**
    * The desktop workspace commands (`docs/PRODUCT.md` §27); the browser passes none. `ready` mirrors whether the
-   * menu offers them, `sidebarHidden` whether the sidebar is not shown, so the command reads Show sidebar, and `run`
-   * performs one after the panel has closed.
+   * menu offers them, `sidebarHidden` whether the sidebar is not shown, so the command reads Show sidebar,
+   * `paneFocusable` whether the pane focus commands have items to reach, and `run` performs one after the panel has
+   * closed.
    */
   workspace?:
-    { readonly ready: boolean; readonly sidebarHidden: boolean; run(command: WorkspaceMenuCommand): void } | undefined
+    | {
+        readonly ready: boolean
+        readonly sidebarHidden: boolean
+        readonly paneFocusable: boolean
+        run(command: WorkspaceMenuCommand): void
+      }
+    | undefined
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
@@ -72,6 +79,7 @@ export function useCommandPanel(options: {
   const workspace = options.workspace
   const workspaceReady = workspace?.ready === true
   const tabColumnHidden = workspace?.sidebarHidden === true
+  const paneFocusable = workspace?.paneFocusable === true
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
@@ -108,7 +116,12 @@ export function useCommandPanel(options: {
             : command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
               ? { ...command, enabled: canStar }
               : command.requires === 'desktopWorkspace'
-                ? { ...command, enabled: workspaceReady }
+                ? {
+                    ...command,
+                    enabled:
+                      workspaceReady &&
+                      (paneFocusable || (command.name !== 'focus-previous-pane' && command.name !== 'focus-next-pane')),
+                  }
                 : command,
         ),
         ...standardPanelCommands(options.standard),
@@ -124,6 +137,7 @@ export function useCommandPanel(options: {
       options.readOnly,
       workspace,
       workspaceReady,
+      paneFocusable,
     ],
   )
   const paletteCommands = useMemo(() => {
@@ -290,7 +304,12 @@ export function useCommandPanel(options: {
           current.status === 'ready' &&
           current.location.currentParentId === target.id))
     setTargetTitle(options.readOnly ? 'Node actions' : targetEditor ? nodeText(active) : target?.text)
-    restore.current = captureFocusRestoration(active, 'native')
+    // The marks pane list holds no text: the window selection still lies in the editor it borrowed focus from, and
+    // restoring that selection would move focus back into the editor (`docs/PRODUCT.md` §27.4).
+    restore.current = captureFocusRestoration(
+      active,
+      active instanceof Element && active.matches('.marks-pane-list') ? 'editor' : 'native',
+    )
     setInput('')
     setSelectedName(undefined)
     panelAccepted.current = false

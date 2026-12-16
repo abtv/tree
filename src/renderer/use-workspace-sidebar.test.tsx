@@ -10,10 +10,12 @@ interface Props {
   canChange?: boolean
   hasSidebar?: boolean
   sidebarHidden?: boolean
+  paneFocusable?: boolean
 }
 
 function setup(initial: Props = {}) {
   const toggle = vi.fn()
+  const switchPane = vi.fn()
   const onMenuStateChange = vi.fn()
   const unregister = vi.fn()
   let menu: ((command: WorkspaceMenuCommand) => void) | undefined
@@ -22,14 +24,16 @@ function setup(initial: Props = {}) {
     return unregister
   })
   const hook = renderHook(
-    ({ available = true, canChange = true, hasSidebar = true, sidebarHidden = false }: Props) =>
+    ({ available = true, canChange = true, hasSidebar = true, sidebarHidden = false, paneFocusable = true }: Props) =>
       useWorkspaceSidebar({
         shortcuts: APPLE_SHORTCUTS,
         available,
         canChange,
         hasSidebar,
         sidebarHidden,
+        paneFocusable,
         toggle,
+        switchPane,
         registerMenuCommands,
         onMenuStateChange,
       }),
@@ -37,6 +41,7 @@ function setup(initial: Props = {}) {
   )
   return {
     toggle,
+    switchPane,
     onMenuStateChange,
     registerMenuCommands,
     unregister,
@@ -61,18 +66,33 @@ afterEach(() => {
 
 // @requirement PRODUCT.md §27.4
 describe('the sidebar menu state', () => {
-  it('reports whether the sidebar can change, exists and is hidden, and each change of them', () => {
-    const f = setup({ canChange: true, hasSidebar: true, sidebarHidden: false })
+  it('reports whether the sidebar can change, exists and is hidden, whether its pane is focusable, and each change', () => {
+    const f = setup({ canChange: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true })
 
-    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({ available: true, hasSidebar: true, sidebarHidden: false })
+    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
+      available: true,
+      hasSidebar: true,
+      sidebarHidden: false,
+      paneFocusable: true,
+    })
 
-    f.hook.rerender({ canChange: false, hasSidebar: true, sidebarHidden: true })
+    f.hook.rerender({ canChange: false, hasSidebar: true, sidebarHidden: true, paneFocusable: false })
 
-    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({ available: false, hasSidebar: true, sidebarHidden: true })
+    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
+      available: false,
+      hasSidebar: true,
+      sidebarHidden: true,
+      paneFocusable: false,
+    })
 
-    f.hook.rerender({ canChange: true, hasSidebar: false, sidebarHidden: true })
+    f.hook.rerender({ canChange: true, hasSidebar: false, sidebarHidden: true, paneFocusable: false })
 
-    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({ available: true, hasSidebar: false, sidebarHidden: true })
+    expect(f.onMenuStateChange).toHaveBeenLastCalledWith({
+      available: true,
+      hasSidebar: false,
+      sidebarHidden: true,
+      paneFocusable: false,
+    })
     expect(f.onMenuStateChange).toHaveBeenCalledTimes(3)
   })
 
@@ -159,6 +179,62 @@ describe('Ctrl+Cmd+S', () => {
     press(SIDEBAR, editor)
 
     expect(seen).not.toHaveBeenCalled()
+  })
+})
+
+const NEXT_PANE = { key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }
+const PREVIOUS_PANE = { key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }
+
+// @requirement PRODUCT.md §27.4
+describe('the pane focus keys and menu items', () => {
+  it('switch once for a held key, before a focused editor sees it', () => {
+    const f = setup()
+    const editor = document.createElement('textarea')
+    document.body.append(editor)
+    const seen = vi.fn()
+    editor.addEventListener('keydown', seen)
+
+    const next = press(NEXT_PANE, editor)
+    press({ ...NEXT_PANE, repeat: true }, editor)
+    press(PREVIOUS_PANE, editor)
+
+    expect(f.switchPane.mock.calls).toEqual([['next'], ['previous']])
+    expect(next.defaultPrevented).toBe(true)
+    expect(seen).not.toHaveBeenCalled()
+  })
+
+  it('run from the Window menu', () => {
+    const f = setup()
+
+    f.menu('focus-next-pane')
+    f.menu('focus-previous-pane')
+
+    expect(f.switchPane.mock.calls).toEqual([['next'], ['previous']])
+    expect(f.toggle).not.toHaveBeenCalled()
+  })
+
+  it('do nothing without a focusable pane, and the keys still do nothing else', () => {
+    const f = setup({ paneFocusable: false })
+
+    const event = press(NEXT_PANE)
+    f.menu('focus-previous-pane')
+
+    expect(f.switchPane).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('leave a key inside a dialog to the dialog', () => {
+    const f = setup()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const button = document.createElement('button')
+    dialog.append(button)
+    document.body.append(dialog)
+
+    const event = press(NEXT_PANE, button)
+
+    expect(f.switchPane).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
   })
 })
 

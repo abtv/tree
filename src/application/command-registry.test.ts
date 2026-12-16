@@ -173,6 +173,8 @@ describe('command registry', () => {
     expect(shortcuts.map((command) => [command.name, command.shortcut])).toEqual([
       ['search-all-nodes', { key: 'F' }],
       ['toggle-sidebar', { key: 'S', withControl: true }],
+      ['focus-previous-pane', { key: '[', shift: true }],
+      ['focus-next-pane', { key: ']', shift: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
     ])
@@ -181,7 +183,7 @@ describe('command registry', () => {
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
   it('lists the desktop workspace commands only on the desktop and delegates them to their services', async () => {
-    const workspaceNames = ['show-archive', 'toggle-sidebar']
+    const workspaceNames = ['show-archive', 'toggle-sidebar', 'focus-previous-pane', 'focus-next-pane']
     const desktop = availableCommands({ alwaysOnTop: true, vim: true, desktopWorkspace: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
     const workspaceMenu = vi.fn(async () => undefined)
@@ -192,11 +194,16 @@ describe('command registry', () => {
     }
 
     expect(showArchive).toHaveBeenCalledOnce()
-    expect(workspaceMenu.mock.calls).toEqual([['toggle-sidebar']])
+    expect(workspaceMenu.mock.calls).toEqual([['toggle-sidebar'], ['focus-previous-pane'], ['focus-next-pane']])
     expect(matchCommands('tab', [], desktop)).toEqual([])
     expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
+    expect(matchCommands('pane', [], desktop).map((command) => command.name)).toEqual([
+      'focus-next-pane',
+      'focus-previous-pane',
+    ])
     expect(matchCommands('archive', workspaceNames, browser)).toEqual([])
     expect(matchCommands('sidebar', workspaceNames, browser)).toEqual([])
+    expect(matchCommands('pane', workspaceNames, browser)).toEqual([])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
     expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
   })
@@ -287,6 +294,8 @@ describe('command registry', () => {
       'set-appearance-light',
       'set-appearance-dark',
       'about-tree',
+      'focus-next-pane',
+      'focus-previous-pane',
       'quit',
       'reindex-all-images',
       'search-all-nodes',

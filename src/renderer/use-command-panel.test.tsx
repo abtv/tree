@@ -321,6 +321,7 @@ describe('command panel owner', () => {
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: false,
       sidebarHidden: false,
+      paneFocusable: true,
       run,
     })
 
@@ -344,6 +345,7 @@ describe('command panel owner', () => {
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
       sidebarHidden: true,
+      paneFocusable: false,
       run,
     })
 
@@ -360,6 +362,7 @@ describe('command panel owner', () => {
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
       sidebarHidden: false,
+      paneFocusable: true,
       run: vi.fn(),
     })
 
@@ -367,6 +370,28 @@ describe('command panel owner', () => {
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
 
     expect(screen.getByLabelText('Commands').textContent).not.toMatch(/close-tab|next-tab|previous-tab/)
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §27.4
+  it.each([
+    [true, true],
+    [false, false],
+  ])('runs the pane focus commands only with a focusable pane (%s)', async (paneFocusable, runs) => {
+    const run = vi.fn()
+    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+      ready: true,
+      sidebarHidden: false,
+      paneFocusable,
+      run,
+    })
+
+    fireEvent.keyDown(editor, { key: ':' })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'focus-next-pane' } })
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    if (runs) await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('focus-next-pane'))
+    else expect(run).not.toHaveBeenCalled()
   })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {

@@ -190,6 +190,23 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       await services.workspaceMenu?.('toggle-sidebar')
     },
   },
+  // Pane focus commands use the names of their Window menu items (`docs/PRODUCT.md` §27.4).
+  ...(
+    [
+      ['focus-previous-pane', 'Focus Previous Pane', { key: '[', shift: true }],
+      ['focus-next-pane', 'Focus Next Pane', { key: ']', shift: true }],
+    ] as const
+  ).map(([name, description, shortcut]): ApplicationCommand => ({
+    name,
+    aliases: [],
+    description,
+    shortcut,
+    requires: 'desktopWorkspace',
+    active: () => false,
+    run: async (services) => {
+      await services.workspaceMenu?.(name)
+    },
+  })),
   {
     name: 'quit',
     aliases: ['q'],

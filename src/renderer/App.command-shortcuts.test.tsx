@@ -79,6 +79,20 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
     expect(f.store.getSidebarView()).toEqual({ hidden: false, showsEmpty: true })
     expect(document.querySelector('.marks-pane')).toHaveTextContent('No marked nodes')
   },
+  // Focus moves into the marks pane, which then lists the marked first node (`docs/PRODUCT.md` §27.4).
+  ...Object.fromEntries(
+    ['focus-previous-pane', 'focus-next-pane'].map((name) => [
+      name,
+      async (f: Harness, press: () => Promise<void>) => {
+        f.store.toggleMarkNode('start')
+        await settleApp()
+
+        await press()
+
+        expect(screen.getByRole('listbox', { name: 'Marked nodes' })).toHaveFocus()
+      },
+    ]),
+  ),
   'toggle-line-numbers': async (_f, press) => {
     const setLineNumbers = vi.fn(async () => undefined)
     Object.assign(window.treeApi, { setLineNumbers })

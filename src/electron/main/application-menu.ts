@@ -253,6 +253,20 @@ export function applicationMenuTemplate(
     {
       label: 'Window',
       submenu: [
+        // Focus moves between the marks pane and the tree (`docs/PRODUCT.md` §27.4).
+        ...(
+          [
+            ['Focus Previous Pane', 'focus-previous-pane'],
+            ['Focus Next Pane', 'focus-next-pane'],
+          ] as const
+        ).map(([label, command]): MenuItemConstructorOptions => ({
+          label,
+          enabled: available && state.workspace.paneFocusable,
+          accelerator: commandAccelerator(command),
+          registerAccelerator: false,
+          click: () => actions.workspaceMenuCommand(command),
+        })),
+        { type: 'separator' },
         {
           label: 'Float on Top',
           enabled: !state.modalOpen,

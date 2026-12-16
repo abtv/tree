@@ -1,8 +1,9 @@
-// @editing-modes: independent
+// @editing-modes: both
 import type { ElectronApplication, Page } from '@playwright/test'
 import {
   clickApplicationMenuItem,
   closeApp,
+  describeForEachEditingMode,
   expect,
   launchTree,
   readPersisted,
@@ -53,6 +54,15 @@ const sidebarMenuLabel = ({ app }: { app: ElectronApplication }) =>
         ?.submenu?.items.find((entry) => entry.label.endsWith(' Sidebar'))?.label,
   )
 
+const menuItemEnabled = ({ app }: { app: ElectronApplication }, menu: string, label: string) =>
+  app.evaluate(
+    ({ Menu }, [menu, label]) =>
+      Menu.getApplicationMenu()
+        ?.items.find((entry) => entry.label === menu)
+        ?.submenu?.items.find((entry) => entry.label === label)?.enabled,
+    [menu, label] as const,
+  )
+
 async function command(window: Page, name: string): Promise<void> {
   await window.keyboard.press('Meta+Shift+p')
   await window.getByRole('combobox', { name: 'Command' }).fill(name)
@@ -92,6 +102,13 @@ test.describe('Marks pane presentation', { tag: '@render' }, () => {
         'line-through',
       )
       await expect(pane).toHaveScreenshot(`marks-pane-${appearance}.png`)
+
+      // With keyboard focus, a ring marks the cursor, which starts on the highlighted item, and moves without it.
+      await first.window.keyboard.press('Meta+Shift+BracketRight')
+      await first.window.keyboard.press('ArrowDown')
+
+      await expect(first.window.getByRole('listbox', { name: 'Marked nodes' })).toBeFocused()
+      await expect(pane).toHaveScreenshot(`marks-pane-focused-${appearance}.png`)
       await closeApp(first.app)
 
       const second = await open(plainSeed)
@@ -193,5 +210,124 @@ test(
     await closeApp(launched.app)
     // Showing the empty pane is for the session only, so the saved choice stays shown.
     expect(readPersisted(userDataDir).view).not.toHaveProperty('tabColumnHidden')
+  },
+)
+
+// `Ideas` holds a hyperlink, so its editor is a rich field: restoring a window selection there would take focus.
+const topLevelSeed = {
+  ...markedSeed,
+  document: {
+    roots: markedSeed.document.roots.map((root) =>
+      root.id === 'ideas' ? { ...root, links: [{ start: 0, end: 5, url: 'https://example.com/' }] } : root,
+    ),
+  },
+  location: { currentParentId: null, selectedNodeId: 'ideas' },
+}
+
+describeForEachEditingMode('Marks pane keyboard', ({ mode }) => {
+  // @requirement PRODUCT.md §27.4
+  // Trusted bracket, Ctrl+Tab and Escape keys reach the renderer only in the real application.
+  test(
+    'switches focus both ways, moves the cursor, keeps Escape and Search in the pane and opens an item',
+    { tag: '@input' },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, topLevelSeed)
+      const launched = await launchTree(userDataDir)
+      const window = launched.window
+      const list = window.getByRole('listbox', { name: 'Marked nodes' })
+      const cursor = list.locator('.marks-pane-item-cursor')
+      const ideas = window.locator('.node-row[data-node-id="ideas"] .node-input')
+      await expect(ideas).toBeFocused()
+
+      await window.keyboard.press('Meta+Shift+BracketRight')
+
+      await expect(list).toBeFocused()
+      await expect(cursor).toHaveText('Plans for the quarter')
+
+      await window.keyboard.press('Control+Shift+Tab')
+
+      await expect(ideas).toBeFocused()
+
+      await window.keyboard.press('Control+Tab')
+      await window.keyboard.press(mode === 'vim' ? 'j' : 'ArrowDown')
+
+      await expect(list).toBeFocused()
+      await expect(cursor).toHaveText('Budget')
+
+      await window.keyboard.press(mode === 'vim' ? 'Shift+G' : 'End')
+      await window.keyboard.press('Escape')
+
+      await expect(list).toBeFocused()
+      await expect(cursor).toHaveText('Finished task')
+
+      await window.keyboard.press('/')
+
+      await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
+
+      await window.keyboard.press('Escape')
+
+      await expect(list).toBeFocused()
+
+      await window.keyboard.press('Meta+Shift+p')
+
+      await expect(window.getByRole('combobox', { name: 'Command' })).toBeFocused()
+
+      await window.keyboard.press('Escape')
+
+      await expect(list).toBeFocused()
+      await expect(cursor).toHaveText('Finished task')
+
+      await window.keyboard.press(mode === 'vim' ? 'k' : 'ArrowUp')
+      await window.keyboard.press('Enter')
+
+      const parent = window.getByRole('textbox', { name: 'Current parent', exact: true })
+      await expect(parent).toBeFocused()
+      await expect(parent).toHaveValue('A marked node with a title much longer than the sidebar is wide')
+      await expect(window.getByRole('option', { selected: true })).toHaveText(
+        'A marked node with a title much longer than the sidebar is wide',
+      )
+      await closeApp(launched.app)
+    },
+  )
+})
+
+// @requirement PRODUCT.md §27.4
+// The Window menu items are native, and their enabled state follows the renderer's report.
+test(
+  'enables the pane focus items while the pane lists items, runs them, and the keys do nothing while it is hidden',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    seedDocument(userDataDir, topLevelSeed)
+    const launched = await launchTree(userDataDir)
+    const window = launched.window
+    const list = window.getByRole('listbox', { name: 'Marked nodes' })
+    const ideas = window.locator('.node-row[data-node-id="ideas"] .node-input')
+    await expect(ideas).toBeFocused()
+    const enabled = () =>
+      Promise.all([
+        menuItemEnabled(launched, 'Window', 'Focus Previous Pane'),
+        menuItemEnabled(launched, 'Window', 'Focus Next Pane'),
+      ])
+
+    await expect.poll(enabled).toEqual([true, true])
+
+    await clickApplicationMenuItem(launched.app, 'Window', 'Focus Next Pane')
+
+    await expect(list).toBeFocused()
+
+    await clickApplicationMenuItem(launched.app, 'Window', 'Focus Previous Pane')
+
+    await expect(ideas).toBeFocused()
+
+    await window.keyboard.press('Control+Meta+s')
+
+    await expect(list).toHaveCount(0)
+    await expect.poll(enabled).toEqual([false, false])
+
+    await window.keyboard.press('Meta+Shift+BracketRight')
+    await window.keyboard.press('Control+Tab')
+
+    await expect(ideas).toBeFocused()
+    await closeApp(launched.app)
   },
 )

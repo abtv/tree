@@ -39,7 +39,7 @@ The browser uses the following docked presentation:
 
 Command identifiers are case-sensitive; leading and trailing spaces are ignored. A command matches a prefix beginning at any hyphen-separated segment: `appearance`, `dark`, and `set-app` match `set-appearance-dark`. Aliases match only exactly. Desktop also matches substrings of the displayed action name, including spaces, ignoring case. In the browser, text after an internal space matches nothing. Ordering is: exact name or alias match, matching history entries most recent first, then remaining matches alphabetically within each group. With an empty query, desktop lists node actions first among remaining matches. Empty input lists every command in that order.
 
-Both opening keys use the same command list. Only platform-supported commands appear or count. `toggle-always-on-top`, `show-archive` and `toggle-sidebar` are desktop-only and never appear in the browser, including when their names are typed or stored in history. The browser retains `quit` with its save-and-close behavior (§1.4). When the browser's device editing policy disables Vim (§1.4), the panel also omits `toggle-vim-editing`. Unavailable history entries cannot restore hidden commands; filtering does not erase saved history.
+Both opening keys use the same command list. Only platform-supported commands appear or count. `toggle-always-on-top`, `show-archive`, `toggle-sidebar`, `focus-previous-pane` and `focus-next-pane` are desktop-only and never appear in the browser, including when their names are typed or stored in history. The browser retains `quit` with its save-and-close behavior (§1.4). When the browser's device editing policy disables Vim (§1.4), the panel also omits `toggle-vim-editing`. Unavailable history entries cannot restore hidden commands; filtering does not erase saved history.
 
 Every action in the desktop menu bar or browser Tree menu must also be available in this panel. Headings, separators and status text are not actions. Platform support, availability, confirmations, cancellation and results must match the menu. State-dependent commands follow the current menu action, including backup start, stop and resume (§24–25).
 
@@ -70,6 +70,8 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `quit` | `q` | Quit Tree | — | `⌘Q` (`Ctrl+Q` outside Apple platforms, §1.5) | Same as Cmd+Q (§9.1, §16), including save-before-quit, failure and locked-state behavior |
 | `about-tree` | — | About Tree | — | — | Open About (§9.4) |
 | `toggle-sidebar` | — | Hide or show the sidebar | Sidebar hidden | `⌃⌘S` | Same as View > Hide Sidebar and Show Sidebar (§27.4); shows the empty marks pane while nothing is marked |
+| `focus-previous-pane` | — | Focus Previous Pane | — | `⇧⌘[` | Same as Window > Focus Previous Pane (§27.4); disabled while the sidebar is hidden or shows the empty pane |
+| `focus-next-pane` | — | Focus Next Pane | — | `⇧⌘]` | Same as Window > Focus Next Pane (§27.4); disabled while the sidebar is hidden or shows the empty pane |
 | `toggle-always-on-top` | — | Float the window above other windows | Pinned | — | Same as the pin toggle and Window > Float on Top (§2.2, §9.3) |
 | `toggle-vim-editing` | — | Use Vim editing | Vim enabled | — | Same preference change as Edit > Vim Editing (§20.2.1–3) |
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
@@ -97,7 +99,7 @@ Results match the corresponding menu item or toggle, including saved preferences
 
 `toggle-vim-editing` remains available while saving is locked and changes only the editing preference. Edit > Vim Editing remains available.
 
-Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `search` opens Search, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions. `toggle-sidebar` switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
+Names use lowercase ASCII words joined by hyphens, verb first: `toggle` switches a state, `set` selects a value, `search` opens Search, `focus` moves keyboard focus to a pane, `reindex` refreshes derived search text, and `download` starts a transfer. Standard editor verbs use the editing action (undo, redo, cut, copy, paste, select, add, indent, outdent, move, duplicate or delete). Data verbs name their menu actions. `toggle-sidebar` switches between View > Hide Sidebar and Show Sidebar. `q` is the only alias. `auto` means Automatic.
 
 Every successfully run command except `quit` moves to the front of history, without duplicates. The reopened panel can run a command while history is loading or being saved. History holds at most 100 commands, dropping the oldest. It persists across restarts as a user preference apart from the document, creates no undo entry and triggers no document save. Normal quit waits for queued history writes. Tree writes this preference once per successful non-quit command, never per keystroke. Missing or unreadable history means an empty history. Names absent from the current registry are ignored.
 

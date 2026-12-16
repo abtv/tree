@@ -81,6 +81,8 @@ const SHORTCUT_ITEMS = [
   ['Tree', 'Quit Tree', 'quit', 'CommandOrControl+Q'],
   ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+F'],
   ['View', 'Hide Sidebar', 'toggle-sidebar', 'Control+Command+S'],
+  ['Window', 'Focus Previous Pane', 'focus-previous-pane', 'CommandOrControl+Shift+['],
+  ['Window', 'Focus Next Pane', 'focus-next-pane', 'CommandOrControl+Shift+]'],
 ] as const
 
 // Every item of a template, submenus included.
@@ -187,7 +189,7 @@ describe('application menu template', () => {
     'enables Hide Sidebar for available $available, sidebar $hasSidebar, modal $modalOpen',
     ({ available, hasSidebar, modalOpen }) => {
       const template = applicationMenuTemplate(
-        state({ workspace: { available, hasSidebar, sidebarHidden: false }, modalOpen }),
+        state({ workspace: { available, hasSidebar, sidebarHidden: false, paneFocusable: false }, modalOpen }),
         createActions(),
       )
 
@@ -199,7 +201,7 @@ describe('application menu template', () => {
   it('offers Show Sidebar while the sidebar is hidden and routes it to the same command', () => {
     const actions = createActions()
     const template = applicationMenuTemplate(
-      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: true } }),
+      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: true, paneFocusable: false } }),
       actions,
     )
     const show = menuItem(template, 'View', 'Show Sidebar')
@@ -209,6 +211,43 @@ describe('application menu template', () => {
     expect([show.enabled, show.accelerator, show.registerAccelerator]).toEqual([true, 'Control+Command+S', false])
     expect(submenuItems(template, 'View').some((item) => item.label === 'Hide Sidebar')).toBe(false)
     expect(actions.workspaceMenuCommand.mock.calls).toEqual([['toggle-sidebar']])
+  })
+
+  // @requirement PRODUCT.md §27.4
+  it.each(
+    [false, true].flatMap((available) =>
+      [false, true].flatMap((paneFocusable) =>
+        [false, true].map((modalOpen) => ({ available, paneFocusable, modalOpen })),
+      ),
+    ),
+  )(
+    'enables the pane focus items for available $available, focusable pane $paneFocusable, modal $modalOpen',
+    ({ available, paneFocusable, modalOpen }) => {
+      const template = applicationMenuTemplate(
+        state({ workspace: { available, hasSidebar: true, sidebarHidden: false, paneFocusable }, modalOpen }),
+        createActions(),
+      )
+
+      for (const label of ['Focus Previous Pane', 'Focus Next Pane'])
+        expect(menuItem(template, 'Window', label).enabled).toBe(available && paneFocusable && !modalOpen)
+    },
+  )
+
+  // @requirement PRODUCT.md §27.4
+  it('routes the pane focus items to their commands and leaves their keys to the renderer', () => {
+    const actions = createActions()
+    const template = applicationMenuTemplate(
+      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true } }),
+      actions,
+    )
+    const previous = menuItem(template, 'Window', 'Focus Previous Pane')
+    const next = menuItem(template, 'Window', 'Focus Next Pane')
+
+    clickWithChecked(previous, false)
+    clickWithChecked(next, false)
+
+    expect([previous.registerAccelerator, next.registerAccelerator]).toEqual([false, false])
+    expect(actions.workspaceMenuCommand.mock.calls).toEqual([['focus-previous-pane'], ['focus-next-pane']])
   })
 
   // Closing the main window quits Tree, so no item may take Cmd+W, as a close item or the close roles would.
@@ -449,7 +488,12 @@ describe('application menu template', () => {
       'Appearance',
     ])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
-    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual(['Float on Top'])
+    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
+      'Focus Previous Pane',
+      'Focus Next Pane',
+      'separator',
+      'Float on Top',
+    ])
   })
 
   // @requirement PRODUCT.md §9.3

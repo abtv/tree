@@ -110,7 +110,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
 
-**Marks pane** (product) — The read-only list of marked live nodes in the sidebar. Choosing an item opens that node in the main view. It hides by itself while nothing is marked. `PRODUCT.md §27.4`, ADR 0046. *Avoid:* tab column, bookmarks. *UI:* Sidebar in menus. *In code:* `MarksPane.tsx`, `markedNodeItems`.
+**Marks pane** (product) — The read-only list of marked live nodes in the sidebar. Choosing an item opens that node in the main view. Focus Next Pane and Focus Previous Pane move keyboard focus between it and the tree. It hides by itself while nothing is marked. `PRODUCT.md §27.4`, ADR 0046. *Avoid:* tab column, bookmarks. *UI:* Sidebar in menus. *In code:* `MarksPane.tsx`, `markedNodeItems`.
 
 **Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
 

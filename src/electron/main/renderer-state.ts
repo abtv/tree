@@ -22,6 +22,7 @@ const UNAVAILABLE_WORKSPACE_MENU: WorkspaceMenuState = {
   available: false,
   hasSidebar: false,
   sidebarHidden: false,
+  paneFocusable: false,
 }
 
 /**

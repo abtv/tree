@@ -151,6 +151,227 @@ it('returns when a node is marked unless the user hid it, and hides when the las
   expect(sidebarButton()).toHaveAccessibleName('Show Sidebar')
 })
 
+const list = () => screen.getByRole('listbox', { name: 'Marked nodes' })
+const cursorTitle = () => document.getElementById(list().getAttribute('aria-activedescendant') ?? '')?.textContent
+const NEXT_PANE = { key: '}', code: 'BracketRight', metaKey: true, shiftKey: true }
+const PREVIOUS_PANE = { key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }
+
+// @requirement PRODUCT.md §27.4
+it('moves focus to the pane and back, and the tree keeps its Vim mode, row and caret', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  const input = document.activeElement as HTMLElement
+  await f.press(input, 'i')
+  await f.focus(input, 2)
+  const before = f.snapshot()
+
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+  expect(list()).toHaveFocus()
+  // Nothing is highlighted at the top level, so the cursor starts on the first item.
+  expect(cursorTitle()).toBe('Plans')
+  expect(vimModeBadge()).toHaveTextContent('INSERT')
+
+  await f.press(list(), 'j')
+  await f.press(list(), 'Escape')
+
+  expect(list()).toHaveFocus()
+  expect(cursorTitle()).toBe('Untitled')
+
+  await f.press(list(), PREVIOUS_PANE.key, PREVIOUS_PANE)
+
+  expect(document.activeElement).toBe(input)
+  expect(f.selection(input)).toEqual({ start: 2, end: 2 })
+  expect(vimModeBadge()).toHaveTextContent('INSERT')
+  expect(f.snapshot().location).toEqual(before.location)
+})
+
+// @requirement PRODUCT.md §27.4
+it.each([
+  [true, 'G'],
+  [false, 'End'],
+])(
+  'opens the item under the cursor with Enter and focuses the tree in Normal mode (Vim %s)',
+  async (vimEnabled, last) => {
+    const f = await createAppHarness({ vimEnabled, document: marked })
+    const input = document.activeElement as HTMLElement
+    if (vimEnabled) await f.press(input, 'i')
+    await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+    await f.press(list(), last, { shiftKey: last === 'G' })
+    await f.press(list(), 'Enter')
+
+    expect(f.snapshot().location).toEqual({ currentParentId: 'tickets', selectedNodeId: 'tickets' })
+    expect(document.activeElement).toHaveClass('node-input', 'current-parent-input')
+    if (vimEnabled) expect(vimModeBadge()).toHaveTextContent('NORMAL')
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Tickets')
+
+    // Back in the pane, the cursor is on the open item; Enter there returns focus without a change of place.
+    await f.press(document.activeElement as HTMLElement, NEXT_PANE.key, NEXT_PANE)
+
+    expect(cursorTitle()).toBe('Tickets')
+
+    await f.press(list(), 'Enter')
+
+    expect(document.activeElement).toHaveClass('current-parent-input')
+    expect(f.snapshot().location).toEqual({ currentParentId: 'tickets', selectedNodeId: 'tickets' })
+  },
+)
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.14
+it('opens Search from the pane and returns focus to the pane when Search closes', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: marked })
+  await f.press(document.activeElement as HTMLElement, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), 'ArrowDown')
+
+  await f.press(list(), '/')
+
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+  expect(query).toHaveFocus()
+
+  await f.press(query, 'Escape')
+
+  expect(list()).toHaveFocus()
+  expect(cursorTitle()).toBe('Untitled')
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.2.28
+it.each([
+  ['Cmd+Shift+P', 'p', { metaKey: true, shiftKey: true }],
+  [':', ':', {}],
+])('opens the command panel from the pane with %s and returns focus to the pane', async (_, key, modifiers) => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  const input = document.activeElement as HTMLElement
+  // The tree's Insert mode stays while the pane has focus, so the pane itself reads `:`.
+  await f.press(input, 'i')
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+  await f.press(list(), key, modifiers)
+
+  const command = screen.getByLabelText('Command')
+  expect(command).toHaveFocus()
+
+  await f.press(command, 'Escape')
+
+  expect(list()).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.14.7
+it('opens a Search result from the pane in the main view and focuses the tree', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  await f.press(document.activeElement as HTMLElement, 'i')
+  await f.press(document.activeElement as HTMLElement, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), 'f', { metaKey: true })
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+
+  fireEvent.change(query, { target: { value: 'Budget' } })
+  await settleApp()
+  await f.press(query, 'Enter')
+
+  expect(f.snapshot().location.selectedNodeId).toBe('budget')
+  expect(document.activeElement).toHaveClass('node-input')
+  expect(document.activeElement).toHaveTextContent('Budget')
+})
+
+// @requirement PRODUCT.md §27.4
+it('keeps Replace mode through the pane and lets its edit reach the notes', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  fireEvent.click(screen.getByRole('option', { name: 'Tickets' }))
+  await settleApp()
+  const input = document.activeElement as HTMLElement
+  await f.press(input, 'R')
+  await f.press(input, 'K')
+  await f.input(input, 'Kickets', 1)
+
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+  expect(list()).toHaveFocus()
+  expect(vimModeBadge()).toHaveTextContent('REPLACE')
+  expect(items()).toContain('Kickets')
+
+  await f.press(list(), NEXT_PANE.key, NEXT_PANE)
+
+  expect(document.activeElement).toBe(input)
+  expect(vimModeBadge()).toHaveTextContent('REPLACE')
+})
+
+// @requirement PRODUCT.md §27.4
+it('acts on the tree selection from the pane and returns focus when the last mark goes', async () => {
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots: [{ id: 'a', text: 'Alpha', marked: true, children: [] }] },
+  })
+  const input = document.activeElement as HTMLElement
+  await f.focus(input, 3)
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), 'p', { metaKey: true, shiftKey: true })
+  const command = screen.getByLabelText('Command')
+
+  fireEvent.change(command, { target: { value: 'toggle-mark-node' } })
+  await f.press(command, 'Enter')
+
+  expect(pane()).toBeNull()
+  expect(document.activeElement).toBe(input)
+  expect(f.selection(input)).toEqual({ start: 3, end: 3 })
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §27.6
+it('returns focus to the Archive row it borrowed from', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  act(() => f.store.openArchive(0))
+  await settleApp()
+  const row = document.activeElement as HTMLElement
+  expect(row.closest('.read-only-outline')).not.toBeNull()
+
+  await f.press(row, NEXT_PANE.key, NEXT_PANE)
+
+  expect(list()).toHaveFocus()
+
+  await f.press(list(), NEXT_PANE.key, NEXT_PANE)
+
+  expect(document.activeElement).toBe(row)
+  expect(f.store.isArchiveOpen()).toBe(true)
+})
+
+// @requirement PRODUCT.md §27.4
+it('returns focus to the tree when the sidebar hides while the pane has focus', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  const input = document.activeElement as HTMLElement
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+  await f.press(list(), 's', { metaKey: true, ctrlKey: true, code: 'KeyS' })
+
+  expect(pane()).toBeNull()
+  expect(document.activeElement).toBe(input)
+})
+
+// @requirement PRODUCT.md §27.4
+it('does nothing for the focus keys while the pane is hidden or empty', async () => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  const input = document.activeElement as HTMLElement
+  fireEvent.click(sidebarButton())
+  await settleApp()
+
+  const event = fireEvent.keyDown(input, NEXT_PANE)
+  await settleApp()
+
+  expect(event).toBe(false)
+  expect(document.activeElement).toBe(input)
+
+  act(() => {
+    for (const id of ['plans', 'blank', 'tickets']) f.store.toggleMarkNode(id)
+  })
+  fireEvent.click(sidebarButton())
+  await settleApp()
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+
+  expect(within(pane() as HTMLElement).getByText('No marked nodes')).toBeInTheDocument()
+  expect(document.activeElement).toBe(input)
+})
+
 // @requirement PRODUCT.md §1.4
 it('shows no sidebar in the browser', async () => {
   await createAppHarness({ vimEnabled: true, document: marked, browser: true })

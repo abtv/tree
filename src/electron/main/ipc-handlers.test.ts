@@ -1250,14 +1250,16 @@ it('validates the workspace menu state and forwards it only for a trusted caller
 
   const states = [false, true].flatMap((available) =>
     [false, true].flatMap((hasSidebar) =>
-      [false, true].map((sidebarHidden) => ({ available, hasSidebar, sidebarHidden })),
+      [false, true].flatMap((sidebarHidden) =>
+        [false, true].map((paneFocusable) => ({ available, hasSidebar, sidebarHidden, paneFocusable })),
+      ),
     ),
   )
   for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
   expect(setWorkspaceMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  const valid = { available: true, hasSidebar: false, sidebarHidden: false }
-  const missing = { available: true, hasSidebar: false }
+  const valid = { available: true, hasSidebar: false, sidebarHidden: false, paneFocusable: false }
+  const missing = { available: true, hasSidebar: false, sidebarHidden: false }
   for (const value of [
     undefined,
     null,
@@ -1275,8 +1277,9 @@ it('validates the workspace menu state and forwards it only for a trusted caller
     { ...valid, hasSidebar: 1 },
     { ...valid, available: null },
     { ...valid, sidebarHidden: 'true' },
-    // Three own keys with the fields inherited.
-    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true }),
+    { ...valid, paneFocusable: 'true' },
+    // Four own keys with the fields inherited.
+    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true, d: true }),
   ]) {
     expect(() => invoke(event, value)).toThrow('Invalid workspace menu state.')
   }

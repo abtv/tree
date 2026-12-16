@@ -45,11 +45,11 @@ import { useLineNumbers } from './use-line-numbers'
 import { BooleanPreference, type EditingPreferences } from './editing-preferences'
 import { UpdateStatus } from './UpdateStatus'
 import { useActiveLineHighlight } from './use-active-line-highlight'
-import { getCaret } from './editor-dom'
+import { captureFocusRestoration, getCaret } from './editor-dom'
 import { NoteSizeStatus, StatusBar } from './StatusBar'
 import { NOTE_SIZE_COMMAND } from './note-size'
 import { sidebarWidthStyle } from './sidebar-width'
-import { MarksPane } from './MarksPane'
+import { MarksPane, type MarksPaneControl } from './MarksPane'
 import { useStableMarkedNodeItems } from './use-stable-marked-node-items'
 import { marksPaneShown } from '../application/marked-nodes'
 import { useWorkspaceSidebar } from './use-workspace-sidebar'
@@ -117,6 +117,8 @@ export function App({
   const markedItems = useStableMarkedNodeItems(state.status === 'ready' ? state.document : undefined)
   // The sidebar holds the marks pane on desktop; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
   const showsSidebar = desktopWorkspace && marksPaneShown({ ...sidebarView, markedCount: markedItems.length })
+  // Focus can move into a shown pane that lists items; the empty pane has nothing to choose.
+  const paneFocusable = showsSidebar && markedItems.length > 0
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const archiveShown = useSyncExternalStore(store.subscribeWorkspaceView, store.isArchiveOpen)
@@ -260,10 +262,16 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
+  // The marks pane takes keyboard focus through its control and gives it back to the tree (`docs/PRODUCT.md` §27.4).
+  const marksPane = useRef<MarksPaneControl | null>(null)
+  const returnFromPaneNow = useRef<() => void>(() => undefined)
   // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): opening or leaving Archive, going to
   // the root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
   // the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
+    // A change of place from the marks pane, such as a Search result, first gives the tree its focus back, so the
+    // pending edit finishes and the place being left records its live caret.
+    if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
     if (trashOpen) return undefined
     beforeViewChange()
     const focused = document.activeElement
@@ -295,10 +303,11 @@ export function App({
         ? {
             ready: workspaceReady,
             sidebarHidden: !showsSidebar,
+            paneFocusable,
             run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
           }
         : undefined,
-    [desktopWorkspace, workspaceReady, showsSidebar],
+    [desktopWorkspace, workspaceReady, showsSidebar, paneFocusable],
   )
   const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
@@ -355,16 +364,60 @@ export function App({
   }
   // Choosing a marks pane item opens the node as the current parent and focuses the tree (`docs/PRODUCT.md` §27.4).
   // The pane gets stable callbacks, so it renders only when its items or highlight change.
+  // Keyboard focus moves between the marks pane and the tree (`docs/PRODUCT.md` §27.4). The pane borrows the tree's
+  // focus as Search does: the tree keeps its mode, selection and caret, and gets them back when focus returns.
+  const paneReturn = useRef<() => void>(() => undefined)
+  const switchPaneNow = useRef<(fromPanel: boolean) => void>(() => undefined)
+  const openCommandPanelNow = useRef<() => void>(() => undefined)
   const openMarkedNodeNow = useRef<(nodeId: string) => void>(() => undefined)
   useLayoutEffect(() => {
+    returnFromPaneNow.current = () => {
+      const restore = paneReturn.current
+      paneReturn.current = () => undefined
+      restore()
+      const active = document.activeElement
+      if (active !== null && active !== document.body && !active.closest('.marks-pane')) return
+      // The editor the pane borrowed from is gone, so the selected node takes focus.
+      const current = store.getSnapshot()
+      if (!trashOpen && current.status === 'ready')
+        store.selectNode(current.location.selectedNodeId, current.focus.cursor)
+    }
+    switchPaneNow.current = (fromPanel) => {
+      if (marksPane.current?.hasFocus()) {
+        returnFromPaneNow.current()
+        return
+      }
+      const active = document.activeElement
+      if (!paneFocusable || !workspaceChangeable(fromPanel) || globalSearchOpen || isEditorComposing(active)) return
+      // The tree keeps its mode as it does while Search borrows focus: a pending command ends, a Replace edit reaches
+      // the notes and Replace mode stays.
+      if (trashOpen) outlineControls.current?.prepareOverlay()
+      else
+        prepareVimCommand(
+          vimTextCommandState,
+          'search-open',
+          active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
+        )
+      paneReturn.current = captureFocusRestoration(active)
+      marksPane.current?.focus()
+    }
+    openCommandPanelNow.current = commandPanel.openPanel
     openMarkedNodeNow.current = (nodeId) => {
+      if (!workspaceChangeable() || globalSearchOpen) return
+      // A key in the pane first gives the tree its focus back, as a Search result does, so leaving the place reads the
+      // live editor.
+      if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
       // The node open already is no change of place, so the editor keeps its mode.
-      if (!workspaceChangeable() || globalSearchOpen || store.isMarkedNodeOpen(nodeId)) return
+      if (store.isMarkedNodeOpen(nodeId)) return
       prepareForPlaceChange()
       store.openMarkedNode(nodeId)
     }
   })
   const openMarkedNode = useCallback((nodeId: string) => openMarkedNodeNow.current(nodeId), [])
+  const returnFromPane = useCallback(() => returnFromPaneNow.current(), [])
+  const searchFromPane = useCallback(() => openGlobalSearch.current?.(), [])
+  // The panel's opener changes with every App render, so the pane reaches it through a ref and stays memoized.
+  const commandsFromPane = useCallback(() => openCommandPanelNow.current(), [])
   const resizeSidebar = useCallback((width: number) => store.setTabColumnWidth(width), [store])
   useWorkspaceSidebar({
     shortcuts,
@@ -372,13 +425,16 @@ export function App({
     canChange: canChangeWorkspace && !globalSearchOpen,
     hasSidebar: desktopWorkspace,
     sidebarHidden: !showsSidebar,
+    paneFocusable,
     toggle: () => toggleSidebar(),
+    switchPane: () => switchPaneNow.current(false),
     registerMenuCommands: registerWorkspaceCommands,
     onMenuStateChange: onWorkspaceMenuStateChange,
   })
   useLayoutEffect(() => {
     workspaceCommand.current = (command) => {
       if (command === 'toggle-sidebar') toggleSidebar(true)
+      else switchPaneNow.current(true)
     }
   })
   const activeLineRoot = useRef<HTMLElement | null>(null)
@@ -654,7 +710,12 @@ export function App({
         <MarksPane
           items={markedItems}
           currentId={trashOpen ? undefined : state.location.currentParentId}
+          vimEnabled={vimEnabled}
+          control={marksPane}
           onOpen={openMarkedNode}
+          onSearch={searchFromPane}
+          onCommands={commandsFromPane}
+          onRemovedWithFocus={returnFromPane}
           onResize={resizeSidebar}
         />
       ) : null}

@@ -1709,8 +1709,8 @@ describe('desktop entry wiring', () => {
   // @requirement PRODUCT.md §27.4
   it('publishes workspace menu availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()
-    const unavailable = { available: false, hasSidebar: false, sidebarHidden: false }
-    const shown = { available: true, hasSidebar: true, sidebarHidden: false }
+    const unavailable = { available: false, hasSidebar: false, sidebarHidden: false, paneFocusable: false }
+    const shown = { available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true }
     expect(state().workspace).toEqual(unavailable)
 
     ipc.setWorkspaceMenuState!(shown)
@@ -1724,11 +1724,17 @@ describe('desktop entry wiring', () => {
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
     ipc.setWorkspaceMenuState!({ ...shown, hasSidebar: false, sidebarHidden: true })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 2)
+    ipc.setWorkspaceMenuState!({ ...shown, hasSidebar: false, sidebarHidden: true, paneFocusable: false })
+    expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 3)
     vi.mocked(window.webContents.send).mockClear()
 
     actions().workspaceMenuCommand('toggle-sidebar')
+    actions().workspaceMenuCommand('focus-next-pane')
 
-    expect(window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.workspaceMenuCommand, 'toggle-sidebar')
+    expect(vi.mocked(window.webContents.send).mock.calls).toEqual([
+      [ipcEvents.workspaceMenuCommand, 'toggle-sidebar'],
+      [ipcEvents.workspaceMenuCommand, 'focus-next-pane'],
+    ])
 
     window.webContents.emit('did-start-navigation', {}, 'url', false, true)
 
@@ -1738,7 +1744,7 @@ describe('desktop entry wiring', () => {
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setWorkspaceMenuState!({ available: true, hasSidebar: true, sidebarHidden: false })
+    ipc.setWorkspaceMenuState!({ available: true, hasSidebar: true, sidebarHidden: false, paneFocusable: true })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()

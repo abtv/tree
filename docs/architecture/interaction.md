@@ -82,7 +82,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | Module | Target | Keys it owns |
 | --- | --- | --- |
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
-| `use-workspace-sidebar.ts` | window capture | `Ctrl+Cmd+S`, `Cmd+W` (desktop only) |
+| `use-workspace-sidebar.ts` | window capture | `Ctrl+Cmd+S`, `Cmd+W`, `Cmd+Shift+[`/`]`, `Ctrl+Tab`, `Ctrl+Shift+Tab` (desktop only) |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
 | `StandardTools.tsx` | document capture, while a standard desktop overlay is open | Escape, row menu navigation and Enter, shortcut sheet dismissal |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
@@ -94,13 +94,15 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |
 | `src/web/menu-focus.ts` | document capture, browser only | Escape in the open menu |
 
+The focused marks pane list reads its own keys in a React handler on the list (`marks-pane-keys.ts`), after the document-capture owners above: Search and the command panel open first when their keys apply, and the pane opens them itself for `/` and `:` that they leave, such as Vim `:` while the tree keeps Insert mode.
+
 `use-node-input-bindings.ts` (two listeners), `active-line-highlight.ts`, `viewport-reveal.ts`, `use-left-command-key.ts`, `use-scroll-restoration.ts` and the save status in `src/web/services.ts` observe keys and never consume them.
 
 `key-precedence.browser.test.tsx` declares every registration with its role and fails when a module adds or removes one, in either form. It runs Escape, `Cmd+F`, `Cmd+1` and `/` in Vim editing against the notes, the command panel, Search, the image preview, the quit prompt and About with real key events. The other owned keys (Ctrl+L, `Cmd+W`, a drag's Escape, popup navigation, preview zoom and pan, the browser menu, the input lock) are tested in their own module tests and specs.
 
 Keys are not the only way the browser edits a node editor, because rich fields and textareas stay natively editable in every Vim mode (§8.4.1). `blockNativeEdits` in `src/renderer/native-edit-guard.ts` is a document-capture `beforeinput` listener that `use-node-input-bindings.ts` registers. Outside Insert and Replace it rejects every edit the browser is about to make in a `.node-input`, and in every mode it rejects native formatting, whose markup a node never stores. Two edits stay: those of a text composition, which the browser does not let a page cancel, and a native cut, which has already written the clipboard and which the cut handler records as an edit (PRODUCT.md §20.2.27). One listener covers every source: keys the Vim handler leaves to the browser, such as Option combinations and `Cmd+B`, menu actions and system text services. Consuming those keys at `keydown` is rejected: it would also take browser shortcuts and native caret motion, and it would miss edits that start without a key. `native-edit-guard.browser.test.tsx` presses the keys in Chromium against rich fields and textareas.
 
-The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Global Search, the image preview, the quit prompt and the command panel disable the workspace menu items through the workspace menu state (`canChange` of `useWorkspaceSidebar`). Changing either list changes the menu, which is user-visible.
+The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Global Search, the image preview, the quit prompt and the command panel disable the workspace menu items through the workspace menu state (`canChange` of `useWorkspaceSidebar`); the pane focus items also need `paneFocusable`, a shown pane that lists items. Changing either list changes the menu, which is user-visible.
 
 ---
 

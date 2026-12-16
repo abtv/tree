@@ -199,11 +199,12 @@ export function isOutlineMenuState(value: unknown): value is OutlineCommand[] {
 }
 
 // The one list of the workspace menu commands: the type and its runtime check both come from it.
-const WORKSPACE_MENU_COMMANDS = ['toggle-sidebar'] as const
+const WORKSPACE_MENU_COMMANDS = ['toggle-sidebar', 'focus-previous-pane', 'focus-next-pane'] as const
 // The one list of the workspace menu state fields: the type, its runtime check and its comparison all come from it.
-const WORKSPACE_MENU_STATE_FIELDS = ['available', 'hasSidebar', 'sidebarHidden'] as const
+// `paneFocusable` tells whether the marks pane lists items that the pane focus commands can reach.
+const WORKSPACE_MENU_STATE_FIELDS = ['available', 'hasSidebar', 'sidebarHidden', 'paneFocusable'] as const
 
-/** The desktop workspace commands of the native menu, such as View > Hide Sidebar. */
+/** The desktop workspace commands of the native menu, such as View > Hide Sidebar and Window > Focus Next Pane. */
 export type WorkspaceMenuCommand = (typeof WORKSPACE_MENU_COMMANDS)[number]
 
 /** Renderer-owned availability of the native workspace commands. */
