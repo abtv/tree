@@ -53,31 +53,13 @@ export interface PersistedView {
   readonly expandedIds: readonly NodeId[]
   readonly starredExpandedIds?: Readonly<Record<NodeId, readonly NodeId[]>>
   readonly selectedRowTop?: number
-  readonly workspaceTabs?: PersistedWorkspaceTabs
-  /** The width in CSS pixels the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4). */
+  /**
+   * The width in CSS pixels the desktop sidebar was dragged to. The name predates the sidebar: it was the
+   * workspace tab column (`docs/ARCHITECTURE.md` §13.5.7).
+   */
   readonly tabColumnWidth?: number
-  /** The user hid the workspace tab column (`docs/PRODUCT.md` §27.4); absent while it is shown. */
+  /** The user hid the desktop sidebar; absent while it is shown. The name predates the sidebar, as the width's does. */
   readonly tabColumnHidden?: true
-}
-
-/**
- * The desktop window's workspace tabs in order and the active one (`docs/PRODUCT.md` §27.1). The
- * active tab's place is the state's `location` and `view.selectedRowTop`, so its entry has neither.
- */
-export interface PersistedWorkspaceTabs {
-  readonly active: number
-  readonly list: readonly PersistedWorkspaceTab[]
-}
-
-export interface PersistedWorkspaceTab {
-  readonly trash?: true
-  /** An inactive tab's Tree place. */
-  readonly location?: Location
-  /** Where the selected row sat in the window, as `PersistedView.selectedRowTop` does for the active tab. */
-  readonly selectedRowTop?: number
-  /** Relative visit order among inactive tabs with the same parent. */
-  readonly leftOrder?: number
-  readonly pinned?: true
 }
 
 export interface PersistedEditorState {

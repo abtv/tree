@@ -48,11 +48,11 @@ The command panel (§20.2.28) also runs Quit, Float on Top, Vim Editing, and the
 The menu bar follows macOS conventions (§1.3). Standard desktop editing adds commands while Vim is off.
 
 * **Tree** holds **About Tree** and the update commands (§1.3, §26), then a separator and **Quit Tree** (`Cmd+Q`, §9.1). Only local development adds a separate Claude answers group (§28) between the updates and Quit.
-* **File** holds **Close Tab** (`Cmd+W`) (§27.1), then a separator, **Export Notes…** and **Import Notes…** (§25).
+* **File** holds **Export Notes…** and **Import Notes…** (§25). It has no close item, and `Cmd+W` does nothing: closing the main window quits Tree (§9.2), so a stray `Cmd+W` must not end the application.
 * **Edit** in standard editing starts with Undo, Redo, Cut, Copy, Paste and Select All for the editor, followed by Search… and Vim Editing. With Vim enabled it holds **Search…** (`Cmd+F`, §20.14) and a **Vim Editing** check item, checked while Vim editing is enabled (§20.2).
 * **Outline** in standard editing holds Add Item Below, Add Child, Indent, Outdent, Move to…, Toggle Star, Toggle Mark, Strikethrough, Cut Branch, Copy Branch, Paste Branch, Duplicate Branch, Delete Branch and Show Archive. These act on the selected node under the same rules as the row menu (§2.1).
-* **View** starts with Command Panel… in standard editing. It holds **Hide Sidebar** (`Ctrl+Cmd+S`), which reads **Show Sidebar** while the tab column is hidden (§27.4), then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
-* **Window** holds **Show Previous Tab** (`Cmd+Shift+[`) and **Show Next Tab** (`Cmd+Shift+]`) (§27.2), then a separator and a **Float on Top** check item, checked while the window floats above other windows.
+* **View** starts with Command Panel… in standard editing. It holds **Hide Sidebar** (`Ctrl+Cmd+S`), which reads **Show Sidebar** while the sidebar is hidden (§27.4), then a separator and an **Appearance** submenu with five mutually exclusive items: **Automatic**, **Light**, **Dark**, **Gray**, and **White**. The item for the current appearance choice is checked (§20.5).
+* **Window** holds a **Float on Top** check item, checked while the window floats above other windows.
 * **Help** in standard editing holds Tree Shortcuts (§2.2) and Command Panel… (§20.2.28).
 
 Unavailable actions are disabled. Cut and Copy require selected text. Paste and Select All apply to the focused editor, including while the command panel borrows its focus. Undo and Redo use document history (§10), including from Archive. Archive permits copying and selecting text, cutting and copying a displayed branch, and returning to notes via the usual navigation (§27.6). Paste Branch requires a branch in the shared register and a notes destination.

@@ -102,10 +102,6 @@ function ready(store: EditorStore) {
   return state
 }
 
-function tabId(store: EditorStore, index = 0): number {
-  return store.getWorkspaceTabs().tabs[index]!.id
-}
-
 function rootTexts(store: EditorStore): string[] {
   return ready(store).document.roots.map((node) => node.text)
 }
@@ -132,7 +128,7 @@ describe('Claude answers in the editor store', () => {
     expect(state.expansion.expandedIds.has(summary.children[0]!.children[0]!.id)).toBe(false)
     expect(state.expansion.expandedIds.has(state.document.roots[2]!.id)).toBe(false)
     expect(isNodeExpanded(state.expansion, 'beta')).toBe(false)
-    expect(state.agentNotices).toBeUndefined()
+    expect(state.agentNotice).toBeUndefined()
     expect(state.location).toEqual(before.location)
     expect({ nodeId: state.focus.nodeId, cursor: state.focus.cursor }).toEqual({
       nodeId: before.focus.nodeId,
@@ -146,7 +142,7 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.3
-  it('records the pending request with its tab and start time and follows the reported activity', async () => {
+  it('records the pending request with its start time and follows the reported activity', async () => {
     const f = await setup()
     const published = vi.fn(() => ready(f.store).agentRequests)
     f.store.subscribe(published)
@@ -160,7 +156,6 @@ describe('Claude answers in the editor store', () => {
       {
         conversation: 'alpha',
         nodeId: 'alpha-child',
-        tabId: tabId(f.store),
         startedAt: 5000,
         activity: 'WebSearch: weather',
       },
@@ -192,7 +187,7 @@ describe('Claude answers in the editor store', () => {
 
     expect(ready(f.store).document).toBe(before)
     expect(ready(f.store).agentRequests).toBeUndefined()
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
     quit.abort()
   })
 
@@ -204,13 +199,13 @@ describe('Claude answers in the editor store', () => {
     f.answer('beta').resolve({ text: 'Done', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } })
     await asking
 
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
+    expect(ready(f.store).agentNotice).toBe('10 in / 2 out')
 
     await vi.advanceTimersByTimeAsync(14_999)
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: '10 in / 2 out' })
+    expect(ready(f.store).agentNotice).toBe('10 in / 2 out')
 
     await vi.advanceTimersByTimeAsync(1)
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28
@@ -228,7 +223,7 @@ describe('Claude answers in the editor store', () => {
     expect(f.store.canAskAgent()).toBe(nodeId === 'blank')
     expect(ready(f.store).document).toBe(before.document)
     expect(ready(f.store).agentRequests).toBeUndefined()
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.1
@@ -247,17 +242,17 @@ describe('Claude answers in the editor store', () => {
   it('answers one question at a time in a list and says so for fifteen seconds', async () => {
     const f = await setup()
     void f.store.evaluateWithAgent('alpha')
-    const published = vi.fn(() => ready(f.store).agentNotices)
+    const published = vi.fn(() => ready(f.store).agentNotice)
     f.store.subscribe(published)
 
     await f.store.evaluateWithAgent('beta')
 
     expect(f.askAgent).toHaveBeenCalledOnce()
-    expect(published).toHaveLastReturnedWith({ [tabId(f.store)]: 'Claude is still answering in this list.' })
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
+    expect(published).toHaveLastReturnedWith('Claude is still answering in this list.')
+    expect(ready(f.store).agentNotice).toBe('Claude is still answering in this list.')
 
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.3
@@ -269,7 +264,7 @@ describe('Claude answers in the editor store', () => {
 
     expect(f.askAgent).toHaveBeenCalledTimes(4)
     expect(ready(f.store).agentRequests).toHaveLength(4)
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'At most 4 agent requests can run at once.' })
+    expect(ready(f.store).agentNotice).toBe('At most 4 agent requests can run at once.')
 
     const finishing = f.store.evaluateWithAgent('alpha')
     f.answer('top-level').resolve({ text: 'Answer' })
@@ -295,10 +290,10 @@ describe('Claude answers in the editor store', () => {
 
     expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
     expect(ready(f.store).agentRequests).toBeUndefined()
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+    expect(ready(f.store).agentNotice).toBe('Claude request canceled.')
 
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.5
@@ -325,7 +320,7 @@ describe('Claude answers in the editor store', () => {
 
     expect(rootTexts(f.store)).toEqual(['  Alpha question  ', 'Beta', 'Gamma', 'Delta', '   '])
     expect(ready(f.store).agentRequests).toBeUndefined()
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+    expect(ready(f.store).agentNotice).toBe('Claude request canceled.')
   })
 
   // @requirement PRODUCT.md §28.3
@@ -338,7 +333,7 @@ describe('Claude answers in the editor store', () => {
 
     expect(f.cancelAgent).toHaveBeenCalledExactlyOnceWith('top-level')
     await asking
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude request canceled.' })
+    expect(ready(f.store).agentNotice).toBe('Claude request canceled.')
   })
 
   it('does nothing when the list has no pending request', async () => {
@@ -366,9 +361,7 @@ describe('Claude answers in the editor store', () => {
     void f.store.evaluateWithAgent('alpha')
     f.store.cancelAgentRequest('alpha')
 
-    expect(ready(f.store).agentRequests).toEqual([
-      { conversation: 'top-level', nodeId: 'alpha', tabId: tabId(f.store), startedAt: 0 },
-    ])
+    expect(ready(f.store).agentRequests).toEqual([{ conversation: 'top-level', nodeId: 'alpha', startedAt: 0 }])
   })
 
   it('cancels nothing for a node that the notes do not contain', async () => {
@@ -378,9 +371,7 @@ describe('Claude answers in the editor store', () => {
     f.store.cancelAgentRequest('missing')
 
     expect(f.cancelAgent).not.toHaveBeenCalled()
-    expect(ready(f.store).agentRequests).toEqual([
-      { conversation: 'top-level', nodeId: 'alpha', tabId: 0, startedAt: 5000 },
-    ])
+    expect(ready(f.store).agentRequests).toEqual([{ conversation: 'top-level', nodeId: 'alpha', startedAt: 5000 }])
   })
 
   // @requirement PRODUCT.md §28.3
@@ -393,30 +384,28 @@ describe('Claude answers in the editor store', () => {
     await f.store.evaluateWithAgent('beta')
     await vi.advanceTimersByTimeAsync(3000)
 
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store)]: 'Claude is still answering in this list.' })
+    expect(ready(f.store).agentNotice).toBe('Claude is still answering in this list.')
 
     await vi.advanceTimersByTimeAsync(12_000)
 
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.5
-  it('shows a failure in the tab that asked, not in the active tab', async () => {
+  it('shows a failure for fifteen seconds', async () => {
     const f = await setup()
     const asking = f.store.evaluateWithAgent('alpha')
-    f.store.openWorkspaceTab(0)
 
     f.answer('top-level').reject(new Error('Claude Code was not found.'))
     await asking
 
-    expect(f.store.getWorkspaceTabs().active).toBe(1)
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 0)]: 'Claude: Claude Code was not found.' })
+    expect(ready(f.store).agentNotice).toBe('Claude: Claude Code was not found.')
 
     await vi.advanceTimersByTimeAsync(14_999)
-    expect(ready(f.store).agentNotices).toBeDefined()
+    expect(ready(f.store).agentNotice).toBeDefined()
 
     await vi.advanceTimersByTimeAsync(1)
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.2
@@ -432,7 +421,7 @@ describe('Claude answers in the editor store', () => {
     expect(afterDelete).not.toContain('  Alpha question  ')
     expect(rootTexts(f.store)).toEqual(afterDelete)
     expect(ready(f.store).agentRequests).toBeUndefined()
-    expect(ready(f.store).agentNotices).toBeUndefined()
+    expect(ready(f.store).agentNotice).toBeUndefined()
   })
 
   // @requirement PRODUCT.md §28.2
@@ -485,7 +474,7 @@ describe('Claude answers in the editor store', () => {
   })
 
   // @requirement PRODUCT.md §28.5
-  it('reports a cancel that fails and keeps the notice of each tab until its own time ends', async () => {
+  it('reports a cancel that fails, and a later notice replaces the earlier one for its own time', async () => {
     const f = await setup()
     f.cancelAgent.mockImplementation(async () => {
       throw new Error('The cancel failed.')
@@ -498,26 +487,25 @@ describe('Claude answers in the editor store', () => {
 
     f.answer('top-level').reject(new Error('Stopped.'))
     await first
+
+    expect(ready(f.store).agentNotice).toBe('Claude request canceled.')
+
     await vi.advanceTimersByTimeAsync(3000)
-    f.store.openWorkspaceTab(0)
     void f.store.evaluateWithAgent('beta')
     await f.store.evaluateWithAgent('gamma')
     let published = 0
     f.store.subscribe(() => published++)
 
-    expect(ready(f.store).agentNotices).toEqual({
-      [tabId(f.store, 0)]: 'Claude request canceled.',
-      [tabId(f.store, 1)]: 'Claude is still answering in this list.',
-    })
+    expect(ready(f.store).agentNotice).toBe('Claude is still answering in this list.')
 
     await vi.advanceTimersByTimeAsync(12_000)
 
-    expect(ready(f.store).agentNotices).toEqual({ [tabId(f.store, 1)]: 'Claude is still answering in this list.' })
-    expect(published).toBe(1)
+    expect(ready(f.store).agentNotice).toBe('Claude is still answering in this list.')
+    expect(published).toBe(0)
 
     await vi.advanceTimersByTimeAsync(3000)
 
-    expect(ready(f.store).agentNotices).toBeUndefined()
-    expect(published).toBe(2)
+    expect(ready(f.store).agentNotice).toBeUndefined()
+    expect(published).toBe(1)
   })
 })

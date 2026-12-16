@@ -11,8 +11,6 @@ export type {
   NodeIndex,
   PersistedEditorState,
   PersistedView,
-  PersistedWorkspaceTab,
-  PersistedWorkspaceTabs,
   TreeNode,
 } from './document-types'
 

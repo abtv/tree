@@ -154,7 +154,7 @@ it('names the list parts once per result list instead of rescanning it while the
 })
 
 // @requirement PRODUCT.md §20.14.7
-it.each([true, false])('opens a node with the live caret (tabs available: %s)', (workspaceTabsAvailable) => {
+it.each([true, false])('opens a node with the live caret (desktop: %s)', (desktopWorkspace) => {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([{ id: 'note', text: 'Note', path: null, firstMatch: 2 }])
   render(
@@ -168,7 +168,7 @@ it.each([true, false])('opens a node with the live caret (tabs available: %s)', 
         beforeOpen={vi.fn()}
         // Leaving Help, for example, can move the live caret after Search opened.
         beforeVisit={() => editor.setSelectionRange(4, 4)}
-        workspaceTabsAvailable={workspaceTabsAvailable}
+        desktopWorkspace={desktopWorkspace}
       />
     </>,
   )
@@ -182,7 +182,7 @@ it.each([true, false])('opens a node with the live caret (tabs available: %s)', 
 
   openAndChoose(/^Note/)
 
-  // The store decides whether workspace tabs apply, so the popup sends the same command either way:
+  // The store decides how the desktop main view opens it, so the popup sends the same command either way:
   // the result, the caret of the place being left and where the query first matches the result's text.
   expect(store.openSearchResult).toHaveBeenCalledExactlyOnceWith('note', 4, 2)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -204,7 +204,7 @@ it('leads destination rows with their icon, before the title', () => {
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
-        workspaceTabsAvailable
+        desktopWorkspace
       />
     </>,
   )
@@ -237,7 +237,7 @@ it('keeps every group divider while selection moves through the desktop list', (
         isEditorComposing={() => false}
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
-        workspaceTabsAvailable
+        desktopWorkspace
       />
     </>,
   )
@@ -267,7 +267,7 @@ it('keeps every group divider while selection moves through the desktop list', (
   expect(dividers()).toEqual([false, false, true, true])
 })
 
-function setupDestinations(workspaceTabsAvailable: boolean) {
+function setupDestinations(desktopWorkspace: boolean) {
   const store = createEditorStoreDouble({ snapshot: { status: 'ready' } })
   vi.mocked(store.initialSearchResults).mockReturnValue([])
   vi.mocked(store.searchAll).mockImplementation((_query, publish) => {
@@ -286,7 +286,7 @@ function setupDestinations(workspaceTabsAvailable: boolean) {
         beforeOpen={vi.fn()}
         beforeVisit={vi.fn()}
         visitDestination={visitDestination}
-        workspaceTabsAvailable={workspaceTabsAvailable}
+        desktopWorkspace={desktopWorkspace}
       />
     </>,
   )

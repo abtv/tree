@@ -172,9 +172,6 @@ describe('command registry', () => {
 
     expect(shortcuts.map((command) => [command.name, command.shortcut])).toEqual([
       ['search-all-nodes', { key: 'F' }],
-      ['close-tab', { key: 'W' }],
-      ['show-previous-tab', { key: '[', shift: true }],
-      ['show-next-tab', { key: ']', shift: true }],
       ['toggle-sidebar', { key: 'S', withControl: true }],
       ['quit', { key: 'Q' }],
       ['toggle-line-numbers', { key: 'L', control: true }],
@@ -183,29 +180,37 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('lists the workspace tab commands only where tabs exist and delegates them to the tab service', async () => {
-    const tabNames = ['close-tab', 'show-next-tab', 'show-previous-tab', 'show-archive', 'toggle-sidebar']
-    const desktop = availableCommands({ alwaysOnTop: true, vim: true, workspaceTabs: true })
+  it('lists the desktop workspace commands only on the desktop and delegates them to their services', async () => {
+    const workspaceNames = ['show-archive', 'toggle-sidebar']
+    const desktop = availableCommands({ alwaysOnTop: true, vim: true, desktopWorkspace: true })
     const browser = availableCommands({ alwaysOnTop: false, vim: true })
-    const workspaceTab = vi.fn(async () => undefined)
+    const workspaceMenu = vi.fn(async () => undefined)
     const showArchive = vi.fn(async () => undefined)
 
-    for (const name of tabNames) {
-      await desktop.find((command) => command.name === name)!.run({ workspaceTab, showArchive } as never, {} as never)
+    for (const name of workspaceNames) {
+      await desktop.find((command) => command.name === name)!.run({ workspaceMenu, showArchive } as never, {} as never)
     }
 
     expect(showArchive).toHaveBeenCalledOnce()
-    expect(matchCommands('tab', [], desktop).map((command) => command.name)).toEqual(tabNames.slice(0, 3))
+    expect(workspaceMenu.mock.calls).toEqual([['toggle-sidebar']])
+    expect(matchCommands('tab', [], desktop)).toEqual([])
     expect(matchCommands('sidebar', [], desktop).map((command) => command.name)).toEqual(['toggle-sidebar'])
-    expect(matchCommands('tab', tabNames, browser)).toEqual([])
-    expect(matchCommands('sidebar', tabNames, browser)).toEqual([])
+    expect(matchCommands('archive', workspaceNames, browser)).toEqual([])
+    expect(matchCommands('sidebar', workspaceNames, browser)).toEqual([])
     expect(desktop.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search')
     expect(browser.find((command) => command.name === 'search-all-nodes')?.description).toBe('Search all nodes')
-    expect(workspaceTab.mock.calls).toEqual([['close-tab'], ['next-tab'], ['previous-tab'], ['toggle-sidebar']])
+  })
+
+  // The tab commands are gone, so a saved history drops them as it drops any unknown name.
+  // @requirement PRODUCT.md §20.2.28
+  it('forgets removed tab commands in a saved history', () => {
+    expect(normalizeCommandHistory(['close-tab', 'show-next-tab', 'show-previous-tab', 'toggle-sidebar'])).toEqual([
+      'toggle-sidebar',
+    ])
   })
 
   // @requirement PRODUCT.md §27.4
-  it('marks toggle-sidebar active and offers Show sidebar while the tab column is hidden', () => {
+  it('marks toggle-sidebar active and offers Show sidebar while the sidebar is hidden', () => {
     const command = commandRegistry.find(({ name }) => name === 'toggle-sidebar')!
     const context = {
       alwaysOnTop: false,
@@ -246,7 +251,7 @@ describe('command registry', () => {
     ['dark', ['set-appearance-dark']],
     ['vim', ['toggle-vim-editing']],
     ['editing', ['toggle-vim-editing']],
-    ['show', ['show-archive', 'show-next-tab', 'show-previous-tab']],
+    ['show', ['show-archive']],
     ['tree', ['about-tree']],
     ['about', ['about-tree']],
     [
@@ -282,7 +287,6 @@ describe('command registry', () => {
       'set-appearance-light',
       'set-appearance-dark',
       'about-tree',
-      'close-tab',
       'quit',
       'reindex-all-images',
       'search-all-nodes',
@@ -290,8 +294,6 @@ describe('command registry', () => {
       'set-appearance-gray',
       'set-appearance-white',
       'show-archive',
-      'show-next-tab',
-      'show-previous-tab',
       'toggle-always-on-top',
       'toggle-keyword',
       'toggle-line-numbers',

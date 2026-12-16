@@ -412,7 +412,7 @@ test(
       version: 7,
       document: { roots: [{ id: 'note', text: '', children: [] }] },
       location,
-      view: { expandedIds: [], tabColumnWidth: 280, workspaceTabs: { active: 1, list: [{ location }, {}] } },
+      view: { expandedIds: [] },
     })
     const launched = await launchTree(userDataDir, { appUpdates: true, vimPreference: false })
     const { app } = launched
@@ -466,7 +466,8 @@ test(
     await setMainWindowBounds(app, { width: 640, height: 480 })
     const bar = window.locator('.status-bar')
     const error = bar.getByRole('alert')
-    await expect(bar).toHaveCSS('width', '360px')
+    // The narrowest window leaves the status bar its full width while the window has no sidebar.
+    await expect(bar).toHaveCSS('width', '640px')
     await expect(error).toContainText(/quit and reopen Tree/i)
     expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
     await expect(bar).toHaveScreenshot('update-timeout-narrow.png')

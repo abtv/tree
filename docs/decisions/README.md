@@ -49,5 +49,6 @@ Architecture Decision Records (ADRs) capture important technical or architectura
 | [0043](0043-remove-vim-leader-and-help.md) | Remove Vim Leader and Vim Help | Accepted | 2026-12-11 |
 | [0044](0044-deleted-nodes-outline.md) | Separate Deleted Nodes Navigation from Archive Changes | Accepted | 2026-12-12 |
 | [0045](0045-archive-format.md) | Protect Large Archives with Document Format 10 | Accepted | 2026-12-13 |
+| [0046](0046-replace-workspace-tabs-with-panes.md) | Replace Workspace Tabs with Panes | Accepted | 2026-12-16 |
 
 Every ADR carries a `Status` of `Accepted` or `Superseded by ADR NNNN`, and this index lists every ADR. `npm run check:docs` enforces both.

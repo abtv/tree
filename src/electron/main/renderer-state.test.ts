@@ -14,12 +14,12 @@ describe('renderer-reported state', () => {
     const state = new RendererState(() => null)
     const initial = {
       notesMenu: state.notesMenu,
-      tabMenu: state.tabMenu,
+      workspaceMenu: state.workspaceMenu,
       modalOpen: state.modalOpen,
       appUpdateBlocked: state.appUpdateBlocked,
     }
     state.setNotesMenu({ canExport: true, canImport: true, canInstallUpdate: true })
-    state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: true })
+    state.setWorkspaceMenu({ available: true, hasSidebar: true, sidebarHidden: true })
     state.setModalOpen(true)
     state.setAppUpdateBlocked(true)
 
@@ -27,13 +27,13 @@ describe('renderer-reported state', () => {
 
     expect(initial).toEqual({
       notesMenu: { canExport: false, canImport: false, canInstallUpdate: false },
-      tabMenu: { available: false, multiple: false, closable: false, hasColumn: false, sidebarHidden: false },
+      workspaceMenu: { available: false, hasSidebar: false, sidebarHidden: false },
       modalOpen: false,
       appUpdateBlocked: false,
     })
     expect({
       notesMenu: state.notesMenu,
-      tabMenu: state.tabMenu,
+      workspaceMenu: state.workspaceMenu,
       modalOpen: state.modalOpen,
       appUpdateBlocked: state.appUpdateBlocked,
     }).toEqual(initial)
@@ -59,24 +59,18 @@ describe('renderer-reported state', () => {
       state.setNotesMenu({ canExport: true, canImport: false, canInstallUpdate: false }),
       state.setNotesMenu({ canExport: true, canImport: false, canInstallUpdate: true }),
     ]
-    const tabs = [
-      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: false, closable: false, hasColumn: true, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: false }),
-      state.setTabMenu({ available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: true }),
+    const workspace = [
+      state.setWorkspaceMenu({ available: true, hasSidebar: false, sidebarHidden: false }),
+      state.setWorkspaceMenu({ available: true, hasSidebar: false, sidebarHidden: false }),
+      state.setWorkspaceMenu({ available: true, hasSidebar: true, sidebarHidden: false }),
+      state.setWorkspaceMenu({ available: true, hasSidebar: true, sidebarHidden: true }),
+      state.setWorkspaceMenu({ available: false, hasSidebar: true, sidebarHidden: true }),
     ]
 
     expect(notes).toEqual([true, false, true])
-    expect(tabs).toEqual([true, false, true, true, true])
+    expect(workspace).toEqual([true, false, true, true, true])
     expect(state.notesMenu.canInstallUpdate).toBe(true)
-    expect(state.tabMenu).toEqual({
-      available: true,
-      multiple: true,
-      closable: false,
-      hasColumn: true,
-      sidebarHidden: true,
-    })
+    expect(state.workspaceMenu).toEqual({ available: false, hasSidebar: true, sidebarHidden: true })
   })
 })
 

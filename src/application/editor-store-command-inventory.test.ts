@@ -25,9 +25,9 @@ const exclusions: Record<string, string> = {
   registerSelectedRowTopReader: 'Renderer measurement registration requires a viewport harness.',
   noteViewportChange: 'Scroll persistence accounting is covered by save-scheduler tests.',
   setTabColumnWidth:
-    'A saved view width that changes no document, place or history; editor-store-workspace-tabs tests cover it.',
+    'A saved view width that changes no document, place or history; editor-store-archive-view tests cover it.',
   toggleTabColumn:
-    'A saved view flag that changes no document, place or history; editor-store-workspace-tabs tests cover it.',
+    'A saved view flag that changes no document, place or history; editor-store-archive-view tests cover it.',
   registerPendingEditFinisher: 'Renderer edit lifecycle registration requires an input harness.',
   registerAttachmentSources: 'Transient paste sources require an input harness.',
   queueCommandHistoryWrite: 'Panel tests cover ordered preference writes, errors and quit without a document change.',
@@ -59,7 +59,7 @@ const exclusions: Record<string, string> = {
   createSiblingWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   createChildWithText: 'Structural repeat with supplied text is covered by Vim tests; not generated here.',
   deleteSiblingRange: 'Counted subtree deletion needs generated sibling spans; covered by dedicated store tests.',
-  deleteFromTrash: 'Requires a separate Archive outline; covered by the workspace tab tests.',
+  deleteFromTrash: 'Requires a separate Archive outline; covered by the editor-store-archive-view tests.',
   showDeletedNodes: 'Projects an archive only in the separate read-only outline.',
   pasteNodeForest: 'Node-register paste needs generated forest/register state; clipboard paste is generated instead.',
   applyNodeVisual: 'Whole-node Visual commands need generated selection spans and register state.',

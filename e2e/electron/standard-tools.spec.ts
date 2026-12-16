@@ -185,7 +185,7 @@ test.describe('Standard editing', () => {
       page.locator('.status-notifications').getByText('Branch cut. Paste before closing Tree', { exact: true }),
     ).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Top level', exact: true }).click()
+    await page.getByRole('button', { name: 'Top level', exact: true }).click()
     await page.getByRole('button', { name: 'Actions for Shared expenses' }).click()
     await page.getByRole('menuitem', { name: 'Paste branch' }).click()
     await expect(page.locator('.node-input:focus')).toHaveValue('Travel plans')
@@ -376,66 +376,12 @@ test.describe('Standard editing', () => {
     await expect(toolbar.locator('.status-tooltip:visible')).toHaveCount(0)
     expect((await toolbar.innerText()).trim()).toBe('')
 
-    await w.getByRole('tab', { name: 'Top level', exact: true }).click()
+    await w.getByRole('button', { name: 'Top level', exact: true }).click()
     await expect(node(w, 2)).toBeVisible()
     await expect(button('Archive')).toHaveCount(0)
     await w.mouse.move(300, 350)
     await w.keyboard.press('Tab')
     await button('Search (⌘F)').focus()
     await expect(button('Search (⌘F)').locator('.status-tooltip')).toBeVisible()
-  })
-
-  // Check the desktop title strip's actual hit target and Electron's cursor event.
-  test('sidebar hand pointer @input @render', async ({ userDataDir }) => {
-    seedDocument(userDataDir, {
-      version: 7,
-      document: {
-        roots: [
-          { ...leaf('travel', 'Travel plans'), starred: true },
-          { id: 'packing', text: 'Packing list', children: [leaf('shoes', 'Walking shoes')] },
-        ],
-      },
-      location: { currentParentId: 'packing', selectedNodeId: 'shoes' },
-      view: { expandedIds: [] },
-    })
-    const { app, window: w } = await launchTree(userDataDir)
-    const main = await app.browserWindow(w)
-    const cursors = await main.evaluateHandle((win) => {
-      const list: string[] = []
-      win.webContents.on('cursor-changed', (_event: unknown, type: string) => list.push(type))
-      return list
-    })
-    const button = w.locator('.tab-column-toggle')
-    await expect(button).toHaveAccessibleName('Hide Sidebar')
-    for (const label of ['Hide Sidebar', 'Show Sidebar']) {
-      await w.mouse.move(320, 350)
-      await expect(button).toHaveAccessibleName(label)
-      await button.hover()
-      await expect(button.locator('.status-tooltip')).toBeVisible()
-      const cursor = await button.evaluate((el) => {
-        const { x, y, width, height } = el.getBoundingClientRect()
-        return [
-          [width / 2, height / 2],
-          [2, 2],
-          [width - 3, height - 3],
-        ].map(([dx, dy]) => {
-          const hit = document.elementFromPoint(x + dx!, y + dy!)!
-          return [
-            hit === el,
-            getComputedStyle(hit).cursor,
-            getComputedStyle(hit).getPropertyValue('-webkit-app-region'),
-          ]
-        })
-      })
-
-      expect(cursor).toEqual(Array(3).fill([true, 'pointer', 'no-drag']))
-      expect((await cursors.jsonValue()).at(-1)).toBe('hand')
-
-      await button.click()
-    }
-    await expect(button).toHaveAccessibleName('Hide Sidebar')
-    await w.getByRole('button', { name: 'Command panel (⇧⌘P)' }).click()
-    await expect(button).toBeDisabled()
-    await expect(button).not.toHaveCSS('cursor', 'pointer')
   })
 })

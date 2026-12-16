@@ -8,9 +8,9 @@ function elapsed(milliseconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** The newest request of the tab: how long it runs, what Claude reports doing, and how to stop it. */
+/** The newest request: how long it runs, what Claude reports doing, and how to stop it. */
 function PendingLine({ count, request }: { count: number; request: AgentRequestView }) {
-  // The clock runs only while this tab has a pending request.
+  // The clock runs only while a request is pending.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -30,8 +30,8 @@ function PendingLine({ count, request }: { count: number; request: AgentRequestV
   )
 }
 
-/** The tab's pending-request line; every pending question's bullet shows as a ring, in whichever tab shows it. */
-export function AgentStatus({ requests, tabId }: { requests: readonly AgentRequestView[]; tabId: number }) {
+/** The pending-request line; every pending question's bullet shows as a ring. */
+export function AgentStatus({ requests }: { requests: readonly AgentRequestView[] }) {
   // The bullet of each waiting question becomes a ring, and so does the focus dot drawn over the
   // bullet of the current row; a star keeps showing focus itself. A rule per question avoids passing
   // the pending set through every row; a constructed sheet is not inline style, so the content
@@ -58,7 +58,6 @@ ${rows.map((row) => `${row} .node-focus-marker:not(:has(~ .node-enter-control[da
     }
   }, [rules])
 
-  const own = requests.filter((request) => request.tabId === tabId)
-  const latest = own.at(-1)
-  return latest === undefined ? null : <PendingLine count={own.length} request={latest} />
+  const latest = requests.at(-1)
+  return latest === undefined ? null : <PendingLine count={requests.length} request={latest} />
 }

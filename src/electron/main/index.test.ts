@@ -1339,7 +1339,7 @@ describe('desktop entry wiring', () => {
     mocks.menu.mockClear()
 
     actions.search()
-    actions.tabCommand('next-tab')
+    actions.workspaceMenuCommand('toggle-sidebar')
     actions.showAbout()
     actions.notesCommand('export')
     actions.notesCommand('import')
@@ -1605,7 +1605,7 @@ describe('desktop entry wiring', () => {
     vi.mocked(window.webContents.send).mockClear()
 
     actions().search()
-    actions().tabCommand('next-tab')
+    actions().workspaceMenuCommand('toggle-sidebar')
     actions().showAbout()
     actions().notesCommand('export')
     actions().notesCommand('import')
@@ -1706,46 +1706,46 @@ describe('desktop entry wiring', () => {
     expect(state().outline).toEqual([])
   })
 
-  // @requirement PRODUCT.md §27
-  it('publishes tab availability and resets it when the renderer reloads', async () => {
+  // @requirement PRODUCT.md §27.4
+  it('publishes workspace menu availability and resets it when the renderer reloads', async () => {
     const { ipc, window, state, actions } = await setup()
-    const unavailable = { available: false, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }
-    const shown = { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false }
-    expect(state().tabs).toEqual(unavailable)
+    const unavailable = { available: false, hasSidebar: false, sidebarHidden: false }
+    const shown = { available: true, hasSidebar: true, sidebarHidden: false }
+    expect(state().workspace).toEqual(unavailable)
 
-    ipc.setTabMenuState!(shown)
+    ipc.setWorkspaceMenuState!(shown)
 
-    expect(state().tabs).toEqual(shown)
+    expect(state().workspace).toEqual(shown)
     const rebuilds = mocks.menu.mock.calls.length
     // An equal state in a new object, as every IPC message delivers, does not rebuild the menu.
-    ipc.setTabMenuState!({ ...shown })
+    ipc.setWorkspaceMenuState!({ ...shown })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds)
-    ipc.setTabMenuState!({ ...shown, closable: false })
+    ipc.setWorkspaceMenuState!({ ...shown, sidebarHidden: true })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 1)
-    ipc.setTabMenuState!({ ...shown, closable: false, sidebarHidden: true })
+    ipc.setWorkspaceMenuState!({ ...shown, hasSidebar: false, sidebarHidden: true })
     expect(mocks.menu).toHaveBeenCalledTimes(rebuilds + 2)
     vi.mocked(window.webContents.send).mockClear()
 
-    actions().tabCommand('next-tab')
+    actions().workspaceMenuCommand('toggle-sidebar')
 
-    expect(window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, 'next-tab')
+    expect(window.webContents.send).toHaveBeenCalledExactlyOnceWith(ipcEvents.workspaceMenuCommand, 'toggle-sidebar')
 
     window.webContents.emit('did-start-navigation', {}, 'url', false, true)
 
-    expect(state().tabs).toEqual(unavailable)
+    expect(state().workspace).toEqual(unavailable)
   })
 
   it('blocks main-window actions while About is modal and still permits appearance and quit', async () => {
     const { ipc, window, actions, quit, electron } = await setup()
     ipc.setNotesMenuState!({ canExport: true, canImport: true, canInstallUpdate: true })
-    ipc.setTabMenuState!({ available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false })
+    ipc.setWorkspaceMenuState!({ available: true, hasSidebar: true, sidebarHidden: false })
     ipc.setRendererModalOpen!(true)
     expect((mocks.menu.mock.lastCall![0] as ApplicationMenuState).modalOpen).toBe(true)
     vi.mocked(window.webContents.send).mockClear()
     const rebuilds = mocks.menu.mock.calls.length
 
     actions().search()
-    actions().tabCommand('next-tab')
+    actions().workspaceMenuCommand('toggle-sidebar')
     actions().notesCommand('export')
     actions().setVimEnabled(true)
     actions().setAlwaysOnTop(true)

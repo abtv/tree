@@ -20,9 +20,9 @@ import {
   isAppUpdateVersion,
   isOutlineMenuState,
   type OutlineCommand,
-  isTabMenuState,
+  isWorkspaceMenuState,
   type NotesMenuState,
-  type TabMenuState,
+  type WorkspaceMenuState,
   type UpdateCommand,
   type UpdateCommandsState,
 } from '../../shared/ipc'
@@ -84,7 +84,7 @@ export interface IpcHandlerDependencies {
   setNoteSize: (value: number) => void
   notesArchive: NotesArchiveController
   setNotesMenuState: (state: NotesMenuState) => void
-  setTabMenuState: (state: TabMenuState) => void
+  setWorkspaceMenuState: (state: WorkspaceMenuState) => void
   setOutlineMenuState: (enabled: readonly OutlineCommand[]) => void
 }
 
@@ -121,7 +121,7 @@ export function registerIpcHandlers({
   setNoteSize,
   notesArchive,
   setNotesMenuState,
-  setTabMenuState,
+  setWorkspaceMenuState,
   setOutlineMenuState,
 }: IpcHandlerDependencies): void {
   const requireTrustedRenderer = (event: IpcInvokeEvent): void => {
@@ -429,11 +429,11 @@ export function registerIpcHandlers({
     setOutlineMenuState(value)
   })
 
-  ipcMain.handle(ipcChannels.setTabMenuState, (event, value, ...extra) => {
+  ipcMain.handle(ipcChannels.setWorkspaceMenuState, (event, value, ...extra) => {
     requireTrustedRenderer(event)
     requireNoArguments(extra)
-    if (!isTabMenuState(value)) throw new Error('Invalid tab menu state.')
-    setTabMenuState(value)
+    if (!isWorkspaceMenuState(value)) throw new Error('Invalid workspace menu state.')
+    setWorkspaceMenuState(value)
   })
 
   // Notes export and import (PRODUCT §25): the renderer sends commands only, never a path.

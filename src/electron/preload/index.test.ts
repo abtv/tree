@@ -56,8 +56,8 @@ const desktopMembers = {
   onSearchMenuCommand: true,
   onOutlineCommand: true,
   setOutlineMenuState: true,
-  onTabMenuCommand: true,
-  setTabMenuState: true,
+  onWorkspaceMenuCommand: true,
+  setWorkspaceMenuState: true,
   chooseNotesExportDestination: true,
   startNotesExport: true,
   chooseNotesImportArchive: true,
@@ -754,20 +754,19 @@ it('delivers the Search menu command without its payload and disposes the listen
   expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.searchMenuCommand, handler)
 })
 
-// @requirement PRODUCT.md §27.1
-it('delivers only supported tab menu commands, removes the exact listener and forwards the menu state', async () => {
+// @requirement PRODUCT.md §27.4
+it('delivers only supported workspace menu commands, removes the exact listener and forwards the menu state', async () => {
   const { treeApi } = await import('./index')
   const listener = vi.fn()
   mocks.on.mockClear()
   mocks.removeListener.mockClear()
   mocks.invoke.mockClear()
-  const remove = treeApi.onTabMenuCommand?.(listener)
+  const remove = treeApi.onWorkspaceMenuCommand?.(listener)
   const handler = mocks.on.mock.calls[0]?.[1] as (event: unknown, value: unknown) => void
 
   for (const value of [
     'new-tab',
     'close-tab',
-    'toggle-pin-tab',
     'previous-tab',
     'next-tab',
     'toggle-sidebar',
@@ -775,15 +774,15 @@ it('delivers only supported tab menu commands, removes the exact listener and fo
     '',
     null,
     {},
-    ['new-tab'],
+    ['toggle-sidebar'],
   ])
     handler({}, value)
   remove?.()
-  const state = { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false }
-  await treeApi.setTabMenuState(state)
+  const state = { available: true, hasSidebar: true, sidebarHidden: false }
+  await treeApi.setWorkspaceMenuState(state)
 
-  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:tab-menu-command')
-  expect(listener.mock.calls).toEqual([['close-tab'], ['previous-tab'], ['next-tab'], ['toggle-sidebar']])
-  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.tabMenuCommand, handler)
-  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-tab-menu-state', state)
+  expect(mocks.on.mock.calls[0]?.[0]).toBe('tree:workspace-menu-command')
+  expect(listener.mock.calls).toEqual([['toggle-sidebar']])
+  expect(mocks.removeListener).toHaveBeenCalledExactlyOnceWith(ipcEvents.workspaceMenuCommand, handler)
+  expect(mocks.invoke).toHaveBeenCalledExactlyOnceWith('tree:set-workspace-menu-state', state)
 })

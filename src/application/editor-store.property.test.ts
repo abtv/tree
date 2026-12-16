@@ -13,10 +13,10 @@ import {
   freshIds,
   isDisplayed,
   materialize,
+  workspaceViewChoice,
   type ClipboardRef,
   type CommandAction,
 } from './test/editor-store-arbitraries'
-import type { WorkspaceTabs } from './workspace-tabs'
 import {
   assertDocument,
   attachmentSummary,
@@ -39,17 +39,11 @@ function displayedIn(state: ReadyState, document: ReadyState['document'], nodeId
   return node.ancestors.slice(parentIndex + 1).every((ancestor) => state.expansion.expandedIds.has(ancestor.id))
 }
 
-/** Whether the active tab is now another tab that existed before: a switch, or closing the active tab. */
-function showsAnotherTab(before: WorkspaceTabs, after: WorkspaceTabs): boolean {
-  const shown = after.tabs[after.active]!.id
-  return shown !== before.tabs[before.active]!.id && before.tabs.some(({ id }) => id === shown)
-}
-
 /** Check effects against the incoming view, independently of the location chosen by the command. */
 function assertTransition(
   store: EditorStore,
   before: ReadyState,
-  tabsBefore: WorkspaceTabs,
+  archiveBefore: boolean,
   action: CommandAction,
   knownIds: Set<string>,
 ): void {
@@ -78,16 +72,21 @@ function assertTransition(
     case 'leave':
     case 'navigate':
       return
-    case 'workspaceTab':
-      // Top level can open a new tab at a different place (§20.14.7).
-      if (action.a % 6 === 5) {
+    case 'workspaceView': {
+      const choice = workspaceViewChoice(action)
+      // The house button shows the notes top level (§2.2), also from Archive (§27.6).
+      if (choice === 'notes-root') {
         expect(after.location.currentParentId).toBeNull()
+        expect(store.isArchiveOpen()).toBe(false)
         return
       }
-      // A switch, or closing the active tab, shows another tab's place (§27.2). Duplicating a tab,
-      // moving one and closing another tab keep the place.
-      if (showsAnotherTab(tabsBefore, store.getWorkspaceTabs())) return
+      // Opening Archive keeps the notes place; closing it shows that kept place again.
+      if (choice === 'close-archive') {
+        expect(store.isArchiveOpen()).toBe(false)
+        if (archiveBefore) return
+      }
       break
+    }
     case 'shift':
     case 'moveToParent': {
       // `<` or a move to another parent may take the nodes out of the displayed location; the location
@@ -162,7 +161,7 @@ describe('EditorStore invariants under command sequences', () => {
           location: { currentParentId: null, selectedNodeId: roots[0]!.id },
         }
         const services = createServices(saved, () => ({ kind: 'text', text: '' }))
-        const store = new EditorStore({ ...services, workspaceTabs: true }, freshIds())
+        const store = new EditorStore({ ...services, desktopWorkspace: true }, freshIds())
         await store.initialize()
 
         const nodes = store.deleteSiblingRange(Math.min(count, roots.length))!
@@ -321,30 +320,36 @@ describe('EditorStore invariants under command sequences', () => {
 
   it('keeps the document and location valid after any command sequence', async () => {
     await fc.assert(
-      fc.asyncProperty(forest, fc.array(command, { minLength: 1, maxLength: 30 }), async (rawForest, commands) => {
-        const document = materialize(rawForest)
-        const clipboard: ClipboardRef = { current: { kind: 'text', text: '' } }
-        const store = new EditorStore(
-          createServices({ version: 1, document, location: firstLocation(document) }, () => clipboard.current),
-          freshIds(),
-        )
+      fc.asyncProperty(
+        forest,
+        fc.array(command, { minLength: 1, maxLength: 30 }),
+        fc.boolean(),
+        async (rawForest, commands, desktopWorkspace) => {
+          const document = materialize(rawForest)
+          const clipboard: ClipboardRef = { current: { kind: 'text', text: '' } }
+          const services = createServices(
+            { version: 1, document, location: firstLocation(document) },
+            () => clipboard.current,
+          )
+          const store = new EditorStore({ ...services, desktopWorkspace }, freshIds())
 
-        await store.initialize()
-        const knownIds = new Set(allIds(document))
+          await store.initialize()
+          const knownIds = new Set(allIds(document))
 
-        assertInvariants(store)
+          assertInvariants(store)
 
-        for (const action of commands) {
-          const before = store.getSnapshot()
-          if (before.status !== 'ready') break
-          const tabsBefore = store.getWorkspaceTabs()
+          for (const action of commands) {
+            const before = store.getSnapshot()
+            if (before.status !== 'ready') break
+            const archiveBefore = store.isArchiveOpen()
 
-          const ran = await applyCommand(store, action, clipboard)
-          if (!ran) break
+            const ran = await applyCommand(store, action, clipboard)
+            if (!ran) break
 
-          assertTransition(store, before, tabsBefore, action, knownIds)
-        }
-      }),
+            assertTransition(store, before, archiveBefore, action, knownIds)
+          }
+        },
+      ),
       { numRuns: propertyRuns(500) },
     )
   })
@@ -369,14 +374,14 @@ describe('EditorStore invariants under command sequences', () => {
         for (const action of commands) {
           const before = store.getSnapshot()
           if (before.status !== 'ready') break
-          const tabsBefore = store.getWorkspaceTabs()
+          const archiveBefore = store.isArchiveOpen()
 
           const ran = await applyCommand(store, action, clipboard, () => {
             exercisedDeepSelection = true
           })
           if (!ran) break
 
-          assertTransition(store, before, tabsBefore, action, knownIds)
+          assertTransition(store, before, archiveBefore, action, knownIds)
         }
 
         const state = store.getSnapshot()
@@ -465,11 +470,11 @@ describe('EditorStore invariants under command sequences', () => {
           const before = store.getSnapshot()
           if (before.status !== 'ready') throw new Error('Editor did not initialize')
           const action = { kind, a: 1, b: 0, text: '' }
-          const tabsBefore = store.getWorkspaceTabs()
+          const archiveBefore = store.isArchiveOpen()
 
           await applyCommand(store, action, clipboard)
 
-          assertTransition(store, before, tabsBefore, action, knownIds)
+          assertTransition(store, before, archiveBefore, action, knownIds)
         }
 
         await run('foldAll')

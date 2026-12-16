@@ -48,7 +48,7 @@ Desktop uses the proportional system font for notes, paths, and action names. Ke
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
-In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. All tabs share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. Notes and Archive share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
 
 The left side of the status bar shows `Font size 22 px` with the current size for five seconds after the last press, including at either limit.
 
@@ -83,8 +83,7 @@ Desktop note text uses the system font from first paint. Vim's block covers the 
 The window's top strip holds the window controls (close, minimize, zoom) and the location bar (§2.2), as a macOS toolbar shares the title bar; the window shows no title.
 
 * The strip has the same color as the document background in every appearance. The system title bar is not shown, so the strip never differs in tone from the content below it.
-* When the tab column is available (§27.4), the sidebar button sits just after the window controls and stays in place as the column opens or closes. With the column hidden, a thin vertical divider sits halfway across the 12-point gap between the sidebar and house buttons. The divider appears only when both buttons are adjacent.
-* With a single ordinary tab the path starts after the window controls. With the column open, the controls and sidebar button occupy its top inset and the location bar starts at the column's right edge.
+* Without a sidebar (§27.4) the path starts after the window controls.
 * The strip outside the controls and location path drags the window. Each button takes clicks over its whole area. The window controls keep their standard behavior.
 
 The window controls are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.

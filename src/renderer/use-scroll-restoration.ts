@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { EditorStore } from '../application/editor-store'
-import { alignRowAt, clampRowTop, onViewportScroll, viewportContent, viewportScroller } from './scroll-viewport'
+import { alignRowAt, clampRowTop, onViewportScroll, viewportContent } from './scroll-viewport'
 
 const USER_INPUT_EVENTS = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const
 
@@ -18,13 +18,12 @@ function selectedRowElement(store: EditorStore, nodeId?: string): HTMLElement | 
   return undefined
 }
 
-/** The launch place the restored row position belongs to: the selection and the active tab. */
+/** The launch place the restored row position belongs to: the selection in the notes view. */
 function launchPlaceKey(store: EditorStore): string | undefined {
   const state = store.getSnapshot()
   if (state.status !== 'ready') return undefined
-  const { tabs, active } = store.getWorkspaceTabs()
   const { currentParentId, selectedNodeId } = state.location
-  return JSON.stringify([tabs[active]?.id, currentParentId, selectedNodeId])
+  return JSON.stringify([store.isArchiveOpen(), currentParentId, selectedNodeId])
 }
 
 /**
@@ -35,8 +34,8 @@ function launchPlaceKey(store: EditorStore): string | undefined {
  * rows it has not measured, and images load after the first render, so the same pixel offset shows
  * different content. The selected row is always rendered, so the restore scrolls it back to its saved
  * distance from the top of the window and keeps re-aligning it while the page grows, until the user
- * scrolls, types, or points, or until another place is shown. A native menu command shows another
- * place without a renderer input event, and that place has its own row position (§27.1). Until then
+ * scrolls, types, or points, or until another place is shown. A native menu command can show another
+ * place, such as Archive, without a renderer input event (§27.6). Until then
  * the saved value is what a save records.
  *
  * Call this after the input bindings, so the alignment runs after their initial focus has scrolled
@@ -82,22 +81,19 @@ export function useScrollRestoration(store: EditorStore, ready: boolean): void {
       globalThis.addEventListener(type, onUserInput, { capture: true, passive: true })
     const unsubscribeScroll = onViewportScroll(onScroll)
     const unsubscribeStore = store.subscribe(onPlaceChange)
-    const unsubscribeTabs = store.subscribeWorkspaceTabs(onPlaceChange)
-    const unregister = store.registerSelectedRowTopReader(
-      (nodeId) => {
-        const row = selectedRowElement(store, nodeId)
-        if (nodeId !== undefined) return row && clampRowTop(row, row.getBoundingClientRect().top)
-        if (row === undefined) return pendingTop.current
-        return clampRowTop(row, pendingTop.current ?? row.getBoundingClientRect().top)
-      },
-      () => viewportScroller()?.scrollTop,
-    )
+    const unsubscribeView = store.subscribeWorkspaceView(onPlaceChange)
+    const unregister = store.registerSelectedRowTopReader((nodeId) => {
+      const row = selectedRowElement(store, nodeId)
+      if (nodeId !== undefined) return row && clampRowTop(row, row.getBoundingClientRect().top)
+      if (row === undefined) return pendingTop.current
+      return clampRowTop(row, pendingTop.current ?? row.getBoundingClientRect().top)
+    })
     return () => {
       observer?.disconnect()
       for (const type of USER_INPUT_EVENTS) globalThis.removeEventListener(type, onUserInput, { capture: true })
       unsubscribeScroll()
       unsubscribeStore()
-      unsubscribeTabs()
+      unsubscribeView()
       unregister()
     }
   }, [ready, store])

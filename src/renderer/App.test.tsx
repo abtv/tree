@@ -388,7 +388,7 @@ it.each([
       { roots: [{ id: 'root', text: 'Task', children: [] }] },
       { currentParentId: null, selectedNodeId: 'root' },
     )
-    renderReact(<App store={store} initialVimEnabled={vimEnabled} workspaceTabsAvailable={desktop} />)
+    renderReact(<App store={store} initialVimEnabled={vimEnabled} desktopWorkspace={desktop} />)
     await act(async () => {})
 
     fireEvent.keyDown(document.activeElement!, { key: 'P', metaKey: true, shiftKey: true })
@@ -2720,7 +2720,7 @@ describe('App', () => {
         },
         { currentParentId: null, selectedNodeId: 'sibling' },
       )
-      renderReact(<App initialVimEnabled={false} workspaceTabsAvailable={false} store={store} />)
+      renderReact(<App initialVimEnabled={false} desktopWorkspace={false} store={store} />)
 
       fireEvent.keyDown(screen.getByRole('textbox', { name: 'Node 2' }), { key: 'Backspace', metaKey: true })
 

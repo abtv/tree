@@ -23,13 +23,6 @@ export class ReturnPositions {
     this.entries.set(nodeId, { level, top })
   }
 
-  /** An independent copy, for a workspace tab opened at this place (`docs/PRODUCT.md` §27.1). */
-  public copy(): ReturnPositions {
-    const copy = new ReturnPositions()
-    this.entries.forEach((entry, nodeId) => copy.entries.set(nodeId, entry))
-    return copy
-  }
-
   /**
    * The position to restore when going back to `level` selects `nodeId`. The entry is used once; one
    * recorded in another list, such as an inline-expanded row's original level, restores nothing.

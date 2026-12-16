@@ -29,7 +29,6 @@ import {
   type LinkRange,
   type Location,
   type NodeId,
-  type PersistedWorkspaceTabs,
   type TreeNode,
 } from '../domain/document'
 import { agentAnswerOutline, agentUsageSummary } from '../domain/agent-answer'
@@ -82,7 +81,7 @@ import {
 import { EditorSaveScheduler, type SaveSchedulerResult } from './editor-save-scheduler'
 import { changeSiteFocus, locateChangeSite } from './editor-undo-focus'
 import { EditorTextSession } from './editor-text-session'
-import { markedAndStarredNodes, workspaceNodeFlags } from './starred-nodes'
+import { markedAndStarredNodes } from './starred-nodes'
 import { countDocumentNodes } from './node-count'
 import {
   NotesRecoveryRequiredError,
@@ -112,24 +111,7 @@ import {
 } from './expansion-state'
 import { departedViewOwners, releaseViews } from './expansion-view-retention'
 import { buildVisibleRows, type VisibleRow } from './visible-rows'
-import {
-  canCloseWorkspaceTab,
-  closeWorkspaceTab,
-  groupWorkspaceTabs,
-  moveWorkspaceTab,
-  openWorkspaceTab,
-  persistedWorkspaceTabs,
-  recentWorkspacePlace,
-  restoredWorkspaceTabs,
-  searchResultDestination,
-  SINGLE_WORKSPACE_TAB,
-  switchWorkspaceTab,
-  tabForNewPlace,
-  workspaceRootTab,
-  workspaceTabForParent,
-  type WorkspaceTabPlace,
-  type WorkspaceTabs,
-} from './workspace-tabs'
+import { searchResultLocation, type WorkspacePlace } from './workspace-place'
 import { ReturnPositions } from './return-positions'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
@@ -170,36 +152,24 @@ interface PendingClipboardEdit {
   expected: ReturnType<typeof pasteContent> | undefined
 }
 
-interface WorkspaceTabDestination {
+/** The notes view Archive returns to (`docs/PRODUCT.md` §27.6). */
+interface NotesDestination {
   readonly state: ReadySnapshot
-  readonly changedStructure: boolean
-  /** Some commands use the settled destination as the base for the place they finally reveal. */
-  readonly resolveFinalPlace?: ((state: ReadySnapshot) => ReadySnapshot) | undefined
-  /** Installing a saved place also changes the persisted location when used without desktop tab saving. */
-  readonly persistLocation?: true
-}
-
-interface WorkspaceTabActivation {
   readonly returnPositions: ReturnPositions
-  readonly destination?: WorkspaceTabDestination
 }
-
-type PrepareTabChange = () => number | false | undefined
 
 const EMPTY_OUTLINE: readonly TreeNode[] = [{ id: 'empty-trash', text: '', children: [] }]
 
 export class EditorStore {
   public readonly emojiHistory: EmojiHistory
-  // Each workspace tab keeps its own return positions; the active tab's are here (`docs/PRODUCT.md` §27.3).
   private returnPositions = new ReturnPositions()
-  private groupedWorkspace?: { tabs: WorkspaceTabs; parent: NodeId | null; version: number }
-  private workspaceFlags?: { document: Document; flags: ReturnType<typeof workspaceNodeFlags> }
-  private workspaceTabs: WorkspaceTabs = SINGLE_WORKSPACE_TAB
-  private nextWorkspaceTabId = 1
-  private workspaceTabLeaves = 0
-  private readonly workspaceTabListeners = new Set<() => void>()
+  /** While Archive is shown, the notes place it returns to; undefined while notes are shown. */
+  private archivePlace: WorkspacePlace | undefined
+  /** Whether Archive was opened in this session, so its separate outline keeps its place. */
+  private archiveVisited = false
+  private readonly workspaceViewListeners = new Set<() => void>()
   private readonly tabColumnListeners = new Set<() => void>()
-  private readonly workspaceTabActivationListeners = new Set<() => void>()
+  private readonly viewActivationListeners = new Set<() => void>()
   private visibleRowsCache:
     | {
         document: Document
@@ -209,11 +179,6 @@ export class EditorStore {
       }
     | undefined
   private readonly runtime = new EditorRuntimeState((state) => {
-    const grouped = this.tabsForDocument(this.workspaceTabs, state)
-    if (grouped !== this.workspaceTabs) {
-      this.workspaceTabs = grouped
-      this.emitWorkspaceTabs()
-    }
     this.imageToTextQueue.reconcile(state.document)
     this.returnPositions.retainPath(state.document, state.location.currentParentId, state.structuralVersion)
   })
@@ -237,7 +202,6 @@ export class EditorStore {
   private clipboardEditOrder = 0
   private readonly pendingEdits = new Set<Promise<void>>()
   private afterClipboardEdits: (() => void) | undefined
-  private readonly tabsToClose = new Map<number, PrepareTabChange | undefined>()
   private readonly editSeals = new Set<AbortSignal>()
   // Where the selected row sits in the window lives outside the snapshot: it changes on every scroll
   // frame and no rendered state depends on it. The renderer measures it; the store reads it when it
@@ -245,7 +209,6 @@ export class EditorStore {
   private selectedRowTop: number | undefined
   private restoredSelectedRowTop: number | undefined
   private readSelectedRowTop: ((nodeId?: NodeId) => number | undefined) | undefined
-  private readWorkspaceViewportTop: (() => number | undefined) | undefined
   private tabColumnWidth: number | undefined
   private tabColumnHidden = false
   public constructor(
@@ -269,13 +232,10 @@ export class EditorStore {
           this.captureTreeRowTop()
           const { expandedIds, starredExpandedIds } = savedExpansionViews(state.expansion)
           const selectedRowTop = this.selectedRowTop
-          const workspaceTabs =
-            this.services.workspaceTabs === true ? persistedWorkspaceTabs(this.workspaceTabs) : undefined
           const view = {
             expandedIds,
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
-            ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
             ...(this.tabColumnWidth === undefined ? {} : { tabColumnWidth: this.tabColumnWidth }),
             ...(this.tabColumnHidden ? { tabColumnHidden: true as const } : {}),
           }
@@ -376,160 +336,88 @@ export class EditorStore {
     return runGlobalSearch(state.document, query, publish)
   }
 
-  public getWorkspaceTabs = (): WorkspaceTabs => this.workspaceTabs
+  /** Whether Archive is shown in the main view instead of the notes (`docs/PRODUCT.md` §27.6). */
+  public isArchiveOpen = (): boolean => this.archivePlace !== undefined
 
-  public subscribeWorkspaceTabs = (listener: () => void): (() => void) => {
-    this.workspaceTabListeners.add(listener)
-    return () => this.workspaceTabListeners.delete(listener)
+  /** Whether Archive was opened in this session; its outline then keeps its place until Tree quits. */
+  public wasArchiveOpened = (): boolean => this.archiveVisited
+
+  public subscribeWorkspaceView = (listener: () => void): (() => void) => {
+    this.workspaceViewListeners.add(listener)
+    return () => this.workspaceViewListeners.delete(listener)
   }
 
-  /** Lets the editor end its current input mode after pending edits finish and before a different tab is installed. */
-  public onWorkspaceTabActivation = (listener: () => void): (() => void) => {
-    this.workspaceTabActivationListeners.add(listener)
-    return () => this.workspaceTabActivationListeners.delete(listener)
+  /** Lets the editor end its current input mode after pending edits finish and before the other view is installed. */
+  public onViewActivation = (listener: () => void): (() => void) => {
+    this.viewActivationListeners.add(listener)
+    return () => this.viewActivationListeners.delete(listener)
   }
 
   /**
-   * Opens a workspace tab at the current place, after the active tab, and activates it
-   * (`docs/PRODUCT.md` §27.1). `cursor` is the live caret of the tab being left.
+   * Shows Archive in the main view (`docs/PRODUCT.md` §27.6). The notes keep their place for the return;
+   * `cursor` is the live caret there.
    */
-  public openWorkspaceTab(cursor: number, view?: 'trash'): void {
-    if (view === 'trash' && !this.services.workspaceTabs) return
-    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openWorkspaceTab(leaving, view))) return
-    if (view === 'trash') {
-      const existing = this.workspaceTabs.tabs.findIndex((tab) => tab.trash)
-      if (existing >= 0) {
-        this.switchWorkspaceTab(existing, cursor)
-        return
-      }
-    }
+  public openArchive(cursor: number): void {
+    if (this.services.desktopWorkspace !== true || this.archivePlace !== undefined) return
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openArchive(leaving))) return
     this.finishPendingEdits()
     this.endTextSession()
-    const leaving = this.captureWorkspacePlace(this.runtime.ready(), cursor)
-    const next = openWorkspaceTab(this.workspaceTabs, this.nextWorkspaceTabId++, leaving, view === 'trash')
-    this.publishWorkspaceTabs(next, { returnPositions: this.returnPositions.copy() })
+    const place = this.captureWorkspacePlace(this.runtime.ready(), cursor)
+    this.viewActivationListeners.forEach((listener) => listener())
+    this.archivePlace = place
+    this.archiveVisited = true
+    this.emitWorkspaceView()
   }
 
-  public showRootTab(cursor: number): void {
-    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showRootTab(leaving))) return
-    const state = this.runtime.ready()
-    const existing = workspaceRootTab(this.workspaceTabs, state.document, state.location)
-    if (existing === this.workspaceTabs.active) return
-    if (existing !== undefined) {
-      this.switchWorkspaceTab(existing, cursor)
-      return
-    }
-
+  /** Returns from Archive to the notes place it was opened from (`docs/PRODUCT.md` §27.6). */
+  public closeArchive(): void {
+    if (this.archivePlace === undefined) return
+    if (this.deferWorkspaceNavigation(undefined, () => this.closeArchive())) return
     this.finishPendingEdits()
     this.endTextSession()
-    const current = this.runtime.ready()
-    const origin = current.location
-    const location = ancestorNavigationTransition(current.document, origin, null)?.location ?? origin
-    this.showWorkspaceDestination(current, cursor, {
-      state: this.searchResultState(current, location),
-      changedStructure: true,
-      persistLocation: true,
+    const place = this.archivePlace
+    this.showNotes({
+      state: this.workspacePlaceState(this.runtime.ready(), place),
+      returnPositions: place.returnPositions,
     })
   }
 
-  private showWorkspaceDestination(
-    state: ReadySnapshot,
-    cursor: number,
-    destination: WorkspaceTabDestination,
-    returnPositions = this.returnPositions.copy(),
-  ): void {
-    const tabs = this.workspaceTabs
-    const parent = destination.state.location.currentParentId
-    // Undo can restore a flagged node before its background tab exists.
-    const restored =
-      destination.state.document !== state.document && parent !== null
-        ? locateNode(destination.state.document, parent)?.node
-        : undefined
-    const ordinary = tabForNewPlace(tabs, restored)
-    let next = tabs
-    if (ordinary !== tabs.active) {
-      const leaving = this.captureWorkspacePlace(state, cursor)
-      next =
-        ordinary === undefined
-          ? openWorkspaceTab(tabs, this.nextWorkspaceTabId++, leaving)
-          : switchWorkspaceTab(tabs, ordinary, leaving)!.tabs
-    }
-
-    this.publishWorkspaceTabs(next, { returnPositions, destination })
-  }
-
-  /**
-   * Closes a workspace tab, by default the active one (`docs/PRODUCT.md` §27.1). The last tab and tabs for starred or marked nodes stay; a refused close leaves pending edits and the text session untouched.
-   */
-  public closeWorkspaceTab(index = this.workspaceTabs.active, prepare?: PrepareTabChange): boolean {
-    if (!canCloseWorkspaceTab(this.workspaceTabs, index)) return false
-    const id = this.workspaceTabs.tabs[index]!.id
-    if (this.pendingEdits.size > 0 && this.services.workspaceTabs === true) {
-      this.tabsToClose.set(id, prepare)
-      return true
-    }
-    if (index === this.workspaceTabs.active) {
-      if (prepare?.() === false) return false
-      this.finishPendingEdits()
-      this.endTextSession()
-    }
-    const position = this.workspaceTabs.tabs[index]?.id === id ? index : this.workspaceTabIndex(id)
-    const closed = closeWorkspaceTab(this.workspaceTabs, position)
-    if (closed === undefined) return false
-    if (closed.show === undefined) this.publishWorkspaceTabs(closed.tabs)
-    else this.enterWorkspaceTab(this.runtime.ready(), closed.tabs, closed.show)
-    return true
-  }
-
-  /** Activates another workspace tab (`docs/PRODUCT.md` §27.2). `cursor` is the live caret of the tab being left. */
-  public switchWorkspaceTab(index: number, cursor: number, prepare?: PrepareTabChange): void {
-    const target = this.workspaceTabs.tabs[index]
-    if (!target) return
-    if (index === this.workspaceTabs.active) {
-      this.afterClipboardEdits = undefined
+  /** The house button: the notes Top level, also from Archive (`docs/PRODUCT.md` §2.2). */
+  public showNotesRoot(cursor: number): void {
+    const place = this.archivePlace
+    if (place === undefined) {
+      this.navigateToRoot(cursor)
       return
     }
-    const id = target.id
-    if (
-      this.deferWorkspaceNavigation(cursor, (leaving) =>
-        this.activateWorkspaceTab(this.workspaceTabIndex(id), leaving, prepare, true),
-      )
-    )
-      return
-    this.activateWorkspaceTab(index, cursor, prepare, false)
-  }
-
-  private activateWorkspaceTab(
-    index: number,
-    cursor: number,
-    prepare: PrepareTabChange | undefined,
-    afterEdit: boolean,
-  ): void {
-    const target = this.workspaceTabs.tabs[index]
-    if (!target || index === this.workspaceTabs.active) return
-    const prepared = prepare?.()
-    if (prepared === false) return
+    if (this.deferWorkspaceNavigation(cursor, (leaving) => this.showNotesRoot(leaving))) return
     this.finishPendingEdits()
     this.endTextSession()
-    const state = this.runtime.ready()
-    const position = this.workspaceTabs.tabs[index]?.id === target.id ? index : this.workspaceTabIndex(target.id)
-    const switched = switchWorkspaceTab(
-      this.workspaceTabs,
-      position,
-      // The clipboard edit has published its caret before React paints it in the source field.
-      this.captureWorkspacePlace(state, afterEdit ? cursor : (prepared ?? cursor)),
-    )
-    if (switched === undefined) return
-    this.enterWorkspaceTab(state, switched.tabs, switched.show)
+    const current = this.runtime.ready()
+    const transition = ancestorNavigationTransition(current.document, current.location, null)
+    this.showNotes({
+      state:
+        transition === undefined
+          ? this.workspacePlaceState(current, place)
+          : { ...current, location: transition.location, focus: this.returnFocus(transition, place.returnPositions) },
+      returnPositions: place.returnPositions,
+    })
   }
 
-  private workspaceTabIndex(id: number): number {
-    return this.workspaceTabs.tabs.findIndex((tab) => tab.id === id)
+  /** Installs a notes place, leaving Archive when it is shown. The location waits for the next save (§16.1). */
+  private showNotes(destination: NotesDestination): void {
+    const leavingArchive = this.archivePlace !== undefined
+    if (leavingArchive) this.viewActivationListeners.forEach((listener) => listener())
+    this.archivePlace = undefined
+    this.returnPositions = destination.returnPositions
+    this.runtime.installReady(destination.state, true)
+    this.markPersistedChange()
+    this.runtime.emit()
+    if (leavingArchive) this.emitWorkspaceView()
   }
 
   /** Keep only the latest requested destination while a cut or paste can still publish its place and caret. */
   private deferWorkspaceNavigation(cursor: number | undefined, navigate: (cursor: number) => void): boolean {
-    if (this.services.workspaceTabs !== true || this.pendingEdits.size === 0) return false
+    if (this.services.desktopWorkspace !== true || this.pendingEdits.size === 0) return false
     const token = this.runtime.ready().focus.token
     this.afterClipboardEdits = () => {
       const focus = this.runtime.ready().focus
@@ -538,20 +426,20 @@ export class EditorStore {
     return true
   }
 
-  /** The width the workspace tab column was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
+  /** The width the sidebar was dragged to (`docs/PRODUCT.md` §27.4), or undefined for the default. */
   public getTabColumnWidth = (): number | undefined => this.tabColumnWidth
 
   /**
-   * Records a dragged tab column width. Like a tab move, it changes nothing in the document or a place and
-   * waits for the next ordinary save (§27.1). Only hosts with workspace tabs keep it.
+   * Records a dragged sidebar width. It changes nothing in the document or the place and waits for the next
+   * ordinary save. Only the desktop workspace keeps it.
    */
   public setTabColumnWidth(width: number): void {
-    if (this.services.workspaceTabs !== true || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
+    if (this.services.desktopWorkspace !== true || !isTabColumnWidth(width) || width === this.tabColumnWidth) return
     this.tabColumnWidth = width
     this.markPersistedChange()
   }
 
-  /** Whether the user hid the workspace tab column (`docs/PRODUCT.md` §27.4). */
+  /** Whether the user hid the sidebar (`docs/PRODUCT.md` §27.4). */
   public isTabColumnHidden = (): boolean => this.tabColumnHidden
 
   public subscribeTabColumn = (listener: () => void): (() => void) => {
@@ -560,105 +448,39 @@ export class EditorStore {
   }
 
   /**
-   * Hides or shows the workspace tab column. The choice holds for tabs opened later and waits for the next
-   * ordinary save, like a tab move (§27.1). Only hosts with workspace tabs keep it.
+   * Hides or shows the sidebar. The choice waits for the next ordinary save. Only the desktop workspace
+   * keeps it.
    */
   public toggleTabColumn(): void {
-    if (this.services.workspaceTabs !== true) return
+    if (this.services.desktopWorkspace !== true) return
     this.tabColumnHidden = !this.tabColumnHidden
     this.markPersistedChange()
     this.tabColumnListeners.forEach((listener) => listener())
   }
 
-  /** Moves a workspace tab to another position; the same tab stays active. */
-  public moveWorkspaceTab(from: number, to: number): void {
-    const moved = moveWorkspaceTab(this.workspaceTabs, from, to)
-    if (moved !== this.workspaceTabs) this.publishWorkspaceTabs(moved)
+  private emitWorkspaceView(): void {
+    this.workspaceViewListeners.forEach((listener) => listener())
   }
 
-  /**
-   * Installs the active place and tab list before notifying either set of subscribers. List-only changes
-   * keep the editor snapshot. Persisted changes wait for the next ordinary save (`docs/PRODUCT.md` §16.1).
-   */
-  private publishWorkspaceTabs(next: WorkspaceTabs, activation?: WorkspaceTabActivation): void {
-    const destination = activation?.destination
-    if (next.tabs[next.active]!.id !== this.workspaceTabs.tabs[this.workspaceTabs.active]!.id)
-      this.workspaceTabActivationListeners.forEach((listener) => listener())
-    if (destination !== undefined) {
-      this.runtime.installReady(destination.state, destination.changedStructure)
-      if (destination.resolveFinalPlace !== undefined)
-        this.runtime.installReady(destination.resolveFinalPlace(this.runtime.ready()), true)
-    }
-    if (activation !== undefined) this.returnPositions = activation.returnPositions
-    const state = this.runtime.ready()
-    this.workspaceTabs = this.tabsForDocument(next, state)
-    if (this.services.workspaceTabs === true || destination?.persistLocation === true) this.markPersistedChange()
-    if (destination !== undefined) this.runtime.emit()
-    this.emitWorkspaceTabs()
-  }
-
-  private tabsForDocument(tabs: WorkspaceTabs, state: ReadySnapshot): WorkspaceTabs {
-    if (this.services.workspaceTabs !== true) return tabs
-    const parent = state.location.currentParentId
-    const version = state.structuralVersion
-    const cached = this.groupedWorkspace
-    if (cached?.tabs === tabs && cached.parent === parent && cached.version === version) return tabs
-    if (this.workspaceFlags?.document !== state.document)
-      this.workspaceFlags = { document: state.document, flags: workspaceNodeFlags(state.document) }
-    const grouped = groupWorkspaceTabs(
-      tabs,
-      state.document,
-      this.workspaceFlags.flags,
-      parent,
-      () => this.nextWorkspaceTabId++,
-    )
-    this.groupedWorkspace = { tabs: grouped, parent, version }
-    return grouped
-  }
-
-  private emitWorkspaceTabs(): void {
-    this.workspaceTabListeners.forEach((listener) => listener())
-  }
-
-  private captureWorkspacePlace(state: ReadySnapshot, cursor: number): WorkspaceTabPlace {
+  private captureWorkspacePlace(state: ReadySnapshot, cursor: number): WorkspacePlace {
     const rowTop = this.treeRowTop()
-    const viewportTop = this.readWorkspaceViewportTop?.()
     return {
       location: state.location,
       cursor,
       ...(rowTop === undefined || !Number.isFinite(rowTop) ? {} : { rowTop }),
-      ...(viewportTop === undefined || !Number.isFinite(viewportTop) ? {} : { viewportTop }),
       returnPositions: this.returnPositions,
-      leftOrder: this.workspaceTabLeaves++,
     }
   }
 
   /**
-   * Shows a stored tab place over the current document (`docs/PRODUCT.md` §27.3). Another tab may have
-   * changed the document or the shared folds meanwhile: a place that is no longer valid keeps its current
-   * parent with the heading selected while that parent exists, and otherwise shows the top level; a
-   * selection that a fold now hides moves to its nearest displayed ancestor (§2.4).
+   * Shows a kept place over the current document. Archive may have changed the document or the shared folds
+   * meanwhile: a place that is no longer valid keeps its current parent with the heading selected while that
+   * parent exists, and otherwise shows the top level; a selection that a fold now hides moves to its nearest
+   * displayed ancestor (§2.4).
    */
-  private enterWorkspaceTab(
-    state: ReadySnapshot,
-    tabs: WorkspaceTabs,
-    place: WorkspaceTabPlace,
-    resolveFinalPlace?: (state: ReadySnapshot) => ReadySnapshot,
-  ): void {
-    this.publishWorkspaceTabs(tabs, {
-      returnPositions: place.returnPositions,
-      destination: {
-        state: this.workspacePlaceState(state, place),
-        changedStructure: true,
-        resolveFinalPlace,
-        persistLocation: true,
-      },
-    })
-  }
-
   private workspacePlaceState(
     state: ReadySnapshot,
-    place: Pick<WorkspaceTabPlace, 'location' | 'cursor' | 'rowTop'>,
+    place: Pick<WorkspacePlace, 'location' | 'cursor' | 'rowTop'>,
   ): ReadySnapshot {
     const valid = isValidLocation(state.document, place.location)
 
@@ -719,7 +541,8 @@ export class EditorStore {
   }
 
   private captureTreeRowTop(): void {
-    const measured = this.treeRowTop()
+    // While Archive is shown the notes are not rendered; the place kept for the return holds their row.
+    const measured = this.archivePlace === undefined ? this.treeRowTop() : this.archivePlace.rowTop
     if (measured !== undefined && Number.isFinite(measured)) this.selectedRowTop = Math.max(0, Math.round(measured))
   }
 
@@ -727,16 +550,10 @@ export class EditorStore {
    * Registers the renderer's measurement of the selected row's distance from the top of the window.
    * It is read whenever state is captured for a save; `undefined` keeps the last known value.
    */
-  public registerSelectedRowTopReader(
-    read: (nodeId?: NodeId) => number | undefined,
-    readViewportTop?: () => number | undefined,
-  ): () => void {
+  public registerSelectedRowTopReader(read: (nodeId?: NodeId) => number | undefined): () => void {
     this.readSelectedRowTop = read
-    this.readWorkspaceViewportTop = readViewportTop
     return () => {
-      if (this.readSelectedRowTop !== read) return
-      this.readSelectedRowTop = undefined
-      this.readWorkspaceViewportTop = undefined
+      if (this.readSelectedRowTop === read) this.readSelectedRowTop = undefined
     }
   }
 
@@ -935,14 +752,13 @@ export class EditorStore {
       this.agentRequests.set(key, { ...request, activity })
       this.publishAgentRequests()
     })
-    const tabId = this.activeWorkspaceTabId()
-    this.agentRequests.set(conversation, { conversation, nodeId, tabId, startedAt: this.services.now?.() ?? 0 })
+    this.agentRequests.set(conversation, { conversation, nodeId, startedAt: this.services.now?.() ?? 0 })
     this.publishAgentRequests()
     try {
       const answer = await askAgent(prompt, conversation)
       // Main may have sent the answer before the cancel reached it.
       if (this.agentCanceled.has(conversation)) {
-        this.showAgentNotice('Claude request canceled.', tabId)
+        this.showAgentNotice('Claude request canceled.')
         return
       }
       if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return
@@ -963,11 +779,10 @@ export class EditorStore {
         pending.push(...next.children)
       }
       this.applyStructural(document, state.location, state.focus, expansion)
-      if (answer.usage !== undefined) this.showAgentNotice(agentUsageSummary(answer.usage), tabId)
+      if (answer.usage !== undefined) this.showAgentNotice(agentUsageSummary(answer.usage))
     } catch (error) {
-      // Results go to the tab that asked, even when another tab is active now.
-      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.', tabId)
-      else this.showAgentNotice(`Claude: ${messageOf(error)}`, tabId)
+      if (this.agentCanceled.has(conversation)) this.showAgentNotice('Claude request canceled.')
+      else this.showAgentNotice(`Claude: ${messageOf(error)}`)
     } finally {
       this.agentRequests.delete(conversation)
       this.agentCanceled.delete(conversation)
@@ -996,34 +811,22 @@ export class EditorStore {
   private readonly agentRequests = new Map<string, AgentRequestView>()
   private readonly agentCanceled = new Set<string>()
   private agentProgressSubscription: (() => void) | undefined
-  private readonly agentNoticeTimers = new Map<number, unknown>()
+  private agentNoticeTimer: unknown
 
-  private activeWorkspaceTabId(): number {
-    return this.workspaceTabs.tabs[this.workspaceTabs.active]!.id
-  }
-
-  /** Shows a short status notice in one workspace tab; it clears itself. */
-  private showAgentNotice(message: string, tabId = this.activeWorkspaceTabId()): void {
+  /** Shows a short Claude status notice; it clears itself. */
+  private showAgentNotice(message: string): void {
     if (this.runtime.snapshot.status !== 'ready') return
-    const notices = { ...this.runtime.snapshot.agentNotices, [tabId]: message }
-    this.runtime.snapshot = { ...this.runtime.snapshot, agentNotices: notices }
+    this.runtime.snapshot = { ...this.runtime.snapshot, agentNotice: message }
     this.runtime.emit()
-    const previous = this.agentNoticeTimers.get(tabId)
-    if (previous !== undefined) this.clock.clearTimeout(previous)
-    this.agentNoticeTimers.set(
-      tabId,
-      this.clock.setTimeout(() => {
-        this.agentNoticeTimers.delete(tabId)
-        if (this.runtime.snapshot.status !== 'ready' || this.runtime.snapshot.agentNotices === undefined) return
-        const remaining = { ...this.runtime.snapshot.agentNotices }
-        delete remaining[tabId]
-        const next = { ...this.runtime.snapshot }
-        if (Object.keys(remaining).length > 0) next.agentNotices = remaining
-        else delete next.agentNotices
-        this.runtime.snapshot = next
-        this.runtime.emit()
-      }, AGENT_NOTICE_MILLISECONDS),
-    )
+    if (this.agentNoticeTimer !== undefined) this.clock.clearTimeout(this.agentNoticeTimer)
+    this.agentNoticeTimer = this.clock.setTimeout(() => {
+      this.agentNoticeTimer = undefined
+      if (this.runtime.snapshot.status !== 'ready' || this.runtime.snapshot.agentNotice === undefined) return
+      const next = { ...this.runtime.snapshot }
+      delete next.agentNotice
+      this.runtime.snapshot = next
+      this.runtime.emit()
+    }, AGENT_NOTICE_MILLISECONDS)
   }
 
   private publishAgentRequests(): void {
@@ -1109,9 +912,9 @@ export class EditorStore {
       // fallback below are defenses for the optional type only; no supported input reaches them.
       this.selectedRowTop = parsed.view?.selectedRowTop
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
-      // As with the tabs, a host without workspace tabs drops the saved column width on its next save.
-      this.tabColumnWidth = this.services.workspaceTabs === true ? parsed.view?.tabColumnWidth : undefined
-      this.tabColumnHidden = this.services.workspaceTabs === true && parsed.view?.tabColumnHidden === true
+      // A host without the desktop sidebar drops its saved width and hidden choice on its next save.
+      this.tabColumnWidth = this.services.desktopWorkspace === true ? parsed.view?.tabColumnWidth : undefined
+      this.tabColumnHidden = this.services.desktopWorkspace === true && parsed.view?.tabColumnHidden === true
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,
@@ -1123,10 +926,7 @@ export class EditorStore {
           Object.entries(parsed.view?.starredExpandedIds ?? {}),
         ),
       })
-      const savedTabs = this.services.workspaceTabs === true ? parsed.view?.workspaceTabs : undefined
-      if (savedTabs !== undefined) this.restoreWorkspaceTabs(savedTabs)
       this.runtime.emit()
-      if (savedTabs !== undefined) this.emitWorkspaceTabs()
       this.queueAttachmentCleanup()
       // Startup does not wait for the image headers (`docs/PRODUCT.md` §17).
       void this.backfillAttachmentSizes()
@@ -1138,18 +938,6 @@ export class EditorStore {
       }
       this.runtime.emit()
     }
-  }
-
-  /**
-   * Reopens the saved workspace tabs at launch (`docs/PRODUCT.md` §27.1). The active tab is already at the
-   * saved location.
-   */
-  private restoreWorkspaceTabs(saved: PersistedWorkspaceTabs): void {
-    const tabs = restoredWorkspaceTabs(saved)
-    // Startup publishes the restored list and place together, without marking either for saving.
-    this.workspaceTabs = tabs
-    this.nextWorkspaceTabId = tabs.tabs.length
-    this.workspaceTabLeaves = tabs.tabs.length
   }
 
   /**
@@ -1435,14 +1223,6 @@ export class EditorStore {
     return true
   }
 
-  private switchToOpenPlace(parentId: NodeId | null, cursor: number): boolean {
-    if (this.services.workspaceTabs !== true) return false
-    const existing = workspaceTabForParent(this.workspaceTabs, parentId)
-    if (existing === undefined) return false
-    this.switchWorkspaceTab(existing, cursor)
-    return true
-  }
-
   public enter(cursor?: number, targetId?: NodeId): void {
     const state = this.runtime.ready()
     const location = targetId === undefined ? state.location : { ...state.location, selectedNodeId: targetId }
@@ -1451,52 +1231,36 @@ export class EditorStore {
 
   /**
    * Shows and selects a Search target (`docs/PRODUCT.md` §20.14): a target with children is entered and
-   * selected as the editable parent heading; a leaf is selected within its parent unless it has its own desktop tab. An
-   * open tab that already shows that location takes priority over the ordinary tab; `cursor` is the live caret
-   * that the place being left records. Without tabs `cursor` is unused. `firstMatch` is where the query first
-   * matches the target's own text: the caret goes to the character there, in every case below.
+   * selected as the editable parent heading; a leaf is selected within its parent unless the desktop main view
+   * already shows it as the current parent. A live result shown from Archive returns to the notes. `cursor` is
+   * the live caret where Search opened. `firstMatch` is where the query first matches the target's own text:
+   * the caret goes to the character there, in every case below.
    */
   public openSearchResult(nodeId: NodeId, cursor?: number, firstMatch?: number): void {
     if (this.deferWorkspaceNavigation(cursor, (leaving) => this.openSearchResult(nodeId, leaving, firstMatch))) return
-    const tabs = this.services.workspaceTabs === true
-    if (tabs) this.finishPendingEdits()
+    const desktop = this.services.desktopWorkspace === true
+    if (desktop) this.finishPendingEdits()
     const found = locateNode(this.runtime.ready().document, nodeId)
     if (found === undefined) return
 
     this.endTextSession()
     const current = this.runtime.ready()
-    const { location, tab } = searchResultDestination(found, current.location, tabs ? this.workspaceTabs : undefined)
+    const location = desktop
+      ? searchResultLocation(found, current.location)
+      : searchResultLocation(found, { currentParentId: null, selectedNodeId: nodeId })
     // Segment only the chosen node's text: a match can start inside a visible character.
     const match = firstMatch === undefined ? undefined : characterStart(found.node.text, firstMatch)
-    if (tabs) {
-      const leavingCursor = cursor ?? current.focus.cursor
-      if (tab === this.workspaceTabs.active) {
-        this.runtime.replaceReady(this.revealSearchSelection(current, location, leavingCursor, match))
-        if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
-        return
-      }
-
-      if (tab !== undefined) {
-        const leaving = this.captureWorkspacePlace(current, leavingCursor)
-        const switched = switchWorkspaceTab(this.workspaceTabs, tab, leaving)!
-        this.enterWorkspaceTab(current, switched.tabs, switched.show, (shown) => {
-          if (shown.location.selectedNodeId === nodeId && match === undefined) return shown
-          return this.revealSearchSelection(
-            shown,
-            { ...shown.location, selectedNodeId: nodeId },
-            0,
-            match,
-            switched.show.viewportTop,
-          )
-        })
-        return
-      }
-
-      this.showWorkspaceDestination(current, leavingCursor, {
+    const archive = this.archivePlace
+    if (archive !== undefined) {
+      this.showNotes({
         state: this.searchResultState(current, location, match),
-        changedStructure: true,
-        persistLocation: true,
+        returnPositions: archive.returnPositions,
       })
+      return
+    }
+    if (desktop && location.currentParentId === current.location.currentParentId) {
+      this.runtime.replaceReady(this.revealSearchSelection(current, location, cursor ?? current.focus.cursor, match))
+      if (current.location.selectedNodeId !== nodeId) this.markPersistedChange()
       return
     }
     this.runtime.replaceReady(this.searchResultState(current, location, match), true)
@@ -1509,7 +1273,6 @@ export class EditorStore {
     location: Location,
     cursor: number,
     match: number | undefined,
-    viewportTop?: number,
   ): ReadySnapshot {
     const sameNode = state.location.selectedNodeId === location.selectedNodeId
     return {
@@ -1519,7 +1282,6 @@ export class EditorStore {
         ...this.runtime.newFocus(location.selectedNodeId, match ?? (sameNode ? cursor : 0)),
         revealOnlyIfNeeded: true,
         ...(match === undefined ? {} : { revealLine: true as const }),
-        ...(viewportTop === undefined ? {} : { restoreViewportTop: viewportTop }),
       },
     }
   }
@@ -1557,14 +1319,9 @@ export class EditorStore {
       })
     )
       return
-    const leavingCursor = cursor ?? this.runtime.ready().focus.cursor
-    if (this.switchToOpenPlace(transition.location.currentParentId, leavingCursor)) return
-    const active = this.workspaceTabs.tabs[this.workspaceTabs.active]!
-    const keepSource = this.services.workspaceTabs === true && active.flag !== undefined
-    if (keepSource) this.finishPendingEdits()
     const state = this.runtime.ready()
     this.endTextSession()
-    const positions = keepSource ? this.returnPositions.copy() : this.returnPositions
+    const positions = this.returnPositions
     const entered = transition.location.currentParentId
     if (direction === 'down' && entered !== null) {
       const rowTop = this.readSelectedRowTop?.(entered === state.location.selectedNodeId ? undefined : entered)
@@ -1576,15 +1333,6 @@ export class EditorStore {
         ? this.returnFocus(transition, positions)
         : this.runtime.newFocus(transition.focus.nodeId, transition.focus.cursor)
     const next = { ...state, location: transition.location, focus }
-    if (keepSource) {
-      this.showWorkspaceDestination(
-        state,
-        leavingCursor,
-        { state: next, changedStructure: true, persistLocation: true },
-        positions,
-      )
-      return
-    }
     this.runtime.replaceReady(next, true)
     this.markPersistedChange()
   }
@@ -1736,7 +1484,7 @@ export class EditorStore {
       state.document,
       state.location,
       this.createId,
-      this.services.workspaceTabs,
+      this.services.desktopWorkspace,
     )
     if (transition === undefined) return false
     this.applyStructural(
@@ -1761,7 +1509,7 @@ export class EditorStore {
       state.location,
       count,
       this.createId,
-      this.services.workspaceTabs,
+      this.services.desktopWorkspace,
     )
     if (result === undefined) return undefined
     const { transition, removed } = result
@@ -1780,7 +1528,7 @@ export class EditorStore {
   public showDeletedNodes(roots: readonly TreeNode[] | undefined, active: boolean, history = false): void {
     if (!this.services.readOnly) return
     const previous = this.runtime.snapshot
-    // A restored background tab should not index the archive before the first visit.
+    // The outline store is created on the first visit, so the archive is never indexed before Archive is shown.
     if (!active && previous.status === 'loading') return
     const document = { roots: roots?.length ? roots : EMPTY_OUTLINE }
     const first = document.roots[0]!.id
@@ -1791,7 +1539,7 @@ export class EditorStore {
 
       if (!active) {
         // A history step involving notes adds or removes whole archive roots. Find the changed
-        // sibling now, but defer indexing and activating its expansion view until the tab opens.
+        // sibling now, but defer indexing and activating its expansion view until Archive is shown again.
         const site = history ? locateChangeSite(previous.document, document) : undefined
         const place = this.pendingArchivePlace ?? {
           location: previous.location,
@@ -1833,7 +1581,7 @@ export class EditorStore {
     const state = this.runtime.ready()
     if (
       this.isPersistenceLocked() ||
-      !this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash ||
+      this.archivePlace === undefined ||
       view.status !== 'ready' ||
       view.document.roots !== state.document.trash
     )
@@ -1942,7 +1690,7 @@ export class EditorStore {
       !this.isPersistenceLocked(),
       this.createId,
       repeat,
-      this.services.workspaceTabs,
+      this.services.desktopWorkspace,
     )
     if (result.kind === 'none') return undefined
     if (result.kind === 'rejected') {
@@ -2058,7 +1806,7 @@ export class EditorStore {
         state.location,
         cursor,
         (id) => state.expansion.expandedIds.has(id),
-        this.services.workspaceTabs,
+        this.services.desktopWorkspace,
       ) ?? joinPreviousTextTransition(state.document, state.location, cursor)
     if (transition === undefined) return false
     this.applyStructural(
@@ -2076,7 +1824,7 @@ export class EditorStore {
       state.document,
       state.location,
       (id) => state.expansion.expandedIds.has(id),
-      this.services.workspaceTabs,
+      this.services.desktopWorkspace,
     )
     if (transition === undefined) return false
     this.applyStructural(
@@ -2197,9 +1945,6 @@ export class EditorStore {
       if (this.pendingEdits.size === 0) {
         const navigate = this.afterClipboardEdits
         this.afterClipboardEdits = undefined
-        const closings = [...this.tabsToClose]
-        this.tabsToClose.clear()
-        for (const [id, prepare] of closings) this.closeWorkspaceTab(this.workspaceTabIndex(id), prepare)
         navigate?.()
         this.services.onPendingEditsChanged?.(false)
       }
@@ -2306,18 +2051,18 @@ export class EditorStore {
     return this.history.canRedo
   }
 
-  public undo(cursor?: number): void {
+  public undo(): void {
     this.endTextSession()
     const state = this.runtime.ready()
     if (this.isPersistenceLocked()) return
     const previous = this.history.undo(state.document, state.location)
     if (previous === undefined) return
-    this.applyHistoryState(state, previous, cursor ?? state.focus.cursor)
+    this.applyHistoryState(state, previous)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
 
-  public redo(cursor?: number): void {
+  public redo(): void {
     // A redo entry exists only after an undo, which ended the session, and any edit that could
     // restart one first begins a history entry that discards the redo branch. The session is
     // therefore already closed here; the call states the boundary and removing it changes nothing.
@@ -2326,7 +2071,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return
     const next = this.history.redo(state.document, state.location)
     if (next === undefined) return
-    this.applyHistoryState(state, next, cursor ?? state.focus.cursor)
+    this.applyHistoryState(state, next)
     this.markPersistedChange()
     this.queueAttachmentCleanup()
   }
@@ -2340,60 +2085,24 @@ export class EditorStore {
    * where Vim leaves it after undo and redo. The reconciled prior location is used
    * only when the two snapshots hold no locatable difference.
    */
-  private applyHistoryState(state: ReadySnapshot, restored: HistoryRestore, cursor: number): void {
+  private applyHistoryState(state: ReadySnapshot, restored: HistoryRestore): void {
     const { document, location, archiveOnly } = restored
     // Retention consumes the views history released, so it runs once.
     const expansion = this.retainedExpansion(state.expansion, document)
-    if (archiveOnly && this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash) {
+    const archive = this.archivePlace
+    if (archive === undefined) {
+      this.runtime.replaceReady(this.historyState(state, document, location, expansion), true)
+      return
+    }
+    // Undo and Redo in Archive stay there for a change confined to deleted branches (`docs/PRODUCT.md` §27.6).
+    if (archiveOnly) {
       this.runtime.replaceReady({ ...state, document, expansion }, true)
       return
     }
-    this.installStructuralChange(state, this.historyState(state, document, location, expansion), cursor)
-  }
-
-  /** If a structural edit removes the active tab's node, prefer the tab already showing the new location. */
-  private installStructuralChange(previous: ReadySnapshot, next: ReadySnapshot, historyCursor?: number): void {
-    const oldParent = previous.location.currentParentId
-    const historyFromTrash = historyCursor !== undefined && this.workspaceTabs.tabs[this.workspaceTabs.active]!.trash
-    if (this.services.workspaceTabs === true && (historyFromTrash || oldParent !== next.location.currentParentId)) {
-      const sourceGone = oldParent !== null && !locateNode(next.document, oldParent)
-      if (!sourceGone && historyCursor === undefined && !this.workspaceTabs.tabs[this.workspaceTabs.active]!.flag) {
-        this.runtime.replaceReady(next, true)
-        return
-      }
-      const existing = workspaceTabForParent(this.workspaceTabs, next.location.currentParentId)
-      if ((historyCursor !== undefined || !sourceGone) && existing === undefined) {
-        this.showWorkspaceDestination(previous, historyCursor ?? previous.focus.cursor, {
-          state: next,
-          changedStructure: true,
-          persistLocation: true,
-        })
-        return
-      }
-      const survivor =
-        existing ??
-        recentWorkspacePlace(
-          this.workspaceTabs,
-          ({ location }) =>
-            location.currentParentId === null || locateNode(next.document, location.currentParentId) !== undefined,
-        )
-      if (survivor !== undefined) {
-        const switched = switchWorkspaceTab(
-          this.workspaceTabs,
-          survivor,
-          this.captureWorkspacePlace(previous, historyCursor ?? previous.focus.cursor),
-        )!
-        this.publishWorkspaceTabs(switched.tabs, {
-          returnPositions: switched.show.returnPositions,
-          destination: {
-            state: existing !== undefined ? next : this.workspacePlaceState(next, switched.show),
-            changedStructure: true,
-          },
-        })
-        return
-      }
-    }
-    this.runtime.replaceReady(next, true)
+    this.showNotes({
+      state: this.historyState(state, document, location, expansion),
+      returnPositions: archive.returnPositions,
+    })
   }
 
   private historyState(
@@ -2429,7 +2138,7 @@ export class EditorStore {
     if (this.isPersistenceLocked()) return false
     if (this.history.begin(state.document, document)) this.queueAttachmentCleanup()
     const retained = this.retainedExpansion(expansion, document)
-    this.installStructuralChange(state, { ...state, document, location, focus, expansion: retained })
+    this.runtime.replaceReady({ ...state, document, location, focus, expansion: retained }, true)
     this.markPersistedChange()
     return true
   }

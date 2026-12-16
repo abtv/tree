@@ -73,7 +73,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     shutdown: vi.fn(() => null),
   }
   const setNotesMenuState = vi.fn()
-  const setTabMenuState = vi.fn()
+  const setWorkspaceMenuState = vi.fn()
   const setOutlineMenuState = vi.fn()
   const setAppUpdateBlocked = vi.fn()
   const getUpdateCommands = vi.fn<NonNullable<IpcHandlerDependencies['getUpdateCommands']>>(() => ({
@@ -112,7 +112,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     setNoteSize,
     notesArchive,
     setNotesMenuState,
-    setTabMenuState,
+    setWorkspaceMenuState,
     setOutlineMenuState,
   }
   configure?.(dependencies)
@@ -126,7 +126,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
     getEmojiHistory,
     setEmojiHistory,
     setNotesMenuState,
-    setTabMenuState,
+    setWorkspaceMenuState,
     setOutlineMenuState,
     notesArchive,
     getAppearance,
@@ -1242,32 +1242,22 @@ it('accepts only bounded distinct outline commands from the trusted window', () 
   expect(setOutlineMenuState.mock.calls).toEqual(states.map((state) => [state]))
 })
 
-// @requirement PRODUCT.md §27.1
-it('validates the tab menu state and forwards it only for a trusted caller', () => {
-  const { handlers, setTabMenuState } = createHarness()
-  const invoke = handlers.get(ipcChannels.setTabMenuState)!
+// @requirement PRODUCT.md §27.4
+it('validates the workspace menu state and forwards it only for a trusted caller', () => {
+  const { handlers, setWorkspaceMenuState } = createHarness()
+  const invoke = handlers.get(ipcChannels.setWorkspaceMenuState)!
   const event = { senderFrame: { url: rendererUrl } }
 
   const states = [false, true].flatMap((available) =>
-    [false, true].flatMap((multiple) =>
-      [false, true].flatMap((protectedTab) =>
-        [false, true].flatMap((hasColumn) =>
-          [false, true].map((sidebarHidden) => ({
-            available,
-            multiple,
-            closable: protectedTab,
-            hasColumn,
-            sidebarHidden,
-          })),
-        ),
-      ),
+    [false, true].flatMap((hasSidebar) =>
+      [false, true].map((sidebarHidden) => ({ available, hasSidebar, sidebarHidden })),
     ),
   )
   for (const value of states) expect(invoke(event, value)).toBeUndefined()
 
-  expect(setTabMenuState.mock.calls).toEqual(states.map((value) => [value]))
-  const valid = { available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false }
-  const missing = { available: true, multiple: false, closable: false, hasColumn: false }
+  expect(setWorkspaceMenuState.mock.calls).toEqual(states.map((value) => [value]))
+  const valid = { available: true, hasSidebar: false, sidebarHidden: false }
+  const missing = { available: true, hasSidebar: false }
   for (const value of [
     undefined,
     null,
@@ -1275,26 +1265,26 @@ it('validates the tab menu state and forwards it only for a trusted caller', () 
     2,
     'single',
     '',
-    [true, false, false, false],
+    [true, false, false],
     {},
     missing,
     { ...valid, extra: true },
-    { available: true, multiple: false, closable: false, hasColumn: false, extra: false },
-    { ...valid, closable: 'false' },
-    { ...valid, hasColumn: 1 },
-    { ...valid, multiple: 1 },
+    { available: true, hasSidebar: false, extra: false },
+    // The former tab menu state.
+    { available: true, multiple: false, closable: false, hasColumn: false, sidebarHidden: false },
+    { ...valid, hasSidebar: 1 },
     { ...valid, available: null },
     { ...valid, sidebarHidden: 'true' },
-    // Four own keys with the fields inherited.
-    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true, d: true }),
+    // Three own keys with the fields inherited.
+    Object.assign(Object.create(valid) as object, { a: true, b: true, c: true }),
   ]) {
-    expect(() => invoke(event, value)).toThrow('Invalid tab menu state.')
+    expect(() => invoke(event, value)).toThrow('Invalid workspace menu state.')
   }
   expect(() => invoke(event, valid, 'extra')).toThrow('This request takes no arguments.')
   expect(() => invoke({ senderFrame: { url: 'https://untrusted.test/' } }, valid)).toThrow(
     'Untrusted renderer IPC call.',
   )
-  expect(setTabMenuState).toHaveBeenCalledTimes(states.length)
+  expect(setWorkspaceMenuState).toHaveBeenCalledTimes(states.length)
 })
 
 describe('Claude answer handlers', () => {

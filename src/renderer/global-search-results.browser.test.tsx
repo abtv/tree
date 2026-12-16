@@ -279,8 +279,10 @@ it('keeps each starred path, remeasures a wrapped result on resize and restores 
 
   await userEvent.click(paths[0]!)
 
-  await expect.element(parent()).toHaveFocus()
-  expect((parent().element() as HTMLTextAreaElement).value).toContain('Needle 0-0')
+  // A starred leaf opens under its parent (§20.14.7).
+  const leaf = () => container.querySelector('[data-node-id="p0-0"] .node-input')
+  await expect.poll(leaf).toHaveFocus()
+  await expect.element(parent()).toHaveValue('Project A')
 
   const input = await openSearch()
   await userEvent.keyboard('Needle')

@@ -41,13 +41,13 @@ it.each(['Tree root list', 'nested location'] as const)(
           : { currentParentId: null, selectedNodeId: 'project' },
     })
     await settleApp()
-    const showRootTab = vi.spyOn(f.store, 'showRootTab')
+    const showNotesRoot = vi.spyOn(f.store, 'showNotesRoot')
     const { input, query } = await openSearch(f)
     await query('top lev')
 
     await f.press(input, 'Enter')
 
-    expect(showRootTab).toHaveBeenCalledTimes(place === 'Tree root list' ? 0 : 1)
+    expect(showNotesRoot).toHaveBeenCalledTimes(place === 'Tree root list' ? 0 : 1)
     expect(ready(f).location.currentParentId).toBeNull()
   },
 )
@@ -189,7 +189,7 @@ it('combines literal terms through ancestors and highlights them in each result 
   await f.press(input, 'Enter')
 
   expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull()
-  expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 0, tabs: [{ id: 0 }] })
+  expect(f.store.isArchiveOpen()).toBe(false)
   expect(ready(f).location).toEqual({ currentParentId: 'fourth', selectedNodeId: 'leaf' })
   expect(document.activeElement).toBe(document.querySelector('[data-node-id="leaf"] .node-input'))
 })

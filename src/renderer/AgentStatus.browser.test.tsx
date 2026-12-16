@@ -19,16 +19,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function show(requests: readonly AgentRequestView[], tabId: number): HTMLElement {
+function show(requests: readonly AgentRequestView[]): HTMLElement {
   const container = document.createElement('div')
   document.body.append(container)
   root ??= createRoot(container)
-  act(() => root!.render(<AgentStatus requests={requests} tabId={tabId} />))
+  act(() => root!.render(<AgentStatus requests={requests} />))
   return document.body
 }
 
-function request(nodeId: string, tabId: number, startedAt: number, activity?: string): AgentRequestView {
-  return { conversation: `list-${nodeId}`, nodeId, tabId, startedAt, ...(activity === undefined ? {} : { activity }) }
+function request(nodeId: string, startedAt: number, activity?: string): AgentRequestView {
+  return { conversation: `list-${nodeId}`, nodeId, startedAt, ...(activity === undefined ? {} : { activity }) }
 }
 
 function adoptedRules(): string {
@@ -36,32 +36,32 @@ function adoptedRules(): string {
 }
 
 // @requirement PRODUCT.md §28.5
-it('shows the newest request of its own tab with the count, elapsed time and activity', () => {
+it('shows the newest request with the count, elapsed time and activity', () => {
   const now = Date.now()
   const requests = [
-    request('a', 1, now - 90_000, 'thinking'),
-    request('b', 2, now - 5000, 'WebSearch: example'),
-    request('c', 1, now - 42_000),
+    request('a', now - 90_000, 'thinking'),
+    request('b', now - 5000, 'WebSearch: example'),
+    request('c', now - 42_000),
   ]
 
-  const page = show(requests, 1)
+  const page = show(requests)
 
-  expect(page.querySelector('[role="status"]')?.textContent).toMatch(/^Claude \(2\) · 0:4[23] · starting · ⌥⌘P stops$/)
+  expect(page.querySelector('[role="status"]')?.textContent).toMatch(/^Claude \(3\) · 0:4[23] · starting · ⌥⌘P stops$/)
 })
 
 // @requirement PRODUCT.md §28.5
-it('shows no line in a tab without requests but marks every waiting question until none waits', () => {
-  const requests = [request('a', 1, 0, 'thinking'), request('b"x', 2, 0)]
+it('marks every waiting question until none waits, and then shows no line', () => {
+  const requests = [request('a', 0, 'thinking'), request('b"x', 0)]
 
-  const page = show(requests, 3)
+  show(requests)
 
-  expect(page.querySelector('[role="status"]')).toBeNull()
   const rules = adoptedRules()
   expect(rules).toContain('.node-row[data-node-id="a"] .node-enter-control::before')
   expect(rules).toContain('.node-row[data-node-id="b\\"x"] .node-enter-control::before')
   expect(rules).toContain('.node-row[data-node-id="a"] .node-focus-marker')
 
-  show([], 3)
+  const page = show([])
 
+  expect(page.querySelector('[role="status"]')).toBeNull()
   expect(adoptedRules()).toBe('')
 })

@@ -45,11 +45,6 @@ export function breadcrumbAtPoint(
   const toolbar = document.querySelector<HTMLElement>('.location-bar')
   if (toolbar === null) return undefined
   const bounds = toolbar.getBoundingClientRect()
-  if (clientX >= 0 && clientX < bounds.left && toolbar.parentElement?.classList.contains('tree-app-tab-column')) {
-    const root = toolbar.parentElement.querySelector('.tab-column-root')?.getBoundingClientRect()
-    const hit = root && clientX >= root.left && clientX < root.right && clientY >= root.top && clientY < root.bottom
-    return { parentId: hit ? null : undefined }
-  }
   if (clientY < bounds.top || clientY >= bounds.bottom || clientX < bounds.left || clientX >= bounds.right)
     return undefined
   for (const segment of toolbar.querySelectorAll<HTMLElement>('[data-breadcrumb-id]')) {

@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import type { AgentAnswer } from '../shared/ipc'
 import { renderApp } from './test/browser-harness'
 
@@ -18,7 +19,7 @@ function bulletShadow(container: HTMLElement, nodeId: string): string {
 }
 
 // @requirement PRODUCT.md §28.5
-it('shows the status and the answer notice only in the workspace tab that asked', async () => {
+it('shows the status and the answer notice, also while Archive is shown', async () => {
   const answer = deferred<AgentAnswer>()
   const { store, container } = await renderApp({
     vimEnabled: false,
@@ -43,21 +44,19 @@ it('shows the status and the answer notice only in the workspace tab that asked'
   expect(bulletShadow(container, 'question')).toContain('inset')
   expect(bulletShadow(container, 'other')).toBe('none')
 
-  store.openWorkspaceTab(0)
+  store.openArchive(0)
 
-  await vi.waitFor(() => expect(status()).toBeUndefined())
-  expect(bulletShadow(container, 'question')).toContain('inset')
+  await expect.element(page.getByRole('region', { name: 'Archive' })).toBeVisible()
+  expect(status()).toBe('Claude · 0:00 · starting · ⌥⌘P stops')
 
+  store.closeArchive()
   answer.resolve({ text: 'Answer', usage: { inputTokens: 10, outputTokens: 2, deniedTools: 0 } })
   await asking
 
   await vi.waitFor(() => expect(container.textContent).toContain('Answer'))
-  expect(notice()).toBeUndefined()
-  expect(bulletShadow(container, 'question')).toBe('none')
-
-  store.switchWorkspaceTab(0, 0)
-
   await vi.waitFor(() => expect(notice()).toBe('10 in / 2 out'))
+  expect(status()).toBeUndefined()
+  expect(bulletShadow(container, 'question')).toBe('none')
 })
 
 // @requirement PRODUCT.md §28.1

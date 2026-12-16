@@ -67,7 +67,7 @@ try {
         initialLineNumbers={await window.treeApi.getLineNumbers()}
         vimAvailable={bridge.vimAvailable}
         alwaysOnTopAvailable={false}
-        workspaceTabsAvailable={false}
+        desktopWorkspace={false}
         shortcutPlatform={isApplePlatform(navigator) ? 'apple' : 'other'}
         store={store}
         capturePasteClipboard={capturePasteClipboard}

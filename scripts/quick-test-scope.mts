@@ -41,10 +41,14 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   },
   {
     sources: [
-      ...renderer('use-workspace-tabs', 'WorkspaceTabBar', 'workspace-tab-keys'),
-      'src/application/workspace-tabs',
+      ...renderer('use-workspace-sidebar', 'sidebar-column', 'sidebar-width', 'workspace-keys'),
+      'src/application/workspace-place',
     ],
-    tests: [app('workspace-tabs'), ...browser('workspace-tabs', 'workspace-tab-groups')],
+    tests: [
+      app('archive-view'),
+      ...renderer('workspace-keys.test.ts', 'use-workspace-sidebar.test.tsx'),
+      'src/application/editor-store-archive-view.test.ts',
+    ],
   },
   {
     sources: [...renderer('node-drag', 'use-node-list-drag', 'drag-caret-freeze'), 'src/application/drop-targets'],
@@ -81,7 +85,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   { sources: renderer('SearchPendingLabel'), tests: renderer('GlobalSearchPopup.test.tsx') },
   {
     sources: renderer('ReadOnlyOutline', 'row-text-keys'),
-    tests: [app('workspace-tabs'), ...renderer('read-only-outline-navigation.test.ts')],
+    tests: [app('archive-view'), ...renderer('read-only-outline-navigation.test.ts')],
   },
   { sources: renderer('StatusBar', 'StatusToggle', 'AlwaysOnTopToggle'), tests: browser('sticky-bars') },
   { sources: renderer('QuitWithoutSavingPrompt'), tests: renderer('App.test.tsx') },
@@ -115,7 +119,7 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   { sources: renderer('about'), tests: ['e2e/electron/about-window.spec.ts'] },
   {
     sources: ['src/application/editor-runtime-state'],
-    tests: ['src/application/editor-store.property.test.ts', 'src/application/editor-store-workspace-tabs.test.ts'],
+    tests: ['src/application/editor-store.property.test.ts', 'src/application/editor-store-archive-view.test.ts'],
   },
   {
     sources: ['src/domain/document-operations'],
@@ -178,7 +182,7 @@ export function selectQuickTests(changes: string[], files: Set<string>, read: (p
       selected[suite].add(file)
     } else if (/^(src|scripts)\/.*\.(tsx?|mts|css)$/.test(file) && !/\.(test|spec)\.|\/test\//.test(file)) {
       const source = moduleName(file)
-      // Split suites use both App.structure.test.tsx and editor-store-workspace-tabs.test.ts.
+      // Split suites use both App.structure.test.tsx and editor-store-archive-view.test.ts.
       const matches = tests.filter((test) => test.startsWith(source + '.') || test.startsWith(source + '-'))
       for (const sample of samples) {
         if (sample.sources.includes(source)) matches.push(...sample.tests)

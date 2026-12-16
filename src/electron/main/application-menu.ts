@@ -1,7 +1,13 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import type { NotesMenuCommand, NotesMenuState, OutlineCommand, TabMenuCommand, TabMenuState } from '../../shared/ipc'
+import type {
+  NotesMenuCommand,
+  NotesMenuState,
+  OutlineCommand,
+  WorkspaceMenuCommand,
+  WorkspaceMenuState,
+} from '../../shared/ipc'
 import type { MenuIcons } from './menu-icons'
 
 export interface ApplicationMenuState {
@@ -20,7 +26,7 @@ export interface ApplicationMenuState {
   alwaysOnTop: boolean
   appearance: AppearancePreference
   notes: NotesMenuState
-  tabs: TabMenuState
+  workspace: WorkspaceMenuState
   outline: readonly OutlineCommand[]
 }
 
@@ -37,10 +43,10 @@ export interface ApplicationMenuActions {
   setAlwaysOnTop: (alwaysOnTop: boolean) => void
   setAppearance: (appearance: AppearancePreference) => void
   notesCommand: (command: NotesMenuCommand) => void
-  /** Opens Search in the active tab (`docs/PRODUCT.md` §20.14). */
+  /** Opens Search (`docs/PRODUCT.md` §20.14). */
   search: () => void
   outlineCommand: (command: OutlineCommand) => void
-  tabCommand: (command: TabMenuCommand) => void
+  workspaceMenuCommand: (command: WorkspaceMenuCommand) => void
 }
 
 const appearanceItems: ReadonlyArray<{ label: string; value: AppearancePreference }> = [
@@ -77,10 +83,10 @@ export function applicationMenuTemplate(
   actions: ApplicationMenuActions,
   icons: MenuIcons,
 ): MenuItemConstructorOptions[] {
-  // The renderer handles the tab shortcuts itself, as it does Search's, so the keys keep working while the
-  // editor holds focus; the menu shows them and runs the same commands (docs/PRODUCT.md §27).
-  const available = state.tabs.available && !state.modalOpen
-  const canChangeTab = available && state.tabs.multiple
+  // The renderer handles the sidebar shortcut itself, as it does Search's, so the key keeps working while the
+  // editor holds focus; the menu shows it and runs the same command (docs/PRODUCT.md §27). No item takes
+  // Cmd+W and no item has the close role: closing the main window quits Tree (§9.2), so Cmd+W does nothing.
+  const available = state.workspace.available && !state.modalOpen
   const standard = !state.vimEnabled
   const separator = { type: 'separator' as const }
   const item = (label: string, command: OutlineCommand, accelerator?: string): MenuItemConstructorOptions => ({
@@ -148,14 +154,6 @@ export function applicationMenuTemplate(
     {
       label: 'File',
       submenu: [
-        {
-          label: 'Close Tab',
-          enabled: available && state.tabs.closable,
-          accelerator: commandAccelerator('close-tab'),
-          registerAccelerator: false,
-          click: () => actions.tabCommand('close-tab'),
-        },
-        { type: 'separator' },
         {
           label: 'Export Notes…',
           icon: icons.export,
@@ -234,11 +232,11 @@ export function applicationMenuTemplate(
       submenu: [
         ...(standard ? [item('Command Panel…', 'commands', 'Cmd+Shift+P'), separator] : []),
         {
-          label: state.tabs.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
-          enabled: available && state.tabs.hasColumn,
+          label: state.workspace.sidebarHidden ? 'Show Sidebar' : 'Hide Sidebar',
+          enabled: available && state.workspace.hasSidebar,
           accelerator: commandAccelerator('toggle-sidebar'),
           registerAccelerator: false,
-          click: () => actions.tabCommand('toggle-sidebar'),
+          click: () => actions.workspaceMenuCommand('toggle-sidebar'),
         },
         { type: 'separator' },
         {
@@ -255,21 +253,6 @@ export function applicationMenuTemplate(
     {
       label: 'Window',
       submenu: [
-        {
-          label: 'Show Previous Tab',
-          enabled: canChangeTab,
-          accelerator: commandAccelerator('show-previous-tab'),
-          registerAccelerator: false,
-          click: () => actions.tabCommand('previous-tab'),
-        },
-        {
-          label: 'Show Next Tab',
-          enabled: canChangeTab,
-          accelerator: commandAccelerator('show-next-tab'),
-          registerAccelerator: false,
-          click: () => actions.tabCommand('next-tab'),
-        },
-        { type: 'separator' },
         {
           label: 'Float on Top',
           enabled: !state.modalOpen,

@@ -2,7 +2,7 @@ import type { MenuItem, MenuItemConstructorOptions, NativeImage } from 'electron
 import { describe, expect, it, vi } from 'vitest'
 import { commandRegistry, type CommandShortcut } from '../../application/command-registry'
 import type { AppearancePreference } from '../../shared/appearance'
-import { outlineCommands, type TabMenuState } from '../../shared/ipc'
+import { outlineCommands, type WorkspaceMenuState } from '../../shared/ipc'
 import {
   applicationMenuTemplate as createTemplate,
   electronAccelerator,
@@ -32,7 +32,7 @@ function createActions() {
     notesCommand: vi.fn(),
     search: vi.fn(),
     outlineCommand: vi.fn(),
-    tabCommand: vi.fn(),
+    workspaceMenuCommand: vi.fn(),
   }
 }
 
@@ -47,7 +47,7 @@ function state(
     alwaysOnTop: boolean
     appearance: AppearancePreference
     modalOpen: boolean
-    tabs: TabMenuState
+    workspace: WorkspaceMenuState
   }> = {},
 ) {
   return {
@@ -57,7 +57,7 @@ function state(
     alwaysOnTop: false,
     appearance: 'system' as AppearancePreference,
     notes: { canExport: false, canImport: false, canInstallUpdate: false },
-    tabs: { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: false } as TabMenuState,
+    workspace: { available: true, hasSidebar: true, sidebarHidden: false } as WorkspaceMenuState,
     ...overrides,
   }
 }
@@ -74,23 +74,19 @@ function menuItem(template: MenuItemConstructorOptions[], menu: string, label: s
 }
 
 const NOTES_ITEMS = new Set(['Export Notes…', 'Import Notes…'])
-const TAB_ITEMS = [
-  ['File', 'Close Tab', 'CommandOrControl+W', 'close-tab'],
-  ['Window', 'Show Previous Tab', 'CommandOrControl+Shift+[', 'previous-tab'],
-  ['Window', 'Show Next Tab', 'CommandOrControl+Shift+]', 'next-tab'],
-  ['View', 'Hide Sidebar', 'Control+Command+S', 'toggle-sidebar'],
-] as const
 
 // Every menu item that shows a shortcut, in menu order, with the command panel command that runs the same action
 // and the accelerator the item shows.
 const SHORTCUT_ITEMS = [
   ['Tree', 'Quit Tree', 'quit', 'CommandOrControl+Q'],
-  ['File', 'Close Tab', 'close-tab', 'CommandOrControl+W'],
   ['Edit', 'Search…', 'search-all-nodes', 'CommandOrControl+F'],
   ['View', 'Hide Sidebar', 'toggle-sidebar', 'Control+Command+S'],
-  ['Window', 'Show Previous Tab', 'show-previous-tab', 'CommandOrControl+Shift+['],
-  ['Window', 'Show Next Tab', 'show-next-tab', 'CommandOrControl+Shift+]'],
 ] as const
+
+// Every item of a template, submenus included.
+function allItems(items: readonly MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
+  return items.flatMap((item) => [item, ...(Array.isArray(item.submenu) ? allItems(item.submenu) : [])])
+}
 
 function appearanceItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
   const appearance = submenuItems(template, 'View').find((item) => item.label === 'Appearance')
@@ -181,65 +177,29 @@ describe('application menu template', () => {
     ).toEqual([canExport && !modalOpen, canImport && !modalOpen])
   })
 
-  // Every reported state with and without a modal. The expected values are the menu of the former six
-  // string states: an unavailable state disables every tab command whatever its tab count.
-  const TAB_MENU_CASES = [false, true].flatMap((available) =>
-    [false, true].flatMap((multiple) =>
-      [false, true].flatMap((protectedTab) =>
-        [false, true].map((modalOpen) => ({ available, multiple, protectedTab, modalOpen })),
-      ),
-    ),
+  // Every reported state with and without a modal.
+  const WORKSPACE_MENU_CASES = [false, true].flatMap((available) =>
+    [false, true].flatMap((hasSidebar) => [false, true].map((modalOpen) => ({ available, hasSidebar, modalOpen }))),
   )
 
-  // @requirement PRODUCT.md §27.1
-  // @requirement PRODUCT.md §27.2
-  // @requirement PRODUCT.md §27.5
-  it.each(TAB_MENU_CASES)(
-    'enables the tab commands for available $available, multiple $multiple, protected $protectedTab, modal $modalOpen',
-    ({ available, multiple, protectedTab, modalOpen }) => {
-      const actions = createActions()
+  // @requirement PRODUCT.md §27.4
+  it.each(WORKSPACE_MENU_CASES)(
+    'enables Hide Sidebar for available $available, sidebar $hasSidebar, modal $modalOpen',
+    ({ available, hasSidebar, modalOpen }) => {
       const template = applicationMenuTemplate(
-        state({
-          tabs: {
-            available,
-            multiple,
-            closable: multiple && !protectedTab,
-            hasColumn: multiple || protectedTab,
-            sidebarHidden: false,
-          },
-          modalOpen,
-        }),
-        actions,
+        state({ workspace: { available, hasSidebar, sidebarHidden: false }, modalOpen }),
+        createActions(),
       )
-      const usable = available && !modalOpen
 
-      expect(TAB_ITEMS.map(([menu, label]) => menuItem(template, menu, label).enabled)).toEqual([
-        usable && multiple && !protectedTab,
-        usable && multiple,
-        usable && multiple,
-        usable && (multiple || protectedTab),
-      ])
+      expect(menuItem(template, 'View', 'Hide Sidebar').enabled).toBe(available && hasSidebar && !modalOpen)
     },
   )
 
-  // @requirement PRODUCT.md §27.2
-  it('keeps the Window tab commands enabled while the active tab is marked', () => {
-    const template = applicationMenuTemplate(
-      state({ tabs: { available: true, multiple: true, closable: false, hasColumn: true, sidebarHidden: false } }),
-      createActions(),
-    )
-
-    expect(['Show Previous Tab', 'Show Next Tab'].map((label) => menuItem(template, 'Window', label).enabled)).toEqual([
-      true,
-      true,
-    ])
-  })
-
   // @requirement PRODUCT.md §27.4
-  it('offers Show Sidebar while the tab column is hidden and routes it to the same command', () => {
+  it('offers Show Sidebar while the sidebar is hidden and routes it to the same command', () => {
     const actions = createActions()
     const template = applicationMenuTemplate(
-      state({ tabs: { available: true, multiple: true, closable: true, hasColumn: true, sidebarHidden: true } }),
+      state({ workspace: { available: true, hasSidebar: true, sidebarHidden: true } }),
       actions,
     )
     const show = menuItem(template, 'View', 'Show Sidebar')
@@ -248,22 +208,16 @@ describe('application menu template', () => {
 
     expect([show.enabled, show.accelerator, show.registerAccelerator]).toEqual([true, 'Control+Command+S', false])
     expect(submenuItems(template, 'View').some((item) => item.label === 'Hide Sidebar')).toBe(false)
-    expect(actions.tabCommand.mock.calls).toEqual([['toggle-sidebar']])
+    expect(actions.workspaceMenuCommand.mock.calls).toEqual([['toggle-sidebar']])
   })
 
-  // @requirement PRODUCT.md §27.1
-  // @requirement PRODUCT.md §27.2
-  it('shows the tab shortcuts without registering them and routes each tab command', () => {
-    const actions = createActions()
-    const template = applicationMenuTemplate(state(), actions)
+  // Closing the main window quits Tree, so no item may take Cmd+W, as a close item or the close roles would.
+  // @requirement PRODUCT.md §9.3
+  it.each([false, true])('leaves Cmd+W without a menu item (Vim %s)', (vimEnabled) => {
+    const items = allItems(applicationMenuTemplate(state({ vimEnabled }), createActions()))
 
-    for (const [menu, label, accelerator] of TAB_ITEMS) {
-      const item = menuItem(template, menu, label)
-      expect([item.accelerator, item.registerAccelerator]).toEqual([accelerator, false])
-      clickWithChecked(item, false)
-    }
-
-    expect(actions.tabCommand.mock.calls).toEqual(TAB_ITEMS.map(([, , , command]) => [command]))
+    expect(items.filter((item) => /\+W$/i.test(String(item.accelerator ?? '')))).toEqual([])
+    expect(items.filter((item) => ['close', 'windowMenu', 'fileMenu'].includes(String(item.role)))).toEqual([])
   })
 
   // @requirement PRODUCT.md §20.2.30
@@ -315,7 +269,7 @@ describe('application menu template', () => {
       notesCommand: vi.fn(),
       search: vi.fn(),
       outlineCommand: vi.fn(),
-      tabCommand: vi.fn(),
+      workspaceMenuCommand: vi.fn(),
     }
     const items = submenuItems(applicationMenuTemplate(state(), actions), 'Tree')
     const download = submenuItems(
@@ -477,8 +431,6 @@ describe('application menu template', () => {
 
     expect(template.map((entry) => entry.label)).toEqual(['Tree', 'File', 'Edit', 'View', 'Window'])
     expect(submenuItems(template, 'File').map((item) => item.label ?? item.type)).toEqual([
-      'Close Tab',
-      'separator',
       'Export Notes…',
       'Import Notes…',
     ])
@@ -497,12 +449,7 @@ describe('application menu template', () => {
       'Appearance',
     ])
     expect(appearanceItems(template).map((item) => item.label)).toEqual(['Automatic', 'Light', 'Dark', 'Gray', 'White'])
-    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual([
-      'Show Previous Tab',
-      'Show Next Tab',
-      'separator',
-      'Float on Top',
-    ])
+    expect(submenuItems(template, 'Window').map((item) => item.label ?? item.type)).toEqual(['Float on Top'])
   })
 
   // @requirement PRODUCT.md §9.3

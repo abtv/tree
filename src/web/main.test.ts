@@ -131,7 +131,7 @@ describe('browser entry wiring', () => {
       initialVimEnabled: false,
       vimAvailable: true,
       alwaysOnTopAvailable: false,
-      workspaceTabsAvailable: false,
+      desktopWorkspace: false,
       shortcutPlatform: apple ? 'apple' : 'other',
     })
     expect(mocks.updates).toHaveBeenCalledWith(store, data, { close: mocks.close }, tryBeginUpdate, commands)

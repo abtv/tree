@@ -22,7 +22,7 @@ A save is performed when:
 Editing the characters of an existing hyperlink is a text edit, not a new hyperlink insertion; it follows the word-volume, idle, and quit triggers rather than saving immediately for each changed URL.
 Deleting text beside a hyperlink also does not trigger an immediate save when the hyperlink still covers the same URL.
 
-Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and opening, closing, moving or choosing a workspace tab (§27) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
+Changes that do not insert content — creating, splitting, deleting, reordering, or undoing/redoing nodes, changing the selected node or a node's expansion, and resizing, showing or hiding the sidebar (§27.4) — do not by themselves trigger a save. They remain pending and are saved by the next volume, idle, or quit trigger.
 
 Only inserted words count toward the volume threshold. Deletions and other changes still reset the idle timer and keep changes pending.
 
@@ -46,7 +46,9 @@ Pending cut and paste operations, including image attachment writes, must finish
 
 The document must persist between application restarts.
 
-Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them. An Agenda tab reopens as a Tree tab at its saved place (§27.1).
+Every Tree release must open valid notes saved in any document format used by an earlier release. Users can upgrade directly from any earlier release, skipping any number of application releases and document format versions. Tree must preserve the notes when it migrates them and use the current document format on the next save. The one exception is Agenda, removed by [ADR 0040](../decisions/0040-remove-agenda.md): a document opens without the Agenda notes and day folds that an earlier release saved, and the next save omits them.
+
+Tree no longer saves workspace tabs. Notes that an earlier desktop release saved with tabs open at their saved current parent and selected node, which always belong to the live notes, also when the Archive tab was active. Tree ignores the saved tab list, also a damaged one, and the next save omits it. Dropping the tabs changes no document format, so earlier releases still open notes saved by this release.
 
 The browser keeps a single saved document per profile and origin (§1.4, §24).
 
@@ -78,14 +80,13 @@ The following state must be persisted:
 * the selected node, including a descendant displayed by inline expansion;
 * each node's remembered inline expansion (§2.4);
 * the scroll position, as where the selected node's row sits in the window;
-* on desktop, the workspace tabs in order, the active tab, and each other tab's place with its row position (§27.1);
-* on desktop, the tab column's width and whether the user hid it (§27.4).
+* on desktop, the sidebar's width and whether the user hid it (§27.4).
 
-When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown, for example another tab chosen from the menu. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.
+When the application opens the Tree view at launch, it scrolls so the selected node's row sits at the same distance from the top of the window as when the document was saved, or as close to it as a shorter window allows while showing the whole row, and keeps it there while rows and images finish laying out, until the user scrolls, types, or clicks, or another place is shown. When scrolling had moved the selected row off-screen, it is shown at the nearest edge of the visible content area instead (below the location bar at the top), so the selected node is always visible at launch.
 
 Scrolling by the user is a pending change like a selection change, but it does not reset an idle timer that is already running, so continuous scrolling cannot postpone the idle save of an earlier change. If attachment cleanup is waiting for a retry, scrolling still starts the idle save. Every save, including the quit flush, records the position shown at that moment.
 
-This launch scroll restoration is separate from the position restored when going Back (§7.1) or choosing a workspace tab (§27.3).
+This launch scroll restoration is separate from the position restored when going Back (§7.1).
 
 The exact caret position does not need to be persisted.
 

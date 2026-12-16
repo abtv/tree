@@ -7,7 +7,7 @@ import {
   ipcEvents,
   isAppUpdateVersion,
   isOutlineCommand,
-  isTabMenuCommand,
+  isWorkspaceMenuCommand,
   type NotesArchiveProgress,
   type NotesMenuCommand,
 } from '../../shared/ipc'
@@ -111,14 +111,14 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.searchMenuCommand, handler)
     return () => ipcRenderer.removeListener(ipcEvents.searchMenuCommand, handler)
   },
-  onTabMenuCommand: (listener) => {
+  onWorkspaceMenuCommand: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, command: unknown): void => {
-      if (isTabMenuCommand(command)) listener(command)
+      if (isWorkspaceMenuCommand(command)) listener(command)
     }
-    ipcRenderer.on(ipcEvents.tabMenuCommand, handler)
-    return () => ipcRenderer.removeListener(ipcEvents.tabMenuCommand, handler)
+    ipcRenderer.on(ipcEvents.workspaceMenuCommand, handler)
+    return () => ipcRenderer.removeListener(ipcEvents.workspaceMenuCommand, handler)
   },
-  setTabMenuState: (state) => invoke(ipcChannels.setTabMenuState, state),
+  setWorkspaceMenuState: (state) => invoke(ipcChannels.setWorkspaceMenuState, state),
   setOutlineMenuState: (enabled) => invoke(ipcChannels.setOutlineMenuState, enabled),
   getAppearance: () => invoke(ipcChannels.getAppearance),
   setAppearance: (value) => invoke(ipcChannels.setAppearance, value),

@@ -22,7 +22,7 @@ async function setup(
   shortcuts: ShortcutProfile = APPLE_SHORTCUTS,
   menuCommands?: MenuCommandSource,
   getCommandHistory = async (): Promise<string[]> => [],
-  workspaceTabs?: Parameters<typeof useCommandPanel>[0]['workspaceTabs'],
+  workspace?: Parameters<typeof useCommandPanel>[0]['workspace'],
 ) {
   const historyWrite = vi.fn(async () => undefined)
   const appearanceWrite = vi.fn<TreeApi['setAppearance']>(async () => undefined)
@@ -51,7 +51,7 @@ async function setup(
   const save = vi.fn(async () => undefined)
   const store = new EditorStore(
     {
-      workspaceTabs: workspaceTabs !== undefined,
+      desktopWorkspace: workspace !== undefined,
       load: async () => null,
       save,
       readClipboard: async () => ({ kind: 'text', text: '' }),
@@ -77,7 +77,7 @@ async function setup(
       toggleKeyword: () => undefined,
       shortcuts,
       menuCommands,
-      workspaceTabs,
+      workspace,
     })
     return (
       <>
@@ -316,48 +316,57 @@ describe('command panel owner', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('lists the tab commands, keeps the per-tab ones disabled with one tab and runs them after closing', async () => {
-    const run = vi.fn(() => {
-      expect(document.activeElement).toBe(editor)
-    })
-    const { editor, store } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+  it('keeps toggle-sidebar disabled without a sidebar', async () => {
+    const run = vi.fn()
+    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
+      hasSidebar: false,
       run,
     })
 
     fireEvent.keyDown(editor, { key: ':' })
-    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-sidebar' } })
 
-    expect(screen.getByLabelText('Commands').textContent).toBe('close-tab,show-next-tab,show-previous-tab')
+    expect(screen.getByLabelText('Commands').textContent).toBe('toggle-sidebar')
 
     fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
     expect(run).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Command')).toBe(document.activeElement)
-
-    act(() => store.openWorkspaceTab(0))
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
-
-    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('close-tab'))
   })
 
   // @requirement PRODUCT.md §20.2.28
-  // @requirement PRODUCT.md §27.5
-  it('disables close-tab while the active tab is marked', async () => {
-    const run = vi.fn()
-    const { editor, store } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+  // @requirement PRODUCT.md §27.4
+  it('runs toggle-sidebar after closing when the window has a sidebar', async () => {
+    const run = vi.fn(() => {
+      expect(document.activeElement).toBe(editor)
+    })
+    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
+      hasSidebar: true,
       run,
     })
-    act(() => store.toggleMarkNode())
-    act(() => store.switchWorkspaceTab(0, 0))
+
+    fireEvent.keyDown(editor, { key: ':' })
+    fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'toggle-sidebar' } })
+    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
+
+    await waitFor(() => expect(run).toHaveBeenCalledExactlyOnceWith('toggle-sidebar'))
+  })
+
+  // @requirement PRODUCT.md §20.2.28
+  // @requirement PRODUCT.md §27
+  it('lists no tab commands', async () => {
+    const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
+      ready: true,
+      hasSidebar: true,
+      run: vi.fn(),
+    })
 
     fireEvent.keyDown(editor, { key: ':' })
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'tab' } })
-    fireEvent.keyDown(screen.getByLabelText('Command'), { key: 'Enter' })
 
-    expect(run).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Command')).toBe(document.activeElement)
+    expect(screen.getByLabelText('Commands').textContent).not.toMatch(/close-tab|next-tab|previous-tab/)
   })
   // @requirement PRODUCT.md §20.2.28
   it('restores backward rich selection endpoints on cancellation', async () => {

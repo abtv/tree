@@ -43,8 +43,6 @@ export type EditorStoreDoubleOptions = Omit<Partial<EditorStorePublic>, 'getSnap
 
 const defaultSnapshot: EditorStoreSnapshotInput = { status: 'loading' }
 
-const singleWorkspaceTab = { tabs: [{ id: 0 }], active: 0 }
-
 /**
  * The single test double for `EditorStore`.
  *
@@ -73,13 +71,13 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     canAskAgent: vi.fn(() => true),
     evaluateWithAgent: vi.fn(() => Promise.resolve()),
     cancelAgentRequest: vi.fn(),
-    getWorkspaceTabs: vi.fn(() => singleWorkspaceTab),
-    subscribeWorkspaceTabs: vi.fn(() => () => undefined),
-    onWorkspaceTabActivation: vi.fn(() => () => undefined),
-    openWorkspaceTab: vi.fn(),
-    closeWorkspaceTab: vi.fn(() => false),
-    switchWorkspaceTab: vi.fn(),
-    moveWorkspaceTab: vi.fn(),
+    isArchiveOpen: vi.fn(() => false),
+    wasArchiveOpened: vi.fn(() => false),
+    subscribeWorkspaceView: vi.fn(() => () => undefined),
+    onViewActivation: vi.fn(() => () => undefined),
+    openArchive: vi.fn(),
+    closeArchive: vi.fn(),
+    showNotesRoot: vi.fn(),
     getTabColumnWidth: vi.fn(() => undefined),
     setTabColumnWidth: vi.fn(),
     isTabColumnHidden: vi.fn(() => false),
@@ -100,7 +98,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
       return () => undefined
     }),
     openSearchResult: vi.fn(),
-    showRootTab: vi.fn(),
     getSnapshot,
     isPersistenceLocked: vi.fn(() => {
       const state = getSnapshot()

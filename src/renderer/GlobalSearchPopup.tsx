@@ -221,7 +221,7 @@ export function GlobalSearchPopup({
   onOpenChange,
   beforeVisit,
   visitDestination,
-  workspaceTabsAvailable = false,
+  desktopWorkspace = false,
   openRef,
   attachmentImages,
   vimEnabled = false,
@@ -238,7 +238,7 @@ export function GlobalSearchPopup({
   onOpenChange?: ((open: boolean) => void) | undefined
   beforeVisit(): void
   visitDestination?(destination: SearchDestination): void
-  workspaceTabsAvailable?: boolean
+  desktopWorkspace?: boolean
   openRef?: { current: (() => void) | undefined }
   attachmentImages?: AttachmentImageCache
 }): React.JSX.Element | null {
@@ -247,17 +247,17 @@ export function GlobalSearchPopup({
       new GlobalSearchSession({
         initial: () => {
           const results = store.initialSearchResults()
-          return workspaceTabsAvailable ? [...DESTINATIONS, ...results] : results
+          return desktopWorkspace ? [...DESTINATIONS, ...results] : results
         },
         search: (query, publish) => {
-          if (!workspaceTabsAvailable) return store.searchAll(query, publish)
+          if (!desktopWorkspace) return store.searchAll(query, publish)
           const destinations = matchingSearchDestinations(query)
           return store.searchAll(query, (results) => {
             publish(destinations.length === 0 ? results : [...destinations, ...results])
           })
         },
       }),
-    [store, workspaceTabsAvailable],
+    [store, desktopWorkspace],
   )
   const { items, selected, selectedPart, query, completedQuery, pending } = useSyncExternalStore(
     session.subscribe,
@@ -281,16 +281,16 @@ export function GlobalSearchPopup({
     () =>
       SearchResultLayout.estimate(items?.length ?? 0, (index) => {
         const item = items![index]!
-        const hasPath = workspaceTabsAvailable ? item.path !== null : hasGroupHeading(items!, index)
+        const hasPath = desktopWorkspace ? item.path !== null : hasGroupHeading(items!, index)
         const heading = hasPath ? ROW_HEIGHT_ESTIMATE : 0
         const sectionHeading =
-          (workspaceTabsAvailable && index === 0) || hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
+          (desktopWorkspace && index === 0) || hasSavedResultsHeading(items!, index) ? ROW_HEIGHT_ESTIMATE : 0
         // The first window should load images for the rows that actually fit in it.
         const thumbnailHeight = estimateSearchThumbnailBlockHeight(item.attachment?.width, item.attachment?.height)
         const excerptHeight = item.imageExcerpt && !item.imageExcerpt.replacesTitle ? IMAGE_EXCERPT_LINE_HEIGHT : 0
         return ROW_HEIGHT_ESTIMATE + heading + sectionHeading + thumbnailHeight + excerptHeight
       }),
-    [items, workspaceTabsAvailable],
+    [items, desktopWorkspace],
   )
   const layout = currentMeasurement?.layout ?? estimatedLayout
   // The heading depends only on the listed items, so selection moves and scrolling do not rescan them.
@@ -298,8 +298,8 @@ export function GlobalSearchPopup({
   // Both counter numbers reserve room for every result, so no digit or separator moves while typing or navigating.
   const capacityDigits = useMemo(() => {
     if (items === undefined) return 0
-    return String(store.searchResultCapacity() + (workspaceTabsAvailable ? DESTINATIONS.length : 0)).length
-  }, [items, store, workspaceTabsAvailable])
+    return String(store.searchResultCapacity() + (desktopWorkspace ? DESTINATIONS.length : 0)).length
+  }, [items, store, desktopWorkspace])
   const input = useRef<HTMLInputElement>(null)
   const open = items !== undefined
   useLayoutEffect(() => {
@@ -332,7 +332,7 @@ export function GlobalSearchPopup({
     windowTop,
     viewportHeight,
     selected,
-    workspaceTabsAvailable,
+    desktopWorkspace,
   )
   const renderedIndices = Array.from(
     { length: resultWindow.end - resultWindow.start },
@@ -351,7 +351,7 @@ export function GlobalSearchPopup({
     beforeVisit()
     const active = document.activeElement
     const caret = active instanceof HTMLElement && active.matches('.node-input') ? getCaret(active) : undefined
-    // The store decides whether workspace tabs apply. A result records the live caret of the place being left.
+    // The store decides where the result opens. A result records the live caret of the place being left.
     store.openSearchResult(target.id, caret ?? openingCaret.current, target.firstMatch)
   }
 
@@ -417,7 +417,7 @@ export function GlobalSearchPopup({
         } else if (event.key === 'Enter') {
           visit()
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-          session.moveResult(event.key === 'ArrowDown' ? 1 : -1, !workspaceTabsAvailable)
+          session.moveResult(event.key === 'ArrowDown' ? 1 : -1, !desktopWorkspace)
         } else if (event.key !== 'Tab') return
         event.preventDefault()
         event.stopImmediatePropagation()
@@ -479,7 +479,7 @@ export function GlobalSearchPopup({
   }, [items])
 
   useLayoutEffect(() => {
-    if (!open || workspaceTabsAvailable) return
+    if (!open || desktopWorkspace) return
     const element = popup.current
     if (element === null) return
     const center = (): void => {
@@ -490,7 +490,7 @@ export function GlobalSearchPopup({
     center()
     window.addEventListener('resize', center)
     return () => window.removeEventListener('resize', center)
-  }, [open, workspaceTabsAvailable])
+  }, [open, desktopWorkspace])
 
   useLayoutEffect(() => {
     const element = panel.current
@@ -625,7 +625,7 @@ export function GlobalSearchPopup({
   const afterDestinationsHeading = completedQuery === '' ? initialHeading : 'Results'
   const emptyText = completedQuery !== '' ? 'No results' : 'No marked or starred nodes'
   const resultKeys = '↑↓ Select   ↵ Open   Esc Close'
-  const position = (items.length > 0 || workspaceTabsAvailable) && (
+  const position = (items.length > 0 || desktopWorkspace) && (
     <output
       className="node-search-position"
       style={items.length ? undefined : { visibility: 'hidden' }}
@@ -644,7 +644,7 @@ export function GlobalSearchPopup({
   const resultsHeading = (
     <div className="node-search-section-title node-search-results-heading">
       <span>{heading}</span>
-      {!workspaceTabsAvailable && position}
+      {!desktopWorkspace && position}
     </div>
   )
 
@@ -672,9 +672,9 @@ export function GlobalSearchPopup({
             session.endComposition(event.currentTarget.value)
           }}
         />
-        {workspaceTabsAvailable && position}
+        {desktopWorkspace && position}
       </div>
-      {(!workspaceTabsAvailable || items.length === 0) && resultsHeading}
+      {(!desktopWorkspace || items.length === 0) && resultsHeading}
       <div
         ref={panel}
         role="listbox"
@@ -719,7 +719,7 @@ export function GlobalSearchPopup({
                     originalImages={attachmentImages}
                   />
                 )
-                const groupPath = !workspaceTabsAvailable && startsGroup && item.path !== null && (
+                const groupPath = !desktopWorkspace && startsGroup && item.path !== null && (
                   <div
                     id={`recent-heading-${index}`}
                     role="option"
@@ -739,7 +739,7 @@ export function GlobalSearchPopup({
                 const title = item.imageExcerpt?.replacesTitle ? null : (
                   <SearchResultText
                     text={item.text}
-                    excerpt={workspaceTabsAvailable === true}
+                    excerpt={desktopWorkspace === true}
                     query={highlightQuery}
                     revealKey={nodeSelected && !pending ? resultRevealKey : undefined}
                     onReveal={requestReveal}
@@ -761,7 +761,7 @@ export function GlobalSearchPopup({
                     }}
                   >
                     {startsGroup && index > 0 && <div className="recent-node-group-divider" aria-hidden="true" />}
-                    {workspaceTabsAvailable && index === 0 && resultsHeading}
+                    {desktopWorkspace && index === 0 && resultsHeading}
                     {hasSavedResultsHeading(items, index) && (
                       <div className="node-search-section-title">{afterDestinationsHeading}</div>
                     )}
@@ -801,7 +801,7 @@ export function GlobalSearchPopup({
                               struck={item.struckThrough === true && item.imageExcerpt.replacesTitle === true}
                             />
                           )}
-                          {!workspaceTabsAvailable && thumbnail}
+                          {!desktopWorkspace && thumbnail}
                         </span>
                         {item.destination === undefined && item.path === null ? (
                           <span
@@ -814,7 +814,7 @@ export function GlobalSearchPopup({
                           </span>
                         ) : null}
                       </span>
-                      {workspaceTabsAvailable && item.path !== null && (
+                      {desktopWorkspace && item.path !== null && (
                         <span className="recent-node-path" aria-hidden="true">
                           <SearchResultText
                             text={item.path}
@@ -825,7 +825,7 @@ export function GlobalSearchPopup({
                           />
                         </span>
                       )}
-                      {workspaceTabsAvailable && thumbnail && <span className="recent-node-preview">{thumbnail}</span>}
+                      {desktopWorkspace && thumbnail && <span className="recent-node-preview">{thumbnail}</span>}
                     </div>
                   </div>
                 )

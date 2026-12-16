@@ -16,7 +16,7 @@ for (const grouped of [false, true]) {
     }))
     const { container } = await renderApp({
       vimEnabled: true,
-      workspaceTabsAvailable: false,
+      desktopWorkspace: false,
       document: {
         roots: grouped
           ? matches.map((match, index) => ({ id: `parent${index}`, text: `Parent ${index}`, children: [match] }))

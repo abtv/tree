@@ -9,8 +9,6 @@ import {
   type NodeId,
   type PersistedEditorState,
   type PersistedView,
-  type PersistedWorkspaceTab,
-  type PersistedWorkspaceTabs,
   type TreeNode,
 } from './document-types'
 import { isValidLocation } from './document-operations'
@@ -36,9 +34,15 @@ const writtenVersion = 7
  */
 const newestReadableVersion = 10
 
-function versionFor(document: Document, tabs: PersistedWorkspaceTabs | undefined): 7 | 9 | 10 {
-  if ((document.trash?.length ?? 0) > version9ArchiveLimit) return 10
-  return document.trash?.length || tabs?.list.some((tab) => tab.trash) ? 9 : writtenVersion
+/**
+ * The oldest format that holds the document, so every build that can read it does. Only a non-empty Archive
+ * needs version 9 or 10. Earlier builds also wrote version 9 for the marker of a saved Archive tab; Tree no
+ * longer saves tabs, so such a file with an empty Archive is saved again as version 7.
+ */
+function versionFor(document: Document): 7 | 9 | 10 {
+  const archived = document.trash?.length ?? 0
+  if (archived > version9ArchiveLimit) return 10
+  return archived > 0 ? 9 : writtenVersion
 }
 
 export function hasNewerDocumentVersion(value: unknown): boolean {
@@ -59,8 +63,6 @@ export interface ViewState {
   readonly expandedIds: Iterable<NodeId>
   readonly starredExpandedIds?: StarredViews
   readonly selectedRowTop?: number
-  /** An inactive tab's place may no longer apply to the document; it is saved as §27.3 would show it. */
-  readonly workspaceTabs?: PersistedWorkspaceTabs
   readonly tabColumnWidth?: number
   readonly tabColumnHidden?: true
 }
@@ -99,17 +101,14 @@ export function serializeState(
   const expandedIds: NodeId[] = []
   for (const id of view.expandedIds) if (exists(id)) expandedIds.push(id)
   const starredExpandedIds = starredViews(document, starredViewEntries(view.starredExpandedIds), exists)
-  const workspaceTabs =
-    view.workspaceTabs === undefined ? undefined : settledWorkspaceTabs(document, view.workspaceTabs)
   return {
-    version: versionFor(document, workspaceTabs),
+    version: versionFor(document),
     document,
     location: { ...location },
     view: {
       expandedIds,
       ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
       ...(view.selectedRowTop === undefined ? {} : { selectedRowTop: view.selectedRowTop }),
-      ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
       ...(isTabColumnWidth(view.tabColumnWidth) ? { tabColumnWidth: view.tabColumnWidth } : {}),
       ...(view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),
     },
@@ -117,50 +116,12 @@ export function serializeState(
 }
 
 /**
- * A tab column width the file keeps (`docs/PRODUCT.md` §27.4): a finite positive number of CSS pixels. The
- * validators accept a value of another shape and parsing drops it, because rejecting the file would load an
- * older generation and lose the latest edits (§1.1) for a width the next drag restores.
+ * A sidebar width the file keeps: a finite positive number of CSS pixels. The validators accept a value of
+ * another shape and parsing drops it, because rejecting the file would load an older generation and lose the
+ * latest edits (`docs/PRODUCT.md` §1.1) for a width the next drag restores.
  */
 export function isTabColumnWidth(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
-}
-
-/**
- * Copies the tab list field by field and settles each inactive tab's place against the document: a place
- * that no longer applies is replaced as a tab that becomes active replaces it (`docs/PRODUCT.md` §27.3),
- * so the file never names a node it does not contain.
- */
-function settledWorkspaceTabs(document: Document, tabs: PersistedWorkspaceTabs): PersistedWorkspaceTabs {
-  return {
-    active: tabs.active,
-    list: tabs.list.map((tab, index): PersistedWorkspaceTab => {
-      const flags = {
-        ...(tab.pinned === true ? { pinned: true as const } : {}),
-        ...(tab.trash === true ? { trash: true as const } : {}),
-      }
-      if (index === tabs.active || tab.location === undefined) return flags
-      const location = settledTabLocation(document, tab.location)
-      const kept = location === tab.location && tab.selectedRowTop !== undefined
-      return {
-        location: { currentParentId: location.currentParentId, selectedNodeId: location.selectedNodeId },
-        ...(kept ? { selectedRowTop: tab.selectedRowTop } : {}),
-        ...(tab.leftOrder === undefined ? {} : { leftOrder: tab.leftOrder }),
-        ...flags,
-      }
-    }),
-  }
-}
-
-/**
- * A saved place, or the place that replaces it when it no longer applies: its current parent with the
- * heading selected while that parent exists, otherwise the top level (`docs/PRODUCT.md` §27.3).
- */
-function settledTabLocation(document: Document, location: Location): Location {
-  if (isValidLocation(document, location)) return location
-  const parentId = location.currentParentId
-  if (parentId !== null && isValidLocation(document, { currentParentId: parentId, selectedNodeId: parentId }))
-    return { currentParentId: parentId, selectedNodeId: parentId }
-  return { currentParentId: null, selectedNodeId: document.roots[0]!.id }
 }
 
 /**
@@ -193,7 +154,8 @@ function hasView(version: unknown): boolean {
 /**
  * Checks the view shape of a state of version 3 or later. An expanded id or a starred view that names no node is
  * tolerated, since it cannot display anything; a malformed view is rejected like any other malformed
- * field.
+ * field. `workspaceTabs`, the tab list that earlier desktop builds saved, is not checked, whatever it holds:
+ * Tree ignores it and the file opens at its saved `location` (`docs/ARCHITECTURE.md` §13.5.7).
  */
 function assertView(value: Record<string, unknown>): void {
   if (!hasView(value.version)) return
@@ -203,8 +165,7 @@ function assertView(value: Record<string, unknown>): void {
     !isRecord(view) ||
     !isIdList(view.expandedIds) ||
     (view.starredExpandedIds !== undefined && !isStarredViews(view.starredExpandedIds)) ||
-    (view.selectedRowTop !== undefined && !isRowTop(view.selectedRowTop)) ||
-    (view.workspaceTabs !== undefined && !isWorkspaceTabs(view.workspaceTabs))
+    (view.selectedRowTop !== undefined && !isRowTop(view.selectedRowTop))
   ) {
     throw new Error('The saved view state is invalid.')
   }
@@ -212,49 +173,6 @@ function assertView(value: Record<string, unknown>): void {
 
 function isRowTop(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
-}
-
-/**
- * A tab list with at least one tab and an active index inside it. Only inactive tabs carry a place. A place
- * may name nodes the document no longer contains; parsing replaces it as §27.3 does. The `agenda` flag of a
- * tab that showed the removed Agenda (ADR 0040) and the `keyword` of a tab that showed the removed keyword view
- * (ADR 0041) are ignored, so that tab reopens at its saved Tree place.
- */
-function isWorkspaceTabs(value: unknown): value is PersistedWorkspaceTabs {
-  if (!isRecord(value) || !Array.isArray(value.list) || value.list.length === 0) return false
-  const { active, list } = value
-  if (typeof active !== 'number' || !Number.isInteger(active) || active < 0 || active >= list.length) return false
-  let hasTrashTab = false
-  return list.every((tab: unknown, index) => {
-    if (
-      !isRecord(tab) ||
-      (tab.pinned !== undefined && tab.pinned !== true) ||
-      (tab.trash !== undefined && tab.trash !== true) ||
-      (tab.leftOrder !== undefined &&
-        (typeof tab.leftOrder !== 'number' ||
-          !Number.isInteger(tab.leftOrder) ||
-          tab.leftOrder < 0 ||
-          tab.leftOrder >= list.length)) ||
-      (tab.selectedRowTop !== undefined && !isRowTop(tab.selectedRowTop))
-    )
-      return false
-    if (tab.trash === true) {
-      if (hasTrashTab) return false
-      hasTrashTab = true
-    }
-    return index === active
-      ? tab.location === undefined && tab.selectedRowTop === undefined && tab.leftOrder === undefined
-      : isLocationShape(tab.location)
-  })
-}
-
-function isLocationShape(value: unknown): value is Location {
-  return (
-    isRecord(value) &&
-    (value.currentParentId === null || (typeof value.currentParentId === 'string' && value.currentParentId !== '')) &&
-    typeof value.selectedNodeId === 'string' &&
-    value.selectedNodeId !== ''
-  )
 }
 
 function isIdList(value: unknown): value is NodeId[] {
@@ -367,7 +285,7 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
   validatedDocuments.add(document)
   const view = parseView(value, document)
   return {
-    version: versionFor(document, view.workspaceTabs),
+    version: versionFor(document),
     document,
     location,
     view,
@@ -393,14 +311,12 @@ function parseView(value: Record<string, unknown>, document: Document): Persiste
   const savedStarredViews = value.view.starredExpandedIds as Record<NodeId, NodeId[]> | undefined
   const starredExpandedIds = starredViews(document, starredViewEntries(savedStarredViews), exists)
   const selectedRowTop = value.view.selectedRowTop
-  const savedTabs = value.view.workspaceTabs as PersistedWorkspaceTabs | undefined
-  const workspaceTabs = savedTabs === undefined ? undefined : settledWorkspaceTabs(document, savedTabs)
   const tabColumnWidth = value.view.tabColumnWidth
+  // Known fields only, so a saved `workspaceTabs` list is dropped and the next save omits it.
   return {
     expandedIds,
     ...(starredExpandedIds === undefined ? {} : { starredExpandedIds }),
     ...(typeof selectedRowTop === 'number' ? { selectedRowTop } : {}),
-    ...(workspaceTabs === undefined ? {} : { workspaceTabs }),
     ...(isTabColumnWidth(tabColumnWidth) ? { tabColumnWidth } : {}),
     // As with the width, another value is dropped rather than rejecting the file (ARCHITECTURE.md §13.5.7).
     ...(value.view.tabColumnHidden === true ? { tabColumnHidden: true as const } : {}),

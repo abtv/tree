@@ -1,10 +1,10 @@
 import {
   attachmentSummary,
   EMPTY_PERSISTED_VIEW,
-  isValidLocation,
   validatePersistedState,
   type AttachmentId,
   type PersistedEditorState,
+  type PersistedView,
 } from '../../domain/document'
 import {
   ARCHIVE_LIMITS,
@@ -15,41 +15,23 @@ import {
   type ArchiveLimits,
 } from './archive-policy'
 
-/** Export only the live notes and the places that can reopen in them. */
-function withoutTrash(saved: PersistedEditorState): PersistedEditorState {
+/** A saved view as validation returns it: it may still hold the tab list that an earlier desktop build saved. */
+type SavedView = PersistedView & { readonly workspaceTabs?: unknown }
+
+/**
+ * Export only the live notes. The saved location already names a live place, also when an earlier build
+ * saved an active Archive tab. A saved tab list is left out, because Tree ignores it (§13.5.7). Only the
+ * Archive needs format 9 or 10, so the live notes are written as format 7.
+ */
+function liveNotes(saved: PersistedEditorState): PersistedEditorState {
   const { trash, ...document } = saved.document
-  const { workspaceTabs: tabs, selectedRowTop, ...view } = saved.view ?? EMPTY_PERSISTED_VIEW
-  const hasTrashTab = tabs?.list.some((tab) => tab.trash) === true
-  if (trash === undefined && !hasTrashTab) return saved
-  const live = { ...saved, version: 7 as const, document }
-  if (!hasTrashTab) return live
-
-  const remaining = tabs.list.flatMap((tab, index) => (tab.trash ? [] : [{ tab, index }]))
-  if (remaining.length === 0) return { ...live, view }
-
-  // If Trash was active, choose the same neighboring notes tab as Close Tab.
-  const next = remaining.findIndex(({ index }) => index >= tabs.active)
-  const active = next < 0 ? remaining.length - 1 : next
-  const destination = remaining[active]!.tab
-  const savedPlace = destination.location
-  const validPlace = savedPlace !== undefined && isValidLocation(document, savedPlace)
-  const rowTop = savedPlace === undefined ? selectedRowTop : validPlace ? destination.selectedRowTop : undefined
-  const orders = [
-    ...new Set(remaining.flatMap(({ tab }) => (tab.leftOrder === undefined ? [] : [tab.leftOrder]))),
-  ].sort((a, b) => a - b)
-  const ranks = new Map(orders.map((order, rank) => [order, rank]))
-  const list = remaining.map(({ tab }, index) => {
-    if (index === active) return tab.pinned ? { pinned: true as const } : {}
-    return tab.leftOrder === undefined ? tab : { ...tab, leftOrder: ranks.get(tab.leftOrder)! }
-  })
+  const { workspaceTabs, ...view }: SavedView = saved.view ?? EMPTY_PERSISTED_VIEW
+  if (trash === undefined && workspaceTabs === undefined && saved.version < 9) return saved
   return {
-    ...live,
-    location: validPlace ? savedPlace : saved.location,
-    view: {
-      ...view,
-      ...(rowTop === undefined ? {} : { selectedRowTop: rowTop }),
-      ...(list.length === 1 ? {} : { workspaceTabs: { active, list } }),
-    },
+    ...saved,
+    version: saved.version >= 9 ? 7 : saved.version,
+    document,
+    ...(workspaceTabs === undefined ? {} : { view }),
   }
 }
 
@@ -106,7 +88,7 @@ export async function exportNotesArchive(
   try {
     const saved = validatePersistedState(head)
     ids = [...attachmentSummary(saved.document).keys()].sort()
-    exported = withoutTrash(saved)
+    exported = liveNotes(saved)
   } catch {
     throw new NotesArchiveError(INVALID_NOTES_MESSAGE)
   }

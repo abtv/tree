@@ -32,7 +32,8 @@ const readHead = (page: Page) =>
   })
 
 // Format 8 is the format of the removed Agenda: its days, fold choices and tab are dropped on save (ADR 0040).
-for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+// The format 9 fixture holds the tab list of an earlier desktop build with Archive active; it is dropped on save.
+for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
   test(`opens stored format ${version} directly and saves its notes in the current format`, async ({
     newContext,
     baseURL,
@@ -60,6 +61,7 @@ for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
     })
     expect(head.document).toEqual(expected.document)
     expect(head.view).not.toHaveProperty('agendaFolds')
+    expect(head.view).not.toHaveProperty('workspaceTabs')
     expect(await readStored(page, 'blobs', 'diagram')).toEqual([...onePixelPng])
     if (version === 1) {
       await page.close()

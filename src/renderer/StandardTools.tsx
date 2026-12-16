@@ -26,7 +26,8 @@ type Props = StandardActions & {
   enabled: boolean
   blocked: boolean
   panelOpen: boolean
-  tabId: number | undefined
+  /** The view the main window shows; changing it closes the open tool panels. */
+  view: 'notes' | 'archive'
   runRef: RefObject<((command: OutlineCommand) => void) | null>
 }
 
@@ -98,7 +99,7 @@ export function StandardTools(props: Props) {
   return (
     <BranchActions.Provider value={props.enabled ? open : undefined}>
       <BranchMessage.Provider value={current ? notice?.text : undefined}>{props.children}</BranchMessage.Provider>
-      {props.enabled && <Tools key={props.tabId} {...props} openRef={openRef} feedback={feedback} />}
+      {props.enabled && <Tools key={props.view} {...props} openRef={openRef} feedback={feedback} />}
     </BranchActions.Provider>
   )
 }

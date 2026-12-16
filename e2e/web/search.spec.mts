@@ -49,7 +49,6 @@ describeForEachEditingMode('Browser search', (vimEnabled) => {
 
     await expect(search).toHaveCount(0)
     await expect(second).toBeFocused()
-    await expect(page.locator('.workspace-tabs')).toHaveCount(0)
 
     await page.keyboard.press(`${primaryKey}+f`)
 

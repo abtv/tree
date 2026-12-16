@@ -30,7 +30,7 @@ it('reserves a line for a blank Archive heading and a focused standard image cap
     },
   })
   await editorAt(container, 1)
-  store.openWorkspaceTab(0, 'trash')
+  store.openArchive(0)
   const outline = page.getByRole('region', { name: 'Archive' })
   await outline.getByRole('button', { name: 'Enter node 1' }).click()
   const image = outline.getByRole('img', { name: 'Attached image' })
@@ -64,7 +64,7 @@ it('tracks a wrapped standard Archive cursor without a visible caret', async () 
     },
   })
   await editorAt(container, 1)
-  store.openWorkspaceTab(0, 'trash')
+  store.openArchive(0)
   const entry = page.getByText('Start End')
   await expect.element(entry).toHaveFocus()
   const text = entry.element()
@@ -97,7 +97,7 @@ it('tints only the active line of wrapped Archive text and follows both selectio
     },
   })
   await editorAt(container, 1)
-  store.openWorkspaceTab(0, 'trash')
+  store.openArchive(0)
   const first = page.getByText('First', { exact: false })
   await expect.element(first).toHaveFocus()
   const row = first.element()

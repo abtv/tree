@@ -19,7 +19,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.3
-  test('resizes notes across tabs without moving the caret or scaling controls', async ({ userDataDir }) => {
+  test('resizes notes without moving the caret or scaling controls', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -38,7 +38,8 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
     })
     const { app, window } = await launchTree(userDataDir, { appearance: 'light' })
     await window.emulateMedia({ colorScheme: 'light' })
-    await setMainWindowContentSize(app, { width: 820, height: 360 })
+    // Narrow enough that the first note wraps at the larger size.
+    await setMainWindowContentSize(app, { width: 640, height: 360 })
     const editor = node(window, 1)
     const status = window.locator('.note-size-status')
     await setCursor(editor, 5)
@@ -61,10 +62,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
     expect(marker.y + marker.height / 2).toBeCloseTo(text.y + 15, 0)
     await expect(window).toHaveScreenshot('larger-notes.png')
 
-    await window.keyboard.press('Meta+t')
-    await expect(window.locator('.node-input:focus')).toHaveCSS('font-size', '22px')
     await window.keyboard.press('Meta+-')
-    await window.keyboard.press('Meta+w')
 
     await expect(editor).toHaveCSS('font-size', '21px')
     await expect(status).toHaveText('Font size 21 px')

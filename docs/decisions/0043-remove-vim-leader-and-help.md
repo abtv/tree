@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-11
 
-The outline called Trash below is now [Archive](../product/workspace-tabs.md#276-archive). [ADR 0044](0044-deleted-nodes-outline.md) describes its read-only text and branch cut command.
+The outline called Trash below is now [Archive](../product/workspace.md#276-archive). [ADR 0044](0044-deleted-nodes-outline.md) describes its read-only text and branch cut command.
 
 ## Context
 

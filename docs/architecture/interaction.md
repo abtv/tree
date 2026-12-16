@@ -36,7 +36,7 @@ A top-level React error boundary wraps the application in `src/renderer/ErrorBou
 * the completion and command-panel hooks and the command panel;
 * the Search popup;
 * the image preview and its transform hook;
-* the workspace tabs hook and tab keys;
+* the workspace sidebar hook and workspace keys;
 * the outline of Archive, its navigation and its whole-branch cut command.
 
 A module whose profile parameter is optional defaults to `apple`. The Electron entry point passes nothing. No module-level mutable state exists, and no key event allocates.
@@ -75,14 +75,14 @@ History itself is never walked. Documents that share a node index hold the same 
 
 No single dispatcher owns the keyboard; under §20 one would add more machinery than the guards below. Modules register `keydown` listeners on `window`, `document` or `globalThis`, either directly or through an array of event names. A key event reaches them in this order: window capture, document capture, the React root's capture handler in `App.tsx` (which consumes no key), the focused element, React bubble handlers, document bubble, then window bubble. Within one target and phase, listeners run in registration order, which changes when an effect registers again, so no rule depends on that order, with one exception: the renderer input lock registers its window-capture listener when the entry point creates the lock (`src/renderer/main.tsx`, or `installAppUpdates` in `src/web/app-updates.ts`), before the App renders, so it runs before every App listener. Each owner yields through explicit guards:
 
-* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Ctrl+L, the tab actions and the browser view commands do nothing while it is true. The tab shortcut listener still claims its keys (`preventDefault`) before `runWorkspaceTabAction` refuses the action.
-* The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop; `runWorkspaceTabAction` in `App.tsx` refuses tab actions while the command panel, the image preview or the quit prompt is open. The tab shortcuts and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
+* `blockingSurfaceOpen` in `src/renderer/blocking-surface.ts` reports an open native `<dialog>` (About, Claude Tool Access, the import, backup and quit-without-saving confirmations) or an `aria-modal` dialog (Global Search, the image preview). Global Search, Ctrl+L, the sidebar toggle and the browser view commands do nothing while it is true. The sidebar shortcut listener still claims `Ctrl+Cmd+S` (`preventDefault`) before `toggleSidebar` in `App.tsx` refuses the action.
+* The command panel and Archive are not blocking surfaces. Global Search receives the open command panel through its `blocked` prop; `toggleSidebar` in `App.tsx` refuses while the command panel, the image preview or the quit prompt is open. The workspace keys and Ctrl+L also ignore a key whose target is inside `[role="dialog"]`.
 * An owner that acts calls `preventDefault` and stops propagation (`stopImmediatePropagation`, `stopPropagation`, or React `stopPropagation` in the React root handler). Some owners only call `preventDefault`; later listeners that must yield check `event.defaultPrevented` (`AttachmentPreview.tsx`, `use-image-preview-transform.ts`, `use-popup-navigation.ts`).
 
 | Module | Target | Keys it owns |
 | --- | --- | --- |
 | `renderer-input-lock.ts` | window capture, while quit or an update holds the lock | every key |
-| `use-workspace-tabs.ts` | window capture | tab shortcuts, `Cmd+W`, Vim `gt`/`gT` (desktop only) |
+| `use-workspace-sidebar.ts` | window capture | `Ctrl+Cmd+S`, `Cmd+W` (desktop only) |
 | `use-node-list-drag.ts` | window capture, during a drag | Escape |
 | `StandardTools.tsx` | document capture, while a standard desktop overlay is open | Escape, row menu navigation and Enter, shortcut sheet dismissal |
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
@@ -100,7 +100,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 
 Keys are not the only way the browser edits a node editor, because rich fields and textareas stay natively editable in every Vim mode (§8.4.1). `blockNativeEdits` in `src/renderer/native-edit-guard.ts` is a document-capture `beforeinput` listener that `use-node-input-bindings.ts` registers. Outside Insert and Replace it rejects every edit the browser is about to make in a `.node-input`, and in every mode it rejects native formatting, whose markup a node never stores. Two edits stay: those of a text composition, which the browser does not let a page cancel, and a native cut, which has already written the clipboard and which the cut handler records as an edit (PRODUCT.md §20.2.27). One listener covers every source: keys the Vim handler leaves to the browser, such as Option combinations and `Cmd+B`, menu actions and system text services. Consuming those keys at `keydown` is rejected: it would also take browser shortcuts and native caret motion, and it would miss edits that start without a key. `native-edit-guard.browser.test.tsx` presses the keys in Chromium against rich fields and textareas.
 
-The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Global Search, the image preview, the quit prompt and the command panel disable the tab menu items through the tab menu state (`canChange` of `useWorkspaceTabs`). Changing either list changes the menu, which is user-visible.
+The main process enables application menu items from a different list: `syncModal` in `src/renderer/main.tsx` reports About, Claude Tool Access, an open `alertdialog` (the quit-without-saving prompt) and the input-locked phase of a confirmed quit. Global Search, the image preview, the quit prompt and the command panel disable the workspace menu items through the workspace menu state (`canChange` of `useWorkspaceSidebar`). Changing either list changes the menu, which is user-visible.
 
 ---
 

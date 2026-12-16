@@ -10,10 +10,9 @@ import {
   rememberCommand,
   type ApplicationCommand,
   type CommandAppearance,
-  type WorkspaceTabCommand,
 } from '../application/command-registry'
 import type { EditorStore } from '../application/editor-store'
-import { canCloseWorkspaceTab, hasWorkspaceTabColumn } from '../application/workspace-tabs'
+import type { WorkspaceMenuCommand } from '../shared/ipc'
 import type { VimTextCommandState } from './vim-session-finish'
 import { clearPending } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
@@ -53,10 +52,12 @@ export function useCommandPanel(options: {
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
   /**
-   * The desktop workspace tab commands (`docs/PRODUCT.md` §27); the browser passes none. `ready` mirrors
-   * whether the menu offers them, and `run` performs one after the panel has closed.
+   * The desktop workspace commands (`docs/PRODUCT.md` §27); the browser passes none. `ready` mirrors whether the
+   * menu offers them, `hasSidebar` whether the window has a sidebar to hide or show, and `run` performs one after
+   * the panel has closed.
    */
-  workspaceTabs?: { readonly ready: boolean; run(command: WorkspaceTabCommand): void } | undefined
+  workspace?:
+    { readonly ready: boolean; readonly hasSidebar: boolean; run(command: WorkspaceMenuCommand): void } | undefined
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
@@ -68,12 +69,9 @@ export function useCommandPanel(options: {
   const showArchive = options.showArchive
   const menuCommands = options.menuCommands ?? emptyMenuCommands
   const menuEntries = useSyncExternalStore(menuCommands.subscribe, menuCommands.getSnapshot)
-  const workspaceTabs = options.workspaceTabs
-  const workspaceTabsReady = workspaceTabs?.ready === true
-  const tabs = useSyncExternalStore(store.subscribeWorkspaceTabs, store.getWorkspaceTabs)
-  const workspaceTabCount = tabs.tabs.length
-  const hasTabColumn = hasWorkspaceTabColumn(tabs)
-  const activeTabClosable = canCloseWorkspaceTab(tabs)
+  const workspace = options.workspace
+  const workspaceReady = workspace?.ready === true
+  const hasSidebar = workspace?.hasSidebar === true
   const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
@@ -104,22 +102,17 @@ export function useCommandPanel(options: {
           vim: vimAvailable,
           alwaysOnTop: alwaysOnTopAvailable,
           imageToText: imageToTextAvailable,
-          workspaceTabs: workspaceTabs !== undefined,
+          desktopWorkspace: workspace !== undefined,
         }).map((command) =>
           options.readOnly && command.name === 'toggle-keyword'
             ? { ...command, enabled: false }
             : command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
               ? { ...command, enabled: canStar }
-              : command.name === 'close-tab'
-                ? { ...command, enabled: workspaceTabsReady && activeTabClosable }
-                : command.name === 'toggle-sidebar'
-                  ? { ...command, enabled: workspaceTabsReady && hasTabColumn }
-                  : command.requires === 'workspaceTabs'
-                    ? {
-                        ...command,
-                        enabled: workspaceTabsReady && (command.name === 'show-archive' || workspaceTabCount > 1),
-                      }
-                    : command,
+              : command.name === 'toggle-sidebar'
+                ? { ...command, enabled: workspaceReady && hasSidebar }
+                : command.requires === 'desktopWorkspace'
+                  ? { ...command, enabled: workspaceReady }
+                  : command,
         ),
         ...standardPanelCommands(options.standard),
         ...menuEntries,
@@ -132,15 +125,13 @@ export function useCommandPanel(options: {
       options.standard,
       canStar,
       options.readOnly,
-      workspaceTabs,
-      workspaceTabsReady,
-      workspaceTabCount,
-      hasTabColumn,
-      activeTabClosable,
+      workspace,
+      workspaceReady,
+      hasSidebar,
     ],
   )
   const paletteCommands = useMemo(() => {
-    if (workspaceTabs === undefined) return commands
+    if (workspace === undefined) return commands
     const context = {
       alwaysOnTop,
       appearance,
@@ -151,7 +142,7 @@ export function useCommandPanel(options: {
       tabColumnHidden,
     }
     return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
-  }, [workspaceTabs, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabColumnHidden])
+  }, [workspace, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabColumnHidden])
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {
@@ -236,9 +227,9 @@ export function useCommandPanel(options: {
               showAbout?.()
             },
             searchAllNodes: async () => openSearch?.(),
-            workspaceTab: async (tabCommand) => {
-              // Closing the panel has already restored the editor, whose caret the tab being left keeps.
-              workspaceTabs?.run(tabCommand)
+            workspaceMenu: async (workspaceCommand) => {
+              // Closing the panel has already restored the editor.
+              workspace?.run(workspaceCommand)
             },
             quit: () => quitTree(store),
             setVimEnabled: applyVimEnabled,
@@ -282,7 +273,7 @@ export function useCommandPanel(options: {
       toggleKeyword,
       menuCommands,
       menuEntries,
-      workspaceTabs,
+      workspace,
     ],
   )
 

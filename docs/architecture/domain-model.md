@@ -147,7 +147,7 @@ The application maintains:
 
 Entering a node changes the current parent.
 
-Leaving a node moves up one parent level. On desktop, an existing destination tab restores its selection. Otherwise the node just left becomes selected (PRODUCT.md §7.1, §27.5).
+Leaving a node moves up one parent level, and the node just left becomes selected (PRODUCT.md §7.1).
 
 `ReturnPositions` in `src/application/return-positions.ts` keeps one row measurement per entered node on the current Tree path. The store measures rows in the Tree view for entry and save capture. Positions used for return navigation stay in memory. A path check is skipped when the current parent and structural version match the previous check. Text edits therefore add no ancestry lookup for return positions.
 

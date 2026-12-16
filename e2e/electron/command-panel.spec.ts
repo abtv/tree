@@ -76,7 +76,7 @@ test.describe('Normal command panel', () => {
       await window.keyboard.press('d')
       await open(window)
 
-      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 24 : 23
+      const commandCount = process.platform === 'darwin' && process.arch === 'arm64' ? 21 : 20
       await expect(window.locator('.command-count')).toHaveText(`${commandCount} of ${commandCount}`)
 
       await window.keyboard.press('ArrowUp')
@@ -225,7 +225,6 @@ test.describe('Normal command panel', () => {
         'toggle-star-node',
         'about-tree',
         'check-for-updates',
-        'close-tab',
         'export-notes',
         'import-notes',
         'quit',
@@ -234,8 +233,6 @@ test.describe('Normal command panel', () => {
         'set-appearance-gray',
         'set-appearance-white',
         'show-archive',
-        'show-next-tab',
-        'show-previous-tab',
         'toggle-keyword',
         'toggle-line-numbers',
         'toggle-sidebar',

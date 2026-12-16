@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Document } from '../domain/document'
 import { createAppHarness, settleApp } from './test/app-harness'
 
-// Every change of place prepares the editor the same way before it happens (`docs/PRODUCT.md` §20.7): a workspace
-// tab change, a Search result and the Search destination `Top level` on desktop, and the in-place Search result of
-// the browser. A desktop tab change returns to Normal mode (§27.2); in-place navigation keeps Insert mode, as it
-// does when the user enters or leaves a node (§20.2.5).
+// Every change of place prepares the editor the same way before it happens (`docs/PRODUCT.md` §20.7): opening
+// Archive, a Search result and the Search destination `Top level` on desktop, and the in-place Search result of the
+// browser. Opening Archive changes the view and returns to Normal mode (§27.6); in-place navigation keeps Insert
+// mode, as it does when the user enters or leaves a node (§20.2.5).
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
@@ -23,31 +23,34 @@ const document_: Document = {
     },
     { id: 'other', text: 'Other', children: [] },
   ],
+  trash: [{ id: 'deleted', text: 'Deleted', children: [] }],
 }
 
-type Platform = 'desktop' | 'desktop starred' | 'browser'
-type Entry = 'tab shortcut' | 'Search result' | 'Search Top level'
+type Platform = 'desktop' | 'browser'
+type Entry = 'Search Archive' | 'Search result' | 'Search Top level'
 
 const entries: [Platform, Entry][] = [
-  ['desktop', 'tab shortcut'],
+  ['desktop', 'Search Archive'],
   ['desktop', 'Search result'],
   ['desktop', 'Search Top level'],
-  ['desktop starred', 'Search result'],
-  ['desktop starred', 'Search Top level'],
   ['browser', 'Search result'],
 ]
 
+const QUERIES: Readonly<Record<Entry, string>> = {
+  'Search Archive': 'archive',
+  'Search result': 'other',
+  'Search Top level': 'top lev',
+}
+
 const editor = (id: string) => document.querySelector<HTMLElement>(`.node-row[data-node-id="${id}"] .node-input`)!
-const vimMode = () => screen.getByLabelText('Vim mode').textContent
+// Archive shows its own mode badge, so the status bar is read by class rather than by the notes badge's label.
+const vimMode = () => document.querySelector('.status-controls .vim-mode')?.textContent
 
 async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> {
   const f = await createAppHarness({
     vimEnabled,
     browser: platform === 'browser',
-    document:
-      platform === 'desktop starred'
-        ? { roots: document_.roots.map((node) => (node.id === 'project' ? { ...node, starred: true } : node)) }
-        : document_,
+    document: document_,
     location: { currentParentId: 'project', selectedNodeId: 'one' },
   })
   await f.focus(editor('one'), 0)
@@ -56,58 +59,54 @@ async function setUp(platform: Platform, vimEnabled: boolean): Promise<Harness> 
 
 async function changePlace(f: Harness, entry: Entry): Promise<void> {
   const from = document.activeElement as HTMLElement
-  if (entry === 'tab shortcut') await f.press(from, '1', { metaKey: true, code: 'Digit1' })
-  else {
-    await f.press(from, 'f', { metaKey: true })
-    const query = screen.getByRole('searchbox', { name: 'Search query' })
-    fireEvent.change(query, { target: { value: entry === 'Search result' ? 'other' : 'top lev' } })
-    await settleApp()
-    await f.press(query, 'Enter')
-  }
+  await f.press(from, 'f', { metaKey: true })
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+  fireEvent.change(query, { target: { value: QUERIES[entry] } })
+  await settleApp()
+  await f.press(query, 'Enter')
 }
 
 function expectPlaceChanged(f: Harness, entry: Entry): void {
-  if (entry === 'tab shortcut') expect(f.store.getWorkspaceTabs().active).toBe(0)
-  else expect(f.snapshot().location.currentParentId).toBeNull()
+  if (entry === 'Search Archive') {
+    expect(f.store.isArchiveOpen()).toBe(true)
+    expect(screen.getByRole('region', { name: 'Archive' })).toContainElement(document.activeElement as HTMLElement)
+  } else {
+    expect(f.snapshot().location.currentParentId).toBeNull()
+    expect(document.activeElement?.closest('.node-input')).not.toBeNull()
+  }
 }
 
 // @requirement PRODUCT.md §20.7
 it.each(entries)('records the caret being left and gives focus to the new place: %s %s', async (platform, entry) => {
   const f = await setUp(platform, false)
-  if (entry === 'tab shortcut') act(() => f.store.openWorkspaceTab(0))
   await f.focus(editor('one'), 4)
   const recorders = {
-    tab: vi.spyOn(f.store, 'switchWorkspaceTab'),
-    rootTab: vi.spyOn(f.store, 'showRootTab'),
+    archive: vi.spyOn(f.store, 'openArchive'),
+    root: vi.spyOn(f.store, 'showNotesRoot'),
     result: vi.spyOn(f.store, 'openSearchResult'),
   }
 
   await changePlace(f, entry)
 
   expectPlaceChanged(f, entry)
-  expect(document.activeElement?.closest('.node-input')).not.toBeNull()
   const recorded =
-    entry === 'tab shortcut'
-      ? recorders.tab.mock.calls[0]?.[1]
+    entry === 'Search Archive'
+      ? recorders.archive.mock.calls[0]?.[0]
       : entry === 'Search result'
         ? recorders.result.mock.calls[0]?.[1]
-        : recorders.rootTab.mock.calls[0]?.[0]
+        : recorders.root.mock.calls[0]?.[0]
   expect(recorded).toBe(4)
 })
 
 // @requirement PRODUCT.md §20.7
 // @requirement PRODUCT.md §20.2.5
-// @requirement PRODUCT.md §27.2
+// @requirement PRODUCT.md §27.6
 it.each(
   entries.flatMap(([platform, entry]) =>
     (['INSERT', 'REPLACE', 'VISUAL'] as const).map((mode) => [platform, entry, mode]),
   ),
 )('finishes the Vim session on %s %s from %s before the change', async (platform, entry, mode) => {
   const f = await setUp(platform as Platform, true)
-  if (entry === 'tab shortcut') {
-    act(() => f.store.openWorkspaceTab(0))
-    await f.focus(editor('one'), 0)
-  }
   const input = editor('one')
   if (mode === 'INSERT') {
     await f.press(input, 'i')
@@ -122,7 +121,7 @@ it.each(
   await changePlace(f, entry as Entry)
 
   expectPlaceChanged(f, entry as Entry)
-  const switchesTabs = entry === 'tab shortcut' || platform === 'desktop starred'
-  expect(vimMode()).toBe(mode === 'INSERT' && !switchesTabs ? 'INSERT' : 'NORMAL')
+  const changesView = entry === 'Search Archive'
+  expect(vimMode()).toBe(mode === 'INSERT' && !changesView ? 'INSERT' : 'NORMAL')
   if (mode === 'INSERT') expect(f.node('one').text).toBe('Xapple one')
 })

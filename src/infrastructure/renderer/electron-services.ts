@@ -55,7 +55,7 @@ export function createElectronEditorServices(): EditorServices {
     ...(window.treeApi.askAgent === undefined ? {} : { askAgent: window.treeApi.askAgent }),
     isAgentEnabled: () => agentEnabled,
     now: () => Date.now(),
-    workspaceTabs: true,
+    desktopWorkspace: true,
     ...(window.treeApi.cancelAgent === undefined ? {} : { cancelAgent: window.treeApi.cancelAgent }),
     ...(window.treeApi.onAgentProgress === undefined ? {} : { onAgentProgress: window.treeApi.onAgentProgress }),
     async load() {

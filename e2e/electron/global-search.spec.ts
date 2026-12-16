@@ -1,5 +1,6 @@
 // @editing-modes: independent
 import { writeFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { test, expect, launchTree, seedDocument, setMainWindowBounds } from './fixtures'
 import { controlPostedTasksWithClock } from '../search-clock'
 
@@ -160,9 +161,10 @@ test.describe('Search popup geometry (mode-independent)', () => {
       await expect(sectionHeading).toHaveCSS('border-bottom-width', '0px')
 
       await selected.locator('.recent-node-path').click()
+      // A leaf opens selected in its parent (§20.14.7).
       const heading = window.getByRole('textbox', { name: 'Current parent', exact: true })
-      await expect(heading).toHaveValue('Starred item 0')
-      await expect(heading).toBeFocused()
+      await expect(heading).toHaveValue('Project 00')
+      await expect(window.locator('[data-node-id="star-0"] .node-input')).toBeFocused()
     },
   )
 
@@ -622,4 +624,47 @@ test.describe('Search popup geometry (mode-independent)', () => {
     expect(probe.lostFocus).toBe(false)
     expect(probe.detached).toBe(false)
   })
+})
+
+test.describe('Opened results', () => {
+  async function visitSearch(window: Page, result: string): Promise<void> {
+    await window.keyboard.press('Meta+f')
+    const popup = window.getByRole('dialog', { name: 'Search', exact: true })
+    if (result !== 'Top level') await popup.getByRole('searchbox').fill(result)
+    await popup.getByRole('option', { name: result, exact: true }).click()
+  }
+
+  // @requirement PRODUCT.md §20.14
+  test(
+    'keeps the scroll position for a result inside the viewport and scrolls to one outside it',
+    { tag: ['@linux', '@render'] },
+    async ({ userDataDir }) => {
+      const children = Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, text: `Search row ${i}`, children: [] }))
+      seedDocument(userDataDir, {
+        document: { roots: [{ id: 'a', text: 'Parent', marked: true, children }] },
+        location: { currentParentId: 'a', selectedNodeId: 'r0' },
+      })
+      const { window } = await launchTree(userDataDir, { vimPreference: false })
+      const viewport = window.locator('.scroll-viewport')
+      const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+      await viewport.evaluate((element) => (element.scrollTop = 1400))
+      await expect(window.locator('[data-node-id="r60"]')).toBeInViewport({ ratio: 1 })
+      const original = await scrollTop()
+
+      await visitSearch(window, 'Search row 60')
+
+      await expect(window.locator('[data-node-id="r60"] .node-input')).toBeFocused()
+      expect(await scrollTop()).toBe(original)
+
+      await visitSearch(window, 'Search row 61')
+
+      await expect(window.locator('[data-node-id="r61"] .node-input')).toBeFocused()
+      expect(await scrollTop()).toBe(original)
+
+      await visitSearch(window, 'Search row 149')
+
+      await expect(window.locator('[data-node-id="r149"]')).toBeInViewport({ ratio: 1 })
+      expect(await scrollTop()).toBeGreaterThan(original)
+    },
+  )
 })

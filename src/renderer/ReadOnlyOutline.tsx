@@ -20,7 +20,6 @@ import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom
 import { LocationBar } from './LocationBar'
 import { AttachmentImage } from './AttachmentPreview'
 import type { AttachmentImageCache } from '../infrastructure/renderer/attachment-image-cache'
-import type { VimPendingCommand } from './vim-keyboard-types'
 import { NodeList } from './NodeList'
 import { EmptyArchiveIcon } from './ArchiveIcon'
 import type { ShortcutProfile } from './shortcut-profile'
@@ -81,11 +80,13 @@ export interface ReadOnlyOutlineProps {
   statusTarget: HTMLElement | null
   onBlockedEdit(): void
   controlsRef: RefObject<ReadOnlyOutlineControls | undefined>
+  /** The Top level breadcrumb: the notes top level. */
   onClose(): void
+  /** Going back from the top list: the notes place Archive was opened from. */
+  onLeaveTop?(): void
   branches: DeletedNodeCommands
   onTextSelection?(hasSelection: boolean): void
   onHistory?(action: 'undo' | 'redo'): void
-  handleTabKey?(event: KeyboardEvent, pending: VimPendingCommand | undefined): boolean
 }
 
 export function ReadOnlyOutline(props: ReadOnlyOutlineProps): React.JSX.Element {
@@ -117,10 +118,10 @@ function ReadyReadOnlyOutline({
   onBlockedEdit,
   controlsRef,
   onClose,
+  onLeaveTop,
   branches,
   onHistory,
   onTextSelection,
-  handleTabKey,
   vimEnabled,
   images,
   onPreview,
@@ -274,11 +275,6 @@ function ReadyReadOnlyOutline({
           if (event.defaultPrevented || event.nativeEvent.isComposing || !(target instanceof Element)) return
           const onRow = isOutlineRow(target)
           const vimNormal = vimEnabled && vimMode === 'normal'
-          if (onRow && vimNormal && handleTabKey?.(event.nativeEvent, commandState.pending)) {
-            resetAssembly()
-            event.preventDefault()
-            return
-          }
           if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
@@ -323,6 +319,13 @@ function ReadyReadOnlyOutline({
             },
             onBlockedEdit,
             branches: vimEnabled && !empty ? branches : undefined,
+            onLeaveTop:
+              onLeaveTop === undefined
+                ? undefined
+                : () => {
+                    navigate()
+                    onLeaveTop()
+                  },
           })
         }}
       >

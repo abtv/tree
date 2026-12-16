@@ -17,7 +17,7 @@ type Role = 'owner' | 'observer'
  */
 const LISTENERS: { module: string; registrations: number; role: Role; covers: string }[] = [
   { module: 'renderer/renderer-input-lock.ts', registrations: 1, role: 'owner', covers: 'every key while locked' },
-  { module: 'renderer/use-workspace-tabs.ts', registrations: 1, role: 'owner', covers: 'tab shortcuts and gt' },
+  { module: 'renderer/use-workspace-sidebar.ts', registrations: 1, role: 'owner', covers: 'Ctrl+Cmd+S and Cmd+W' },
   { module: 'renderer/use-node-list-drag.ts', registrations: 1, role: 'owner', covers: 'Escape during a drag' },
   { module: 'renderer/StandardTools.tsx', registrations: 1, role: 'owner', covers: 'branch menus, move and shortcuts' },
   { module: 'renderer/use-command-panel.ts', registrations: 1, role: 'owner', covers: 'the command panel' },
@@ -63,12 +63,11 @@ it('declares every keydown listener of the renderer and the browser entry', () =
 })
 
 type Surface = 'command panel' | 'Search' | 'image preview' | 'quit prompt' | 'About'
-type Key = 'Escape' | 'Cmd+F' | 'Cmd+1' | '/'
+type Key = 'Escape' | 'Cmd+F' | '/'
 
 const KEYS: Record<Key, string[]> = {
   Escape: ['{Escape}'],
   'Cmd+F': ['{Meta>}f{/Meta}'],
-  'Cmd+1': ['{Meta>}1{/Meta}'],
   // The notes are in Vim Normal mode, where `/` opens Search.
   '/': ['/'],
 }
@@ -113,8 +112,6 @@ async function setUp(surface: Surface | 'notes') {
     location: { currentParentId: null, selectedNodeId: 'one' },
     services: failingSave,
   })
-  // Two tabs, the second active, so Cmd+1 has a tab to choose.
-  app.store.openWorkspaceTab(0)
   if (surface === 'quit prompt') {
     for (const text of ['beta one', 'beta two', 'beta three']) {
       app.store.editText('two', text)
@@ -150,14 +147,13 @@ async function open(surface: Surface | 'notes', app: Awaited<ReturnType<typeof r
   await expect.poll(OPEN[surface]).toBe(true)
 }
 
-/** What a key leads to: the surfaces open afterwards, the active tab and the text of the focused note. */
+/** What a key leads to: the surfaces open afterwards and the text of the focused note. */
 interface Outcome {
   open: Surface[]
-  tab: 0 | 1
   text: string
 }
 
-const outcome = (open: Surface[], tab: 0 | 1 = 1, text = 'alpha'): Outcome => ({ open, tab, text })
+const outcome = (open: Surface[], text = 'alpha'): Outcome => ({ open, text })
 const stays = (surface: Surface): Outcome => outcome([surface])
 
 // Each row: the surface that is open, the key, and what follows. The command panel, Search, the image preview, the
@@ -165,27 +161,21 @@ const stays = (surface: Surface): Outcome => outcome([surface])
 const TABLE: [Surface | 'notes', Key, Outcome][] = [
   ['notes', 'Escape', outcome([])],
   ['notes', 'Cmd+F', outcome(['Search'])],
-  ['notes', 'Cmd+1', outcome([], 0)],
   ['notes', '/', outcome(['Search'])],
   ['command panel', 'Escape', outcome([])],
   ['command panel', 'Cmd+F', stays('command panel')],
-  ['command panel', 'Cmd+1', stays('command panel')],
   ['command panel', '/', stays('command panel')],
   ['Search', 'Escape', outcome([])],
   ['Search', 'Cmd+F', stays('Search')],
-  ['Search', 'Cmd+1', stays('Search')],
   ['Search', '/', stays('Search')],
   ['image preview', 'Escape', outcome([])],
   ['image preview', 'Cmd+F', stays('image preview')],
-  ['image preview', 'Cmd+1', stays('image preview')],
   ['image preview', '/', stays('image preview')],
   ['quit prompt', 'Escape', outcome([])],
   ['quit prompt', 'Cmd+F', stays('quit prompt')],
-  ['quit prompt', 'Cmd+1', stays('quit prompt')],
   ['quit prompt', '/', stays('quit prompt')],
   ['About', 'Escape', outcome([])],
   ['About', 'Cmd+F', stays('About')],
-  ['About', 'Cmd+1', stays('About')],
   ['About', '/', stays('About')],
 ]
 
@@ -200,7 +190,6 @@ describe('key precedence', () => {
     await expect
       .poll(() => ({
         open: (Object.keys(OPEN) as Surface[]).filter((name) => OPEN[name]()),
-        tab: app.store.getWorkspaceTabs().active,
         text: app.node('one').text,
       }))
       .toEqual(expected)

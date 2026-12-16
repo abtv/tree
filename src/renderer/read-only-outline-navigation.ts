@@ -48,6 +48,8 @@ interface KeyboardContext {
   copy(text: string): void
   onBlockedEdit(): void
   branches: DeletedNodeCommands | undefined
+  /** Going back from the outline's top list, which leaves the outline (`docs/PRODUCT.md` §27.6). */
+  onLeaveTop?: (() => void) | undefined
 }
 
 // Archive keeps text read-only. The notes store handles whole-branch cuts.
@@ -65,6 +67,7 @@ export function navigateReadOnlyOutline({
   copy,
   onBlockedEdit,
   branches,
+  onLeaveTop,
 }: KeyboardContext): void {
   const { key } = event
   if (isNeutralKeydown(key) || event.nativeEvent.isComposing || key === 'Tab') return
@@ -124,6 +127,10 @@ export function navigateReadOnlyOutline({
   const visit = (): void => {
     if (node.children.length > 0 && node.id !== heading) store.enter()
   }
+  const back = (): void => {
+    if (heading === null && onLeaveTop !== undefined) onLeaveTop()
+    else store.leave()
+  }
   const viewportMove = (motion: Parameters<typeof viewportMotionTarget>[3]): void => {
     const bounds = viewport.getBoundingClientRect()
     const viewRows = Array.from(viewport.querySelectorAll<HTMLElement>('.node-row'), (row) => {
@@ -153,14 +160,14 @@ export function navigateReadOnlyOutline({
       event.preventDefault()
       clearPending(commands)
       if (pending !== undefined || event.shiftKey) return
-      if (lower === 'o') store.leave()
+      if (lower === 'o') back()
       else viewportMove(lower === 'd' ? 'half-down' : 'half-up')
     } else if (shortcuts.isPrimary(event) && !event.shiftKey && ['.', ',', 'e'].includes(lower)) {
       event.preventDefault()
       clearPending(commands)
       if (lower !== 'e') vim.setMode('normal')
       if (lower === '.') visit()
-      else if (lower === ',') store.leave()
+      else if (lower === ',') back()
       else store.applyFold('toggle', node.id)
     } else if (
       handleRowTextKey({

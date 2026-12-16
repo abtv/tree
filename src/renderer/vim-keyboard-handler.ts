@@ -723,7 +723,7 @@ export function handleVimKey(
       clearPending(commandState)
       return handled()
     }
-    store.undo(cursor)
+    store.undo()
     vim.syncImageCaretToFocus()
   } else if (!visual && (event.key === 'H' || event.key === 'M' || event.key === 'L')) {
     // `3H` and `3L` count rows from the top and bottom of the viewport; `M` takes no count, as in Vim.

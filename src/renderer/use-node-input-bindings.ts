@@ -41,7 +41,7 @@ import {
   pointerCellTransition,
   pointerSelectionTransition,
 } from './vim-caret-transition'
-import { revealInViewport, viewportScroller } from './scroll-viewport'
+import { revealInViewport } from './scroll-viewport'
 import { createViewportReveal } from './viewport-reveal'
 import { moveViewportSelection } from './vim-viewport-motion'
 import type { VimFoldCommand, VimRegister, VimStructuralChange, VimViewportMotion } from './vim-keyboard-types'
@@ -575,7 +575,7 @@ export function useNodeInputBindings({
       getMode: () => caretProjection.current.mode,
       changeVimMode,
     })
-  }, [finishVimReplace, changeVimMode, vimSession, vimCommandState])
+  }, [finishVimReplace, changeVimMode, vimSession])
 
   useEffect(() => store.registerPendingEditFinisher(finishPendingEdits), [store, finishPendingEdits])
 
@@ -734,10 +734,6 @@ export function useNodeInputBindings({
         input.focus({ preventScroll: true })
         if (!preserve) {
           const row = input.closest('.node-row') ?? input
-          if (firstPass && focus.restoreViewportTop !== undefined) {
-            const viewport = viewportScroller()
-            if (viewport !== undefined) viewport.scrollTop = focus.restoreViewportTop
-          }
           if (firstPass && focus.revealLine === 'history') {
             const attachment = hasAttachmentCharacter(input) && focus.cursor === nodeText(input).length
             viewportReveal.beginLine(() => inputs.current.get(focus.nodeId), focus.cursor, isCurrentLine, {

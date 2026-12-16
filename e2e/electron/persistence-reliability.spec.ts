@@ -51,8 +51,9 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
 
   // `document-serialization.test.ts` opens every historical format and `e2e/web/storage.spec.mts` saves
   // each one. The oldest format, the written format and the format of the removed Agenda (ADR 0040) keep the
-  // real file, header-read IPC, quit and restart path.
-  for (const version of [1, 7, 8]) {
+  // real file, header-read IPC, quit and restart path, as does format 9 with the active Archive tab of an earlier
+  // build, whose tab list Tree ignores.
+  for (const version of [1, 7, 8, 9]) {
     // @requirement PRODUCT.md §16.1.3
     test(`opens format ${version} directly and preserves the notes on save @linux`, async ({ userDataDir }) => {
       seedDocument(userDataDir, historicalNotes(version))
@@ -79,6 +80,7 @@ test.describe('persistence reliability regressions', { tag: '@boundary' }, () =>
       })
       expect(readPersisted(userDataDir).document).toEqual(expected.document)
       expect(readPersisted(userDataDir).view).not.toHaveProperty('agendaFolds')
+      expect(readPersisted(userDataDir).view).not.toHaveProperty('workspaceTabs')
       expect(readFileSync(image)).toEqual(Buffer.from(onePixelPng))
       if (version === 1) {
         const reopened = await launchTree(userDataDir, { vimPreference: false })

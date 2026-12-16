@@ -15,7 +15,7 @@ import { createRendererInputLock } from './renderer-input-lock'
 import { BooleanPreference } from './editing-preferences'
 import { installUpdateCommands } from './update-commands'
 import { appearanceColorScheme, type AppearancePreference } from '../shared/appearance'
-import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
+import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
 import './styles.css'
 import './desktop-workspace.css'
 import { blockExternalDrops } from './external-drop'
@@ -133,9 +133,10 @@ startRendererLifecycle(store, window.treeApi, () => {
 })
 startAppUpdates(store, window.treeApi, menuCommands.feedback.installationFailed, lockInput)
 
-const registerTabCommands = (run: (command: TabMenuCommand) => void) => window.treeApi.onTabMenuCommand!(run)
-const reportTabMenuState = (state: TabMenuState): void => {
-  void window.treeApi.setTabMenuState!(state).catch((error: unknown) => store.reportError(error))
+const registerWorkspaceCommands = (run: (command: WorkspaceMenuCommand) => void) =>
+  window.treeApi.onWorkspaceMenuCommand!(run)
+const reportWorkspaceMenuState = (state: WorkspaceMenuState): void => {
+  void window.treeApi.setWorkspaceMenuState!(state).catch((error: unknown) => store.reportError(error))
 }
 
 // Restore preferences before measuring the first rows. Unreadable settings use first-run defaults.
@@ -161,8 +162,8 @@ void Promise.all([
           dataOperations={dataOperations}
           menuCommands={menuCommands}
           updateFeedback={menuCommands.feedback}
-          registerTabCommands={registerTabCommands}
-          onTabMenuStateChange={reportTabMenuState}
+          registerWorkspaceCommands={registerWorkspaceCommands}
+          onWorkspaceMenuStateChange={reportWorkspaceMenuState}
         />
       </ErrorBoundary>
     </StrictMode>,

@@ -3,7 +3,26 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
-import { createRendererInputLock } from './renderer-input-lock'
+
+type Harness = Awaited<ReturnType<typeof createAppHarness>>
+
+const vimModeBadge = () => document.querySelector('.status-controls .vim-mode')
+
+/** Opens Archive in the main view as the user does from notes: through its Search destination. */
+async function showArchive(f: Harness): Promise<void> {
+  await f.press(document.activeElement as HTMLElement, 'f', { metaKey: true })
+  const input = screen.getByRole('searchbox', { name: 'Search query' })
+  fireEvent.change(input, { target: { value: 'archive' } })
+  await settleApp()
+  await f.press(input, 'Enter')
+  await settleApp()
+}
+
+/** Leaves Archive through the house button of its location bar, which shows the notes Top level. */
+async function showNotesRoot(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'Top level' }))
+  await settleApp()
+}
 
 async function openDeletedNodes(withImage = false, vimEnabled = true, extra = 0) {
   const child = {
@@ -23,7 +42,7 @@ async function openDeletedNodes(withImage = false, vimEnabled = true, extra = 0)
       ],
     },
   })
-  f.store.openWorkspaceTab(0, 'trash')
+  act(() => f.store.openArchive(0))
   await settleApp()
   const keys = async (sequence: string) => {
     for (const key of sequence) {
@@ -32,7 +51,7 @@ async function openDeletedNodes(withImage = false, vimEnabled = true, extra = 0)
     }
   }
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  return { ...f, keys }
+  return { ...f, keys, toNotes: showNotesRoot, toArchive: () => showArchive(f) }
 }
 
 const selectedRows = () =>
@@ -42,7 +61,6 @@ const selectedRows = () =>
 
 const readOnlyMessage = 'Archived nodes are read-only'
 
-// @requirement PRODUCT.md §27.3
 // @requirement PRODUCT.md §27.6
 it('returns to the same Archive child and character after an unrelated deletion in notes', async () => {
   const f = await openDeletedNodes()
@@ -51,7 +69,9 @@ it('returns to the same Archive child and character after an unrelated deletion 
   expect(child).toHaveAttribute('data-read-only-node', 'child')
   expect(child?.querySelector('.row-caret')).toHaveTextContent('i')
 
-  await f.keys('gtddgt')
+  await f.toNotes()
+  await f.keys('dd')
+  await f.toArchive()
 
   expect(f.snapshot().document.trash?.[0]?.id).toBe('live')
   const caret = document.querySelector('.read-only-outline .row-caret')
@@ -95,16 +115,17 @@ it.each(['R', 'x', 'p', 'dw', 'ciw', 'df.', 'r.', 'gJ'])('explains the blocked e
   expect(f.snapshot().document).toBe(original)
 })
 
-it('preserves both Visual selections on blocked edits and clears the message on tab change', async () => {
+it('preserves both Visual selections on blocked edits and clears the message on a view change', async () => {
   const f = await openDeletedNodes()
   await f.keys('vld')
 
   expect(screen.getByText(readOnlyMessage)).toBeVisible()
   expect(document.querySelector('.read-only-node .row-selection')).toHaveTextContent('Fi')
 
-  await f.keys('vgt')
+  await f.keys('v')
+  await f.toNotes()
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
-  await f.keys('gt')
+  await f.toArchive()
   await f.focus(document.querySelector<HTMLElement>('[data-read-only-node="first"]')!)
   await f.keys('Vj')
   expect(screen.queryByText(readOnlyMessage)).toBeNull()
@@ -182,7 +203,8 @@ it('selects deleted siblings with descendants and cuts the backward range in one
   await f.keys('u')
   expect(f.snapshot().document.trash).toEqual(original)
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
-  await f.keys('gtp')
+  await f.toNotes()
+  await f.keys('p')
   expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
   expect(f.snapshot().document.trash).toEqual(original)
 })
@@ -218,7 +240,8 @@ it('repeats the actual cut size, stops before a short range and preserves dot ac
   expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['extra-2'])
   await f.keys('u')
   expect(f.snapshot().document.trash).toEqual(remaining?.slice(2))
-  await f.keys('gtp')
+  await f.toNotes()
+  await f.keys('p')
   expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'Extra 0', 'Extra 1'])
 })
 
@@ -237,9 +260,11 @@ it.each(['df.', 'ct.', 'di.', 'ca.', 'dg.', 'yf.'])('consumes the dot in %s with
 
 it('rejects unrelated repeats and text edits even after a prior cut', async () => {
   const f = await openDeletedNodes()
-  await f.keys('ddgtxgt')
+  await f.keys('dd')
+  await f.toNotes()
+  await f.keys('x')
+  await f.toArchive()
   const original = f.snapshot().document
-  // jsdom allows focus in inert notes. The Electron case checks the actual tab handoff.
   await f.focus(document.querySelector<HTMLElement>('[data-read-only-node="second"]')!)
 
   await f.keys('.')
@@ -248,7 +273,9 @@ it('rejects unrelated repeats and text edits even after a prior cut', async () =
 
   expect(f.snapshot().document).toBe(original)
   expect(selectedRows()).toEqual(['second'])
-  await f.keys('Vgt.')
+  await f.keys('V')
+  await f.toNotes()
+  await f.keys('.')
   expect(f.snapshot().document.roots[0]?.text).toBe('ve')
 })
 
@@ -322,7 +349,9 @@ it.each([
   const f = await openDeletedNodes(false, true, 2)
   const original = f.snapshot().document.trash
 
-  await f.keys(keys + 'gtp')
+  await f.keys(keys)
+  await f.toNotes()
+  await f.keys('p')
 
   expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', ...expected])
   expect(f.snapshot().document.trash).toBe(original)
@@ -341,7 +370,8 @@ it.each([
   await f.keys(keys)
 
   expect(f.clipboard.content).toEqual({ kind: 'text', text })
-  await f.keys('gtp')
+  await f.toNotes()
+  await f.keys('p')
   expect(f.snapshot().document.roots[0]?.text).toBe('L' + text + 'ive')
 })
 
@@ -352,7 +382,8 @@ it('reports a refused text yank export without losing the register', async () =>
   await f.keys('yiw')
 
   expect(f.snapshot().operationError).toBe('Clipboard unavailable')
-  await f.keys('gtp')
+  await f.toNotes()
+  await f.keys('p')
   expect(f.snapshot().document.roots[0]?.text).toBe('LFirstive')
 })
 
@@ -360,7 +391,9 @@ it('reports a refused text yank export without losing the register', async () =>
 it('releases a cut image when Visual delete replaces both Vim sources', async () => {
   const f = await openDeletedNodes(true)
   f.attachments.set('photo', new Uint8Array([1]))
-  await f.keys('ddgtVd')
+  await f.keys('dd')
+  await f.toNotes()
+  await f.keys('Vd')
 
   for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
   await f.store.flushPersistence()
@@ -370,13 +403,15 @@ it('releases a cut image when Visual delete replaces both Vim sources', async ()
 
 // @requirement PRODUCT.md §17
 it.each([
-  ['register', 'ddgt', 'p'],
-  ['repeat', 'ddgtpuyy', '.'],
-  ['Visual repeat', 'ddgtVpu', '.'],
-])('protects an image held only by the Vim %s after history eviction', async (_, setup, put) => {
+  ['register', '', 'p'],
+  ['repeat', 'puyy', '.'],
+  ['Visual repeat', 'Vpu', '.'],
+])('protects an image held only by the Vim %s after history eviction', async (_, notesKeys, put) => {
   const f = await openDeletedNodes(true)
   f.attachments.set('photo', new Uint8Array([1]))
-  await f.keys(setup)
+  await f.keys('dd')
+  await f.toNotes()
+  await f.keys(notesKeys)
   expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['live'])
 
   for (let i = 0; i < HISTORY_LIMIT; i++) f.store.toggleMarkNode()
@@ -403,9 +438,9 @@ it('keeps the pin after the mode badge across notes and Archive', async () => {
   const pin = screen.getByRole('button', { name: 'Pin window on top' })
 
   expect(controls().at(-1)).toBe(pin)
-  await f.keys('gt')
+  await f.toNotes()
   expect(controls().at(-1)).toBe(pin)
-  await f.keys('gt')
+  await f.toArchive()
   expect(controls().at(-1)).toBe(pin)
 })
 
@@ -579,7 +614,9 @@ it('copies counted deleted branches into notes without consuming their archive e
   const f = await openDeletedNodes()
   const original = f.snapshot().document.trash!
 
-  await f.keys('9yygtp')
+  await f.keys('9yy')
+  await f.toNotes()
+  await f.keys('p')
 
   const { roots, trash } = f.snapshot().document
   expect(roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
@@ -589,7 +626,7 @@ it('copies counted deleted branches into notes without consuming their archive e
 })
 
 // @requirement PRODUCT.md §27.6
-it('keeps tab switching and the last cut available on the empty view', async () => {
+it('keeps leaving Archive and the last cut available on the empty view', async () => {
   const f = await openDeletedNodes()
   await f.keys('2dd')
   expect(screen.getByText('Archive is empty')).toHaveFocus()
@@ -597,7 +634,10 @@ it('keeps tab switching and the last cut available on the empty view', async () 
   await f.keys('v')
 
   expect(document.querySelector('.status-controls .vim-mode')).toHaveTextContent('READ ONLY')
-  await f.keys('yygtp')
+  await f.keys('yy')
+  await f.press(document.activeElement as HTMLElement, ',', { metaKey: true })
+  expect(f.store.isArchiveOpen()).toBe(false)
+  await f.keys('p')
 
   expect(f.snapshot().document.roots.map((node) => node.text)).toEqual(['Live', 'First match', 'Second match'])
 })
@@ -612,7 +652,7 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
       ...(empty ? {} : { trash: [{ id: 'old', text: 'Deleted branch', children: [] }] }),
     },
   })
-  f.store.openWorkspaceTab(0, 'trash')
+  act(() => f.store.openArchive(0))
   await settleApp()
 
   await f.press(document.activeElement as HTMLElement, 'P', { metaKey: true, shiftKey: true })
@@ -681,7 +721,7 @@ it.each([true, false])('searches deleted branches from Archive and opens a resul
 
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.7
-it('searches only live notes from a notes tab and returns to the Archive row on Escape', async () => {
+it('searches only live notes from the notes and returns to the Archive row on Escape', async () => {
   const f = await openDeletedNodes()
 
   const archiveInput = await searchFor(f, 'live')
@@ -693,8 +733,7 @@ it('searches only live notes from a notes tab and returns to the Archive row on 
 
   expect(document.activeElement).toHaveAttribute('data-read-only-node', 'first')
 
-  await f.keys('gt')
-  await settleApp()
+  await f.toNotes()
   await searchFor(f, 'match')
 
   expect(searchTitles()).toEqual([])
@@ -709,7 +748,8 @@ it.each(['root', 'child'])('keeps an undone archive cut when putting a %s in not
   await f.keys('ddu')
 
   expect(document.activeElement).toHaveAttribute('data-read-only-node', level === 'child' ? 'child' : 'first')
-  await f.keys('gtp')
+  await f.toNotes()
+  await f.keys('p')
 
   expect(f.snapshot().document.roots[1]?.text).toBe(level === 'child' ? 'Child' : 'First match')
   expect(f.snapshot().document.trash).toEqual(original)
@@ -741,97 +781,200 @@ it('keeps the empty outline and the restored selection through standard undo and
 })
 
 // @requirement PRODUCT.md §27.6
-it('keeps notes active when undoing a cut from the notes tab', async () => {
+it('keeps notes shown when undoing an Archive cut from the notes', async () => {
   const f = await openDeletedNodes()
-  await f.keys('ddgtu')
+  await f.keys('dd')
+  await f.toNotes()
+
+  await f.keys('u')
 
   expect(f.snapshot().document.trash).toHaveLength(2)
+  expect(f.store.isArchiveOpen()).toBe(false)
   expect(screen.getByRole('textbox', { name: 'Node 1' })).toHaveFocus()
 })
 
-// @requirement PRODUCT.md §27.2
-it.each(['shortcut', 'pointer'] as const)('finishes Vim Insert before changing tabs through the %s', async (path) => {
+// @requirement PRODUCT.md §27.6
+it('leaves Archive and shows an undone notes deletion in the notes', async () => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'Alpha', children: [] },
+        { id: 'b', text: 'Beta', children: [] },
+      ],
+    },
+  })
+  await f.press(document.activeElement as HTMLElement, 'd')
+  await f.press(document.activeElement as HTMLElement, 'd')
+  expect(f.snapshot().document.trash?.map((node) => node.id)).toEqual(['a'])
+  act(() => f.store.openArchive(0))
+  await settleApp()
+  expect(screen.getByRole('region', { name: 'Archive' })).toBeInTheDocument()
+
+  await f.press(document.activeElement as HTMLElement, 'u')
+
+  expect(f.store.isArchiveOpen()).toBe(false)
+  expect(screen.queryByRole('region', { name: 'Archive' })).toBeNull()
+  expect(f.snapshot().document.roots.map((node) => node.id)).toEqual(['a', 'b'])
+  expect(document.activeElement?.closest('.node-row')).toHaveAttribute('data-node-id', 'a')
+})
+
+// @requirement PRODUCT.md §20.7
+// @requirement PRODUCT.md §27.6
+it.each(['Search', 'command panel'] as const)('finishes Vim Insert before opening Archive from %s', async (path) => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
   })
   const activeInput = () => document.activeElement as HTMLElement
-  f.store.openWorkspaceTab(0)
-  await settleApp()
-  const mode = screen.getByLabelText('Vim mode')
   await f.press(activeInput(), 'i')
   await f.input(activeInput(), 'XAlpha', 1)
 
-  expect(mode).toHaveTextContent('INSERT')
+  expect(vimModeBadge()).toHaveTextContent('INSERT')
 
-  if (path === 'shortcut') await f.press(activeInput(), '1', { metaKey: true, code: 'Digit1' })
+  if (path === 'Search') await showArchive(f)
   else {
-    // jsdom does not implement pointer capture; the tab list captures the pointer after selecting.
-    screen.getByRole('tablist').setPointerCapture = () => undefined
-    fireEvent.pointerDown(screen.getAllByRole('tab')[0]!, { button: 0, pointerId: 1 })
+    await f.press(activeInput(), 'P', { metaKey: true, shiftKey: true })
+    const command = screen.getByRole('combobox', { name: 'Command' })
+    fireEvent.change(command, { target: { value: 'show-archive' } })
+    await settleApp()
+    await f.press(command, 'Enter')
     await settleApp()
   }
 
-  expect(f.store.getWorkspaceTabs().active).toBe(0)
-  expect(mode).toHaveTextContent('NORMAL')
+  expect(f.store.isArchiveOpen()).toBe(true)
+  expect(f.node('a').text).toBe('XAlpha')
+
+  await showNotesRoot()
+
+  expect(vimModeBadge()).toHaveTextContent('NORMAL')
   expect(f.node('a').text).toBe('XAlpha')
 })
 
+/** Notes with a place below the top level, and one deleted branch with a child. */
+async function openArchiveFromPlace(vimEnabled = true) {
+  const f = await createAppHarness({
+    vimEnabled,
+    document: {
+      roots: [
+        {
+          id: 'project',
+          text: 'Project',
+          children: [
+            { id: 'task', text: 'Task', children: [] },
+            { id: 'next', text: 'Next', children: [] },
+          ],
+        },
+      ],
+      trash: [{ id: 'old', text: 'Old branch', children: [{ id: 'old-child', text: 'Old child', children: [] }] }],
+    },
+    location: { currentParentId: 'project', selectedNodeId: 'next' },
+  })
+  await showArchive(f)
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'old')
+  return f
+}
+
+// @requirement PRODUCT.md §27.6
+it.each([
+  ['Cmd+,', { key: ',', metaKey: true }],
+  ['Ctrl+o', { key: 'o', ctrlKey: true }],
+] as const)("returns with %s from Archive's top list to the notes place it was opened from", async (_, key) => {
+  const f = await openArchiveFromPlace()
+
+  await f.press(document.activeElement as HTMLElement, key.key, key)
+
+  expect(f.store.isArchiveOpen()).toBe(false)
+  expect(f.snapshot().location).toEqual({ currentParentId: 'project', selectedNodeId: 'next' })
+  expect(document.activeElement?.closest('.node-row')).toHaveAttribute('data-node-id', 'next')
+})
+
+// @requirement PRODUCT.md §27.6
+it('goes up within Archive with Cmd+, inside a deleted branch', async () => {
+  const f = await openArchiveFromPlace()
+  await f.press(document.activeElement as HTMLElement, 'Enter')
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'old-child')
+
+  await f.press(document.activeElement as HTMLElement, ',', { metaKey: true })
+
+  expect(f.store.isArchiveOpen()).toBe(true)
+  expect(document.activeElement).toHaveAttribute('data-read-only-node', 'old')
+})
+
+// @requirement PRODUCT.md §2.2
+// @requirement PRODUCT.md §27.6
+it('shows the notes Top level from Archive with the house button', async () => {
+  const f = await openArchiveFromPlace(false)
+
+  await showNotesRoot()
+
+  expect(f.store.isArchiveOpen()).toBe(false)
+  expect(f.snapshot().location).toEqual({ currentParentId: null, selectedNodeId: 'project' })
+  expect(document.activeElement?.closest('.node-row')).toHaveAttribute('data-node-id', 'project')
+})
+
+// @requirement PRODUCT.md §27
+it.each([false, true])('does nothing on Cmd+W, also in Vim Insert (Vim %s)', async (vimEnabled) => {
+  const f = await createAppHarness({
+    vimEnabled,
+    document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
+  })
+  const input = document.activeElement as HTMLElement
+  if (vimEnabled) await f.press(input, 'i')
+  const before = f.snapshot()
+
+  const handled = !fireEvent.keyDown(input, { key: 'w', code: 'KeyW', metaKey: true })
+  await settleApp()
+
+  expect(handled).toBe(true)
+  expect(f.snapshot().document).toBe(before.document)
+  expect(f.snapshot().location).toEqual(before.location)
+  expect(document.activeElement).toBe(input)
+  if (vimEnabled) expect(vimModeBadge()).toHaveTextContent('INSERT')
+})
+
+// @requirement PRODUCT.md §27
+it.each(['notes', 'Archive'] as const)('leaves Vim gt and gT unbound in %s', async (view) => {
+  const f = await createAppHarness({
+    vimEnabled: true,
+    document: {
+      roots: [
+        { id: 'a', text: 'Alpha', children: [] },
+        { id: 'b', text: 'Beta', children: [] },
+      ],
+      trash: [{ id: 'old', text: 'Old', children: [] }],
+    },
+  })
+  if (view === 'Archive') await showArchive(f)
+  const focused = document.activeElement as HTMLElement
+  const before = f.snapshot()
+
+  await f.press(focused, 'g')
+  await f.press(focused, 't')
+  await f.press(focused, 'g')
+  await f.press(focused, 'Shift', { shiftKey: true })
+  await f.press(focused, 'T', { shiftKey: true })
+
+  expect(f.store.isArchiveOpen()).toBe(view === 'Archive')
+  expect(f.snapshot().document).toBe(before.document)
+  expect(f.snapshot().location).toEqual(before.location)
+  expect(document.activeElement).toBe(focused)
+  expect(vimModeBadge()).toHaveTextContent('NORMAL')
+})
+
 // @requirement PRODUCT.md §27.4
-it('hides and shows the tab column with Ctrl+Cmd+S, keeping Vim Insert and the hidden column for a new tab', async () => {
+it('does nothing on Ctrl+Cmd+S while the window has no sidebar, and keeps Vim Insert', async () => {
   const f = await createAppHarness({
     vimEnabled: true,
     document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
   })
-  const activeInput = () => document.activeElement as HTMLElement
-  const sidebar = { metaKey: true, ctrlKey: true, code: 'KeyS' }
-  f.store.openWorkspaceTab(0)
-  await settleApp()
-  const mode = screen.getByLabelText('Vim mode')
-  await f.press(activeInput(), 'i')
-
-  await f.press(activeInput(), 's', sidebar)
-
-  expect(screen.queryByRole('tablist')).toBeNull()
-  expect(mode).toHaveTextContent('INSERT')
-
-  f.store.openWorkspaceTab(0)
-  await settleApp()
-
-  expect(screen.queryByRole('tablist')).toBeNull()
-
-  await f.press(activeInput(), 's', sidebar)
-
-  expect(screen.getAllByRole('tab')).toHaveLength(3)
-  expect(f.store.isTabColumnHidden()).toBe(false)
-})
-
-// @requirement PRODUCT.md §16
-// @requirement PRODUCT.md §26
-it('keeps the active tab while quit or an update holds the input lock', async () => {
-  // As in main.tsx, the lock exists before App renders, and App's own listeners register after it.
-  const lockInput = createRendererInputLock(document.createElement('div'))
-  const f = await createAppHarness({
-    vimEnabled: false,
-    document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
-  })
-  f.store.openWorkspaceTab(0)
-  await settleApp()
   const input = document.activeElement as HTMLElement
-  const release = lockInput()
+  await f.press(input, 'i')
 
-  for (const shortcut of [
-    { key: '1', metaKey: true, code: 'Digit1' },
-    { key: 'Tab', ctrlKey: true, code: 'Tab' },
-    { key: 'w', metaKey: true, code: 'KeyW' },
-  ])
-    await f.press(input, shortcut.key, shortcut)
+  await f.press(input, 's', { metaKey: true, ctrlKey: true, code: 'KeyS' })
 
-  expect(f.store.getWorkspaceTabs()).toMatchObject({ active: 1 })
-  expect(f.store.getWorkspaceTabs().tabs).toHaveLength(2)
-
-  release()
-  await f.press(input, '1', { metaKey: true, code: 'Digit1' })
-
-  expect(f.store.getWorkspaceTabs().active).toBe(0)
+  expect(f.store.isTabColumnHidden()).toBe(false)
+  expect(screen.queryByRole('button', { name: /Sidebar/ })).toBeNull()
+  expect(document.activeElement).toBe(input)
+  expect(vimModeBadge()).toHaveTextContent('INSERT')
 })

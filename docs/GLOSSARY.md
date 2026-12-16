@@ -22,7 +22,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Application command** (product) — A named command of the command registry. The command panel, the menus and the shortcuts run the same commands. `PRODUCT.md §20.2.30`, `ARCHITECTURE.md §7.2.1`. *Avoid:* "command" alone where a Vim command is possible. *In code:* `ApplicationCommand`, `commandRegistry`.
 
-**Archive** (product) — The desktop workspace tab that keeps deleted branches and their images until explicitly removed or moved back to notes. It has its own navigation and folds within the shared document. `PRODUCT.md §27.6`, `ARCHITECTURE.md §13.5.9`, ADR 0044 and ADR 0045. *In code:* `Document.trash`, `createOutlineStore`.
+**Archive** (product) — The desktop view, shown in the main view, that keeps deleted branches and their images until explicitly removed or moved back to notes. It has its own navigation and folds within the shared document. `PRODUCT.md §27.6`, `ARCHITECTURE.md §13.5.9`, ADR 0044 and ADR 0045. *In code:* `Document.trash`, `createOutlineStore`.
 
 **Attachment** (domain) — The stored PNG data that a node references. The user sees it as the image of the node. `PRODUCT.md §17`, `ARCHITECTURE.md §14`. *In code:* `AttachmentReference`.
 
@@ -54,7 +54,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Desktop application** (product) — Tree as the macOS application. `PRODUCT.md §1`. *Avoid:* desktop app, Electron app. *In code:* `src/electron/`.
 
-**Displayed place** (architecture) — The Tree location that the editor shows, which saves and workspace tabs record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
+**Displayed place** (architecture) — The Tree location that the editor shows, which saves record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
 
 **Document** (domain) — The implicit container for the ordered root nodes, the optional keyword list and any retained deleted subtrees. The container has no node ID of its own. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
 
@@ -80,7 +80,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Folder backup** (product) — The automatic copy of the notes that the browser version keeps in a folder the user chose. `PRODUCT.md §24.5`, `ARCHITECTURE.md §13.17`, ADR 0023. *Avoid:* "backup" alone. *In code:* `FolderBackup`.
 
-**Global search** (product) — The only search in Tree. It covers the nodes of the active tab: live nodes from a notes tab, deleted branches from Archive, with additional destinations on desktop. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* node search, local search, Find. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
+**Global search** (product) — The only search in Tree. It covers the nodes of the main view: live nodes from the notes, deleted branches from Archive, with additional destinations on desktop. `PRODUCT.md §20.14`, `ARCHITECTURE.md §13.3`. *Avoid:* node search, local search, Find. *UI:* `Search…` on desktop, `Search All Nodes…` in the browser. *In code:* `GlobalSearchSession`, `node-search.ts`.
 
 **Head** (architecture) — The single record in browser storage that holds the saved editor state. It is the browser counterpart of the desktop `document.json`. `ARCHITECTURE.md §13.16.1`. *In code:* `HEAD_KEY`.
 
@@ -105,6 +105,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Location bar** (product) — The fixed strip at the top of the window that shows the location path. `PRODUCT.md §2.2`. *Avoid:* toolbar, location toolbar. *In code:* `LocationBar.tsx`.
 
 **Location path** (product) — The route from the root through the ancestors to the current parent. On desktop the visible editable heading supplies the final segment. `PRODUCT.md §2.2`. *Avoid:* breadcrumb. *In code:* `breadcrumbDropTargets`.
+
+**Main view** (product) — The desktop window's one view of the notes or of Archive, right of the sidebar. The notes keep their place while Archive is shown. `PRODUCT.md §27`, ADR 0046. *Avoid:* tab, editor pane. *In code:* `isArchiveOpen`, `WorkspacePlace`.
 
 **Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
 
@@ -142,6 +144,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Selected node** (domain) — The node whose text contains the caret. `PRODUCT.md §2`. *Avoid:* current node, focused node, active node, active row. *In code:* `selectedNodeId`.
 
+**Sidebar** (product) — The desktop column left of the main view. Dragging its right edge changes its width, and View > Hide Sidebar hides it; both are saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`, ADR 0046. *Avoid:* tab column. *In code:* `sidebar-column.tsx`, `tabColumnWidth`, `tabColumnHidden` (the saved field names predate the sidebar).
+
 **Standard editing** (product) — Text editing while Vim editing is disabled. It has no modes. `PRODUCT.md §20.2.2`.
 
 **Starred node** (domain) — A node that has a star. It has its own expansion view. `PRODUCT.md §2.6`, ADR 0027, ADR 0028. *In code:* `starred`.
@@ -153,8 +157,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Struck-through node** (domain) — A node in the struck-through state, which the user sets for a finished task. Its text has a line through it. `PRODUCT.md §2.5`, `ARCHITECTURE.md §5.1`, ADR 0018. *Avoid:* complete, completed, done or finished node; completion state. *In code:* `struckThrough`, `node-struck-through.ts`.
 
 **Subtree** (domain) — A node together with all its descendants. `PRODUCT.md §2.4`. *Avoid:* branch. *In code:* `moveSubtree`.
-
-**Tab column** (product) — The column at the left edge of the desktop window that lists the workspace tabs when multiple tabs are open or the sole tab is starred or marked. Dragging its right edge changes its width, and View > Hide Sidebar hides it; both are saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`. *Avoid:* tab strip; "sidebar" only in the macOS menu labels Hide Sidebar and Show Sidebar and the `toggle-sidebar` command. *In code:* `WorkspaceTabBar.tsx`, `tabColumnWidth`, `tabColumnHidden`.
 
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
 
@@ -173,5 +175,3 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Whole-node Visual mode** (product) — The Vim Visual mode that selects a range of sibling nodes with their subtrees. `PRODUCT.md §20.2.23`, `ARCHITECTURE.md §21.1.7`. *Avoid:* node Visual, linewise Visual. *UI:* `VISUAL NODE`.
 
 **Windowing** (architecture) — The rendering of only the rows near the viewport of a long list. `PRODUCT.md §20.1`, `ARCHITECTURE.md §8.4.1`, ADR 0007. *Avoid:* virtualization. *In code:* `list-window.ts`.
-
-**Workspace tab** (product) — One of the desktop window's tabs: a separate place (location, selected node and caret) in the one shared document. Tabs share the document and undo history and reopen after a restart. Notes tabs share node folds. Archive keeps its own folds. Starred and marked nodes have protected tabs before ordinary places. `PRODUCT.md §27`, `ARCHITECTURE.md §7.8`. *Avoid:* "tab" alone where it can mean the Tab key; "workspace" alone; window. *UI:* Close Tab. *In code:* `WorkspaceTabs`, `WorkspaceTabPlace`, `workspace-tabs.ts`.

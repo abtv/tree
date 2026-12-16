@@ -11,8 +11,8 @@ export class NotesRecoveryRequiredError extends Error {}
 export interface EditorServices {
   /** A transient reference document supports navigation and search but never saves or edits notes. */
   readOnly?: boolean
-  /** The host shows workspace tabs (`docs/PRODUCT.md` §27). */
-  workspaceTabs?: boolean
+  /** The desktop host: it keeps deleted branches in Archive and the sidebar state (`docs/PRODUCT.md` §27). */
+  desktopWorkspace?: boolean
   /** A cut or paste can still change the document after its platform I/O finishes. */
   onPendingEditsChanged?(pending: boolean): void
   imageToText?(attachmentId: AttachmentId): Promise<string[]>
@@ -41,8 +41,6 @@ export interface EditorServices {
 export interface AgentRequestView {
   readonly conversation: string
   readonly nodeId: NodeId
-  /** The workspace tab the request was sent from; only that tab shows its status. */
-  readonly tabId: number
   /** When the request was sent, from `EditorServices.now`; 0 without a clock. */
   readonly startedAt: number
   readonly activity?: string
@@ -58,8 +56,6 @@ export interface FocusIntent {
   readonly revealLine?: boolean | 'history'
   /** Selecting a Search result must not move a row that is already fully visible. */
   readonly revealOnlyIfNeeded?: true
-  /** The destination tab's last scroll offset, applied before revealing a different Search selection. */
-  readonly restoreViewportTop?: number
   /** Going back: place the row at this distance from the top of the window (`docs/PRODUCT.md` §7.1). */
   readonly returnRowTop?: number
   nodeId: NodeId
@@ -81,8 +77,8 @@ export type EditorSnapshot =
       operationError?: string
       /** The Claude requests still running, oldest first. */
       agentRequests?: readonly AgentRequestView[]
-      /** Short Claude notices by workspace tab id; each clears after a few seconds. */
-      agentNotices?: Readonly<Record<number, string>>
+      /** A short Claude notice; it clears after a few seconds. */
+      agentNotice?: string
       persistenceLocked?: boolean
       quitWithoutSavingPrompt?: boolean
     }

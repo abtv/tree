@@ -14,6 +14,7 @@ import {
   documentGenerations,
   expect,
   fireIdleSave,
+  firePaste,
   idleSavePoll,
   launchTree,
   lockSystemClipboard,
@@ -21,6 +22,7 @@ import {
   pressShifted,
   readPersisted,
   seedDocument,
+  setCursor,
   setMainWindowBounds,
   test,
   unlockSystemClipboard,
@@ -42,8 +44,8 @@ const fieldNotes = {
   ],
 }
 const outline = (page: Page) => page.getByRole('region', { name: 'Archive', exact: true })
-const trashTab = (page: Page) => page.getByRole('tab', { name: 'Archive', exact: true })
-const topLevel = (page: Page) => page.getByRole('tab', { name: 'Top level', exact: true })
+// The house button of the location bar; in Archive it shows the notes top level.
+const topLevel = (page: Page) => page.getByRole('button', { name: 'Top level', exact: true })
 
 async function openTrash(page: Page) {
   await page.keyboard.press('Meta+Shift+p')
@@ -66,7 +68,7 @@ async function searchForTrash(page: Page) {
 
 describeForEachEditingMode('Archive history and persistence', (mode) => {
   test(
-    'saves a deleted branch and its image across restart and exports from the Archive tab',
+    'saves a deleted branch and its image across restart and exports from Archive',
     {
       tag: ['@boundary', '@render'],
     },
@@ -89,8 +91,13 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
       expect(group.y + group.height / 2).toBeCloseTo(area.y + area.height / 2, 0)
       if (mode.mode === 'vim') await expect(empty).toHaveScreenshot(mode.screenshotName('empty-trash.png'))
 
+      // `Cmd+W` does nothing; `Cmd+,` at Archive's top list returns to the notes place it was opened from.
       await page.keyboard.press('Meta+w')
-      await node(page, 1).focus()
+      await expect(empty).toBeFocused()
+      await page.keyboard.press('Meta+,')
+      await expect(outline(page)).toHaveCount(0)
+      await expect(node(page, 1)).toBeFocused()
+      await expect(node(page, 1)).toHaveValue(archived.text)
       const remove = async (shortcut: string) => {
         if (mode.mode === 'vim') await page.keyboard.press(shortcut)
         else await clickApplicationMenuItem(first.app, 'Outline', 'Delete Branch')
@@ -107,25 +114,28 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
       await page.keyboard.press('Meta+Backspace')
       await expect(rows).toHaveCount(2)
       await page.keyboard.press('Meta+z')
-      await expect(topLevel(page)).toHaveAttribute('aria-selected', 'true')
+      await expect(outline(page)).toHaveCount(0)
       await expect(node(page, 1)).toBeFocused()
       await expect(node(page, 1)).toHaveValue('Field notes')
       await openTrash(page)
       await expect(rows).toHaveText(['Previous outline'])
       await page.keyboard.press('Meta+Shift+z')
-      await expect(topLevel(page)).toHaveAttribute('aria-selected', 'true')
+      await expect(outline(page)).toHaveCount(0)
       await expect(node(page, 1)).toHaveValue('Project notebook')
       await openTrash(page)
       await closeApp(first.app)
 
+      // Whether Archive is shown is not saved: a launch opens the notes.
       const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
       await setMainWindowBounds(app, { width: 720, height: 540 })
       const list = outline(window)
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
-      await expect(trashTab(window).locator('.workspace-tab-title svg')).toBeVisible()
+      await expect(node(window, 1)).toBeFocused()
+      await expect(node(window, 1)).toHaveValue('Project notebook')
+      await expect(list).toHaveCount(0)
+      await openTrash(window)
       await expect(list.getByText('North entrance')).toHaveCount(0)
       await window.keyboard.press('Meta+z')
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toBeVisible()
       await list.getByRole('button', { name: 'Expand node 1' }).click()
       await expect(list.getByText('North entrance')).toBeVisible()
       const image = list.getByRole('img', { name: 'Attached image' })
@@ -169,7 +179,7 @@ describeForEachEditingMode('Archive history and persistence', (mode) => {
       await clickApplicationMenuItem(app, 'File', 'Export Notes…')
 
       await expect(window.locator('.data-activity')).toContainText('Exported')
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toBeVisible()
       const entries = readArchive(new Uint8Array(readFileSync(path)))
       expect([...entries.keys()]).toEqual(['document.json'])
       const exported = JSON.parse(new TextDecoder().decode(entries.get('document.json')))
@@ -260,12 +270,50 @@ test.describe('Archive in standard editing', () => {
       await expect(older.locator('.row-selection')).toHaveText('Previous')
     },
   )
+
+  // @requirement PRODUCT.md §27.6
+  // Only the real clipboard IPC can hold a paste open while the native menu changes the view.
+  test(
+    'finishes a delayed paste before showing Archive and leaves it with the house button',
+    { tag: ['@linux', '@boundary'] },
+    async ({ userDataDir }) => {
+      seedDocument(userDataDir, {
+        document: { roots: [note('alpha', 'Alpha')] },
+        location: { currentParentId: null, selectedNodeId: 'alpha' },
+      })
+      const { app, window } = await launchTree(userDataDir)
+      const gate = await app.evaluateHandle(() => {
+        const control = { reading: false, release() {} }
+        const wait = new Promise<void>((resolve) => {
+          control.release = resolve
+        })
+        globalThis.__treeIpc.wrap('tree:read-clipboard', async () => {
+          control.reading = true
+          await wait
+          return { kind: 'text', text: 'X\nY' }
+        })
+        return control
+      })
+      const field = node(window, 1)
+      await setCursor(field, 2)
+
+      await firePaste(field)
+      await expect.poll(() => gate.evaluate((control) => control.reading)).toBe(true)
+      await clickApplicationMenuItem(app, 'Outline', 'Show Archive')
+      await gate.evaluate((control) => control.release())
+
+      await expect(outline(window)).toBeVisible()
+      await topLevel(window).click()
+      await expect(outline(window)).toHaveCount(0)
+      await expect(node(window, 1)).toHaveValue('AlX')
+      await expect(window.locator('.node-input:focus')).toHaveCount(1)
+    },
+  )
 })
 
 test.describe('Archive Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
-  // @requirement PRODUCT.md §27.3
   // @requirement PRODUCT.md §27.6
   // The notes editor stays mounted and inert. Only a real window verifies the returning row owns focus.
   test('keeps the Archive caret after a background deletion', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
@@ -281,11 +329,17 @@ test.describe('Archive Vim navigation', () => {
     const child = list.locator('[data-read-only-node="site"]')
     await window.keyboard.type('zaj0ll')
     await expect(child).toBeFocused()
+    // `gt` has no command; `Ctrl+o` at the top list returns to the notes place.
     await window.keyboard.type('gt')
+    await expect(child).toBeFocused()
+    await expect(child.locator('.row-caret')).toHaveText('r')
+    await window.keyboard.press('Escape')
+    await window.keyboard.press('Control+o')
+    await expect(list).toHaveCount(0)
     await expect(node(window, 1)).toBeFocused()
 
     await window.keyboard.press('Meta+Backspace')
-    await window.keyboard.type('gt')
+    await openTrash(window)
 
     await expect(list.locator('.node-row').first()).toHaveText(notebook.text)
     await expect(child).toBeFocused()
@@ -340,9 +394,11 @@ test.describe('Archive Vim navigation', () => {
     await expect(focus('third')).toBeFocused()
     await expect.poll(clipboard).toBe('Second branch')
     await unlockSystemClipboard()
-    await window.keyboard.type('ugt')
+    await window.keyboard.type('u')
+    await window.keyboard.press('Control+o')
     await expect(node(window, 1)).toBeFocused()
-    await window.keyboard.type('xgt')
+    await window.keyboard.type('x')
+    await openTrash(window)
     await expect(focus('second')).toBeFocused()
 
     const status = window.locator('.status-bar')
@@ -369,13 +425,12 @@ test.describe('Archive Vim navigation', () => {
 
     await window.keyboard.press('.')
     await expect(focus('second')).toHaveText('Second branch')
-    await window.keyboard.type('gt')
+    await window.keyboard.press('Control+o')
     await expect(node(window, 1)).toHaveValue('roject notebook')
   })
 
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.5
-  // @requirement PRODUCT.md §27.4
   // Inspect the painted line, heading marker and link contrast together in the production renderer.
   test('draws a deleted heading and wrapped link', { tag: '@render' }, async ({ userDataDir }) => {
     const url = 'https://example.com/notes'
@@ -402,7 +457,8 @@ test.describe('Archive Vim navigation', () => {
     await window.keyboard.press('Enter')
     await window.keyboard.press('End')
     await expect(outline(window).locator('.row-caret')).toHaveText('n')
-    await trashTab(window).hover()
+    // Keep the pointer below the captured area.
+    await window.mouse.move(600, 460)
 
     const clip = { x: 0, y: 0, width: 660, height: 200 }
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -561,14 +617,18 @@ test.describe('Archive Vim navigation', () => {
       await openTrash(window)
       await window.keyboard.press('Enter')
       await expect(outline(window).getByText('Archived row 1', { exact: true })).toBeFocused()
+      // Opening Archive saves nothing by itself; an Archive cut makes the quit flush save the notes place.
+      await window.keyboard.press('d')
+      await window.keyboard.press('d')
+      await expect(outline(window).getByText('Archived row 2', { exact: true })).toBeFocused()
       await outline(window).evaluate((list) => list.scrollTo(0, list.scrollHeight))
       await expect(outline(window).locator('.current-parent')).not.toBeInViewport()
       await closeApp(app)
 
       expect(readPersisted(userDataDir)).toMatchObject({ location, view: { selectedRowTop: top } })
+      // A launch opens the notes, never Archive.
       const next = await launchTree(userDataDir, { initialMode: 'normal' })
-      await expect(trashTab(next.window)).toHaveAttribute('aria-selected', 'true')
-      await next.window.getByRole('tab', { name: notebook.text }).click()
+      await expect(outline(next.window)).toHaveCount(0)
       await expect(next.window.locator('.scroll-viewport .current-parent-input')).toBeFocused()
       expect(await headingTop(next.window)).toBe(top)
       await next.window.screenshot({ path: info.outputPath('notes-heading.png') })
@@ -592,7 +652,10 @@ test.describe('Archive Vim navigation', () => {
       await openTrash(window)
       await lockSystemClipboard()
       writeFileSync(attachmentPath(userDataDir, 'before-cut'), png)
-      await window.keyboard.type('ddgt')
+      await window.keyboard.type('dd')
+      await expect(outline(window).getByText('Archive is empty')).toBeFocused()
+      await window.keyboard.press('Meta+,')
+      await expect(outline(window)).toHaveCount(0)
       await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('Field notes')
       unlockSystemClipboard()
       await fireIdleSave(window)
@@ -632,11 +695,12 @@ test.describe('Archive Vim navigation', () => {
 
     await expect.poll(clipboard).toBe('Previous outline\n    Nested row')
     unlockSystemClipboard()
-    await window.keyboard.type('gtp')
+    await window.keyboard.press('Control+o')
+    await window.keyboard.type('p')
     await expect(node(window, 2)).toHaveValue('Previous outline')
     await window.keyboard.type('za')
     await expect(node(window, 3)).toHaveValue('Nested row')
-    await window.keyboard.type('gt')
+    await openTrash(window)
     await expect(outline(window).locator('.node-row .node-text')).toHaveText(['Field notes', 'Previous outline'])
   })
 
@@ -663,9 +727,10 @@ test.describe('Archive Vim navigation', () => {
       unlockSystemClipboard()
       await openTrash(window)
       await expect(rows).toHaveText(['Field notes', 'Previous outline'])
-      await window.keyboard.type('gtp')
+      await window.keyboard.press('Control+o')
+      await window.keyboard.type('p')
       await expect(node(window, 2)).toHaveValue('Field notes')
-      await window.keyboard.type('gt')
+      await openTrash(window)
       await expect(rows).toHaveText(['Previous outline'])
 
       await window.keyboard.press('u')
@@ -683,14 +748,15 @@ test.describe('Archive Vim navigation', () => {
       await expect(window.locator('.status-controls .vim-mode')).toHaveText('NORMAL')
       await window.screenshot({ path: testInfo.outputPath('after-deleted-cut.png') })
       await window.keyboard.press('u')
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(outline(window)).toBeVisible()
       await expect(rows.nth(2)).toHaveText('Reference image')
       await expect(rows.nth(2)).toBeFocused()
       await window.screenshot({ path: testInfo.outputPath('after-deleted-undo.png') })
       await window.keyboard.press('Control+r')
       await expect(rows).toHaveText(['Field notes', 'North entrance', 'Previous outline'])
       await expect(rows.nth(1)).toBeFocused()
-      await window.keyboard.type('gtP')
+      await window.keyboard.press('Control+o')
+      await window.keyboard.type('P')
       await expect(node(window, 1)).toHaveValue('Reference image')
       await expect(window.getByRole('img', { name: 'Attached image' })).toBeVisible()
       await closeApp(app)
@@ -708,7 +774,7 @@ test.describe('Archive Vim navigation', () => {
       await restarted.window.keyboard.type('2dd')
       await expect(outline(restarted.window).getByText('Archive is empty')).toBeFocused()
       await restarted.window.keyboard.press('u')
-      await expect(trashTab(restarted.window)).toHaveAttribute('aria-selected', 'true')
+      await expect(outline(restarted.window)).toBeVisible()
       await expect(outline(restarted.window).getByText('Field notes', { exact: true })).toBeFocused()
       await expect(outline(restarted.window).locator('.node-row .node-text')).toHaveText([
         'Field notes',
@@ -727,7 +793,7 @@ test.describe('Archive Vim navigation', () => {
   )
 
   test(
-    'uses Vim navigation, tab switching and shared history in a long deleted branch',
+    'uses Vim navigation, view switching and shared history in a long deleted branch',
     {
       tag: ['@linux', '@input', '@render'],
     },
@@ -798,25 +864,25 @@ test.describe('Archive Vim navigation', () => {
       await expect(match).toHaveText('Line 4000')
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
-      await window.keyboard.type('gt')
-      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await window.keyboard.press('Control+o')
+      await expect(list).toHaveCount(0)
+      await expect(node(window, 1)).toBeFocused()
       expect(await pin.evaluate((button) => button.getBoundingClientRect().left)).toBe(pinLeft)
       await window.screenshot({ path: testInfo.outputPath('notes-status.png') })
-      await window.keyboard.type('gt')
+      await openTrash(window)
       await expect(match).toBeFocused()
       await expect(match).toBeInViewport()
       await window.keyboard.type('2u')
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toBeVisible()
       await window.keyboard.press('u')
-      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toHaveCount(0)
       await expect(node(window, 1)).toBeFocused()
       await expect(node(window, 1)).toHaveValue('Field notes')
 
       await searchForTrash(window)
-      await expect(trashTab(window)).toHaveCount(1)
       await expect(list.getByText('Archive is empty')).toBeFocused()
       await window.keyboard.press('Control+r')
-      await expect(topLevel(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toHaveCount(0)
       await expect(node(window, 1)).toHaveValue('Project notebook')
     },
   )
@@ -824,7 +890,7 @@ test.describe('Archive Vim navigation', () => {
   // @requirement PRODUCT.md §20.14
   // @requirement PRODUCT.md §27.6
   test(
-    'opens Search in Archive from the native menu, / and Cmd+F, and searches the active tab',
+    'opens Search in Archive from the native menu, / and Cmd+F, and searches the shown view',
     { tag: ['@linux', '@input', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, {
@@ -855,7 +921,7 @@ test.describe('Archive Vim navigation', () => {
       await clickApplicationMenuItem(app, 'Edit', 'Search…')
 
       await expect(search).toBeFocused()
-      // Search follows the active tab: Archive lists deleted rows and no note.
+      // Search follows the main view: Archive lists deleted rows and no note.
       await search.fill('Project notebook')
       await expect(dialog.getByText('No results')).toBeVisible()
       await window.keyboard.press('Escape')
@@ -870,10 +936,14 @@ test.describe('Archive Vim navigation', () => {
       await search.fill('Deleted beta')
       await expect(dialog.locator('.recent-node-text', { hasText: 'Deleted beta' })).toBeVisible()
       await window.keyboard.press('Enter')
-      await expect(trashTab(window)).toHaveAttribute('aria-selected', 'true')
+      await expect(list).toBeVisible()
       await expect(next).toBeFocused()
 
-      await window.keyboard.type('gt')
+      // The Top level destination leaves Archive for the notes top level.
+      await window.keyboard.press('Meta+f')
+      await dialog.getByRole('option', { name: 'Top level', exact: true }).click()
+      await expect(list).toHaveCount(0)
+      await expect(window.locator('[data-node-id="notebook"] .node-input')).toBeFocused()
       await window.keyboard.press('Meta+f')
       await search.fill('Deleted beta')
       await expect(dialog.getByText('No results')).toBeVisible()

@@ -11,8 +11,9 @@ export function savedHistoricalNotes(version: number, edit = '') {
 }
 
 /**
- * The notes of `historicalNotes` as the current version reads them: without the days, the fold choices
- * and the tab of the removed Agenda (ADR 0040). The only tab becomes an ordinary tab, which is not saved.
+ * The notes of `historicalNotes` as the current version reads them: without the days and the fold choices
+ * of the removed Agenda (ADR 0040) and without the workspace tabs, which Tree ignores. The notes open at
+ * the saved location, also when the saved active tab is Archive.
  */
 export function readHistoricalNotes(version: number, edit = '') {
   const notes = structuredClone(historicalNotes(version, edit)) as ReturnType<typeof historicalNotes> & {
@@ -61,7 +62,7 @@ export function historicalNotes(version: number, edit = '') {
       ],
       ...(version >= 7 ? { keywords: ['Nested', 'Other root'] } : {}),
       // Version 8 stored the notes of the removed Agenda in their own forest.
-      ...(version >= 8
+      ...(version === 8
         ? {
             agendaDays: [
               {
@@ -78,9 +79,21 @@ export function historicalNotes(version: number, edit = '') {
       ? {
           view: {
             expandedIds: ['branch'],
-            ...(version >= 4 ? { agendaFolds: { days: [5], overdueWeeks: [4] } } : {}),
+            ...(version >= 4 && version <= 8 ? { agendaFolds: { days: [5], overdueWeeks: [4] } } : {}),
             // The only tab showed Agenda.
-            ...(version >= 8 ? { workspaceTabs: { active: 0, list: [{ agenda: true }] } } : {}),
+            ...(version === 8 ? { workspaceTabs: { active: 0, list: [{ agenda: true }] } } : {}),
+            // Archive was the active tab; the location is the live place behind it. Nothing was archived.
+            ...(version === 9
+              ? {
+                  workspaceTabs: {
+                    active: 1,
+                    list: [
+                      { location: { currentParentId: null, selectedNodeId: 'other' }, selectedRowTop: 20 },
+                      { trash: true },
+                    ],
+                  },
+                }
+              : {}),
           },
         }
       : {}),

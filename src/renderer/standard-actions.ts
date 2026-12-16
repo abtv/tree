@@ -142,7 +142,7 @@ export function runStandardAction(
   const cursor = inEditor ? getCaret(input) : selected ? state.focus.cursor : 0
   if (command === 'undo' || command === 'redo') {
     if (archive) outlineControls.current?.edit(command)
-    else store[command](cursor)
+    else store[command]()
     return
   }
   const node = locateNode(state.document, id)?.node

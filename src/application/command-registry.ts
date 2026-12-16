@@ -1,4 +1,4 @@
-import type { OutlineCommand, TabMenuCommand } from '../shared/ipc'
+import type { OutlineCommand, WorkspaceMenuCommand } from '../shared/ipc'
 import { dataMenuCommands } from './menu-commands'
 
 const appearanceCommands = [
@@ -15,12 +15,9 @@ export interface CommandCapabilities {
   imageToText?: boolean
   alwaysOnTop: boolean
   vim: boolean
-  /** Desktop workspace tabs (`docs/PRODUCT.md` §27). */
-  workspaceTabs?: boolean
+  /** The desktop workspace: Archive in the main view and the sidebar (`docs/PRODUCT.md` §27). */
+  desktopWorkspace?: boolean
 }
-
-/** The workspace tab actions of the File, View and Window menus: the native menu sends the same names. */
-export type WorkspaceTabCommand = TabMenuCommand
 
 export interface CommandServices {
   showArchive?(): Promise<void>
@@ -30,7 +27,8 @@ export interface CommandServices {
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
   searchAllNodes?(): Promise<void>
-  workspaceTab?(command: WorkspaceTabCommand): Promise<void>
+  /** Runs a desktop workspace command; the native menu sends the same names. */
+  workspaceMenu?(command: WorkspaceMenuCommand): Promise<void>
   quit(): Promise<void>
   toggleAlwaysOnTop(): Promise<void>
   setAppearance(value: CommandAppearance): Promise<void>
@@ -41,7 +39,7 @@ export interface CommandServices {
 export interface CommandContext {
   starred?: boolean
   marked?: boolean
-  /** The user hid the workspace tab column (`docs/PRODUCT.md` §27.4). */
+  /** The user hid the sidebar (`docs/PRODUCT.md` §27.4). */
   tabColumnHidden?: boolean
   alwaysOnTop: boolean
   appearance: CommandAppearance
@@ -119,7 +117,7 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     label: 'Archive',
     aliases: [],
     description: 'Show Archive',
-    requires: 'workspaceTabs',
+    requires: 'desktopWorkspace',
     active: () => false,
     run: async (services) => {
       await services.showArchive?.()
@@ -181,33 +179,15 @@ export const commandRegistry: readonly ApplicationCommand[] = [
       await services.searchAllNodes?.()
     },
   },
-  // Tab commands use the names of their menu items, as the data commands do.
-  ...(
-    [
-      ['close-tab', 'Close Tab', { key: 'W' }, 'close-tab'],
-      ['show-previous-tab', 'Show Previous Tab', { key: '[', shift: true }, 'previous-tab'],
-      ['show-next-tab', 'Show Next Tab', { key: ']', shift: true }, 'next-tab'],
-    ] as const
-  ).map(([name, description, shortcut, command]): ApplicationCommand => ({
-    name,
-    description,
-    aliases: [],
-    shortcut,
-    requires: 'workspaceTabs',
-    active: () => false,
-    run: async (services) => {
-      await services.workspaceTab?.(command)
-    },
-  })),
   {
     name: 'toggle-sidebar',
     aliases: [],
-    description: 'Hide or show the tab sidebar',
+    description: 'Hide or show the sidebar',
     shortcut: { key: 'S', withControl: true },
-    requires: 'workspaceTabs',
+    requires: 'desktopWorkspace',
     active: (context) => context.tabColumnHidden === true,
     run: async (services) => {
-      await services.workspaceTab?.('toggle-sidebar')
+      await services.workspaceMenu?.('toggle-sidebar')
     },
   },
   {
@@ -270,7 +250,7 @@ export function availableCommands(capabilities: CommandCapabilities): readonly A
   return alphabeticalCommands
     .filter((command) => command.requires === undefined || capabilities[command.requires])
     .map((command) =>
-      command.name === 'search-all-nodes' && !capabilities.workspaceTabs
+      command.name === 'search-all-nodes' && !capabilities.desktopWorkspace
         ? { ...command, description: 'Search all nodes' }
         : command,
     )

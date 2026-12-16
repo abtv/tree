@@ -304,32 +304,33 @@ describe('document invariants', () => {
     )
   })
 
-  // @requirement PRODUCT.md §27.1
-  // @requirement PRODUCT.md §27.3
-  it('saves every inactive workspace tab at a valid Tree place, keeps a valid one and round-trips the tabs', () => {
+  // @requirement PRODUCT.md §16.1.3
+  it('opens notes saved with any tab list at their saved place and saves them without it', () => {
     // Ids beyond the generated nodes name nodes the document does not contain.
     const id = fc.nat({ max: 40 }).map((value) => `n${value}`)
-    const place = fc.record({ parent: fc.option(id, { nil: null }), selected: id })
+    const place = fc.record({ currentParentId: fc.option(id, { nil: null }), selectedNodeId: id })
+    const tab = fc.record(
+      { location: place, selectedRowTop: fc.integer({ min: -5, max: 50 }), trash: fc.boolean(), pinned: fc.boolean() },
+      { requiredKeys: [] },
+    )
+    const legacyTabs = fc.oneof(
+      fc.record({ active: fc.integer({ min: -1, max: 5 }), list: fc.array(tab, { maxLength: 5 }) }),
+      fc.jsonValue(),
+    )
     fc.assert(
-      fc.property(forest, fc.array(place, { minLength: 1, maxLength: 5 }), (rawForest, places) => {
+      fc.property(forest, fc.nat(), legacyTabs, (rawForest, seed, workspaceTabs) => {
         const document = materialize(rawForest)
-        const list = places.map(({ parent, selected }) => ({
-          location: { currentParentId: parent, selectedNodeId: selected },
-          selectedRowTop: 10,
-        }))
-        const saved = serializeState(document, locationFor(document, pick(document, 0)), {
-          expandedIds: [],
-          workspaceTabs: { active: list.length, list: [...list, {}] },
-        })
+        const location = locationFor(document, pick(document, seed))
+        const current = serializeState(document, location, { expandedIds: [], selectedRowTop: 30 })
+        const stored = { ...current, version: 9, view: { ...current.view, workspaceTabs } }
 
-        const savedList = saved.view!.workspaceTabs!.list
-        savedList.slice(0, -1).forEach((tab, index) => {
-          const valid = isValidLocation(document, list[index]!.location)
-          expect(isValidLocation(document, tab.location!)).toBe(true)
-          expect(tab).toEqual(valid ? list[index] : { location: tab.location })
-        })
-        expect(validatePersistedState(saved)).toBe(saved)
-        expect(parsePersistedState(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
+        const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
+        const saved = serializeState(parsed.document, parsed.location, parsed.view)
+
+        expect(validatePersistedState(stored)).toBe(stored)
+        expect(parsed).toEqual(current)
+        expect(saved).toEqual(current)
+        expect(saved.view).not.toHaveProperty('workspaceTabs')
       }),
       { numRuns: propertyRuns(100) },
     )

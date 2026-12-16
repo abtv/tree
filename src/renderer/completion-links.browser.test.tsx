@@ -103,7 +103,7 @@ it.each(['starred', 'marked'] as const)('preserves the %s indicator and dates in
     },
   })
   await focusedNode()
-  store.openWorkspaceTab(0, 'trash')
+  store.openArchive(0)
   await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
 
   await userEvent.keyboard('{Enter}')
@@ -141,7 +141,7 @@ it('keeps the same link and struck text colors in notes and Archive', async () =
   const editor = await focusedNode()
   const struck = element('[aria-label="Node 2"]')
 
-  store.openWorkspaceTab(0, 'trash')
+  store.openArchive(0)
   await expect.element(page.getByRole('region', { name: 'Archive' })).toBeVisible()
 
   const archived = element('[data-read-only-node="closed"]')

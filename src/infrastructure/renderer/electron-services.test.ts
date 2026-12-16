@@ -310,7 +310,7 @@ describe('renderer Electron services', () => {
 
     await expect(readAttachment('attachment-1')).resolves.toEqual(bytes)
 
-    expect(services.workspaceTabs).toBe(true)
+    expect(services.desktopWorkspace).toBe(true)
     expect(api.load).toHaveBeenCalledWith()
     expect(api.save).toHaveBeenCalledWith(JSON.stringify(state))
     expect(api.readClipboard).toHaveBeenCalledWith()

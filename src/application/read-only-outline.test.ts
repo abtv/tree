@@ -97,7 +97,6 @@ it('bounds Archive folds when expanded branches repeatedly move back to notes', 
   })
 })
 
-// @requirement PRODUCT.md §27.3
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §22.1
 it('keeps the selected child, offset and folds without indexing background additions', () => {
@@ -129,7 +128,7 @@ it('keeps the selected child, offset and folds without indexing background addit
   })
 })
 
-// @requirement PRODUCT.md §27.3
+// @requirement PRODUCT.md §27.6
 it('returns to a surviving heading or the empty outline if the selected branch disappeared', () => {
   const store = createOutlineStore()
   store.showDeletedNodes([branch], true)

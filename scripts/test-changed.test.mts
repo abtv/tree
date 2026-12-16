@@ -54,7 +54,7 @@ it('uses colocated rule and property tests without pulling in dependent apps or 
 
 it('includes split store suites and follows shortcut dispatch through the app and Search', () => {
   const store = 'src/application/editor-store.ts'
-  const split = 'src/application/editor-store-workspace-tabs.test.ts'
+  const split = 'src/application/editor-store-archive-view.test.ts'
   const profile = 'src/renderer/shortcut-profile.ts'
   const shortcuts = [
     'src/renderer/App.command-shortcuts.test.tsx',

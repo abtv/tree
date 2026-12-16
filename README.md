@@ -24,7 +24,7 @@ The same outline, focused on “Plan the first meetup”: the node text and expa
 
 <img src="https://abtv.github.io/tree/tree-search.png" width="860" alt="Tree Search in the dark appearance, listing the notes that match book with the matches highlighted.">
 
-Press `Cmd+F`, or `/` in Vim Normal mode, to search all live notes, including collapsed subtrees. Type to filter the results, choose one with the arrow keys and press `Enter` to open it with the caret on the first match. `Escape` closes Search and returns to where you were. On desktop, Search first looks for a tab showing the result’s location. Otherwise it reuses an ordinary tab or opens one if none is available. In the browser, it opens results in the same browser tab. In Archive, Search covers the deleted branches instead.
+Press `Cmd+F`, or `/` in Vim Normal mode, to search all live notes, including collapsed subtrees. Type to filter the results, choose one with the arrow keys and press `Enter` to open it with the caret on the first match. `Escape` closes Search and returns to where you were. In Archive, Search covers the deleted branches instead.
 
 <img src="https://abtv.github.io/tree/tree-commands.png" width="860" alt="Tree command panel in the dark appearance, showing application commands and their keyboard shortcuts.">
 
@@ -38,7 +38,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Keywords.** Mark a word or phrase with `toggle-keyword`. In standard editing or Vim Insert, type the first two characters to see suggestions.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. The desktop application can automatically recover from retained document versions.
-* **[Archive](docs/product/workspace-tabs.md#276-archive).** On desktop, open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
+* **[Archive](docs/product/workspace.md#276-archive).** On desktop, open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
 * **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive from either the desktop or browser version. The ZIP excludes content kept only in Archive. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/browser.md#242-notes-archive). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Neither version can import that ZIP.
 * **Appearances.** Choose Light, Dark, Gray, or White, or follow the system appearance.
 

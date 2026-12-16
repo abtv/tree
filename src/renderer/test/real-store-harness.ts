@@ -1,12 +1,6 @@
 import { EditorStore, type ClipboardValue, type Clock, type EditorServices } from '../../application/editor-store'
 import { allIds, createServices, freshIds } from '../../application/test/editor-store-arbitraries'
-import {
-  requireNode,
-  serializeState,
-  type Document,
-  type Location,
-  type PersistedWorkspaceTabs,
-} from '../../domain/document'
+import { requireNode, serializeState, type Document, type Location } from '../../domain/document'
 import type { ClipboardContent, ClipboardWritePayload } from '../../shared/ipc'
 import { extractClipboardLinks } from '../../shared/clipboard-links'
 
@@ -14,7 +8,6 @@ export interface RealStoreOptions {
   document?: Document
   location?: Location
   expandedIds?: readonly string[]
-  workspaceTabs?: PersistedWorkspaceTabs
   selectedRowTop?: number
   services?: Partial<EditorServices>
   clock?: Clock
@@ -41,7 +34,6 @@ export async function createRealStoreHarness(options: RealStoreOptions = {}) {
     structuredClone(
       serializeState(document, location, {
         expandedIds: new Set(options.expandedIds),
-        ...(options.workspaceTabs === undefined ? {} : { workspaceTabs: options.workspaceTabs }),
         ...(options.selectedRowTop === undefined ? {} : { selectedRowTop: options.selectedRowTop }),
       }),
     ),

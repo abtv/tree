@@ -181,7 +181,7 @@ function rebuildApplicationMenu(): void {
           alwaysOnTop: isAlwaysOnTop(),
           appearance: currentAppearance(),
           notes: rendererState.notesMenu,
-          tabs: rendererState.tabMenu,
+          workspace: rendererState.workspaceMenu,
           outline: rendererState.outlineMenu,
           modalOpen:
             rendererState.modalOpen || (appUpdates?.isApplying() ?? false) || (appUpdates?.isNotifying() ?? false),
@@ -223,8 +223,8 @@ function rebuildApplicationMenu(): void {
           search: () => {
             if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.searchMenuCommand)
           },
-          tabCommand: (command) => {
-            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.tabMenuCommand, command)
+          workspaceMenuCommand: (command) => {
+            if (!rendererState.modalOpen) rendererState.sendToLoaded(ipcEvents.workspaceMenuCommand, command)
           },
           notesCommand: (command) => {
             if (rendererState.modalOpen) return
@@ -557,8 +557,8 @@ bootstrapApplication({
         }
         if (rendererState.setNotesMenu(value)) rebuildApplicationMenu()
       },
-      setTabMenuState: (value) => {
-        if (rendererState.setTabMenu(value)) rebuildApplicationMenu()
+      setWorkspaceMenuState: (value) => {
+        if (rendererState.setWorkspaceMenu(value)) rebuildApplicationMenu()
       },
       setOutlineMenuState: (value) => {
         if (rendererState.setOutlineMenu(value)) rebuildApplicationMenu()

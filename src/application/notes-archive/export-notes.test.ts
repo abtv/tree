@@ -113,10 +113,9 @@ describe('notes archive export', () => {
   })
 
   // @requirement PRODUCT.md §27.6
-  it('omits the active Trash tab and its branches and retains images shared with live notes', async () => {
+  it('omits deleted branches and retains images shared with live notes', async () => {
     const live = stateWithImages(['shared'])
     const shared = live.document.roots[1]!
-    const next = { currentParentId: null, selectedNodeId: shared.id }
     const head = serializeState(
       {
         ...live.document,
@@ -126,19 +125,7 @@ describe('notes archive export', () => {
         ],
       },
       live.location,
-      {
-        expandedIds: [],
-        selectedRowTop: 14,
-        workspaceTabs: {
-          active: 1,
-          list: [
-            { location: live.location, leftOrder: 3 },
-            { trash: true },
-            { location: next, selectedRowTop: 27, pinned: true },
-            { location: next, leftOrder: 1 },
-          ],
-        },
-      },
+      { expandedIds: [], selectedRowTop: 12 },
     )
     const images = source(head, { shared: png(2) })
     const { writer, entries } = recordingWriter()
@@ -146,77 +133,56 @@ describe('notes archive export', () => {
     const summary = await exportNotesArchive(images, writer)
     const exported = validatePersistedState(JSON.parse(new TextDecoder().decode(entries[0]!.bytes)))
 
+    expect(head.version).toBe(9)
     expect(images.reads).toEqual(['shared'])
     expect(summary).toMatchObject({ imageCount: 1, missingImageCount: 0 })
-    expect(exported).toEqual({
-      version: 7,
-      document: live.document,
-      location: next,
+    expect(exported).toEqual({ ...live, view: head.view })
+  })
+
+  // @requirement PRODUCT.md §16.1.3
+  // Notes saved by a build with workspace tabs: the saved location is the live place even while Archive was active.
+  it('exports notes saved with an active Archive tab at their saved place without the tab list', async () => {
+    const live = stateWithImages([])
+    const other = { currentParentId: null, selectedNodeId: 'root' }
+    const head = {
+      ...serializeState({ ...live.document, trash: [{ id: 'gone', text: 'Deleted', children: [] }] }, live.location, {
+        expandedIds: [],
+        selectedRowTop: 14,
+        tabColumnWidth: 240,
+      }),
       view: {
         expandedIds: [],
-        selectedRowTop: 27,
-        workspaceTabs: {
-          active: 1,
-          list: [{ location: live.location, leftOrder: 1 }, { pinned: true }, { location: next, leftOrder: 0 }],
-        },
+        selectedRowTop: 14,
+        workspaceTabs: { active: 1, list: [{ location: other, selectedRowTop: 27, pinned: true }, { trash: true }] },
+        tabColumnWidth: 240,
       },
+    } as PersistedEditorState
+
+    const exported = await exportedState(head)
+
+    expect(exported).toEqual({
+      ...live,
+      view: { expandedIds: [], selectedRowTop: 14, tabColumnWidth: 240 },
     })
   })
 
-  // @requirement PRODUCT.md §27.6
-  it('removes deleted branches even when the Archive tab is closed', async () => {
+  // @requirement PRODUCT.md §16.1.3
+  // An earlier build wrote format 9 for a sole Archive tab; without deleted branches the notes fit format 7.
+  it('exports notes saved with only an Archive tab and no deleted branches as format 7', async () => {
     const live = stateWithImages([])
-    const head = serializeState(
-      { ...live.document, trash: [{ id: 'gone', text: 'Deleted', children: [] }] },
-      live.location,
-      { expandedIds: [], selectedRowTop: 12 },
-    )
-
-    expect(await exportedState(head)).toEqual({ ...live, view: head.view })
-  })
-
-  // @requirement PRODUCT.md §27.6
-  it('exports the underlying notes without a tab list when only Archive is open', async () => {
-    const live = stateWithImages([])
-    const head = serializeState(live.document, live.location, {
-      expandedIds: [],
-      workspaceTabs: { active: 0, list: [{ trash: true }] },
-    })
+    const head = {
+      ...live,
+      version: 9,
+      view: { expandedIds: [], workspaceTabs: { active: 0, list: [{ trash: true }] } },
+    } as PersistedEditorState
 
     expect(await exportedState(head)).toEqual(live)
   })
 
-  // @requirement PRODUCT.md §27.1
-  it('keeps the active notes tab and scroll position when removing an inactive Archive tab', async () => {
+  // @requirement PRODUCT.md §16.1.3
+  it('exports notes saved with a malformed tab list without it', async () => {
     const live = stateWithImages([])
-    const head = serializeState(live.document, live.location, {
-      expandedIds: [],
-      selectedRowTop: 35,
-      workspaceTabs: { active: 1, list: [{ trash: true, location: live.location }, {}, { location: live.location }] },
-    })
-
-    const exported = await exportedState(head)
-
-    expect(exported.location).toEqual(live.location)
-    expect(exported.view).toEqual({
-      expandedIds: [],
-      selectedRowTop: 35,
-      workspaceTabs: { active: 0, list: [{}, { location: live.location }] },
-    })
-  })
-
-  // @requirement PRODUCT.md §27.3
-  it('falls back to live notes when the tab left of Archive names a deleted node', async () => {
-    const live = stateWithImages([])
-    const stale = { currentParentId: null, selectedNodeId: 'gone' }
-    const head: PersistedEditorState = {
-      ...live,
-      version: 9,
-      view: {
-        expandedIds: [],
-        workspaceTabs: { active: 1, list: [{ location: stale, selectedRowTop: 17 }, { trash: true }] },
-      },
-    }
+    const head = { ...live, view: { expandedIds: [], workspaceTabs: 'broken' } } as unknown as PersistedEditorState
 
     expect(await exportedState(head)).toEqual(live)
   })

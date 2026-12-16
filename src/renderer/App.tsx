@@ -48,13 +48,9 @@ import { useActiveLineHighlight } from './use-active-line-highlight'
 import { getCaret } from './editor-dom'
 import { NoteSizeStatus, StatusBar } from './StatusBar'
 import { NOTE_SIZE_COMMAND } from './note-size'
-import { TAB_COLUMN_WIDTH_PROPERTY, WorkspaceTabBar } from './WorkspaceTabBar'
-import { tabColumnWidth } from './workspace-tab-drag'
-import { useWorkspaceTabs } from './use-workspace-tabs'
-import { hasWorkspaceTabColumn } from '../application/workspace-tabs'
-import { workspaceTabCommandAction, workspaceTabVimCommand, type WorkspaceTabAction } from './workspace-tab-keys'
-import type { WorkspaceTabCommand } from '../application/command-registry'
-import type { TabMenuCommand, TabMenuState } from '../shared/ipc'
+import { sidebarWidthStyle } from './sidebar-width'
+import { useWorkspaceSidebar } from './use-workspace-sidebar'
+import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
 
 interface AppProps {
   startupPreferences?: EditingPreferences
@@ -73,12 +69,12 @@ interface AppProps {
   vimAvailable?: boolean
   /** Whether the host can float its window above other applications. */
   alwaysOnTopAvailable?: boolean
-  /** Workspace tabs are a desktop feature (`docs/PRODUCT.md` §27); the browser owns its tab shortcuts. */
-  workspaceTabsAvailable?: boolean
-  /** Connects the native tab menu commands; returns the disconnect function. */
-  registerTabCommands?: (run: (command: TabMenuCommand) => void) => () => void
-  /** Reports which native tab menu commands apply. */
-  onTabMenuStateChange?: (state: TabMenuState) => void
+  /** The desktop workspace: Archive and the sidebar (`docs/PRODUCT.md` §27); the browser has neither. */
+  desktopWorkspace?: boolean
+  /** Connects the native workspace menu commands; returns the disconnect function. */
+  registerWorkspaceCommands?: (run: (command: WorkspaceMenuCommand) => void) => () => void
+  /** Reports which native workspace menu commands apply. */
+  onWorkspaceMenuStateChange?: (state: WorkspaceMenuState) => void
   capturePasteClipboard?: (data: DataTransfer) => EditorServices['readClipboard']
   /** The platform whose primary-modifier convention shortcuts follow (`docs/ARCHITECTURE.md` §8). */
   shortcutPlatform?: ShortcutPlatform
@@ -86,12 +82,6 @@ interface AppProps {
   attachmentImages?: AttachmentImageCache
   dataOperations?: DesktopDataOperations
   updateFeedback?: import('./update-feedback').UpdateFeedback
-}
-
-/** The saved tab column width as the custom property the stylesheet reads, or no style for the default width. */
-function tabColumnStyle(width: number | undefined): React.CSSProperties | undefined {
-  if (width === undefined) return undefined
-  return { [TAB_COLUMN_WIDTH_PROPERTY]: `${tabColumnWidth(width)}px` } as React.CSSProperties
 }
 
 export function App({
@@ -105,9 +95,9 @@ export function App({
   initialLineNumbers = false,
   vimAvailable = true,
   alwaysOnTopAvailable = true,
-  workspaceTabsAvailable = true,
-  registerTabCommands,
-  onTabMenuStateChange,
+  desktopWorkspace = true,
+  registerWorkspaceCommands,
+  onWorkspaceMenuStateChange,
   capturePasteClipboard,
   shortcutPlatform = 'apple',
   attachmentImages = attachmentImageCache,
@@ -123,9 +113,10 @@ export function App({
   const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
-  const tabs = useSyncExternalStore(store.subscribeWorkspaceTabs, store.getWorkspaceTabs)
-  const trashOpen = workspaceTabsAvailable && tabs.tabs[tabs.active]?.trash === true
-  const hasTrash = workspaceTabsAvailable && tabs.tabs.some((tab) => tab.trash)
+  const archiveShown = useSyncExternalStore(store.subscribeWorkspaceView, store.isArchiveOpen)
+  const archiveVisited = useSyncExternalStore(store.subscribeWorkspaceView, store.wasArchiveOpened)
+  const trashOpen = desktopWorkspace && archiveShown
+  const hasTrash = desktopWorkspace && archiveVisited
   const deletedRoots = state.status === 'ready' ? state.document.trash : undefined
   const historyFocus = state.status === 'ready' && state.focus.revealLine === 'history'
   const trashStore = useMemo(() => (hasTrash ? createOutlineStore() : undefined), [hasTrash])
@@ -201,7 +192,7 @@ export function App({
     (command: VimFoldCommand, nodeId: string): void => store.applyFold(command, nodeId),
     [store],
   )
-  const standardEnabled = workspaceTabsAvailable && !vimEnabled
+  const standardEnabled = desktopWorkspace && !vimEnabled
   const {
     bindings: nodeInputBindings,
     shiftFocusedNode,
@@ -249,7 +240,7 @@ export function App({
   )
   useLayoutEffect(() => {
     if (!vimEnabled) return
-    return store.onWorkspaceTabActivation(() => {
+    return store.onViewActivation(() => {
       if (vimTextCommandState.mode === 'normal') return
       if (vimTextCommandState.mode === 'visual-node') vimTextCommandState.nodeVisual?.exit()
       vimTextCommandState.setMode('normal')
@@ -263,8 +254,8 @@ export function App({
       active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
     )
   }, [vimTextCommandState])
-  // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): a workspace tab change, going to the
-  // root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
+  // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): opening or leaving Archive, going to
+  // the root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
   // the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
     if (trashOpen) return undefined
@@ -278,25 +269,32 @@ export function App({
   )
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
-    if (!workspaceTabsAvailable || state.status !== 'ready' || trashOpen) return
+    if (!desktopWorkspace || state.status !== 'ready' || trashOpen) return
     const cursor = prepareForPlaceChange() ?? state.focus.cursor
-    store.openWorkspaceTab(cursor, 'trash')
+    store.openArchive(cursor)
   }
-  const closeTrashView = (): void => {
+  /** The house button and the Top level breadcrumb show the notes top level, also from Archive. */
+  const showNotesRoot = (): void => {
     const cursor = prepareForPlaceChange()
     const current = store.getSnapshot()
-    if (current.status === 'ready') store.showRootTab(cursor ?? current.focus.cursor)
+    if (current.status === 'ready') store.showNotesRoot(cursor ?? current.focus.cursor)
   }
-  // Tab commands need no open dialog, update block or command panel (`docs/PRODUCT.md` §27). The panel runs its tab
-  // commands after it closes, so it checks the rest.
-  const workspaceTabsReady = state.status === 'ready' && !updateBlocked
-  const workspaceTabCommand = useRef<(command: WorkspaceTabCommand) => void>(() => undefined)
-  const panelWorkspaceTabs = useMemo(
+  // Workspace commands need no open dialog, update block or command panel (`docs/PRODUCT.md` §27). The panel runs
+  // its commands after it closes, so it checks the rest.
+  const workspaceReady = state.status === 'ready' && !updateBlocked
+  // The marks pane arrives with the next task of the plan in `plans/marks-pane.md`; until then there is no sidebar.
+  const hasSidebar = false
+  const workspaceCommand = useRef<(command: WorkspaceMenuCommand) => void>(() => undefined)
+  const panelWorkspace = useMemo(
     () =>
-      workspaceTabsAvailable
-        ? { ready: workspaceTabsReady, run: (command: WorkspaceTabCommand) => workspaceTabCommand.current(command) }
+      desktopWorkspace
+        ? {
+            ready: workspaceReady,
+            hasSidebar,
+            run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
+          }
         : undefined,
-    [workspaceTabsAvailable, workspaceTabsReady],
+    [desktopWorkspace, workspaceReady, hasSidebar],
   )
   const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
@@ -315,7 +313,7 @@ export function App({
       window.setTimeout(() => openGlobalSearch.current?.(), 0)
     },
     menuCommands: menuCommands ?? dataOperations?.menuCommands,
-    workspaceTabs: panelWorkspaceTabs,
+    workspace: panelWorkspace,
     vimAvailable,
     alwaysOnTopAvailable,
     shortcuts,
@@ -344,44 +342,26 @@ export function App({
     },
     toggleKeyword: panelToggleKeyword,
   })
-  const canChangeWorkspaceTab = workspaceTabsReady && !commandPanel.open
-  // Dialogs are not React state here, so each tab command also checks for an open one.
-  const workspaceTabsChangeable = (fromPanel = false): boolean =>
-    (fromPanel ? workspaceTabsReady : canChangeWorkspaceTab) && !blockingSurfaceOpen()
-  const tabPreparation = useRef<(fromPanel: boolean) => number | undefined | false>(() => false)
-  useLayoutEffect(() => {
-    tabPreparation.current = (fromPanel) => workspaceTabsChangeable(fromPanel) && prepareForPlaceChange()
-    return () => {
-      tabPreparation.current = () => false
-    }
-  })
-  const runWorkspaceTabAction = (action: WorkspaceTabAction, fromPanel = false): void => {
-    const current = store.getSnapshot()
-    if (!workspaceTabsChangeable(fromPanel) || current.status !== 'ready') return
-    if (action === 'sidebar') {
-      store.toggleTabColumn()
-      return
-    }
-    const prepare = () => tabPreparation.current(fromPanel)
-    if (action === 'close') store.closeWorkspaceTab(undefined, prepare)
-    else store.switchWorkspaceTab(action.select, readEditorCaret(), prepare)
+  const canChangeWorkspace = workspaceReady && !commandPanel.open
+  // Dialogs are not React state here, so each workspace command also checks for an open one.
+  const workspaceChangeable = (fromPanel = false): boolean =>
+    (fromPanel ? workspaceReady : canChangeWorkspace) && !blockingSurfaceOpen()
+  const toggleSidebar = (fromPanel = false): void => {
+    if (hasSidebar && workspaceChangeable(fromPanel)) store.toggleTabColumn()
   }
-  const workspaceTabs = useWorkspaceTabs({
-    store,
+  useWorkspaceSidebar({
     shortcuts,
-    available: workspaceTabsAvailable,
-    canChange: canChangeWorkspaceTab && !globalSearchOpen,
-    vimCommandState: vimTextCommandState.commandState,
-    vim: { enabled: vimEnabled, mode: vimMode, readOnlyOpen: trashOpen },
+    available: desktopWorkspace,
+    canChange: canChangeWorkspace && !globalSearchOpen,
+    hasSidebar,
     sidebarHidden: tabColumnHidden,
-    run: runWorkspaceTabAction,
-    registerMenuCommands: registerTabCommands,
-    onMenuStateChange: onTabMenuStateChange,
+    toggle: () => toggleSidebar(),
+    registerMenuCommands: registerWorkspaceCommands,
+    onMenuStateChange: onWorkspaceMenuStateChange,
   })
   useLayoutEffect(() => {
-    workspaceTabCommand.current = (command) => {
-      const action = workspaceTabCommandAction(command, store.getWorkspaceTabs())
-      if (action !== undefined) runWorkspaceTabAction(action, true)
+    workspaceCommand.current = (command) => {
+      if (command === 'toggle-sidebar') toggleSidebar(true)
     }
   })
   const activeLineRoot = useRef<HTMLElement | null>(null)
@@ -524,15 +504,15 @@ export function App({
       context={commandPanel.context}
       run={commandPanel.run}
       shortcuts={shortcuts}
-      targetTitle={workspaceTabsAvailable ? commandPanel.targetTitle : undefined}
+      targetTitle={desktopWorkspace ? commandPanel.targetTitle : undefined}
     />
   ) : null
   const commandInput = (
     <label className="command-input-line">
-      {vimEnabled && !workspaceTabsAvailable ? <span aria-hidden="true">:</span> : null}
+      {vimEnabled && !desktopWorkspace ? <span aria-hidden="true">:</span> : null}
       <input
         ref={bindCommandInput}
-        placeholder={workspaceTabsAvailable ? 'Find an action…' : vimEnabled ? undefined : 'Run Command'}
+        placeholder={desktopWorkspace ? 'Find an action…' : vimEnabled ? undefined : 'Run Command'}
         value={commandPanel.input}
         onChange={(event) => commandPanel.changeInput(event.target.value)}
         aria-label="Command"
@@ -551,7 +531,7 @@ export function App({
     </label>
   )
 
-  const desktopPalette = workspaceTabsAvailable && commandPanel.open
+  const desktopPalette = desktopWorkspace && commandPanel.open
   const commandOverlay = desktopPalette ? (
     <div
       className="action-palette"
@@ -594,8 +574,8 @@ export function App({
         (state.status === 'ready' &&
           (state.saveError !== undefined ||
             persistenceLocked ||
-            state.agentNotices?.[tabs.tabs[tabs.active]!.id] !== undefined ||
-            state.agentRequests?.some((request) => request.tabId === tabs.tabs[tabs.active]!.id) === true))
+            state.agentNotice !== undefined ||
+            (state.agentRequests?.length ?? 0) > 0))
       }
     />
   ) : (
@@ -649,29 +629,11 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
 
-  const hasTabColumn = workspaceTabsAvailable && hasWorkspaceTabColumn(workspaceTabs)
-  const showsTabColumn = hasTabColumn && !tabColumnHidden
-  const tabColumnAction = showsTabColumn ? 'Hide Sidebar' : 'Show Sidebar'
+  const showsSidebar = hasSidebar && !tabColumnHidden
+  const sidebarAction = showsSidebar ? 'Hide Sidebar' : 'Show Sidebar'
 
   const content = (
     <>
-      {showsTabColumn ? (
-        <WorkspaceTabBar
-          document={state.document}
-          tabs={workspaceTabs}
-          active={{ currentParentId: state.location.currentParentId }}
-          onSelect={(index) => runWorkspaceTabAction({ select: index })}
-          onMove={(from, to) => store.moveWorkspaceTab(from, to)}
-          onResize={(width) => store.setTabColumnWidth(width)}
-          getTabs={store.getWorkspaceTabs}
-          onActivation={store.onWorkspaceTabActivation}
-          canChange={workspaceTabsChangeable}
-          onClose={(index) => {
-            if (index === store.getWorkspaceTabs().active) runWorkspaceTabAction('close')
-            else store.closeWorkspaceTab(index)
-          }}
-        />
-      ) : null}
       {trashOpen && trashStore ? (
         <ReadOnlyOutline
           refreshActiveLine={refreshActiveLine}
@@ -687,15 +649,10 @@ export function App({
           onBlockedEdit={() => showReadOnlyNotice.current?.()}
           controlsRef={outlineControls}
           onTextSelection={setArchiveRange}
-          onClose={closeTrashView}
+          onClose={showNotesRoot}
+          onLeaveTop={() => store.closeArchive()}
           branches={deletedNodeCommands(store, trashStore, vimTextCommandState)}
           onHistory={(action) => store[action]()}
-          handleTabKey={(event, pending) => {
-            const index = workspaceTabVimCommand(event, pending, workspaceTabs)
-            if (index === undefined) return false
-            if (index !== null) runWorkspaceTabAction({ select: index })
-            return true
-          }}
         />
       ) : (
         <LocationBar
@@ -706,27 +663,15 @@ export function App({
         />
       )}
       {/* Electron processes drag regions in document order. Exclude the controls after the column and the bar. */}
-      {showsTabColumn && (
-        <button
-          type="button"
-          className={`tab-column-root${breadcrumbTarget === null ? ' location-drop-target' : ''}`}
-          aria-label="Open Top level"
-          disabled={!canChangeWorkspaceTab || globalSearchOpen}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={trashOpen ? closeTrashView : () => store.navigateToRoot(prepareForPlaceChange())}
-        >
-          Top level
-        </button>
-      )}
-      {hasTabColumn && (
+      {hasSidebar && (
         <button
           type="button"
           className="tab-column-toggle"
-          aria-label={tabColumnAction}
-          aria-expanded={showsTabColumn}
-          disabled={!canChangeWorkspaceTab || globalSearchOpen}
+          aria-label={sidebarAction}
+          aria-expanded={showsSidebar}
+          disabled={!canChangeWorkspace || globalSearchOpen}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => runWorkspaceTabAction('sidebar')}
+          onClick={() => toggleSidebar()}
         >
           <svg aria-hidden="true" width="20" height="16" viewBox="0 0 20 16" fill="none">
             <g stroke="currentColor" strokeWidth="1.5">
@@ -741,15 +686,15 @@ export function App({
             />
           </svg>
           <span aria-hidden="true" className="status-tooltip">
-            {tabColumnAction} {shortcuts.format({ key: 'S', withControl: true })}
+            {sidebarAction} {shortcuts.format({ key: 'S', withControl: true })}
           </span>
         </button>
       )}
       <GlobalSearchPopup
         openRef={openGlobalSearch}
-        onOpenChange={workspaceTabsAvailable ? setGlobalSearchOpen : undefined}
-        workspaceTabsAvailable={workspaceTabsAvailable}
-        // Search follows the active tab: Archive searches its deleted branches (`docs/PRODUCT.md` §20.14).
+        onOpenChange={desktopWorkspace ? setGlobalSearchOpen : undefined}
+        desktopWorkspace={desktopWorkspace}
+        // Search follows the main view: Archive searches its deleted branches (`docs/PRODUCT.md` §20.14).
         store={trashOpen && trashStore ? trashStore : store}
         attachmentImages={attachmentImages}
         shortcuts={shortcuts}
@@ -778,7 +723,7 @@ export function App({
           }
           const current = store.getSnapshot()
           if (current.status !== 'ready' || (!trashOpen && showsTreeRoot(current))) return
-          store.showRootTab(prepareForPlaceChange() ?? current.focus.cursor)
+          store.showNotesRoot(prepareForPlaceChange() ?? current.focus.cursor)
         }}
       />
       <div className={SCROLL_VIEWPORT_CLASS} inert={trashOpen}>
@@ -848,7 +793,7 @@ export function App({
       {commandOverlay}
       <StatusBar>
         <div className="status-notifications">
-          {workspaceTabsAvailable && <NoteSizeStatus shortcuts={shortcuts} />}
+          {desktopWorkspace && <NoteSizeStatus shortcuts={shortcuts} />}
           {trashOpen && !!deletedRoots?.length && <ReadOnlyNotice ref={showReadOnlyNotice} />}
           <BranchStatus />
           {state.saveError === undefined ? null : (
@@ -857,15 +802,12 @@ export function App({
             </span>
           )}
           {operationError}
-          {/* Each workspace tab shows only its own Claude notices and requests. */}
-          {state.agentNotices?.[workspaceTabs.tabs[workspaceTabs.active]!.id] === undefined ? null : (
+          {state.agentNotice === undefined ? null : (
             <span className="agent-notice" role="status">
-              {state.agentNotices[workspaceTabs.tabs[workspaceTabs.active]!.id]}
+              {state.agentNotice}
             </span>
           )}
-          {state.agentRequests === undefined ? null : (
-            <AgentStatus requests={state.agentRequests} tabId={workspaceTabs.tabs[workspaceTabs.active]!.id} />
-          )}
+          {state.agentRequests === undefined ? null : <AgentStatus requests={state.agentRequests} />}
           {persistenceLocked ? (
             <span className="save-error persistence-locked" role="alert">
               {SAVE_LOCKED_MESSAGE}
@@ -923,9 +865,9 @@ export function App({
     <main
       ref={activeLineRoot}
       className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
-        showsTabColumn ? ' tree-app-tab-column' : ''
+        showsSidebar ? ' tree-app-tab-column' : ''
       }`}
-      style={tabColumnStyle(store.getTabColumnWidth())}
+      style={sidebarWidthStyle(store.getTabColumnWidth())}
       onMouseDown={(event) => blankPress.press(event.nativeEvent)}
       onContextMenu={() => blankPress.contextMenu()}
       onMouseUp={() => blankPress.settle()}
@@ -940,7 +882,7 @@ export function App({
         enabled={standardEnabled}
         blocked={updateBlocked || globalSearchOpen}
         panelOpen={commandPanel.open}
-        tabId={tabs.tabs[tabs.active]?.id}
+        view={trashOpen ? 'archive' : 'notes'}
         runRef={standardCommand}
         textTarget={textTarget}
         shiftFocusedNode={shiftFocusedNode}

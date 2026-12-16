@@ -100,9 +100,9 @@ The Slack names come from published descriptions of Slack's MCP server, not from
 
 ### 28.5 Status
 
-Each workspace tab (§27) shows only the requests sent from it and their notices, including notices that arrive while another tab is active.
+The status bar shows every running request and the latest notice, also while Archive is shown (§27.6).
 
-* While a request runs, the status bar shows `Claude · 0:42 · Atlassian: searchConfluence: query · ⌥⌘P stops`: the time since the request was sent and what Claude reports doing, such as `starting`, `waiting for the model`, an MCP tool with its search query, `reading tool results`, `thinking`, `writing the answer` or, after `Cmd+Option+P`, `canceling`. With several requests in the tab it shows the newest one, as `Claude (3) · …`.
-* The bullet of each question that waits for an answer shows as a ring, in every tab that shows the question.
+* While a request runs, the status bar shows `Claude · 0:42 · Atlassian: searchConfluence: query · ⌥⌘P stops`: the time since the request was sent and what Claude reports doing, such as `starting`, `waiting for the model`, an MCP tool with its search query, `reading tool results`, `thinking`, `writing the answer` or, after `Cmd+Option+P`, `canceling`. With several requests it shows the newest one, as `Claude (3) · …`.
+* The bullet of each question that waits for an answer shows as a ring.
 * After an answer, the status bar shows what it used for 15 seconds, such as `Haiku 5.5 · medium (91% ctx left) · 14.2k in / 380 out · 4.1 s · 1 tool call denied`. A value Claude Code does not report is left out.
 * A failure shows `Claude: ` and the reason for 15 seconds.

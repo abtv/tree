@@ -1,6 +1,6 @@
 # Deleted Nodes and workspace audit
 
-The owner approved this complete follow-up batch in Codex on 2026-12-12 after the architecture audit of 9a96f18a. Work in order without a new approval. Preserve [workspace tabs](../docs/product/workspace-tabs.md), [Search](../docs/product/search.md), [saved positions](../docs/product/persistence.md), [Vim](../docs/product/vim.md) and [ADR 0044](../docs/decisions/0044-deleted-nodes-outline.md). Local implementation choices are delegated. Changes to commands, storage, architecture boundaries or product behavior need owner approval. Audit item 4 (combining Normal and Visual puts) is deferred. Correct its documentation only. TD-006 stays deferred.
+The owner approved this complete follow-up batch in Codex on 2026-12-12 after the architecture audit of 9a96f18a. Work in order without a new approval. Preserve [workspace tabs](../docs/decisions/0038-workspace-tabs-in-the-document-view.md) (replaced by [ADR 0046](../docs/decisions/0046-replace-workspace-tabs-with-panes.md) on 2026-12-16), [Search](../docs/product/search.md), [saved positions](../docs/product/persistence.md), [Vim](../docs/product/vim.md) and [ADR 0044](../docs/decisions/0044-deleted-nodes-outline.md). Local implementation choices are delegated. Changes to commands, storage, architecture boundaries or product behavior need owner approval. Audit item 4 (combining Normal and Visual puts) is deferred. Correct its documentation only. TD-006 stays deferred.
 
 | Task | Scope and files | Acceptance and validation | Status |
 | --- | --- | --- | --- |

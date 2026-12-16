@@ -46,7 +46,7 @@ The numeric offset array is a full immutable layout snapshot. Profiles of wrappe
 
 #### 8.4.3 Measurement Batching
 
-Tree row refs register pending measurements; `NodeList` reads their geometry together in its layout effect after sibling editor refs have projected their content. This avoids alternating rich-content DOM writes and forced layout when one commit mounts many rows, as a change of location or of workspace tab does. The pending set is bounded by attached rows and cleared each commit. ResizeObserver owns later geometry changes. Batched measurement changes no document state or caret authority and causes no writes or syncs of its own; measurement CPU is proportional to attached rows.
+Tree row refs register pending measurements; `NodeList` reads their geometry together in its layout effect after sibling editor refs have projected their content. This avoids alternating rich-content DOM writes and forced layout when one commit mounts many rows, as a change of location or opening Archive does. The pending set is bounded by attached rows and cleared each commit. ResizeObserver owns later geometry changes. Batched measurement changes no document state or caret authority and causes no writes or syncs of its own; measurement CPU is proportional to attached rows.
 
 #### 8.4.4 Scroll Correction after Measurement
 

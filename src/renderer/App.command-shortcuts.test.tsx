@@ -54,13 +54,6 @@ async function pressShortcut(f: Harness, name: string): Promise<void> {
 const editor = (row: number) => screen.getByRole('textbox', { name: `Node ${row}` })
 const searchPopup = () => screen.queryByRole('searchbox', { name: 'Search query' })
 
-/** Opens workspace tabs until `count` exist, then activates the tab at `active`. */
-async function openTabs(f: Harness, count: number, active: number): Promise<void> {
-  for (let open = 1; open < count; open += 1) f.store.openWorkspaceTab(0)
-  f.store.switchWorkspaceTab(active, 0)
-  await settleApp()
-}
-
 // Each case arranges its state, presses the shortcut of its command through `press`, and checks the effect.
 const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) => Promise<void>>> = {
   quit: async (_f, press) => {
@@ -77,33 +70,13 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
 
     expect(searchPopup()).toHaveFocus()
   },
-  'close-tab': async (f, press) => {
-    await openTabs(f, 2, 1)
-
-    await press()
-
-    expect(f.store.getWorkspaceTabs().tabs).toHaveLength(1)
-  },
-  'show-previous-tab': async (f, press) => {
-    await openTabs(f, 3, 1)
-
-    await press()
-
-    expect(f.store.getWorkspaceTabs().active).toBe(0)
-  },
-  'show-next-tab': async (f, press) => {
-    await openTabs(f, 3, 1)
-
-    await press()
-
-    expect(f.store.getWorkspaceTabs().active).toBe(2)
-  },
   'toggle-sidebar': async (f, press) => {
-    await openTabs(f, 2, 1)
+    await settleApp()
 
     await press()
 
-    expect(f.store.isTabColumnHidden()).toBe(true)
+    // The window has no sidebar until the marks pane arrives (`plans/marks-pane.md` T2), so the key changes nothing.
+    expect(f.store.isTabColumnHidden()).toBe(false)
   },
   'toggle-line-numbers': async (_f, press) => {
     const setLineNumbers = vi.fn(async () => undefined)

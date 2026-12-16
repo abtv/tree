@@ -136,9 +136,9 @@ The root control is vertically centered in the bar and has a `Top level` tooltip
 
 The location path represents the current parent regardless of the selected child. Clicking the root control returns to the root nodes. Clicking an ancestor segment displays that ancestor's immediate children.
 
-When the user clicks an ancestor in the location path, Tree restores the destination tab's selection if that place is already open on desktop (§27.5). Otherwise Tree selects the direct child on the path back to the previous location and places the caret at the beginning of its text. Clicking the current-parent segment does nothing.
+When the user clicks an ancestor in the location path, Tree selects the direct child on the path back to the previous location and places the caret at the beginning of its text. Clicking the current-parent segment does nothing.
 
-During a node drag, every ancestor segment accepts the dragged subtree as its last child. Below the root, both the root control and the desktop column's fixed `Top level` row (§27.4) accept it as the last root. The current-parent segment and the root destination at root level reject drops. Each path segment's hit region spans its width and the bar's full height. An accepting target shows the ordinary hover-surface color without animation or layout shift. The location bar and tab column take precedence over row targets. Hovering either area does not scroll the list. Whitespace and other tabs reject the drop. A successful drop displays the destination's children and selects the moved node.
+During a node drag, every ancestor segment accepts the dragged subtree as its last child. Below the root, the root control accepts it as the last root. The current-parent segment and the root destination at root level reject drops. Each path segment's hit region spans its width and the bar's full height. An accepting target shows the ordinary hover-surface color without animation or layout shift. The location bar takes precedence over row targets. Hovering it does not scroll the list. Whitespace rejects the drop. A successful drop displays the destination's children and selects the moved node.
 
 The location bar is confined to a single line. When space is limited, shorter segments are preserved and longer segments are truncated first. A truncated segment ends with an ellipsis; its full text remains available as a tooltip. The bar never causes the window to scroll horizontally, regardless of path depth or segment length.
 
@@ -229,8 +229,6 @@ Struck-through nodes are always shown in the Tree view and in Search, including 
 `toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
 A starred node also has its own expansion view for the locations below it (§2.4).
-
-On desktop, either flag gives the node a place in the tab column (§27.5).
 
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 

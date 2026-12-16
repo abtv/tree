@@ -1,9 +1,9 @@
 import {
-  sameTabMenuState,
+  sameWorkspaceMenuState,
   type ipcEvents,
   type NotesMenuState,
   type OutlineCommand,
-  type TabMenuState,
+  type WorkspaceMenuState,
 } from '../../shared/ipc'
 
 type RendererEvent = (typeof ipcEvents)[keyof typeof ipcEvents]
@@ -18,23 +18,21 @@ export interface RendererWindow {
 }
 
 const NO_NOTES_MENU: NotesMenuState = { canExport: false, canImport: false, canInstallUpdate: false }
-const UNAVAILABLE_TAB_MENU: TabMenuState = {
+const UNAVAILABLE_WORKSPACE_MENU: WorkspaceMenuState = {
   available: false,
-  multiple: false,
-  closable: false,
-  hasColumn: false,
+  hasSidebar: false,
   sidebarHidden: false,
 }
 
 /**
  * The main process's copy of what the current renderer reports (`docs/architecture/electron.md` §16.4): the notes
- * and tab menu states, whether a modal surface such as About is open, and whether the renderer blocks an app
+ * and workspace menu states, whether a modal surface such as About is open, and whether the renderer blocks an app
  * update. `reset` forgets all of it when the renderer navigates or is lost. `send` and `sendToLoaded` are the one
  * path for events to the main window.
  */
 export class RendererState {
   private notes = NO_NOTES_MENU
-  private tabs = UNAVAILABLE_TAB_MENU
+  private workspace = UNAVAILABLE_WORKSPACE_MENU
   private outline: readonly OutlineCommand[] = []
   private modal = false
   private updateBlocked = false
@@ -45,8 +43,8 @@ export class RendererState {
     return this.notes
   }
 
-  public get tabMenu(): TabMenuState {
-    return this.tabs
+  public get workspaceMenu(): WorkspaceMenuState {
+    return this.workspace
   }
 
   public get outlineMenu(): readonly OutlineCommand[] {
@@ -89,17 +87,17 @@ export class RendererState {
     return true
   }
 
-  /** Stores a reported tab menu state; false when it equals the stored one, so the menu needs no rebuild. */
-  public setTabMenu(value: TabMenuState): boolean {
-    if (sameTabMenuState(this.tabs, value)) return false
-    this.tabs = value
+  /** Stores a reported workspace menu state; false when it equals the stored one, so the menu needs no rebuild. */
+  public setWorkspaceMenu(value: WorkspaceMenuState): boolean {
+    if (sameWorkspaceMenuState(this.workspace, value)) return false
+    this.workspace = value
     return true
   }
 
   /** Forgets everything the renderer reported, as a new or lost renderer has reported nothing yet. */
   public reset(): void {
     this.notes = NO_NOTES_MENU
-    this.tabs = UNAVAILABLE_TAB_MENU
+    this.workspace = UNAVAILABLE_WORKSPACE_MENU
     this.outline = []
     this.modal = false
     this.updateBlocked = false
@@ -120,7 +118,7 @@ export class RendererState {
 
   /**
    * Sends a command only to a loaded main window. A command sent while the main frame loads would reach no
-   * listener, so Search, tab, About and Claude tool access commands are dropped instead.
+   * listener, so Search, sidebar, About and Claude tool access commands are dropped instead.
    */
   public sendToLoaded(channel: RendererEvent, ...args: unknown[]): boolean {
     const window = this.window()

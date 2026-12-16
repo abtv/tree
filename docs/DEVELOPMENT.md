@@ -229,7 +229,7 @@ npm run test:e2e:changed -- --quick --only-changed=HEAD~1 --list
 
 For a [verifier's temporary browser component test](AGENT_ROLES.md#scenario-spec-handoff), the primary runs `npm run test:e2e:changed -- --quick src/renderer/_verify-<task>.browser.test.tsx`. Supply only the explicit file. The selector accepts new nonignored tests and should print just `npm run test:browser --` with that path. Confirm the test ran in the browser. The quick workflow uses the existing changed-test permissions in both clients. It does not authorize the verifier to run this command. A denied operation stays blocked.
 
-The selector runs edited tests, nearby tests named after the module (including property tests and split suites such as `App.structure` and `editor-store-workspace-tabs`), and selected interaction checks from `scripts/quick-test-scope.mts`. For example, a command-panel hook change selects its own tests, the app-level Vim regression tests and the headless Chromium component tests. For files without a match it looks for tests that import the file directly. It runs unit, Chromium and hidden Electron checks in order and stops at the first failure. Only a selected Electron spec triggers a build. The quick command never requests desktop access.
+The selector runs edited tests, nearby tests named after the module (including property tests and split suites such as `App.structure` and `editor-store-archive-view`), and selected interaction checks from `scripts/quick-test-scope.mts`. For example, a command-panel hook change selects its own tests, the app-level Vim regression tests and the headless Chromium component tests. For files without a match it looks for tests that import the file directly. It runs unit, Chromium and hidden Electron checks in order and stops at the first failure. Only a selected Electron spec triggers a build. The quick command never requests desktop access.
 
 Markdown is ignored. A run with no tests or unmatched paths exits with status 2 after running any selected tests. Preview only reports the selection. Deleted files, shared fixtures and checks outside these suites can require separate commands. A quick pass covers only the printed selection. Use [§9](#9-full-validation) for required validation, including real integrations, browser E2E, native desktop checks and screenshot comparisons where applicable.
 
@@ -1110,8 +1110,8 @@ Tests should cover:
 * preserving the current parent;
 * preserving the selected node;
 * preserving remembered inline expansion and the scroll position;
-* preserving workspace tabs, the active tab, and the tab column width and hidden state;
-* restoring the places of tabs with legacy pins and grouping them by their current nodes (PRODUCT.md §27.5);
+* preserving the sidebar width and hidden state;
+* opening notes saved with workspace tabs at their saved place and dropping the tab list (PRODUCT.md §16.1);
 * schema version handling;
 * attachment references;
 * attachment cleanup where applicable.

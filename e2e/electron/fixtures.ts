@@ -31,15 +31,6 @@ export interface PersistedState {
     expandedIds: string[]
     starredExpandedIds?: Record<string, string[]>
     selectedRowTop?: number
-    workspaceTabs?: {
-      active: number
-      list: {
-        location?: { currentParentId: string | null; selectedNodeId: string }
-        selectedRowTop?: number
-        pinned?: true
-        trash?: true
-      }[]
-    }
     tabColumnWidth?: number
     tabColumnHidden?: true
   }

@@ -51,19 +51,28 @@ it('distinguishes a newer document version from malformed recovery metadata', ()
 })
 
 // @requirement PRODUCT.md §27.6
-it('round trips the Archive forest and tab without adding their nodes to the saved live view', () => {
+it('round trips the Archive forest without adding its nodes to the saved live view', () => {
   const child = { id: 'child', text: 'Child', children: [] }
   const deleted = { id: 'deleted', text: 'Deleted', children: [child] }
   const document = { ...validState.document, trash: [deleted] }
-  const workspaceTabs = { active: 1, list: [{ location: rootLocation }, { trash: true as const }] }
 
-  const saved = serializeState(document, rootLocation, { expandedIds: ['root', 'deleted'], workspaceTabs })
+  const saved = serializeState(document, rootLocation, { expandedIds: ['root', 'deleted'] })
   const loaded = parsePersistedState(JSON.parse(JSON.stringify(saved)))
 
   expect(saved.version).toBe(9)
   expect(loaded).toEqual(saved)
   expect(loaded.view?.expandedIds).toEqual(['root'])
-  expect(serializeState(validState.document, rootLocation, { expandedIds: [], workspaceTabs }).version).toBe(9)
+})
+
+// @requirement PRODUCT.md §16.1.3
+// Only archived content needs version 9, so a document without it keeps the format every supported build reads.
+it('saves an empty Archive in version 7', () => {
+  const document = { ...validState.document, trash: [] }
+
+  const saved = serializeState(document, rootLocation, { expandedIds: [] })
+
+  expect(saved.version).toBe(7)
+  expect(parsePersistedState(JSON.parse(JSON.stringify(saved))).version).toBe(7)
 })
 
 // @requirement PRODUCT.md §22.1
@@ -107,18 +116,6 @@ it('uses version 10 only beyond the capacity of older readers', () => {
   expect(() => validatePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
   expect(() => parsePersistedState(mislabeled)).toThrow('The saved archive is invalid.')
   expect(() => parsePersistedState({ ...disk, version: 9 })).toThrow('The saved archive is invalid.')
-})
-
-// @requirement PRODUCT.md §27.6
-it.each([
-  { reason: 'a false marker', list: [{ trash: false }] },
-  { reason: 'two Archive tabs', list: [{ trash: true }, { location: rootLocation, trash: true }] },
-])('rejects a saved tab list with $reason', ({ list }) => {
-  const workspaceTabs = { active: 0, list }
-  const saved = { ...validState, version: 9, view: { expandedIds: [], workspaceTabs } }
-
-  expect(() => validatePersistedState(saved)).toThrow('The saved view state is invalid.')
-  expect(() => parsePersistedState(saved)).toThrow('The saved view state is invalid.')
 })
 
 it.each([
@@ -513,15 +510,17 @@ const cases: PersistedStateCase[] = [
     decision: 'reject',
     error: MAX_DOCUMENT_DEPTH_ERROR,
   },
-  {
-    name: 'accepts workspace tabs whose inactive place names a missing node',
-    state: workspaceTabsState({
-      active: 1,
-      list: [{ location: { currentParentId: 'gone', selectedNodeId: 'gone' }, selectedRowTop: 0 }, { pinned: true }],
-    }),
-    decision: 'accept',
-  },
+  // Tree ignores the tab list that earlier desktop builds saved, so no value in it rejects the file (ARCHITECTURE.md §13.5.7).
   ...[
+    {
+      name: 'an inactive place that names a missing node',
+      tabs: {
+        active: 1,
+        list: [{ location: { currentParentId: 'gone', selectedNodeId: 'gone' }, selectedRowTop: 0 }, { pinned: true }],
+      },
+    },
+    { name: 'an Archive marker that is not true', tabs: { active: 0, list: [{ trash: false }] } },
+    { name: 'two Archive tabs', tabs: { active: 0, list: [{ trash: true }, { location: rootLocation, trash: true }] } },
     { name: 'an empty tab list', tabs: { active: 0, list: [] } },
     { name: 'an active index past the last tab', tabs: { active: 1, list: [{}] } },
     { name: 'a fractional active index', tabs: { active: 0.5, list: [{}] } },
@@ -569,23 +568,22 @@ const cases: PersistedStateCase[] = [
       name: 'an inactive place without a selected node',
       tabs: { active: 0, list: [{}, { location: { currentParentId: null } }] },
     },
-  ].map(({ name, tabs }) => ({
-    name: `rejects workspace tabs with ${name}`,
+  ].map(({ name, tabs }): PersistedStateCase => ({
+    name: `accepts saved workspace tabs with ${name}`,
     state: workspaceTabsState(tabs),
-    decision: 'reject' as const,
-    error: 'The saved view state is invalid.',
+    decision: 'accept',
   })),
   ...removedAgendaCases(),
   ...removedKeywordViewCases(),
-  // Parsing drops a tab column width of another shape instead of rejecting the file (ARCHITECTURE.md §13.5.7).
+  // Parsing drops a sidebar width of another shape instead of rejecting the file (ARCHITECTURE.md §13.5.7).
   ...[260, 'wide', -1, null, { width: 260 }].map((tabColumnWidth): PersistedStateCase => ({
-    name: `accepts the tab column width ${JSON.stringify(tabColumnWidth)}`,
+    name: `accepts the sidebar width ${JSON.stringify(tabColumnWidth)}`,
     state: { ...validState, version: 7, view: { expandedIds: [], tabColumnWidth } },
     decision: 'accept',
   })),
-  // The same holds for the hidden tab column flag (ARCHITECTURE.md §13.5.7).
+  // The same holds for the hidden sidebar flag (ARCHITECTURE.md §13.5.7).
   ...[true, false, 'true', null, { hidden: true }].map((tabColumnHidden): PersistedStateCase => ({
-    name: `accepts the tab column flag ${JSON.stringify(tabColumnHidden)}`,
+    name: `accepts the hidden sidebar flag ${JSON.stringify(tabColumnHidden)}`,
     state: { ...validState, version: 7, view: { expandedIds: [], tabColumnHidden } },
     decision: 'accept',
   })),
@@ -808,7 +806,7 @@ describe('persisted state validator conformance', () => {
   })
 
   // The same fixtures open through real files in the Electron and browser end-to-end suites.
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
     'opens historical format %i and saves its notes in the current format',
     (version) => {
       const stored = historicalNotes(version)
@@ -823,17 +821,13 @@ describe('persisted state validator conformance', () => {
         version: 7,
         document: read.document,
         location: read.location,
-        view: {
-          ...(read.view ?? { expandedIds: [] }),
-          // The store omits a single unpinned tab; serialization itself keeps the list it is given.
-          ...(version >= 8 ? { workspaceTabs: { active: 0, list: [{}] } } : {}),
-        },
+        view: read.view ?? { expandedIds: [] },
       })
     },
   )
 
-  // @requirement PRODUCT.md §27.1
-  it('reads a file saved with the removed Agenda without its days, fold choices and tab flags', () => {
+  // @requirement PRODUCT.md §16.1.3
+  it('reads a file saved with the removed Agenda without its days, fold choices and tabs', () => {
     const tree = { currentParentId: null, selectedNodeId: 'root' }
     const stored = {
       ...validState,
@@ -854,48 +848,11 @@ describe('persisted state validator conformance', () => {
 
     const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
 
-    // The tab that showed Agenda reopens as an ordinary tab at its saved Tree place.
     expect(parsed).toStrictEqual({
       version: 7,
       document: validState.document,
       location: validState.location,
-      view: {
-        expandedIds: [],
-        workspaceTabs: { active: 1, list: [{ location: tree, selectedRowTop: 12 }, { pinned: true }] },
-      },
-    })
-  })
-
-  // @requirement PRODUCT.md §27.1
-  it('reopens a tab that showed the removed keyword view at its saved Tree place', () => {
-    const tree = { currentParentId: null, selectedNodeId: 'root' }
-    const stored = {
-      ...validState,
-      version: 8,
-      view: {
-        expandedIds: [],
-        workspaceTabs: {
-          active: 1,
-          list: [
-            { location: tree, selectedRowTop: 12, keyword: 'Alex' },
-            { keyword: 'Alex', pinned: true },
-          ],
-        },
-      },
-    }
-
-    expect(validatePersistedState(stored)).toBe(stored)
-
-    const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
-
-    expect(parsed).toStrictEqual({
-      version: 7,
-      document: validState.document,
-      location: validState.location,
-      view: {
-        expandedIds: [],
-        workspaceTabs: { active: 1, list: [{ location: tree, selectedRowTop: 12 }, { pinned: true }] },
-      },
+      view: { expandedIds: [] },
     })
   })
 

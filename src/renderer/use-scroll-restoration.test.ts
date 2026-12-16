@@ -126,7 +126,7 @@ describe('useScrollRestoration', () => {
   it('saves the notes heading even when a deleted heading comes first', async () => {
     const f = await createRealStoreHarness({
       location: { currentParentId: 'node', selectedNodeId: 'node' },
-      services: { workspaceTabs: true },
+      services: { desktopWorkspace: true },
     })
     geometry({ heading: true, top: 40 })
     const viewport = document.createElement('div')
@@ -135,7 +135,8 @@ describe('useScrollRestoration', () => {
     viewport.append(geometry({ heading: true, top: 90 }).row.parentElement!)
     renderHook(() => useScrollRestoration(f.store, true))
 
-    f.store.openWorkspaceTab(0, 'trash')
+    f.store.openArchive(0)
+    f.store.setTabColumnWidth(200)
     await f.store.flushPersistence()
 
     expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: 90 } })
@@ -182,11 +183,12 @@ describe('useScrollRestoration', () => {
     },
   )
 
-  // A native menu command changes the place without a renderer input event (PRODUCT.md §27.1).
+  // A native menu command changes the place without a renderer input event (PRODUCT.md §27.6). Archive keeps
+  // the notes place with the row position of the moment it opened, which was still the restored one.
   it.each([
-    ['another node is selected', 'other', (store: EditorStore) => store.selectNode('other', 0)],
-    ['another tab becomes active', 'node', (store: EditorStore) => store.openWorkspaceTab(0)],
-  ])('stops realigning when %s without user input', async (_, selected, change) => {
+    ['another node is selected', 'other', (store: EditorStore) => store.selectNode('other', 0), 230],
+    ['Archive opens', 'node', (store: EditorStore) => store.openArchive(0), 80],
+  ])('stops realigning when %s without user input', async (_, selected, change, saved) => {
     const f = await createRealStoreHarness({
         document: {
           roots: [
@@ -195,7 +197,7 @@ describe('useScrollRestoration', () => {
           ],
         },
         selectedRowTop: 80,
-        services: { workspaceTabs: true },
+        services: { desktopWorkspace: true },
       }),
       g = geometry(),
       observer = resizeObserver()
@@ -208,10 +210,10 @@ describe('useScrollRestoration', () => {
 
     expect(g.position.top).toBe(230)
 
-    f.store.editText(selected, 'changed')
+    f.store.setTabColumnWidth(200)
     await f.store.flushPersistence()
 
-    expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: 230 } })
+    expect(f.saves.at(-1)).toMatchObject({ view: { selectedRowTop: saved } })
   })
 
   it.each([-100, 900])('clamps a user-scrolled offscreen row at %s when saving', async (top) => {
