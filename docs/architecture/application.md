@@ -79,7 +79,14 @@ Keyboard focus enters the pane only through its `MarksPaneControl`. `useWorkspac
 
 Before changing places through global search, the Archive commands or the marks pane, `App.tsx` runs `prepareForPlaceChange`, which finishes pending input. Hiding or showing the sidebar bypasses it because it changes neither place nor document. The command panel lists `show-archive`, `toggle-sidebar`, `focus-previous-pane` and `focus-next-pane` under the desktop-only `desktopWorkspace` capability; the panel's `show-archive` command and the `Archive` destination in global search call `showArchive` in `App.tsx`.
 
-The native menu reaches the renderer through the `workspaceMenuCommand` event. The renderer reports a `WorkspaceMenuState` object through the trusted `setWorkspaceMenuState` call (§7.4): `available` (no dialog, image preview or command panel blocks the workspace commands), `hasSidebar` (the window has a sidebar to show, always on desktop) and `sidebarHidden` (the sidebar is not shown, so View offers Show Sidebar). The main process accepts only an object with exactly these boolean fields and rebuilds the menu only when a field changes. `src/shared/ipc.ts` lists the command names and state fields once, and the types, runtime checks and `sameWorkspaceMenuState` derive from those lists. The browser composition root passes `desktopWorkspace={false}`.
+The native menu sends `workspaceMenuCommand` events to the renderer. The renderer reports `WorkspaceMenuState` through the trusted `setWorkspaceMenuState` call (§7.4). The main process requires exactly four boolean fields.
+
+* `available` means the editor is ready and no image preview, quit-without-saving prompt, Search or command panel is open. Main also checks its own modal state before enabling commands.
+* `hasSidebar` is always true on desktop.
+* `sidebarHidden` is true when the sidebar is hidden, so View offers Show Sidebar.
+* `paneFocusable` is true when the marks pane is visible and lists at least one item. The pane focus commands require both this flag and an available workspace.
+
+Main rebuilds the menu for a workspace report only when a field changes. `src/shared/ipc.ts` defines the command names and state fields once. The types, runtime checks and `sameWorkspaceMenuState` derive from those lists. The browser composition root passes `desktopWorkspace={false}`.
 
 Performance assessment (PRODUCT.md §22.1): opening Archive finishes pending edits, captures one place and notifies the view subscribers; it publishes no notes snapshot and marks no persisted change. Leaving it does the work of one location change and marks one persisted change, which the ordinary save batches. The kept places hold node IDs, not nodes, so they retain no old document; memory is one place and one `ReturnPositions` bounded by the depth of the place. `src/application/editor-store-archive-view.test.ts` covers the transitions and the kept places.
 

@@ -37,7 +37,7 @@
 
 #### 20.2.5 Pending Replace and Insert Sessions
 
-* If the user invokes an application undo or redo shortcut, selects all text, cuts or pastes, toggles a strikethrough (§2.5), enters or leaves a node (including with a navigation control), or deletes the selected node while Replace mode has a pending replacement, finish that replacement as one edit before running the command, then return to Normal mode; a select-all, cut, paste, or strikethrough toggle commits it without disturbing the visible text or selection, so the command still acts on what the user selected.
+* Tree commits a pending replacement as one edit and returns to Normal before application undo or redo, Select All, Cut, Paste, a strikethrough toggle (§2.5), entering or leaving a node (including with a navigation control), or deleting the selected node. For Select All, Cut, Paste and strikethrough, the commit preserves the visible text and selection. Select All then enters character Visual mode for nonempty text (§20.2.6).
 * Quitting the application or closing the window while Replace mode has a pending replacement completes that replacement as one edit before the quit save, so the saved document includes it; a failed save leaves the replacement committed and the application open for a retry.
 * The same interruptions during Insert mode leave Insert mode active, since Insert already behaves like other application commands run normally within it.
 * After a pending Replace replacement is completed for a quit, the editor is in Normal mode.
@@ -302,7 +302,7 @@ Normal mode also supports:
 * Whole-node Visual mode keeps its range through the move, and an active image caret keeps its saved text position.
 * Each Tab press requests one level and uses the same maximum-depth behavior as `>` and `<`.
 * When Tree has a current parent, Shift+Tab does not move a direct child of that parent, or a selected range of its direct children, outside the current location; it is a no-op that preserves the pending edit session and editor state. A deeper descendant may move out one level when it remains inside the current parent's subtree. This location boundary applies to Tab shortcuts only, not to Vim `<`.
-* Outside a node editor, Tab and Shift+Tab retain native focus traversal, including navigation to the status-bar controls. This node-focused Tab behavior is a deliberate exception to macOS focus traversal, in service of the keyboard-first editing model (§1).
+* Outside a node editor, Tab and Shift+Tab follow native focus traversal by default, including navigation to the status-bar controls. In the marks pane both keys leave focus in the pane (§27.4). The structural commands in a node editor are a deliberate exception to macOS focus traversal for keyboard editing (§1).
 
 #### 20.2.25 Restoring a Selection with gv
 

@@ -22,7 +22,7 @@ The desktop activity remains visible alongside save or operation errors in the b
 
 ### 25.3 Import
 
-Import Notes… opens an open panel for ZIP files. Cancelling it changes nothing. After a file is chosen, Tree saves pending edits and checks the archive in the background with the panel and Cancel of §24.4. Tree accepts exactly the archives that §24.4 accepts and reports the same reasons; older schema versions open after migration, and notes from a newer version of Tree are rejected. Because import moves every current image away (§25.4), images already stored under the same ID cannot conflict. Quitting during the check cancels it.
+Import Notes… opens an open panel for ZIP files. Cancelling it changes nothing. After a file is chosen, Tree saves pending edits and checks the archive in the background with the panel and Cancel of §24.4. Tree accepts exactly the archives that §24.4 accepts and reports the same reasons. Tree migrates older document formats and rejects any format newer than it supports. Because import moves every current image away (§25.4), images already stored under the same ID cannot conflict. Quitting during the check cancels it.
 
 The **Replace Current Notes?** dialog of §24.4 says `Your current notes have 987 nodes and 40 images. Importing replaces them and moves them to the Replaced Notes folder.` Without stored notes it says `There are no saved notes.`; with notes that cannot be opened, `The saved notes cannot be opened. Importing replaces them and moves their files to the Replaced Notes folder.` Buttons, default, Escape and Export Current Notes First behave as in §24.4; Export Current Notes First opens the save panel of §25.2. Closing the dialog returns focus to where it was.
 

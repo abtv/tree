@@ -32,6 +32,12 @@ later transfer job receives the App key. Nothing rebuilds from a moving branch.
 
 ## One-time repository setup
 
+These steps assume an existing publication on the target's main branch.
+The [version check](../../scripts/web-release/version.mts) reads the previous
+`provenance.json` there and looks up `package.json` at the source commit it names.
+Missing or invalid metadata stops the check. An empty target needs separate
+initialization before this workflow can compare versions.
+
 Configure GitHub through its UI. In the target repository, open Settings → Pages
 and select GitHub Actions before adding the workflow. Copy `deploy-web-app.yml` from this
 directory to target `.github/workflows/deploy-web-app.yml`. Copy `dependabot.yml` to target
@@ -274,11 +280,12 @@ updates never use force. Source and target publication are serialized; queued
 older candidates are rejected using current heads. A new source push can supersede
 a checked candidate, in which case its transfer/deployment fails closed.
 
-Reusable checks include their suite prefix and `github.workflow` in concurrency
-groups. GitHub supplies the caller's workflow name during reuse, so release checks
-cannot be canceled by standalone manual or scheduled checks, or by another suite
-inside the release. Existing standalone cancellation and PR/branch separation
-remain in place. The release workflow itself preserves in-flight publication.
+The reusable smoke and Electron E2E workflows group runs by suite, caller
+(`github.workflow`) and pull request number or branch ref. A newer run in
+the same group cancels the older run. Different callers and suites stay
+independent. The reusable web E2E workflow has no concurrency group of its
+own. The release workflow uses `app-release-main` and preserves in-flight
+publication.
 
 The public source run metadata includes the current attempt and successful gate.
 If those reads fail after bounded retries, the deployment stops. The verifier uses

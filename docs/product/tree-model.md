@@ -166,7 +166,7 @@ Sibling creation, multiline paste, image paste, editing, and reordering remain a
 
 Pasting a subtree or a multi-node Vim register is rejected in full when any copied node would fall below level 20; it is never partially applied or truncated.
 
-A persisted document containing a node below level 20 is invalid. Loading such a document must fail safely, display the document-error state, and leave the persisted data unchanged.
+A stored document with a node deeper than level 20 is invalid. Tree follows the recovery rules in §16.1.3. On desktop, another saved copy may still open. If none can be loaded, Tree shows the document error and leaves the stored data unchanged.
 
 ### 2.4 Inline Expansion
 
@@ -263,11 +263,9 @@ Only the presentation changes. The text stays `---`: it is edited, searched, cop
 
 ## 3. Initial State
 
-On first launch, when no document exists:
+When no saved document exists, the desktop application creates and displays one empty root node with the caret in it.
 
-* create one empty root node;
-* display it;
-* place the caret into it.
+The browser version (§1.4) creates and saves a welcome document only when it has no saved document. It selects the first root, `Welcome to Tree — edit this line`. The second root, `A project`, is expanded to show `First step` and `Second step`.
 
 Empty nodes follow §19.
 
