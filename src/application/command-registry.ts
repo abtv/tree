@@ -311,20 +311,24 @@ export function isNodeAction(name: string | undefined): boolean {
   )
 }
 
-export function actionLabel(command: ApplicationCommand, context: CommandContext): string {
+export function actionLabel(command: ApplicationCommand): string {
   switch (command.name) {
     case 'toggle-mark-node':
-      return context.marked ? 'Remove mark' : 'Mark node'
+      return 'Toggle Mark'
     case 'toggle-star-node':
-      return context.starred ? 'Remove star' : 'Star node'
+      return 'Toggle Star'
     case 'toggle-vim-editing':
-      return context.vimEnabled ? 'Turn off Vim editing' : 'Turn on Vim editing'
+      return 'Toggle Vim Editing'
     case 'toggle-line-numbers':
-      return context.lineNumbers ? 'Hide line numbers' : 'Show line numbers'
+      return 'Toggle Line Numbers'
     case 'toggle-sidebar':
-      return context.tabColumnHidden ? 'Show sidebar' : 'Hide sidebar'
+      return 'Toggle Sidebar'
     case 'toggle-always-on-top':
-      return context.alwaysOnTop ? 'Stop floating window' : 'Float window on top'
+      return 'Toggle Always on Top'
+    case 'toggle-keyword':
+      return 'Toggle Keyword'
+    case 'toggle-strikethrough':
+      return 'Toggle Strikethrough'
     default:
       return command.description
   }

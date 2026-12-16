@@ -62,65 +62,32 @@ describe('command registry', () => {
   })
 
   it('matches readable labels with spaces and keeps command identifiers and aliases available', () => {
-    const context = {
-      alwaysOnTop: false,
-      appearance: 'system',
-      vimEnabled: true,
-      lineNumbers: false,
-      marked: true,
-      starred: false,
-    } as const
-    const commands = commandRegistry.map((command) => ({ ...command, label: actionLabel(command, context) }))
+    const commands = commandRegistry.map((command) => ({ ...command, label: actionLabel(command) }))
     const find = (query: string) => matchCommands(query, [], commands).map((command) => command.name)
 
-    expect(find('REMOVE MARK')).toEqual(['toggle-mark-node'])
-    expect(find('Star node')).toEqual(['toggle-star-node'])
-    expect(find('turn off vim')).toEqual(['toggle-vim-editing'])
+    expect(find('TOGGLE MARK')).toEqual(['toggle-mark-node'])
+    expect(find('Toggle Star')).toEqual(['toggle-star-node'])
+    expect(find('toggle vim')).toEqual(['toggle-vim-editing'])
     expect(find('toggle-mark-node')).toEqual(['toggle-mark-node'])
     expect(find('q')[0]).toBe('quit')
   })
 
-  it('labels each toggle by what it does in the current state and other commands by their description', () => {
-    const off = {
-      alwaysOnTop: false,
-      appearance: 'system',
-      vimEnabled: false,
-      lineNumbers: false,
-    } as const
-    const on = {
-      ...off,
-      alwaysOnTop: true,
-      vimEnabled: true,
-      lineNumbers: true,
-      marked: true,
-      starred: true,
-    }
-    const names = [
-      'toggle-mark-node',
-      'toggle-star-node',
-      'toggle-vim-editing',
-      'toggle-line-numbers',
-      'toggle-always-on-top',
-      'quit',
-    ]
-    const commands = names.map((name) => commandRegistry.find((command) => command.name === name)!)
+  it('gives all desktop toggles stable, searchable labels', () => {
+    const commands = [...commandRegistry, ...standardPanelCommands({ enabled: [], run: vi.fn() })]
+    const toggles = commands.filter(({ name }) => name.startsWith('toggle-'))
 
-    expect(commands.map((command) => actionLabel(command, off))).toEqual([
-      'Mark node',
-      'Star node',
-      'Turn on Vim editing',
-      'Show line numbers',
-      'Float window on top',
-      commands.at(-1)!.description,
-    ])
-    expect(commands.map((command) => actionLabel(command, on))).toEqual([
-      'Remove mark',
-      'Remove star',
-      'Turn off Vim editing',
-      'Hide line numbers',
-      'Stop floating window',
-      commands.at(-1)!.description,
-    ])
+    expect(Object.fromEntries(toggles.map((command) => [command.name, actionLabel(command)]))).toEqual({
+      'toggle-mark-node': 'Toggle Mark',
+      'toggle-star-node': 'Toggle Star',
+      'toggle-vim-editing': 'Toggle Vim Editing',
+      'toggle-line-numbers': 'Toggle Line Numbers',
+      'toggle-always-on-top': 'Toggle Always on Top',
+      'toggle-sidebar': 'Toggle Sidebar',
+      'toggle-keyword': 'Toggle Keyword',
+      'toggle-strikethrough': 'Toggle Strikethrough',
+    })
+    const quit = commands.find(({ name }) => name === 'quit')!
+    expect(actionLabel(quit)).toBe(quit.description)
   })
 
   it('keeps quit unchecked in every context', () => {
@@ -217,7 +184,7 @@ describe('command registry', () => {
   })
 
   // @requirement PRODUCT.md §27.4
-  it('marks toggle-sidebar active and offers Show sidebar while the sidebar is hidden', () => {
+  it('marks toggle-sidebar active while the sidebar is hidden', () => {
     const command = commandRegistry.find(({ name }) => name === 'toggle-sidebar')!
     const context = {
       alwaysOnTop: false,
@@ -227,8 +194,8 @@ describe('command registry', () => {
     } as const
     const hidden = { ...context, tabColumnHidden: true }
 
-    expect([command.active(context), actionLabel(command, context)]).toEqual([false, 'Hide sidebar'])
-    expect([command.active(hidden), actionLabel(command, hidden)]).toEqual([true, 'Show sidebar'])
+    expect(command.active(context)).toBe(false)
+    expect(command.active(hidden)).toBe(true)
   })
 
   // @requirement PRODUCT.md §20.2.28

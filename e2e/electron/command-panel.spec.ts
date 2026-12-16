@@ -85,12 +85,12 @@ test.describe('Normal command panel', () => {
 
       await window.keyboard.press('Control+n')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('Mark node')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Mark')
 
       await window.keyboard.press('ArrowDown')
       await window.keyboard.press('Control+p')
 
-      await expect(window.getByRole('option', { selected: true })).toContainText('Mark node')
+      await expect(window.getByRole('option', { selected: true })).toContainText('Toggle Mark')
 
       await window.getByRole('combobox').pressSequentially('appearance')
 
@@ -514,12 +514,13 @@ test.describe('Command panel application shortcut', () => {
         await window.keyboard.press('Meta+Shift+p')
         const palette = window.getByRole('dialog', { name: 'Actions' })
         await expect(palette.getByRole('combobox', { name: 'Command' })).toBeFocused()
-        await palette.getByRole('combobox').fill('Mark node')
-        await expect(palette.getByRole('option', { selected: true })).toContainText('Mark node')
+        await palette.getByRole('combobox').fill('Toggle Mark')
+        await expect(palette.getByRole('option', { selected: true })).toContainText('Toggle Mark')
         await window.keyboard.press('Enter')
         await window.keyboard.press('Meta+Shift+p')
-        await palette.getByRole('combobox').fill('Remove mark')
-        await expect(palette.getByRole('option')).toContainText('Remove mark')
+        await palette.getByRole('combobox').fill('Toggle Mark')
+        await expect(palette.getByRole('option')).toContainText('Toggle Mark')
+        await expect(palette.locator('.command-state')).toHaveText('✓')
         await window.keyboard.press('Escape')
 
         await expect(palette).toHaveCount(0)

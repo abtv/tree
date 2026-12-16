@@ -142,17 +142,8 @@ export function useCommandPanel(options: {
   )
   const paletteCommands = useMemo(() => {
     if (workspace === undefined) return commands
-    const context = {
-      alwaysOnTop,
-      appearance,
-      vimEnabled,
-      lineNumbers,
-      starred,
-      marked,
-      tabColumnHidden,
-    }
-    return commands.map((command) => ({ ...command, label: actionLabel(command, context) }))
-  }, [workspace, commands, alwaysOnTop, appearance, vimEnabled, lineNumbers, starred, marked, tabColumnHidden])
+    return commands.map((command) => ({ ...command, label: actionLabel(command) }))
+  }, [workspace, commands])
   const matches = useMemo(() => matchCommands(input, history, paletteCommands), [input, history, paletteCommands])
   const selected = open ? selectedCommandIndex(matches, selectedName) : 0
   useEffect(() => {

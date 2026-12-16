@@ -19,7 +19,9 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 `Escape`, `Backspace` with empty input, loss of focus within the window, or a click outside close it without running a command. Switching to another application keeps the panel open with its input, selection and message; returning to the window focuses its input again. Closing restores the editor focus, node, mode and selection captured when the panel took focus, except when the selected command defines a different result. `toggle-vim-editing` uses the caret behavior in §20.2.3. Modal dialogs and composition retain their own input; neither opening key interrupts them.
 
-Desktop opens a compact action palette centered above the status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, the target title above node actions, state-aware names, shortcuts and navigation hints. Shortcut labels appear on small keycaps. The palette and Search share a tinted selection and distinct section headings. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
+Desktop opens a compact action palette centered above the status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, the target title above node actions, action names, shortcuts and navigation hints. Shortcut labels appear on small keycaps. The palette and Search share a tinted selection and distinct section headings. Disabled commands remain visible. The whole status bar stays visible. The action list scrolls to reveal the selected action.
+
+Desktop toggle names stay the same in both states. The palette uses `Toggle Sidebar`, `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark`, `Toggle Keyword` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 
 In Archive, the disabled node actions use the heading `Node actions`. They show no title, mark or star from the notes, even when the archive is empty.
 
