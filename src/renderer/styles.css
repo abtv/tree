@@ -123,6 +123,7 @@
   --color-mode-foreground: var(--color-white);
   --color-mode-normal-background: #3b6d50;
   --color-mode-normal-foreground: var(--color-white);
+  --color-pin-active: var(--color-mode-normal-foreground);
   --color-mode-replace-background: #a04b45;
   --color-mode-replace-foreground: var(--color-white);
   --color-gutter-mark: #b3ab9b;
@@ -415,7 +416,7 @@ body:not(.node-drag-active) .location-link:hover {
   color: var(--color-hover-text);
 }
 
-.always-on-top-toggle:hover {
+.always-on-top-toggle:not(.always-on-top-toggle-active):hover {
   color: var(--color-hover-text);
 }
 
@@ -483,8 +484,8 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .always-on-top-toggle-active {
-  background: var(--color-disclosure-hover-background);
-  color: var(--color-text);
+  background: var(--color-mode-normal-background);
+  color: var(--color-pin-active);
 }
 
 .editor-shell {
@@ -1667,6 +1668,7 @@ body.node-drag-invalid * {
     --color-mode-foreground: var(--color-link);
     --color-mode-normal-background: var(--color-mode-indicator-background);
     --color-mode-normal-foreground: var(--color-level-3);
+    --color-pin-active: var(--color-text);
     --color-mode-replace-background: var(--color-mode-indicator-background);
     --color-mode-replace-foreground: var(--color-level-5);
     --color-level-0: #dfaf8f;

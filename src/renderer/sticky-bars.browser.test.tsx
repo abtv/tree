@@ -223,7 +223,7 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
     expect(getComputedStyle(toggle.closest('.window-pin')!, '::before').height).toBe('15px')
     if (mode === 'vim') {
       const indicator = container.querySelector<HTMLElement>('[aria-label="Vim mode"]')!
-      expect(innerWidth - indicator.getBoundingClientRect().right).toBe(24)
+      expect(innerWidth - indicator.getBoundingClientRect().right).toBe(16)
     }
 
     await userEvent.unhover(toggle)

@@ -451,7 +451,7 @@ test.describe('Normal command panel', () => {
         const mode = await window.getByLabel('Vim mode').boundingBox()
         const pin = await window.locator('.always-on-top-toggle').boundingBox()
 
-        expect(mode!.x + mode!.width + 24).toBe(await window.evaluate(() => innerWidth))
+        expect(mode!.x + mode!.width + 16).toBe(await window.evaluate(() => innerWidth))
         expect(pin!.y + pin!.height).toBeLessThanOrEqual(38)
         await expect(window.locator('.vim-toggle')).toHaveCount(0)
         expect(panel!.y + panel!.height).toBeLessThan(status!.y)
@@ -485,7 +485,7 @@ test.describe('Normal command panel', () => {
     const pin = await window.locator('.always-on-top-toggle').boundingBox()
 
     expect(error!.x + error!.width).toBeLessThanOrEqual(mode!.x)
-    expect(mode!.x + mode!.width + 24).toBe(await window.evaluate(() => innerWidth))
+    expect(mode!.x + mode!.width + 16).toBe(await window.evaluate(() => innerWidth))
     expect(pin!.y + pin!.height).toBeLessThanOrEqual(38)
     expect(
       await window.locator('.command-error').evaluate((element) => element.scrollWidth > element.clientWidth),

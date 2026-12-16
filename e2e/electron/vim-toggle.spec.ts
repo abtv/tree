@@ -255,26 +255,55 @@ test.describe('Vim editing toggle', () => {
     }
   })
 
+  // @requirement PRODUCT.md §2.2
   // @requirement PRODUCT.md §20.5
   // The toggle reflects the native window pin that its click sets through IPC.
   test(
-    'draws the active pin from the palette of each appearance',
+    'matches the pinned button to the Normal badge across appearances',
     { tag: ['@linux', '@boundary'] },
     async ({ userDataDir }) => {
       seedDocument(userDataDir, seed)
-      const { window } = await launchTree(userDataDir, { vimPreference: true })
+      const { window } = await launchTree(userDataDir, { vimPreference: true, initialMode: 'normal' })
       const toggle = window.locator('.always-on-top-toggle')
+      const badge = window.getByLabel('Vim mode')
+      await expect(badge).toHaveText('NORMAL')
 
       await toggle.click()
-      await window.mouse.move(5, 5)
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
 
-      await expect(toggle).toHaveCSS('background-color', 'rgb(227, 220, 203)')
-      await expect(toggle).toHaveCSS('color', 'rgb(59, 56, 51)')
+      for (const [appearance, colorScheme, icon] of [
+        ['system', 'light', 'rgb(255, 255, 255)'],
+        ['system', 'dark', 'rgb(220, 220, 204)'],
+        ['light', 'light', 'rgb(255, 255, 255)'],
+        ['dark', 'dark', 'rgb(220, 220, 204)'],
+        ['gray', 'light', 'rgb(61, 43, 90)'],
+        ['white', 'light', 'rgb(61, 43, 90)'],
+      ] as const) {
+        if (appearance !== 'system') {
+          await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
+        }
+        await window.emulateMedia({ colorScheme })
+        await expect(window.locator('html')).toHaveAttribute('data-appearance', appearance)
+        const background = await badge.evaluate((el) => getComputedStyle(el).backgroundColor)
 
-      await window.emulateMedia({ colorScheme: 'dark' })
+        await toggle.hover()
+        await expect(toggle).toHaveCSS('background-color', background)
+        await expect(toggle).toHaveCSS('color', icon)
+        await window.mouse.move(5, 5)
+        await expect(toggle).toHaveCSS('color', icon)
+        await expect(toggle).toHaveCSS('background-color', background)
 
-      await expect(toggle).toHaveCSS('background-color', 'rgb(95, 95, 95)')
-      await expect(toggle).toHaveCSS('color', 'rgb(220, 220, 204)')
+        if (appearance === 'light') {
+          await window.keyboard.press('i')
+          await expect(badge).toHaveText('INSERT')
+          await expect(toggle).toHaveCSS('background-color', background)
+          await window.keyboard.press('Escape')
+          await expect(badge).toHaveText('NORMAL')
+        }
+      }
+
+      await toggle.click()
+      await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     },
   )
 

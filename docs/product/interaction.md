@@ -114,7 +114,7 @@ In Gray and White, the Normal and Insert badges, and the `READ ONLY` badge of Ar
 
 In the dark appearance, Vim mode indicators share a dark gray background and use muted text colors from the document palette: green for Normal, cyan for Insert, sandy yellow for Visual and whole-node Visual, and red for Replace. The Visual indicators retain the shared selection highlight pair.
 
-The active state of the toolbar pin takes its colors from the palette of the current appearance: the same warm surface tone as a hovered disclosure chevron behind the ordinary text color, so it reads as part of the light cream palette and of the dark Zenburn palette alike. Its hover text and focus outline use the hover-text and secondary colors of that palette.
+The active toolbar pin uses the background of the current appearance's `NORMAL` badge, even in other modes or when the badge is hidden. Its icon stays white in Light and uses the ordinary text color in Dark, Gray and White, including on hover. The inactive pin has a transparent background and uses the palette's hover text color on hover. Both states use the secondary color for the keyboard focus outline.
 
 ### 20.6 Scroll Edges
 

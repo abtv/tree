@@ -308,6 +308,9 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .status-bar-overlay:not(:has(.status-notifications > *, .status-controls > :not(.status-bar-spacer))) {
   display: none;
 }
+.status-controls .vim-mode {
+  margin-right: 4px;
+}
 .window-pin {
   position: absolute;
   top: 0;

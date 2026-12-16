@@ -3,7 +3,7 @@
 #### 20.2.7 Mode Indicator and Status Bar
 
 * In notes with Vim editing enabled, a persistent indicator displays `INSERT`, `REPLACE`, `NORMAL`, `VISUAL`, or `VISUAL NODE`. The badge in Archive follows §27.6.
-* The indicator sits at the right end of a status bar fixed at the bottom of the window. It remains visible while the command input or feedback occupies the left side (§20.2.28).
+* The indicator sits at the right end of a status bar fixed at the bottom of the window. On desktop, its right edge is 16 px from the window edge in both notes and Archive. It remains visible while the command input or feedback occupies the left side (§20.2.28).
 * The indicator is not editable text, so the pointer over it shows the default arrow cursor (§20).
 * In Vim editing, Archive and the browser, the status bar stays visible. The content and scrollbar end at its top edge.
 * In standard desktop notes, the content and scrollbar extend to the bottom of the window. The same status bar appears over the content while any message or activity is present. It disappears when the last one clears. Neither change resizes the content or changes its scroll position.

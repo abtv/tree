@@ -857,7 +857,7 @@ test.describe('Archive Vim navigation', () => {
       const vimMode = window.locator('.status-controls .vim-mode')
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
       expect(await pin.evaluate((button) => button.getBoundingClientRect().left)).toBe(pinLeft)
-      expect(await vimMode.evaluate((badge) => innerWidth - badge.getBoundingClientRect().right)).toBe(24)
+      expect(await vimMode.evaluate((badge) => innerWidth - badge.getBoundingClientRect().right)).toBe(16)
       await window.screenshot({ path: testInfo.outputPath('deleted-status.png') })
 
       await window.keyboard.press('Enter')
