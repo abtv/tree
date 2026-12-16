@@ -45,6 +45,7 @@ test('flushes quit edits and recovers from failed or refused close', async ({ ne
 
   await page.locator('#tree-menu-button').click()
   await page.locator('#prototype-vim').click()
+  await expect(page.locator('#prototype-vim')).toHaveAttribute('aria-pressed', 'true')
   await input().click()
   await input().press('Escape')
   await input().press('Home')
@@ -61,6 +62,7 @@ test('flushes quit edits and recovers from failed or refused close', async ({ ne
 
   await page.locator('#tree-menu-button').click()
   await page.locator('#prototype-vim').click()
+  await expect(page.locator('#prototype-vim')).toHaveAttribute('aria-pressed', 'false')
 
   // A failed flush must not call close, even if the document was already saved.
   await page.evaluate(() => {
