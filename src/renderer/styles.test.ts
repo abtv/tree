@@ -117,7 +117,7 @@ function colorLiterals(source: string): string[] {
 // passes without reading a rule.
 it.each([
   ['shared', styles, '.location-bar {'],
-  ['desktop', desktopStyles, '.workspace-tab-column {'],
+  ['desktop', desktopStyles, '.marks-pane {'],
   ['Gray', grayStyles, ":root[data-appearance='gray'] {"],
   ['browser', browserStyles, '#tree-menu {'],
 ])('reads the %s stylesheet source', (_, source, rule) => {

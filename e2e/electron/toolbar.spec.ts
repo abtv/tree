@@ -2,10 +2,11 @@
 import { expect, launchTree, seedDocument, setMainWindowBounds, test } from './fixtures'
 
 // @requirement PRODUCT.md §20.5
+// @requirement PRODUCT.md §27.4
 // Chromium clicks via Playwright bypass the window's native drag region. Use Electron's
-// own region comparisons to check whether the home button's rectangle intercepts actual clicks.
+// own region comparisons to check whether a control's rectangle intercepts actual clicks.
 test(
-  'keeps the home button beside the window controls and outside the window drag region',
+  'keeps the sidebar toggle, the marks pane and the home button outside the window drag region in both states',
   { tag: ['@input', '@render'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -17,7 +18,7 @@ test(
         ],
       },
       location: { currentParentId: 'draft', selectedNodeId: 'child' },
-      view: { expandedIds: [] },
+      view: { expandedIds: [], tabColumnWidth: 200 },
     })
     const launch = async () => {
       const previous = process.env
@@ -67,22 +68,42 @@ test(
       return [added, removed].map((line) => line.includes('identical to previous region'))
     }
 
-    // Without a sidebar the path starts after the window controls, which current macOS draws 60 points wide, and the
-    // home icon sits level with them.
     const controls = (await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition(),
     ))!
-    const home = (await window.locator('.location-root').boundingBox())!
-    const icon = (await window.locator('.location-root svg').boundingBox())!
     const controlSize = 14
-
-    await expect(window.locator('.tab-column-toggle')).toHaveCount(0)
+    const toggle = window.getByRole('button', { name: /Sidebar$/ })
     expect(controls).toEqual({ x: 16, y: 16 })
-    expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
-    expect(icon.x).toBeGreaterThan(controls.x + 60)
-    expect(Math.abs(icon.y + icon.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
-    expect(await excludes(450, 16, 6, 6), 'control: title strip accepts window drags').toEqual([false, false])
-    expect(await excludes(420, 140, 6, 6), 'control: editor receives clicks').toEqual([true, true])
-    expect(await excludes(home.x, home.y, home.width, home.height), 'whole home target').toEqual([true, true])
+
+    for (const shown of [true, false]) {
+      await expect(toggle).toHaveAttribute('aria-expanded', String(shown))
+      const rect = (await toggle.boundingBox())!
+      const home = (await window.locator('.location-root').boundingBox())!
+      expect(await excludes(450, 16, 6, 6), 'control: title strip accepts window drags').toEqual([false, false])
+      expect(await excludes(420, 140, 6, 6), 'control: editor receives clicks').toEqual([true, true])
+      expect
+        .soft(await excludes(rect.x, rect.y, rect.width, rect.height), 'full button, sidebar shown=' + shown)
+        .toEqual([true, true])
+      expect(await excludes(home.x, home.y, home.width, home.height), 'whole home target').toEqual([true, true])
+      if (shown) {
+        const item = (await window.getByRole('option', { name: 'Ideas' }).boundingBox())!
+        expect(await excludes(item.x, item.y, item.width, item.height), 'marks pane item').toEqual([true, true])
+        expect(await excludes(160, 16, 6, 6), 'pane top inset drags the window').toEqual([false, false])
+      } else {
+        // The path starts after the window controls, which current macOS draws 60 points wide, and the toggle; the
+        // home icon sits level with them.
+        const icon = (await window.locator('.location-root svg').boundingBox())!
+        expect((await window.locator('.location-bar').boundingBox())!.x).toBe(0)
+        expect(icon.x).toBeGreaterThan(controls.x + 60)
+        expect(Math.abs(icon.y + icon.height / 2 - (controls.y + controlSize / 2))).toBeLessThanOrEqual(1)
+        expect(home.x - rect.x - rect.width).toBe(12)
+        expect(await excludes(home.x - 6, 14, 1, 18), 'divider stays in the title strip').toEqual([false, false])
+        await expect(window).toHaveScreenshot('sidebar-divider.png', { clip: { x: 0, y: 0, width: 300, height: 78 } })
+      }
+      await toggle.click()
+      await expect(window.locator('.node-input:focus')).toHaveCount(1)
+      await window.mouse.move(700, 350)
+      await expect(toggle).toHaveAttribute('aria-expanded', String(!shown))
+    }
   },
 )

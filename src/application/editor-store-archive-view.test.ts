@@ -449,6 +449,74 @@ describe('Undo and Redo while Archive is shown', () => {
 
 // @requirement PRODUCT.md §20.14
 // @requirement PRODUCT.md §20.14.7
+// @requirement PRODUCT.md §27.4
+describe('opening a marked node', () => {
+  it('opens a leaf as the current parent with its heading selected and returns with Back', async () => {
+    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const activated = vi.fn()
+    store.onViewActivation(activated)
+    store.selectNode('other', 2)
+    await store.flushPersistence()
+
+    store.openMarkedNode('x')
+
+    expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+    expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 0 })
+    expect(activated).toHaveBeenCalledOnce()
+
+    await store.flushPersistence()
+    store.leave()
+
+    expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
+  })
+
+  it.each([
+    ['its heading', 'x'],
+    ['a child row', 'x1'],
+  ])('keeps the place, caret and mode of the node already open with %s selected', async (_, selected) => {
+    const loaded = loadMarked()
+    const withChild: Document = {
+      roots: [{ ...markedDocument.roots[0]!, children: [node('b'), { ...node('x', [node('x1')]), marked: true }] }],
+    }
+    const { store } = await open({
+      desktopWorkspace: true,
+      loaded: { ...loaded, document: withChild, location: { currentParentId: 'x', selectedNodeId: selected } },
+    })
+    const activated = vi.fn()
+    store.onViewActivation(activated)
+    store.selectNode(selected, 1)
+    const before = ready(store)
+
+    store.openMarkedNode('x')
+
+    expect(store.isMarkedNodeOpen('x')).toBe(true)
+    expect(ready(store)).toBe(before)
+    expect(activated).not.toHaveBeenCalled()
+  })
+
+  it('leaves Archive for the notes', async () => {
+    const { store } = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    store.openArchive(0)
+
+    store.openMarkedNode('x')
+
+    expect(store.isArchiveOpen()).toBe(false)
+    expect(ready(store).location).toEqual({ currentParentId: 'x', selectedNodeId: 'x' })
+  })
+
+  it('ignores a node that no longer exists and the browser host', async () => {
+    const desktop = await open({ desktopWorkspace: true, loaded: loadMarked() })
+    const browser = await open({ loaded: loadMarked() })
+    const before = ready(desktop.store)
+
+    desktop.store.openMarkedNode('missing')
+    browser.store.openMarkedNode('x')
+
+    expect(ready(desktop.store)).toBe(before)
+    expect(ready(browser.store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
+  })
+})
+
 describe('Search results in the main view', () => {
   it.each([false, true])('opens a leaf in its parent (desktop: %s)', async (desktopWorkspace) => {
     const { store } = await open({ desktopWorkspace })
@@ -608,9 +676,10 @@ describe('Search results in the main view', () => {
   })
 })
 
+// @requirement PRODUCT.md §27.4
 // @requirement PRODUCT.md §27.6
 describe('navigation during a cut or paste', () => {
-  it.each(['enter', 'leave', 'root', 'search', 'archive'] as const)(
+  it.each(['enter', 'leave', 'root', 'search', 'archive', 'marked'] as const)(
     'waits for a paste before navigating by %s',
     async (action) => {
       const { store } = await open({ desktopWorkspace: true })
@@ -623,6 +692,7 @@ describe('navigation during a cut or paste', () => {
       if (action === 'root') store.showNotesRoot(0)
       if (action === 'search') store.openSearchResult('c', 0)
       if (action === 'archive') store.openArchive(0)
+      if (action === 'marked') store.openMarkedNode('b')
 
       expect(ready(store).location).toEqual({ currentParentId: 'a', selectedNodeId: 'x' })
       expect(store.isArchiveOpen()).toBe(false)
@@ -635,6 +705,8 @@ describe('navigation during a cut or paste', () => {
         expect(ready(store).focus).toMatchObject({ nodeId: 'x', cursor: 4 })
       } else if (action === 'enter' || action === 'search') {
         expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'c' })
+      } else if (action === 'marked') {
+        expect(ready(store).location).toEqual({ currentParentId: 'b', selectedNodeId: 'b' })
       } else {
         expect(ready(store).location).toEqual({ currentParentId: null, selectedNodeId: 'a' })
       }
@@ -766,6 +838,7 @@ describe('the place saved', () => {
     ['select another row', (store: EditorStore) => store.moveSelection('down', 0)],
     ['scroll', (store: EditorStore) => store.noteViewportChange()],
     ['open a Search result', (store: EditorStore) => store.openSearchResult('x')],
+    ['open a marked node', (store: EditorStore) => store.openMarkedNode('x')],
     ['leave Archive', (store: EditorStore) => store.closeArchive()],
   ])('saves once after "%s"', async (name, act) => {
     const { store, saves } = await open({ desktopWorkspace: true })
@@ -844,10 +917,21 @@ describe('the sidebar width across a restart', () => {
   })
 })
 
+// a > b > c; a > x (marked); other.
+const markedDocument: Document = {
+  roots: [node('a', [node('b', [node('c')]), { ...node('x', [], 'x text'), marked: true }]), node('other')],
+}
+const loadMarked = (view: PersistedEditorState['view'] = { expandedIds: [] }): PersistedEditorState => ({
+  version: 7,
+  document: markedDocument,
+  location: { currentParentId: null, selectedNodeId: 'a' },
+  view,
+})
+
 // @requirement PRODUCT.md §27.4
 describe('the hidden sidebar across a restart', () => {
   it('notifies only its own subscribers and saves the choice by the next ordinary save', async () => {
-    const first = await open({ desktopWorkspace: true })
+    const first = await open({ desktopWorkspace: true, loaded: loadMarked() })
     await first.store.flushPersistence()
     const before = first.saves.length
     const column = vi.fn()
@@ -855,7 +939,7 @@ describe('the hidden sidebar across a restart', () => {
     first.store.subscribeTabColumn(column)
     first.store.subscribeWorkspaceView(views)
 
-    first.store.toggleTabColumn()
+    first.store.toggleSidebar()
     await Promise.resolve()
 
     expect(first.store.isTabColumnHidden()).toBe(true)
@@ -879,11 +963,47 @@ describe('the hidden sidebar across a restart', () => {
 
     expect(second.store.isTabColumnHidden()).toBe(true)
 
-    second.store.toggleTabColumn()
+    second.store.toggleSidebar()
     await second.store.flushPersistence()
 
     expect(second.store.isTabColumnHidden()).toBe(false)
     expect(second.saves.at(-1)?.view).not.toHaveProperty('tabColumnHidden')
+  })
+
+  it('shows the empty pane for the session without saving, and hides it again', async () => {
+    const { store, saves } = await open({ desktopWorkspace: true })
+    await store.flushPersistence()
+    const before = saves.length
+    const column = vi.fn()
+    store.subscribeTabColumn(column)
+
+    store.toggleSidebar()
+    await store.flushPersistence()
+
+    expect(store.getSidebarView()).toEqual({ hidden: false, showsEmpty: true })
+    expect(column).toHaveBeenCalledOnce()
+    expect(saves).toHaveLength(before)
+
+    store.toggleSidebar()
+    await store.flushPersistence()
+
+    expect(store.getSidebarView()).toEqual({ hidden: true, showsEmpty: false })
+    expect(saves.at(-1)?.view?.tabColumnHidden).toBe(true)
+
+    store.toggleSidebar()
+
+    expect(store.getSidebarView()).toEqual({ hidden: false, showsEmpty: true })
+  })
+
+  it('shows a hidden sidebar with marked nodes without the empty-pane choice', async () => {
+    const { store } = await open({
+      desktopWorkspace: true,
+      loaded: loadMarked({ expandedIds: [], tabColumnHidden: true }),
+    })
+
+    store.toggleSidebar()
+
+    expect(store.getSidebarView()).toEqual({ hidden: false, showsEmpty: false })
   })
 
   it('keeps and saves no hidden sidebar on the browser host', async () => {
@@ -897,7 +1017,7 @@ describe('the hidden sidebar across a restart', () => {
 
     const { store, saves } = await open({ loaded })
     store.subscribeTabColumn(column)
-    store.toggleTabColumn()
+    store.toggleSidebar()
 
     expect(store.isTabColumnHidden()).toBe(false)
     expect(column).not.toHaveBeenCalled()

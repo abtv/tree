@@ -75,8 +75,9 @@ const CASES: Readonly<Record<string, (f: Harness, press: () => Promise<void>) =>
 
     await press()
 
-    // The window has no sidebar until the marks pane arrives (`plans/marks-pane.md` T2), so the key changes nothing.
-    expect(f.store.isTabColumnHidden()).toBe(false)
+    // Nothing is marked, so the key shows the empty marks pane for the session (`docs/PRODUCT.md` §27.4).
+    expect(f.store.getSidebarView()).toEqual({ hidden: false, showsEmpty: true })
+    expect(document.querySelector('.marks-pane')).toHaveTextContent('No marked nodes')
   },
   'toggle-line-numbers': async (_f, press) => {
     const setLineNumbers = vi.fn(async () => undefined)

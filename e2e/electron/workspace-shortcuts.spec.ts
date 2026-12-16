@@ -48,16 +48,16 @@ test.describe('Workspace shortcuts', () => {
         app.evaluate(({ Menu }) => {
           const items = Menu.getApplicationMenu()?.items ?? []
           const submenu = (label: string) => items.find((entry) => entry.label === label)?.submenu?.items ?? []
-          const sidebar = submenu('View').find((entry) => entry.label === 'Hide Sidebar')
+          const sidebar = submenu('View').find((entry) => entry.label.endsWith(' Sidebar'))
           return {
             window: submenu('Window').map((entry) => entry.label),
-            sidebar: sidebar?.enabled,
+            sidebar: sidebar && { label: sidebar.label, enabled: sidebar.enabled },
           }
         })
 
-      // The window has no tabs and no sidebar yet (plans/marks-pane.md), so the Window menu holds no tab items and
-      // View > Hide Sidebar is disabled.
-      expect(await menus()).toEqual({ window: ['Float on Top'], sidebar: false })
+      // The window has no tabs, so the Window menu holds no tab items. Nothing is marked, so the marks pane is hidden
+      // and View offers Show Sidebar.
+      expect(await menus()).toEqual({ window: ['Float on Top'], sidebar: { label: 'Show Sidebar', enabled: true } })
 
       // The former shortcuts open nothing and leave the note text unchanged; Option would otherwise type `ƒ`.
       for (const shortcut of [
@@ -74,7 +74,6 @@ test.describe('Workspace shortcuts', () => {
         'Meta+Shift+BracketRight',
         'Control+Tab',
         'Control+Shift+Tab',
-        'Control+Meta+s',
       ]) {
         await window.keyboard.press(shortcut)
 
@@ -82,7 +81,7 @@ test.describe('Workspace shortcuts', () => {
         await expect(first, shortcut).toBeFocused()
         await expect(first, shortcut).toHaveValue('Alpha one')
         await expect(parent, shortcut).toHaveValue('Alpha')
-        await expect(window.locator('.tab-column-toggle')).toHaveCount(0)
+        await expect(window.locator('.marks-pane'), shortcut).toHaveCount(0)
       }
       expect(app.process().exitCode).toBeNull()
 

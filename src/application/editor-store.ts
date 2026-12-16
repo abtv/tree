@@ -112,6 +112,7 @@ import {
 import { departedViewOwners, releaseViews } from './expansion-view-retention'
 import { buildVisibleRows, type VisibleRow } from './visible-rows'
 import { searchResultLocation, type WorkspacePlace } from './workspace-place'
+import { markedNodeItems, marksPaneShown, type SidebarView } from './marked-nodes'
 import { ReturnPositions } from './return-positions'
 import { EmojiHistory } from './emoji-history'
 import { runGlobalSearch } from './node-search'
@@ -210,7 +211,7 @@ export class EditorStore {
   private restoredSelectedRowTop: number | undefined
   private readSelectedRowTop: ((nodeId?: NodeId) => number | undefined) | undefined
   private tabColumnWidth: number | undefined
-  private tabColumnHidden = false
+  private sidebarView: SidebarView = { hidden: false, showsEmpty: false }
   public constructor(
     private readonly services: EditorServices,
     private readonly createId: () => string,
@@ -237,7 +238,7 @@ export class EditorStore {
             starredExpandedIds,
             ...(selectedRowTop === undefined ? {} : { selectedRowTop }),
             ...(this.tabColumnWidth === undefined ? {} : { tabColumnWidth: this.tabColumnWidth }),
-            ...(this.tabColumnHidden ? { tabColumnHidden: true as const } : {}),
+            ...(this.sidebarView.hidden ? { tabColumnHidden: true as const } : {}),
           }
           return { document: state.document, location: state.location, view }
         },
@@ -440,7 +441,13 @@ export class EditorStore {
   }
 
   /** Whether the user hid the sidebar (`docs/PRODUCT.md` §27.4). */
-  public isTabColumnHidden = (): boolean => this.tabColumnHidden
+  public isTabColumnHidden = (): boolean => this.sidebarView.hidden
+
+  /**
+   * The user's sidebar choices: the saved choice to hide it, and the session's choice to show it while nothing is
+   * marked (`docs/PRODUCT.md` §27.4). `marksPaneShown` combines them with the number of marked nodes.
+   */
+  public getSidebarView = (): SidebarView => this.sidebarView
 
   public subscribeTabColumn = (listener: () => void): (() => void) => {
     this.tabColumnListeners.add(listener)
@@ -448,14 +455,51 @@ export class EditorStore {
   }
 
   /**
-   * Hides or shows the sidebar. The choice waits for the next ordinary save. Only the desktop workspace
-   * keeps it.
+   * Hides the sidebar while it is shown and shows it otherwise, also while nothing is marked. Only hiding or showing
+   * a sidebar the user hid changes the saved choice, which waits for the next ordinary save. Only the desktop
+   * workspace keeps it.
    */
-  public toggleTabColumn(): void {
+  public toggleSidebar(): void {
     if (this.services.desktopWorkspace !== true) return
-    this.tabColumnHidden = !this.tabColumnHidden
-    this.markPersistedChange()
+    const state = this.runtime.snapshot
+    if (state.status !== 'ready') return
+    const markedCount = markedNodeItems(state.document).length
+    const { hidden } = this.sidebarView
+    const next = marksPaneShown({ ...this.sidebarView, markedCount })
+      ? { hidden: true, showsEmpty: false }
+      : { hidden: false, showsEmpty: markedCount === 0 }
+    this.sidebarView = next
+    if (next.hidden !== hidden) this.markPersistedChange()
     this.tabColumnListeners.forEach((listener) => listener())
+  }
+
+  /**
+   * Opens a marked node from the marks pane as the current parent with its heading selected, leaving Archive when it
+   * is shown (`docs/PRODUCT.md` §27.4). Choosing a node is a change of place, so the editor ends its input mode first.
+   * The node open already is no change of place: its selection, caret and mode stay.
+   */
+  public openMarkedNode(nodeId: NodeId): void {
+    if (this.services.desktopWorkspace !== true || this.isMarkedNodeOpen(nodeId)) return
+    if (this.deferWorkspaceNavigation(undefined, () => this.openMarkedNode(nodeId))) return
+    this.finishPendingEdits()
+    const current = this.runtime.ready()
+    if (locateNode(current.document, nodeId) === undefined) return
+    this.endTextSession()
+    const location = { currentParentId: nodeId, selectedNodeId: nodeId }
+    const state = { ...current, location, focus: this.runtime.newFocus(nodeId, 0) }
+    if (this.archivePlace !== undefined) {
+      this.showNotes({ state, returnPositions: this.archivePlace.returnPositions })
+      return
+    }
+    this.viewActivationListeners.forEach((listener) => listener())
+    this.runtime.replaceReady(state, true)
+    this.markPersistedChange()
+  }
+
+  /** Whether the notes main view shows this node as the current parent, which the marks pane highlights. */
+  public isMarkedNodeOpen = (nodeId: NodeId): boolean => {
+    const state = this.runtime.snapshot
+    return this.archivePlace === undefined && state.status === 'ready' && state.location.currentParentId === nodeId
   }
 
   private emitWorkspaceView(): void {
@@ -914,7 +958,10 @@ export class EditorStore {
       this.restoredSelectedRowTop = parsed.view?.selectedRowTop
       // A host without the desktop sidebar drops its saved width and hidden choice on its next save.
       this.tabColumnWidth = this.services.desktopWorkspace === true ? parsed.view?.tabColumnWidth : undefined
-      this.tabColumnHidden = this.services.desktopWorkspace === true && parsed.view?.tabColumnHidden === true
+      this.sidebarView = {
+        hidden: this.services.desktopWorkspace === true && parsed.view?.tabColumnHidden === true,
+        showsEmpty: false,
+      }
       this.runtime.installReady({
         status: 'ready',
         document: parsed.document,

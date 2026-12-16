@@ -49,7 +49,7 @@ export function SidebarResizer({ onResize }: { onResize: (width: number) => void
 
   return (
     <div
-      className="workspace-tab-column-resizer"
+      className="sidebar-resizer"
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize sidebar"

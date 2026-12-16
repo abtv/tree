@@ -90,7 +90,7 @@ export function createBlankPressFocus(): BlankPressFocus {
 }
 
 // A classic scrollbar of a scrolling element occupies its border box outside the client area.
-function onClassicScrollbar(element: Element, x: number, y: number): boolean {
+export function onClassicScrollbar(element: Element, x: number, y: number): boolean {
   const style = getComputedStyle(element)
   const scrolls = (overflow: string): boolean => overflow === 'auto' || overflow === 'scroll'
   const bounds = element.getBoundingClientRect()

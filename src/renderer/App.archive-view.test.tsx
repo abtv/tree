@@ -961,20 +961,3 @@ it.each(['notes', 'Archive'] as const)('leaves Vim gt and gT unbound in %s', asy
   expect(document.activeElement).toBe(focused)
   expect(vimModeBadge()).toHaveTextContent('NORMAL')
 })
-
-// @requirement PRODUCT.md §27.4
-it('does nothing on Ctrl+Cmd+S while the window has no sidebar, and keeps Vim Insert', async () => {
-  const f = await createAppHarness({
-    vimEnabled: true,
-    document: { roots: [{ id: 'a', text: 'Alpha', children: [] }] },
-  })
-  const input = document.activeElement as HTMLElement
-  await f.press(input, 'i')
-
-  await f.press(input, 's', { metaKey: true, ctrlKey: true, code: 'KeyS' })
-
-  expect(f.store.isTabColumnHidden()).toBe(false)
-  expect(screen.queryByRole('button', { name: /Sidebar/ })).toBeNull()
-  expect(document.activeElement).toBe(input)
-  expect(vimModeBadge()).toHaveTextContent('INSERT')
-})

@@ -6,7 +6,7 @@ export const SIDEBAR_MAX_WIDTH = 480
  * The custom property on `.tree-app` that holds the sidebar width. The stylesheet reserves the sidebar's room
  * with it and narrows the sidebar in a small window (`docs/PRODUCT.md` §27.4).
  */
-export const SIDEBAR_WIDTH_PROPERTY = '--tab-column-requested-width'
+export const SIDEBAR_WIDTH_PROPERTY = '--sidebar-requested-width'
 
 /**
  * The sidebar width, in whole CSS pixels, for a requested width: a dragged width or one read from the notes.

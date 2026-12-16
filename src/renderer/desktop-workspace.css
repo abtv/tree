@@ -88,15 +88,15 @@
 .location-bar > * {
   -webkit-app-region: no-drag;
 }
-/* Leave the window controls and the toggle clear when the column closes. */
-.tree-app:not(.tree-app-tab-column) .location-bar {
+/* Leave the window controls and the toggle clear when the sidebar closes. */
+.tree-app:not(.tree-app-sidebar) .location-bar {
   padding-inline-start: var(--toolbar-button-start);
 }
-.tree-app:not(.tree-app-tab-column):has(> .tab-column-toggle) .location-bar {
+.tree-app:not(.tree-app-sidebar):has(> .sidebar-toggle) .location-bar {
   --toolbar-button-gap: 12px;
   padding-inline-start: calc(var(--toolbar-button-start) + var(--toolbar-button-size) + var(--toolbar-button-gap));
 }
-.tree-app:not(.tree-app-tab-column):has(> .tab-column-toggle) .location-root::after {
+.tree-app:not(.tree-app-sidebar):has(> .sidebar-toggle) .location-root::after {
   content: '';
   position: absolute;
   inset-block: 7px;
@@ -106,14 +106,14 @@
   pointer-events: none;
   -webkit-app-region: drag;
 }
-.tab-column-toggle {
+.sidebar-toggle {
   position: absolute;
   z-index: 4;
   top: calc((var(--location-bar-height) - var(--toolbar-button-size)) / 2);
   left: var(--toolbar-button-start);
   -webkit-app-region: no-drag;
 }
-.tab-column-toggle,
+.sidebar-toggle,
 .location-root {
   display: grid;
   place-items: center;
@@ -125,45 +125,44 @@
   background: transparent;
   color: var(--workspace-muted);
 }
-:is(.tab-column-toggle, .location-root) svg {
+:is(.sidebar-toggle, .location-root) svg {
   pointer-events: none;
 }
-body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hover {
+body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   color: var(--color-text);
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-:is(.tab-column-toggle, .location-root):enabled:active {
+:is(.sidebar-toggle, .location-root):enabled:active {
   background: color-mix(in srgb, currentColor 15%, transparent);
 }
-:is(.tab-column-toggle, .location-root):focus-visible {
+:is(.sidebar-toggle, .location-root):focus-visible {
   outline: 2px solid var(--color-node-mark-focus);
   outline-offset: -2px;
 }
-.tab-column-toggle .status-tooltip {
-  /* Start below the glyph, clear of both Top level and the heading. */
+.sidebar-toggle .status-tooltip {
+  /* Start below the glyph, clear of the pane and the heading. */
   inset: calc(50% + 11px) auto auto 50%;
   padding-block: 2px;
   font-family: var(--workspace-font);
 }
-.tab-column-toggle:enabled:hover:not(:active) .status-tooltip,
-.tab-column-toggle:focus-visible .status-tooltip {
+.sidebar-toggle:enabled:hover:not(:active) .status-tooltip,
+.sidebar-toggle:focus-visible .status-tooltip {
   visibility: visible;
   transition: visibility 0s 500ms;
 }
-/* Workspace tabs form a column at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
-   The column runs the full window height. The window controls sit in its top inset, which drags the window. A narrow
-   window narrows the column so the content keeps at least 360px. */
-.tree-app-tab-column {
-  --root-row-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
-  --tab-column-width: min(var(--tab-column-requested-width, 200px), max(120px, calc(100vw - 360px)));
-  padding-inline-start: var(--tab-column-width);
+/* The marks pane forms a sidebar at the left edge of the window, as a macOS sidebar does (`docs/PRODUCT.md` §27.4).
+   The sidebar runs the full window height. The window controls sit in its top inset, which drags the window. A narrow
+   window narrows the sidebar so the content keeps at least 360px. */
+.tree-app-sidebar {
+  --sidebar-width: min(var(--sidebar-requested-width, 200px), max(120px, calc(100vw - 360px)));
+  padding-inline-start: var(--sidebar-width);
 }
-.tree-app-tab-column::before,
-.tree-app-tab-column::after {
-  left: var(--tab-column-width);
+.tree-app-sidebar::before,
+.tree-app-sidebar::after {
+  left: var(--sidebar-width);
 }
 /* Electron starts a window drag from a drag region even under an element drawn above it, so every overlay that can
-   cover the tab column takes its own area out of the column's drag region and keeps its clicks. */
+   cover the sidebar takes its own area out of the sidebar's drag region and keeps its clicks. */
 .global-search-popup,
 .action-palette,
 .image-preview-overlay,
@@ -172,34 +171,34 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
 .date-popup {
   -webkit-app-region: no-drag;
 }
-.workspace-tab-column {
-  --tab-list-top: calc(var(--root-row-top) + 40px);
-  timeline-scope: --tab-scroll;
-  --workspace-tab-recess: color-mix(in srgb, var(--color-secondary) 10%, var(--color-background));
+.marks-pane {
+  /* The list starts below the window controls, which sit in the pane's top inset. */
+  --marks-list-top: calc(var(--window-button-inset) + var(--window-button-size) + var(--chrome-inset));
+  timeline-scope: --marks-scroll;
+  --marks-pane-recess: color-mix(in srgb, var(--color-secondary) 10%, var(--color-background));
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: var(--tab-column-width);
-  /* Reserve the space below the window controls for Top level. */
-  padding: var(--tab-list-top) var(--chrome-inset) var(--chrome-inset);
-  background: var(--workspace-tab-recess);
+  width: var(--sidebar-width);
+  padding: var(--marks-list-top) var(--chrome-inset) var(--chrome-inset);
+  background: var(--marks-pane-recess);
   box-shadow: inset -1px 0 var(--workspace-hairline);
   font-size: 13px;
   line-height: 1;
   user-select: none;
   -webkit-app-region: drag;
 }
-/* Mixing in the light secondary color would raise the column on a dark surface, so dark recesses toward black. */
+/* Mixing in the light secondary color would raise the pane on a dark surface, so dark recesses toward black. */
 @media (prefers-color-scheme: dark) {
-  .workspace-tab-column {
-    --workspace-tab-recess: color-mix(in srgb, black 22%, var(--color-background));
+  .marks-pane {
+    --marks-pane-recess: color-mix(in srgb, black 22%, var(--color-background));
   }
 }
-/* The right edge straddles the column's border, so the pointer finds it from either side. */
-.workspace-tab-column-resizer {
+/* The right edge straddles the pane's border, so the pointer finds it from either side. */
+.sidebar-resizer {
   position: absolute;
   inset: 0 -4px 0 auto;
   z-index: 1;
@@ -207,8 +206,8 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   cursor: col-resize;
   -webkit-app-region: no-drag;
 }
-.workspace-tabs {
-  scroll-timeline: --tab-scroll y;
+.marks-pane-list {
+  scroll-timeline: --marks-scroll y;
   scroll-padding-block: 16px;
   display: flex;
   flex: 0 1 auto;
@@ -219,21 +218,14 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   overflow-y: auto;
   -webkit-app-region: no-drag;
 }
-/* Separate the existing tab groups without changing row heights or drag distances. */
-.workspace-tab:has(> .node-star) + .workspace-tab:not(:has(> .node-star), .workspace-tab-dragging)::before,
-.workspace-tab:has(> .node-mark) + .workspace-tab:not(:has(> .node-mark), .workspace-tab-dragging)::before,
-.workspace-tab:has(> .node-star, > .node-mark)
-  + .workspace-tab-root
-  + .workspace-tab:not(.workspace-tab-dragging)::before {
-  content: '';
-  position: absolute;
-  inset: -4px 8px auto;
-  height: 1px;
-  background: var(--workspace-hairline);
-  pointer-events: none;
+.marks-pane-empty {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--workspace-muted);
+  line-height: 1.4;
 }
-.workspace-tab-column::before,
-.workspace-tab-column::after {
+.marks-pane::before,
+.marks-pane::after {
   content: '';
   position: absolute;
   left: var(--chrome-inset);
@@ -244,25 +236,26 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   opacity: 0;
   animation-timing-function: linear;
   animation-fill-mode: both;
-  animation-timeline: --tab-scroll;
+  animation-timeline: --marks-scroll;
 }
-.workspace-tab-column::before {
-  top: var(--tab-list-top);
-  background: linear-gradient(var(--workspace-tab-recess), transparent);
+.marks-pane::before {
+  top: var(--marks-list-top);
+  background: linear-gradient(var(--marks-pane-recess), transparent);
   animation-name: scroll-edge-fade-in;
   animation-range: 0 16px;
 }
-.workspace-tab-column::after {
+.marks-pane::after {
   bottom: var(--chrome-inset);
-  background: linear-gradient(transparent, var(--workspace-tab-recess));
+  background: linear-gradient(transparent, var(--marks-pane-recess));
   animation-name: scroll-edge-fade-out;
   animation-range: calc(100% - 16px) 100%;
 }
-.workspace-tab {
+.marks-pane-item {
   position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  box-sizing: border-box;
   height: 30px;
   min-width: 0;
   padding-inline: 26px 8px;
@@ -271,85 +264,27 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
   color: var(--workspace-muted);
   font-weight: 450;
 }
-.workspace-tab:hover {
-  background: color-mix(in srgb, var(--color-secondary) 7%, var(--workspace-tab-recess)) padding-box;
+.marks-pane-item:hover {
+  background: color-mix(in srgb, var(--color-secondary) 7%, var(--marks-pane-recess)) padding-box;
 }
-.workspace-tab-active,
-.workspace-tab-active:hover {
-  background: color-mix(in srgb, var(--workspace-accent) 17%, var(--workspace-tab-recess)) padding-box;
+.marks-pane-item-current,
+.marks-pane-item-current:hover {
+  background: color-mix(in srgb, var(--workspace-accent) 17%, var(--marks-pane-recess)) padding-box;
   font-weight: 600;
   color: var(--color-text);
 }
-/* The dragged tab rides above its neighbors. */
-.workspace-tab-dragging {
-  z-index: 1;
-}
-.workspace-tab-title {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  min-width: 0;
-}
-.workspace-tab-text {
+.marks-pane-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.workspace-tab-text,
+.marks-pane-title,
 .location-bar {
   /* Leave room for accents and descenders inside labels that truncate horizontally. */
   line-height: 1.4;
 }
-.workspace-tab-icon svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
-/* The close button, bin and node indicators share the leading inset. */
-.workspace-tab-icon,
-.workspace-tab-close {
-  position: absolute;
-  left: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-}
-/* As in native tabs, the close button appears only under the pointer. */
-.workspace-tab-close {
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  visibility: hidden;
-}
-.workspace-tab:hover .workspace-tab-close {
-  visibility: visible;
-}
-.workspace-tab:hover .workspace-tab-close ~ .workspace-tab-title .workspace-tab-icon {
-  visibility: hidden;
-}
-.workspace-tab-close:hover {
-  background: color-mix(in srgb, var(--color-secondary) 22%, transparent);
-}
-.workspace-tab-close svg {
-  width: 9px;
-  height: 9px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 1.4;
-}
-.workspace-tab > .node-star {
-  position: absolute;
-  left: 7px;
-}
-.workspace-tab > .node-mark {
+.marks-pane-item > .node-mark {
   position: absolute;
   left: 10px;
   margin: 0;
@@ -379,47 +314,6 @@ body:not(.node-drag-active) :is(.tab-column-toggle, .location-root):enabled:hove
 .location-root:only-child,
 .location-root + .location-segment > .location-separator {
   display: none;
-}
-/* Keep the existing root destination above the scrolling tabs. Use the open tab when there is one. */
-.tab-column-root,
-.workspace-tab-root {
-  position: absolute;
-  top: var(--root-row-top);
-  left: var(--chrome-inset);
-  width: calc(var(--tab-column-width) - 2 * var(--chrome-inset));
-  z-index: 3;
-  -webkit-app-region: no-drag;
-}
-.tab-column-root {
-  display: flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 8px 0 26px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--workspace-muted);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.tab-column-root:hover,
-.tab-column-root.location-drop-target {
-  background: var(--color-disclosure-hover-background);
-}
-.workspace-tabs > .workspace-tab-root::before,
-.tab-column-root.location-drop-target::before,
-body:not(.node-drag-active) .tree-app-tab-column:has(.workspace-tab-root) .tab-column-root,
-body.node-drag-active .workspace-tab-root {
-  display: none;
-}
-.workspace-tab-column .workspace-tabs::before {
-  content: '';
-  position: absolute;
-  inset: calc(var(--tab-list-top) - 6px) 17px auto;
-  height: 1px;
-  background: var(--workspace-hairline);
-  pointer-events: none;
 }
 .location-current:not(.node-text-struck) {
   color: var(--color-text);
@@ -530,10 +424,6 @@ body.node-drag-active .workspace-tab-root {
 .node-rule-tail,
 .node-rule-text {
   opacity: 0.7;
-}
-.workspace-tab:focus-visible {
-  outline: 2px solid var(--color-node-mark-focus);
-  outline-offset: -2px;
 }
 .global-search-popup,
 .action-palette {
@@ -655,7 +545,6 @@ body.node-drag-active .workspace-tab-root {
 .recent-node-title-line > .node-star {
   margin-block-start: 4px;
 }
-.workspace-tab > .node-star,
 .recent-node-title-line > .node-star {
   width: 13px;
   height: 13px;

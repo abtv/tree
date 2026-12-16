@@ -110,6 +110,8 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Marked node** (domain) — A node that has a mark. `PRODUCT.md §2.7`, ADR 0029. *In code:* `marked`.
 
+**Marks pane** (product) — The read-only list of marked live nodes in the sidebar. Choosing an item opens that node in the main view. It hides by itself while nothing is marked. `PRODUCT.md §27.4`, ADR 0046. *Avoid:* tab column, bookmarks. *UI:* Sidebar in menus. *In code:* `MarksPane.tsx`, `markedNodeItems`.
+
 **Mode** (product) — A Vim interaction mode: Insert, Normal, Visual or Replace. `PRODUCT.md §20.2.4`. *Avoid:* editing mode for the choice between standard editing and Vim editing.
 
 **Node** (domain) — One element of a tree: a stable ID, text, child nodes and at most one attachment. `PRODUCT.md §1`, `PRODUCT.md §18`, `ARCHITECTURE.md §5`. *Avoid:* item, entry. Row is a different term. *In code:* `TreeNode`.
@@ -144,7 +146,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Selected node** (domain) — The node whose text contains the caret. `PRODUCT.md §2`. *Avoid:* current node, focused node, active node, active row. *In code:* `selectedNodeId`.
 
-**Sidebar** (product) — The desktop column left of the main view. Dragging its right edge changes its width, and View > Hide Sidebar hides it; both are saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`, ADR 0046. *Avoid:* tab column. *In code:* `sidebar-column.tsx`, `tabColumnWidth`, `tabColumnHidden` (the saved field names predate the sidebar).
+**Sidebar** (product) — The desktop column left of the main view that holds the marks pane. Dragging its right edge changes its width, and View > Hide Sidebar hides it; both are saved with the notes. `PRODUCT.md §27.4`, `ARCHITECTURE.md §13.5.7`, ADR 0046. *Avoid:* tab column. *In code:* `sidebar-column.tsx`, `SidebarView`, `tabColumnWidth`, `tabColumnHidden` (the saved field names predate the sidebar).
 
 **Standard editing** (product) — Text editing while Vim editing is disabled. It has no modes. `PRODUCT.md §20.2.2`.
 

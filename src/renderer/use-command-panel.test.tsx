@@ -316,11 +316,11 @@ describe('command panel owner', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27
-  it('keeps toggle-sidebar disabled without a sidebar', async () => {
+  it('keeps toggle-sidebar disabled while the workspace cannot change', async () => {
     const run = vi.fn()
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
-      ready: true,
-      hasSidebar: false,
+      ready: false,
+      sidebarHidden: false,
       run,
     })
 
@@ -337,13 +337,13 @@ describe('command panel owner', () => {
 
   // @requirement PRODUCT.md §20.2.28
   // @requirement PRODUCT.md §27.4
-  it('runs toggle-sidebar after closing when the window has a sidebar', async () => {
+  it('runs toggle-sidebar after closing', async () => {
     const run = vi.fn(() => {
       expect(document.activeElement).toBe(editor)
     })
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
-      hasSidebar: true,
+      sidebarHidden: true,
       run,
     })
 
@@ -359,7 +359,7 @@ describe('command panel owner', () => {
   it('lists no tab commands', async () => {
     const { editor } = await setup('normal', true, false, APPLE_SHORTCUTS, undefined, undefined, {
       ready: true,
-      hasSidebar: true,
+      sidebarHidden: false,
       run: vi.fn(),
     })
 

@@ -49,6 +49,9 @@ import { getCaret } from './editor-dom'
 import { NoteSizeStatus, StatusBar } from './StatusBar'
 import { NOTE_SIZE_COMMAND } from './note-size'
 import { sidebarWidthStyle } from './sidebar-width'
+import { MarksPane } from './MarksPane'
+import { useStableMarkedNodeItems } from './use-stable-marked-node-items'
+import { marksPaneShown } from '../application/marked-nodes'
 import { useWorkspaceSidebar } from './use-workspace-sidebar'
 import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
 
@@ -110,7 +113,10 @@ export function App({
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const treeToday = localToday()
-  const tabColumnHidden = useSyncExternalStore(store.subscribeTabColumn, store.isTabColumnHidden)
+  const sidebarView = useSyncExternalStore(store.subscribeTabColumn, store.getSidebarView)
+  const markedItems = useStableMarkedNodeItems(state.status === 'ready' ? state.document : undefined)
+  // The sidebar holds the marks pane on desktop; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
+  const showsSidebar = desktopWorkspace && marksPaneShown({ ...sidebarView, markedCount: markedItems.length })
   const [previewAttachmentId, setPreviewAttachmentId] = useState<string>()
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const archiveShown = useSyncExternalStore(store.subscribeWorkspaceView, store.isArchiveOpen)
@@ -282,19 +288,17 @@ export function App({
   // Workspace commands need no open dialog, update block or command panel (`docs/PRODUCT.md` §27). The panel runs
   // its commands after it closes, so it checks the rest.
   const workspaceReady = state.status === 'ready' && !updateBlocked
-  // The marks pane arrives with the next task of the plan in `plans/marks-pane.md`; until then there is no sidebar.
-  const hasSidebar = false
   const workspaceCommand = useRef<(command: WorkspaceMenuCommand) => void>(() => undefined)
   const panelWorkspace = useMemo(
     () =>
       desktopWorkspace
         ? {
             ready: workspaceReady,
-            hasSidebar,
+            sidebarHidden: !showsSidebar,
             run: (command: WorkspaceMenuCommand) => workspaceCommand.current(command),
           }
         : undefined,
-    [desktopWorkspace, workspaceReady, hasSidebar],
+    [desktopWorkspace, workspaceReady, showsSidebar],
   )
   const { textTarget, setArchiveRange } = useStandardTextTarget(standardEnabled, trashOpen)
   const standardCommand = useRef<((command: OutlineCommand) => void) | null>(null)
@@ -347,14 +351,27 @@ export function App({
   const workspaceChangeable = (fromPanel = false): boolean =>
     (fromPanel ? workspaceReady : canChangeWorkspace) && !blockingSurfaceOpen()
   const toggleSidebar = (fromPanel = false): void => {
-    if (hasSidebar && workspaceChangeable(fromPanel)) store.toggleTabColumn()
+    if (desktopWorkspace && workspaceChangeable(fromPanel)) store.toggleSidebar()
   }
+  // Choosing a marks pane item opens the node as the current parent and focuses the tree (`docs/PRODUCT.md` §27.4).
+  // The pane gets stable callbacks, so it renders only when its items or highlight change.
+  const openMarkedNodeNow = useRef<(nodeId: string) => void>(() => undefined)
+  useLayoutEffect(() => {
+    openMarkedNodeNow.current = (nodeId) => {
+      // The node open already is no change of place, so the editor keeps its mode.
+      if (!workspaceChangeable() || globalSearchOpen || store.isMarkedNodeOpen(nodeId)) return
+      prepareForPlaceChange()
+      store.openMarkedNode(nodeId)
+    }
+  })
+  const openMarkedNode = useCallback((nodeId: string) => openMarkedNodeNow.current(nodeId), [])
+  const resizeSidebar = useCallback((width: number) => store.setTabColumnWidth(width), [store])
   useWorkspaceSidebar({
     shortcuts,
     available: desktopWorkspace,
     canChange: canChangeWorkspace && !globalSearchOpen,
-    hasSidebar,
-    sidebarHidden: tabColumnHidden,
+    hasSidebar: desktopWorkspace,
+    sidebarHidden: !showsSidebar,
     toggle: () => toggleSidebar(),
     registerMenuCommands: registerWorkspaceCommands,
     onMenuStateChange: onWorkspaceMenuStateChange,
@@ -629,11 +646,18 @@ export function App({
   const path = state.location.currentParentId === null ? [] : nodePath(state.document, state.location.currentParentId)
   const topLevel = showsTreeRoot(state)
 
-  const showsSidebar = hasSidebar && !tabColumnHidden
   const sidebarAction = showsSidebar ? 'Hide Sidebar' : 'Show Sidebar'
 
   const content = (
     <>
+      {showsSidebar ? (
+        <MarksPane
+          items={markedItems}
+          currentId={trashOpen ? undefined : state.location.currentParentId}
+          onOpen={openMarkedNode}
+          onResize={resizeSidebar}
+        />
+      ) : null}
       {trashOpen && trashStore ? (
         <ReadOnlyOutline
           refreshActiveLine={refreshActiveLine}
@@ -663,10 +687,10 @@ export function App({
         />
       )}
       {/* Electron processes drag regions in document order. Exclude the controls after the column and the bar. */}
-      {hasSidebar && (
+      {desktopWorkspace && (
         <button
           type="button"
-          className="tab-column-toggle"
+          className="sidebar-toggle"
           aria-label={sidebarAction}
           aria-expanded={showsSidebar}
           disabled={!canChangeWorkspace || globalSearchOpen}
@@ -865,7 +889,7 @@ export function App({
     <main
       ref={activeLineRoot}
       className={`tree-app vim-state-${vimMode}${leftCommandKeyPressed ? ' left-command-down' : ''}${
-        showsSidebar ? ' tree-app-tab-column' : ''
+        showsSidebar ? ' tree-app-sidebar' : ''
       }`}
       style={sidebarWidthStyle(store.getTabColumnWidth())}
       onMouseDown={(event) => blankPress.press(event.nativeEvent)}

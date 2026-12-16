@@ -202,7 +202,7 @@ Dragging visible descendants moves a sibling subtree as one unit. Gaps are resol
 
 A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates take the surrounding struck-through text color and keep their regular font weight (§20.11). Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
 
-This presentation applies to Tree, location breadcrumbs, the marked and starred list of global Search, global search results, and each node label in their parent paths; path separators remain unstruck. Search-match emphasis remains visible under the line.
+This presentation applies to Tree, location breadcrumbs, the marked and starred list of global Search, global search results, each node label in their parent paths, and the marks pane (§27.4); path separators remain unstruck. Search-match emphasis remains visible under the line.
 
 * Every node has its own state, independent of its parent and children. Striking a node through, returning it to normal, or changing its children never changes another node's state.
 * `Cmd+Enter` toggles the selected node between struck through and normal. It changes only that node: its children keep their own state. It works on every node, including the editable current-parent heading, in every Vim mode and in the same way whether or not Vim mode is enabled. An ordinary click still only places focus or the caret.
@@ -228,7 +228,7 @@ Struck-through nodes are always shown in the Tree view and in Search, including 
 
 `toggle-star-node` in the command panel adds or removes a star on the current real node. It changes only that node, including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is starred.
 
-A starred node also has its own expansion view for the locations below it (§2.4).
+A starred node also has its own expansion view for the locations below it (§2.4). Stars are separate from marks: the marks pane does not list starred nodes (§27.4).
 
 A node can carry a star or a mark, not both. Adding either flag replaces the other in the same undoable edit. Removing a flag leaves the node without either flag. When older saved or imported notes have both flags on one node, loading keeps only its mark and discards its separate starred expansion view. This needs no separate save.
 
@@ -240,14 +240,14 @@ The star is document content. A toggle is one undoable change, keeps selection a
 
 `toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
 
-A mark has no date and does not change a node's location. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14).
+A mark has no date and does not change a node's location. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14). On desktop, the marks pane in the sidebar lists the marked nodes and opens them (§27.4).
 
 A marked node's circular marker is drawn in a calm teal: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
 
 * A marked node with children also draws its outer ring in a soft tint of that teal instead of the neutral ring color; the tint is stronger while the pointer is over the marker.
 * For the current node, the dot uses a stronger teal (`#1c7166`, `#9fe0cf` and `#1a7068` respectively) instead of the text color, so the mark stays visible on the current row.
 * A marked parent heading shows a teal dot where a star would be.
-* Marked Search results show the teal dot to the left of their text.
+* Marked Search results and marks pane items show the teal dot to the left of their text.
 * The indicator is outside editable text and does not change text, caret offsets or the marker's navigation action.
 
 The mark is document content and follows the star's rules (§2.6): a toggle is one undoable change, keeps selection and caret in place, and uses the ordinary pending-save policy and save-failure lock (§16). A pending Vim Replace edit finishes as a separate change before the toggle. Undo/Redo uses the changed node's beginning as its change site (§10). Marks survive restart, content edits and moves. Subtree copies retain each copied node's mark. Newly created nodes start without a mark; splitting retains it on the original identity and joining retains the surviving identity's mark. Older documents load without marks. Text-only clipboard copies contain no mark metadata.

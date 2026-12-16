@@ -42,11 +42,14 @@ export const samples: { sources: string[]; tests: string[] }[] = [
   {
     sources: [
       ...renderer('use-workspace-sidebar', 'sidebar-column', 'sidebar-width', 'workspace-keys'),
+      ...renderer('MarksPane', 'use-stable-marked-node-items'),
       'src/application/workspace-place',
+      'src/application/marked-nodes',
     ],
     tests: [
       app('archive-view'),
-      ...renderer('workspace-keys.test.ts', 'use-workspace-sidebar.test.tsx'),
+      app('marks-pane'),
+      ...renderer('workspace-keys.test.ts', 'use-workspace-sidebar.test.tsx', 'MarksPane.test.tsx'),
       'src/application/editor-store-archive-view.test.ts',
     ],
   },

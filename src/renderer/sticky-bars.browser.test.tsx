@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { getSelectionRange, setCaret } from './editor-dom'
 import { editorAt, renderApp } from './test/browser-harness'
+// The desktop app always draws the sidebar button, which only the desktop stylesheet places over the bar.
+import './test/desktop-layout'
 
 // The location toolbar and status bar stay in place while only the content between them scrolls. These
 // cases moved from the Electron E2E suite: the bars are laid out by the production stylesheet in a page of the window

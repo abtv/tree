@@ -22,8 +22,8 @@ test('installs nonempty native symbols on labeled data menu items', { tag: '@bou
   })
   const symbols = items.filter((item) => item.hasIcon)
 
-  // The sidebar item keeps the standard text presentation.
-  expect(items.filter((item) => !item.hasIcon).map((item) => item.label)).toEqual(['Hide Sidebar'])
+  // The sidebar item keeps the standard text presentation. Nothing is marked, so the marks pane is hidden.
+  expect(items.filter((item) => !item.hasIcon).map((item) => item.label)).toEqual(['Show Sidebar'])
   expect(symbols.map((item) => item.label)).toEqual(['Export Notes…', 'Import Notes…'])
   for (const item of symbols) {
     expect(item.empty, item.label).toBe(false)

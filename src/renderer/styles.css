@@ -221,8 +221,8 @@ textarea {
   outline: none;
 }
 
-.tree-app-tab-column .read-only-outline {
-  inset-inline-start: var(--tab-column-width);
+.tree-app-sidebar .read-only-outline {
+  inset-inline-start: var(--sidebar-width);
 }
 
 .read-only-outline .current-parent-input {
