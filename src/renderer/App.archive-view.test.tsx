@@ -659,7 +659,7 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
 
   const panel = screen.getByRole('listbox', { name: 'Application commands' })
   expect(panel).not.toHaveTextContent('Private title')
-  expect(panel).toHaveTextContent('Node actions')
+  expect(panel).not.toHaveTextContent('Node actions')
   expect(panel.querySelector('#command-toggle-mark-node .command-state')).toBeEmptyDOMElement()
   for (const name of ['toggle-star-node', 'toggle-mark-node', 'toggle-keyword']) {
     expect(panel.querySelector('#command-' + name)).toHaveAttribute('aria-disabled', 'true')

@@ -16,7 +16,7 @@ import type { WorkspaceMenuCommand } from '../shared/ipc'
 import type { VimTextCommandState } from './vim-session-finish'
 import { clearPending } from './vim-command-state'
 import { moveSuggestionIndex } from './completion-controller'
-import { captureFocusRestoration, nodeText } from './editor-dom'
+import { captureFocusRestoration } from './editor-dom'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { quitTree } from './application-commands'
 
@@ -83,7 +83,6 @@ export function useCommandPanel(options: {
   const [open, setOpen] = useState(false)
   const vimAvailable = options.vimAvailable ?? true
   const alwaysOnTopAvailable = options.alwaysOnTopAvailable ?? true
-  const [targetTitle, setTargetTitle] = useState<string>()
   const [input, setInput] = useState('')
   const [selectedName, setSelectedName] = useState<string>()
   const [message, setMessage] = useState<string>()
@@ -284,17 +283,6 @@ export function useCommandPanel(options: {
     if (vim !== undefined) clearPending(vim.commandState)
     beforeOpen?.()
     const active = document.activeElement
-    const target = options.readOnly ? undefined : store.starTarget
-    const current = store.getSnapshot()
-    const targetEditor =
-      active instanceof HTMLElement &&
-      active.matches('.node-input') &&
-      target !== undefined &&
-      (active.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId === target.id ||
-        (active.matches('.current-parent-input') &&
-          current.status === 'ready' &&
-          current.location.currentParentId === target.id))
-    setTargetTitle(options.readOnly ? 'Node actions' : targetEditor ? nodeText(active) : target?.text)
     // The marks pane list holds no text: the window selection still lies in the editor it borrowed focus from, and
     // restoring that selection would move focus back into the editor (`docs/PRODUCT.md` §27.4).
     restore.current = captureFocusRestoration(
@@ -305,7 +293,7 @@ export function useCommandPanel(options: {
     setSelectedName(undefined)
     panelAccepted.current = false
     setOpen(true)
-  }, [open, store, getVimState, beforeOpen, options.readOnly])
+  }, [open, store, getVimState, beforeOpen])
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
@@ -430,7 +418,6 @@ export function useCommandPanel(options: {
   }, [open, close])
 
   return {
-    targetTitle,
     openPanel,
     open,
     input,

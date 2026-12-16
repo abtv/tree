@@ -660,7 +660,6 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   max-height: var(--action-list-height);
   min-height: 0;
 }
-.action-group,
 .action-empty {
   padding: 8px var(--row-inset) 4px var(--text-inset);
   overflow: hidden;
@@ -707,8 +706,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   color: var(--workspace-muted);
   opacity: 1;
 }
-.node-search-section-title,
-.action-group {
+.node-search-section-title {
   font-weight: 600;
 }
 .action-palette .command-shortcut:not(:empty) {

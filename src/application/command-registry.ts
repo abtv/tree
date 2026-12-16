@@ -303,7 +303,7 @@ export function matchCommands(
   return [...ordered, ...remaining.values()]
 }
 
-export function isNodeAction(name: string | undefined): boolean {
+function isNodeAction(name: string): boolean {
   return (
     name === 'toggle-mark-node' ||
     name === 'toggle-star-node' ||

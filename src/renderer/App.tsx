@@ -577,7 +577,6 @@ export function App({
       context={commandPanel.context}
       run={commandPanel.run}
       shortcuts={shortcuts}
-      targetTitle={desktopWorkspace ? commandPanel.targetTitle : undefined}
     />
   ) : null
   const commandInput = (

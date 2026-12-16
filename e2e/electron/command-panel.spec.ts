@@ -216,6 +216,7 @@ test.describe('Normal command panel', () => {
 
       await open(second.window)
 
+      await expect(second.window.locator('#command-panel > :not([role="option"])')).toHaveCount(0)
       expect(await names(second.window)).toEqual([
         'toggle-always-on-top',
         'set-appearance-auto',
@@ -455,7 +456,7 @@ test.describe('Normal command panel', () => {
         expect(panel!.y + panel!.height).toBeLessThan(status!.y)
         expect(panel!.x + panel!.width / 2).toBeCloseTo(status!.width / 2, 0)
         expect(panel!.y + panel!.height / 2).toBeCloseTo(status!.y / 2, 0)
-        await expect(window.locator('.action-group', { hasText: 'Command panel review' })).toBeVisible()
+        await expect(window.getByRole('listbox')).not.toContainText('Command panel review')
         expect(await editor.boundingBox()).toEqual(before)
 
         await expect(window).toHaveScreenshot(`command-panel-${appearance}.png`)

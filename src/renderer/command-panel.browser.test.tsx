@@ -22,8 +22,9 @@ async function renderEditor(rich = false) {
     await userEvent.keyboard(keys)
     await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('combobox')
     if (keys === ':') expect(mode()).toBe('NORMAL')
-    else if (!rich)
-      expect(container.querySelector('.action-group')?.textContent?.trim()).toBe((editor as HTMLTextAreaElement).value)
+    const panel = container.querySelector('#command-panel')!
+    expect(panel.querySelector('[role="option"]')).not.toBeNull()
+    expect(panel.querySelector(':scope > :not([role="option"])')).toBeNull()
     await userEvent.keyboard('{Escape}')
     await expect.poll(() => document.activeElement).toBe(editor)
   }
