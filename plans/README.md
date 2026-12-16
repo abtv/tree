@@ -11,7 +11,6 @@ This index lists work that spans multiple sessions: initiatives and review follo
 | [Testing review](testing-review.md) | Awaiting owner acceptance | Owner acceptance and confirmation that no review items remain |
 | [Deleted Nodes and workspace audit](workspace-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
 | [Vim interaction audit](vim-interaction-audit.md) | Awaiting owner acceptance | Owner keyboard check, acceptance and confirmation that no tasks remain |
-| [Search only](search-only.md) | Awaiting owner acceptance | Owner keyboard check of `Cmd+F` and `/`, then acceptance |
 | [Faster local checks and Electron CI](test-speed.md) | Deferred | No execution authorized. Start W1 only after explicit owner activation |
 
 Deferred or paused plans remain indexed to preserve their scope and evidence, but are excluded from ready-task selection. Generic continuation does not resume them.
