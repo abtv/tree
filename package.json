@@ -107,7 +107,7 @@
     "react-dom": "19.3.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vitest": "5.1.0"
   },
   "prettier": {
@@ -118,6 +118,7 @@
   "overrides": {
     "minimatch@^9 || ^10": "11.0.10",
     "qs": "6.16.1",
+    "semver@^7": "7.8.6",
     "tar@^7": "8.0.5"
   },
   "allowScripts": {
