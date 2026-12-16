@@ -9,7 +9,7 @@ Use these repository-relative hints for the selected interaction. For analysis u
 - `src/renderer/App.tsx` subscribes to application state with `useSyncExternalStore`; `src/application/editor-store.ts` and its collaborators own application transitions. Follow actual publication and invalidation paths.
 - `src/renderer/NodeInput.tsx` includes textarea and contenteditable paths. `use-node-input-bindings.ts`, `caret-projection-state.ts`, and `editor-dom.ts` govern input and caret mechanics. Plain/rich transitions deserve separate observation when relevant.
 - `src/renderer/NodeList.tsx`, `node-list-layout.ts`, and `list-window.ts` lead to windowing and measured geometry. Follow save scheduling from `src/application/editor-save-scheduler.ts` into the current infrastructure and IPC owners.
-- `perf/electron/` already covers typing, Vim, expansion, scrolling, workspace-tab switching, saves, memory, and other interactions. `e2e/electron/` covers behavior and visual regressions; colocated unit/property tests cover rules and state transitions. Inspect assertions before declaring a gap.
+- `perf/electron/` already covers typing, Vim, expansion, scrolling, the marks pane, saves, memory, and other interactions. `e2e/electron/` covers behavior and visual regressions; colocated unit/property tests cover rules and state transitions. Inspect assertions before declaring a gap.
 
 ## Reuse the harness, understand its endpoints
 

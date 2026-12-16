@@ -54,7 +54,7 @@ with %s”) covers the key; `src/renderer/App.archive-view.test.tsx` covers Arch
 (“drops a counted cut when / opens Search from Archive, and returns to the row on
 Escape”, “does not open Search in Archive on %s”); `src/renderer/key-precedence.browser.test.tsx`
 covers trusted keys in Chrome. `e2e/electron/trash.spec.ts` (“opens Search in Archive
-from the native menu, / and Cmd+F, and searches the active tab”) and
+from the native menu, / and Cmd+F, and searches the shown view”) and
 `e2e/web/search.spec.mts` retain the native paths.
 
 Tree Normal `o` follows PRODUCT §20.2.10 and §20.2.19; Insert `Enter` at text end follows the same placement under §5.1. **Vim divergence:** an expanded node with children receives a first child; a collapsed node receives a sibling after its subtree. This follows the visible outline without opening closed branches. Dot replay of `o` uses the destination node's current expansion; Enter retains its Insert-session interruption behavior. The application transition unit/property tests and store tests cover placement, subtree preservation, focus, expansion and history; `src/renderer/inline-expansion.browser.test.tsx` covers trusted keyboard dispatch, Undo/Redo, mode, caret and rendered placement in standard editing and Vim Insert. `e2e/electron/inline-expansion.spec.ts` retains Cmd+E, real restoration and disclosure baselines. `src/renderer/editing.browser.test.tsx` covers beginning, middle and repeated leaf Enter. `e2e/electron/editing.spec.ts` retains Enter after pasting a link from the system clipboard.

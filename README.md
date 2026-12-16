@@ -36,6 +36,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Flexible editing.** Use standard text editing or enable Vim-inspired editing with Normal, Insert, Visual, and Replace modes.
 * **Easy organization.** Use `Tab` and `Shift+Tab` to move a node and its subtree one level in or out. Drag nodes to reorder them or move them to another parent. Undo or redo edits.
 * **Keywords.** Mark a word or phrase with `toggle-keyword`. In standard editing or Vim Insert, type the first two characters to see suggestions.
+* **[Marked nodes](docs/product/workspace.md#274-sidebar).** On desktop, mark a node with `toggle-mark-node` and the sidebar lists it. Click an item, or press `Enter` on it, to open that node. `Cmd+Shift+[` and `Cmd+Shift+]` move the keyboard between the list and your notes.
 * **Image attachments.** Paste images into nodes and open them in a larger preview.
 * **Local storage.** Documents and images stay on your machine, with automatic saving. The desktop application can automatically recover from retained document versions.
 * **[Archive](docs/product/workspace.md#276-archive).** On desktop, open Archive to find deleted branches and their images. Adding new entries keeps all older ones. In Vim, use `dd` to cut a branch from Archive and `p` to put it back in your notes.
