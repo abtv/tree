@@ -6,7 +6,7 @@ The desktop window has one main view and a sidebar that holds the marks pane (§
 
 Workspace tabs left the product on 2026-12-16 ([ADR 0046](../decisions/0046-replace-workspace-tabs-with-panes.md)). Notes saved with tabs open at their saved place (§16.1). Tree has no tab shortcuts: `Cmd+T`, `Cmd+1` through `Cmd+9` and Vim `gt` and `gT` do nothing. `Cmd+Shift+[`, `Cmd+Shift+]`, `Ctrl+Tab` and `Ctrl+Shift+Tab` move focus between the panes (§27.4). `Cmd+W` does nothing either: closing the main window quits Tree (§9.2), so a habitual `Cmd+W` must neither close the window nor end a mode.
 
-The workspace commands are available while the notes are open. They do nothing while a dialog, an image preview or the command panel is open; their menu items are then disabled.
+The workspace commands are available while the notes are open. They do nothing while a dialog, an image preview or the command panel is open, or while applying an update blocks editing (§26); their menu items are then disabled.
 
 ### 27.4 Sidebar
 

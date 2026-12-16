@@ -138,26 +138,3 @@ Browser use with images whose text should be searchable.
 ### What would settle it
 
 The Product Owner decides when to start. A browser recognition approach then needs research and an architecture decision, since it may add a dependency or a service.
-
-## PD-018: Window menu tab commands while an update save locks input
-
-Kind: product
-Status: Idea
-
-### Question
-
-Review observation (2026-12-08, never reproduced): the reviewer suspected that the Window menu could still switch tabs during an update save because neither the tab menu condition nor `runWorkspaceTabAction` checked the input lock directly. The review distinguished Quit, which disabled the menu.
-
-PRODUCT §26 blocks editing during installation. Should the Window menu's tab commands also be unavailable while Tree saves and prepares to restart?
-
-### What we are watching
-
-A tab change from the Window menu during Restart and Install.
-
-### What would settle it
-
-The Product Owner chooses the intended behavior for §26. Check the menu and tab action during an update save against that choice.
-
-### Evidence
-
-2026-12-12 — Repository fact from source inspection: `AppUpdates.request` in `src/electron/main/app-updates.ts` enters `awaiting-save` and signals a change before requesting the save. `src/electron/main/index.ts` rebuilds the menu with `modalOpen` set while `isApplying()` is true. In `src/electron/main/application-menu.ts`, that flag disables both Window tab commands through `canChangeTab`. The native interaction remains unverified.

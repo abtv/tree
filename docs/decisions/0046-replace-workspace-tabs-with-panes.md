@@ -5,7 +5,7 @@ Date: 2026-12-16
 
 ## Context
 
-Workspace tabs (`docs/PRODUCT.md` §27, [ADR 0038](0038-workspace-tabs-in-the-document-view.md)) gave the desktop window several places in the same notes. They also grouped starred and marked nodes at the top of the tab column, and Archive was a tab. On 2026-12-16 the Product Owner replaced the tabs with two panes. The left pane lists the marked nodes and can be hidden. The right pane is the one main view of the notes or Archive. Keyboard focus moves between the two panes. The plan is `plans/marks-pane.md`.
+Workspace tabs (`docs/PRODUCT.md` §27, [ADR 0038](0038-workspace-tabs-in-the-document-view.md)) gave the desktop window several places in the same notes. They also grouped starred and marked nodes at the top of the tab column, and Archive was a tab. On 2026-12-16 the Product Owner replaced the tabs with two panes. The left pane lists the marked nodes and can be hidden. The right pane is the one main view of the notes or Archive. Keyboard focus moves between the two panes. The Product Owner accepted the work on 2026-12-16; Git history keeps its plan, `plans/marks-pane.md`, as of f25eb621.
 
 ## Decision
 
