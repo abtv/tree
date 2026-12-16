@@ -151,7 +151,8 @@ function Tools(
             innerWidth - menu.offsetWidth - 8,
           ),
         ) + 'px'
-      menu.style.top = Math.max(8, Math.min(box.top - 5, innerHeight - menu.offsetHeight - 10)) + 'px'
+      // Include the borders and a 10px gap. CSS tracks messages appearing or wrapping while open.
+      menu.style.top = `clamp(8px, ${box.top - 5}px, 100vh - var(--status-bar-height) - ${menu.scrollHeight + 12}px)`
     }
     const outside = (event: Event) => {
       if (event.target instanceof Element && !menu.contains(event.target) && !panel.anchor?.contains(event.target))
@@ -237,6 +238,7 @@ function Tools(
   return (
     <>
       <div className="outline-tools" role="toolbar" aria-label="Note tools" onMouseDown={(e) => e.preventDefault()}>
+        <span />
         {tool(<Icon name="undo" />, 'Undo (⌘Z)', () => run('undo'), !enabled.includes('undo'))}
         {tool(<Icon name="redo" />, 'Redo (⇧⌘Z)', () => run('redo'), !enabled.includes('redo'))}
         <span />

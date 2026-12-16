@@ -162,7 +162,7 @@ test(
     // depends on timing, and page styles do not hide it. This test checks the row geometry, so the
     // capture stops short of the window's right edge, where the thumb is drawn.
     await expect(window).toHaveScreenshot('loaded-last-row.png', {
-      clip: { x: 0, y: 0, width: 628, height: 528 },
+      clip: await window.evaluate(() => ({ x: 0, y: 0, width: innerWidth - 12, height: innerHeight })),
     })
 
     await window.keyboard.type('gg')
@@ -269,7 +269,7 @@ test(
 )
 
 for (const appearance of ['light', 'dark'] as const) {
-  // Committed light and dark baselines of a minimum-height Electron window.
+  // Committed light and dark baselines of an artificially short Electron window.
   // @requirement PRODUCT.md §20.8
   // @requirement PRODUCT.md §20.6
   test(`a short ${appearance} viewport caps both context and fades`, { tag: '@render' }, async ({ userDataDir }) => {

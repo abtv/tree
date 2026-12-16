@@ -77,7 +77,9 @@ it('shows no fade when the content fits the window', async () => {
 it('places shorter-than-row fades at the bar edges, clear of the scrollbar and the pointer', async () => {
   const { container } = await renderRoots(200)
 
-  scrollContentTo(512)
+  // Cut the text of a mounted row, independent of the space above the list.
+  const input = container.querySelectorAll<HTMLElement>('.node-input')[5]!
+  scrollContentTo(input.getBoundingClientRect().top - viewport().getBoundingClientRect().top + 6)
 
   await expect.poll(fadeOpacities).toEqual({ top: 1, bottom: 1 })
 

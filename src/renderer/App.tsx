@@ -875,7 +875,7 @@ export function App({
       </div>
       <CompletionPopup presentation={completionPopup} accept={acceptCompletion} />
       {commandOverlay}
-      <StatusBar>
+      <StatusBar overlay={desktopWorkspace && !vimEnabled && !trashOpen}>
         <div className="status-notifications">
           {desktopWorkspace && <NoteSizeStatus shortcuts={shortcuts} />}
           {trashOpen && !!deletedRoots?.length && <ReadOnlyNotice ref={showReadOnlyNotice} />}
@@ -922,7 +922,6 @@ export function App({
               {vimMode === 'visual-node' ? 'VISUAL NODE' : vimMode.toUpperCase()}
             </div>
           ) : null}
-          <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
         </div>
       </StatusBar>
       {state.quitWithoutSavingPrompt === true ? (
@@ -981,6 +980,11 @@ export function App({
       >
         {content}
       </StandardTools>
+      {desktopWorkspace && alwaysOnTopAvailable && (
+        <div className="window-pin">
+          <AlwaysOnTopToggle alwaysOnTop={alwaysOnTop} onToggle={toggleAlwaysOnTop} />
+        </div>
+      )}
     </main>
   )
 }

@@ -65,6 +65,21 @@ export function contextViewport(viewport: Viewport, edges: { atStart: boolean; a
   }
 }
 
+export function viewportSelection(
+  rows: readonly ViewportRow[],
+  viewport: Viewport,
+  nodeId: string,
+  motion: VimViewportMotion,
+  count: number,
+  scroller?: HTMLElement,
+) {
+  const preserveViewport = motion === 'top' || motion === 'middle' || motion === 'bottom'
+  const inner = preserveViewport ? contextViewport(viewport, viewportScrollEdges(scroller)) : viewport
+  // With no row wholly inside the context-free area, choose among the rows of the whole area.
+  const choiceViewport = rows.some((row) => row.top >= inner.top && row.bottom <= inner.bottom) ? inner : viewport
+  return { targetId: viewportMotionTarget(rows, choiceViewport, nodeId, motion, count), preserveViewport }
+}
+
 export function moveViewportSelection(
   deps: { store: EditorStore; syncImageCaretToFocus: () => void; beforeSelect?: (preserveViewport: boolean) => void },
   nodeId: string,
@@ -74,11 +89,7 @@ export function moveViewportSelection(
 ): void {
   const { store, syncImageCaretToFocus } = deps
   const { rows, viewport } = readViewportRows()
-  const lineMotion = motion === 'top' || motion === 'middle' || motion === 'bottom'
-  const inner = lineMotion ? contextViewport(viewport, viewportScrollEdges()) : viewport
-  // With no row wholly inside the context-free area, choose among the rows of the whole area.
-  const choiceViewport = rows.some((row) => row.top >= inner.top && row.bottom <= inner.bottom) ? inner : viewport
-  const targetId = viewportMotionTarget(rows, choiceViewport, nodeId, motion, count)
+  const { targetId, preserveViewport } = viewportSelection(rows, viewport, nodeId, motion, count)
   if (targetId !== undefined) {
     // Vim's default startofline rule applies to both line and half-page motions.
     const state = store.getSnapshot()
@@ -86,7 +97,7 @@ export function moveViewportSelection(
     if (state.status === 'ready') {
       column = firstNonWhitespace(requireNode(state.document, targetId).node.text)
     }
-    deps.beforeSelect?.(lineMotion)
+    deps.beforeSelect?.(preserveViewport)
     store.selectNode(targetId, column)
     syncImageCaretToFocus()
   }

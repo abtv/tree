@@ -26,13 +26,14 @@ describe('isValidWindowBounds', () => {
   })
 
   it('accepts finite bounds at the application minimum size', () => {
-    expect(isValidWindowBounds({ x: -10, y: 20, width: 640, height: 480 })).toBe(true)
+    expect(isValidWindowBounds({ x: -10, y: 20, width: 480, height: 320 })).toBe(true)
   })
 
   it('rejects malformed and undersized bounds', () => {
     expect(isValidWindowBounds(undefined)).toBe(false)
     expect(isValidWindowBounds(null)).toBe(false)
-    expect(isValidWindowBounds({ ...bounds, width: 639 })).toBe(false)
+    expect(isValidWindowBounds({ ...bounds, width: 479 })).toBe(false)
+    expect(isValidWindowBounds({ ...bounds, height: 319 })).toBe(false)
     expect(isValidWindowBounds({ ...bounds, x: Number.NaN })).toBe(false)
   })
 })
@@ -43,7 +44,7 @@ describe('createWindowBoundsStore', () => {
     const store = createWindowBoundsStore(path)
     store.save(bounds)
 
-    store.save({ ...bounds, width: 639 })
+    store.save({ ...bounds, width: 479 })
 
     expect(store.load()).toEqual(bounds)
   })

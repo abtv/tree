@@ -215,6 +215,41 @@ it('H and L choose rows clear of the edge context and do not scroll', async () =
   expect(afterL.scrollTop).toBe(resting.scrollTop)
 })
 
+// @requirement PRODUCT.md §20.8
+it('chooses Archive H and L destinations outside the edge context without scrolling', async () => {
+  await page.viewport(720, 500)
+  const trash = Array.from({ length: 70 }, (_, i) => ({ id: 'a' + i, text: 'Archived ' + i, children: [] }))
+  const { store, container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'root', text: 'Notes', children: [] }], trash },
+  })
+  await editorAt(container, 1)
+  store.openArchive(0)
+  await expect.poll(() => document.activeElement?.getAttribute('data-read-only-node')).toBe('a0')
+  const list = container.querySelector<HTMLElement>('.read-only-outline')!
+  const rows = [...list.querySelectorAll<HTMLElement>('.node-row')]
+  const view = list.getBoundingClientRect()
+  const context = rows[0]!.getBoundingClientRect().height
+  list.scrollTop = rows[10]!.getBoundingClientRect().top - view.top - 5
+  await painted()
+  const before = list.scrollTop
+  const inner = rows.filter((row) => {
+    const box = row.getBoundingClientRect()
+    return box.top >= view.top + context && box.bottom <= view.bottom - context
+  })
+
+  for (const [key, row] of [
+    ['H', inner[0]],
+    ['L', inner.at(-1)],
+  ] as const) {
+    await userEvent.keyboard(key)
+    await painted()
+
+    expect(list.scrollTop).toBe(before)
+    expect(document.activeElement?.closest('.node-row')).toBe(row)
+  }
+})
+
 it('a click on a fully visible row near the edge does not move the content', async () => {
   const { geometry, viewport } = await mountNested()
   await userEvent.keyboard('70j')
@@ -226,7 +261,13 @@ it('a click on a fully visible row near the edge does not move the content', asy
     const rect = candidate.getBoundingClientRect()
     return rect.height <= 30 && rect.top > view.top + 100
   })!
-  viewport.scrollTop += row.getBoundingClientRect().bottom - (view.bottom - 10)
+  const align = () => {
+    viewport.scrollTop += 10 - Math.round(view.bottom - row.getBoundingClientRect().bottom)
+  }
+  align()
+  await painted()
+  // Correct any change in estimated row heights after the new window mounts.
+  align()
   await painted()
   expect(Math.round(view.bottom - row.getBoundingClientRect().bottom)).toBe(10)
   const before = viewport.scrollTop

@@ -451,7 +451,8 @@ test.describe('Normal command panel', () => {
         const mode = await window.getByLabel('Vim mode').boundingBox()
         const pin = await window.locator('.always-on-top-toggle').boundingBox()
 
-        expect(mode!.x + mode!.width + 12).toBe(pin!.x)
+        expect(mode!.x + mode!.width + 24).toBe(await window.evaluate(() => innerWidth))
+        expect(pin!.y + pin!.height).toBeLessThanOrEqual(38)
         await expect(window.locator('.vim-toggle')).toHaveCount(0)
         expect(panel!.y + panel!.height).toBeLessThan(status!.y)
         expect(panel!.x + panel!.width / 2).toBeCloseTo(status!.width / 2, 0)
@@ -466,33 +467,30 @@ test.describe('Normal command panel', () => {
 
   // @requirement PRODUCT.md §20.2.7
   // @requirement PRODUCT.md §20.2.28
-  test(
-    'keeps the right-side mode visible beside the pin during long command feedback',
-    { tag: '@linux' },
-    async ({ userDataDir }) => {
-      const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
+  test('keeps the mode at the right edge during long command feedback', { tag: '@linux' }, async ({ userDataDir }) => {
+    const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
 
-      await window.clock.install()
-      await window.clock.pauseAt(new Date(Date.now() + 1000))
-      await node(window, 1).focus()
+    await window.clock.install()
+    await window.clock.pauseAt(new Date(Date.now() + 1000))
+    await node(window, 1).focus()
 
-      await open(window)
-      await window.getByRole('combobox').fill('invalid-command-'.repeat(100))
-      await window.keyboard.press('Enter')
+    await open(window)
+    await window.getByRole('combobox').fill('invalid-command-'.repeat(100))
+    await window.keyboard.press('Enter')
 
-      await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
+    await expect(window.getByLabel('Vim mode')).toHaveText('NORMAL')
 
-      const error = await window.locator('.command-error').boundingBox()
-      const mode = await window.getByLabel('Vim mode').boundingBox()
-      const pin = await window.locator('.always-on-top-toggle').boundingBox()
+    const error = await window.locator('.command-error').boundingBox()
+    const mode = await window.getByLabel('Vim mode').boundingBox()
+    const pin = await window.locator('.always-on-top-toggle').boundingBox()
 
-      expect(error!.x + error!.width).toBeLessThanOrEqual(mode!.x)
-      expect(mode!.x + mode!.width + 12).toBe(pin!.x)
-      expect(
-        await window.locator('.command-error').evaluate((element) => element.scrollWidth > element.clientWidth),
-      ).toBe(true)
-    },
-  )
+    expect(error!.x + error!.width).toBeLessThanOrEqual(mode!.x)
+    expect(mode!.x + mode!.width + 24).toBe(await window.evaluate(() => innerWidth))
+    expect(pin!.y + pin!.height).toBeLessThanOrEqual(38)
+    expect(
+      await window.locator('.command-error').evaluate((element) => element.scrollWidth > element.clientWidth),
+    ).toBe(true)
+  })
 })
 
 test.describe('Command panel application shortcut', () => {

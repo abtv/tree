@@ -34,6 +34,7 @@ import {
   type OutlineMode,
 } from './outline-input'
 import { copyRange } from './row-caret'
+import { createViewportReveal } from './viewport-reveal'
 import { navigateReadOnlyOutline } from './read-only-outline-navigation'
 import type { DeletedNodeCommands } from './deleted-node-commands'
 import { rememberTextVisual } from './vim-command-state'
@@ -149,6 +150,10 @@ function ReadyReadOnlyOutline({
   const view = useRef<HTMLElement>(null)
   const viewportElement = useCallback(() => view.current ?? undefined, [])
   const lastParentId = useRef(currentParentId)
+  const [keyboardTarget, setKeyboardTarget] = useState<{ preserveViewport: boolean }>()
+  const lastReveal = useRef<typeof keyboardTarget>(undefined)
+  const reveal = useMemo(() => createViewportReveal(), [])
+  useEffect(() => reveal.mount(), [reveal])
   const rowElement = useCallback(
     (id: string) => view.current?.querySelector<HTMLElement>(`[data-read-only-node="${CSS.escape(id)}"]`) ?? null,
     [],
@@ -191,6 +196,9 @@ function ReadyReadOnlyOutline({
   })
 
   useLayoutEffect(() => {
+    const keyboard = keyboardTarget !== lastReveal.current
+    lastReveal.current = keyboardTarget
+    reveal.cancel()
     const scroller = view.current
     const row = rowElement(selectedNodeId)
     if (scroller === null || row === null) return
@@ -200,12 +208,22 @@ function ReadyReadOnlyOutline({
     }
     if (blockingSurfaceOpen()) return
     row.focus({ preventScroll: true })
+    if (keyboard && keyboardTarget?.preserveViewport) return
     const image = imageActive ? scroller.querySelector('.attachment-image-caret') : null
+    if (keyboard && !image) {
+      reveal.beginLine(
+        () => rowElement(selectedNodeId) ?? undefined,
+        caret.focus,
+        () => document.activeElement === row,
+        { scroller },
+      )
+      return
+    }
     const line = image?.getBoundingClientRect() ?? caretLineRect(row, caret.focus)
     const viewport = scroller.getBoundingClientRect()
     if (line.top < viewport.top) scroller.scrollBy(0, line.top - viewport.top)
     else if (line.bottom > viewport.bottom) scroller.scrollBy(0, line.bottom - viewport.bottom)
-  }, [caret.focus, imageActive, currentParentId, rowElement, selectedNodeId, state.focus.token])
+  }, [caret.focus, imageActive, currentParentId, rowElement, selectedNodeId, state.focus.token, keyboardTarget, reveal])
 
   // Moving a drawn caret can update just this outline without a native selectionchange or an App render.
   useLayoutEffect(refreshActiveLine)
@@ -305,8 +323,14 @@ function ReadyReadOnlyOutline({
             if (!event.ctrlKey && !event.metaKey && event.key !== ' ') onBlockedEdit()
             return
           }
+          const key = outlineKey(input, mode, place, navigate, branches.register)
           navigateReadOnlyOutline({
-            ...outlineKey(input, mode, place, navigate, branches.register),
+            ...key,
+            place(next, preserveViewport = false) {
+              // A motion clamped at the first line still reveals it after manual scrolling.
+              if (vimNormal && key.vim.mode === 'normal') setKeyboardTarget({ preserveViewport })
+              key.place(next)
+            },
             event,
             store,
             node: selected,

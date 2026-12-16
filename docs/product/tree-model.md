@@ -144,10 +144,10 @@ The location bar is confined to a single line. When space is limited, shorter se
 
 The location bar is sticky: it stays fixed at the top of the window while the content scrolls beneath it, and the content never shows through it. The scrollbar belongs to the content area below the bar and never overlaps it.
 
-* On desktop, the pin toggle sits at the right end of the status bar fixed at the bottom of the window (§20.2.7). When Vim editing is enabled, the mode indicator sits immediately to its left. There is no Vim editing toggle in the status bar. The location bar does not contain the pin.
+* On desktop, the pin toggle sits at the right end of the top toolbar after a short vertical divider in both editing modes. There is no Vim editing toggle in the status bar (§20.2.7).
 * When enabled, the application window stays above other application windows, including after another application receives focus. The setting persists across application restarts.
 * Each pin toggle reverses the current choice, including while an earlier change is awaiting confirmation. A late reply does not reverse a newer choice.
-* The toggle has a visually distinct active state and a tooltip naming its current action (`Pin window on top` or `Unpin window from top`), shown above the toggle while the pointer is over it or it has keyboard focus. The tooltip is drawn by the application, because native `title` tooltips do not appear in the application window.
+* The toggle has a visually distinct active state and a tooltip naming its current action (`Pin window on top` or `Unpin window from top`), shown below the toggle while the pointer is over it or it has keyboard focus. The tooltip is drawn by the application, because native `title` tooltips do not appear in the application window.
 * Clicking the toggle with the pointer leaves keyboard focus, the caret, and the current Vim mode in the editor; it does not focus an editor when none had focus. Focusing the toggle with `Tab` still gives it keyboard focus.
 * macOS may still impose limitations for some fullscreen Spaces.
 

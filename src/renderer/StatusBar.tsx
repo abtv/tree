@@ -15,7 +15,13 @@ export function NoteSizeStatus({ shortcuts }: { shortcuts: ShortcutProfile }) {
 }
 
 /** Expose the actual footer height to popups while messages wrap on narrow windows. */
-export function StatusBar({ children }: { children: ReactNode }): React.JSX.Element {
+export function StatusBar({
+  children,
+  overlay = false,
+}: {
+  children: ReactNode
+  overlay?: boolean
+}): React.JSX.Element {
   const ref = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const footer = ref.current
@@ -31,7 +37,7 @@ export function StatusBar({ children }: { children: ReactNode }): React.JSX.Elem
     }
   }, [])
   return (
-    <footer className="status-bar" ref={ref}>
+    <footer className={overlay ? 'status-bar status-bar-overlay' : 'status-bar'} ref={ref}>
       {children}
     </footer>
   )

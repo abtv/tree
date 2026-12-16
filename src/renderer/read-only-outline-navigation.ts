@@ -23,7 +23,7 @@ import type { VimViewportMotion } from './vim-keyboard-types'
 import type { VimTextCommandState } from './vim-session-finish'
 import { isTextMotion, isTextObjectKey, parseCount, repeatedFindMotion, textMotion } from './vim-text-commands'
 import { navigateVertically, withRowGeometry } from './vim-vertical-navigation'
-import { viewportMotionTarget } from './vim-viewport-motion'
+import { viewportSelection } from './vim-viewport-motion'
 import type { ShortcutProfile } from './shortcut-profile'
 
 const VIEWPORT_KEYS: Readonly<Record<string, VimViewportMotion>> = {
@@ -44,7 +44,7 @@ interface KeyboardContext {
   shortcuts: ShortcutProfile
   viewport: HTMLElement
   rowElement(id: string): HTMLElement | null
-  place(caret: OutlineCaret): void
+  place(caret: OutlineCaret, preserveViewport?: boolean): void
   copy(text: string): void
   onBlockedEdit(): void
   branches: DeletedNodeCommands | undefined
@@ -131,14 +131,16 @@ export function navigateReadOnlyOutline({
     if (heading === null && onLeaveTop !== undefined) onLeaveTop()
     else store.leave()
   }
-  const viewportMove = (motion: Parameters<typeof viewportMotionTarget>[3]): void => {
+  const viewportMove = (motion: VimViewportMotion): void => {
     const bounds = viewport.getBoundingClientRect()
     const viewRows = Array.from(viewport.querySelectorAll<HTMLElement>('.node-row'), (row) => {
       const { top, bottom } = row.getBoundingClientRect()
       return { nodeId: row.dataset.nodeId, top, bottom }
     }).sort((a, b) => a.top - b.top)
-    const target = viewportMotionTarget(viewRows, bounds, node.id, motion, count)
-    if (target !== undefined) position(target, firstNonWhitespace(requireNode(state.document, target).node.text))
+    const { targetId, preserveViewport } = viewportSelection(viewRows, bounds, node.id, motion, count, viewport)
+    if (targetId === undefined) return
+    const cursor = firstNonWhitespace(requireNode(state.document, targetId).node.text)
+    place({ key: targetId, anchor: cursor, focus: cursor }, preserveViewport)
   }
 
   if (event.altKey || (event.metaKey && !shortcuts.isPrimary(event))) return

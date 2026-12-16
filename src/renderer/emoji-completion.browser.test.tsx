@@ -54,6 +54,21 @@ async function mount(vimEnabled: boolean, text: string, offset: number, sibling 
   return input
 }
 
+// @requirement PRODUCT.md §20.2.7
+it.each([false, true])('keeps suggestions above the status bar (Vim %s)', async (vimEnabled) => {
+  await page.viewport(480, 320)
+  await mount(vimEnabled, 'Plan ', 5, true)
+  if (!vimEnabled) await userEvent.keyboard('{Meta>}={/Meta}')
+  const bar = document.querySelector('.status-bar')!
+  await expect.poll(() => bar.getBoundingClientRect().height).toBe(27)
+
+  await userEvent.keyboard(':ma')
+
+  await expect.element(popup()).toBeVisible()
+  const box = popup().element().closest('.date-popup')!.getBoundingClientRect()
+  expect(box.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top)
+})
+
 describe.each([false, true])('Emoji completion (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §20.12
   it('replaces a shortcode inside plain text, preserves the suffix and restores literal text on undo', async () => {
@@ -292,8 +307,8 @@ it('keeps every keyboard selection visible and accepts the last virtualized opti
   signal,
   onTestFinished,
 }) => {
-  // The Electron test used a 240px content area and the 46px desktop strip.
-  await page.viewport(360, 286)
+  // The Electron test used a 240px content area and the 38px desktop strip.
+  await page.viewport(360, 278)
   const input = await mount(false, 'Plan ', 5)
   const matching = matches('ma')
 

@@ -85,7 +85,9 @@ export function revealRectInViewport(
   element?: Element,
   clickedLine?: () => DOMRect,
 ): void {
-  const { top: viewportTop, bottom } = viewportBounds()
+  // The notes viewport stays mounted behind Archive. Reveal in the destination's own list.
+  const scroller = element?.closest<HTMLElement>('.read-only-outline') ?? viewportScroller()
+  const { top: viewportTop, bottom } = viewportBounds(scroller)
   const list = element?.closest<HTMLElement>('[data-window-start]')
   if (list !== undefined && list !== null) {
     // A sticky window can still paint its previous position before native scroll is delivered.
@@ -107,7 +109,7 @@ export function revealRectInViewport(
   if (oversized) {
     // Preserve leading document padding when an oversized first row already shows its start.
     // Elsewhere its start takes priority over centering or reaching the document end.
-    const atStart = (viewportScroller()?.scrollTop ?? 0) === 0
+    const atStart = (scroller?.scrollTop ?? 0) === 0
     if (atStart && rect.top >= top + inset && rect.top < bottom - inset) return
     const delta = rect.top - (top + margin)
     const line = delta === 0 ? undefined : clickedLine?.()
@@ -117,16 +119,16 @@ export function revealRectInViewport(
       line !== undefined && line.top < bottom && line.bottom > top
         ? { min: Math.min(0, Math.ceil(line.bottom - bottom)), max: Math.max(0, Math.floor(line.top - top)) }
         : undefined
-    scrollRevealBy(delta, margin, false, limit)
+    scrollRevealBy(scroller, delta, margin, false, limit)
     return
   }
   if (rect.bottom < top - height / 2 || rect.top > bottom + height / 2) {
-    scrollRevealBy(rect.top - (top + (height - rect.height) / 2), margin)
+    scrollRevealBy(scroller, rect.top - (top + (height - rect.height) / 2), margin)
     return
   }
-  if (rect.top < top + inset) scrollRevealBy(rect.top - (top + margin), margin)
+  if (rect.top < top + inset) scrollRevealBy(scroller, rect.top - (top + margin), margin)
   // An element taller than the content area keeps its start in view instead of its end.
-  else scrollRevealBy(Math.min(rect.bottom - (bottom - margin), rect.top - top), margin)
+  else scrollRevealBy(scroller, Math.min(rect.bottom - (bottom - margin), rect.top - top), margin)
 }
 
 /** Opening a grouped view centers its complete destination, or shows the start of an oversized block. */
@@ -145,8 +147,13 @@ export function centerRectInViewport(rect: DOMRect): void {
  * than two margins goes all the way there, so every way of reaching the document edge — walking,
  * `gg`, `G` — ends at the same offset instead of leaving a sliver of the margin unscrolled.
  */
-function scrollRevealBy(deltaY: number, margin: number, snapEnd = true, limit?: { min: number; max: number }): void {
-  const element = viewportScroller()
+function scrollRevealBy(
+  element: HTMLElement | undefined,
+  deltaY: number,
+  margin: number,
+  snapEnd = true,
+  limit?: { min: number; max: number },
+): void {
   let distance = deltaY
   if (element !== undefined && typeof element.scrollBy === 'function') {
     const max = element.scrollHeight - element.clientHeight
@@ -158,7 +165,7 @@ function scrollRevealBy(deltaY: number, margin: number, snapEnd = true, limit?: 
     else if (snapEnd && deltaY > 0 && target > max - margin * 2) distance = max - element.scrollTop
   }
   if (limit !== undefined) distance = Math.max(limit.min, Math.min(limit.max, distance))
-  if (distance !== 0 || limit === undefined) scrollViewportBy(distance)
+  if (distance !== 0 || limit === undefined) scrollViewportBy(distance, element)
 }
 
 /** The context kept beyond an element: one one-line row, capped at a quarter of the content area. */
@@ -167,8 +174,7 @@ export function contextMargin(_elementHeight: number, contentHeight: number): nu
 }
 
 /** Whether the content area is scrolled to its very start or very end. */
-export function viewportScrollEdges(): { atStart: boolean; atEnd: boolean } {
-  const element = viewportScroller()
+export function viewportScrollEdges(element = viewportScroller()): { atStart: boolean; atEnd: boolean } {
   if (element === undefined) return { atStart: true, atEnd: true }
   return {
     atStart: element.scrollTop <= 0,

@@ -30,6 +30,8 @@ import {
   createBooleanPreferenceStore,
   createNoteSizePreferenceStore,
   createWindowBoundsStore,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
   type AppearancePreferenceStore,
   type BooleanPreferenceStore,
   type WindowBounds,
@@ -274,12 +276,12 @@ function createMainWindow(quitWithoutSave: () => void): void {
   const windowBounds = createDebouncedWindowBoundsSaver(windowBoundsStore)
   const window = new BrowserWindow({
     ...(savedBounds ?? { width: 1000, height: 700 }),
-    minWidth: 640,
-    minHeight: 480,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     title: 'Tree',
     titleBarStyle: 'hidden',
-    // Equal leading and top insets center the 14-point controls in the 46-point location bar at the window's top.
-    trafficLightPosition: { x: 16, y: 16 },
+    // Center the 14-point controls in the 38-point location bar.
+    trafficLightPosition: { x: 16, y: 12 },
     disableAutoHideCursor: true,
     backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors, currentAppearance()),
     webPreferences: createWindowWebPreferences(join(__dirname, '../preload/index.js')),

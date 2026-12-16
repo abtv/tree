@@ -38,7 +38,7 @@ it('adds the current name only after the last heading line scrolls out and remov
   const title = container.querySelector('.current-parent-input')!
   const current = container.querySelector('.location-current')!
   const fade = () => getComputedStyle(container.querySelector('.tree-app')!, '::before').opacity
-  const height = title.getBoundingClientRect().height
+  const height = title.getBoundingClientRect().bottom - viewport.getBoundingClientRect().top
   expect(height).toBeGreaterThan(30)
   expect(current).toHaveTextContent(heading)
   expect(current).not.toBeVisible()

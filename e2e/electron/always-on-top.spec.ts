@@ -13,7 +13,7 @@ import {
 const alwaysOnTop = (app: ElectronApplication): Promise<boolean | undefined> =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isAlwaysOnTop())
 
-// src/renderer/sticky-bars.browser.test.tsx owns the pin's place in the status bar, its tooltip and the editor focus a
+// src/renderer/sticky-bars.browser.test.tsx owns the pin's place in the toolbar, its tooltip and the editor focus a
 // pin click keeps, in both editing modes; App.test.tsx owns the toggle and menu wiring. This case keeps the native window
 // flag, the Window menu item and the saved choice across a restart, through both the menu and the pin.
 // @requirement PRODUCT.md §2.2

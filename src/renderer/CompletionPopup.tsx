@@ -161,6 +161,17 @@ export function CompletionPopup({
     }
   }, [large, sizingEpoch, suggestions])
 
+  const open = presentation !== undefined
+  useLayoutEffect(() => {
+    if (!open || typeof ResizeObserver === 'undefined') return
+    const bar = document.querySelector('[data-desktop] .status-bar')
+    if (!bar) return
+    // A message changes the available height without resizing the window or the suggestion text.
+    const observer = new ResizeObserver(() => setViewportRevision((revision) => revision + 1))
+    observer.observe(bar)
+    return () => observer.disconnect()
+  }, [open])
+
   const left = presentation?.left
   const top = presentation?.top
   const rowTop = presentation?.rowTop
@@ -168,14 +179,16 @@ export function CompletionPopup({
   useLayoutEffect(() => {
     const element = container.current
     if (left === undefined || top === undefined || rowTop === undefined || element === null) return
-    const viewportHeight = document.documentElement.clientHeight
-    const availableHeight = Math.max(rowTop, viewportHeight - top)
+    const bar = document.querySelector('[data-desktop] .status-bar')
+    const viewportHeight = document.documentElement.clientHeight - (bar?.getBoundingClientRect().height ?? 0)
+    const above = bar ? Math.min(rowTop, viewportHeight) : rowTop
+    const availableHeight = Math.max(above, viewportHeight - top)
     element.style.maxHeight = `${Math.max(0, Math.min(COMPLETION_MAX_HEIGHT, availableHeight - 2))}px`
     const { width, height } = element.getBoundingClientRect()
     const placed = placeInViewport(
-      { left, top, rowTop },
+      { left, top, rowTop: above },
       { width, height },
-      { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight },
+      { width: document.documentElement.clientWidth, height: viewportHeight },
     )
     element.style.left = `${placed.left}px`
     element.style.top = `${placed.top}px`
@@ -257,7 +270,7 @@ export function CompletionPopup({
     if (selected?.getBoundingClientRect().height === bottom - top && element.scrollTop === scrollTop)
       revealWrapped.current = false
     if (element.scrollTop !== scrollTop) setScrollTop(element.scrollTop)
-  }, [left, top, rowTop, scrollTop, selectedIndex, wrapLayout])
+  }, [left, top, rowTop, scrollTop, selectedIndex, wrapLayout, viewportRevision])
 
   if (presentation === undefined) return null
   const { popup } = presentation

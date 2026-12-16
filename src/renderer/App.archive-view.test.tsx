@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { HISTORY_LIMIT } from '../application/editor-history'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 type Harness = Awaited<ReturnType<typeof createAppHarness>>
 
 const vimModeBadge = () => document.querySelector('.status-controls .vim-mode')
+
+beforeEach(() => {
+  // jsdom has no scrolling. The real Archive scroller is exercised in trash.spec.ts.
+  vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
+})
 
 /** Opens Archive in the main view as the user does from notes: through its Search destination. */
 async function showArchive(f: Harness): Promise<void> {
@@ -432,16 +437,16 @@ it.each([
 })
 
 // @requirement PRODUCT.md §27.6
-it('keeps the pin after the mode badge across notes and Archive', async () => {
+it('keeps the same toolbar pin across notes and Archive', async () => {
   const f = await openDeletedNodes()
-  const controls = () => Array.from(document.querySelectorAll('.status-controls .vim-mode, .always-on-top-toggle'))
+  const toolbarPin = () => document.querySelector('.window-pin .always-on-top-toggle')
   const pin = screen.getByRole('button', { name: 'Pin window on top' })
 
-  expect(controls().at(-1)).toBe(pin)
+  expect(toolbarPin()).toBe(pin)
   await f.toNotes()
-  expect(controls().at(-1)).toBe(pin)
+  expect(toolbarPin()).toBe(pin)
   await f.toArchive()
-  expect(controls().at(-1)).toBe(pin)
+  expect(toolbarPin()).toBe(pin)
 })
 
 // @requirement PRODUCT.md §27.6

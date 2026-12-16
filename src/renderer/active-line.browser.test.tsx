@@ -124,8 +124,8 @@ it('tints only the active line of wrapped Archive text and follows both selectio
 it.each([false, true])(
   'keeps the last wrapped line active through an empty sibling, undo and resize (Vim %s)',
   async (vimEnabled) => {
-    // The original 500px content area sits below the 46px desktop strip.
-    await page.viewport(1157, 546)
+    // The original 500px content area sits below the 38px desktop strip.
+    await page.viewport(1157, 538)
     const text = 'word '.repeat(44) + 'end.'
     const { container } = await renderApp({
       vimEnabled,
@@ -203,7 +203,7 @@ it.each([false, true])(
 
     await expectLastLine()
     for (const width of [780, 1157]) {
-      await page.viewport(width, 546)
+      await page.viewport(width, 538)
       await expectLastLine()
     }
 

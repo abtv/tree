@@ -10,8 +10,8 @@ export interface WindowBounds {
   height: number
 }
 
-const MIN_WIDTH = 640
-const MIN_HEIGHT = 480
+export const MIN_WINDOW_WIDTH = 480
+export const MIN_WINDOW_HEIGHT = 320
 
 export interface WindowBoundsStore {
   load(): WindowBounds | null
@@ -81,8 +81,8 @@ export function isValidWindowBounds(value: unknown): value is WindowBounds {
     Number.isFinite(bounds.y) &&
     Number.isFinite(bounds.width) &&
     Number.isFinite(bounds.height) &&
-    bounds.width >= MIN_WIDTH &&
-    bounds.height >= MIN_HEIGHT
+    bounds.width >= MIN_WINDOW_WIDTH &&
+    bounds.height >= MIN_WINDOW_HEIGHT
   )
 }
 

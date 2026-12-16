@@ -314,6 +314,49 @@ test.describe('Archive in standard editing', () => {
 test.describe('Archive Vim navigation', () => {
   test.use({ editingMode: 'vim' })
 
+  // @requirement PRODUCT.md §20.8
+  // Real wrapped rows change the windowed list height after a distant jump.
+  test('reveals the Archive caret after jumps and a clamped k', { tag: '@render' }, async ({ userDataDir }) => {
+    const trash = Array.from({ length: 150 }, (_, i) =>
+      note('old-' + i, 'Create a new project with a long wrapping title '.repeat(3) + i),
+    )
+    seedDocument(userDataDir, {
+      document: { roots: [notebook], trash },
+      location: { currentParentId: null, selectedNodeId: notebook.id },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+    await setMainWindowBounds(app, { width: 480, height: 320 })
+    await openTrash(window)
+    const list = outline(window)
+    const offset = () => list.evaluate((element) => element.scrollTop)
+    const caret = (i: number) => list.locator(`[data-read-only-node="old-${i}"] .row-caret`)
+
+    await window.keyboard.type('G')
+
+    const last = list.locator('[data-read-only-node="old-149"]')
+    await expect(last).toBeFocused()
+    expect(
+      await last.evaluate((row) => row.clientHeight / parseFloat(getComputedStyle(row).lineHeight)),
+    ).toBeGreaterThan(1)
+    // Let the virtual list commit its measured heights before checking the destination.
+    await window.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+    await expect(caret(149)).toBeInViewport({ ratio: 1 })
+
+    await window.keyboard.type('gg')
+
+    await expect(caret(0)).toBeInViewport({ ratio: 1 })
+    await expect.poll(offset).toBe(0)
+
+    await list.evaluate((element) => element.scrollTo(0, 46))
+    await expect.poll(offset).toBe(46)
+    await window.keyboard.press('k')
+
+    await expect.poll(offset).toBe(0)
+    await expect(caret(0)).toBeInViewport({ ratio: 1 })
+  })
+
   // @requirement PRODUCT.md §27.6
   // The notes editor stays mounted and inert. Only a real window verifies the returning row owns focus.
   test('keeps the Archive caret after a background deletion', { tag: '@input' }, async ({ userDataDir }, testInfo) => {
@@ -814,7 +857,7 @@ test.describe('Archive Vim navigation', () => {
       const vimMode = window.locator('.status-controls .vim-mode')
       await expect(list.getByText('Field notes', { exact: true })).toBeFocused()
       expect(await pin.evaluate((button) => button.getBoundingClientRect().left)).toBe(pinLeft)
-      expect(await vimMode.evaluate((badge) => badge.getBoundingClientRect().right)).toBeLessThan(pinLeft)
+      expect(await vimMode.evaluate((badge) => innerWidth - badge.getBoundingClientRect().right)).toBe(24)
       await window.screenshot({ path: testInfo.outputPath('deleted-status.png') })
 
       await window.keyboard.press('Enter')

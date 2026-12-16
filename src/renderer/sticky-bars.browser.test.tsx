@@ -67,9 +67,96 @@ it('keeps the location toolbar at the top while only the content below it scroll
   expect(bar.clientWidth).toBe(document.documentElement.clientWidth)
 })
 
+// @requirement PRODUCT.md §20.2.7
+it('overlays a wrapped error without moving scrolled notes in a small standard window', async () => {
+  await page.viewport(480, 320)
+  const { container, store } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: Array.from({ length: 90 }, (_, index) => ({ id: `r${index}`, text: `Root ${index}`, children: [] })),
+    },
+    location: { currentParentId: null, selectedNodeId: 'r0' },
+  })
+  await editorAt(container, 1)
+  const viewport = scrollContent(container)
+  await expect.poll(() => viewport.scrollTop).toBe(1500)
+  const bar = container.querySelector('.status-bar')!
+  expect(bar.getBoundingClientRect().height).toBe(0)
+  const before = viewport.getBoundingClientRect()
+
+  store.reportError(new Error('Could not finish the operation. '.repeat(4)))
+
+  await expect.poll(() => bar.getBoundingClientRect().height).toBeGreaterThan(27)
+  expect(bar.getBoundingClientRect().bottom).toBe(innerHeight)
+  expect(viewport.getBoundingClientRect()).toEqual(before)
+  expect(viewport.scrollTop).toBe(1500)
+
+  await userEvent.click(button(container, 'Tree shortcuts'))
+  const help = page.getByRole('dialog', { name: 'Tree shortcuts' })
+  await expect.element(help).toBeVisible()
+  expect(help.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top)
+})
+
+// @requirement PRODUCT.md §20.2.7
+it('keeps the branch menu above a message that wraps while the menu is open', async () => {
+  await page.viewport(480, 320)
+  const { container, store } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'n', text: 'Work', children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  const bar = container.querySelector('.status-bar')!
+  await page.getByRole('button', { name: 'Actions for Work' }).click()
+  const menu = page.getByRole('menu', { name: 'Branch actions' })
+  await expect.element(menu).toBeVisible()
+
+  store.reportError(new Error('Could not finish the operation. '.repeat(4)))
+
+  await expect.poll(() => bar.getBoundingClientRect().height).toBeGreaterThan(27)
+  await expect
+    .poll(() => menu.element().getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(bar.getBoundingClientRect().top)
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(editor)
+})
+
+// @requirement PRODUCT.md §20.2.7
+// @requirement PRODUCT.md §20.16.5
+it('keeps the selected wrapped keyword visible when a message shortens the popup', async () => {
+  await page.viewport(480, 320)
+  const keywords = Array.from({ length: 50 }, (_, i) => 'Project ' + 'planning notes '.repeat(5) + i)
+  const { container, store } = await renderApp({
+    vimEnabled: false,
+    document: {
+      roots: [
+        { id: 'a', text: 'Title', children: [] },
+        { id: 'b', text: '', children: [] },
+      ],
+      keywords,
+    },
+    location: { currentParentId: null, selectedNodeId: 'b' },
+  })
+  await editorAt(container, 2)
+  await userEvent.keyboard('Pro{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+  const popup = container.querySelector<HTMLElement>('.date-popup')!
+  const selected = () => popup.querySelector('[aria-selected="true"]')!
+  await expect.poll(() => popup.scrollTop).toBeGreaterThan(0)
+  const option = selected().textContent
+  expect(selected().getBoundingClientRect().height).toBeGreaterThan(25)
+  const height = popup.clientHeight
+
+  store.reportError(new Error('Could not finish the operation. '.repeat(4)))
+
+  await expect.poll(() => popup.clientHeight).toBeLessThan(height)
+  await expect
+    .poll(() => selected().getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(popup.getBoundingClientRect().bottom)
+  expect(selected().textContent).toBe(option)
+})
+
 describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mode) => {
   // @requirement PRODUCT.md §20.2.7
-  it('stays below the scrolling content', async () => {
+  it('reserves space below the scrolling content only for Vim', async () => {
     const { container } = await renderApp({
       vimEnabled: mode === 'vim',
       document: {
@@ -86,12 +173,12 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
     await expect.poll(() => viewport.scrollTop).toBeGreaterThan(500)
     const status = container.querySelector('.status-bar')!.getBoundingClientRect()
 
-    expect(status.bottom).toBe(innerHeight)
-    // The content area ends exactly where the status bar begins, so its scrollbar never reaches it.
-    expect(viewport.getBoundingClientRect().bottom).toBe(status.top)
+    expect(viewport.getBoundingClientRect().bottom).toBe(innerHeight - status.height)
 
     const indicator = container.querySelector<HTMLElement>('[aria-label="Vim mode"]')
     if (mode === 'vim') {
+      expect(status.bottom).toBe(innerHeight)
+      expect(status.height).toBe(27)
       const bounds = indicator!.getBoundingClientRect()
 
       expect(bounds.top).toBeGreaterThanOrEqual(status.top)
@@ -99,6 +186,7 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
       // The indicator is not editable text, so the pointer over it must not become the text-editing I-beam.
       expect(getComputedStyle(indicator!).cursor).toBe('default')
     } else {
+      expect(status.height).toBe(0)
       expect(indicator).toBeNull()
     }
   })
@@ -106,7 +194,7 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
   // The pin's layout and its focus behavior moved from e2e/electron/always-on-top.spec.ts, which keeps the native
   // window flag, the Window menu item and their restoration after a restart.
   // @requirement PRODUCT.md §2.2
-  it('ends with the pin, whose tooltip opens above it inside the window while the pointer is over it', async () => {
+  it('keeps the pin in the toolbar with its tooltip below it', async () => {
     const { container } = await renderApp({
       vimEnabled: mode === 'vim',
       document: { roots: [{ id: 'root', text: 'abc', children: [] }] },
@@ -125,18 +213,18 @@ describe.each(['vim', 'standard'] as const)('the status bar in %s editing', (mod
     expect(tooltip.textContent).toBe('Pin window on top')
     const tip = tooltip.getBoundingClientRect()
     const pin = toggle.getBoundingClientRect()
-    const status = container.querySelector('.status-bar')!.getBoundingClientRect()
+    const toolbar = container.querySelector('.location-bar')!.getBoundingClientRect()
 
     expect(tip.left).toBeGreaterThanOrEqual(0)
     expect(tip.right).toBeLessThanOrEqual(innerWidth)
-    expect(tip.bottom).toBeLessThanOrEqual(pin.top)
-    expect(pin.top).toBeGreaterThanOrEqual(status.top)
-    expect(pin.bottom).toBeLessThanOrEqual(status.bottom)
-    expect(status.right - pin.right).toBeLessThanOrEqual(13)
-    const indicator = container.querySelector<HTMLElement>('[aria-label="Vim mode"]')
-    // The mode indicator sits immediately before the pin; standard editing shows none.
-    if (mode === 'vim') expect(indicator!.getBoundingClientRect().right + 12).toBe(pin.left)
-    else expect(indicator).toBeNull()
+    expect(tip.top).toBeGreaterThanOrEqual(pin.bottom)
+    expect(pin.top + pin.height / 2).toBe(toolbar.top + toolbar.height / 2)
+    expect(toolbar.right - pin.right).toBe(12)
+    expect(getComputedStyle(toggle.closest('.window-pin')!, '::before').height).toBe('15px')
+    if (mode === 'vim') {
+      const indicator = container.querySelector<HTMLElement>('[aria-label="Vim mode"]')!
+      expect(innerWidth - indicator.getBoundingClientRect().right).toBe(24)
+    }
 
     await userEvent.unhover(toggle)
 

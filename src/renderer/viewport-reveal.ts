@@ -28,6 +28,7 @@ function attachmentRevealRect(row: Element, line: DOMRect): DOMRect {
 }
 
 interface RevealIntent {
+  scroller?: HTMLElement
   element: () => Element | undefined
   keepContext: boolean
   isCurrent: () => boolean
@@ -57,8 +58,9 @@ export function createViewportReveal() {
     releaseFrame = undefined
   }
 
+  const currentViewport = () => intent?.scroller ?? viewportScroller()
   const metrics = () => {
-    const viewport = viewportScroller()
+    const viewport = currentViewport()
     return {
       top: viewport?.scrollTop ?? 0,
       max: viewport === undefined ? 0 : viewport.scrollHeight - viewport.clientHeight,
@@ -124,7 +126,8 @@ export function createViewportReveal() {
     observer.disconnect()
     observedElement = element
     // Three targets regardless of document size: destination, content and the fixed viewport.
-    for (const target of new Set([row ?? element, viewportContent(), viewportScroller()])) {
+    const viewport = currentViewport()
+    for (const target of new Set([row ?? element, viewport?.firstElementChild ?? viewportContent(), viewport])) {
       if (target !== undefined) observer.observe(target)
     }
   }
@@ -138,7 +141,7 @@ export function createViewportReveal() {
     element: () => HTMLElement | undefined,
     cursor: number,
     isCurrent: () => boolean,
-    options?: { rowIfFits: string; keepContext: boolean; attachment?: boolean },
+    options?: { rowIfFits: string; keepContext: boolean; attachment?: boolean } | { scroller: HTMLElement },
   ): void => {
     cancel()
     intent = { element, cursor, keepContext: true, isCurrent, ...options }
@@ -221,7 +224,7 @@ export function createViewportReveal() {
       correct()
     }
     const unsubscribeLayout = onViewportLayout(correct)
-    const unsubscribeScroll = onViewportScroll(onScroll)
+    const unsubscribeScroll = onViewportScroll(onScroll, currentViewport)
     for (const type of ['wheel', 'touchstart'])
       document.addEventListener(type, cancel, { capture: true, passive: true })
     document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })

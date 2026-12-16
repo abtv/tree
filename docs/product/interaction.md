@@ -86,7 +86,9 @@ The window's top strip holds the window controls (close, minimize, zoom) and the
 * While the sidebar (§27.4) is shown, the window controls and the sidebar button sit at its top and the path starts at its right edge. While it is hidden, the path starts after the window controls and the sidebar button, past a short divider.
 * The strip outside the controls and location path drags the window. Each button takes clicks over its whole area. The window controls keep their standard behavior.
 
-The window controls are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.
+The desktop strip is 38px tall. A thin line separates it from the content, matching the top of the status bar. Notes leave 8px above the heading and keep top-level rows aligned with children under a one-line heading. Short dividers flank Undo and Redo as a group. Windows up to 510px wide omit these two buttons.
+
+The window controls and toolbar icons are centered vertically in the strip, level with the location path. The position is set for controls 60 by 14 points in size, as current macOS draws them; with controls of another size the centering differs slightly.
 
 The dark appearance uses a palette adapted from the Emacs port of the Zenburn color scheme, `zenburn-emacs` (<https://github.com/bbatsov/zenburn-emacs>), not from the original Vim theme: a warm gray document surface, soft off-white text, and muted accent colors.
 
@@ -110,13 +112,13 @@ In Gray and White, the Normal and Insert badges, and the `READ ONLY` badge of Ar
 
 In the dark appearance, Vim mode indicators share a dark gray background and use muted text colors from the document palette: green for Normal, cyan for Insert, sandy yellow for Visual and whole-node Visual, and red for Replace. The Visual indicators retain the shared selection highlight pair.
 
-The active state of the status-bar pin takes its colors from the palette of the current appearance: the same warm surface tone as a hovered disclosure chevron behind the ordinary text color, so it reads as part of the light cream palette and of the dark Zenburn palette alike. Its hover text and focus outline use the hover-text and secondary colors of that palette.
+The active state of the toolbar pin takes its colors from the palette of the current appearance: the same warm surface tone as a hovered disclosure chevron behind the ordinary text color, so it reads as part of the light cream palette and of the dark Zenburn palette alike. Its hover text and focus outline use the hover-text and secondary colors of that palette.
 
 ### 20.6 Scroll Edges
 
-Content scrolls at pixel granularity, so a row can be cut where the content area meets the location bar (§2.2) or the status bar (§20.2). A cut row fades into the document background toward that edge instead of ending in a hard line through its text.
+Content scrolls at pixel granularity, so a row can be cut at the top or bottom edge of the visible content (§2.2, §20.2). A cut row fades into the document background toward that edge instead of ending in a hard line through its text.
 
-The top fade shows while content is scrolled beneath the location bar, and the bottom fade shows while more content lies below the status bar. At the start of the document there is no top fade, at its end there is no bottom fade, and content that fits the window shows neither. Each fade is shorter than one text row and no taller than the capped context of §20.8, leaves the scrollbar uncovered, and does not intercept the pointer: clicking, selecting, and dragging behave inside it exactly as elsewhere. The fade strength follows the scroll position directly, reaching full strength within the first few pixels scrolled away from an edge.
+The top fade shows while content is scrolled beneath the location bar, and the bottom fade shows while more content lies below the visible area. At the start of the document there is no top fade, at its end there is no bottom fade, and content that fits the window shows neither. Each fade is shorter than one text row and no taller than the capped context of §20.8, leaves the scrollbar uncovered, and does not intercept the pointer: clicking, selecting, and dragging behave inside it exactly as elsewhere. The fade strength follows the scroll position directly, reaching full strength within the first few pixels scrolled away from an edge.
 
 The edges stay flat: the bars cast no shadow onto the content. A shadow would make the bars look raised above the content, a depth the otherwise flat interface has nowhere else, and it would still show the cut text.
 
@@ -128,7 +130,7 @@ A difference between paths is allowed only where this document records it and it
 
 ### 20.8 Keeping the Selection in View
 
-The content area is the scrolling region between the location bar and the status bar (§2.2, §20.2). When the selection or the caret moves to another node, the content scrolls so the destination is visible and the position it ends in does not depend on the key or direction that led there.
+The content area extends from the location bar to the permanent status bar or the window bottom (§2.2, §20.2). When the selection or the caret moves to another node, the content scrolls so the destination is visible and the position it ends in does not depend on the key or direction that led there.
 
 Going back to the node the user entered from (§7.1) is the exception: its row returns to the window position it had before entering, within the limits §7.1 states, instead of following the rules below.
 
@@ -152,6 +154,7 @@ A destination more than half the height of the content area beyond its nearest e
 
 * When a move in one direction would stop within two contexts of the start or end of the content, the content scrolls all the way to that edge.
 * Whole-node boundary navigation (`gg`/`G`) reaches the document start for the first node, including when it is taller than the area between the contexts. It reaches the document end for the last node when that node fits between the contexts; otherwise its visible start takes priority over reaching the end.
+* In Archive, Normal text motions reveal the caret line in the Archive list, including when `k` stays on the first line after manual scrolling. Keep that line visible as wrapped rows finish layout.
 * For Normal text-line navigation, reaching the first or last node is not itself an edge destination: the caret's line remains visible while traversing that node. Reaching its first or final text line uses the same directional document-edge snapping rule.
 * The content never scrolls against the direction of the move.
 * At the start or end of the content the selected node may lie closer to the edge than the context, because nothing can scroll further.

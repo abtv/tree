@@ -120,11 +120,11 @@ test(
     // The Replace badge and the pin tooltip use the palette's muted fills, not saturated blocks.
     await window.keyboard.press('Shift+R')
     await expect(window.getByLabel('Vim mode')).toHaveText('REPLACE')
-    await window.locator('.status-tooltip-anchor').last().hover()
-    await expect(window.locator('.status-tooltip').last()).toBeVisible()
+    await window.locator('.window-pin button').hover()
+    await expect(window.locator('.window-pin .status-tooltip')).toBeVisible()
     const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     await expect(window).toHaveScreenshot('gray-replace-tooltip.png', {
-      clip: { x: size.width - 360, y: size.height - 72, width: 360, height: 72 },
+      clip: { x: size.width - 360, y: 0, width: 360, height: size.height },
     })
     await window.mouse.move(10, 200)
     await window.keyboard.press('Escape')

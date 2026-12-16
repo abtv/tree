@@ -75,7 +75,8 @@ vi.mock('../../infrastructure/main/emoji-history', () => ({
     return mocks.history
   },
 }))
-vi.mock('../../infrastructure/main/window-state', () => ({
+vi.mock('../../infrastructure/main/window-state', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../infrastructure/main/window-state')>()),
   createBooleanPreferenceStore: (path: string) => {
     mocks.preferencePath('boolean', path)
     return mocks.booleanStore
@@ -1363,11 +1364,11 @@ describe('desktop entry wiring', () => {
     expect(options).toEqual({
       width: 1000,
       height: 700,
-      minWidth: 640,
-      minHeight: 480,
+      minWidth: 480,
+      minHeight: 320,
       title: 'Tree',
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 16, y: 16 },
+      trafficLightPosition: { x: 16, y: 12 },
       disableAutoHideCursor: true,
       backgroundColor: '#fff',
       webPreferences: { preload: expect.stringMatching(/preload\/index\.js$/), sandbox: true },

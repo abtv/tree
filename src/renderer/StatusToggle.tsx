@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/** A pressed-state button in the status bar with an application-drawn tooltip naming its action. */
+/** A pressed-state button in the toolbar with an application-drawn tooltip naming its action. */
 export function StatusToggle({
   active,
   label,

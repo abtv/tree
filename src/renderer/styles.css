@@ -434,15 +434,9 @@ body:not(.node-drag-active) .location-link:hover {
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  margin-right: 10px;
 }
 
-/* The pin ends the status bar while Vim editing is disabled and its mode indicator is absent. */
-.status-tooltip-anchor:last-child {
-  margin-right: 0;
-}
-
-/* Opens above the status bar and ends at the toggle's right edge, so it stays inside the window. */
+/* Align the tooltip with the toggle's right edge to keep it inside the window. */
 .status-tooltip {
   position: absolute;
   right: 0;
@@ -1157,7 +1151,7 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
   font: inherit;
 }
 
-/* Left-side messages leave room for the mode indicator and pin on the right. */
+/* Left-side messages leave room for the mode indicator on the right. */
 .status-bar-spacer {
   margin-right: auto;
 }

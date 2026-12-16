@@ -73,12 +73,15 @@ test(
     ))!
     const controlSize = 14
     const toggle = window.getByRole('button', { name: /Sidebar$/ })
-    expect(controls).toEqual({ x: 16, y: 16 })
+    expect(controls).toEqual({ x: 16, y: 12 })
 
     for (const shown of [true, false]) {
       await expect(toggle).toHaveAttribute('aria-expanded', String(shown))
       const rect = (await toggle.boundingBox())!
       const home = (await window.locator('.location-root').boundingBox())!
+      const pin = (await window.locator('.always-on-top-toggle').boundingBox())!
+      expect(pin.y + pin.height / 2).toBe(controls.y + controlSize / 2)
+      expect(await excludes(pin.x, pin.y, pin.width, pin.height), 'whole pin target').toEqual([true, true])
       expect(await excludes(450, 16, 6, 6), 'control: title strip accepts window drags').toEqual([false, false])
       expect(await excludes(420, 140, 6, 6), 'control: editor receives clicks').toEqual([true, true])
       expect

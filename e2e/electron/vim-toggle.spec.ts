@@ -89,11 +89,12 @@ test.describe('Vim editing toggle', () => {
       await expect(window.getByLabel('Vim mode')).toHaveCount(0)
       expect(readVimPreference(userDataDir)).toBeUndefined()
 
-      // Only the pin remains in the status bar while the mode indicator is absent.
-      const statusBox = (await window.locator('.status-bar').boundingBox())!
+      await expect(window.locator('.status-bar')).toBeHidden()
+      const toolbar = (await window.locator('.location-bar').boundingBox())!
       const pinBox = (await window.getByRole('button', { name: 'Pin window on top' }).boundingBox())!
 
-      expect(statusBox.x + statusBox.width - (pinBox.x + pinBox.width)).toBeLessThanOrEqual(13)
+      expect(pinBox.y + pinBox.height).toBeLessThanOrEqual(toolbar.y + toolbar.height)
+      expect(toolbar.x + toolbar.width - (pinBox.x + pinBox.width)).toBeLessThanOrEqual(13)
     },
   )
 
@@ -278,7 +279,7 @@ test.describe('Vim editing toggle', () => {
   )
 
   test(
-    'renders the status bar with and without a mode indicator in both appearances',
+    'shows the status bar only in Vim when idle in both appearances',
     {
       tag: ['@boundary', '@render'],
     },
@@ -289,7 +290,9 @@ test.describe('Vim editing toggle', () => {
 
       await window.mouse.move(5, 5)
 
-      await expect(statusBar).toHaveScreenshot('vim-toggle-off-light.png')
+      const clip = await window.evaluate(() => ({ x: 0, y: innerHeight - 27, width: innerWidth, height: 27 }))
+      await expect(statusBar).toBeHidden()
+      await expect(window).toHaveScreenshot('vim-toggle-off-light.png', { clip })
 
       await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
       await window.mouse.move(5, 5)
@@ -303,7 +306,8 @@ test.describe('Vim editing toggle', () => {
       await clickApplicationMenuItem(app, 'Edit', 'Vim Editing')
       await window.mouse.move(5, 5)
 
-      await expect(statusBar).toHaveScreenshot('vim-toggle-off-dark.png')
+      await expect(statusBar).toBeHidden()
+      await expect(window).toHaveScreenshot('vim-toggle-off-dark.png', { clip })
     },
   )
 })

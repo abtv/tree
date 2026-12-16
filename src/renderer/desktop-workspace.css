@@ -51,7 +51,7 @@
 /* The native title bar is hidden, and the location bar fills the window's top strip beside the window controls, as a
    macOS toolbar does (`docs/PRODUCT.md` §20.5). Its empty space drags the window; the path keeps its clicks. */
 .tree-app {
-  --location-bar-height: calc(2 * var(--window-button-inset) + var(--window-button-size));
+  --location-bar-height: 38px;
   --toolbar-button-size: 32px;
   --toolbar-button-start: calc(var(--window-button-inset) * 1.5 + var(--window-buttons-width));
   timeline-scope: --content-scroll, --note-heading;
@@ -69,6 +69,7 @@
 /* Let the editable heading finish the path until its last line scrolls out of view. */
 .tree-app:has(> .scroll-viewport:not([inert])) > .location-bar {
   border-bottom: 0;
+  box-shadow: inset 0 -1px var(--color-location-border);
 }
 .tree-app:has(> .scroll-viewport:not([inert])) .location-segment:has(> .location-current) {
   visibility: hidden;
@@ -99,10 +100,10 @@
 .tree-app:not(.tree-app-sidebar):has(> .sidebar-toggle) .location-root::after {
   content: '';
   position: absolute;
-  inset-block: 7px;
+  inset-block: calc((var(--toolbar-button-size) - 15px) / 2);
   inset-inline-start: calc(var(--toolbar-button-gap) / -2);
   width: 1px;
-  background: color-mix(in srgb, var(--color-text) 22%, transparent);
+  background: var(--workspace-hairline);
   pointer-events: none;
   -webkit-app-region: drag;
 }
@@ -298,8 +299,50 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   left: 10px;
   margin: 0;
 }
-.always-on-top-toggle:not(.always-on-top-toggle-active) {
-  color: var(--color-shell-text);
+.status-bar-overlay {
+  position: absolute;
+  inset: auto 0 0 var(--sidebar-width, 0px);
+  z-index: 4;
+}
+/* Keep the notification producers mounted so they can display the next message. */
+.status-bar-overlay:not(:has(.status-notifications > *, .status-controls > :not(.status-bar-spacer))) {
+  display: none;
+}
+.window-pin {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  height: var(--location-bar-height);
+  display: flex;
+  align-items: center;
+  z-index: 6;
+  -webkit-app-region: no-drag;
+  color: var(--workspace-muted);
+}
+.tree-app:has(.window-pin):not(:has(.outline-tools)) .location-bar {
+  padding-right: 60px;
+}
+.window-pin::before {
+  content: '';
+  width: 1px;
+  height: 15px;
+  margin-right: 8px;
+  background: var(--workspace-hairline);
+}
+.window-pin .always-on-top-toggle {
+  width: 31px;
+  height: 31px;
+  border-radius: 6px;
+}
+@media (max-width: 680px) {
+  .window-pin .always-on-top-toggle {
+    width: 27px;
+  }
+}
+.window-pin .status-tooltip {
+  top: calc(100% + 4px);
+  bottom: auto;
+  font-family: var(--workspace-font);
 }
 .command-shortcut,
 .command-input-line > span,
@@ -316,9 +359,13 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .location-root {
   margin-inline-end: 8px;
 }
+.sidebar-toggle svg {
+  width: 18px;
+  height: 14px;
+}
 .location-root svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 .location-root:only-child,
 .location-root + .location-segment > .location-separator {
@@ -361,11 +408,11 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   padding-bottom: 0;
 }
 .scroll-viewport .editor-shell:not(.editor-shell-top-level) {
-  padding-top: 0;
+  padding-top: 8px;
 }
 .editor-shell-top-level {
   /* Keep root rows level with children below a one-line focused heading. */
-  padding-top: calc(var(--heading-line) + var(--workspace-row-gap));
+  padding-top: calc(8px + var(--heading-line) + var(--workspace-row-gap));
 }
 .read-only-outline .editor-shell-top-level {
   padding-top: calc(10px + var(--heading-line) + var(--workspace-row-gap));

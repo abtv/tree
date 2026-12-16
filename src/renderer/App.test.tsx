@@ -2330,7 +2330,7 @@ describe('App', () => {
     expect(document.querySelectorAll('.node-row-visual-selected')).toHaveLength(0)
   })
 
-  it('toggles the always-on-top setting from the status bar', async () => {
+  it('toggles the always-on-top setting from the toolbar', async () => {
     const store = createStore()
 
     await act(async () => {
@@ -2342,10 +2342,9 @@ describe('App', () => {
     const toggle = await screen.findByRole('button', { name: 'Pin window on top' })
 
     expect(toggle.parentElement?.querySelector('.status-tooltip')).toHaveTextContent('Pin window on top')
-    expect(toggle.closest('footer.status-bar')).not.toBeNull()
-    expect(toggle.closest('.location-bar')).toBeNull()
-    expect(screen.getByLabelText('Vim mode').nextElementSibling).toBe(toggle.parentElement)
-    expect(toggle.closest('.status-controls')?.lastElementChild).toBe(toggle.parentElement)
+    expect(toggle.closest('.window-pin')).not.toBeNull()
+    expect(toggle.closest('footer.status-bar')).toBeNull()
+    expect(screen.getByLabelText('Vim mode').nextElementSibling).toBeNull()
 
     fireEvent.click(toggle)
 
