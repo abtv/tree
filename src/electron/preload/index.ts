@@ -131,6 +131,7 @@ export const treeApi: DesktopTreeApi = {
     ipcRenderer.on(ipcEvents.appearanceChanged, handler)
     return () => ipcRenderer.removeListener(ipcEvents.appearanceChanged, handler)
   },
+  firstContentReady: () => invoke(ipcChannels.firstContentReady),
   setRendererModalOpen: (open) => invoke(ipcChannels.setRendererModalOpen, open),
   onAboutRequested: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, ...args: unknown[]): void => {

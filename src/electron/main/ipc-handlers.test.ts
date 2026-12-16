@@ -83,6 +83,7 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
   const runUpdateCommand = vi.fn()
   const appUpdates = { check: vi.fn(async () => undefined), confirm: vi.fn(), isApplying: vi.fn(() => false) }
   const dependencies: IpcHandlerDependencies = {
+    firstContentReady: vi.fn(),
     getUpdateCommands,
     runUpdateCommand,
     setRendererModalOpen,
@@ -152,6 +153,25 @@ function createHarness(configure?: (dependencies: IpcHandlerDependencies) => voi
 }
 
 describe('main IPC handlers', () => {
+  it('accepts first content only from the trusted main frame without arguments', () => {
+    const ready = vi.fn()
+    const { handlers } = createHarness((deps) => {
+      deps.firstContentReady = ready
+    })
+    const notify = handlers.get('tree:first-content-ready')!
+    const senderFrame = { url: rendererUrl }
+    const sender = { mainFrame: senderFrame } as NonNullable<IpcInvokeEvent['sender']>
+
+    expect(() => notify({ senderFrame: { url: 'about:blank' }, sender })).toThrow('Untrusted')
+    expect(() => notify({ senderFrame, sender }, true)).toThrow('no arguments')
+    expect(() => notify({ senderFrame: { ...senderFrame }, sender })).toThrow('main frame')
+    expect(() => notify({ senderFrame })).toThrow('main frame')
+    expect(ready).not.toHaveBeenCalled()
+
+    expect(notify({ senderFrame, sender })).toBeUndefined()
+    expect(ready).toHaveBeenCalledExactlyOnceWith(sender)
+  })
+
   it('rejects an overlong update acknowledgment before forwarding it', () => {
     const f = createHarness()
     const event = { senderFrame: { url: rendererUrl } }

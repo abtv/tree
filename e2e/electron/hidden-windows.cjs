@@ -47,12 +47,18 @@ function enableHiddenWindows() {
   deny(electron.shell, ['openExternal', 'openPath', 'showItemInFolder'])
 
   const OriginalBrowserWindow = electron.BrowserWindow
+  const presentations = new WeakMap()
+  globalThis.__treePresentation = (window) => presentations.get(window)
 
   function HiddenBrowserWindow(options = {}) {
     const window = new OriginalBrowserWindow({ ...options, show: false })
     // A second instance or Cmd+0 can surface an existing window long after construction.
     // Keep the application's activation path intact up to the native presentation calls.
-    window.show = () => {}
+    const presentation = { initiallyHidden: options.show === false, shows: 0 }
+    presentations.set(window, presentation)
+    window.show = () => {
+      presentation.shows++
+    }
     window.showInactive = () => {}
     window.focus = () => {}
     window.restore = () => {}

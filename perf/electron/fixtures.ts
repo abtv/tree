@@ -111,6 +111,17 @@ export async function launchTree(
     await observeSaveErrors(app, window)
     await expect(window.locator('main.tree-app')).toBeVisible()
     await expect(window.getByRole('textbox').first()).toBeVisible()
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows()[0]!
+      if (main.isVisible()) return
+      return new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Main window did not appear')), 5000)
+        main.once('show', () => {
+          clearTimeout(timeout)
+          resolve()
+        })
+      })
+    })
     if (vimEnabled && options.initialMode !== 'normal') {
       await window.keyboard.press('i')
       await expect(window.getByLabel('Vim mode')).toHaveText('INSERT')

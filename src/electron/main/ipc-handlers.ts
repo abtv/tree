@@ -43,6 +43,7 @@ export interface IpcMain {
 }
 
 export interface IpcHandlerDependencies {
+  firstContentReady: (sender: WebContents) => void
   imageToText?: { recognize(read: () => Promise<Uint8Array | null>): Promise<string[]>; cancel(): void }
   askAgent?: (
     prompt: string,
@@ -89,6 +90,7 @@ export interface IpcHandlerDependencies {
 }
 
 export function registerIpcHandlers({
+  firstContentReady,
   imageToText,
   getAgentEnabled,
   askAgent,
@@ -183,6 +185,13 @@ export function registerIpcHandlers({
       event.sender?.removeListener('render-process-gone', cancel)
       event.sender?.removeListener('did-start-loading', cancel)
     }
+  })
+
+  ipcMain.handle(ipcChannels.firstContentReady, (event, ...args) => {
+    requireTrustedRenderer(event)
+    requireNoArguments(args)
+    if (!event.sender || event.senderFrame !== event.sender.mainFrame) throw new Error('Expected the main frame.')
+    firstContentReady(event.sender)
   })
 
   ipcMain.handle(ipcChannels.setRendererModalOpen, (event, open, ...args) => {

@@ -57,6 +57,7 @@ import type { WorkspaceMenuCommand, WorkspaceMenuState } from '../shared/ipc'
 
 interface AppProps {
   startupPreferences?: EditingPreferences
+  onContentReady?: () => void
   onQuitDialogChange?: () => void
   platformStatus?: React.ReactNode
   dismissTransientStatus?: () => void
@@ -95,6 +96,7 @@ export function App({
   store,
   initialVimEnabled = false,
   startupPreferences,
+  onContentReady,
   initialLineNumbers = false,
   vimAvailable = true,
   alwaysOnTopAvailable = true,
@@ -457,8 +459,10 @@ export function App({
   // Called after the input bindings so the restore aligns the selected row after their initial focus.
   useScrollRestoration(store, state.status === 'ready')
   useLayoutEffect(() => {
-    if (state.status !== 'loading') dataOperations?.presentStartupImportNotice()
-  }, [dataOperations, state.status])
+    if (state.status === 'loading') return
+    onContentReady?.()
+    dataOperations?.presentStartupImportNotice()
+  }, [dataOperations, onContentReady, state.status])
   // Reaching another level ends both Visual modes: a whole-node range is relative to the displayed
   // level, and a character range belongs to the node being left (PRODUCT §20.2.6). The mode changes
   // through the bindings' one writer, which clears the character range with it.

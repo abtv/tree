@@ -23,6 +23,7 @@ export const ipcChannels = {
   cancelAgent: 'tree:cancel-agent',
   getUpdateCommands: 'tree:get-update-commands',
   runUpdateCommand: 'tree:run-update-command',
+  firstContentReady: 'tree:first-content-ready',
   setRendererModalOpen: 'tree:set-renderer-modal-open',
   setAppUpdateBlocked: 'tree:set-app-update-blocked',
   checkAppUpdate: 'tree:check-app-update',
@@ -272,6 +273,7 @@ export interface TreeApi {
   getUpdateCommands?: () => Promise<UpdateCommandsState>
   runUpdateCommand?: (command: UpdateCommand, version?: string) => Promise<void>
   onUpdateCommandsChanged?: (listener: (state: UpdateCommandsState) => void) => () => void
+  firstContentReady?: () => Promise<void>
   setRendererModalOpen?: (open: boolean) => Promise<void>
   onAboutRequested?: (listener: () => void) => () => void
   /** Shows the Claude Tool Access window with the tools Claude may use, or why Tree cannot list them. */

@@ -40,6 +40,12 @@ Performance assessment (PRODUCT.md §22.1): the dialog has fixed DOM and listene
 
 ### 16.3 Window State and Preferences
 
+The desktop creates each main window hidden. Electron's `ready-to-show` can arrive while the document is still loading. The first show also requires `tree:first-content-ready` from the current window's trusted main frame, with no arguments. After React commits the editor, load error or render fallback, the desktop entry allows a paint between successive animation callbacks before sending that signal. Neither a second launch nor the shortcut bypasses this wait. Navigation invalidates pending content readiness. After presentation, reloads cannot show or refocus the window. If the renderer process dies before presentation, Tree quits through the existing renderer-loss path (§16.1 and PRODUCT.md §21).
+
+This adds one notification per desktop document load and constant state per window. There is no additional document traversal, typing work, disk write or filesystem sync.
+
+Only position and size pass from saved geometry to the window constructor. A failed desktop preload before presentation follows the same startup failure path as a missing renderer document, because the editor cannot access the document or respond to save requests without the bridge.
+
 Window geometry is persisted with a short debounce, so moving or resizing the window does not perform a synchronous disk write for every event. The pending geometry is flushed when the window closes.
 
 The always-on-top preference is stored as one validated boolean in `window-always-on-top.json` in the data directory (`createBooleanPreferenceStore` in `window-state.ts`). The toolbar pin and command panel toggle the live renderer preference through `BooleanPreference` in `editing-preferences.ts` before requesting the native change. A failure of the current request reads the actual window state and applies it only while that request's preference revision is current. The native Window > Float on Top item changes the setting in main and sends `tree:always-on-top-changed` to the renderer. Toggling it performs one small write and one native window update. It does no work on document editing or navigation paths and retains constant state per outstanding request. An installation without the preference file defaults to an unpinned window.

@@ -67,7 +67,13 @@ app.setName('Tree')
 // Privileged schemes must be registered before the app is ready.
 registerRendererScheme(protocol)
 
+interface WindowPresentation {
+  nativeReady: boolean
+  content: 'navigating' | 'loading' | 'ready'
+}
+
 let mainWindow: BrowserWindow | null = null
+let pendingPresentation: WindowPresentation | undefined
 let closeSavedMainWindow: (() => void) | undefined
 // Assigned synchronously by bootstrapApplication below, before any window or service exists.
 let quitControl!: QuitControl
@@ -265,6 +271,18 @@ function rebuildApplicationMenu(): void {
   rendererState.send(ipcEvents.updateCommandsChanged, getUpdateCommands())
 }
 
+function presentWhenReady(): void {
+  if (!pendingPresentation?.nativeReady || pendingPresentation.content !== 'ready') return
+  if (!mainWindow || mainWindow.isDestroyed() || quitControl.isQuitting()) return
+  pendingPresentation = undefined
+  mainWindow.show()
+}
+
+function activateMainWindow(): void {
+  // A shortcut or second launch during startup must wait for the same first frame.
+  if (!pendingPresentation) surfaceWindow(mainWindow)
+}
+
 function createMainWindow(quitWithoutSave: () => void): void {
   if (quitControl.isQuitting()) return
   const resolvedRenderer = renderer
@@ -274,8 +292,13 @@ function createMainWindow(quitWithoutSave: () => void): void {
     alwaysOnTopStore ?? createBooleanPreferenceStore(join(app.getPath('userData'), 'data', 'window-always-on-top.json'))
   const savedBounds = windowBoundsStore.load()
   const windowBounds = createDebouncedWindowBoundsSaver(windowBoundsStore)
+  const preload = join(__dirname, '../preload/index.js')
   const window = new BrowserWindow({
-    ...(savedBounds ?? { width: 1000, height: 700 }),
+    // Extra keys in the geometry file must not change how a hidden window paints.
+    ...(savedBounds ? { x: savedBounds.x, y: savedBounds.y } : {}),
+    width: savedBounds?.width ?? 1000,
+    height: savedBounds?.height ?? 700,
+    show: false,
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     title: 'Tree',
@@ -284,11 +307,17 @@ function createMainWindow(quitWithoutSave: () => void): void {
     trafficLightPosition: { x: 16, y: 12 },
     disableAutoHideCursor: true,
     backgroundColor: windowBackgroundColor(nativeTheme.shouldUseDarkColors, currentAppearance()),
-    webPreferences: createWindowWebPreferences(join(__dirname, '../preload/index.js')),
+    webPreferences: createWindowWebPreferences(preload),
   })
   window.setAlwaysOnTop(windowAlwaysOnTopStore.load())
   followWindowAppearance(window, nativeTheme, currentAppearance)
   mainWindow = window
+  const presentation: WindowPresentation = { nativeReady: false, content: 'loading' }
+  pendingPresentation = presentation
+  window.once('ready-to-show', () => {
+    presentation.nativeReady = true
+    presentWhenReady()
+  })
   const refreshUpdateMenu = (): void => {
     if (window === mainWindow && appUpdates?.isReady()) rebuildApplicationMenu()
   }
@@ -303,14 +332,20 @@ function createMainWindow(quitWithoutSave: () => void): void {
   }
   window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if (!isMainFrame || isInPlace) return
+    // Until commit, the outgoing document can still send from the current main frame.
+    presentation.content = 'navigating'
     resetRendererState()
     quitControl.rendererReplaced(window)
   })
-  window.webContents.on('did-navigate', () => quitControl.rendererLoaded(window))
+  window.webContents.on('did-navigate', () => {
+    presentation.content = 'loading'
+    quitControl.rendererLoaded(window)
+  })
   window.webContents.on('render-process-gone', () => {
     // Reset first: completing a waiting quit must not race the update and notes cancellation.
     resetRendererState()
     quitControl.rendererGone(window)
+    if (pendingPresentation === presentation && !quitControl.isQuitting()) app.quit()
   })
   window.webContents.on('did-stop-loading', refreshUpdateMenu)
   const saveWindowBounds = (): void => {
@@ -337,17 +372,24 @@ function createMainWindow(quitWithoutSave: () => void): void {
     if (updateRecovery?.window === window) updateRecovery = undefined
     if (mainWindow === window) {
       mainWindow = null
+      pendingPresentation = undefined
       closeSavedMainWindow = undefined
       if (appUpdates?.isReady()) rebuildApplicationMenu()
     }
   })
-  void window.loadURL(resolvedRenderer.url).catch((error: unknown) => {
+  const failStartup = (error: unknown): void => {
+    if (window !== mainWindow || quitControl.isQuitting()) return
     reportMainProcessError('Could not load the renderer', error)
     quitWithoutSave()
+  }
+  // A failed bridge cannot load the document, signal readiness or answer a save request.
+  window.webContents.on('preload-error', (_event, path, error) => {
+    if (path === preload && pendingPresentation === presentation) failStartup(error)
   })
+  void window.loadURL(resolvedRenderer.url).catch(failStartup)
 }
 
-const hasSingleInstanceLock = configureSingleInstance(app, () => surfaceWindow(mainWindow))
+const hasSingleInstanceLock = configureSingleInstance(app, activateMainWindow)
 
 bootstrapApplication({
   app,
@@ -493,6 +535,11 @@ bootstrapApplication({
       nativeTheme.themeSource = appearanceThemeSource(savedAppearance)
     }
     registerIpcHandlers({
+      firstContentReady: (sender) => {
+        if (pendingPresentation?.content !== 'loading' || sender !== mainWindow?.webContents) return
+        pendingPresentation.content = 'ready'
+        presentWhenReady()
+      },
       ...(imageToText === undefined ? {} : { imageToText }),
       ...agent?.ipc,
       getUpdateCommands,
@@ -568,7 +615,7 @@ bootstrapApplication({
     })
   },
   registerShortcut: (surface) => globalShortcut.register('CommandOrControl+0', surface),
-  surfaceWindow: () => surfaceWindow(mainWindow),
+  surfaceWindow: activateMainWindow,
   setApplicationMenu: (requestQuit) => {
     requestQuitFromMenu = requestQuit
     rebuildApplicationMenu()

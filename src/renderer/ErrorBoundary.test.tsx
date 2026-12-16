@@ -25,13 +25,15 @@ describe('ErrorBoundary', () => {
 
   it('shows a fallback with the error message and diagnostic logging', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const ready = vi.fn(() => screen.getByRole('alert').textContent)
 
     render(
-      <ErrorBoundary>
+      <ErrorBoundary onFallbackReady={ready}>
         <Exploding />
       </ErrorBoundary>,
     )
 
+    expect(ready).toHaveReturnedWith(expect.stringContaining('render exploded'))
     expect(screen.getByRole('alert')).toHaveTextContent('Tree encountered an unexpected error')
     expect(screen.getByRole('alert')).toHaveTextContent('render exploded')
     expect(consoleError).toHaveBeenCalledWith(

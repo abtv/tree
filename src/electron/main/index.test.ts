@@ -136,6 +136,7 @@ vi.mock('electron', async () => {
     })
     isAlwaysOnTop = vi.fn(() => false)
     setAlwaysOnTop = vi.fn()
+    show = vi.fn()
     setBackgroundColor = vi.fn()
     getBounds = vi.fn(() => ({ x: 10, y: 20, width: 800, height: 600 }))
     loadURL = mocks.loadURL
@@ -1108,10 +1109,13 @@ describe('desktop entry wiring', () => {
 
   it('restores saved window geometry and keeps native symbols available across menu rebuilds', async () => {
     const bounds = { x: 12, y: 34, width: 850, height: 650 }
-    mocks.boundsStore.load.mockReturnValueOnce(bounds)
+    const saved = { ...bounds, show: true, paintWhenInitiallyHidden: false }
+    mocks.boundsStore.load.mockReturnValueOnce(saved)
     const f = await setup()
 
     expect((f.window as unknown as { options: unknown }).options).toMatchObject(bounds)
+    expect(f.window).toHaveProperty('options.show', false)
+    expect(f.window).not.toHaveProperty('options.paintWhenInitiallyHidden')
     expect(f.state().notes).toEqual({ canExport: false, canImport: false, canInstallUpdate: false })
     f.ipc.setVimEnabled!(true)
 
@@ -1362,6 +1366,7 @@ describe('desktop entry wiring', () => {
     f.window.webContents.emit('did-stop-loading')
 
     expect(options).toEqual({
+      show: false,
       width: 1000,
       height: 700,
       minWidth: 480,
@@ -1436,6 +1441,22 @@ describe('desktop entry wiring', () => {
     expect(mocks.report).toHaveBeenCalledExactlyOnceWith('Could not load the renderer', failure)
     expect(f.quitWithoutSave).toHaveBeenCalledOnce()
     expect(f.lifecycle.getWindowCount()).toBe(count)
+  })
+
+  it('quits if the desktop bridge cannot load before the first presentation', async () => {
+    const f = await setup()
+    const error = new Error('bridge unavailable')
+    const { webPreferences } = (f.window as unknown as { options: { webPreferences: { preload: string } } }).options
+
+    f.window.webContents.emit('preload-error', {}, 'other.js', error)
+    expect(f.quitWithoutSave).not.toHaveBeenCalled()
+
+    f.window.webContents.emit('preload-error', {}, webPreferences.preload, error)
+    f.window.emit('ready-to-show')
+
+    expect(mocks.report).toHaveBeenCalledExactlyOnceWith('Could not load the renderer', error)
+    expect(f.quitWithoutSave).toHaveBeenCalledOnce()
+    expect(f.window.show).not.toHaveBeenCalled()
   })
 
   it('reports failures opening an external link from the web-contents guard', async () => {
@@ -1556,11 +1577,72 @@ describe('desktop entry wiring', () => {
     expect(mocks.report).not.toHaveBeenCalled()
   })
 
+  it('keeps the window hidden through native readiness and activation until the editor can be shown', async () => {
+    const { window, lifecycle, ipc } = await setup()
+    const [, secondInstance] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]
+
+    window.emit('ready-to-show')
+    lifecycle.surfaceWindow()
+    secondInstance()
+
+    expect(window).toHaveProperty('options.show', false)
+    expect(window.show).not.toHaveBeenCalled()
+    expect(mocks.surface).not.toHaveBeenCalled()
+
+    ipc.firstContentReady(window.webContents)
+    ipc.firstContentReady(window.webContents)
+    window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+    ipc.firstContentReady(window.webContents)
+
+    expect(window.show).toHaveBeenCalledOnce()
+  })
+
+  it('waits for native readiness and discards first content from a replaced document', async () => {
+    const { window, ipc } = await setup()
+    ipc.firstContentReady(window.webContents)
+    expect(window.show).not.toHaveBeenCalled()
+
+    window.webContents.emit('did-start-navigation', {}, 'url', false, true)
+    ipc.firstContentReady(window.webContents)
+    window.emit('ready-to-show')
+    window.webContents.emit('did-navigate')
+    expect(window.show).not.toHaveBeenCalled()
+
+    ipc.firstContentReady(window.webContents)
+    expect(window.show).toHaveBeenCalledOnce()
+  })
+
+  it('does not present a window after quit confirmation or close', async () => {
+    const { window, ipc, confirmed } = await setup()
+    window.emit('ready-to-show')
+
+    confirmed()
+    ipc.firstContentReady(window.webContents)
+    window.emit('closed')
+    ipc.firstContentReady(window.webContents)
+
+    expect(window.show).not.toHaveBeenCalled()
+  })
+
+  it('exits if the renderer dies before presentation instead of leaving a hidden application', async () => {
+    const { window, electron, quitControl } = await setup()
+
+    window.webContents.emit('render-process-gone')
+
+    expect(quitControl.rendererGone).toHaveBeenCalledWith(window)
+    expect(electron.app.quit).toHaveBeenCalledOnce()
+    expect(window.show).not.toHaveBeenCalled()
+  })
+
   it('surfaces the current window when a second instance is launched', async () => {
     const f = await setup()
     const [, surfaceCurrent] = mocks.singleInstance.mock.lastCall as unknown as [unknown, () => void]
     f.lifecycle.createMainWindow(vi.fn())
-    const current = f.lifecycle.getMainWindow()
+    const current = f.electron.BrowserWindow.getAllWindows().at(-1)!
+    current.emit('ready-to-show')
+    f.ipc.firstContentReady(f.window.webContents)
+    expect(current.show).not.toHaveBeenCalled()
+    f.ipc.firstContentReady(current.webContents)
 
     surfaceCurrent()
 
@@ -1637,7 +1719,9 @@ describe('desktop entry wiring', () => {
   })
 
   it('registers the isolated renderer, data services and application shortcut', async () => {
-    const { lifecycle, electron, window } = await setup()
+    const { lifecycle, electron, window, ipc } = await setup()
+    window.emit('ready-to-show')
+    ipc.firstContentReady(window.webContents)
     expect(electron.app.setName).toHaveBeenCalledExactlyOnceWith('Tree')
     expect(mocks.scheme).toHaveBeenCalledExactlyOnceWith(electron.protocol)
     expect(mocks.createFiles).toHaveBeenCalledExactlyOnceWith('/profile/userData/data', undefined, {

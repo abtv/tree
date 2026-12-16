@@ -74,6 +74,15 @@ test.describe('unexpected renderer errors', { tag: '@boundary' }, () => {
   // @requirement PRODUCT.md §21
   test('quits when the renderer process is gone', { tag: '@linux' }, async ({ userDataDir }) => {
     const { app } = await launchTree(userDataDir)
+    // Exercise menu Quit after presentation. A crash during startup already exits on its own.
+    await expect
+      .poll(() =>
+        app.evaluate(({ BrowserWindow }) => {
+          const main = BrowserWindow.getAllWindows()[0]!
+          return main.isVisible() || globalThis.__treePresentation(main).shows > 0
+        }),
+      )
+      .toBe(true)
     const closed = new Promise<string>((resolve) => app.once('close', () => resolve('closed')))
     await app.evaluate(
       ({ BrowserWindow }) =>

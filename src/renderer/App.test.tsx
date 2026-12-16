@@ -3013,10 +3013,18 @@ describe('App', () => {
     },
   )
 
-  it('shows a loading state before the document is ready', () => {
-    render(<App initialVimEnabled store={createStore()} />)
+  it('keeps the loading state out of the initial presentation until the editor is mounted', async () => {
+    const store = createStore()
+    const ready = vi.fn(() => document.querySelector('.node-input'))
+    render(<App initialVimEnabled store={store} onContentReady={ready} />)
 
     expect(screen.getByText('Loading document…')).toBeInTheDocument()
+    expect(ready).not.toHaveBeenCalled()
+
+    await act(() => store.initialize())
+
+    expect(ready).toHaveReturnedWith(document.querySelector('.node-input'))
+    expect(document.querySelector('.node-input')).toBeInTheDocument()
   })
 
   it('keeps the load failure visible when a later installer error supplies recovery instructions', async () => {
@@ -3035,8 +3043,10 @@ describe('App', () => {
       await store.initialize()
     })
 
-    render(<App initialVimEnabled store={store} />)
+    const ready = vi.fn(() => screen.getByRole('alert').textContent)
+    render(<App initialVimEnabled store={store} onContentReady={ready} />)
 
+    expect(ready).toHaveReturnedWith(expect.stringContaining('boom'))
     expect(screen.getByRole('alert')).toHaveTextContent('boom')
 
     act(() => store.reportError(new Error('Retry Restart and Install, or quit and reopen Tree.')))

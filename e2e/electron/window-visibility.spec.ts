@@ -13,6 +13,43 @@ import {
 
 // The test-owned hidden-window entry, the native popup guard, window bounds and the close-to-quit path need Electron.
 test.describe('hidden window mode', { tag: '@boundary' }, () => {
+  // Only the real desktop entry joins native readiness with the first editor or error frame.
+  // @requirement PRODUCT.md §20.5
+  test('presents the editor once and waits for a delayed load error in a new window', async ({ userDataDir }) => {
+    const { app, window } = await launchTree(userDataDir, { windows: 'hidden' })
+    const presentation = () =>
+      app.evaluate(({ BrowserWindow }) => globalThis.__treePresentation(BrowserWindow.getAllWindows()[0]!))
+    await expect(node(window, 1)).toBeFocused()
+    await expect.poll(presentation).toEqual({ initiallyHidden: true, shows: 1 })
+
+    const opened = app.waitForEvent('window')
+    const release = await app.evaluateHandle(({ app, BrowserWindow }) => {
+      let fail!: (error: Error) => void
+      globalThis.__treeIpc.wrap(
+        'tree:load',
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject
+          }),
+      )
+      BrowserWindow.getAllWindows()[0]!.destroy()
+      app.emit('activate')
+      return () => fail(new Error('Delayed load failure'))
+    })
+    const next = await opened
+    await expect(next.getByText('Loading document…')).toBeVisible()
+    await app.evaluate(({ app }) => app.emit('second-instance', {}, [], ''))
+    await next.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    )
+
+    expect(await presentation()).toEqual({ initiallyHidden: true, shows: 0 })
+
+    await release.evaluate((fail) => fail())
+    await expect(next.getByRole('alert')).toContainText('Tree could not open this document')
+    await expect.poll(presentation).toEqual({ initiallyHidden: true, shows: 1 })
+  })
+
   test('rejects native popup menus before they can reach the desktop', async ({ userDataDir }) => {
     const { app } = await launchTree(userDataDir, { windows: 'hidden' })
     const message = await app.evaluate(({ Menu }) => {

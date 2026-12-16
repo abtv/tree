@@ -914,18 +914,23 @@ export async function launchTree(
 // during a hidden run or hiding windows during a visible one.
 async function assertWindowMode(app: ElectronApplication, mode: WindowMode): Promise<void> {
   const visibility = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows().map((window) => window.isVisible()),
+    BrowserWindow.getAllWindows().map((window) => ({
+      visible: window.isVisible(),
+      intercepted: globalThis.__treePresentation?.(window) !== undefined,
+    })),
   )
   if (visibility.length !== 1) {
     throw new Error(`Expected exactly one application window, found ${visibility.length}.`)
   }
-  if (mode === 'hidden' && visibility[0] === true) {
+  if (mode === 'hidden' && (visibility[0]!.visible || !visibility[0]!.intercepted)) {
     throw new Error(
       'The e2e window mode is hidden, but the application window is visible. The hidden-window override in e2e/electron/hidden-windows.cjs is not applying.',
     )
   }
-  if (mode === 'visible' && visibility[0] === false) {
-    throw new Error('The e2e window mode is visible, but the application window is hidden.')
+  if (mode === 'visible' && !visibility[0]!.visible) {
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible()))
+      .toBe(true)
   }
 }
 

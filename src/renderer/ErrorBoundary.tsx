@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 
 interface ErrorBoundaryProps {
   children: ReactNode
+  onFallbackReady?: () => void
 }
 
 interface ErrorBoundaryState {
@@ -16,6 +17,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   public componentDidCatch(error: Error, info: ErrorInfo): void {
+    this.props.onFallbackReady?.()
     console.error('Tree encountered an unexpected error.', error, info.componentStack)
   }
 

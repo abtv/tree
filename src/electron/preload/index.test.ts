@@ -10,6 +10,7 @@ const desktopMembers = {
   getUpdateCommands: true,
   runUpdateCommand: true,
   onUpdateCommandsChanged: true,
+  firstContentReady: true,
   setRendererModalOpen: true,
   onAboutRequested: true,
   onAgentToolsRequested: true,
@@ -88,6 +89,16 @@ vi.mock('electron', () => ({
 }))
 
 describe('preload bridge', () => {
+  it('reports first content without a payload and propagates a rejected notification', async () => {
+    const { treeApi } = await import('./index')
+
+    await expect(treeApi.firstContentReady()).resolves.toBeUndefined()
+
+    expect(mocks.invoke).toHaveBeenLastCalledWith('tree:first-content-ready')
+    mocks.invoke.mockRejectedValueOnce(new Error('unavailable'))
+    await expect(treeApi.firstContentReady()).rejects.toThrow('unavailable')
+  })
+
   it('forwards encoded saves unchanged and retains IPC rejection', async () => {
     const { treeApi } = await import('./index')
     const encoded = '{"version":4}'

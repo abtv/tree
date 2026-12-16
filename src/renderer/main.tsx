@@ -139,6 +139,18 @@ const reportWorkspaceMenuState = (state: WorkspaceMenuState): void => {
   void window.treeApi.setWorkspaceMenuState!(state).catch((error: unknown) => store.reportError(error))
 }
 
+// React commits before paint. Allow the editor or error surface a frame before revealing the window.
+let presentationScheduled = false
+function presentFirstContent(): void {
+  if (presentationScheduled) return
+  presentationScheduled = true
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      void window.treeApi.firstContentReady!().catch((error: unknown) => store.reportError(error))
+    })
+  })
+}
+
 // Restore preferences before measuring the first rows. Unreadable settings use first-run defaults.
 void Promise.all([
   vim.ready,
@@ -152,8 +164,9 @@ void Promise.all([
 
   createRoot(rootElement).render(
     <StrictMode>
-      <ErrorBoundary>
+      <ErrorBoundary onFallbackReady={presentFirstContent}>
         <App
+          onContentReady={presentFirstContent}
           showAbout={about.show}
           onQuitDialogChange={syncModal}
           startupPreferences={preferences}
