@@ -48,7 +48,13 @@ Desktop uses the proportional system font for notes, paths, and action names. Ke
 font is distributed under the SIL Open Font License 1.1; the application source remains under the
 project's MIT license.
 
-In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. Notes and Archive share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px. The current-parent heading scales proportionally. The controls and inline images keep their size. The shortcut preserves editing focus, selection and mode. Modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+In the desktop workspace, `Cmd++` and `Cmd+=` increase note text by 1 px and `Cmd+-` decreases it by 1 px. Notes, Archive, global Search and the action palette share one size between 10 and 32 px. Tree saves the size as a desktop preference and restores it on launch or reload without showing a status message. A missing or invalid preference defaults to 15 px.
+
+The shortcuts work while typing in Search or the action palette. Keep focus, the query and its text selection, the selected result or action, and the underlying editor selection and mode. Keep the selected item visible after reflow. Other modal dialogs take precedence, including image preview, where these keys zoom only the image (§17.1).
+
+The current-parent heading scales proportionally. Each note line uses four thirds of the text size rounded up to a whole pixel. The gap between ordinary notes uses one third rounded to the nearest pixel. Line numbers, outline markers, the Vim badge and size feedback scale with the text. Inline images keep their size within the available width. Search and action names use the note size. Their inputs, secondary text, counters and hints scale with it, with limits to keep keyboard hints on one line in narrow windows.
+
+Bullets, outer circles, row stars and disclosure chevrons stop growing at the sizes they reach with 22 px text. The circular control keeps a click target at least 17 px across even when the visible circle shrinks.
 
 The left side of the status bar shows `Font size 22 px` with the current size for five seconds after the last press, including at either limit.
 

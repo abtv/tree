@@ -310,6 +310,8 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 .status-controls .vim-mode {
   margin-right: 4px;
+  font-size: min(var(--line-number-size), 15px);
+  line-height: round(nearest, 1.27em, 1px);
 }
 .window-pin {
   position: absolute;
@@ -351,6 +353,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .command-input-line > span,
 .line-number,
 .line-number-sizer,
+.line-numbered .branch-grip,
 .node-row[data-active-line]::after {
   font-family: 'JetBrains Mono', monospace;
 }
@@ -420,30 +423,106 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .read-only-outline .editor-shell-top-level {
   padding-top: calc(10px + var(--heading-line) + var(--workspace-row-gap));
 }
+.status-bar:has(.note-size-status) {
+  flex-wrap: wrap;
+}
+.status-notifications:has(.note-size-status) {
+  margin-right: auto;
+}
 .note-size-status {
   color: var(--color-text);
+  font-size: clamp(10px, round(nearest, var(--note-size) * 0.8, 1px), 15px);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .node-row :is(.node-input, .node-text, .node-rule-text) {
   font-size: var(--note-size);
 }
+.node-row:not([data-has-attachment='true']) {
+  min-height: var(--note-line);
+  padding-bottom: var(--workspace-row-gap);
+}
 .node-enter-control-has-children ~ :is(.node-input, .node-text) {
   font-weight: 560;
 }
+/* Dragging reads the computed indent in pixels, including when the font changes. */
+@property --row-indent {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 20px;
+}
+.editor-shell {
+  --compact-row-indent: clamp(14px, round(nearest, var(--note-size) * 4 / 3, 1px), 20px);
+  --bullet-size: min(10px, round(nearest, var(--note-size) * 7 / 15, 1px));
+  --ring-size: min(22px, var(--note-size) + 2px);
+  --bullet-center: 10.5px;
+  /* Leave a third of the font size after the ring without shrinking the compact text inset. */
+  --row-text-start: max(24px, round(nearest, var(--bullet-center) + var(--ring-size) / 2 + var(--note-size) / 3, 1px));
+  --star-size: min(17px, round(nearest, var(--note-size) * 13 / 15, 1px));
+  --arrow-size: clamp(4px, round(nearest, var(--note-size) / 3, 1px), 7px);
+}
+.node-list {
+  /* Keep the disclosure button clear of the ring as both symbols grow. */
+  --row-gutter: max(16px, var(--ring-size) - 1px);
+  --row-leading-space: calc(var(--row-gutter) + var(--editor-inset, 4px));
+}
+.node-row {
+  /* The editor and attachments already provide the last 6px. */
+  padding-left: calc(var(--row-text-start) - 6px);
+}
+.node-enter-control {
+  width: var(--ring-size);
+  height: var(--ring-size);
+}
+.node-enter-control,
+.node-focus-marker {
+  top: 0;
+  left: 0;
+  transform: translate(calc(var(--bullet-center) - 50%), calc(var(--note-line) / 2 - 50%));
+}
+/* Grid placement rounds half-pixel offsets when the two diameters have different parity. */
+.node-enter-control::before,
+.node-enter-control::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(var(--ring-size) / 2 - 50%) calc(var(--ring-size) / 2 - 50%);
+}
+/* Keep the full click target around a small circle. */
+.node-enter-control::after {
+  content: '';
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.node-enter-control::before,
+.node-focus-marker {
+  width: var(--bullet-size);
+  height: var(--bullet-size);
+}
+.node-enter-control[data-starred='true']::before {
+  width: var(--star-size);
+  height: var(--star-size);
+}
 .node-disclosure-triangle {
   --color-disclosure-arrow: var(--workspace-muted);
+  left: calc(0px - var(--row-gutter));
+  translate: 0 calc((var(--note-line) - 20px) / 2);
+}
+.node-disclosure-triangle::before {
+  width: var(--arrow-size);
+  height: var(--arrow-size);
 }
 /* Keep the standard editor's side gutters for its drag handle and branch menu. */
 @media (max-width: 400px) {
   .editor-shell {
-    --compact-row-indent: 14px;
+    --compact-row-indent: clamp(12px, var(--note-size), 14px);
   }
   .tree-app:not(:has(.outline-tools)) .editor-shell {
     --workspace-heading-start: 42px;
     --number-column-min: 14px;
-    --row-leading-space: 18px;
-    padding-inline: 2px 12px;
+    --editor-inset: 2px;
+    padding-inline: var(--editor-inset) 12px;
   }
   .tree-app:not(:has(.outline-tools)) .node-list:not(.line-numbered) {
     --number-column: 0px;
@@ -476,7 +555,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 .node-row:has(> .node-disclosure-triangle):not(.node-row-drop-before)::before {
   mask: radial-gradient(
-    circle 9px at calc(100% - 10px) calc(var(--note-line) / 2 + 3px),
+    circle max(9px, var(--arrow-size) + 4px) at calc(100% - var(--row-gutter) + 8.5px) calc(var(--note-line) / 2 + 3px),
     transparent 95%,
     currentColor
   );
@@ -489,15 +568,11 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   line-height: var(--note-line);
 }
 .node-rule {
+  left: var(--row-text-start);
   height: var(--note-line);
   line-height: var(--note-line);
   --rule-ink: linear-gradient(var(--color-location-border), var(--color-location-border));
   --rule-line: var(--rule-ink) 0 calc(var(--note-line) / 2) / 100% 1px no-repeat;
-}
-.node-disclosure-triangle,
-.node-enter-control,
-.node-focus-marker {
-  translate: 0 calc((var(--note-line) - 20px) / 2);
 }
 .current-parent-input {
   font-size: calc(var(--note-size) * 1.6);
@@ -518,12 +593,20 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .action-palette {
   --color-shell-text: var(--workspace-muted);
   --color-secondary: var(--workspace-muted);
-  --panel-inset: 12px;
-  --row-inset: 12px;
+  /* Ease the insets from 320px to 480px. */
+  --panel-margin: clamp(8px, 5vw - 8px, 16px);
+  --panel-inset: clamp(8px, 2.5vw, 12px);
+  --row-inset: var(--panel-inset);
+  --panel-input-size: min(var(--note-size) + 2px, 8vw);
+  --panel-secondary-size: max(10px, round(nearest, var(--note-size) * 0.8, 1px));
+  /* Keep all keyboard hints on one line in the minimum-width window. */
+  --panel-hint-size: min(var(--panel-secondary-size), 18px, round(down, 4.25vw, 1px));
   --icon-width: 16px;
   --column-gap: 8px;
   --text-inset: calc(var(--row-inset) + var(--icon-width) + var(--column-gap));
   box-sizing: border-box;
+  width: min(var(--panel-width), calc(100vw - 2 * var(--panel-margin)));
+  padding: var(--panel-inset) var(--panel-inset) 0;
   color: var(--color-text);
   background: var(--workspace-panel);
   border: 1px solid var(--workspace-hairline);
@@ -533,10 +616,10 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
     0 0 0 100vmax var(--color-search-backdrop);
 }
 .global-search-popup {
-  width: min(690px, calc(100vw - 32px));
+  --panel-width: 690px;
+  --search-secondary-line: round(up, var(--panel-secondary-size) * 4 / 3, 1px);
   top: max(12px, 8vh);
   max-height: calc(92vh - var(--status-bar-height) - 12px);
-  padding: var(--panel-inset) var(--panel-inset) 0;
 }
 .node-search-query-line {
   position: relative;
@@ -552,7 +635,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   width: auto;
   background: var(--workspace-panel);
   border-radius: 9px;
-  font-size: 17px;
+  font-size: var(--panel-input-size);
 }
 .node-search-query-line::before,
 .action-palette .command-input-line::before {
@@ -575,7 +658,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .node-search-position {
   margin-right: var(--row-inset);
   color: var(--workspace-muted);
-  font-size: 13px;
+  font-size: calc(var(--panel-hint-size) + 1px);
   font-weight: 500;
 }
 .node-search-input:focus {
@@ -587,17 +670,39 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   opacity: 1;
   pointer-events: auto;
 }
-.node-search-section-title {
-  min-height: 24px;
-  padding-inline: var(--text-inset) var(--row-inset);
-  opacity: 1;
+.node-search-section-title,
+.recent-node-path {
+  font-size: var(--panel-secondary-size);
+  line-height: var(--search-secondary-line);
   color: var(--color-shell-text);
+}
+.node-search-section-title {
+  min-height: calc(var(--search-secondary-line) + 8px);
+  padding-inline: var(--row-inset);
+  opacity: 1;
 }
 .node-search-results-heading {
   border-bottom: 0;
 }
 .global-search-popup .recent-node-empty {
-  padding-inline: var(--text-inset) var(--row-inset);
+  padding-inline: var(--row-inset);
+}
+.recent-node-title-line,
+.global-search-popup .recent-node-empty,
+.action-palette .command-description,
+.action-empty {
+  font-size: var(--note-size);
+  line-height: var(--note-line);
+}
+.recent-node-image-excerpt {
+  --search-excerpt-line-height: var(--search-secondary-line);
+  font-size: var(--panel-secondary-size);
+}
+.recent-node-image-excerpt[data-replaces-title='true'] {
+  --search-excerpt-line-height: var(--note-line);
+}
+.recent-node-image-source {
+  font-size: var(--panel-secondary-size);
 }
 .recent-node-row {
   display: grid;
@@ -610,9 +715,6 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .recent-node-group-divider {
   inset-inline: var(--row-inset);
   border-color: var(--workspace-hairline);
-}
-.recent-node-path {
-  color: var(--color-shell-text);
 }
 .recent-node-row > .recent-node-path {
   grid-column: 1;
@@ -632,9 +734,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 /* Draws the tree's star shape at its size (styles.css) in place of the glyph. */
 .recent-node-title-line > .node-star {
-  margin-block-start: 4px;
-}
-.recent-node-title-line > .node-star {
+  margin-block-start: calc((var(--note-line) - 12px) / 2);
   width: 13px;
   height: 13px;
   font-size: 0;
@@ -644,21 +744,25 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 /* Each indicator centers its drawn shape on the capital letters of the title, not its box on the line. */
 .recent-node-title-line > .node-mark {
+  margin-block-start: calc((var(--note-line) - 8px) / 2);
   transform: translateY(0.5px);
 }
-.recent-node-title-line > .recent-node-leading-icon {
-  margin-block-start: 1px;
+.recent-node-title-line > .recent-node-root {
+  margin-block-start: calc((var(--note-line) - 18px) / 2);
   transform: translateY(0.5px);
 }
-.recent-node-entry[data-search-destination] .recent-node-leading-icon {
-  transform: translateY(1px);
-}
+.recent-node-entry[data-search-destination] .recent-node-leading-icon,
 .recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
-  margin-block-start: 1px;
   transform: translateY(1px);
 }
 .recent-node-title-line .recent-node-text {
   grid-area: 1 / 2;
+}
+.recent-node-title-line > .recent-node-text:first-child {
+  grid-column: 1 / 3;
+}
+.recent-node-title-line:has(> .recent-node-text:first-child) + .recent-node-path {
+  margin-inline-start: 0;
 }
 .recent-node-title-line > .recent-node-root:not(.recent-node-leading-icon) {
   grid-area: 1 / 3;
@@ -677,6 +781,34 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 .recent-node-preview .search-thumbnail-slot {
   margin: 0;
+}
+@media (width < 480px) {
+  .recent-node-row:has(> .recent-node-preview) .recent-node-text:last-child {
+    grid-column-end: -1;
+  }
+  /* Give an image excerpt's path the full row below the thumbnail. */
+  .recent-node-row:has(.recent-node-image-excerpt) {
+    > .recent-node-title-line {
+      align-self: center;
+    }
+    > .recent-node-path {
+      grid-column: 1 / -1;
+    }
+    > .recent-node-preview {
+      grid-row: 1;
+    }
+  }
+  .recent-node-preview .search-thumbnail-slot {
+    display: grid;
+    align-items: center;
+  }
+  .recent-node-preview .search-thumbnail {
+    max-width: calc(50vw - 80px);
+  }
+  .recent-node-preview :is(canvas, img).search-thumbnail {
+    /* Scale the inline thumbnail height with its narrower width. */
+    height: auto !important;
+  }
 }
 .action-palette .command-row-selected,
 .global-search-popup .recent-node-row.command-row-selected {
@@ -699,14 +831,16 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .node-search-footer,
 .action-palette footer {
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--panel-hint-size);
+  line-height: calc(4 / 3);
   padding-block: 8px;
   color: var(--color-shell-text);
   opacity: 1;
 }
 .action-palette {
-  --action-header-height: 44px;
-  --action-footer-height: 32px;
+  --panel-width: 470px;
+  --action-header-height: calc(21px + round(up, var(--panel-input-size) * 4 / 3, 1px));
+  --action-footer-height: calc(16px + round(up, var(--panel-hint-size) * 4 / 3, 1px));
   --action-list-height: min(380px, 55vh);
   --action-open-height: calc(
     var(--panel-inset) + var(--action-header-height) + var(--action-list-height) + var(--action-footer-height) + 2px
@@ -716,12 +850,10 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   top: max(16px, calc((100% - var(--status-bar-height) - var(--action-open-height)) / 2));
   transform: translateX(-50%);
   z-index: 21;
-  width: min(470px, calc(100vw - 28px));
   max-height: calc(100% - var(--status-bar-height) - 32px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: var(--panel-inset) var(--panel-inset) 0;
 }
 .action-palette .command-input-line {
   box-sizing: border-box;
@@ -731,7 +863,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   gap: var(--column-gap);
   padding: 8px var(--row-inset) 12px;
   border-bottom: 1px solid var(--workspace-hairline);
-  font-size: 17px;
+  font-size: var(--panel-input-size);
 }
 .action-palette .command-panel {
   position: static;
@@ -741,26 +873,27 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
   min-height: 0;
 }
 .action-empty {
-  padding: 8px var(--row-inset) 4px var(--text-inset);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  padding: 8px var(--row-inset) 4px;
   color: var(--color-shell-text);
-  font-size: 12px;
 }
 .action-palette .command-row {
   border-radius: 7px;
+  font-size: min(var(--panel-secondary-size), 18px);
   gap: var(--column-gap);
-  padding-inline: var(--row-inset);
-  height: 32px;
+  padding: 6px var(--row-inset);
+  height: auto;
+}
+.action-palette :is(.action-symbol, .command-state, .command-shortcut):empty {
+  display: none;
 }
 .action-palette .command-description {
   color: inherit;
-  font-size: 14px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .action-symbol {
   flex: 0 0 var(--icon-width);
+  min-width: 0;
   display: grid;
   place-items: center;
   font-size: 18px;
@@ -786,6 +919,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 }
 .action-palette .command-count {
   margin: 0 auto 0 0;
+  font-size: min(var(--line-number-size), var(--panel-hint-size));
 }
 .node-search-input::placeholder,
 .action-palette input::placeholder {

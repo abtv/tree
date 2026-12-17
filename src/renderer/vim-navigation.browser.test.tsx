@@ -74,6 +74,7 @@ it('remembers the desired column through short nodes and resets it after pointer
   } finally {
     document.documentElement.style.removeProperty('--note-size')
     document.documentElement.style.removeProperty('--note-row-height')
+    document.documentElement.style.removeProperty('--workspace-row-gap')
   }
 
   await userEvent.keyboard('kk')

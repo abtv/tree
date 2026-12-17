@@ -15,8 +15,10 @@ export function noteRowHeight(): number {
 export function applyNoteSize(size: number) {
   const style = document.documentElement.style
   style.setProperty('--note-size', `${size}px`)
-  const lineHeight = Math.max(20, Math.ceil((size * 4) / 3))
-  style.setProperty('--note-row-height', `${lineHeight + 5}px`)
+  const lineHeight = Math.ceil((size * 4) / 3)
+  const gap = Math.round(size / 3)
+  style.setProperty('--workspace-row-gap', `${gap}px`)
+  style.setProperty('--note-row-height', `${lineHeight + gap}px`)
   refreshViewportContext()
 }
 
@@ -31,7 +33,9 @@ export function installNoteSize(
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.altKey) return
     if (!shortcuts.isPrimary(event) || shortcuts.hasNonPrimaryCtrl(event)) return
-    if (!['+', '=', '-'].includes(event.key) || blockingSurfaceOpen()) return
+    if (!['+', '=', '-'].includes(event.key)) return
+    const search = event.target instanceof Element ? event.target.closest('.global-search-popup') : null
+    if (blockingSurfaceOpen(search)) return
 
     event.preventDefault()
     event.stopPropagation()

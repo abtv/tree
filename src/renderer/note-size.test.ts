@@ -20,12 +20,13 @@ afterEach(() => {
   save.mockClear()
   document.documentElement.style.removeProperty('--note-size')
   document.documentElement.style.removeProperty('--note-row-height')
+  document.documentElement.style.removeProperty('--workspace-row-gap')
   refreshViewportContext()
 })
 
-function press(key: string, modifiers: KeyboardEventInit = {}) {
+function press(key: string, modifiers: KeyboardEventInit = {}, target: EventTarget = document) {
   const event = new KeyboardEvent('keydown', { key, metaKey: true, cancelable: true, ...modifiers })
-  document.dispatchEvent(event)
+  target.dispatchEvent(event)
   return event.defaultPrevented
 }
 
@@ -36,8 +37,8 @@ it('bounds repeated shortcuts and restarts feedback at the limit', () => {
 
   for (let i = 0; i < 20; i++) press('=', { repeat: true })
   expect(show).toHaveBeenLastCalledWith(32)
-  expect(noteRowHeight()).toBe(48)
-  expect(contextMargin(48, 600)).toBe(48)
+  expect(noteRowHeight()).toBe(54)
+  expect(contextMargin(54, 600)).toBe(54)
 
   vi.advanceTimersByTime(4000)
   press('=')
@@ -49,8 +50,8 @@ it('bounds repeated shortcuts and restarts feedback at the limit', () => {
 
   for (let i = 0; i < 24; i++) press('-')
   expect(show).toHaveBeenLastCalledWith(10)
-  expect(noteRowHeight()).toBe(25)
-  expect(contextMargin(25, 600)).toBe(25)
+  expect(noteRowHeight()).toBe(17)
+  expect(contextMargin(17, 600)).toBe(17)
   expect(save).toHaveBeenCalledTimes(17 + 22)
   expect(save).toHaveBeenLastCalledWith(10)
 })
@@ -60,7 +61,7 @@ it('restores size silently and keeps resizing after a failed preference write', 
   applyNoteSize(21)
   stop = installNoteSize(APPLE_SHORTCUTS, show, save)
 
-  expect(noteRowHeight()).toBe(33)
+  expect(noteRowHeight()).toBe(35)
   expect(show).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
 
@@ -86,4 +87,28 @@ it('leaves typing, other modifiers, composition and dialogs alone', () => {
 
   expect(show).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
+})
+
+// @requirement PRODUCT.md §20.3
+it('only lets a size command through the Search dialog when no other dialog is open', () => {
+  const search = document.createElement('div')
+  search.className = 'global-search-popup'
+  search.setAttribute('role', 'dialog')
+  search.setAttribute('aria-modal', 'true')
+  const input = search.appendChild(document.createElement('input'))
+  const dialog = document.createElement('dialog')
+  document.body.append(search, dialog)
+
+  try {
+    expect(press('=')).toBe(false)
+    expect(press('=', {}, input)).toBe(true)
+    expect(save).toHaveBeenCalledWith(16)
+
+    dialog.open = true
+    expect(press('=', {}, input)).toBe(false)
+    expect(save).toHaveBeenCalledTimes(1)
+  } finally {
+    dialog.remove()
+    search.remove()
+  }
 })

@@ -657,6 +657,7 @@ export function App({
         {commandOverlay}
         <StatusBar>
           <div className="status-notifications">
+            <NoteSizeStatus shortcuts={shortcuts} />
             {operationError}
             {dataOperations === undefined ? null : <DesktopDataActivity operations={dataOperations} />}
           </div>

@@ -122,9 +122,10 @@ body:not(.node-drag-active) .tree-app:has(> .outline-tools) > .sidebar-toggle:en
 }
 .branch-grip,
 .branch-more {
+  --button-height: min(20px, var(--note-row-height, 25px));
   position: absolute;
-  top: calc(var(--note-line) / 2 - 10px);
-  height: 20px;
+  top: calc((var(--note-line) - var(--button-height)) / 2);
+  height: var(--button-height);
   padding: 0;
   width: 22px;
   border-radius: 5px;
@@ -133,7 +134,7 @@ body:not(.node-drag-active) .tree-app:has(> .outline-tools) > .sidebar-toggle:en
   opacity: 0;
 }
 .branch-grip {
-  left: calc(-39px - var(--row-depth, 0) * var(--row-indent));
+  left: calc(-23px - var(--row-gutter) - var(--row-depth, 0) * var(--row-indent));
   cursor: grab;
   touch-action: none;
   display: grid;
@@ -159,7 +160,9 @@ body:not(.node-drag-active) .tree-app:has(> .outline-tools) > .sidebar-toggle:en
       var(--number-column)
   );
   width: var(--number-column);
-  font-size: 11px;
+  font-size: var(--line-number-size);
+  top: 0;
+  height: var(--note-line);
 }
 .line-numbered .branch-grip::before {
   content: none;

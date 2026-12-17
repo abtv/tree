@@ -88,7 +88,7 @@ No single dispatcher owns the keyboard; under §20 one would add more machinery 
 | `GlobalSearchPopup.tsx` | document capture | `Cmd+F`, Vim Normal `/`; while open, its navigation keys and Escape |
 | `use-command-panel.ts` | document capture | `Cmd+Shift+P`, Vim `:`; while open, its keys and Escape |
 | `use-line-numbers.ts` | document capture | `Ctrl+L` |
-| `note-size.ts` | document capture | desktop note size (PRODUCT.md §20.3), yielding to blocking surfaces |
+| `note-size.ts` | document capture | desktop note size (PRODUCT.md §20.3), including events inside Search, yielding to every other blocking surface |
 | `QuitWithoutSavingPrompt.tsx` | document capture, while shown | Escape, Tab wrap |
 | `AttachmentPreview.tsx`, `use-image-preview-transform.ts` | document capture and window bubble, while open | Escape, Tab trap, zoom and pan |
 | `use-popup-navigation.ts` | document capture, Vim only | `h`/`j`/`k`/`l` and Escape on popup buttons |

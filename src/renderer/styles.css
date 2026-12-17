@@ -91,6 +91,7 @@
      selection, selected hyperlinks, and the Vim mode badge. */
   --color-grid-dot: #e6dfd0;
   --node-row-min-height: 25px;
+  --line-number-size: max(10px, round(nearest, var(--note-size, 15px) * 11 / 15, 1px));
   --color-text: #3b3833;
   --color-background: #fbf8f1;
   --color-shell-text: #857f74;
@@ -521,7 +522,7 @@ body:not(.node-drag-active) .location-link:hover {
   height: 0;
   visibility: hidden;
   pointer-events: none;
-  font-size: 11px;
+  font-size: var(--line-number-size);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -540,7 +541,7 @@ body:not(.node-drag-active) .location-link:hover {
   );
   width: var(--number-column);
   color: var(--color-secondary);
-  font-size: 11px;
+  font-size: var(--line-number-size);
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -873,7 +874,7 @@ body:not(.node-drag-active)
     content: '';
     position: absolute;
     /* Use the number font so ch measures the same column as the hidden sizer. */
-    font-size: 11px;
+    font-size: var(--line-number-size);
     inset: var(--active-line-top, 0px) -28px 0
       var(
         --active-line-left,

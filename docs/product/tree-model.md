@@ -39,7 +39,7 @@ The current parent is not part of `↑` / `↓` sibling navigation, except that 
 
 ### 2.1 Node Presentation
 
-Nodes are presented as plain outline rows with a solid 7px circular bullet to the left of their text. The bullet and text are aligned to consistent outline columns.
+Plain outline rows align solid circular bullets (7px by default) to the left of the text in consistent columns. Desktop markers scale with the font (§20.3). Keep the chevron, circle and text separate.
 
 The visible center of each row's bullet, disclosure chevron, and selected-node focus indication aligns vertically with the center of the first text line. This alignment holds for wrapped text and remains correct as focus moves between rows. This is a product requirement, not a stylistic preference.
 
@@ -113,16 +113,17 @@ composition and command/search input keep their own keyboard handling.
 The number column fits the digit count of the full visible list, with a
 two-digit minimum. Only counting mounted rows would make the column change
 width during scrolling. Before hierarchy indentation, text begins 40px after
-the column's right edge. Number, disclosure, bullet and text remain separate.
+the column's right edge at the default size. Larger text gets more room between
+the chevron, circle and text. Number, disclosure, bullet and text remain separate.
 
-* The usual indent is 20px per level. The number column starts 4px from the
+* The usual indent is 20px per level, reducing to 14px at the smallest desktop font. The number column starts 4px from the
   leading edge and keeps its space when numbers are hidden. Toggling numbers
   preserves wrapping and the positions of the controls and text.
-* Desktop windows up to and including 400px wide use a 14px indent in both
+* Desktop windows up to and including 400px wide use a 14px indent at the default size and 12px at the smallest size in both
   editing modes. Standard editing keeps space for the drag handle and branch
   menu. Vim starts the column 2px from the leading edge with a minimum width
   of 14px. Hiding numbers in compact Vim releases the entire column. Text then
-  starts at 42px before indentation and can rewrap. The caret stays at the same
+  starts at 42px before indentation at the default size and can rewrap. The caret stays at the same
   text offset. The font, line height and outline control sizes stay the same.
 * Resizing the window across this threshold restores the corresponding layout.
   Adding rows or changing location or folds may change the column width when

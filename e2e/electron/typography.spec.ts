@@ -7,6 +7,7 @@ import {
   screenshotContentSize,
   seedDocument,
   setCursor,
+  setMainWindowBounds,
   setMainWindowContentSize,
   test,
   typeInto,
@@ -19,7 +20,7 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
   test.use({ editingMode: 'standard' })
 
   // @requirement PRODUCT.md §20.3
-  test('resizes notes without moving the caret or scaling controls', async ({ userDataDir }) => {
+  test('scales note lines, gaps and markers without moving the caret', async ({ userDataDir }) => {
     seedDocument(userDataDir, {
       document: {
         roots: [
@@ -59,6 +60,9 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
     const marker = (await window.locator('.node-enter-control').first().boundingBox())!
     const text = (await editor.boundingBox())!
     expect(text.height).toBe(60)
+    expect(marker.width).toBe(22)
+    expect(text.x + 6 - (marker.x + marker.width)).toBeGreaterThanOrEqual(7)
+    expect((await node(window, 2).boundingBox())!.y - text.y - text.height).toBe(7)
     expect(marker.y + marker.height / 2).toBeCloseTo(text.y + 15, 0)
     await expect(window).toHaveScreenshot('larger-notes.png')
 
@@ -79,6 +83,79 @@ test.describe('typography (standard editing)', { tag: '@render' }, () => {
 
     await expect(node(restarted.window, 1)).toHaveCSS('font-size', '20px')
     await expect(restarted.window.locator('.note-size-status')).toHaveCount(0)
+  })
+
+  // The standard status bar appears on the first size change, reducing the available result height.
+  // @requirement PRODUCT.md §20.3
+  // @requirement PRODUCT.md §20.14
+  // @requirement PRODUCT.md §20.2.28
+  test('keeps the query and selection visible while resizing Search and actions', async ({ userDataDir }) => {
+    const children = Array.from({ length: 80 }, (_, i) => ({
+      id: `trip-${i}`,
+      text: `Trip ${i + 1} to the lake by train`,
+      children: [],
+    }))
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'root', text: 'Weekends', children }] },
+      location: { currentParentId: null, selectedNodeId: 'root' },
+    })
+    const { app, window } = await launchTree(userDataDir)
+    await setMainWindowBounds(app, { width: 320, height: 580 })
+    const search = window.getByRole('dialog', { name: 'Search' })
+    const input = search.getByRole('searchbox')
+    const result = search.getByRole('option', { selected: true })
+
+    await window.keyboard.press('Meta+f')
+    await input.fill('trip')
+    await expect(search.getByLabel('Result position')).toHaveText('1 / 80')
+    for (let i = 0; i < 17; i++) await window.keyboard.press('ArrowDown')
+    await input.evaluate((field: HTMLInputElement) => field.setSelectionRange(1, 3))
+
+    await expect(search).toHaveCSS('width', '304px')
+    const title = result.locator('.recent-node-text')
+    const path = result.locator('.recent-node-path')
+    expect((await title.boundingBox())!.x).toBeCloseTo((await path.boundingBox())!.x, 0)
+    expect((await title.boundingBox())!.x - (await result.boundingBox())!.x).toBe(8)
+
+    for (const [keys, presses, size] of [
+      ['Meta+Shift+Equal', 1, 16],
+      ['Meta+=', 6, 22],
+      ['Meta+-', 12, 10],
+    ] as const) {
+      for (let i = 0; i < presses; i++) await window.keyboard.press(keys)
+
+      await expect(title).toHaveCSS('font-size', `${size}px`)
+      await expect(title).toHaveText('Trip 18 to the lake by train')
+      await expect(search.getByLabel('Result position')).toHaveText('18 / 80')
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue('trip')
+      expect(await input.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([1, 3])
+      await expect(result).toBeInViewport({ ratio: 0.99 })
+      expect(await search.getByRole('option').count()).toBeLessThanOrEqual(40)
+    }
+
+    await window.keyboard.press('ArrowDown')
+    await expect(search.getByLabel('Result position')).toHaveText('19 / 80')
+    await window.keyboard.press('Escape')
+    await expect(node(window, 1)).toBeFocused()
+    await expect(node(window, 1)).toHaveCSS('font-size', '10px')
+
+    await window.keyboard.press('Meta+Shift+p')
+    const palette = window.locator('.action-palette')
+    const selected = palette.getByRole('option', { selected: true })
+    await expect(palette).toHaveCSS('width', '304px')
+    await expect(selected.locator('.command-description')).toHaveCSS('font-size', '10px')
+    await expect(palette.locator('footer')).toHaveCSS('font-size', '10px')
+    await window.keyboard.press('ArrowUp')
+    const last = await selected.getAttribute('id')
+
+    for (let i = 0; i < 12; i++) await window.keyboard.press('Meta+=')
+
+    await expect(selected).toHaveAttribute('id', last!)
+    await expect(selected.locator('.command-description')).toHaveCSS('font-size', '22px')
+    await expect(selected).toBeInViewport({ ratio: 0.99 })
+    await expect(palette.locator('footer')).toHaveCSS('font-size', '13px')
+    await expect(palette.getByRole('combobox')).toBeFocused()
   })
 
   // @requirement PRODUCT.md §20.3

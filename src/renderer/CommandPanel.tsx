@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { ApplicationCommand, CommandContext } from '../application/command-registry'
 import { APPLE_SHORTCUTS, type ShortcutProfile } from './shortcut-profile'
 import { ArchiveIcon } from './ArchiveIcon'
+import { NOTE_SIZE_COMMAND } from './note-size'
 
 export function CommandPanel({
   matches,
@@ -18,7 +19,17 @@ export function CommandPanel({
 }): React.JSX.Element {
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+    const reveal = () => panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+    reveal()
+
+    // The status bar can appear after the size command and shrink the list again.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal)
+    if (panel.current) observer?.observe(panel.current)
+    window.addEventListener(NOTE_SIZE_COMMAND, reveal)
+    return () => {
+      window.removeEventListener(NOTE_SIZE_COMMAND, reveal)
+      observer?.disconnect()
+    }
   }, [selected, matches])
   return (
     <div className="command-panel" role="listbox" aria-label="Application commands" id="command-panel" ref={panel}>

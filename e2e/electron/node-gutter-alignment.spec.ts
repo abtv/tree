@@ -1,6 +1,15 @@
 // @editing-modes: independent
 import type { Page } from '@playwright/test'
-import { expect, firePaste, launchTree, node, seedDocument, test, writeClipboardImageSized } from './fixtures'
+import {
+  expect,
+  firePaste,
+  launchTree,
+  node,
+  seedDocument,
+  setMainWindowBounds,
+  test,
+  writeClipboardImageSized,
+} from './fixtures'
 
 function seed(): { document: unknown; location: unknown } {
   return {
@@ -80,6 +89,76 @@ function gutterAlignment(window: Page, rowIndex: number): Promise<GutterAlignmen
 // active-row.spec.ts keeps the standard-editing focus and active-row baselines. These cases run once, in Vim Normal
 // mode, and keep their `-vim` baselines.
 test.describe('node gutter alignment', { tag: '@render' }, () => {
+  // @requirement PRODUCT.md §2.1
+  // @requirement PRODUCT.md §2.1.1
+  // @requirement PRODUCT.md §20.3
+  test('keeps scaled circles concentric and clear of nested chevrons', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      version: 7,
+      document: {
+        roots: [
+          {
+            id: 'projects',
+            text: 'Projects',
+            children: [
+              { id: 'trip', text: 'Trip', children: [{ id: 'route', text: 'Route', children: [] }] },
+              { id: 'garden', text: 'Garden', starred: true, children: [{ id: 'plan', text: 'Plan', children: [] }] },
+            ],
+          },
+        ],
+      },
+      location: { currentParentId: null, selectedNodeId: 'projects' },
+      view: { expandedIds: ['projects'] },
+    })
+    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', appearance: 'light' })
+    await setMainWindowBounds(app, { width: 320, height: 520 })
+    await window.mouse.move(290, 30)
+    await window.keyboard.press('Control+l')
+    const parent = window.locator('[data-node-id="projects"]')
+    const child = window.locator('[data-node-id="trip"]')
+    const button = child.locator('.node-enter-control')
+    const arrow = child.locator('.node-disclosure-triangle')
+    const indent = async () => (await child.boundingBox())!.x - (await parent.boundingBox())!.x
+
+    // A six-pixel point in a fifteen-pixel circle needs a half-pixel offset on both axes.
+    await window.keyboard.press('Meta+-')
+    await window.keyboard.press('Meta+-')
+
+    await expect(button).toHaveCSS('width', '15px')
+    const list = (await window.locator('.node-list').boundingBox())!
+    await expect(window).toHaveScreenshot('small-gutter.png', {
+      clip: { x: list.x, y: list.y, width: 60, height: list.height },
+      threshold: 0.02,
+      maxDiffPixels: 0,
+    })
+
+    for (let i = 0; i < 3; i++) await window.keyboard.press('Meta+-')
+
+    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '10px')
+    expect(await indent()).toBe(12)
+    expect((await parent.boundingBox())!.height).toBe(17)
+    const small = (await button.boundingBox())!
+    expect(small.width).toBe(12)
+    const hitsOutsideRing = await button.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return document.elementFromPoint(box.left - 1, box.top + box.height / 2) === el
+    })
+    expect(hitsOutsideRing).toBe(true)
+
+    for (let i = 0; i < 22; i++) await window.keyboard.press('Meta+=')
+
+    await expect(parent.locator('.line-number')).toHaveCSS('font-size', '23px')
+    expect(await indent()).toBe(14)
+    const ring = (await button.boundingBox())!
+    const chevron = (await arrow.boundingBox())!
+    expect(ring.width).toBe(22)
+    expect(ring.x - chevron.x - chevron.width).toBeGreaterThanOrEqual(3)
+    expect(chevron.y + chevron.height / 2).toBeCloseTo(ring.y + ring.height / 2, 0)
+
+    await arrow.click()
+    await expect(window.locator('[data-node-id="route"]')).toBeVisible()
+  })
+
   // Committed baselines at both pixel densities, painted by the Electron renderer at the canonical scale.
   // @requirement PRODUCT.md §2.1
   // @requirement PRODUCT.md §2.1.1

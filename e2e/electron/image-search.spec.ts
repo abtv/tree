@@ -343,7 +343,21 @@ test.describe('image thumbnails in Search', () => {
               id: 'ancestor',
               text: 'Roadmap',
               attachment: { id: 'wide-image', mimeType: 'image/png', searchText: 'architecture notes' },
-              children: [{ id: 'milestone', text: 'Milestone', children: [] }],
+              children: [
+                { id: 'milestone', text: 'Milestone', children: [] },
+                {
+                  id: 'plan',
+                  text: '',
+                  attachment: {
+                    id: 'wide-image',
+                    mimeType: 'image/png',
+                    width: 800,
+                    height: 240,
+                    searchText: 'Itinerary for the weekend trip',
+                  },
+                  children: [],
+                },
+              ],
             },
           ],
         },
@@ -443,6 +457,17 @@ test.describe('image thumbnails in Search', () => {
       await expect(rows.getByText('Ancestor image', { exact: true })).toBeVisible()
       await expect(excerpts.locator('.node-search-match')).toHaveText('architecture')
       await expect(thumbnails).toHaveCount(0)
+
+      await setMainWindowBounds(app, { width: 320, height: 600 })
+      await popup.getByRole('searchbox').fill('itinerary')
+
+      await expect(thumbnails).toHaveCSS('width', '80px')
+      await expect(thumbnails).toHaveCSS('height', '24px')
+      const image = (await thumbnails.boundingBox())!
+      const path = (await rows.locator('.recent-node-path').boundingBox())!
+      expect(path.y).toBeGreaterThanOrEqual(image.y + image.height)
+      expect(path.x + path.width).toBeGreaterThanOrEqual(image.x + image.width)
+      expect((await excerpts.boundingBox())!.width).toBeGreaterThan(image.width)
     },
   )
 })

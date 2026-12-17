@@ -18,6 +18,7 @@ import type { AttachmentImageCache } from '../infrastructure/renderer/attachment
 import { matchesShortcut, type ShortcutProfile } from './shortcut-profile'
 import { captureFocusRestoration, getCaret } from './editor-dom'
 import { blockingSurfaceOpen } from './blocking-surface'
+import { NOTE_SIZE_COMMAND } from './note-size'
 import {
   effectiveQuery,
   GlobalSearchSession,
@@ -304,6 +305,7 @@ export function GlobalSearchPopup({
     { index: number; inset: number; atEnd: boolean; measurement: SearchMeasurement } | undefined
   >(undefined)
   const revealPending = useRef(false)
+  const measurementPending = useRef(false)
   const [revealRevision, setRevealRevision] = useState(0)
   const resultRevealKey = useMemo(() => Symbol(`search-selection:${items?.length ?? 0}:${selected}`), [items, selected])
   const requestReveal = useCallback(() => {
@@ -479,14 +481,21 @@ export function GlobalSearchPopup({
       panelSize.current = { width: 0, height: 0 }
       return
     }
-    const measure = (fromObserver: boolean): void => {
+    const measure = (fromObserver: boolean, fontChanged = false): void => {
       const size = { width: element.clientWidth, height: element.clientHeight }
       const viewportGrew = size.height > panelSize.current.height
-      const widthChanged = panelSize.current.width !== size.width
-      let changed = currentMeasurement === undefined || widthChanged || panelSize.current.height !== size.height
-      if (widthChanged) revealPending.current = true
+      const reflow = fontChanged || panelSize.current.width !== size.width
+      let changed = currentMeasurement === undefined || reflow || panelSize.current.height !== size.height
+      if (reflow) revealPending.current = true
+      else if (size.height < panelSize.current.height) {
+        // The font-size message can open the status bar after the rows have resized.
+        // Keep a visible selection in view without undoing a manual scroll away from it.
+        const row = element.querySelector('[aria-selected="true"]')?.getBoundingClientRect()
+        const top = element.getBoundingClientRect().top
+        if (row && row.bottom > top && row.top < top + panelSize.current.height) revealPending.current = true
+      }
       panelSize.current = size
-      const base = widthChanged ? estimatedLayout : layout
+      const base = reflow ? estimatedLayout : layout
       const heights = new Map<number, number>()
       for (const row of element.querySelectorAll<HTMLElement>('.recent-node-entry')) {
         const index = Number(row.dataset.resultIndex)
@@ -496,6 +505,7 @@ export function GlobalSearchPopup({
           changed = true
         }
       }
+      measurementPending.current = changed
       if (changed) {
         const next = {
           epoch: measurementEpoch,
@@ -530,7 +540,14 @@ export function GlobalSearchPopup({
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => measure(true))
     observer?.observe(element)
     element.querySelectorAll('.recent-node-entry').forEach((row) => observer?.observe(row))
-    return () => observer?.disconnect()
+    const onNoteSize = (event: Event) => {
+      if ((event as CustomEvent<boolean>).detail) measure(false, true)
+    }
+    window.addEventListener(NOTE_SIZE_COMMAND, onNoteSize)
+    return () => {
+      window.removeEventListener(NOTE_SIZE_COMMAND, onNoteSize)
+      observer?.disconnect()
+    }
   }, [
     items,
     measurement,
@@ -556,7 +573,8 @@ export function GlobalSearchPopup({
   }, [layout, measurement, setWindowTop])
 
   useLayoutEffect(() => {
-    if (!revealPending.current) return
+    // A distant selection can mount another range. Its measured heights may move the target again.
+    if (!revealPending.current || measurementPending.current) return
     const row = panel.current?.querySelector<HTMLElement>('[aria-selected="true"]')
     if (row && !pending) {
       revealResult(row, selected === 0)
@@ -564,7 +582,7 @@ export function GlobalSearchPopup({
       if (top !== windowTop) setWindowTop(top)
       else revealPending.current = false
     }
-  }, [items, selected, pending, windowTop, layout, revealRevision, setWindowTop])
+  }, [items, selected, pending, windowTop, measurement, revealRevision, setWindowTop])
 
   useEffect(() => {
     if (!open) return
