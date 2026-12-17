@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication, Locator } from '@playwright/test'
-import { attachmentPath, expect, launchTree, seedDocument, test } from './fixtures'
+import { attachmentPath, expect, launchTree, seedDocument, setMainWindowBounds, test } from './fixtures'
 import { solidPng } from './solid-png'
 
 const ROWS = 600
@@ -65,7 +65,7 @@ function rows(image: { index: number; id: string; parent?: boolean }) {
       attachment: { id: 'picture', mimeType: 'image/png', width: 160, height: 160 },
       children: [],
     }
-    return image.parent === true ? { ...row, children: [node] } : node
+    return image.parent === true ? { ...row, marked: true, children: [node] } : node
   })
 }
 
@@ -82,81 +82,112 @@ async function expectLoadedImage(row: Locator): Promise<void> {
 
 // Each case holds the real attachment-read IPC and measures rows in the Electron window while the stored
 // image loads or fails.
-test.describe('Image space reserved from the stored size', { tag: ['@linux', '@boundary'] }, () => {
-  // @requirement PRODUCT.md §17.1
-  test('zo opens a branch whose image never displayed without moving the row below it again', async ({
-    userDataDir,
-  }) => {
-    seedPicture(userDataDir)
-    seedDocument(userDataDir, {
-      document: { roots: rows({ index: 2, id: 'picture-node', parent: true }) },
-      location: { currentParentId: null, selectedNodeId: 'row-2' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const release = await holdAttachmentRead(app)
-    const picture = window.locator('[data-node-id="picture-node"]')
+test.describe('Image space reserved from the stored size', { tag: '@boundary' }, () => {
+  for (const compact of [false, true]) {
+    // @requirement PRODUCT.md §17.1
+    test(
+      compact
+        ? 'fits a newly opened image beside the marks pane and restores its size on resize'
+        : 'zo opens a branch whose image never displayed without moving the row below it again',
+      { tag: compact ? '@render' : '@linux' },
+      async ({ userDataDir }) => {
+        seedPicture(userDataDir)
+        seedDocument(userDataDir, {
+          document: { roots: rows({ index: 2, id: 'picture-node', parent: true }) },
+          location: { currentParentId: null, selectedNodeId: 'row-2' },
+        })
+        const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+        const release = await holdAttachmentRead(app)
+        const picture = window.locator('[data-node-id="picture-node"]')
 
-    await expect(window.locator('[data-node-id="row-3"]')).toBeVisible()
-    await expect(picture).toHaveCount(0)
+        if (compact) {
+          await setMainWindowBounds(app, { width: 320, height: 320 })
+          await expect(window.locator('.marks-pane')).toHaveCSS('width', '120px')
+        }
+        await expect(window.locator('[data-node-id="row-3"]')).toBeVisible()
+        await expect(picture).toHaveCount(0)
 
-    await window.keyboard.press('z')
-    await window.keyboard.press('o')
-    await expect(picture).toBeVisible()
-    const probe = await startProbe(window.locator('[data-node-id="row-3"]'))
+        await window.keyboard.press('z')
+        await window.keyboard.press('o')
+        await expect(picture).toBeVisible()
+        const reserved = await picture.locator('.attachment-placeholder').boundingBox()
+        if (compact) expect(reserved!.x + reserved!.width).toBeLessThanOrEqual(320)
+        const probe = await startProbe(window.locator('[data-node-id="row-3"]'))
 
-    await release()
-    await expectLoadedImage(picture)
+        await release()
+        await expectLoadedImage(picture)
 
-    await expectStableTop(probe)
-  })
+        await expectStableTop(probe)
+        const image = picture.locator('.attachment-image')
+        expect(await image.boundingBox()).toEqual(reserved)
+        expect(reserved!.width).toBe(reserved!.height)
+        if (!compact) return
+        await expect(picture).toHaveScreenshot('compact-picture.png')
 
-  // @requirement PRODUCT.md §17.1
-  test('zo keeps the row below in place when an image with a stored size cannot be loaded', async ({ userDataDir }) => {
-    mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
-    seedDocument(userDataDir, {
-      document: { roots: rows({ index: 2, id: 'picture-node', parent: true }) },
-      location: { currentParentId: null, selectedNodeId: 'row-2' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const release = await holdAttachmentRead(app)
-    const picture = window.locator('[data-node-id="picture-node"]')
-
-    await expect(window.locator('[data-node-id="row-3"]')).toBeVisible()
-    await expect(picture).toHaveCount(0)
-
-    await window.keyboard.press('z')
-    await window.keyboard.press('o')
-    await expect(picture).toBeVisible()
-    const probe = await startProbe(window.locator('[data-node-id="row-3"]'))
-
-    await release()
-    await expect(picture).toContainText('Image could not be loaded.')
-
-    await expectStableTop(probe)
-  })
+        await setMainWindowBounds(app, { width: 800, height: 480 })
+        await expect(image).toHaveCSS('width', '160px')
+        await expect(image).toHaveCSS('height', '160px')
+      },
+    )
+  }
 
   // @requirement PRODUCT.md §17.1
-  test('G to the last of 600 rows keeps it in place while an image nine rows above loads', async ({ userDataDir }) => {
-    seedPicture(userDataDir)
-    seedDocument(userDataDir, {
-      document: { roots: rows({ index: ROWS - 10, id: 'picture-node' }) },
-      location: { currentParentId: null, selectedNodeId: 'row-0' },
-    })
-    const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    const release = await holdAttachmentRead(app)
-    const picture = window.locator('[data-node-id="picture-node"]')
-    const lastRow = window.locator(`[data-node-id="row-${ROWS - 1}"]`)
+  test(
+    'zo keeps the row below in place when an image with a stored size cannot be loaded',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      mkdirSync(join(userDataDir, 'data', 'attachments'), { recursive: true })
+      seedDocument(userDataDir, {
+        document: { roots: rows({ index: 2, id: 'picture-node', parent: true }) },
+        location: { currentParentId: null, selectedNodeId: 'row-2' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const release = await holdAttachmentRead(app)
+      const picture = window.locator('[data-node-id="picture-node"]')
 
-    await expect(window.locator('[data-node-id="row-0"]')).toBeVisible()
-    await expect(picture).toHaveCount(0)
+      await setMainWindowBounds(app, { width: 320, height: 320 })
+      await expect(window.locator('.marks-pane')).toHaveCSS('width', '120px')
+      await expect(window.locator('[data-node-id="row-3"]')).toBeVisible()
+      await expect(picture).toHaveCount(0)
 
-    await window.keyboard.press('G')
-    await expect(lastRow).toBeInViewport()
-    const probe = await startProbe(lastRow)
+      await window.keyboard.press('z')
+      await window.keyboard.press('o')
+      await expect(picture).toBeVisible()
+      const probe = await startProbe(window.locator('[data-node-id="row-3"]'))
 
-    await release()
-    await expectLoadedImage(picture)
+      await release()
+      await expect(picture).toContainText('Image could not be loaded.')
 
-    await expectStableTop(probe)
-  })
+      await expectStableTop(probe)
+    },
+  )
+
+  // @requirement PRODUCT.md §17.1
+  test(
+    'G to the last of 600 rows keeps it in place while an image nine rows above loads',
+    { tag: '@linux' },
+    async ({ userDataDir }) => {
+      seedPicture(userDataDir)
+      seedDocument(userDataDir, {
+        document: { roots: rows({ index: ROWS - 10, id: 'picture-node' }) },
+        location: { currentParentId: null, selectedNodeId: 'row-0' },
+      })
+      const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
+      const release = await holdAttachmentRead(app)
+      const picture = window.locator('[data-node-id="picture-node"]')
+      const lastRow = window.locator(`[data-node-id="row-${ROWS - 1}"]`)
+
+      await expect(window.locator('[data-node-id="row-0"]')).toBeVisible()
+      await expect(picture).toHaveCount(0)
+
+      await window.keyboard.press('G')
+      await expect(lastRow).toBeInViewport()
+      const probe = await startProbe(lastRow)
+
+      await release()
+      await expectLoadedImage(picture)
+
+      await expectStableTop(probe)
+    },
+  )
 })

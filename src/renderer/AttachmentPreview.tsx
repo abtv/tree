@@ -99,11 +99,12 @@ function useAttachmentImage<Image extends RetainedAttachmentImage>(
   return { state, onImageError }
 }
 
-/** With a reserved box, the message keeps at least the image's height, so the rows below stay in place. */
-function ImageErrorMessage({ box }: { box?: ImageBox | undefined }): React.JSX.Element {
+/** Share the grid cell so either the fitted box or the message can set the row height. */
+function ImageErrorMessage({ space }: { space?: React.CSSProperties | undefined }): React.JSX.Element {
   return (
-    <p className="attachment-error" role="status" style={box === undefined ? undefined : { minHeight: box.height }}>
-      {IMAGE_LOAD_ERROR}
+    <p className="attachment-error" role="status">
+      {space && <span className="attachment-error-space" aria-hidden="true" style={space} />}
+      <span>{IMAGE_LOAD_ERROR}</span>
     </p>
   )
 }
@@ -247,6 +248,8 @@ export function AttachmentImage({
   const size =
     renderedSizes.get(attachmentId) ??
     (width === undefined || height === undefined ? undefined : inlineBox(width, height))
+  // Keep the same rounded proportions while CSS fits both boxes to a narrow row.
+  const space = size && { width: size.width, aspectRatio: `${size.width} / ${size.height}` }
   const onLoad = (image: HTMLImageElement): void => {
     const { naturalWidth, naturalHeight } = image
     if (naturalWidth === 0 || naturalHeight === 0) return
@@ -258,9 +261,9 @@ export function AttachmentImage({
   if (state.status === 'loading') {
     // Rows remount when a node is left, a branch opens or a list window moves. Reserving the image's
     // size keeps the rows below it from shifting when the bytes arrive.
-    return size === undefined ? null : <span aria-hidden="true" className="attachment-placeholder" style={size} />
+    return space === undefined ? null : <span aria-hidden="true" className="attachment-placeholder" style={space} />
   }
-  if (state.status === 'error') return <ImageErrorMessage box={size} />
+  if (state.status === 'error') return <ImageErrorMessage space={space} />
   return (
     <button
       aria-label="Open image preview"
@@ -283,6 +286,7 @@ export function AttachmentImage({
         src={state.image.url}
         alt="Attached image"
         {...size}
+        style={space}
         onError={onImageError}
         onLoad={(event) => onLoad(event.currentTarget)}
       />

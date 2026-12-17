@@ -92,7 +92,7 @@ describe('AttachmentImage', () => {
     const placeholder = container.querySelector<HTMLElement>('.attachment-placeholder')
 
     expect(placeholder).not.toBeNull()
-    expect(placeholder).toHaveStyle({ width: '200px', height: '150px' })
+    expect(placeholder).toHaveStyle({ width: '200px', aspectRatio: '200 / 150' })
 
     const remounted = await screen.findByAltText('Attached image')
 
@@ -125,7 +125,8 @@ describe('AttachmentImage', () => {
         />,
       )
 
-      expect(container.querySelector('.attachment-placeholder')).toHaveStyle({ width: boxWidth, height: boxHeight })
+      const aspectRatio = `${boxWidth.slice(0, -2)} / ${boxHeight.slice(0, -2)}`
+      expect(container.querySelector('.attachment-placeholder')).toHaveStyle({ width: boxWidth, aspectRatio })
 
       const image = await screen.findByAltText('Attached image')
       Object.defineProperty(image, 'naturalWidth', { configurable: true, value: width })
@@ -134,6 +135,7 @@ describe('AttachmentImage', () => {
 
       expect(image).toHaveAttribute('width', boxWidth.slice(0, -2))
       expect(image).toHaveAttribute('height', boxHeight.slice(0, -2))
+      expect(image).toHaveStyle({ aspectRatio })
       expect(onNaturalSize).not.toHaveBeenCalled()
     },
   )
@@ -179,11 +181,14 @@ describe('AttachmentImage', () => {
       <AttachmentImage attachmentId="lost" width={400} height={300} onOpen={() => undefined} />,
     )
 
-    expect(container.querySelector('.attachment-placeholder')).toHaveStyle({ height: '150px' })
+    expect(container.querySelector('.attachment-placeholder')).toHaveStyle({ width: '200px', aspectRatio: '200 / 150' })
 
-    const message = await screen.findByText('Image could not be loaded.')
+    await screen.findByText('Image could not be loaded.')
 
-    expect(message).toHaveStyle({ minHeight: '150px' })
+    expect(screen.getByRole('status').querySelector('.attachment-error-space')).toHaveStyle({
+      width: '200px',
+      aspectRatio: '200 / 150',
+    })
   })
 
   it('reports a failed attachment read without rejecting', async () => {

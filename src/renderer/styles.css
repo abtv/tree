@@ -1320,10 +1320,15 @@ body.node-drag-invalid * {
   background: transparent;
 }
 
-.attachment-button {
+.attachment-button,
+.attachment-placeholder {
   display: block;
-  width: fit-content;
+  max-width: calc(100% - 12px);
   margin: 6px;
+}
+
+.attachment-button {
+  width: fit-content;
   padding: 0;
   border: 0;
   border-radius: 3px;
@@ -1343,7 +1348,8 @@ body.node-drag-invalid * {
 
 .attachment-image {
   display: block;
-  max-width: 200px;
+  max-width: min(100%, 200px);
+  height: auto;
   max-height: 200px;
   border-radius: 3px;
 }
@@ -1353,17 +1359,23 @@ body.node-drag-invalid * {
   outline-offset: 0;
 }
 
-/* The reserved box takes the margins of the image button it stands in for. */
-.attachment-placeholder {
-  display: block;
-  margin: 6px;
-}
-
 .attachment-error {
   width: fit-content;
   margin: 6px;
   color: var(--color-attachment-error);
   font-size: 0.85rem;
+}
+
+.attachment-error:has(.attachment-error-space) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: auto;
+
+  > span {
+    grid-area: 1 / 1;
+    max-width: 100%;
+    align-self: start;
+  }
 }
 
 .image-preview-overlay {
