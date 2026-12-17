@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import type { Document } from '../domain/document'
+import { setSelectionRange } from './editor-dom'
 import { createAppHarness, settleApp } from './test/app-harness'
 
 const vimModeBadge = () => document.querySelector('.status-controls .vim-mode')
@@ -295,6 +296,39 @@ it('keeps Replace mode through the pane and lets its edit reach the notes', asyn
 
   expect(document.activeElement).toBe(input)
   expect(vimModeBadge()).toHaveTextContent('REPLACE')
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.16.1
+it.each([
+  { text: 'One Alpha', start: 6, end: 6, keyword: 'Alpha' },
+  { text: '2026-12-17 Alpha Beta', start: 12, end: 19, keyword: 'Alpha Beta' },
+])('marks $keyword from the pane and preserves the tree selection', async ({ text, start, end, keyword }) => {
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: {
+      roots: [
+        { id: 'a', text, children: [] },
+        { id: 'b', text: 'Other', marked: true, children: [] },
+      ],
+    },
+  })
+  const input = document.activeElement as HTMLElement
+  act(() => setSelectionRange(input, start, end))
+  await f.press(input, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), 'p', { metaKey: true, shiftKey: true })
+  const command = screen.getByLabelText('Command')
+
+  fireEvent.change(command, { target: { value: 'toggle-keyword' } })
+  await f.press(command, 'Enter')
+
+  expect(f.snapshot().document.keywords).toEqual([keyword])
+  expect(list()).toHaveFocus()
+
+  await f.press(list(), PREVIOUS_PANE.key, PREVIOUS_PANE)
+
+  expect(input).toHaveFocus()
+  expect(f.selection(input)).toEqual({ start, end })
 })
 
 // @requirement PRODUCT.md §27.4

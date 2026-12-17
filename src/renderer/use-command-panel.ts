@@ -217,7 +217,7 @@ export function useCommandPanel(options: {
               store.toggleMarkNode()
             },
             toggleKeyword: async () => {
-              // Closing the panel has already restored the editor and its selection.
+              // Closing the panel restores the editor or the marks pane that borrowed its selection.
               const text = toggleKeyword()
               if (text !== undefined) setMessage(text)
             },

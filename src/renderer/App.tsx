@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { EditorStore } from '../application/editor-store'
 import { displayedNodes, locateNode, nodePath, requireNode, type TreeNode } from '../domain/document'
 import { COLLAPSED_EXPANSION_STATE, isNodeExpanded } from '../application/expansion-state'
@@ -279,9 +280,32 @@ export function App({
     const focused = document.activeElement
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
+  const paneReturn = useRef<() => void>(() => undefined)
+  // A command can replace a Visual selection or an Insert caret with a Normal block.
+  // Let the editor project the result before lending focus back to the same list item.
+  const withTreeFocus = useCallback(<T,>(run: (fromPane: boolean) => T): T => {
+    const list = document.activeElement
+    if (!(list instanceof HTMLElement) || !marksPane.current?.hasFocus()) return run(false)
+
+    paneReturn.current()
+    try {
+      return flushSync(() => run(true))
+    } finally {
+      paneReturn.current = captureFocusRestoration()
+      list.focus({ preventScroll: true })
+    }
+  }, [])
   const panelToggleKeyword = useCallback(
-    () => toggleKeywordAtCaret(store, vimEnabled ? vimTextCommandState : undefined),
-    [store, vimEnabled, vimTextCommandState],
+    () =>
+      withTreeFocus((fromPane) => {
+        const vim = vimEnabled ? vimTextCommandState : undefined
+        const replacing = fromPane && vim?.mode === 'replace'
+        const message = toggleKeywordAtCaret(store, vim)
+        // Pane entry already committed the draft. The store's edit flush must not end Replace here.
+        if (replacing) vim.setMode('replace')
+        return message
+      }),
+    [store, vimEnabled, vimTextCommandState, withTreeFocus],
   )
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
@@ -351,8 +375,10 @@ export function App({
       }
       if (vimEnabled && vimTextCommandState.mode === 'insert') {
         // Interrupt typing without recording a dot repeat, then capture the Normal block for dismissal.
-        beforeViewChange()
-        setVimEditing(true)
+        withTreeFocus(() => {
+          beforeViewChange()
+          setVimEditing(true)
+        })
       }
     },
     toggleKeyword: panelToggleKeyword,
@@ -368,7 +394,6 @@ export function App({
   // The pane gets stable callbacks, so it renders only when its items or highlight change.
   // Keyboard focus moves between the marks pane and the tree (`docs/PRODUCT.md` §27.4). The pane borrows the tree's
   // focus as Search does: the tree keeps its mode, selection and caret, and gets them back when focus returns.
-  const paneReturn = useRef<() => void>(() => undefined)
   const switchPaneNow = useRef<(fromPanel: boolean) => void>(() => undefined)
   const openCommandPanelNow = useRef<() => void>(() => undefined)
   const openMarkedNodeNow = useRef<(nodeId: string) => void>(() => undefined)
@@ -394,13 +419,14 @@ export function App({
       // The tree keeps its mode as it does while Search borrows focus: a pending command ends, a Replace edit reaches
       // the notes and Replace mode stays.
       if (trashOpen) outlineControls.current?.prepareOverlay()
-      else
-        prepareVimCommand(
-          vimTextCommandState,
-          'search-open',
-          active instanceof HTMLElement && active.matches('.node-input') ? active : undefined,
-        )
-      paneReturn.current = captureFocusRestoration(active)
+      else {
+        const input = active instanceof HTMLElement && active.matches('.node-input') ? active : undefined
+        const prepare = () => prepareVimCommand(vimTextCommandState, 'search-open', input)
+        // Committing a date can replace the textarea. Capture the new editor after that handoff.
+        if (vimTextCommandState.mode === 'replace') flushSync(prepare)
+        else prepare()
+      }
+      paneReturn.current = captureFocusRestoration()
       marksPane.current?.focus()
     }
     openCommandPanelNow.current = commandPanel.openPanel
