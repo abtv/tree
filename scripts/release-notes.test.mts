@@ -14,6 +14,26 @@ const lock = (electron: string, react = '19.0.0', vite = '8.0.0') => ({
 })
 
 describe('release notes', () => {
+  it('corrects the pre-retirement keyword note only for its original commit', () => {
+    const commit = {
+      subject: 'feat(editor): remove keyword support and treat dates as plain text',
+      body: 'Release-Note: Tree now treats dates as plain text and no longer highlights or suggests them. Keyword support has been removed. Saving, importing, exporting or creating a folder backup of older notes omits saved keyword lists and preserves the note text.',
+      sha: '97eee334cbd216f0f9c4b3746a49b6784e74723b',
+    }
+
+    const result = formatReleaseNotes([commit], undefined, lock('45'), 'link')
+
+    expect(result).toContain('Tree now treats dates as plain text')
+    expect(result).toContain('Keyword support has been removed.')
+    expect(result).toContain(
+      'Saving, importing or exporting older notes omits saved keyword lists and preserves the note text.',
+    )
+    expect(result).not.toContain('folder backup')
+    expect(formatReleaseNotes([{ ...commit, sha: 'a'.repeat(40) }], undefined, lock('45'), 'link')).toContain(
+      'folder backup',
+    )
+  })
+
   it('uses authored notes, deduplicates their text and suppresses explained internal changes', () => {
     const result = formatReleaseNotes(
       [
