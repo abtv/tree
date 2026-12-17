@@ -142,8 +142,6 @@ async function close() {
 }
 
 function seed(kind: Scenario) {
-  const today = new Date()
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   return {
     version: 7,
     view: { expandedIds: [] },
@@ -154,9 +152,11 @@ function seed(kind: Scenario) {
           text: 'Synthetic performance document',
           children: Array.from({ length: kind === 'navigation' ? 3000 : 10000 }, (_, index) => ({
             id: `n${index}`,
-            // Navigation measures rich rows: each holds a date.
+            ...(kind === 'navigation' ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
             text:
-              kind === 'navigation' ? `${date} Item ${index} Review the synthetic rollout details.` : `Child ${index}`,
+              kind === 'navigation'
+                ? `https://ab Item ${index} Review the synthetic rollout details.`
+                : `Child ${index}`,
             children: [],
           })),
         },

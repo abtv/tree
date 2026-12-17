@@ -260,11 +260,11 @@ test.describe('Active visual line in Vim', () => {
     'follows decorated multiline text through image entry and resize',
     { tag: ['@boundary', '@render', '@native-clipboard'] },
     async ({ userDataDir }) => {
-      const text = `2026-10-08 ${'Wrapped shared text. '.repeat(20)}2026-10-09`
+      const text = `https://ab ${'Wrapped shared text. '.repeat(20)}2026-10-09`
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'wrapped', text, children: [] },
+            { id: 'wrapped', text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
             { id: 'other', text: 'Other', children: [] },
           ],
         },

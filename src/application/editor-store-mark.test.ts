@@ -65,12 +65,11 @@ it('toggles, undoes, redoes and restores marks through the persistence service',
 })
 
 // @requirement PRODUCT.md §20.14
-it('lists marked and starred nodes but no keyword when Search opens', async () => {
+it('lists marked and starred nodes when Search opens', async () => {
   const services: EditorServices = {
     load: async () => ({
       version: 7,
       document: {
-        keywords: ['Zulu', 'Alpha'],
         roots: [
           { id: 'plain', text: 'Plain', children: [{ id: 'child', text: 'Child', children: [] }] },
           { id: 'star', text: 'Star', starred: true, children: [] },
@@ -92,7 +91,7 @@ it('lists marked and starred nodes but no keyword when Search opens', async () =
   store.enter()
 
   expect(store.initialSearchResults().map((entry) => entry.id)).toEqual(['mark', 'star'])
-  // The capacity counts the four notes; keywords are not Search results.
+  // The capacity counts the four notes.
   expect(store.searchResultCapacity()).toBe(4)
 
   const publish = vi.fn()

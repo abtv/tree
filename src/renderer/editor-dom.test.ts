@@ -698,6 +698,31 @@ describe('editor DOM adapters', () => {
     }
   })
 
+  it('clears a selected link without creating a Range when the selection moves to another input', () => {
+    const linked = document.createElement('div')
+    linked.innerHTML = 'a<a href="https://example.test">link</a>z'
+    const other = document.createElement('div')
+    other.textContent = 'elsewhere'
+    document.body.append(linked, other)
+    const link = linked.querySelector('a')!
+
+    setDomSelection(linked.firstChild!, 0, linked.lastChild!, 1)
+    updateSelectedLinks(linked)
+
+    expect(link.classList.contains('link-selected')).toBe(true)
+
+    setDomSelection(other.firstChild!, 0, other.firstChild!, 3)
+    const createRange = vi.spyOn(document, 'createRange')
+    try {
+      updateSelectedLinks(linked)
+
+      expect(link.classList.contains('link-selected')).toBe(false)
+      expect(createRange).not.toHaveBeenCalled()
+    } finally {
+      createRange.mockRestore()
+    }
+  })
+
   it('reads text nested inside inline elements and anchors without an href attribute', () => {
     const element = document.createElement('div')
     element.innerHTML = 'before<span>inner <em>deep</em></span><a>linked</a>'

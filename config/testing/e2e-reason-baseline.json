@@ -1,6 +1,5 @@
 {
   "e2e/electron/command-panel.spec.ts": 1,
-  "e2e/electron/date-completion.spec.ts": 1,
   "e2e/electron/drag-and-drop.spec.ts": 1,
   "e2e/electron/global-search.spec.ts": 2,
   "e2e/electron/hyperlink.spec.ts": 1,

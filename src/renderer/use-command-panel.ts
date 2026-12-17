@@ -43,11 +43,6 @@ export function useCommandPanel(options: {
   applyVimEnabled(value: boolean): Promise<void>
   lineNumbers: boolean
   applyLineNumbers(value: boolean): Promise<void>
-  /**
-   * `toggle-keyword` (§20.16.1), run after the panel has restored the editor and its selection. Returns the status
-   * bar message for the change, or undefined when nothing changed.
-   */
-  toggleKeyword(): string | undefined
   beforeOpen?: () => void
   shortcuts?: ShortcutProfile
   menuCommands?: MenuCommandSource | undefined
@@ -68,7 +63,7 @@ export function useCommandPanel(options: {
 }) {
   const { store, vimEnabled, getVimState, alwaysOnTop, toggleAlwaysOnTop, applyVimEnabled } = options
   const shortcuts = options.shortcuts ?? APPLE_SHORTCUTS
-  const { lineNumbers, applyLineNumbers, toggleKeyword } = options
+  const { lineNumbers, applyLineNumbers } = options
   const beforeOpen = options.beforeOpen
   const { isEditorComposing } = options
   const openSearch = options.openSearch
@@ -110,18 +105,16 @@ export function useCommandPanel(options: {
           imageToText: imageToTextAvailable,
           desktopWorkspace: workspace !== undefined,
         }).map((command) =>
-          options.readOnly && command.name === 'toggle-keyword'
-            ? { ...command, enabled: false }
-            : command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
-              ? { ...command, enabled: canStar }
-              : command.requires === 'desktopWorkspace'
-                ? {
-                    ...command,
-                    enabled:
-                      workspaceReady &&
-                      (paneFocusable || (command.name !== 'focus-previous-pane' && command.name !== 'focus-next-pane')),
-                  }
-                : command,
+          command.name === 'toggle-star-node' || command.name === 'toggle-mark-node'
+            ? { ...command, enabled: canStar }
+            : command.requires === 'desktopWorkspace'
+              ? {
+                  ...command,
+                  enabled:
+                    workspaceReady &&
+                    (paneFocusable || (command.name !== 'focus-previous-pane' && command.name !== 'focus-next-pane')),
+                }
+              : command,
         ),
         ...standardPanelCommands(options.standard),
         ...menuEntries,
@@ -133,7 +126,6 @@ export function useCommandPanel(options: {
       menuEntries,
       options.standard,
       canStar,
-      options.readOnly,
       workspace,
       workspaceReady,
       paneFocusable,
@@ -216,11 +208,6 @@ export function useCommandPanel(options: {
             toggleMarkNode: async () => {
               store.toggleMarkNode()
             },
-            toggleKeyword: async () => {
-              // Closing the panel restores the editor or the marks pane that borrowed its selection.
-              const text = toggleKeyword()
-              if (text !== undefined) setMessage(text)
-            },
             reindexAllImages: async () => store.reindexAllImages(),
             showArchive: async () => showArchive?.(),
             showAbout: async () => {
@@ -270,7 +257,6 @@ export function useCommandPanel(options: {
       applyAppearance,
       lineNumbers,
       vimEnabled,
-      toggleKeyword,
       menuCommands,
       menuEntries,
       workspace,

@@ -13,8 +13,8 @@ export function normalCaretIsDrawn(input: HTMLElement, target: NormalCaretTarget
 }
 
 /**
- * A row's textarea is replaced by the rich element when its text first resembles a date, so work
- * scheduled for the removed textarea belongs to the element that replaced it (docs/PRODUCT.md §20.10).
+ * A row's textarea is replaced by the rich element when it gains a link, so work
+ * scheduled for the removed textarea belongs to the element that replaced it (docs/PRODUCT.md §13).
  */
 function replacedByRichElement(scheduled: HTMLElement, current: HTMLElement): boolean {
   return scheduled instanceof HTMLTextAreaElement && !scheduled.isConnected && !(current instanceof HTMLTextAreaElement)

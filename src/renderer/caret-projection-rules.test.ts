@@ -135,7 +135,7 @@ describe('pending caret currency', () => {
     ).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.10
+  // @requirement PRODUCT.md §13
   it('restores retained selection only after actual textarea replacement', async () => {
     const { state, input, request } = await fixture()
     const retained = { ...request, input, retainedSelection: { anchor: 3, focus: 1 } }
@@ -152,7 +152,7 @@ describe('pending caret currency', () => {
     ).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.10
+  // @requirement PRODUCT.md §13
   it('follows a removed textarea to the rich element that replaced it, and only then', async () => {
     const { state, request } = await fixture()
     const removed = document.createElement('textarea')

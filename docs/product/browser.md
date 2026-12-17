@@ -85,7 +85,7 @@ Outside Apple platforms, every Cmd shortcut in this document runs on Ctrl with t
 * In Vim Normal, `Ctrl+D`, `Ctrl+U`, `Ctrl+O` and `Ctrl+R` stay Vim commands, because the application has no such Cmd shortcut. In the other non-Insert Vim modes they stay blocked. `Ctrl+V` pastes.
 * In Vim Normal, `Ctrl+A` and `Ctrl+X` change numbers (§20.2.10), taking precedence over Select All and Cut. Outside Normal they have their application or native behavior.
 * In the non-Insert Vim modes every unmapped Ctrl combination is blocked. In standard editing and Vim Insert it keeps its native behavior.
-* `Ctrl+N` and `Ctrl+P` move the selection while a completion popup or the command panel is open (§20.2.28, §20.9.3). Otherwise `Ctrl+P` follows `Cmd+P` (§28.1).
+* `Ctrl+N` and `Ctrl+P` move the selection while a completion popup or the command panel is open (§20.2.28, §20.12). Otherwise `Ctrl+P` follows `Cmd+P` (§28.1).
 * A bare Control keydown neither dismisses suggestions nor discards a pending Vim command.
 
 | Shortcut | Consequence |

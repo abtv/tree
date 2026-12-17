@@ -1,5 +1,4 @@
 import catalog from './emoji-catalog.json'
-import type { DateTextRange } from './date-recognition'
 import {
   compareCompletionRank as compareRank,
   CompletionRankWorkspace,
@@ -11,7 +10,9 @@ export interface EmojiSuggestion {
   readonly shortcode: string
 }
 
-export interface EmojiMatch extends DateTextRange {
+export interface EmojiMatch {
+  readonly start: number
+  readonly end: number
   readonly suggestions: readonly EmojiSuggestion[]
 }
 

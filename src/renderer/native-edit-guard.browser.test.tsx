@@ -8,7 +8,7 @@ import { editorAt, renderApp } from './test/browser-harness'
 // Each key carries the editing command macOS binds to it, so the cases mean the same on every platform.
 
 const FIELDS = {
-  rich: { id: 'rich', row: 1, text: '2026-10-18 Review alpha beta' },
+  rich: { id: 'rich', row: 1, text: 'https://ab Review alpha beta' },
   plain: { id: 'plain', row: 2, text: 'Review alpha beta' },
 } as const
 type FieldKind = keyof typeof FIELDS
@@ -34,7 +34,7 @@ async function mount(kind: FieldKind) {
     desktopWorkspace: false,
     document: {
       roots: [
-        { id: FIELDS.rich.id, text: FIELDS.rich.text, children: [] },
+        { id: FIELDS.rich.id, text: FIELDS.rich.text, links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
         { id: FIELDS.plain.id, text: FIELDS.plain.text, children: [] },
       ],
     },
@@ -129,7 +129,7 @@ it('adds no native formatting to a rich Insert selection', async () => {
   const { editor, field } = await mount('rich')
   await userEvent.keyboard('0i{Shift>}{ArrowRight}{ArrowRight}{/Shift}')
   await expect.poll(vimMode).toBe('INSERT')
-  await expect.poll(() => document.getSelection()?.toString()).toBe('20')
+  await expect.poll(() => document.getSelection()?.toString()).toBe(field.text.slice(0, 2))
 
   await KEYS['Cmd+B']()
   await KEYS['Cmd+I']()

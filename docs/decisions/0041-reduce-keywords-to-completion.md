@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-12-10
 
-[ADR 0043](0043-remove-vim-leader-and-help.md) later removed `<Leader>tk`. Use [`toggle-keyword`](../product/keywords.md#20161-marking) in the command panel.
+[ADR 0043](0043-remove-vim-leader-and-help.md) later removed `<Leader>tk`. On 2026-12-17 the owner retired the remaining keyword command, suggestions and stored list. See [Product](../PRODUCT.md#retired-numbers).
 
 ## Context
 

@@ -8,11 +8,9 @@ Who decides a divergence is recorded in [AGENTS.md](../AGENTS.md) §5 (Vim diver
 
 ## Completion
 
-The first Escape dismisses date or emoji suggestions while preserving the Insert session; Escape without a popup enters Normal (PRODUCT §20.2.4, §20.9, §20.12). **Vim divergence:** this explicit popup dismissal lets users continue typing without leaving Insert. `src/renderer/use-node-input-bindings.test.tsx` checks the key routing. `src/renderer/emoji-completion.browser.test.tsx` and `e2e/electron/date-completion.spec.ts` cover dismissal, caret retention and the subsequent Normal transition. `e2e/electron/emoji-completion.spec.ts` retains real window resizing and accepted emoji history across restart.
+The first Escape dismisses emoji suggestions while preserving the Insert session; Escape without a popup enters Normal (PRODUCT §20.2.4, §20.12). **Vim divergence:** this explicit popup dismissal lets users continue typing without leaving Insert. `src/renderer/use-node-input-bindings.test.tsx` checks the key routing. `src/renderer/emoji-completion.browser.test.tsx` covers dismissal, caret retention and the subsequent Normal transition. `e2e/electron/emoji-completion.spec.ts` retains real window resizing and accepted emoji history across restart.
 
-Date and emoji completion use Enter or Tab to accept in Vim Insert, matching standard editing (PRODUCT §20.9, §20.12). **Vim divergence:** Enter and Tab accept the selected suggestion while the popup is open so completion has consistent controls in both editing modes; without a popup they keep their ordinary behavior. Shift+Tab dismisses the popup and retains its structural command. The same hook and Electron completion specs cover acceptance, Undo and ordinary keys after dismissal.
-
-Keyword suggestions use the same Insert controls (§20.16.5). The Vim case “keeps the completion label legible” in `e2e/electron/keywords.spec.ts` checks the displayed suggestion after two characters. The standard editing case in the same file checks acceptance with Enter.
+Emoji suggestions use Enter or Tab to accept in Vim Insert, matching standard editing (PRODUCT §20.12). **Vim divergence:** Enter and Tab accept the selected suggestion while the popup is open so completion has consistent controls in both editing modes; without a popup they keep their ordinary behavior. Shift+Tab dismisses the popup and retains its structural command. The same hook and Electron completion specs cover acceptance, Undo and ordinary keys after dismissal.
 
 The shared smoke scenario (`e2e/smoke/scenario.mts`) exercises Insert, history and Search through Vim entry points.
 

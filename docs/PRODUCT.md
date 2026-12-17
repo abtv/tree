@@ -25,8 +25,7 @@ Each section number is listed once, with the file that holds its heading.
 | 20.2, 20.2.1, 20.2.2, 20.2.3, 20.2.4, 20.2.5, 20.2.6, 20.2.8, 20.2.9, 20.2.10, 20.2.11, 20.2.12, 20.2.13, 20.2.14, 20.2.15, 20.2.16, 20.2.17, 20.2.19, 20.2.20, 20.2.21, 20.2.22, 20.2.23, 20.2.24, 20.2.25, 20.2.27, 20.2.33 | [vim.md](product/vim.md) |
 | 20.2.7, 20.2.28, 20.2.29, 20.2.30 | [command-panel.md](product/command-panel.md) |
 | 20.2.26, 20.14, 20.14.2, 20.14.3, 20.14.5, 20.14.7 | [search.md](product/search.md) |
-| 20.9, 20.9.1, 20.9.2, 20.9.3, 20.10, 20.11, 20.12 | [completion.md](product/completion.md) |
-| 20.16, 20.16.1, 20.16.5 | [keywords.md](product/keywords.md) |
+| 20.12 | [completion.md](product/completion.md) |
 | 22, 22.1, 22.2 | [non-functional.md](product/non-functional.md) |
 | 1.4, 1.5, 24, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 | [browser.md](product/browser.md) |
 | 25, 25.1, 25.2, 25.3, 25.4 | [desktop-data.md](product/desktop-data.md) |
@@ -41,14 +40,16 @@ A number whose content leaves the specification is listed here with the document
 | --- | --- |
 | 15.2 | Removed. Summarize left the product; see [ADR 0031](decisions/0031-remove-on-device-summarization.md). |
 | 20.14.1 | Removed. Recent nodes and their saved history left the product (2026-11-22); see §20.14.5 for the initial results. |
-| 20.13 | Removed. `#` tags, `@` people and `&` events left the product (2026-11-29), with their highlighting, completion, typed lowercasing and search terms; keywords (§20.16) remain. Existing marker text stays ordinary text. |
+| 20.13 | Removed. `#` tags, `@` people and `&` events left the product (2026-11-29), with their highlighting, completion, typed lowercasing and search terms; keywords were removed later (§20.16). Existing marker text stays ordinary text. |
 | 20.14.4 | Removed with §20.13: global Search has no marker suggestions, and `#`, `@` and `&` terms match literal text (§20.14.3). |
 | 20.14.6 | Removed. The separate marked and starred lists are part of Global Search (§20.14). |
 | 20.2.18 | Removed. The Vim-surround commands `ys`, `yss`, `ds`, `cs` and character Visual `S` left the product (2026-12-01); §20.2.27 states how those keys now behave. |
 | 23, 23.1, 23.3–23.15 | Removed. Agenda left the product (2026-12-09), with its week view, day notes, Search destination, `show-agenda` and `show-tree` commands, `<Leader>p` and browser menu items; see [ADR 0040](decisions/0040-remove-agenda.md). §16 states how a document saved with Agenda notes opens. |
-| 23.2 | §20.11: the date-recognition rule for text decoration and completion. Day membership left with §23. |
-| 20.16.2, 20.16.3, 20.16.4 | Removed. Keyword recognition and its bold and underlined presentation, keyword rows in Search, the keyword view and `Cmd+click` on an occurrence left the product (2026-12-10); see [ADR 0041](decisions/0041-reduce-keywords-to-completion.md). Keywords remain for completion (§20.16.5), and their marking (§20.16.1) no longer depends on recognized occurrences. |
+| 23.2 | Removed. Day membership left with §23 and date recognition with §20.11. |
+| 20.16.2, 20.16.3, 20.16.4 | Removed. Keyword recognition and its bold and underlined presentation, keyword rows in Search, the keyword view and `Cmd+click` on an occurrence left the product (2026-12-10); see [ADR 0041](decisions/0041-reduce-keywords-to-completion.md). The remaining keyword controls left with §20.16. |
 | 20.2.32 | Removed. Vim Leader sequences (`Space` followed by keys), the read-only Leader reference (`<Leader>hh`) and the desktop `Cmd+T` Search shortcut left the product (2026-12-11); see [ADR 0043](decisions/0043-remove-vim-leader-and-help.md). The same actions remain in the command panel, the menus and their shortcuts, and `Space` acts as `l` (§20.2.33). |
 | 20.2.31 | Removed. Local search left the product (2026-12-15) with its Find panel, Vim `/query` line, match highlighting and counts, `n`/`N`, `Cmd+G`/`Cmd+Shift+G`, the Find commands and the folds a search opened. Search (§20.14) is the only search: `Cmd+F` and Vim Normal `/` open it. §20.2.26 keeps the local Vim register. |
 | 27.1, 27.2, 27.3, 27.5 | Removed. Workspace tabs left the product (2026-12-16) with opening, closing, choosing and dragging tabs, per-tab places, the fixed `Top level` row, starred and marked tab groups, Close Tab, Show Next Tab and Show Previous Tab; see [ADR 0046](decisions/0046-replace-workspace-tabs-with-panes.md). §27 states how those keys now behave and §16.1 how notes saved with tabs open. |
 | 1.4.1 | [macOS releases](releasing.md): release identity, tag reservation, and retries. [Development Reference, GitHub Actions](DEVELOPMENT_REFERENCE.md#github-actions): validation gates before publication. [Security Policy](SECURITY.md#browser-publication): signed manifest and publisher trust. [Automatic browser publication](../deployment/github-pages/README.md): asset retention, limits, and the cancellation rule. |
+| 20.9, 20.9.1–20.9.3, 20.10, 20.11 | Removed. Dates and natural language are ordinary note text. §20.12 owns emoji suggestions and popup behavior. |
+| 20.16, 20.16.1, 20.16.5 | Removed. Tree no longer marks or suggests keywords. §16 covers older documents. |

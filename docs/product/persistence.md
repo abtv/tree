@@ -6,6 +6,8 @@ The application automatically saves changes.
 
 There is no Save button.
 
+Tree ignores the retired `document.keywords` list and any keyword in old workspace tabs. The next save, export, import or folder backup omits both the list and the retired tabs. Opening the document does not trigger a migration write. Note text stays intact. Active folder backups still run on their normal schedule (§24.5), including at startup.
+
 ### 16.1 Automatic Save Policy
 
 #### 16.1.1 Save Triggers
@@ -74,7 +76,7 @@ The minimum desktop window is 480 by 320 points. The main window's size and posi
 The following state must be persisted:
 
 * the ordered root nodes with their subtrees;
-* the document's keywords (§20.16) and any retained deleted subtrees (§27.6);
+* any retained deleted subtrees (§27.6);
 * stable node IDs;
 * the current parent, or the root-level location when there is no current parent;
 * the selected node, including a descendant displayed by inline expansion;

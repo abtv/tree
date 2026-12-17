@@ -1,10 +1,8 @@
 import {
   attachmentSummary,
-  EMPTY_PERSISTED_VIEW,
   validatePersistedState,
   type AttachmentId,
   type PersistedEditorState,
-  type PersistedView,
 } from '../../domain/document'
 import {
   ARCHIVE_LIMITS,
@@ -15,9 +13,6 @@ import {
   type ArchiveLimits,
 } from './archive-policy'
 
-/** A saved view as validation returns it: it may still hold the tab list that an earlier desktop build saved. */
-type SavedView = PersistedView & { readonly workspaceTabs?: unknown }
-
 /**
  * Export only the live notes. The saved location already names a live place, also when an earlier build
  * saved an active Archive tab. A saved tab list is left out, because Tree ignores it (§13.5.7). Only the
@@ -25,13 +20,11 @@ type SavedView = PersistedView & { readonly workspaceTabs?: unknown }
  */
 function liveNotes(saved: PersistedEditorState): PersistedEditorState {
   const { trash, ...document } = saved.document
-  const { workspaceTabs, ...view }: SavedView = saved.view ?? EMPTY_PERSISTED_VIEW
-  if (trash === undefined && workspaceTabs === undefined && saved.version < 9) return saved
+  if (trash === undefined && saved.version < 9) return saved
   return {
     ...saved,
     version: saved.version >= 9 ? 7 : saved.version,
     document,
-    ...(workspaceTabs === undefined ? {} : { view }),
   }
 }
 

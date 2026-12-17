@@ -1,11 +1,7 @@
 export const parentText = 'Smoke parent'
-const today = new Date()
-const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 // Exceed the production word threshold after indenting, so persistence needs no idle wait or fake clock.
-const savedChildText = `${date} 🐱 Smoke child one two three four five six seven eight nine ten.`
+const savedChildText = `today 🐱 Smoke child one two three four five six seven eight nine ten.`
 export const childText = `${savedChildText.slice(0, -1)}!`
-// The application completes `today` from the page clock, which can pass midnight after this module loads.
-const pageToday = `(() => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-') })()`
 
 export interface SmokeDriver {
   click: (selector: string) => Promise<void>
@@ -140,19 +136,15 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
   const datePopup = '[role="listbox"][aria-label="Date suggestions"]'
   const emojiPopup = '[role="listbox"][aria-label="Emoji suggestions"]'
   await driver.type(focused, 'today')
-  await driver.waitFor(`return ${textAt(focused)} === 'today' &&
-    document.querySelector('${datePopup} [aria-selected="true"]')?.textContent.includes(${pageToday})`)
-  await driver.press(focused, 'Enter')
-  await driver.waitFor(`return !document.querySelector('${datePopup}') &&
-    ${textAt(focused)} === ${pageToday} &&
+  await driver.waitFor(`return ${textAt(focused)} === 'today' && !document.querySelector('${datePopup}') &&
     document.querySelectorAll('.node-row').length === ${initialRows + 1} &&
     document.activeElement?.closest('.node-row')?.getAttribute('data-depth') === '1'`)
   await driver.type(focused, ' :cat')
-  await driver.waitFor(`return ${textAt(focused)} === ${pageToday} + ' :cat' &&
+  await driver.waitFor(`return ${textAt(focused)} === 'today' + ' :cat' &&
     document.querySelector('${emojiPopup} [aria-selected="true"]')?.textContent.includes(':cat:')`)
   await driver.press(focused, 'Tab')
   await driver.waitFor(`return !document.querySelector('${emojiPopup}') &&
-    ${textAt(focused)} === ${pageToday} + ' 🐱' &&
+    ${textAt(focused)} === 'today' + ' 🐱' &&
     document.querySelectorAll('.node-row').length === ${initialRows + 1} &&
     document.activeElement?.closest('.node-row')?.getAttribute('data-depth') === '1'`)
   await driver.fill(focused, savedChildText)
@@ -288,7 +280,7 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
       ${editorText}(input) === ${JSON.stringify(treeChild)})`)
 
   // The empty query lists saved categories, not the matches from a text search.
-  const runToggle = async (name: 'toggle-mark-node' | 'toggle-star-node' | 'toggle-keyword') => {
+  const runToggle = async (name: 'toggle-mark-node' | 'toggle-star-node') => {
     await restored.press(focused, ':')
     await restored.waitFor(`return document.activeElement?.matches(${JSON.stringify(commandInput)})`)
     await restored.type(commandInput, name)
@@ -297,21 +289,14 @@ export async function happyPath(driver: SmokeDriver, { desktop = false } = {}) {
     await restored.press(commandInput, 'Enter')
     await restored.waitFor(`return !document.querySelector('.command-panel') && !!document.querySelector('${focused}')`)
   }
-  const keyword = 'Vim'
   await runToggle('toggle-mark-node')
   await restored.press(focused, 'j')
   await restored.waitFor(selectedText(treeChild))
   await runToggle('toggle-star-node')
-  await restored.press(focused, '0')
-  await runToggle('toggle-keyword')
-  // Marking reports the keyword in the status bar.
-  await restored.waitFor(`return document.querySelector('.command-error[role="status"]')?.textContent ===
-    ${JSON.stringify(`Added keyword “${keyword}”.`)}`)
   await restored.click('.current-parent .node-input')
   await restored.waitFor(selectedText(parentText))
 
   await restored.press(focused, '/')
-  // A keyword is never a Search result.
   const expectedEntries = [
     ...(desktop
       ? [

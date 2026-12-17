@@ -46,7 +46,7 @@ export interface IncomingNotes extends NotesCounts {
 }
 
 export interface PreparedNotesImport extends IncomingNotes {
-  /** The archive's `document.json`, validated; it becomes the stored head unchanged. */
+  /** The archive's `document.json`, validated; the retired keywords field is omitted. */
   readonly head: PersistedEditorState
   /** Images this import wrote; they are removed when it does not finish. */
   readonly stagedIds: readonly AttachmentId[]

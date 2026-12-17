@@ -72,7 +72,7 @@ In standard desktop editing, explicit row actions (§2.1) also create nodes. **A
 
 In standard editing and Vim Insert, `Enter` on a note creates a node or splits its text according to the caret position. Vim Normal `Enter` on a note keeps its image-preview and hyperlink behavior (see §20.2).
 
-When a completion popup is open in standard editing or Vim Insert, plain `Enter` accepts its selected suggestion instead (§20.9, §20.12). Dismiss it with `Escape` before pressing `Enter` to keep the literal expression and create or split a node.
+When a completion popup is open in standard editing or Vim Insert, plain `Enter` accepts its selected suggestion instead (§20.12). Dismiss it with `Escape` before pressing `Enter` to keep the literal expression and create or split a node.
 
 At the end of text, `Enter` follows the same placement rule as Vim `o` (§20.2.10): an expanded node with children receives a new empty first child, before its existing children; a collapsed node or a leaf receives a new empty sibling after its entire subtree. The current location and existing folds stay unchanged. An expanded parent with empty text also receives a first child; it is not an empty leaf.
 

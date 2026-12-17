@@ -95,11 +95,9 @@ it('releases only matching cut roots and shares unrelated branches and the live 
 const link = { start: 0, end: url.length, url }
 
 // @requirement PRODUCT.md §2.7
-// @requirement PRODUCT.md §20.16
-it('keeps the mark on the original node and the keywords in the document after editing and splitting', () => {
+it('keeps the mark on the original node after editing and splitting', () => {
   const document: Document = {
     roots: [{ id: 'task', text: 'Task', marked: true, children: [] }],
-    keywords: ['Task'],
   }
 
   const edited = editNodeContent(document, 'task', 'Task follow-up', [])
@@ -110,7 +108,6 @@ it('keeps the mark on the original node and the keywords in the document after e
     ['task', true],
     ['follow-up', undefined],
   ])
-  expect(split.keywords).toEqual(['Task'])
 })
 
 // @requirement PRODUCT.md §27.6
@@ -311,15 +308,6 @@ describe('document operation content and retention outcomes', () => {
     const document: Document = { roots: [{ id: 'existing', text: 'keep', children: [] }] }
 
     expect(ensureRoot(document, 'new')).toBe(document)
-  })
-
-  // @requirement PRODUCT.md §20.16
-  it('keeps the supplied keywords when the last root is replaced', () => {
-    const document = createInitialDocument('old', ['New York'])
-
-    const next = ensureRoot(deleteNode(document, 'old'), 'new')
-
-    expect(next.keywords).toEqual(['New York'])
   })
 
   it('clones all nested content without sharing mutable copies', () => {

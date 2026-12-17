@@ -129,11 +129,18 @@ async function drag(from: Point, to: Point, steps = 4, clicks = 1) {
   }
 }
 
-const plain = (id: string, text: string): TreeNode => ({ id, text, children: [] })
+const note = (id: string, text: string): TreeNode => ({
+  id,
+  text,
+  ...(text.endsWith(' https://ab')
+    ? { links: [{ start: text.length - 10, end: text.length, url: 'https://ab' }] }
+    : {}),
+  children: [],
+})
 const sample = 'alpha beta gamma'
 
 async function mount(text: string, peer?: TreeNode) {
-  const first = plain('first', text)
+  const first = note('first', text)
   const { container } = await renderApp({ vimEnabled: true, document: { roots: peer ? [first, peer] : [first] } })
   const editor = await editorAt(container, 1)
   await expect.element(editor).toHaveFocus()
@@ -145,8 +152,8 @@ async function mount(text: string, peer?: TreeNode) {
 
 for (const rich of [false, true]) {
   const kind = rich ? 'rich' : 'plain'
-  // A date selects the rich editor without changing the offsets under the pointer.
-  const content = (text: string) => (rich ? text + ' 2026-10-09' : text)
+  // A link selects the rich editor without changing the offsets under the pointer.
+  const content = (text: string) => (rich ? text + ' https://ab' : text)
   async function mountText(text = sample, peer?: TreeNode) {
     const { editor } = await mount(content(text), peer)
     expect(editor instanceof HTMLTextAreaElement).toBe(!rich)
@@ -200,7 +207,7 @@ for (const rich of [false, true]) {
   })
 
   it(`selects to the end of the ${kind} text when a drag leaves the node below it, and clicks by character from whole-node Visual`, async () => {
-    const { editor, at } = await mountText(sample, plain('second', 'delta epsilon'))
+    const { editor, at } = await mountText(sample, note('second', 'delta epsilon'))
 
     // The pointer finishes to the left of the press, but below the node.
     await drag(at(6), { x: at(2).x, y: editor.getBoundingClientRect().bottom + 8 }, 6)
@@ -222,7 +229,7 @@ for (const rich of [false, true]) {
     const url = 'https://example.test'
     const text = 'delta epsilon zeta ' + url
     const { editor, container } = await mount(sample, {
-      ...plain('second', text),
+      ...note('second', text),
       ...(rich ? { links: [{ start: text.length - url.length, end: text.length, url }] } : {}),
     })
     const second = await editorAt(container, 2)
@@ -262,10 +269,10 @@ it.each([
   ['single press', 1, 6],
   ['double-click', 2, 7],
 ])('keeps the Visual selection of a %s drag that leaves a locked rich node inside it', async (_kind, clicks, press) => {
-  const text = sample + ' 2026-10-09'
+  const text = sample + ' https://ab'
   const { container, store } = await renderApp({
     vimEnabled: true,
-    document: { roots: [plain('first', text), plain('second', 'delta epsilon')] },
+    document: { roots: [note('first', text), note('second', 'delta epsilon')] },
     services: {
       save: async () => {
         throw new Error('Synthetic save failure')
@@ -315,7 +322,7 @@ it('places the Normal block by character on lines separated by hard line breaks'
 })
 
 it('ends Replace when a press in another node drags a text selection', async () => {
-  const { editor, container } = await mount('abcd', plain('peer', 'peer text here'))
+  const { editor, container } = await mount('abcd', note('peer', 'peer text here'))
   const peer = await editorAt(container, 2)
   await userEvent.keyboard('RX')
 

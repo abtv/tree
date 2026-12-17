@@ -328,7 +328,11 @@ it('moves from a root image to the next node text caret', async () => {
 })
 
 it('keeps the saved return column when k enters the image of a rich-text node', async () => {
-  const editor = await mount([picture('image', '2026-10-09 Image'), plain('next', '2026-10-09 After')])
+  const links = [{ start: 0, end: 10, url: 'https://ab' }]
+  const editor = await mount([
+    { ...picture('image', 'https://ab Image'), links },
+    { ...plain('next', 'https://ab After'), links },
+  ])
   expect(editor.isContentEditable).toBe(true)
 
   await userEvent.keyboard('05ljj')

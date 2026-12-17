@@ -666,7 +666,7 @@ it.each([true, false])('keeps live titles and flags out of Archive actions (empt
   expect(panel).not.toHaveTextContent('Private title')
   expect(panel).not.toHaveTextContent('Node actions')
   expect(panel.querySelector('#command-toggle-mark-node .command-state')).toBeEmptyDOMElement()
-  for (const name of ['toggle-star-node', 'toggle-mark-node', 'toggle-keyword']) {
+  for (const name of ['toggle-star-node', 'toggle-mark-node']) {
     expect(panel.querySelector('#command-' + name)).toHaveAttribute('aria-disabled', 'true')
   }
 })

@@ -13,7 +13,6 @@ import {
 } from './document-types'
 import { isValidLocation } from './document-operations'
 import { normalizeLinks } from './document-links'
-import { normalizeKeywordList } from './keywords'
 import { isValidAttachmentId } from './document-attachments'
 import { isValidAttachmentDimensions } from './attachment-dimensions'
 import { INVALID_ARCHIVE_ERROR, MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
@@ -79,6 +78,14 @@ function isViewMap(views: StarredViews): views is ReadonlyMap<NodeId, Iterable<N
   return views instanceof Map
 }
 
+// Older files can reach archive and backup writers without going through the editor.
+function withoutRetiredKeywords(document: Document): Document {
+  if (!Object.hasOwn(document, 'keywords')) return document
+  const copy: Document & { keywords?: unknown } = { ...document }
+  delete copy.keywords
+  return copy
+}
+
 /**
  * Serializes the current schema. Expansion choices are remembered for the running session, including
  * for nodes an undo could restore, but only ids of nodes the saved document contains are written, and
@@ -103,7 +110,7 @@ export function serializeState(
   const starredExpandedIds = starredViews(document, starredViewEntries(view.starredExpandedIds), exists)
   return {
     version: versionFor(document),
-    document,
+    document: withoutRetiredKeywords(document),
     location: { ...location },
     view: {
       expandedIds,
@@ -193,7 +200,6 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
     throw new Error('The saved document has an unsupported format.')
   }
   assertView(value)
-  assertKeywords(value.document.keywords)
   const roots = value.document.roots
   // walkNodes repeats this array check with the same error before reading any root.
   if (!Array.isArray(roots)) {
@@ -223,7 +229,15 @@ export function validatePersistedState(value: unknown): PersistedEditorState {
   }
   const trash = trashRoots(value.document.trash, value.version)
   if (trash !== undefined) walkNodes(trash, nodeIds, false)
-  return value as unknown as PersistedEditorState
+  const state = value as unknown as PersistedEditorState
+  const document = withoutRetiredKeywords(state.document)
+  // Retired workspace tabs can also contain a keyword. Never carry them into a new copy.
+  if (isRecord(value.view) && Object.hasOwn(value.view, 'workspaceTabs')) {
+    const view: PersistedView & { workspaceTabs?: unknown } = { ...state.view! }
+    delete view.workspaceTabs
+    return { ...state, document, view }
+  }
+  return document === state.document ? state : { ...state, document }
 }
 
 /**
@@ -294,12 +308,10 @@ export function parsePersistedState(value: unknown): PersistedEditorState {
 
 function parseDocument(value: Record<string, unknown>, trash: unknown[] | undefined): Document {
   const nodeIds = new Set<NodeId>()
-  const keywords = parseKeywords(value.keywords)
   const roots = parseNodes(value.roots, nodeIds)
   return {
     roots,
     ...(trash?.length ? { trash: parseNodes(trash, nodeIds) } : {}),
-    ...(keywords.length === 0 ? {} : { keywords }),
   }
 }
 
@@ -425,18 +437,6 @@ function walkNodes(
   }
 
   return output
-}
-
-/** Version 7 keywords: absent, or an array of strings (ADR 0032). */
-function assertKeywords(value: unknown): void {
-  if (value !== undefined && (!Array.isArray(value) || !value.every((keyword) => typeof keyword === 'string'))) {
-    throw new Error('Saved keywords are invalid.')
-  }
-}
-
-function parseKeywords(value: unknown): readonly string[] {
-  assertKeywords(value)
-  return value === undefined ? [] : normalizeKeywordList(value as string[])
 }
 
 function parseLinks(value: unknown, text: string): LinkRange[] {

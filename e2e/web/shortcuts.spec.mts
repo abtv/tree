@@ -15,7 +15,12 @@ async function seed(page: Page, baseURL: string | undefined) {
       version: 1,
       document: {
         roots: [
-          { id: 'parent', text: '2026-10-18 Parent', children: [{ id: 'child', text: 'Child', children: [] }] },
+          {
+            id: 'parent',
+            text: 'https://ab Parent',
+            links: [{ start: 0, end: 10, url: 'https://ab' }],
+            children: [{ id: 'child', text: 'Child', children: [] }],
+          },
           {
             id: 'link',
             text: 'https://example.com',
@@ -128,13 +133,12 @@ for (const [profile, modifier, label] of [
       'set-appearance-gray',
       'set-appearance-light',
       'set-appearance-white',
-      'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-star-node',
       'toggle-vim-editing',
     ])
-    await expect(page.locator('.command-count')).toHaveText('17 of 17')
+    await expect(page.locator('.command-count')).toHaveText('16 of 16')
     await expect(panel.getByRole('option').filter({ hasText: 'search-all-nodes' })).toContainText('Search all nodes')
 
     await capture(page, `${profile}-available-commands.png`)
@@ -172,7 +176,7 @@ for (const [profile, modifier, label] of [
     await page.keyboard.press('Escape')
     await page.keyboard.press(':')
 
-    await expect(panel.locator('.command-name')).toHaveCount(17)
+    await expect(panel.locator('.command-name')).toHaveCount(16)
 
     const commandInput = page.getByRole('combobox', { name: 'Command', exact: true })
     await expect(commandInput).toBeVisible()
@@ -187,7 +191,7 @@ for (const [profile, modifier, label] of [
     await capture(page, `${profile}-narrow-command-input.png`)
 
     await expect(panel.getByRole('option')).toHaveCount(0)
-    await expect(page.locator('.command-count')).toHaveText('0 of 17')
+    await expect(page.locator('.command-count')).toHaveText('0 of 16')
 
     await page.keyboard.press('Enter')
 
@@ -338,10 +342,10 @@ for (const [profile, modifier, label] of [
     await page.keyboard.press('Escape')
     await page.keyboard.press('i')
     await press('a')
-    await page.keyboard.type('Friday')
-    const popup = page.locator('.date-popup')
+    await page.keyboard.type(':cat')
+    const popup = page.locator('.emoji-popup')
 
-    await expect(popup.getByRole('option')).toHaveCount(2)
+    await expect(popup.getByRole('option').nth(1)).toContainText(':cat2:')
 
     const initialSuggestion = (await popup.locator('[aria-selected="true"]').textContent())!
 

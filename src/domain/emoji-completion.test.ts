@@ -51,7 +51,7 @@ it('matches English shortcode prefixes at whitespace boundaries without consumin
 })
 
 // @requirement PRODUCT.md §20.12
-// @requirement PRODUCT.md §20.16.5
+// @requirement PRODUCT.md §20.12
 it('finds an explicit shortcode fragment at the caret whether or not any emoji matches it', () => {
   expect(emojiFragmentStart('Plan :qzxqzx', 12)).toBe(5)
   expect(emojiFragmentStart(':', 1)).toBe(0)

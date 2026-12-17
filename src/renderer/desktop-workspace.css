@@ -169,7 +169,7 @@ body:not(.node-drag-active) :is(.sidebar-toggle, .location-root):enabled:hover {
 .image-preview-overlay,
 .quit-without-saving-overlay,
 .data-activity,
-.date-popup {
+.emoji-popup {
   -webkit-app-region: no-drag;
 }
 .marks-pane {

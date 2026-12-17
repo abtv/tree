@@ -70,8 +70,7 @@ const exclusions: Record<string, string> = {
   searchResultCapacity: 'Read-only node count is covered by node-count tests and the Search counter E2E.',
   navigateToRoot: 'Convenience wrapper around navigateToAncestor, which the generator drives directly.',
   searchAll: 'Cancellable read-only search is covered by node-search, store nonmutation and popup lifecycle tests.',
-  keywords: 'Read-only keyword list that completion offers; editor-store-keywords tests cover it.',
-  foldHidesRow: 'Read-only fold query; editor-store-keywords tests and App collapse tests cover Tree folds.',
+  foldHidesRow: 'Read-only fold query; editor-store-fold tests and App collapse tests cover Tree folds.',
 }
 
 it('accounts for every public EditorStore prototype method in the command generator or exclusions', () => {

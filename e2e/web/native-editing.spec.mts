@@ -22,10 +22,21 @@ test('preserves native editing across modes and input scopes', async ({ newConte
         roots: [
           {
             id: 'parent',
-            text: '2026-10-18 Parent',
+            text: 'https://ab Parent',
+            links: [{ start: 0, end: 10, url: 'https://ab' }],
             children: [
-              { id: 'first', text: '2026-10-18 Alpha café 😀', children: [] },
-              { id: 'second', text: '2026-10-18 Beta', children: [] },
+              {
+                id: 'first',
+                text: 'https://ab Alpha café 😀',
+                links: [{ start: 0, end: 10, url: 'https://ab' }],
+                children: [],
+              },
+              {
+                id: 'second',
+                text: 'https://ab Beta',
+                links: [{ start: 0, end: 10, url: 'https://ab' }],
+                children: [],
+              },
             ],
           },
         ],
@@ -145,31 +156,36 @@ test('preserves native editing across modes and input scopes', async ({ newConte
 
   await expect(input).toHaveText(beforeReplace)
 
-  await input.fill('2026-10-18 Typed é 😀 after switching')
+  await input.fill('Typed é 😀 after switching ')
+  await page.evaluate(() => navigator.clipboard.writeText('https://example.com/note'))
+  await pressPaste(page)
+  await expect(input.locator('a')).toHaveText('https://example.com/note')
   await test.step('copies, cuts and pastes through headless Chrome virtual clipboard', async () => {
     await page.keyboard.press(`${primaryKey}+a`)
     await page.keyboard.press(`${primaryKey}+c`)
 
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe('2026-10-18 Typed é 😀 after switching')
+      .toBe('Typed é 😀 after switching https://example.com/note')
 
     await page.keyboard.press(`${primaryKey}+x`)
 
     await expect(input).toHaveText('')
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toBe('2026-10-18 Typed é 😀 after switching')
+      .toBe('Typed é 😀 after switching https://example.com/note')
 
     await pressPaste(page)
 
-    await expect(input).toHaveText('2026-10-18 Typed é 😀 after switching')
+    await expect(input).toHaveText('Typed é 😀 after switching https://example.com/note')
+    await expect(input.locator('a')).toHaveAttribute('href', 'https://example.com/note')
   })
   await page.evaluate(() => window.prototypeStore.flushPersistence())
   await page.reload()
 
-  await expect(field('tree')).toHaveText('2026-10-18 Typed é 😀 after switching')
+  await expect(field('tree')).toHaveText('Typed é 😀 after switching https://example.com/note')
   await expect(field('tree')).toHaveAttribute('contenteditable', 'true')
+  await expect(field('tree').locator('a')).toHaveAttribute('href', 'https://example.com/note')
 
   await capture(page, 'chrome-standard.png')
 

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { EditorStore } from '../application/editor-store'
 import { requireNode, type TreeNode } from '../domain/document'
-import { dayNumberOf } from '../domain/calendar-date'
-import { suggestKeywords } from '../domain/keywords'
 import { CompletionController } from './completion-controller'
 import { expressionPosition, getCaret, getSelectionRange, readEditableContent } from './editor-dom'
 import type { NodeInputBindings } from './NodeInput'
@@ -102,11 +100,11 @@ export function useCompletion(
     // A blank press keeps editor focus instead of blurring it, so it dismisses the popup here.
     const closeOnBlankPress = (event: PointerEvent): void => {
       if (owner.current.popup === undefined) return
-      if (event.target instanceof Element && event.target.closest('.date-popup') !== null) return
+      if (event.target instanceof Element && event.target.closest('.emoji-popup') !== null) return
       if (keepsEditorFocusOnPress(event, document.activeElement)) close()
     }
     const observeEditorScroll = (event: Event): void => {
-      if (!(event.target instanceof Element) || !event.target.closest('.date-popup')) observe()
+      if (!(event.target instanceof Element) || !event.target.closest('.emoji-popup')) observe()
     }
     document.addEventListener('selectionchange', observe)
     document.addEventListener('pointerdown', closeOnBlankPress, true)
@@ -132,10 +130,9 @@ export function useCompletion(
       const suggestion = popup.suggestions[index]
       if (suggestion === undefined) return
       close()
-      const start = suggestion.start ?? popup.start
-      scheduleCaret(popup.nodeId, start + suggestion.replacement.length)
-      store.replaceTextRange(popup.nodeId, start, suggestion.end ?? popup.end, suggestion.replacement)
-      if (suggestion.id.startsWith('emoji:')) store.emojiHistory.remember(suggestion.id.slice('emoji:'.length))
+      scheduleCaret(popup.nodeId, popup.start + suggestion.emoji.length)
+      store.replaceTextRange(popup.nodeId, popup.start, popup.end, suggestion.emoji)
+      store.emojiHistory.remember(suggestion.shortcode)
     },
     [observe, close, scheduleCaret, store],
   )
@@ -160,19 +157,7 @@ export function useCompletion(
         close()
         return
       }
-      const now = new Date()
-      const today = dayNumberOf({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() })
-      const { text } = content
-      const caret = getCaret(element)
-      owner.current.edit(
-        node.id,
-        text,
-        caret,
-        today,
-        content.links,
-        store.emojiHistory.suggestions,
-        suggestKeywords(store.keywords(), text, caret, content.links),
-      )
+      owner.current.edit(node.id, content.text, getCaret(element), content.links, store.emojiHistory.suggestions)
       const state = store.getSnapshot()
       context.current = state.status === 'ready' ? { parentId: state.location.currentParentId } : undefined
       project()

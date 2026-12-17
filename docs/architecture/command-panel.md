@@ -48,9 +48,7 @@ The pre-open callback dismisses current transient feedback through its owners be
 
 The panel retains one focus/selection restoration closure and one current match list; dismissal releases the rendered list.
 
-`application-commands.ts` holds the renderer body of each application command that needs preparation outside the panel: quitting, toggling a keyword, and toggling the selected fold. The panel and the node editor shortcuts call these functions (PRODUCT §20.7). A rejected quit request is reported through the operation-error surface. The module keeps no state.
-
-The `toggle-keyword` command runs `toggleKeywordAtCaret`. Outside character Visual mode it reads the editor's selection, so the Vim Normal block caret acts on the word under it. It returns the status bar message for the change (PRODUCT.md §20.16.1), which the panel sets as its one feedback message after running the command. The message keeps the lifetime of the panel's other feedback and adds no state of its own.
+`application-commands.ts` holds the renderer body of each application command that needs preparation outside the panel: quitting and toggling the selected fold. The panel and the node editor shortcuts call these functions (PRODUCT §20.7). A rejected quit request is reported through the operation-error surface. The module keeps no state.
 
 #### 8.6.2 Popup Navigation
 

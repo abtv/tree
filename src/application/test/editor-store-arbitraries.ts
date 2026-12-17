@@ -64,7 +64,6 @@ export const command = fc.record({
     'moveToParent',
     'strike',
     'mark',
-    'keyword',
     'workspaceView',
   ),
   a: fc.nat({ max: 1_000 }),
@@ -99,7 +98,6 @@ export type CommandAction = {
     | 'strike'
     | 'star'
     | 'mark'
-    | 'keyword'
     | 'workspaceView'
   a: number
   b: number
@@ -335,13 +333,6 @@ export async function applyCommand(
     case 'mark':
       store.toggleMarkNode()
       break
-    case 'keyword': {
-      // `toggle-keyword` on a caret or a short Visual range anywhere in some node's text.
-      const node = nodes[action.a % nodes.length]!
-      const start = action.b % (node.text.length + 1)
-      store.toggleKeyword(node.id, start, start + (action.text.length % 4))
-      break
-    }
     case 'workspaceView': {
       // Archive shares the document, history and folds with the notes, which keep their place (PRODUCT §27.6).
       const choice = workspaceViewChoice(action)

@@ -5,7 +5,6 @@ import { useState, useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorStore } from '../application/editor-store'
 import { MAX_DOCUMENT_DEPTH_ERROR, type TreeNode } from '../domain/document'
-import { dayNumberOf } from '../domain/calendar-date'
 import { createEditorStoreDouble } from './test/editor-store-double'
 import { createRealStoreHarness, type RealStoreOptions } from './test/real-store-harness'
 import { useNodeInputBindings } from './use-node-input-bindings'
@@ -213,11 +212,10 @@ describe('useNodeInputBindings', () => {
     expect(f.snapshot().document.roots.map((item) => item.text)).toEqual(['Alpha', 'Bravo', 'Charlie'])
   })
 
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
   it.each([
-    [false, 'next wee'],
-    [true, 'next wee'],
+    [false, ':peng'],
+    [true, ':peng'],
     [false, ':roc'],
     [true, ':roc'],
   ] as const)(
@@ -277,7 +275,7 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  // @requirement PRODUCT.md §20.9
+  // @requirement PRODUCT.md §20.12
   it.each(['ArrowDown', 'Escape'])(
     'consumes popup %s before caret reconciliation and still dismisses actual Command shortcuts',
     async (key) => {
@@ -285,7 +283,7 @@ describe('useNodeInputBindings', () => {
       const input = f.input()
       input.focus()
 
-      f.type('Plan next wee')
+      f.type('Plan :peng')
       // A pending native selection observation must not turn popup handling
       // into a node command in the same keydown.
       input.setSelectionRange(0, 0)
@@ -299,14 +297,14 @@ describe('useNodeInputBindings', () => {
       expect(f.snapshot().location.selectedNodeId).toBe('node')
       expect(f.result.current.vimMode).toBe('insert')
 
-      f.type('Plan next wee')
+      f.type('Plan :peng')
 
       expect(f.result.current.completionPopup).toBeDefined()
 
       f.press('a', { metaKey: true })
 
       expect(f.result.current.completionPopup).toBeUndefined()
-      expect(f.node().text).toBe('Plan next wee')
+      expect(f.node().text).toBe('Plan :peng')
     },
   )
 
@@ -322,7 +320,7 @@ describe('useNodeInputBindings', () => {
       })
       f.input().focus()
 
-      f.type('next wee')
+      f.type(':peng')
       const count = f.result.current.completionPopup!.popup.suggestions.length
 
       f.press('Control', { ctrlKey: true })
@@ -340,7 +338,7 @@ describe('useNodeInputBindings', () => {
       f.press('p', { ctrlKey: true })
 
       expect(f.result.current.completionPopup?.popup.selected).toBe(count - 1)
-      expect(f.node().text).toBe('next wee')
+      expect(f.node().text).toBe(':peng')
     },
   )
 
@@ -353,7 +351,7 @@ describe('useNodeInputBindings', () => {
     })
     f.input().focus()
 
-    f.type('Plan next wee')
+    f.type('Plan :peng')
     f.press('a', { metaKey: true })
 
     expect(f.result.current.completionPopup).toBeDefined()
@@ -361,13 +359,12 @@ describe('useNodeInputBindings', () => {
     f.press('a', { ctrlKey: true })
 
     expect(f.result.current.completionPopup).toBeUndefined()
-    expect(f.node().text).toBe('Plan next wee')
+    expect(f.node().text).toBe('Plan :peng')
   })
 
   // @requirement PRODUCT.md §20.2.4
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
-  it.each(['next wee', ':roc'])('keeps one Insert session across dismissal of %s', async (fragment) => {
+  it.each([':peng', ':roc'])('keeps one Insert session across dismissal of %s', async (fragment) => {
     const f = await fixture({ document: { roots: [node('node', '')] } })
     f.input().focus()
 
@@ -627,72 +624,6 @@ describe('useNodeInputBindings', () => {
     expect(getCaret(input)).toBe(3)
   })
 
-  // @requirement PRODUCT.md §20.9
-  it.each([false, true])('retains the selected date through a typed refinement (Vim %s)', async (vimEnabled) => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    vi.setSystemTime(new Date(2026, 9, 8, 12))
-    const f = await fixture({ mode: 'insert', vimEnabled, document: { roots: [node('node', '')] } })
-    f.input().focus()
-
-    f.type('Plan next wee')
-    f.press('n', { ctrlKey: true })
-    f.type('Plan next week')
-    const popup = f.result.current.completionPopup!.popup
-
-    expect(popup.suggestions[popup.selected]).toEqual({
-      id: `date:${dayNumberOf({ year: 2026, month: 10, day: 13 })}:next week`,
-      replacement: '2026-10-13',
-      label: '2026-10-13',
-      description: 'Tue · next week',
-    })
-
-    f.press('Enter')
-
-    expect(f.node().text).toBe('Plan 2026-10-13')
-    expect(f.result.current.completionPopup).toBeUndefined()
-
-    act(() => f.store.undo())
-    f.sync()
-
-    expect(f.node().text).toBe('Plan next week')
-    expect(f.result.current.completionPopup).toBeUndefined()
-  })
-
-  // @requirement PRODUCT.md §20.9
-  it.each([false, true])('resets date selection after an edit dismisses the popup (Vim %s)', async (vimEnabled) => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
-    vi.setSystemTime(new Date(2026, 9, 8, 12))
-    const f = await fixture({ mode: 'insert', vimEnabled, document: { roots: [node('node', '')] } })
-    f.input().focus()
-
-    f.type('Plan in September')
-
-    expect(f.result.current.completionPopup?.popup.selected).toBe(1)
-
-    f.press('n', { ctrlKey: true })
-
-    expect(f.result.current.completionPopup?.popup.selected).toBe(0)
-
-    f.type('Plan in Septembe')
-
-    expect(f.result.current.completionPopup?.popup.selected).toBe(0)
-
-    f.type('Plan in Se')
-
-    expect(f.result.current.completionPopup).toBeUndefined()
-
-    f.type('Plan in September')
-
-    expect(f.result.current.completionPopup?.popup.selected).toBe(1)
-
-    f.press('n', { ctrlKey: true })
-    f.press('Enter')
-
-    expect(f.node().text).toBe('Plan 2026-09-01')
-    expect(getCaret(f.input())).toBe('Plan 2026-09-01'.length)
-    expect(f.result.current.completionPopup).toBeUndefined()
-  })
-
   // @requirement PRODUCT.md §20.12
   it.each([false, true])(
     'accepts a full emoji sequence and restores literal text with Undo (Vim %s)',
@@ -703,10 +634,8 @@ describe('useNodeInputBindings', () => {
       f.type(':woman_techn')
 
       expect(f.result.current.completionPopup?.popup.suggestions).toContainEqual({
-        id: 'emoji:woman_technologist',
-        replacement: '👩‍💻',
-        label: '👩‍💻',
-        description: ':woman_technologist:',
+        emoji: '👩‍💻',
+        shortcode: 'woman_technologist',
       })
 
       f.press('Enter')
@@ -775,58 +704,57 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.completionPopup).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.9
-  it('suspends date completion throughout native composition and recognizes the committed expression', async () => {
+  // @requirement PRODUCT.md §20.12
+  it('suspends emoji completion throughout native composition and recognizes the committed expression', async () => {
     const f = await fixture({ mode: 'insert', document: { roots: [node('node', '')] } })
     const input = f.input()
     input.focus()
 
-    f.type('tomor')
+    f.type(':peng')
 
-    expect(f.result.current.completionPopup?.popup.suggestions).toHaveLength(1)
+    expect(f.result.current.completionPopup?.popup.suggestions[0]?.shortcode).toBe('penguin')
 
     act(() => f.bindings().onCompositionStart({ currentTarget: input } as never))
 
     expect(f.result.current.completionPopup).toBeUndefined()
 
-    f.type('tomorrow')
+    f.type(':penguin')
     f.press('Enter')
 
     expect(f.result.current.completionPopup).toBeUndefined()
-    expect(f.node().text).toBe('tomorrow')
+    expect(f.node().text).toBe(':penguin')
 
     act(() => f.bindings().onCompositionEnd({ currentTarget: input } as never))
 
-    expect(f.result.current.completionPopup?.popup.text).toBe('tomorrow')
+    expect(f.result.current.completionPopup?.popup.text).toBe(':penguin')
 
     act(() => f.bindings().onBlur())
 
     expect(f.result.current.completionPopup).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.9
+  // @requirement PRODUCT.md §20.12
   it('accepts the selected suggestion with Enter, closes the popup and keeps the caret in the editor', async () => {
     const f = await fixture({ mode: 'insert', document: { roots: [node('node', '')] } })
     const input = f.input()
     input.focus()
 
-    f.type('tomor')
+    f.type(':peng')
 
     expect(f.result.current.completionPopup).toBeDefined()
 
     f.press('Enter')
 
     expect(f.result.current.completionPopup).toBeUndefined()
-    expect(f.node().text).not.toBe('tomor')
-    expect(f.node().text).toMatch(/\d{4}-\d{2}-\d{2}/)
+    expect(f.node().text).not.toBe(':peng')
+    expect(f.node().text).toBe('🐧')
     expect(f.node().children).toHaveLength(0)
     expect(f.snapshot().document.roots).toHaveLength(1)
   })
 
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
   // @requirement PRODUCT.md §20.2.24
-  it.each([false, true].flatMap((vimEnabled) => ['tomor', ':roc'].map((fragment) => ({ vimEnabled, fragment }))))(
+  it.each([false, true].flatMap((vimEnabled) => [':peng', ':roc'].map((fragment) => ({ vimEnabled, fragment }))))(
     'accepts $fragment with Tab and keeps closed-popup Tab and Shift+Tab structural (Vim $vimEnabled)',
     async ({ vimEnabled, fragment }) => {
       const f = await fixture({
@@ -843,7 +771,7 @@ describe('useNodeInputBindings', () => {
 
       f.press('ArrowDown')
       const popup = f.result.current.completionPopup!.popup
-      const replacement = popup.suggestions[popup.selected]!.replacement
+      const replacement = popup.suggestions[popup.selected]!.emoji
 
       f.press('Tab')
 
@@ -872,7 +800,6 @@ describe('useNodeInputBindings', () => {
     },
   )
 
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
   it.each(['ctrlKey', 'altKey', 'metaKey'] as const)('does not accept completion with %s+Tab', async (modifier) => {
     const f = await fixture({ mode: 'insert', document: { roots: [node('node', '')] } })
@@ -885,7 +812,6 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.completionPopup).toBeUndefined()
   })
 
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
   it.each([false, true])('keeps Cmd+Enter separate from acceptance (Vim %s)', async (vimEnabled) => {
     const f = await fixture({ mode: 'insert', vimEnabled, document: { roots: [node('node', '')] } })
@@ -900,7 +826,6 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('insert')
   })
 
-  // @requirement PRODUCT.md §20.9
   // @requirement PRODUCT.md §20.12
   it.each([false, true])('creates a sibling with Escape then Enter (Vim %s)', async (vimEnabled) => {
     const f = await fixture({ mode: 'insert', vimEnabled, document: { roots: [node('node', '')] } })
@@ -916,12 +841,12 @@ describe('useNodeInputBindings', () => {
     expect(f.result.current.vimMode).toBe('insert')
   })
 
-  // @requirement PRODUCT.md §20.9
+  // @requirement PRODUCT.md §20.12
   it('keeps completion closed for native paste, composing key flags, mode changes and external history', async () => {
     const f = await fixture({ mode: 'insert', document: { roots: [node('node', '')] } })
     const input = f.input()
     input.focus()
-    input.value = 'tomorrow'
+    input.value = ':penguin'
     input.setSelectionRange(8, 8)
 
     act(() =>
@@ -930,7 +855,7 @@ describe('useNodeInputBindings', () => {
 
     expect(f.result.current.completionPopup).toBeUndefined()
 
-    f.type('tomor')
+    f.type(':peng')
 
     expect(f.result.current.completionPopup).toBeDefined()
 
@@ -944,9 +869,9 @@ describe('useNodeInputBindings', () => {
     )
 
     expect(f.result.current.completionPopup).toBeUndefined()
-    expect(f.node().text).toBe('tomor')
+    expect(f.node().text).toBe(':peng')
 
-    f.type('tomorr')
+    f.type(':pengu')
 
     expect(f.result.current.completionPopup).toBeDefined()
 
@@ -958,7 +883,7 @@ describe('useNodeInputBindings', () => {
 
     expect(f.result.current.completionPopup).toBeUndefined()
 
-    f.type('tomorro')
+    f.type(':pengui')
 
     expect(f.result.current.completionPopup).toBeDefined()
 

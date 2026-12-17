@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CompletionPopupState } from './completion-controller'
-import type { CompletionSuggestion } from './completion-sources'
+import type { EmojiSuggestion } from '../domain/emoji-completion'
 import { placeInViewport } from './completion-popup-placement'
 import {
   COMPLETION_MAX_HEIGHT,
@@ -33,18 +33,12 @@ interface WrappedMeasurement {
 }
 
 /** Find the intrinsic-width option once per list, without mounting every option to size the popup. */
-function sizeLargeList(
-  element: HTMLElement,
-  suggestions: readonly CompletionSuggestion[],
-): Omit<LargeListSizing, 'epoch'> {
+function sizeLargeList(element: HTMLElement, suggestions: readonly EmojiSuggestion[]): Omit<LargeListSizing, 'epoch'> {
   const context = document.createElement('canvas').getContext('2d')
   if (context === null) return { widest: 0, fits: false }
   const style = getComputedStyle(element)
   const font = `${style.fontSize} ${style.fontFamily}`
-  const regularFont = `${style.fontWeight} ${font}`
-  const keywordFont = `700 ${font}`
-  let measuredFont = regularFont
-  context.font = measuredFont
+  context.font = `${style.fontWeight} ${font}`
   const monoFamily = 'JetBrains Mono'
   const unquote = (name: string): string => name.replace(/['"]/g, '')
   const monoLoaded =
@@ -53,12 +47,8 @@ function sizeLargeList(
   const asciiAdvance = monoLoaded ? context.measureText('0').width : 0
   // Printable ASCII has one advance per character in the bundled mono face. A different or
   // not-yet-loaded face, emoji and non-ASCII names still use native glyph measurements.
-  const textWidth = (text: string, face: string): number => {
+  const textWidth = (text: string): number => {
     if (asciiAdvance > 0 && /^[\x20-\x7e]*$/.test(text)) return asciiAdvance * text.length
-    if (measuredFont !== face) {
-      measuredFont = face
-      context.font = measuredFont
-    }
     return context.measureText(text).width
   }
   const available = document.documentElement.clientWidth - 34
@@ -66,31 +56,23 @@ function sizeLargeList(
   let width = 0
   let wraps = false
   for (let index = 0; index < suggestions.length; index++) {
-    const { id, label, description } = suggestions[index]!
-    const candidate =
-      textWidth(label, id.startsWith('keyword:') ? keywordFont : regularFont) +
-      (description ? textWidth(description, regularFont) : 0)
+    const { emoji, shortcode } = suggestions[index]!
+    const candidate = textWidth(emoji) + textWidth(`:${shortcode}:`)
     if (candidate > width) {
       widest = index
       width = candidate
     }
     // An unbreakable label can overflow horizontally without changing the row height.
-    if (
-      candidate >= available &&
-      (/[^\x21-\x7e]|-/.test(description) || (!id.startsWith('emoji:') && /[^\x21-\x7e]|-/.test(label)))
-    )
-      wraps = true
+    if (candidate >= available && /[^\x21-\x7e]|-/.test(shortcode)) wraps = true
   }
   return { widest, fits: !wraps }
 }
 
-function OptionText({ suggestion }: { suggestion: CompletionSuggestion }): React.JSX.Element {
+function OptionText({ suggestion }: { suggestion: EmojiSuggestion }): React.JSX.Element {
   return (
     <>
-      <span className={suggestion.id.startsWith('keyword:') ? 'completion-keyword-label' : undefined}>
-        {suggestion.label}
-      </span>
-      <span className="date-popup-description">{suggestion.description}</span>
+      <span>{suggestion.emoji}</span>
+      <span className="emoji-popup-description">:{suggestion.shortcode}:</span>
     </>
   )
 }
@@ -284,12 +266,12 @@ export function CompletionPopup({
     const selected = index === popup.selected
     return (
       <div
-        key={suggestion.id}
+        key={suggestion.shortcode}
         role="option"
         aria-selected={selected}
         aria-posinset={windowed ? index + 1 : undefined}
         aria-setsize={windowed ? items.length : undefined}
-        className={selected ? 'date-popup-option date-popup-selected' : 'date-popup-option'}
+        className={selected ? 'emoji-popup-option emoji-popup-selected' : 'emoji-popup-option'}
         style={
           windowed
             ? {
@@ -313,7 +295,7 @@ export function CompletionPopup({
   return (
     <div
       ref={container}
-      className="date-popup"
+      className="emoji-popup"
       data-windowed={windowed || undefined}
       style={{ left, top }}
       onScroll={
@@ -326,22 +308,22 @@ export function CompletionPopup({
       }
     >
       {windowed && (
-        <div className="date-popup-sizing" aria-hidden="true">
-          <div className="date-popup-option">
+        <div className="emoji-popup-sizing" aria-hidden="true">
+          <div className="emoji-popup-option">
             <OptionText suggestion={items[currentSizing?.widest ?? 0]!} />
           </div>
         </div>
       )}
       <div
         role="listbox"
-        aria-label={popup.listLabel}
-        className={windowed ? 'date-popup-window' : undefined}
+        aria-label="Emoji suggestions"
+        className={windowed ? 'emoji-popup-window' : undefined}
         data-wrap={wrapLayout !== undefined || undefined}
         style={windowed ? { height: wrapLayout?.total ?? items.length * COMPLETION_ROW_HEIGHT } : undefined}
       >
-        {windowed ? <div className="date-popup-window-anchor">{options}</div> : options}
+        {windowed ? <div className="emoji-popup-window-anchor">{options}</div> : options}
       </div>
-      <div className="date-popup-footer">↑ ↓ select · Enter/Tab accept · Esc dismiss</div>
+      <div className="emoji-popup-footer">↑ ↓ select · Enter/Tab accept · Esc dismiss</div>
     </div>
   )
 }

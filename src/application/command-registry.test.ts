@@ -83,7 +83,6 @@ describe('command registry', () => {
       'toggle-line-numbers': 'Toggle Line Numbers',
       'toggle-always-on-top': 'Toggle Always on Top',
       'toggle-sidebar': 'Toggle Sidebar',
-      'toggle-keyword': 'Toggle Keyword',
       'toggle-strikethrough': 'Toggle Strikethrough',
     })
     const quit = commands.find(({ name }) => name === 'quit')!
@@ -99,10 +98,10 @@ describe('command registry', () => {
 
   // @requirement PRODUCT.md §20.2.28
   it.each([
-    [true, true, 14],
-    [false, true, 13],
-    [false, false, 12],
-    [true, false, 13],
+    [true, true, 13],
+    [false, true, 12],
+    [false, false, 11],
+    [true, false, 12],
   ])('filters capabilities before matching and history ordering (%s, %s)', (alwaysOnTop, vim, count) => {
     const commands = availableCommands({ alwaysOnTop, vim })
 
@@ -125,7 +124,6 @@ describe('command registry', () => {
       'set-appearance-gray',
       'set-appearance-light',
       'set-appearance-white',
-      'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-star-node',
@@ -232,7 +230,6 @@ describe('command registry', () => {
       'toggle',
       [
         'toggle-always-on-top',
-        'toggle-keyword',
         'toggle-line-numbers',
         'toggle-mark-node',
         'toggle-sidebar',
@@ -242,7 +239,7 @@ describe('command registry', () => {
     ],
     ['mark', ['toggle-mark-node']],
     ['pin', []],
-    ['keyword', ['toggle-keyword']],
+    ['keyword', []],
     ['q', ['quit']],
     ['qui', ['quit']],
     ['  dark  ', ['set-appearance-dark']],
@@ -271,7 +268,6 @@ describe('command registry', () => {
       'set-appearance-white',
       'show-archive',
       'toggle-always-on-top',
-      'toggle-keyword',
       'toggle-line-numbers',
       'toggle-mark-node',
       'toggle-sidebar',

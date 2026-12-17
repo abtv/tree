@@ -12,7 +12,6 @@ import {
   readPersisted,
   seedDocument,
   setCursor,
-  setFixedToday,
   test,
 } from './fixtures'
 
@@ -56,7 +55,7 @@ describeForEachEditingMode('line numbers', ({ mode, screenshotName }) => {
         })
       const before = await selection()
       const beforeNumbers = await outlineGeometry(window)
-      await setFixedToday(window)
+      await window.clock.install()
 
       await window.keyboard.press('Control+l')
 

@@ -1,6 +1,6 @@
 // @editing-modes: independent
 import type { Page } from '@playwright/test'
-import { test, expect, launchTree, seedDocument, closeApp, node, setFixedToday, setMainWindowBounds } from './fixtures'
+import { test, expect, launchTree, seedDocument, closeApp, node, setMainWindowBounds } from './fixtures'
 
 /** Resolves a color custom property to the computed form that `toHaveCSS` and `getComputedStyle` report. */
 function themeColor(window: Page, name: string): Promise<string> {
@@ -43,7 +43,6 @@ test.describe('Mark presentation', { tag: '@render' }, () => {
       await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
       await window.emulateMedia({ colorScheme: appearance === 'dark' ? 'dark' : 'light' })
       await expect(window.locator('html')).toHaveAttribute('data-appearance', appearance)
-      await setFixedToday(window)
       await window.reload()
       await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
       const markColor = await themeColor(window, '--color-node-mark')

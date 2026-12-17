@@ -1,5 +1,5 @@
 // @editing-modes: vim
-import { test, expect, launchTree, seedDocument, setFixedToday, setMainWindowBounds } from './fixtures'
+import { test, expect, launchTree, seedDocument, setMainWindowBounds } from './fixtures'
 
 // The star command's saved flag across restarts runs with the mark in marked-nodes.spec.ts.
 test.describe('Star presentation', { tag: '@render' }, () => {
@@ -29,7 +29,6 @@ test.describe('Star presentation', { tag: '@render' }, () => {
       await window.evaluate((value) => globalThis.window.treeApi.setAppearance(value), appearance)
       await window.emulateMedia({ colorScheme: appearance === 'dark' ? 'dark' : 'light' })
       await expect(window.locator('html')).toHaveAttribute('data-appearance', appearance)
-      await setFixedToday(window)
       await window.reload()
       await expect(window.getByRole('textbox', { name: 'Node 1', exact: true })).toBeVisible()
       const parent = window.locator('.node-row[data-node-id="standup"]')

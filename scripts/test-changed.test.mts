@@ -41,9 +41,14 @@ it('checks image focus and pointer styles in Chromium and builds Electron only f
 })
 
 it('uses colocated rule and property tests without pulling in dependent apps or serial performance guards', () => {
-  const source = 'src/domain/natural-date.ts'
-  const unit = ['src/domain/natural-date.property.test.ts', 'src/domain/natural-date.test.ts']
-  const files = new Set([source, ...unit, 'src/domain/natural-date.performance.test.ts', 'src/renderer/App.test.tsx'])
+  const source = 'src/domain/emoji-completion.ts'
+  const unit = ['src/domain/emoji-completion.property.test.ts', 'src/domain/emoji-completion.test.ts']
+  const files = new Set([
+    source,
+    ...unit,
+    'src/domain/emoji-completion.performance.test.ts',
+    'src/renderer/App.test.tsx',
+  ])
   const read = vi.fn()
 
   const result = selectQuickTests([source], files, read)
@@ -105,7 +110,7 @@ it('reports deleted sources, missing samples and unsupported suites even alongsi
   const others = [
     'src/removed.ts',
     'src/test/setup.ts',
-    'src/domain/natural-date.performance.test.ts',
+    'src/domain/emoji-completion.performance.test.ts',
     'e2e/web/app.spec.ts',
     'e2e/electron/clipboard.spec.ts',
     'e2e/electron/shortcut.spec.ts',

@@ -200,7 +200,7 @@ Dragging visible descendants moves a sibling subtree as one unit. Gaps are resol
 
 ### 2.5 Struck-Through Nodes
 
-A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Recognized dates take the surrounding struck-through text color and keep their regular font weight (§20.11). Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
+A node can be struck through, for example to mark a task as done. A struck-through node draws a line through its text and shows the text in a muted color in every appearance. Hyperlinks inherit that muted color without an underline and remain operable. Inside a selection highlight (§20.2) its text takes the highlight colors and keeps the line. Its circular indicator, disclosure chevron, and attached image are drawn as usual, and its text stays editable.
 
 This presentation applies to Tree, location breadcrumbs, the marked and starred list of global Search, global search results, each node label in their parent paths, and the marks pane (§27.4); path separators remain unstruck. Search-match emphasis remains visible under the line.
 
@@ -240,7 +240,7 @@ The star is document content. A toggle is one undoable change, keeps selection a
 
 `toggle-mark-node` in the command panel adds or removes a mark on the current real node. It targets the same node as `toggle-star-node` (§2.6), including editable parent headings. It has no default keyboard shortcut. The command shows its active state when the current node is marked.
 
-A mark has no date and does not change a node's location. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14). On desktop, the marks pane in the sidebar lists the marked nodes and opens them (§27.4).
+A mark does not change a node's location. Striking a marked node through keeps its mark. Search lists marked nodes first (§20.14). On desktop, the marks pane in the sidebar lists the marked nodes and opens them (§27.4).
 
 A marked node's circular marker is drawn in a calm teal: `#4a9b8f` in the light appearance, `#6aa99b` in the dark appearance, and `#4c9a93` in Gray and White.
 

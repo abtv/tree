@@ -281,7 +281,7 @@ or durability of a physical backup disk.
 ### Local Safari performance comparisons
 
 The macOS command `npm run test:perf:safari` measures typing in a large Tree,
-scrolling and Vim navigation in a list of 3,000 dated rows, and typing while an
+scrolling and Vim navigation in a list of 3,000 rows with links, and typing while an
 automatic save is pending. The command builds both
 versions. Its runner, `perf/comparisons/safari-electron.mts`, starts a temporary
 loopback server and SafariDriver on port 7056, and runs the same scenarios serially

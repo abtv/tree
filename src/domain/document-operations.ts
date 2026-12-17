@@ -26,16 +26,15 @@ import { insertLinks, isHttpUrl, linksForLine, normalizeLinks, rangesInTextOrder
 import { MAX_DOCUMENT_DEPTH_ERROR } from './product-messages'
 import { withStruckThrough } from './node-struck-through'
 
-export function createInitialDocument(id: NodeId, keywords?: readonly string[]): Document {
+export function createInitialDocument(id: NodeId): Document {
   const document: Document = {
     roots: [{ id, text: '', children: [] }],
-    ...(keywords === undefined ? {} : { keywords }),
   }
   seedEmptyAttachmentSummary(document)
   return document
 }
 
-/** Replaces an emptied root list with one empty node; the document's keywords stay (§20.16). */
+/** Replaces an emptied root list with one empty node. */
 export function ensureRoot(document: Document, id: NodeId): Document {
   if (document.roots.length > 0) return document
   const next = { ...document, roots: [{ id, text: '', children: [] }] }

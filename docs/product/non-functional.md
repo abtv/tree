@@ -12,7 +12,7 @@ Preparing and dispatching a large save must leave ongoing typing and navigation 
 
 Concrete budgets are not fixed here. `docs/AGENT_WORKFLOW.md` §4 defines the performance assessment that every change to editor state or persistence requires and the automated performance guards that a change affecting performance at scale requires, and `docs/DEVELOPMENT.md` §8 defines the pre-release Linux memory checks.
 
-Text recognition must avoid quadratic retries over whitespace when joining nodes. Link reconciliation must consume word matches incrementally, retaining only recognized links. Relative-date count parsing must retain only the fields needed for validation, and Vim number case detection must not collect every letter merely to inspect the last one. These rules do not impose a new text-length limit.
+Text recognition must avoid quadratic retries over whitespace when joining nodes. Link reconciliation must consume word matches incrementally, retaining only recognized links. Vim number case detection must not collect every letter merely to inspect the last one. These rules do not impose a new text-length limit.
 
 ### 22.2 Perceived Vim Editing Responsiveness
 

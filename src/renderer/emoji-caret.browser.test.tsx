@@ -45,13 +45,18 @@ async function crossEmoji(input: () => HTMLElement, prefix: string) {
 // @requirement PRODUCT.md §20.12
 it('crosses each whole emoji with one horizontal step in plain and rich editors', async () => {
   const plainPrefix = 'A'
-  const richPrefix = '2026-10-08 A'
+  const richPrefix = 'https://ab A'
   const { container } = await renderApp({
     vimEnabled: false,
     document: {
       roots: [
         { id: 'plain', text: plainPrefix + EMOJIS.join('B') + 'Z', children: [] },
-        { id: 'rich', text: richPrefix + EMOJIS.join('B') + 'Z', children: [] },
+        {
+          id: 'rich',
+          links: [{ start: 0, end: 10, url: 'https://ab' }],
+          text: richPrefix + EMOJIS.join('B') + 'Z',
+          children: [],
+        },
       ],
     },
   })
@@ -71,12 +76,21 @@ it('crosses each whole emoji with one horizontal step in plain and rich editors'
 
 it.each([
   { kind: 'plain', prefix: 'A' },
-  { kind: 'rich', prefix: '2026-10-08 A' },
+  { kind: 'rich', prefix: 'https://ab A' },
 ])('crosses each whole emoji with one horizontal step in the $kind editor in Vim editing', async ({ kind, prefix }) => {
   const text = `${prefix}${EMOJIS.join('B')}Z`
   const { container } = await renderApp({
     vimEnabled: true,
-    document: { roots: [{ id: 'n', text, children: [] }] },
+    document: {
+      roots: [
+        {
+          id: 'n',
+          text,
+          ...(kind === 'rich' ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
+          children: [],
+        },
+      ],
+    },
     location: { currentParentId: null, selectedNodeId: 'n' },
   })
   const input = () => editorLabelled(container, 'Node 1')

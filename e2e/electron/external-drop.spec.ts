@@ -12,7 +12,12 @@ test.describe('external drops', () => {
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'rich', text: '2026-10-25 Original', children: [] },
+            {
+              id: 'rich',
+              text: 'https://ab Original',
+              links: [{ start: 0, end: 10, url: 'https://ab' }],
+              children: [],
+            },
             { id: 'plain', text: 'Original', children: [] },
           ],
         },

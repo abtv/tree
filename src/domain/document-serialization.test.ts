@@ -268,7 +268,7 @@ const cases: PersistedStateCase[] = [
     error: 'The saved document has an unsupported format.',
   })),
   {
-    name: 'accepts version 7 keywords, including entries that parsing normalizes away',
+    name: 'accepts a version 7 document with the retired keywords field',
     state: {
       ...validState,
       version: 7,
@@ -278,26 +278,24 @@ const cases: PersistedStateCase[] = [
     decision: 'accept',
   },
   {
-    name: 'rejects keywords that are not an array',
+    name: 'ignores a retired keywords field that is not an array',
     state: {
       ...validState,
       version: 7,
       document: { ...validState.document, keywords: 'Alex' },
       view: { expandedIds: [] },
     },
-    decision: 'reject',
-    error: 'Saved keywords are invalid.',
+    decision: 'accept',
   },
   {
-    name: 'rejects a keyword that is not a string',
+    name: 'ignores a retired keyword that is not a string',
     state: {
       ...validState,
       version: 7,
       document: { ...validState.document, keywords: ['Alex', 4] },
       view: { expandedIds: [] },
     },
-    decision: 'reject',
-    error: 'Saved keywords are invalid.',
+    decision: 'accept',
   },
   {
     name: 'accepts a version four state with a struck-through node',
@@ -805,6 +803,15 @@ describe('persisted state validator conformance', () => {
     ).toEqual({ expandedIds: [] })
   })
 
+  it('omits a legacy keyword list even when serializing the document directly', () => {
+    const legacy = { ...validState.document, keywords: ['Alex'] }
+
+    const saved = serializeState(legacy, validState.location)
+
+    expect(saved.document).toStrictEqual(validState.document)
+    expect(legacy.keywords).toEqual(['Alex'])
+  })
+
   // The same fixtures open through real files in the Electron and browser end-to-end suites.
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])(
     'opens historical format %i and saves its notes in the current format',
@@ -812,7 +819,13 @@ describe('persisted state validator conformance', () => {
       const stored = historicalNotes(version)
       const read = readHistoricalNotes(version)
 
-      expect(validatePersistedState(stored)).toBe(stored)
+      const validated = validatePersistedState(stored)
+      if (version < 7) expect(validated).toBe(stored)
+      else {
+        expect(stored.document).toHaveProperty('keywords')
+        expect(validated.document).not.toHaveProperty('keywords')
+        expect(validated.document.roots).toBe(stored.document.roots)
+      }
 
       const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
       const saved = serializeState(parsed.document, parsed.location, parsed.view)
@@ -844,7 +857,10 @@ describe('persisted state validator conformance', () => {
       },
     }
 
-    expect(validatePersistedState(stored)).toBe(stored)
+    expect(validatePersistedState(stored)).toStrictEqual({
+      ...stored,
+      view: { expandedIds: [], agendaFolds: stored.view.agendaFolds },
+    })
 
     const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
 

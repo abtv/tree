@@ -283,8 +283,8 @@ test('uses the menu, previews and mobile editing policy', async ({ newContext, b
     await device.keyboard.press(`${primary}+Shift+p`)
     await device.locator('.command-panel').waitFor()
 
-    await expect(device.locator('.command-panel [role="option"]')).toHaveCount(16)
-    await expect(device.locator('.command-count')).toHaveText('16 of 16')
+    await expect(device.locator('.command-panel [role="option"]')).toHaveCount(15)
+    await expect(device.locator('.command-count')).toHaveText('15 of 15')
     await expect(device.locator('#command-toggle-star-node')).toBeVisible()
     await expect(device.locator('#command-toggle-mark-node')).toBeVisible()
     expect(await device.locator('#command-toggle-always-on-top').count()).toBe(0)

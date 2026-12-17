@@ -63,10 +63,6 @@ function assertTransition(
     expect(after.expansion.expandedIds).toEqual(before.expansion.expandedIds)
   }
 
-  // Every command keeps the document's keywords except a keyword toggle and history (§20.16).
-  if (!['keyword', 'undo', 'redo'].includes(action.kind))
-    expect(after.document.keywords).toEqual(before.document.keywords)
-
   switch (action.kind) {
     case 'enter':
     case 'leave':

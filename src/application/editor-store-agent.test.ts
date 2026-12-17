@@ -80,7 +80,7 @@ async function setup({
       load: async () => ({
         version: 7,
         view: { expandedIds: [] },
-        document: { roots, keywords: ['Gamma'] },
+        document: { roots },
         location,
       }),
       save: async () => undefined,

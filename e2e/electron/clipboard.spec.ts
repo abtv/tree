@@ -111,7 +111,7 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
         const { app, window } = await launchTree(userDataDir)
         await typeInto(node(window, 1), 'left right')
         await setCursor(node(window, 1), 5)
-        const lines = Array.from({ length: count }, (_, index) => `2026-10-08 Pasted ${index + 1}`)
+        const lines = Array.from({ length: count }, (_, index) => `https://ab Pasted ${index + 1}`)
         await writeClipboardText(app, lines.join('\n'))
 
         await window.keyboard.press('Meta+v')
@@ -142,6 +142,21 @@ describeForEachEditingMode('clipboard (paste at the cursor)', () => {
       await firePaste(node(window, 1))
 
       await expect(node(window, 1)).toHaveValue('abcXYZdef')
+
+      // Both native paste paths leave a qualifying shortcode literal (§20.12).
+      await setCursor(node(window, 1), 9)
+      await writeClipboardText(app, ' :cat')
+      await window.keyboard.press('Meta+v')
+
+      await expect(node(window, 1)).toHaveValue('abcXYZdef :cat')
+      await expect(window.getByRole('listbox')).toHaveCount(0)
+
+      await writeClipboardText(app, ' :rocket')
+      await firePaste(node(window, 1))
+
+      await expect(node(window, 1)).toHaveValue('abcXYZdef :cat :rocket')
+      await expect(window.getByRole('listbox')).toHaveCount(0)
+      unlockSystemClipboard()
     },
   )
 })
@@ -412,10 +427,17 @@ test.describe('clipboard in Vim Replace', { tag: ['@boundary', '@native-clipboar
     // @requirement PRODUCT.md §12
     test(`preserves a new Replace session when a delayed paste returns to a ${editor}`, async ({ userDataDir }) => {
       const heading = editor === 'decorated parent'
-      const original = heading ? 'abc 2026-10-08' : 'abc'
+      const original = heading ? 'abc https://ab' : 'abc'
       seedDocument(userDataDir, {
         document: {
-          roots: [{ id: 'target', text: original, children: [{ id: 'child', text: 'Child', children: [] }] }],
+          roots: [
+            {
+              id: 'target',
+              text: original,
+              ...(heading ? { links: [{ start: 4, end: 14, url: 'https://ab' }] } : {}),
+              children: [{ id: 'child', text: 'Child', children: [] }],
+            },
+          ],
         },
         location: { currentParentId: heading ? 'target' : null, selectedNodeId: 'target' },
       })

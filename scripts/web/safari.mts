@@ -259,6 +259,35 @@ async function runSafariAttempt(smoke: boolean, signal: AbortSignal, ci: boolean
       const smokeDriver: SmokeDriver = {
         click: async (selector) => {
           const id = await elementId(selector)
+          // When Safari is zoomed out, SafariDriver rejects element clicks whose CSS center
+          // falls outside the unscaled window. Use native pointer actions in viewport points.
+          const point = await evaluate(`
+            if (innerWidth <= outerWidth) return null
+            const element = document.querySelector(${JSON.stringify(selector)})
+            const rect = element.getBoundingClientRect()
+            const x = rect.left + rect.width / 2
+            const y = rect.top + rect.height / 2
+            if (!element.contains(document.elementFromPoint(x, y))) return null
+            const scale = outerWidth / innerWidth
+            return {x: Math.round(x * scale), y: Math.round(y * scale)}
+          `)
+          if (point) {
+            await request(`/session/${session}/actions`, {
+              actions: [
+                {
+                  type: 'pointer',
+                  id: 'smoke-mouse',
+                  parameters: { pointerType: 'mouse' },
+                  actions: [
+                    { type: 'pointerMove', origin: 'viewport', duration: 0, ...point },
+                    { type: 'pointerDown', button: 0 },
+                    { type: 'pointerUp', button: 0 },
+                  ],
+                },
+              ],
+            })
+            return
+          }
           await request(`/session/${session}/element/${id}/click`, {})
         },
         countRows: () => evaluate("return document.querySelectorAll('.node-row').length"),

@@ -82,6 +82,19 @@ async function rejection(promise: Promise<unknown>): Promise<string> {
 
 // @requirement PRODUCT.md §24.4
 describe('notes archive import preparation', () => {
+  it('discards a legacy keyword list before installing the imported document', async () => {
+    const head = headWithImages([])
+    const legacy = {
+      ...head,
+      document: { ...head.document, keywords: ['Child'] },
+      view: { ...head.view, workspaceTabs: { active: 0, list: [{ keyword: 'Child' }] } },
+    }
+
+    const prepared = await prepare(buildZip([documentEntry(legacy)]))
+
+    expect(prepared.head).toStrictEqual(head)
+  })
+
   it('applies document, image, count and aggregate limits to a folder byte source before committing', async () => {
     const bytes = json(headWithImages(['a', 'b']))
     const source = { readDocument: async () => bytes, readImage: async () => new Uint8Array([1, 2]) }

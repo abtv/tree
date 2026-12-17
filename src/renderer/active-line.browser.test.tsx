@@ -229,7 +229,12 @@ it('highlights the empty final insertion line in plain and decorated editors', a
     document: {
       roots: [
         { id: 'plain', text: 'First\nSecond\n', children: [] },
-        { id: 'rich', text: '2026-10-08 First\nSecond\n', children: [] },
+        {
+          id: 'rich',
+          text: 'https://ab First\nSecond\n',
+          links: [{ start: 0, end: 10, url: 'https://ab' }],
+          children: [],
+        },
       ],
     },
   })
@@ -265,7 +270,7 @@ it('moves the active line to the newly wrapped rich-text caret before another ke
     document: {
       roots: [
         { id: 'origin', text: 'Previous row', children: [] },
-        { id: 'rich', text: 'Wordtag 2026-10-09 ', children: [] },
+        { id: 'rich', text: 'Wordtag https://ab ', links: [{ start: 8, end: 18, url: 'https://ab' }], children: [] },
       ],
     },
   })
@@ -281,7 +286,7 @@ it('moves the active line to the newly wrapped rich-text caret before another ke
 
   await userEvent.keyboard(prefix)
 
-  expect(editor.textContent?.trim()).toBe(prefix + 'Wordtag 2026-10-09')
+  expect(editor.textContent?.trim()).toBe(prefix + 'Wordtag https://ab')
   expect(editor).toHaveFocus()
   await expect.poll(() => lineTop(editor)).toBe(20)
 
@@ -294,7 +299,7 @@ it('moves the active line to the newly wrapped rich-text caret before another ke
 
   await userEvent.keyboard('a')
 
-  expect(editor.textContent?.trim()).toBe(prefix + 'aWordtag 2026-10-09')
+  expect(editor.textContent?.trim()).toBe(prefix + 'aWordtag https://ab')
   await expect.poll(() => lineTop(editor)).toBe(20)
 })
 

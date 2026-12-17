@@ -121,16 +121,9 @@ import { imageSearchTextEnrichment } from '../domain/image-search-text'
 import { characterStart } from '../domain/text-characters'
 import { ImageToTextQueue } from './image-to-text-queue'
 import { canRepeatVimForest } from '../domain/vim-repeat-limits'
-import { documentKeywords, keywordPhraseAt, toggleKeyword } from '../domain/keywords'
 
 export type { ClipboardValue, Clock, EditorServices, EditorSnapshot, FocusIntent } from './editor-store-types'
 export type { NodeForest, NodeVisualCommand } from './editor-node-visual-transitions'
-
-/** A keyword that `toggleKeyword` added or removed, in its stored spelling (`docs/PRODUCT.md` §20.16.1). */
-export interface KeywordToggleResult {
-  readonly keyword: string
-  readonly added: boolean
-}
 
 // Long enough to gather the images of one screen as they finish decoding.
 const ATTACHMENT_SIZE_BATCH_DELAY_MS = 100
@@ -290,31 +283,6 @@ export class EditorStore {
     const state = this.runtime.ready()
     this.applyStructural(toggleMarkNode(state.document, target.id), state.location, state.focus)
     return true
-  }
-
-  /** The document's keywords in their stored spelling, which completion offers (`docs/PRODUCT.md` §20.16.5). */
-  public keywords(): readonly string[] {
-    const state = this.runtime.snapshot
-    return state.status === 'ready' ? documentKeywords(state.document) : []
-  }
-
-  /**
-   * Adds the phrase under the caret or selection as a keyword, or removes the keyword with the same identity,
-   * as one undoable change (`docs/PRODUCT.md` §20.16.1). Returns the keyword that changed, or undefined when
-   * there is no word to mark or the notes cannot change.
-   */
-  public toggleKeyword(nodeId: NodeId, start: number, end: number): KeywordToggleResult | undefined {
-    if (this.runtime.snapshot.status !== 'ready' || this.isPersistenceLocked()) return undefined
-    // The caret positions refer to the text the editor shows, so a pending edit, such as a Vim Replace
-    // draft, finishes before the phrase is read.
-    this.finishPendingEdits()
-    const state = this.runtime.ready()
-    const node = locateNode(state.document, nodeId)?.node
-    const phrase = node === undefined ? undefined : keywordPhraseAt(node.text, start, end)
-    if (phrase === undefined) return undefined
-    const toggled = toggleKeyword(state.document, phrase)
-    if (toggled === undefined || !this.applyStructural(toggled.document, state.location, state.focus)) return undefined
-    return { keyword: toggled.keyword, added: toggled.added }
   }
 
   /**

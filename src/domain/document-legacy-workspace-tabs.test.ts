@@ -119,7 +119,7 @@ describe('notes saved with workspace tabs', () => {
 
     const { parsed, saved } = reopen(stored)
 
-    expect(validatePersistedState(stored)).toBe(stored)
+    expect(validatePersistedState(stored)).toStrictEqual({ ...stored, view: expectedView })
     expect(parsed).toStrictEqual({ version: 7, document, location, view: expectedView })
     expect(saved).toStrictEqual(parsed)
   })

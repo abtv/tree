@@ -27,7 +27,7 @@ it('bounds work for internal whitespace and malformed Markdown', () => {
 
 // The 96 MiB old-generation limit is a regression budget, not an RSS cap. Each
 // original implementation exhausted it; streaming/bounded recognition fits it.
-it.each(['links', 'number', 'date'])(
+it.each(['links', 'number'])(
   'fits the %s workload in a bounded heap',
   (scenario) => {
     const output = execFileSync(

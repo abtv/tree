@@ -10,13 +10,7 @@ import type {
 } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { TreeNode } from '../domain/document'
-import {
-  getSelectionEndpoints,
-  richTextHtml,
-  setSelectionRange,
-  syncRichTextHtml,
-  type TextDecoration,
-} from './editor-dom'
+import { getSelectionEndpoints, richTextHtml, setSelectionRange, syncRichTextHtml } from './editor-dom'
 import { nodeFlagsLabel } from './node-flags'
 
 export interface NodeInputBindings {
@@ -48,7 +42,6 @@ interface NodeInputProps extends NodeInputBindings {
   parent?: boolean
   imageOnly?: boolean
   imageCaretActive?: boolean
-  decorations?: readonly TextDecoration[] | undefined
 }
 
 export function NodeInput({
@@ -57,7 +50,6 @@ export function NodeInput({
   parent = false,
   imageOnly = false,
   imageCaretActive = false,
-  decorations: baseDecorations,
   selectedAll,
   disabled,
   readReplaceDraft,
@@ -86,17 +78,11 @@ export function NodeInput({
     nodeId: node.id,
     enabled: hasLinks,
   })
-  // Decorated text needs the rich element. Once a row needs it, the row keeps it, so removing the last
-  // decoration while typing never swaps the focused element back.
-  if (
-    compositionProjection === undefined &&
-    (baseDecorations?.length ?? 0) > 0 &&
-    !(richEditor.nodeId === node.id && richEditor.enabled)
-  )
+  // Keep the rich element after removing the last link to preserve a live selection.
+  if (compositionProjection === undefined && hasLinks && !(richEditor.nodeId === node.id && richEditor.enabled))
     setRichEditor({ nodeId: node.id, enabled: true })
-  const canStayPlain =
-    baseDecorations === undefined && !hasLinks && !(richEditor.nodeId === node.id && richEditor.enabled)
-  // A new decoration during composition must not replace the element receiving native input.
+  const canStayPlain = !hasLinks && !(richEditor.nodeId === node.id && richEditor.enabled)
+  // A new link during composition must not replace the element receiving native input.
   const plain = compositionProjection === undefined ? canStayPlain : compositionProjection === 'plain'
   const element = useRef<HTMLElement | null>(null)
   const retainedSelection = useRef<{ anchor: number; focus: number } | undefined>(undefined)
@@ -122,7 +108,7 @@ export function NodeInput({
     // exactly this edit; replacing its DOM would discard selection and disturb scroll anchoring.
     if (input !== null && !plain && compositionProjection === undefined) {
       if (draft === undefined) {
-        const html = richTextHtml(node, baseDecorations)
+        const html = richTextHtml(node)
         syncRichTextHtml(input, html + (node.text.endsWith('\n') ? '<br data-trailing-line>' : ''))
       } else if (input.textContent !== draft) input.textContent = draft
     }
@@ -159,10 +145,7 @@ export function NodeInput({
     onContextMenu,
     onClick,
     onCut,
-    onFocus: (event: FocusEvent<HTMLElement>) => {
-      if (hasLinks) setRichEditor({ nodeId: node.id, enabled: true })
-      onFocus(event)
-    },
+    onFocus,
     onKeyDown,
     onMouseDown,
     onMouseUp,
@@ -195,10 +178,7 @@ export function NodeInput({
       aria-multiline="true"
       role="textbox"
       onChange={onContentChange}
-      onInput={(event: FormEvent<HTMLElement>) => {
-        if (hasLinks) setRichEditor({ nodeId: node.id, enabled: true })
-        onContentInput(event)
-      }}
+      onInput={onContentInput}
       suppressContentEditableWarning
     />
   )

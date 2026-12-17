@@ -15,7 +15,6 @@ import type { EditorSnapshot } from '../application/editor-store-types'
 import { isNodeExpanded } from '../application/expansion-state'
 import { displayedNodes, nodePath, requireNode, type TreeNode } from '../domain/document'
 import { blockingSurfaceOpen } from './blocking-surface'
-import { treeDecorations } from './date-decorations'
 import { caretLineRect, getSelectionEndpoints, richTextHtml } from './editor-dom'
 import { LocationBar } from './LocationBar'
 import { AttachmentImage } from './AttachmentPreview'
@@ -424,7 +423,6 @@ function OutlineNodeText({
   mode: OutlineMode
   onSelect(anchor: number, focus: number): void
 }): React.JSX.Element {
-  const decorations = useMemo(() => treeDecorations(node), [node])
   const classes = [
     'node-text read-only-node',
     node.struckThrough && 'node-text-struck',
@@ -450,7 +448,7 @@ function OutlineNodeText({
         onSelect(anchor, focus)
       }}
       dangerouslySetInnerHTML={{
-        __html: richTextHtml(node, decorations, selected ? outlineMarks(mode, caret, node.text) : []),
+        __html: richTextHtml(node, selected ? outlineMarks(mode, caret, node.text) : []),
       }}
     />
   )

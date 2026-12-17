@@ -4,7 +4,7 @@ import { placeInViewport } from './completion-popup-placement'
 const viewport = { width: 800, height: 600 }
 const size = { width: 200, height: 100 }
 
-// @requirement PRODUCT.md §20.9
+// @requirement PRODUCT.md §20.12
 describe('placeInViewport', () => {
   it('keeps the popup below the row when it fits', () => {
     expect(placeInViewport({ left: 40, top: 300, rowTop: 270 }, size, viewport)).toEqual({ left: 40, top: 300 })

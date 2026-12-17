@@ -40,8 +40,18 @@ test('keeps a pointer Visual selection inside the pressed rich node when the dra
       version: 1,
       document: {
         roots: [
-          { id: 'first', text: '2026-10-18 Alpha beta gamma', children: [] },
-          { id: 'second', text: '2026-10-18 Delta epsilon', children: [] },
+          {
+            id: 'first',
+            text: 'https://ab Alpha beta gamma',
+            links: [{ start: 0, end: 10, url: 'https://ab' }],
+            children: [],
+          },
+          {
+            id: 'second',
+            text: 'https://ab Delta epsilon',
+            links: [{ start: 0, end: 10, url: 'https://ab' }],
+            children: [],
+          },
         ],
       },
       location: { currentParentId: null, selectedNodeId: 'first' },
@@ -72,7 +82,7 @@ test('keeps a pointer Visual selection inside the pressed rich node when the dra
   await page.keyboard.press('d')
 
   await expect(page.getByLabel('Vim mode')).toHaveText('NORMAL')
-  await expect(first).toHaveText('2026-10-18 Alpha ')
-  await expect(second).toHaveText('2026-10-18 Delta epsilon')
+  await expect(first).toHaveText('https://ab Alpha ')
+  await expect(second).toHaveText('https://ab Delta epsilon')
   expect(errors).toEqual([])
 })

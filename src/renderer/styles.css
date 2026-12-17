@@ -5,7 +5,7 @@
   background: transparent;
 }
 
-.date-popup {
+.emoji-popup {
   position: fixed;
   width: max-content;
   max-width: 100vw;
@@ -20,64 +20,59 @@
   overflow-y: auto;
 }
 
-.date-popup-option {
+.emoji-popup-option {
   display: flex;
   gap: 14px;
   padding: 4px 8px;
   cursor: pointer;
 }
 
-.completion-keyword-label {
-  color: var(--color-node-search-match);
-  font-weight: 700;
-}
-
-.date-popup[data-windowed] {
+.emoji-popup[data-windowed] {
   overflow-anchor: none;
 }
 
-.date-popup-sizing {
+.emoji-popup-sizing {
   height: 0;
   overflow: hidden;
   visibility: hidden;
   white-space: nowrap;
 }
-.date-popup-window {
+.emoji-popup-window {
   position: relative;
   overflow: visible clip;
 }
 
-.date-popup-window-anchor {
+.emoji-popup-window-anchor {
   /* Retain painted options until the next range and its offset can commit together. */
   position: sticky;
   top: 0;
   height: 0;
 }
-.date-popup-window .date-popup-option {
+.emoji-popup-window .emoji-popup-option {
   position: absolute;
   inset-inline: 0;
   white-space: nowrap;
 }
 
-.date-popup-window[data-wrap] .date-popup-option {
+.emoji-popup-window[data-wrap] .emoji-popup-option {
   white-space: normal;
 }
 
-.date-popup-selected {
+.emoji-popup-selected {
   background: var(--highlight-background);
   color: var(--highlight-foreground);
 }
 
-.date-popup-description,
-.date-popup-footer {
+.emoji-popup-description,
+.emoji-popup-footer {
   color: var(--color-secondary);
 }
 
-.date-popup-selected .date-popup-description {
+.emoji-popup-selected .emoji-popup-description {
   color: inherit;
 }
 
-.date-popup-footer {
+.emoji-popup-footer {
   border-top: 1px solid var(--color-location-border);
   padding: 4px 8px;
   font-size: 11px;
@@ -127,7 +122,7 @@
   --color-mode-replace-background: #a04b45;
   --color-mode-replace-foreground: var(--color-white);
   --color-gutter-mark: #b3ab9b;
-  /* A calm teal for marked nodes, distinct from the date and link colors (docs/PRODUCT.md §2.7). */
+  /* A calm teal for marked nodes, distinct from the link color (docs/PRODUCT.md §2.7). */
   --color-node-mark: #4a9b8f;
   --color-node-mark-focus: #1c7166;
   /* The ring of a marked node with children: the mark color softened toward the surface, as the
@@ -137,7 +132,6 @@
   --color-disclosure-hover-background: #e3dccb;
   --color-drag-highlight: #f1ebdd;
   --color-drop-marker: #9b4d00;
-  --color-date-like: #b4554b;
   --color-node-search-match: #075a69;
   --color-node-search-match-background: #dcebef;
   --color-enter-ring-background: #ddd5c2;
@@ -661,24 +655,6 @@ body:not(.node-drag-active) .location-link:hover {
   text-decoration: line-through;
   color: var(--color-struck-text);
 }
-.date-text {
-  font-weight: 400;
-  /* Chromium shapes neighboring text of one font as one run, and shapes that whole run again for each
-     typed character. A declaration that no other text uses keeps every date in its own run, so a long
-     row with dates stays split into short runs. It moves no glyph: desktop note text has no kerning,
-     and JetBrains Mono defines none. Do not give note text the same declaration (`styles.test.ts`). */
-  font-feature-settings: 'kern' 0;
-}
-.node-input-struck .date-text {
-  color: inherit;
-}
-/* Text that resembles a date without being one gets a 1px wavy muted-red underline. The underline is
-   hidden while the caret is in or directly adjacent to the token (docs/PRODUCT.md §20.10). */
-.date-like-text:not([data-caret]) {
-  text-decoration: underline wavy var(--color-date-like);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
 .node-row-image-only {
   min-height: 1px;
 }
@@ -690,8 +666,7 @@ body:not(.node-drag-active) .location-link:hover {
 }
 
 .node-row-visual-selected,
-.node-row-visual-selected .node-input,
-.node-row-visual-selected .date-text {
+.node-row-visual-selected .node-input {
   color: var(--highlight-foreground);
   background: var(--highlight-background);
 }
@@ -1284,6 +1259,8 @@ body.node-drag-active .drop-zone-end.drop-zone-edge {
 }
 
 .node-input a {
+  /* Keep links in separate shaping runs so Chromium can reflow long rows incrementally. */
+  font-feature-settings: 'kern' 0;
   cursor: default;
 }
 
@@ -1654,7 +1631,6 @@ body.node-drag-invalid * {
     --color-disclosure-arrow: #656555;
     --color-drag-highlight: #4f4f4f;
     --color-drop-marker: #f0dfaf;
-    --color-date-like: #cc9393;
     --color-node-search-match: #b9f0ef;
     --color-node-search-match-background: #28484b;
     --color-overlay-button-background: rgba(220, 220, 204, 0.12);

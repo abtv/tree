@@ -46,7 +46,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Command panel** (product) — The surface that lists and runs application commands: the action palette on desktop, and an input in the status bar in the browser. `PRODUCT.md §20.2.28`, `ARCHITECTURE.md §8.6.1`. *Avoid:* command palette, command line. *In code:* `CommandPanel.tsx`.
 
-**Completion** (product) — A popup suggestion that replaces the text the user is typing: a date, an emoji or a keyword. `PRODUCT.md §20.9`, `PRODUCT.md §20.12`, `PRODUCT.md §20.16.5`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
+**Completion** (product) — An emoji suggestion that replaces the typed shortcode on acceptance. `PRODUCT.md §20.12`, `ARCHITECTURE.md §8.8.1`. *Avoid:* completion for the state of a struck-through node. *In code:* `completion-controller.ts`.
 
 **Current parent** (domain) — The node that the user has entered. Tree displays its children. `PRODUCT.md §2`, `ARCHITECTURE.md §10`. *Avoid:* zoomed node, focused parent. *In code:* `currentParentId`.
 
@@ -56,7 +56,7 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 
 **Displayed place** (architecture) — The Tree location that the editor shows, which saves record. `ARCHITECTURE.md §7.9`. *In code:* `displayed-place.ts`.
 
-**Document** (domain) — The implicit container for the ordered root nodes, the optional keyword list and any retained deleted subtrees. The container has no node ID of its own. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
+**Document** (domain) — The implicit container for the ordered root nodes and any retained deleted subtrees. The container has no node ID of its own. `PRODUCT.md §2`, `ARCHITECTURE.md §5`. *Avoid:* tree, outline. Notes is a different term. *In code:* `Document`.
 
 **Document generation** (domain) — An earlier saved document that the desktop application keeps as a recovery copy. `PRODUCT.md §16.1`, `ARCHITECTURE.md §13.11`. *Avoid:* backup, version. *In code:* `DocumentGeneration`.
 
@@ -91,8 +91,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Insert session** (product) — One stay in Vim Insert mode, from entering the mode to leaving it, recorded as one change. `PRODUCT.md §20.2.5`, `PRODUCT.md §20.2.19`, `ARCHITECTURE.md §21.1.3`. *In code:* `vim-edit-session.ts`.
 
 **Interaction state** (architecture) — Renderer-local state that spans commands or events, such as the caret target, the local Vim register and a pending Insert session. Each piece has one owner module. `ARCHITECTURE.md §9.1`, ADR 0014.
-
-**Keyword** (domain) — A word or phrase that the user marked once so that node editors offer it as a completion. It belongs to the document and changes no note text. `PRODUCT.md §20.16`, `ARCHITECTURE.md §13.5.6`, ADR 0032, ADR 0041. *Avoid:* tag, marker. *In code:* `Document.keywords`, `keywords.ts`.
 
 **Leave** (product) — To return from the current parent to the location of its parent. `PRODUCT.md §7`. *Avoid:* go back, navigate out. *In code:* `EditorStore.leave`.
 
@@ -161,8 +159,6 @@ The kind is `product` (user-visible), `domain` or `architecture`.
 **Subtree** (domain) — A node together with all its descendants. `PRODUCT.md §2.4`. *Avoid:* branch. *In code:* `moveSubtree`.
 
 **Text-editing session** (domain) — Consecutive text edits in one node that undo treats as one history entry. `PRODUCT.md §10`. *Avoid:* edit session, continuous editing session, text session. *In code:* `EditorTextSession`.
-
-**Today** (product) — The local calendar day at the moment a date suggestion is computed. `PRODUCT.md §20.9`. *In code:* `today` in `natural-date.ts`.
 
 **Tree** (product) — The application. Tree is also the view that displays a location; write "Tree view" where a sentence can mean the application. `PRODUCT.md §1`, `PRODUCT.md §2`.
 

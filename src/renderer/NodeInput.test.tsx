@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import './test/setup'
 import { NodeInput, type NodeInputBindings } from './NodeInput'
-import { DATE_LIKE_CLASS, getSelectionRange, setSelectionRange } from './editor-dom'
-import { treeDecorations } from './date-decorations'
+import { getSelectionRange, setSelectionRange } from './editor-dom'
+import { recognizeHttpLinks } from '../domain/document-links'
 
 afterEach(cleanup)
 
@@ -32,40 +32,34 @@ const bindings: NodeInputBindings = {
   onSelect: noop,
 }
 
-const node = (text: string) => ({ id: 'n', text, children: [] })
+const node = (text: string) => ({ id: 'n', text, links: [...recognizeHttpLinks(text)], children: [] })
 
 describe('native rich editing', () => {
   it('preserves native text nodes when the edited DOM already matches the next projection', () => {
-    const { rerender } = render(view('due 2026-10-14 note'))
+    const { rerender } = render(view('due https://ab note'))
     const input = screen.getByLabelText('Node 1')
     input.focus()
-    const date = input.querySelector('span')!
+    const link = input.querySelector('a')!
     const tail = input.lastChild!
     tail.textContent += 'x'
     setSelectionRange(input, 20, 20)
 
-    rerender(view('due 2026-10-14 notex'))
+    rerender(view('due https://ab notex'))
 
-    expect(input.querySelector('span')).toBe(date)
+    expect(input.querySelector('a')).toBe(link)
     expect(input.lastChild).toBe(tail)
-    expect(input.textContent).toBe('due 2026-10-14 notex')
+    expect(input.textContent).toBe('due https://ab notex')
 
-    rerender(view('due 2026-10-14 note'))
+    rerender(view('due https://ab note'))
 
-    expect(input.textContent).toBe('due 2026-10-14 note')
+    expect(input.textContent).toBe('due https://ab note')
     expect(document.activeElement).toBe(input)
   })
 
-  it.each(['plain text', 'due 2026-10-14'])('projects a live Replace draft on rerender of %s', (original) => {
+  it.each(['plain text', 'due https://ab'])('projects a live Replace draft on rerender of %s', (original) => {
     const value = node(original)
     const field = (draft?: string) => (
-      <NodeInput
-        {...bindings}
-        node={value}
-        label="Node 1"
-        decorations={treeDecorations(value)}
-        readReplaceDraft={() => draft}
-      />
+      <NodeInput {...bindings} node={value} label="Node 1" readReplaceDraft={() => draft} />
     )
     const { rerender } = render(field())
     const input = screen.getByLabelText('Node 1')
@@ -80,10 +74,8 @@ describe('native rich editing', () => {
   })
 
   it('keeps the same focused rich field, focusable and not editable, while editing is locked', () => {
-    const value = node('2026-10-18 Review the details')
-    const field = (disabled: boolean) => (
-      <NodeInput {...bindings} node={value} label="Node 1" decorations={treeDecorations(value)} disabled={disabled} />
-    )
+    const value = node('https://ab Review the details')
+    const field = (disabled: boolean) => <NodeInput {...bindings} node={value} label="Node 1" disabled={disabled} />
     const { rerender } = render(field(false))
     const input = screen.getByLabelText('Node 1')
 
@@ -129,7 +121,7 @@ describe('native rich editing', () => {
     expect(plain.tagName).toBe('TEXTAREA')
     expect(plain).toHaveAttribute('spellcheck', 'false')
 
-    rerender(view('due 2026-10-14'))
+    rerender(view('due https://ab'))
     const rich = screen.getByLabelText('Node 1')
 
     expect(rich.tagName).not.toBe('TEXTAREA')
@@ -154,36 +146,32 @@ describe('native rich editing', () => {
 
 function view(text: string): React.JSX.Element {
   const value = node(text)
-  return <NodeInput {...bindings} node={value} label="Node 1" decorations={treeDecorations(value)} />
+  return <NodeInput {...bindings} node={value} label="Node 1" />
 }
 
-// @requirement PRODUCT.md §20.10
-describe('date-like text in a Tree input', () => {
+// @requirement PRODUCT.md §13
+describe('links in a Tree input', () => {
   it('preserves rich text nodes and a backward selection on an unrelated render', () => {
-    const { rerender } = render(view('abc 2026-10-14'))
+    const { rerender } = render(view('abc https://ab'))
     const input = screen.getByLabelText('Node 1')
     input.focus()
     setSelectionRange(input, 3, 1)
     const text = input.firstChild
 
-    rerender(view('abc 2026-10-14'))
+    rerender(view('abc https://ab'))
 
     expect(input.firstChild).toBe(text)
     expect(getSelectionRange(input)).toEqual({ start: 1, end: 3 })
     expect(window.getSelection()!.anchorOffset).toBe(3)
   })
 
-  it('preserves a backward selection when temporal date decoration changes', () => {
-    const value = node('abc 2026-10-14')
-    const field = (className: string) => (
-      <NodeInput {...bindings} node={value} label="Node 1" decorations={[{ start: 4, end: 14, className }]} />
-    )
-    const { rerender } = render(field('date-past'))
+  it('preserves a backward selection when a link changes', () => {
+    const { rerender } = render(view('abc https://ab'))
     const input = screen.getByLabelText('Node 1')
     input.focus()
     setSelectionRange(input, 3, 1)
 
-    rerender(field('date-future'))
+    rerender(view('abc https://cd'))
 
     expect(getSelectionRange(input)).toEqual({ start: 1, end: 3 })
     expect(window.getSelection()!.anchorOffset).toBe(3)
@@ -194,66 +182,55 @@ describe('date-like text in a Tree input', () => {
 
     expect(screen.getByLabelText('Node 1').tagName).toBe('TEXTAREA')
   })
-  it('renders resembling text through the rich element with the marker class', () => {
-    render(view('due 2026-02-31'))
-    const input = screen.getByLabelText('Node 1')
+  it.each(['2026-02-31', '2026-10-14'])('keeps %s in a plain textarea', (text) => {
+    render(view(text))
 
-    expect(input.tagName).toBe('DIV')
-    expect(input.querySelector(`.${DATE_LIKE_CLASS}`)?.textContent).toBe('2026-02-31')
+    expect(screen.getByLabelText('Node 1')).toHaveValue(text)
   })
   it('does not steal focus when an unfocused textarea becomes rich', () => {
     const { rerender } = render(view('abc'))
 
-    rerender(view('abc 2026-10-1'))
+    rerender(view('abc https://a'))
 
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('keeps the focused textarea until the new decoration can be projected after composition', () => {
+  it('keeps the focused textarea until the new link can be projected after composition', () => {
     const { rerender } = render(view('due '))
     const input = screen.getByLabelText('Node 1')
     input.focus()
     fireEvent.compositionStart(input)
 
-    rerender(view('due 2026-10-14'))
+    rerender(view('due https://ab'))
 
     expect(screen.getByLabelText('Node 1')).toBe(input)
     expect(input).toBe(document.activeElement)
 
     fireEvent.compositionEnd(input)
 
-    expect(screen.getByLabelText('Node 1').querySelector('.date-text')?.textContent).toBe('2026-10-14')
+    expect(screen.getByLabelText('Node 1').querySelector('a')?.textContent).toBe('https://ab')
   })
 
   it('freezes the markup during composition in a row that stayed rich after its token was removed', () => {
-    const { rerender } = render(view('2026-10-1'))
+    const { rerender } = render(view('https://a'))
     const input = screen.getByLabelText('Node 1')
 
     fireEvent.compositionStart(input)
-    rerender(view('2026-10-14 x'))
+    rerender(view('https://ab x'))
 
-    expect(screen.getByLabelText('Node 1').textContent).toBe('2026-10-1')
+    expect(screen.getByLabelText('Node 1').textContent).toBe('https://a')
 
     fireEvent.compositionEnd(input)
 
-    expect(screen.getByLabelText('Node 1').textContent).toBe('2026-10-14 x')
+    expect(screen.getByLabelText('Node 1').textContent).toBe('https://ab x')
   })
-  it('stays rich after the last resembling token is removed, so a focused row is never swapped back', () => {
-    const { rerender } = render(view('2026-10-1'))
+  it('stays rich after the last link is removed, so a focused row is never swapped back', () => {
+    const { rerender } = render(view('https://a'))
 
     expect(screen.getByLabelText('Node 1').tagName).toBe('DIV')
 
     rerender(view('ordinary text'))
 
     expect(screen.getByLabelText('Node 1').tagName).toBe('DIV')
-  })
-})
-
-// @requirement PRODUCT.md §20.11
-describe('valid dates in a Tree input', () => {
-  it('renders valid dates as date text', () => {
-    render(view('due 2026-10-14'))
-
-    expect(screen.getByLabelText('Node 1').querySelector('.date-text')?.textContent).toBe('2026-10-14')
   })
 })

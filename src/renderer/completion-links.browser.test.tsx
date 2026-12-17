@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import { cdp, page, userEvent } from 'vitest/browser'
 import { appearanceColorScheme, appearanceThemeSource } from '../shared/appearance'
 import { setCaret } from './editor-dom'
@@ -28,7 +28,6 @@ async function setAppearance(appearance: (typeof appearances)[number] | 'system'
 }
 
 afterEach(async () => {
-  vi.useRealTimers()
   await setAppearance('system')
 })
 
@@ -85,47 +84,44 @@ it('uses the same selection colors in Replace and Insert for plain text and link
 
 // @requirement PRODUCT.md §2.6
 // @requirement PRODUCT.md §2.7
-// @requirement PRODUCT.md §20.10
-// @requirement PRODUCT.md §20.11
-it.each(['starred', 'marked'] as const)('preserves the %s indicator and dates in a deleted heading', async (flag) => {
-  const { store } = await renderApp({
-    vimEnabled: true,
-    document: {
-      roots: [{ id: 'live', text: 'Notes', children: [] }],
-      trash: [
-        {
-          id: 'branch',
-          text: 'Trip 2026-12-13 or 2026-02-31',
-          [flag]: true,
-          children: [{ id: 'leaf', text: 'Tickets', children: [] }],
-        },
-      ],
-    },
-  })
-  await focusedNode()
-  store.openArchive(0)
-  await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
+it.each(['starred', 'marked'] as const)(
+  'preserves the %s indicator and literal text in a deleted heading',
+  async (flag) => {
+    const { store } = await renderApp({
+      vimEnabled: true,
+      document: {
+        roots: [{ id: 'live', text: 'Notes', children: [] }],
+        trash: [
+          {
+            id: 'branch',
+            text: 'Trip 2026-12-13 or 2026-02-31',
+            [flag]: true,
+            children: [{ id: 'leaf', text: 'Tickets', children: [] }],
+          },
+        ],
+      },
+    })
+    await focusedNode()
+    store.openArchive(0)
+    await expect.element(page.getByText('Trip', { exact: false })).toHaveFocus()
 
-  await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Enter}')
 
-  await expect.element(page.getByText('Tickets')).toHaveFocus()
-  const heading = element('.read-only-outline .current-parent')
-  const marker = getComputedStyle(heading, '::before')
-  expect(marker.content).not.toBe('none')
-  expect(marker.clipPath.startsWith('polygon')).toBe(flag === 'starred')
-  const date = heading.querySelector('.date-text')!
-  const invalid = heading.querySelector('.date-like-text')!
-  expect(date).toHaveTextContent('2026-12-13')
-  expect(invalid).toHaveTextContent('2026-02-31')
-  expect(getComputedStyle(date).fontWeight).toBe('400')
-  expect(getComputedStyle(invalid).textDecorationStyle).toBe('wavy')
+    await expect.element(page.getByText('Tickets')).toHaveFocus()
+    const heading = element('.read-only-outline .current-parent')
+    const marker = getComputedStyle(heading, '::before')
+    expect(marker.content).not.toBe('none')
+    expect(marker.clipPath.startsWith('polygon')).toBe(flag === 'starred')
+    expect(heading).toHaveTextContent('Trip 2026-12-13 or 2026-02-31')
+    expect(heading.querySelector('.date-text, .date-like-text')).toBeNull()
 
-  await userEvent.keyboard('gg')
+    await userEvent.keyboard('gg')
 
-  const input = heading.querySelector('.current-parent-input')!
-  expect(input).toHaveFocus()
-  expect(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(input).lineHeight)
-})
+    const input = heading.querySelector('.current-parent-input')!
+    expect(input).toHaveFocus()
+    expect(getComputedStyle(heading, '::after').height).toBe(getComputedStyle(input).lineHeight)
+  },
+)
 
 // @requirement PRODUCT.md §27.6
 // @requirement PRODUCT.md §2.5
@@ -251,10 +247,8 @@ it('shows completion in breadcrumbs, starred Search entries and searched parent 
 })
 
 it.each([false, true])(
-  'retains completion and link styling across headings and Search (Vim %s)',
+  'retains strikethrough and link styling across headings and Search (Vim %s)',
   async (vimEnabled) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 9, 8, 12))
     const url = 'https://example.com'
     const text = `${url} @me #work &review 2026-10-09 2026-10-11`
     const links = [{ start: 0, end: url.length, url }]
@@ -368,11 +362,8 @@ it('uses selection colors for completed links in a whole-node selection', async 
 })
 
 // @requirement PRODUCT.md §2.5
-// @requirement PRODUCT.md §20.11
-it('struck dates inherit text color', async () => {
+it('strikes through plain text containing dates without replacing the editor', async () => {
   await page.viewport(1000, 646)
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 9, 8, 12))
   const text = 'Finished 2026-10-08 and 2026-10-09'
   await renderApp({ vimEnabled: false, document: { roots: [{ id: 'a', text, children: [] }] } })
   const input = await focusedNode()
@@ -384,14 +375,13 @@ it('struck dates inherit text color', async () => {
     await setAppearance(appearance)
 
     expect(input).toHaveClass('node-input-struck')
-    const dates = input.querySelectorAll('.date-text')
-    expect(dates).toHaveLength(2)
-    for (const date of dates) expect(color(date)).toBe(color(input))
+    expect(decoration(input)).toBe('line-through')
+    expect(input).toHaveValue(text)
   }
 
   await userEvent.click(input)
   await userEvent.keyboard(toggle)
 
   expect(input).not.toHaveClass('node-input-struck')
-  expect(color(input.querySelector('.date-text')!)).toBe(color(input))
+  expect(input).toHaveValue(text)
 })

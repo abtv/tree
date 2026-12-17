@@ -3,7 +3,7 @@
 Status: Accepted
 Date: 2026-11-28
 
-[ADR 0041](0041-reduce-keywords-to-completion.md) removes recognition, the bold presentation and the keyword view below. The storage decision stands, and keywords remain for completion.
+[ADR 0041](0041-reduce-keywords-to-completion.md) removes recognition, the bold presentation and the keyword view below. The owner retired the remaining completion and storage behavior on 2026-12-17. See [Product](../PRODUCT.md#retired-numbers).
 
 ## Context
 

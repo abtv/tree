@@ -1,11 +1,13 @@
-import { datedSeed, expect, launchTree, round, seedDocument, test } from './fixtures'
+import { linkedSeed, expect, launchTree, round, seedDocument, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
 // @requirement PRODUCT.md §22.1
 test('line numbers keep navigation bounded at scale', async ({ userDataDir }) => {
-  const seed = datedSeed(10000)
-  const date = seed.document.roots[0]!.text.slice(0, 10)
-  seed.document.roots.forEach((row, index) => (row.text = `${date} Task ${index + 1}`))
+  const seed = linkedSeed(10000)
+  seed.document.roots.forEach((row, index) => {
+    row.text = `https://ab Task ${index + 1}`
+    row.links = row.links!.slice(0, 1)
+  })
   seedDocument(userDataDir, seed)
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await window.evaluate(() => {

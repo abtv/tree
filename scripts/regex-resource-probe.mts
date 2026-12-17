@@ -31,10 +31,6 @@ if (scenario === 'links') {
   if (result?.inserted.length !== text.length || !result.inserted.endsWith('FFFFFFFFFFFFFFFF')) {
     throw new Error('Wrong number')
   }
-} else if (scenario === 'date') {
-  const { suggestDates } = loadModule('../src/domain/natural-date.ts') as typeof import('../src/domain/natural-date')
-  const text = `in ${'one-'.repeat(2_000_000)}one days`
-  if (suggestDates(text, 0, 20_000) !== undefined) throw new Error('Wrong date')
 } else {
   throw new Error('Unknown resource scenario')
 }

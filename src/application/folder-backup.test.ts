@@ -63,6 +63,20 @@ export function setup() {
 afterEach(() => vi.useRealTimers())
 
 describe('folder backup', () => {
+  it('omits the retired list from a backup before the first edit', async () => {
+    const run = setup()
+    const original = { ...head(), version: 7 }
+    run.setHead({
+      ...original,
+      document: { ...original.document, keywords: ['Old'] },
+      view: { ...original.view, workspaceTabs: { active: 0, list: [{ keyword: 'Old' }] } },
+    })
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(run.destination.writeDocument).toHaveBeenCalledWith(JSON.stringify(original))
+  })
+
   // @requirement PRODUCT.md §27.6
   it('copies a preserved Trash branch and its image alongside the live notes', async () => {
     const run = setup()

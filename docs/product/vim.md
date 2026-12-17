@@ -14,7 +14,7 @@
 
 #### 20.2.2 Standard Editing While Vim Is Disabled
 
-* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or cancel a node drag under their own rules (§20.9, §11). Standard desktop editing adds the controls in §2.1–2.2 and §9.3, protects branches during text deletion (§8) and replaces selected text on paste (§13).
+* While Vim editing is disabled, the editor is a standard text editor with no Vim modes or mode indicator. Typing inserts text and the caret is a thin line. `Escape` has no Vim action, but can still dismiss an open popup or cancel a node drag under their own rules (§20.12, §11). Standard desktop editing adds the controls in §2.1–2.2 and §9.3, protects branches during text deletion (§8) and replaces selected text on paste (§13).
 * The commands that exist only as Vim keys in this section — among them the key sequences `yy` and `p`, whole-node Visual mode, the Normal-mode image caret, `.` repeat, `Ctrl+d` and `Ctrl+u`, and the `z` fold keys — are unavailable; `Cmd+E` (§2.4), `Cmd+Enter` (§2.5), and `Cmd+Y` (§17.1) remain. The desktop branch commands share the same register across editing modes (§27.6).
 
 #### 20.2.3 Switching Vim Editing On and Off
@@ -31,7 +31,7 @@
 * Pressing `i` or `a` enters Insert mode, where text entry and all application commands behave normally; Insert mode uses the normal thin text caret.
 * Pressing `R` enters Replace mode, where printable input overwrites existing characters and appends after the end of the node.
 * The focused text editor in Replace shows a horizontal caret under the character to be replaced, or at the insertion point if there is no character. It uses the browser's normal thin caret if the browser does not support the horizontal shape.
-* Pressing `Escape` enters Normal mode from Insert, Replace, or either Visual mode. If a completion popup is open in Insert, the first `Escape` only dismisses it and preserves Insert mode, focus, text and caret; another `Escape` with no popup enters Normal. This deliberate Vim divergence lets users dismiss suggestions without interrupting typing (§20.9, §20.12).
+* Pressing `Escape` enters Normal mode from Insert, Replace, or either Visual mode. If a completion popup is open in Insert, the first `Escape` only dismisses it and preserves Insert mode, focus, text and caret; another `Escape` with no popup enters Normal. This deliberate Vim divergence lets users dismiss suggestions without interrupting typing (§20.12).
 * On an image-only node, `i`, `a`, or `A` followed by `Escape` with no typed text leaves the Normal caret on the sole image character.
 * Replace mode started on an active image commits the replacement text before the image; `Escape` then returns to Normal mode with the caret on the final replaced character and the image caret hidden.
 
@@ -297,7 +297,7 @@ Normal mode also supports:
 
 #### 20.2.24 Tab and Shift+Tab
 
-* When a node editor has keyboard focus, plain Tab moves the focused node and its whole subtree in one level, and Shift+Tab moves it out one level. While completion suggestions are open, plain Tab instead accepts the selected suggestion (§20.9, §20.12); Escape then Tab permits the ordinary structural action. In whole-node Visual mode, these keys move the selected sibling range; in every other Vim mode and in standard editing, they move only the focused node.
+* When a node editor has keyboard focus, plain Tab moves the focused node and its whole subtree in one level, and Shift+Tab moves it out one level. While completion suggestions are open, plain Tab instead accepts the selected suggestion (§20.12); Escape then Tab permits the ordinary structural action. In whole-node Visual mode, these keys move the selected sibling range; in every other Vim mode and in standard editing, they move only the focused node.
 * The move keeps the editing mode, focus, caret, and text selection. In Normal mode it discards an unfinished command. In Replace mode it commits any buffered replacement as one undoable edit, performs the move as a separate command, and continues in Replace mode with a new replacement session at the same caret. In Insert mode the move ends the current text undo session and Insert recording (§20.2.19) and keeps Insert mode active.
 * Whole-node Visual mode keeps its range through the move, and an active image caret keeps its saved text position.
 * Each Tab press requests one level and uses the same maximum-depth behavior as `>` and `<`.
@@ -321,7 +321,7 @@ Normal mode also supports:
 * In character Visual mode, uppercase `S` is unsupported and leaves the selection and mode unchanged.
 * Application shortcuts using modifier keys retain their existing behavior.
 * Vim handling is suspended during native text composition in the editor that started it. Removing that editor or moving focus to another control releases the suspension, even if the original editor receives no composition-end event.
-* While the same editor has focus, a new text decoration, such as a date, waits until composition ends before changing the editor or its markup.
+* While the same editor has focus, a new hyperlink waits until composition ends before changing the editor or its markup.
 * The caret placement that follows a completed composition does not override a newer native caret movement.
 * Reading a text selection's offsets preserves its endpoints and direction, including backward selections in rich text editors.
 

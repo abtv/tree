@@ -23,7 +23,6 @@ export interface CommandServices {
   showArchive?(): Promise<void>
   toggleStarNode?(): Promise<void>
   toggleMarkNode?(): Promise<void>
-  toggleKeyword?(): Promise<void>
   reindexAllImages?(): Promise<void>
   showAbout?(): Promise<void>
   searchAllNodes?(): Promise<void>
@@ -139,15 +138,6 @@ export const commandRegistry: readonly ApplicationCommand[] = [
     active: (context) => context.marked === true,
     run: async (services) => {
       await services.toggleMarkNode?.()
-    },
-  },
-  {
-    name: 'toggle-keyword',
-    aliases: [],
-    description: 'Mark or unmark the word or selection as a keyword',
-    active: () => false,
-    run: async (services) => {
-      await services.toggleKeyword?.()
     },
   },
   {
@@ -325,8 +315,6 @@ export function actionLabel(command: ApplicationCommand): string {
       return 'Toggle Sidebar'
     case 'toggle-always-on-top':
       return 'Toggle Always on Top'
-    case 'toggle-keyword':
-      return 'Toggle Keyword'
     case 'toggle-strikethrough':
       return 'Toggle Strikethrough'
     default:

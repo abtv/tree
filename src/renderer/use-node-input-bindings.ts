@@ -28,7 +28,6 @@ import {
   setSelectionRange,
   textAreaOffsetAtPoint,
   textCellAtPoint,
-  updateDateLikeUnderline,
   updateSelectedLinks,
 } from './editor-dom'
 import { createEditorKeyDownHandler } from './editor-input-handlers'
@@ -827,11 +826,9 @@ export function useNodeInputBindings({
         changeVimMode('normal')
     }
 
-    // React can replace a class or underline span without emitting selectionchange.
+    // React can replace a class without emitting selectionchange.
     if (active instanceof HTMLElement && active.classList.contains('node-input')) {
       active.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(active))
-      // Re-rendered text replaces the underline spans, so the caret rule is applied again after a commit.
-      if (!(active instanceof HTMLTextAreaElement)) updateDateLikeUnderline(active)
     }
     completion.reconcile()
   })
@@ -839,17 +836,14 @@ export function useNodeInputBindings({
   useEffect(() => {
     const update = (): void => {
       for (const input of inputs.current.values()) {
-        if (!(input instanceof HTMLTextAreaElement)) {
-          updateSelectedLinks(input)
-          updateDateLikeUnderline(input)
-        }
+        if (!(input instanceof HTMLTextAreaElement)) updateSelectedLinks(input)
         if (input === document.activeElement) {
           input.classList.toggle('node-input-text-selected', hasMultiCharacterSelection(input))
         }
       }
     }
     document.addEventListener('selectionchange', update)
-    // Blur does not always report a selection change, but it ends the caret rule for the element.
+    // Blur does not always report a selection change, so refresh the link selection.
     document.addEventListener('focusout', update)
     return () => {
       document.removeEventListener('selectionchange', update)

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Document } from '../domain/document'
-import { setSelectionRange } from './editor-dom'
 import { createAppHarness } from './test/app-harness'
 
 // Each application command of application-commands.ts runs here through every input path that reaches it
@@ -19,7 +18,6 @@ const document_: Document = {
 }
 
 const vimMode = () => screen.getByLabelText('Vim mode').textContent
-const keywords = (f: Harness) => f.snapshot().document.keywords
 
 // The shortcut opens the panel in every mode, character Visual included.
 async function runPanelCommand(f: Harness, from: HTMLElement, name: string): Promise<void> {
@@ -45,63 +43,6 @@ it.each(['command panel', 'shortcut'] as const)('reports a rejected quit request
 
   expect(quit).toHaveBeenCalledOnce()
   expect(screen.getByRole('alert')).toHaveTextContent('Operation failed: Synthetic quit failure')
-})
-
-// @requirement PRODUCT.md §20.16.1
-// @requirement PRODUCT.md §20.2.28
-it('marks the character Visual selection extended to whole words and returns to Normal from the command panel', async () => {
-  const f = await createAppHarness({ vimEnabled: true, document: document_ })
-  const input = () => screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input(), 6)
-  await f.press(input(), 'v')
-  for (const key of ['l', 'l', 'l', 'l', 'l']) await f.press(input(), key)
-
-  await runPanelCommand(f, input(), 'toggle-keyword')
-
-  expect(keywords(f)).toEqual(['Carol now'])
-  expect(vimMode()).toBe('NORMAL')
-  expect(input()).toHaveFocus()
-})
-
-// @requirement PRODUCT.md §20.16.1
-it('marks the word under the Normal caret from the command panel', async () => {
-  const f = await createAppHarness({ vimEnabled: true, document: document_ })
-  const input = () => screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input(), 7)
-
-  await runPanelCommand(f, input(), 'toggle-keyword')
-
-  expect(keywords(f)).toEqual(['Carol'])
-  expect(vimMode()).toBe('NORMAL')
-})
-
-// A multi-character selection kept when Vim editing is turned on stays in Normal mode (§20.2.3).
-// @requirement PRODUCT.md §20.16.1
-it('marks a selection kept in Normal mode extended to whole words from the command panel', async () => {
-  const f = await createAppHarness({ vimEnabled: false, document: document_ })
-  const input = () => screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input(), 0)
-  act(() => setSelectionRange(input(), 0, 10))
-  await runPanelCommand(f, input(), 'toggle-vim-editing')
-
-  expect(vimMode()).toBe('NORMAL')
-  expect(f.selection(input())).toEqual({ start: 0, end: 10 })
-
-  await runPanelCommand(f, input(), 'toggle-keyword')
-
-  expect(keywords(f)).toEqual(['call Carol'])
-})
-
-// @requirement PRODUCT.md §20.16.1
-it('marks the selection extended to whole words from the command panel in standard editing', async () => {
-  const f = await createAppHarness({ vimEnabled: false, document: document_ })
-  const input = screen.getByRole('textbox', { name: 'Node 1' })
-  await f.focus(input, 0)
-  act(() => setSelectionRange(input, 6, 12))
-
-  await runPanelCommand(f, input, 'toggle-keyword')
-
-  expect(keywords(f)).toEqual(['Carol now'])
 })
 
 // @requirement PRODUCT.md §2.4

@@ -79,8 +79,8 @@ export function startFolderBackup(
       // references.
       const release = await source.holdImages()
       try {
-        const head = await source.readHead()
-        const ids = [...collectAttachmentIds(validatePersistedState(head).document)].sort()
+        const head = validatePersistedState(await source.readHead())
+        const ids = [...collectAttachmentIds(head.document)].sort()
         text = JSON.stringify(head)
         for (const id of ids) {
           if (stopped) return

@@ -9,7 +9,13 @@ test(
     seedDocument(userDataDir, {
       document: {
         roots: [
-          { id: 'empty', text: '', children: [{ id: 'child', text: '2026-10-17', children: [] }] },
+          {
+            id: 'empty',
+            text: '',
+            children: [
+              { id: 'child', text: 'https://ab', links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
+            ],
+          },
           { id: 'other', text: 'Neighbor', children: [] },
         ],
       },

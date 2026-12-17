@@ -10,7 +10,12 @@ async function fixture(vimEnabled: boolean, text = '') {
     vimEnabled,
     document: {
       roots: [
-        { id: 'first', text, children: [] },
+        {
+          id: 'first',
+          text,
+          ...(text === 'due https://ab' ? { links: [{ start: 4, end: 14, url: 'https://ab' }] } : {}),
+          children: [],
+        },
         { id: 'neighbor', text: 'Neighbor', children: [] },
       ],
     },
@@ -22,12 +27,12 @@ async function fixture(vimEnabled: boolean, text = '') {
 
 describe.each([false, true])('clipboard focus after editor replacement (Vim %s)', (vimEnabled) => {
   // @requirement PRODUCT.md §14
-  it.each(['', 'left right', 'due 2026-10-08'])(
+  it.each(['', 'left right', 'due https://ab'])(
     'keeps the final pasted node focused after multiline paste into %j',
     async (text) => {
       const f = await fixture(vimEnabled, text)
       const cursor = text === '' ? 0 : 5
-      const lines = ['2026-10-08 First', '2026-10-09 Middle', '2026-10-10 Last']
+      const lines = ['https://ab First', 'https://ab Middle', 'https://ab Last']
       f.clipboard.current = { kind: 'text', text: lines.join('\n') }
       await f.focus(f.first, cursor)
 
@@ -56,29 +61,31 @@ describe.each([false, true])('clipboard focus after editor replacement (Vim %s)'
   // @requirement PRODUCT.md §13
   it('lets a newer same-node paste cursor win over the replaced textarea selection', async () => {
     const f = await fixture(vimEnabled, 'left right')
-    f.clipboard.current = { kind: 'text', text: '2026-10-08' }
+    f.clipboard.current = { kind: 'text', text: 'https://ab' }
     await f.focus(f.first, 5)
 
     await f.press(f.first, 'v', { metaKey: true })
 
     const input = screen.getByRole('textbox', { name: 'Node 1' })
     expect(input).toHaveFocus()
-    expect(input).toHaveTextContent('left 2026-10-08right')
+    expect(input).toHaveTextContent('left https://abright')
     expect(f.selection(input)).toEqual({ start: 15, end: 15 })
   })
 
-  // @requirement PRODUCT.md §20.10
-  it.each(['2026-10-08', '2026-10-1'])(
-    'retains backward selection when %s decorates the same node without a new focus request',
-    async (date) => {
+  // @requirement PRODUCT.md §13
+  it.each(['https://ab', 'https://a'])(
+    'retains backward selection when %s links the same node without a new focus request',
+    async (url) => {
       const f = await fixture(vimEnabled, 'plain text')
       await f.focus(f.first)
       act(() => setSelectionRange(f.first, 8, 2))
 
-      act(() => f.store.editText('first', `plain text ${date}`))
+      act(() => f.store.editContent('first', `plain text ${url}`, [{ start: 11, end: 11 + url.length, url }], true))
       await settleApp()
 
       const input = screen.getByRole('textbox', { name: 'Node 1' })
+      expect(input).not.toBe(f.first)
+      expect(input.querySelector('a')).toHaveTextContent(url)
       expect(input).toHaveFocus()
       expect(getSelectionEndpoints(input)).toEqual({ anchor: 8, focus: 2 })
 

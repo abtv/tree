@@ -292,16 +292,8 @@ export const test = base.extend<
 export { expect }
 
 /**
- * Fix Date. This also installs the page clock, whose timers and animation frames keep running in real
- * time until a test fast-forwards them.
- */
-export async function setFixedToday(window: Page): Promise<void> {
-  await window.clock.setFixedTime(new Date(2026, 9, 8, 12))
-}
-
-/**
  * Fires a pending idle save (PRODUCT.md §16.1) without spending its wall-clock interval.
- * The first `window.clock` call (for example `setFixedToday` or `clock.install()`) replaces the page
+ * The first `window.clock` call (for example `clock.install()`) replaces the page
  * timers, and it must precede the edit that armed the idle timer: a timer armed earlier keeps real time.
  * Poll the persisted file with `idleSavePoll` afterwards, so a misplaced call fails instead of silently
  * waiting for the real interval.

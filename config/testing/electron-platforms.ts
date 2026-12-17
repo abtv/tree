@@ -7,7 +7,6 @@ export const clipboardPixelsTag = /@clipboard-pixels\b/
 export const linuxFiles = [
   'csp',
   'emoji-caret',
-  'emoji-completion',
   'external-drop',
   'leave-layout-stability',
   'notes-archive-boundary',

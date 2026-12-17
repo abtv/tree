@@ -22,7 +22,7 @@ Opening also dismisses the current five-second export-success notice (§24.3, §
 
 Desktop centers a compact action palette in the window space above any visible status bar. The status bar has no button for opening the palette. The palette shows `Find an action…`, one list of actions without headings or node titles, shortcuts and navigation hints. Shortcut labels appear on small keycaps. The palette and Search share a tinted selection. Disabled commands remain visible. Any visible status bar stays visible. The action list scrolls to reveal the selected action.
 
-Desktop toggle names stay the same in both states. The palette uses `Toggle Sidebar`, `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark`, `Toggle Keyword` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
+Desktop toggle names stay the same in both states. The palette uses `Toggle Sidebar`, `Toggle Line Numbers`, `Toggle Always on Top`, `Toggle Vim Editing`, `Toggle Star`, `Toggle Mark` and `Toggle Strikethrough`. A check mark shows the active state where defined in §20.2.30.
 
 In Archive, disabled node actions show no mark or star from the notes, even when the archive is empty.
 
@@ -50,7 +50,7 @@ Every action in the desktop menu bar or browser Tree menu must also be available
 
 Temporarily disabled menu actions remain listed, visibly dimmed and marked disabled for assistive technology; Enter or clicking them does nothing and leaves the panel open. Availability updates while the panel is open. Opening the panel is also possible when the document cannot be opened, so Import Notes remains reachable under the availability rules of §25.1. Loading still prevents opening the panel.
 
-An input change selects the first row. `↓`/`↑` and `Ctrl+N`/`Ctrl+P` select the next/previous row with wrapping, as in completion lists (§20.9). `Enter` or clicking a row runs the listed selection, even for a partial query such as `qui`; there is no separate prefix-abbreviation execution. With no matches, `Enter` closes the panel and displays `Not a command: <input>` at the left of the status bar for five seconds, or until the next key press if sooner. Expiry restores the ordinary status-bar content without changing editor focus, selection or mode.
+An input change selects the first row. `↓`/`↑` and `Ctrl+N`/`Ctrl+P` select the next/previous row with wrapping, as in completion lists (§20.12). `Enter` or clicking a row runs the listed selection, even for a partial query such as `qui`; there is no separate prefix-abbreviation execution. With no matches, `Enter` closes the panel and displays `Not a command: <input>` at the left of the status bar for five seconds, or until the next key press if sooner. Expiry restores the ordinary status-bar content without changing editor focus, selection or mode.
 
 The available commands and their history rules are specified in §20.2.30.
 
@@ -62,7 +62,7 @@ While Vim editing is enabled, application-owned dialogs and activity messages su
 
 The browser's vertical Tree menu uses `j` for the next button and `k` for the previous button, with the same visibility, enabled-state and non-wrapping rules. Opening this menu with Vim enabled focuses its first available button. Enter activates the focused item and Escape closes the menu. The horizontal `h/l` bindings do not apply to this vertical menu.
 
-These letter bindings do not apply on text-entry surfaces, including the command panel, search and date/emoji completions; there, letters are literal and each surface keeps its own navigation keys. Modified keys and native text composition retain their existing behavior. With Vim editing disabled, these extra letter bindings are inactive. System-owned menus, file pickers and permission prompts retain platform keyboard behavior.
+These letter bindings do not apply on text-entry surfaces, including the command panel, search and emoji completion; there, letters are literal and each surface keeps its own navigation keys. Modified keys and native text composition retain their existing behavior. With Vim editing disabled, these extra letter bindings are inactive. System-owned menus, file pickers and permission prompts retain platform keyboard behavior.
 
 These application-control bindings extend the keyboard-first model (§1.3); they do not change Vim text editing.
 
@@ -82,7 +82,6 @@ These application-control bindings extend the keyboard-first model (§1.3); they
 | `toggle-line-numbers` | — | Show line numbers | Numbers visible | `⌃L` (`Ctrl+L`) | Toggle visible-node numbering (§2.1) |
 | `toggle-star-node` | — | Star or unstar the selected node | Selected node starred | — | Toggle the star of the selected real node (§2.6) |
 | `toggle-mark-node` | — | Mark or unmark the selected node | Selected node marked | — | Toggle the mark of the selected real node (§2.7) |
-| `toggle-keyword` | — | Mark or unmark the word or selection as a keyword | — | — | Mark or unmark at the editor's caret or selection (§20.16.1) |
 | `set-appearance-auto` | — | Follow the system appearance | Automatic | — | Same as View > Appearance > Automatic (§20.5) |
 | `set-appearance-light` | — | Use the light appearance | Light | — | Same as View > Appearance > Light |
 | `set-appearance-dark` | — | Use the dark appearance | Dark | — | Same as View > Appearance > Dark |

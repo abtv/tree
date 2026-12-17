@@ -1,4 +1,4 @@
-import { datedSeed, expect, launchTree, seedDocument, test } from './fixtures'
+import { linkedSeed, expect, launchTree, seedDocument, test } from './fixtures'
 import { MemoryProbe } from './memory-probe'
 import { recordPerfResult } from '../results'
 
@@ -207,7 +207,7 @@ test('keeps full multiline result navigation and late-match reveal responsive', 
 
 // @requirement PRODUCT.md §20.14
 test('releases canceled scans across query refinement', { tag: '@memory' }, async ({ userDataDir }) => {
-  seedDocument(userDataDir, datedSeed(6000))
+  seedDocument(userDataDir, linkedSeed(6000))
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal', memoryProbe: true })
   const probe = new MemoryProbe(test.info())
   const input = window.getByRole('searchbox')

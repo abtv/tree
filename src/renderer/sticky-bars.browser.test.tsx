@@ -121,10 +121,9 @@ it('keeps the branch menu above a message that wraps while the menu is open', as
 })
 
 // @requirement PRODUCT.md §20.2.7
-// @requirement PRODUCT.md §20.16.5
-it('keeps the selected wrapped keyword visible when a message shortens the popup', async () => {
+// @requirement PRODUCT.md §20.12
+it('keeps the selected emoji visible when a message shortens the popup', async () => {
   await page.viewport(480, 320)
-  const keywords = Array.from({ length: 50 }, (_, i) => 'Project ' + 'planning notes '.repeat(5) + i)
   const { container, store } = await renderApp({
     vimEnabled: false,
     document: {
@@ -132,17 +131,17 @@ it('keeps the selected wrapped keyword visible when a message shortens the popup
         { id: 'a', text: 'Title', children: [] },
         { id: 'b', text: '', children: [] },
       ],
-      keywords,
     },
     location: { currentParentId: null, selectedNodeId: 'b' },
   })
   await editorAt(container, 2)
-  await userEvent.keyboard('Pro{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
-  const popup = container.querySelector<HTMLElement>('.date-popup')!
+  await userEvent.keyboard(
+    ':{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}',
+  )
+  const popup = container.querySelector<HTMLElement>('.emoji-popup')!
   const selected = () => popup.querySelector('[aria-selected="true"]')!
   await expect.poll(() => popup.scrollTop).toBeGreaterThan(0)
   const option = selected().textContent
-  expect(selected().getBoundingClientRect().height).toBeGreaterThan(25)
   const height = popup.clientHeight
 
   store.reportError(new Error('Could not finish the operation. '.repeat(4)))

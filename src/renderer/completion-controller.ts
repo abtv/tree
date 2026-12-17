@@ -1,14 +1,10 @@
-import type { DayNumber } from '../domain/calendar-date'
-import type { DateTextRange } from '../domain/date-recognition'
-import type { EmojiSuggestion } from '../domain/emoji-completion'
-import type { KeywordCompletion } from '../domain/keywords'
-import { recognizeCompletion, type CompletionMatch } from './completion-sources'
+import { suggestEmoji, type EmojiMatch, type EmojiSuggestion } from '../domain/emoji-completion'
 
 export function moveSuggestionIndex(selected: number, direction: -1 | 1, length: number): number {
   return length === 0 ? 0 : (selected + direction + length) % length
 }
 
-export type CompletionPopupState = CompletionMatch & {
+export type CompletionPopupState = EmojiMatch & {
   readonly nodeId: string
   readonly text: string
   readonly selected: number
@@ -26,32 +22,15 @@ export class CompletionController {
     nodeId: string,
     text: string,
     caret: number,
-    today: DayNumber,
-    excluded: readonly DateTextRange[],
+    excluded: readonly { start: number; end: number }[],
     initialEmoji?: readonly EmojiSuggestion[],
-    keywords?: KeywordCompletion,
   ): void {
-    const match = recognizeCompletion(text, caret, today, initialEmoji, keywords)
+    const match = suggestEmoji(text, caret, initialEmoji)
     if (match === undefined || excluded.some((range) => range.start < match.end && range.end > match.start)) {
       this.close()
       return
     }
-    const previous = this.popup
-    const suggestion =
-      match.retainsSelection && previous?.nodeId === nodeId && previous.start === match.start
-        ? previous.suggestions[previous.selected]
-        : undefined
-    const retainedIdentity =
-      suggestion === undefined ? -1 : match.suggestions.findIndex((candidate) => candidate.id === suggestion.id)
-    // At index zero, replacement fallback also finds that same first row;
-    // changing < 0 to <= 0 is therefore output-equivalent.
-    const retained =
-      retainedIdentity < 0 && suggestion !== undefined
-        ? match.suggestions.findIndex((candidate) => candidate.replacement === suggestion.replacement)
-        : retainedIdentity
-    const selected =
-      retained < 0 ? match.suggestions.findIndex((candidate) => candidate.id === match.preferredSuggestionId) : retained
-    this.popup = { ...match, nodeId, text, selected }
+    this.popup = { ...match, nodeId, text, selected: 0 }
   }
 
   public observe(nodeId: string | undefined, text: string, start: number, end: number, eligible: boolean): void {

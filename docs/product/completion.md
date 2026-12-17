@@ -1,73 +1,4 @@
-# Completion, Date Indicators and Emoji
-
-### 20.9 Natural-Language Date Completion
-
-Node editors offer explicit date completion in standard editing and Vim Insert. Natural-language expressions remain ordinary text until accepted. A compact popup opens only after an edit inside a recognized expression; it never opens for paste, Undo, or programmatic text changes. Hyperlink text is excluded. Vim Normal, Visual and Replace do not offer completion.
-
-Long digit runs in node text must not cause quadratic date-recognition work on the next edit. Numeric counts are recognized as complete runs, including leading zeros; unrelated digit runs must not prevent completion of a later expression.
-
-#### 20.9.1 Recognized Expressions
-
-* Recognition ignores case and permits repeated spaces between words.
-* `toda` and `today` offer Today; prefixes of `tomorrow` from `tomo` onward offer tomorrow; prefixes of `yesterday` from `yest` onward offer yesterday. Suggestions describe the complete expression. Short ordinary words such as `yes` and `tom` remain silent.
-* English weekday names accept prefixes from three letters through the full name, without requiring a preposition (`Wed`, `Wedne`, `Wednesday`). Suggestions describe the full weekday name and prefer the upcoming occurrence, including Today. The alternative is next week's occurrence when the current week's is Today or future, otherwise the current week's past occurrence. One- and two-letter fragments offer nothing.
-* `this`, `next` and `last` plus a full weekday name offer that weekday in the current, next or previous Monday-based calendar week.
-* Weekday names after `this`, `next` or `last`, and all month names after `in`, `last` or `in the end of`, accept prefixes from three letters through the full name (`next fri`, `next frid`, `next Friday`; `in sep`, `in sept`, `in September`). Shorter fragments offer nothing. Suggestions describe the full expression and exact canonical date.
-* `next mon` and `last mon` offer both the qualified Monday and the three adjacent-month anchors, each labeled with its full interpretation. Continuing through `mond` to `Monday` leaves only Monday; `mont` and `month` leave only the month anchors. `this mon`, `on mon` and `by mon` retain their weekday meanings.
-* Ambiguous `mon` initially selects the date closest to Today. If both interpretations share that date, Monday is preferred. Both labeled rows remain available when their dates coincide.
-* After a separate `on` or `by`, weekday names accept prefixes from three letters onward (`on fri`, `by frid`) and offer the same dates as the full bare weekday. The preposition and its spacing stay outside the replacement span, preserving deadline meaning.
-* `next wee` and `next week` offer next Monday first and then the remaining days in order. `last wee` and `last week` offer the previous Monday first and then the remaining days in order. Both use Monday-based calendar weeks. Continuing into another word, such as `next weekend`, closes suggestions without changing text.
-* All English month names accept prefixes from three letters through the full name before a one- or two-digit day (`Sep 15`, `Sept 15`, `September 15`). They prefer the nearest upcoming occurrence and also offer the nearest past occurrence; February 29 uses valid leap years. Suggestions show the full month name and remain available while it is extended before the existing day. Preceding `on` or `by` stays outside the replacement span.
-* `in N day(s)` and `N day(s) ago` offer the date N days after or before Today, with a nonnegative integer count written in digits or an English count from `one` through `one hundred`. Compound counts accept spaces or a hyphen between tens and units, such as `twenty five` and `twenty-five`; `one hundred` uses spaces. Thus `two days ago` and `in five days` offer the same dates as `2 days ago` and `in 5 days`.
-* Relative day and week descriptions use the singular unit only for a count of one and the plural for all other counts, including zero. Both input forms remain recognized: `in 2 week` is described as `in 2 weeks`, and `one days ago` as `one day ago`. The typed text stays unchanged until acceptance.
-* Suggestions stay within the canonical calendar; unavailable alternatives are omitted.
-* Short uncertain fragments, including `t`, `to`, `mar` and `may`, and bare month names offer nothing.
-* The recognized span never includes adjacent words or time expressions.
-
-#### 20.9.2 Weeks and Months
-
-* `next month` and `last month` offer the 1st, 15th and actual last day of the next or previous calendar month. The closest date to Today is initially selected: the 1st for next month, the last day for last month. Year transitions and leap years apply; months outside years 0000–9999 offer nothing.
-* `in N week(s)` and `N week(s) ago` use the same counts as relative days and offer the date exactly N × 7 days after or before Today.
-* `in` plus an English month name, or a prefix of at least three letters (§20.9.1), offers one date when it names the current month: the 15th of that month on days 1–10 inclusive, and the actual last day of that month from day 11 onward. For another month, it prefers the nearest upcoming month start and also offers the nearest past month start. For example, on October 8, 2026, `in September` offers September 1, 2026 and September 1, 2027, with 2027 selected initially; the past alternative means the nearest past occurrence, rather than necessarily the previous calendar year.
-* `last` plus an English month name, or a prefix of at least three letters (§20.9.1), offers the nearest month start strictly before Today.
-* For example, on October 8, 2026, `in 3 weeks` offers `2026-10-29`, `3 weeks ago` offers `2026-09-17`, `in October` offers `2026-10-15`, and `last October` offers `2026-10-01`. On October 10, `in October` still offers `2026-10-15`; on October 11 it offers `2026-10-31`.
-* The same case, spacing, expression-boundary and canonical-calendar rules apply.
-
-`in the end of` plus an English month name, or a prefix of at least three letters (§20.9.1), offers the nearest month end on or after Today. During October, `in the end of October` offers October 31 of the current year, including on October 31 itself; after October it offers October 31 of the next year. The suggestion uses the month's actual last day, including February 29 in leap years. The same case, spacing, expression-boundary and canonical-calendar rules apply.
-
-#### 20.9.3 Popup
-
-* The popup uses the document surface, a thin location-border-colored border and a soft shadow. It aligns its left edge with the expression's first character and sits directly below the edited row without covering it.
-* When the window has too little room below the row, the popup sits directly above the row instead, and it shifts left as far as needed to stay inside the window's right edge.
-* The popup sizes to its content, keeping dates and descriptions on one line when they fit within the window. Its width never exceeds the window; longer content wraps only when the window requires it.
-* Dates appear chronologically, oldest first. The expression's preferred date is initially selected, independently of its position; week lists prefer Monday. Each row shows its canonical date and weekday/expression description. The selected row uses the shared selection highlight pair and stays visible.
-* Further edits in the same expression retain the selected date while available, even if its index changes. Otherwise, or for a different node or expression start, select the expression's preferred date. Dismissal clears the selection.
-* When multiple interpretations share a date, retain the selected labeled interpretation first. If that interpretation disappears but its date remains available, retain that date under its remaining interpretation.
-* The footer reads `↑ ↓ select · Enter/Tab accept · Esc dismiss`.
-* Plain `↓` and `↑` cycle to the next and previous suggestions in standard editing and Vim Insert, wrapping at either end; `Ctrl+N` and `Ctrl+P` remain alternatives. Popup arrows take precedence over caret reconciliation and node navigation, retain editor focus and the text caret, and never move to another node. Without a popup, arrows keep their ordinary behavior. Modified arrows keep their ordinary editing behavior.
-* Plain `Enter` or `Tab` accepts, and clicking a suggestion accepts it without moving focus from the editor. Acceptance replaces only the recognized span as one undoable edit, places the collapsed caret after the canonical date, and preserves the editing mode. Enter deliberately overrides ordinary node creation and Tab overrides ordinary indentation while the popup is open, including in Vim Insert, so completion uses the same keyboard controls in both editing modes. Without a popup, Tab keeps its ordinary behavior. Modified Enter and Tab keep their ordinary behavior; modified Tab dismisses the popup, including `Shift+Tab` (§20.2.24).
-
-Escape closes the popup without changing the expression, caret, focus or editing mode. In Vim Insert, it preserves the current Insert session; another Escape with no popup enters Normal (§20.2.4). Moving the caret outside the expression, selecting text, leaving the editor, changing mode or starting composition closes the popup. Native composition remains uninterrupted and offers completion only after its committed edit. After dismissal or acceptance, the popup reopens only after a new qualifying edit. One Undo restores the accepted expression and does not reopen the popup.
-
-Pressing a modifier key alone, including Command, does not dismiss suggestions. An actual Command shortcut still dismisses them. This lets an external keyboard remapper send a plain arrow after the initial Command keydown without losing the popup; the application does not bind `Cmd+J` or `Cmd+K` itself.
-
-### 20.10 Date-Like Text Indicator
-
-Text that strongly resembles an attempted date but is not a valid canonical date (§20.11) is marked with a 1px wavy underline in a muted red (`#b4554b` in the light appearance, `#cc9393` in the dark appearance, `#b3434e` in Gray and White). Text resembles a date only when it has a four-digit year, a hyphen, a one- or two-digit month, a hyphen and a one- or two-digit day, with no digit touching either end, and is not a valid `YYYY-MM-DD` date. Impossible dates such as `2026-02-31` and incomplete forms such as `2026-10-1` qualify; arbitrary text, hyperlink text and valid dates never do. The mark changes no text or caret position.
-
-While a node is being edited, a token is not underlined when the caret or selection is inside it or directly adjacent to it, so intermediate typing states such as `2026-10-1` are never flagged; the underline appears when the caret leaves the token or the node is no longer being edited. The rule is the same in standard editing and in every Vim mode. Occurrences that are not being edited always show the underline.
-
----
-
-### 20.11 Date Visualization in Tree
-
-A recognized date is a valid canonical `YYYY-MM-DD` date without a touching digit. Impossible dates and incomplete tokens follow §20.10. Dates inside hyperlinks do not receive date decoration. Typing, pasting, editing or removing a date does not move a node.
-
-Every recognized date in note text uses regular font weight and the surrounding text color, including in an editable current-parent heading. Past, present and future dates do not have different colors.
-
-Styling updates while editing in standard editing and every Vim mode, without changing text, caret offsets or selection direction. Dates inherit the same foreground as nearby struck-through or selected text.
-
----
+# Emoji Completion
 
 ### 20.12 Optional Emoji Completion
 
@@ -87,7 +18,13 @@ Results rank exact names first, then name prefixes, prefixes of words after `_`,
 
 When several alignments match a name, its best alignment determines its rank. As soon as a character follows `:`, results depend only on the query and catalog, ignoring history. For example, `:cat` selects `:cat:` before `:cat2:` and `:joy_cat:`; Enter accepts 🐱.
 
-* The popup uses the date completion geometry, appearance, footer and lifecycle (§20.9), including modifier-only key handling.
+* Only emoji shortcodes open suggestions. Dates, incomplete dates and natural-language expressions are plain text everywhere, including headings and Archive. They receive no special styling or validation.
+* The popup uses the document surface, a thin location-border-colored border and a soft shadow. It aligns its left edge with the shortcode's colon and sits directly below the edited row without covering it.
+* When the window has too little room below the row, the popup sits directly above the row instead, and it shifts left as far as needed to stay inside the window's right edge.
+* The popup sizes to its content, keeping emoji and shortcodes on one line when they fit within the window. Its width never exceeds the window; longer content wraps only when the window requires it.
+* The first option is selected on each edit. The selected row uses the shared selection highlight pair.
+* The footer reads `↑ ↓ select · Enter/Tab accept · Esc dismiss`.
+* A modifier key alone leaves the popup open. A Command shortcut dismisses it. Modified arrows retain their ordinary behavior. Popup arrows keep focus and the text caret in the editor.
 * Keyboard selection scrolls the selected option into view, and the popup height adapts to the available space above or below the edited row.
 * Pointer scrolling keeps the last painted suggestions visible until replacement options are ready. Rapid reversals and jumps do not flash an empty list or move focus away from the editor. Large lists render only nearby options plus any option needed for keyboard selection, even when names wrap.
 * Plain `↓`/`↑` and `Ctrl+N`/`Ctrl+P` cycle suggestions; plain `Enter`, plain `Tab` or clicking an option replaces only the fragment with its complete Unicode emoji sequence as one undoable edit.

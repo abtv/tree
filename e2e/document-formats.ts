@@ -11,7 +11,7 @@ export function savedHistoricalNotes(version: number, edit = '') {
 }
 
 /**
- * The notes of `historicalNotes` as the current version reads them: without the days and the fold choices
+ * The notes of `historicalNotes` as the current version reads them: without keywords, the days and the fold choices
  * of the removed Agenda (ADR 0040) and without the workspace tabs, which Tree ignores. The notes open at
  * the saved location, also when the saved active tab is Archive.
  */
@@ -20,6 +20,7 @@ export function readHistoricalNotes(version: number, edit = '') {
     document: { agendaDays?: unknown }
     view?: { agendaFolds?: unknown; workspaceTabs?: unknown }
   }
+  delete notes.document.keywords
   delete notes.document.agendaDays
   delete notes.view?.agendaFolds
   delete notes.view?.workspaceTabs

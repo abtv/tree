@@ -94,8 +94,6 @@ export function createEditorStoreDouble(options: EditorStoreDoubleOptions = {}):
     starTarget: undefined,
     toggleStarNode: vi.fn(() => false),
     toggleMarkNode: vi.fn(() => false),
-    keywords: vi.fn(() => []),
-    toggleKeyword: vi.fn(() => undefined),
     searchAll: vi.fn((_query, publish) => {
       publish([])
       return () => undefined

@@ -47,7 +47,7 @@ Document
 └── Root Node
 ```
 
-The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `keywords` phrase list (§13.5.6) and the optional `trash` forest of deleted subtrees (§13.5.9).
+The document is the implicit container for root nodes. It is not itself a node and is not persisted as a synthetic node. Root nodes have no parent node. `Document` also carries the optional `trash` forest of deleted subtrees (§13.5.9).
 
 A node contains:
 
@@ -83,7 +83,7 @@ Attachment references may contain the optional image size `width` and `height`; 
 
 ### 5.2 Attachment Search Text
 
-Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors, date recognition, or title highlights.
+Attachment references may contain optional derived `searchText`. Parsing validates its type and size; older documents need no migration. Global search reads it without exposing it to text editors or title highlights.
 
 Automatic OCR after image paste uses the OCR queue and its native service (§17.1). It publishes metadata without a history entry and enriches retained undo/redo documents using one temporary node/document memo, preserving attachment summaries and subtree sharing. Removing an attachment removes its search text; canceled jobs cannot restore it. Automatic queued entries contain identities only and canceled pending entries are pruned. `reindex-all-images` scans the live nodes once to enqueue unique image identities through the hidden OCR path. A reindex job can transfer to another live node referencing the same image when its original node disappears; removal of the last live owner cancels it permanently.
 

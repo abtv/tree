@@ -68,11 +68,16 @@ for (const kind of ['plain', 'rich'] as const) {
     `keeps the ${kind} editor's selection and caret through secondary blank presses`,
     { tag: ['@linux', '@input'] },
     async ({ userDataDir }) => {
-      const text = kind === 'rich' ? 'alpha 2026-10-08' : 'alpha'
+      const text = kind === 'rich' ? 'alpha https://ab' : 'alpha'
       seedDocument(userDataDir, {
         document: {
           roots: [
-            { id: 'one', text, children: [] },
+            {
+              id: 'one',
+              text,
+              ...(kind === 'rich' ? { links: [{ start: 6, end: 16, url: 'https://ab' }] } : {}),
+              children: [],
+            },
             { id: 'two', text: 'beta', children: [] },
           ],
         },

@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { expect, launchTree, round, seedDocument, setCalendarDate, test } from './fixtures'
+import { expect, launchTree, round, seedDocument, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
 interface MotionSample {
@@ -15,10 +15,10 @@ for (const { size, start, scenario, processingBudgetMs } of [
   { size: 100_000, start: 99_500, scenario: 'tree-vertical-tail', processingBudgetMs: 10 },
 ]) {
   test(`held Vim vertical motions remain responsive at row ${start} of ${size}`, async ({ userDataDir }, info) => {
-    const today = new Date(2026, 10, 16, 12)
     const rows = Array.from({ length: size }, (_, index) => ({
       id: `review-${index}`,
-      text: `2026-11-08 Review task ${index}`,
+      text: `https://ab Review task ${index}`,
+      links: [{ start: 0, end: 10, url: 'https://ab' }],
       children: [],
     }))
     seedDocument(userDataDir, {
@@ -26,7 +26,6 @@ for (const { size, start, scenario, processingBudgetMs } of [
       location: { currentParentId: null, selectedNodeId: 'review-0' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-    await setCalendarDate(window, today)
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.focus())
     const editor = (index: number) => window.locator(`.node-row[data-node-id="review-${index}"] .node-input`)
     await expect(window.locator('.node-list-windowed')).toBeVisible()

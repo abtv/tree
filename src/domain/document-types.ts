@@ -35,8 +35,6 @@ export interface TreeNode {
 export interface Document {
   readonly roots: readonly TreeNode[]
   readonly trash?: readonly TreeNode[]
-  /** Normalized keyword phrases in the spelling of their first marking; absent when there are none. */
-  readonly keywords?: readonly string[]
 }
 
 export interface Location {

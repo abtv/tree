@@ -213,7 +213,7 @@ test(
 )
 
 // Committed baselines.
-// @requirement PRODUCT.md §20.11
+// @requirement PRODUCT.md §20.5
 test('uses the surrounding Gray text color and weight for dates', { tag: '@render' }, async ({ userDataDir }) => {
   const text = '#2020-01-01 2020-01-01 #design'
   seedDocument(userDataDir, {
@@ -228,17 +228,7 @@ test('uses the surrounding Gray text color and weight for dates', { tag: '@rende
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
   await clickApplicationSubmenuItem(app, { ...appearanceMenu, label: 'Gray' })
 
-  const dates = window.locator('.date-past')
-  await expect(dates).toHaveText(['2020-01-01', '2020-01-01'])
-  for (const date of await dates.all()) {
-    expect(
-      await date.evaluate((element) => {
-        const text = getComputedStyle(element.closest('.node-input')!)
-        const style = getComputedStyle(element)
-        return [style.color, style.fontWeight].join(' ') === [text.color, text.fontWeight].join(' ')
-      }),
-    ).toBe(true)
-  }
+  await expect(window.locator('.node-row[data-node-id="one"] textarea')).toHaveValue(text)
   await expect(window).toHaveScreenshot('gray-dates-tree.png')
 
   await closeApp(app)

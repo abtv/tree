@@ -104,8 +104,16 @@ test('uses native text paste in every Vim mode and editor location', async ({ ne
         roots: [
           {
             id: 'parent',
-            text: '2026-10-18 Parent',
-            children: [{ id: 'child', text: '2026-10-18 Child', children: [] }],
+            text: 'https://ab Parent',
+            links: [{ start: 0, end: 10, url: 'https://ab' }],
+            children: [
+              {
+                id: 'child',
+                text: 'https://ab Child',
+                links: [{ start: 0, end: 10, url: 'https://ab' }],
+                children: [],
+              },
+            ],
           },
         ],
       },

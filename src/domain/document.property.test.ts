@@ -310,7 +310,13 @@ describe('document invariants', () => {
     const id = fc.nat({ max: 40 }).map((value) => `n${value}`)
     const place = fc.record({ currentParentId: fc.option(id, { nil: null }), selectedNodeId: id })
     const tab = fc.record(
-      { location: place, selectedRowTop: fc.integer({ min: -5, max: 50 }), trash: fc.boolean(), pinned: fc.boolean() },
+      {
+        location: place,
+        selectedRowTop: fc.integer({ min: -5, max: 50 }),
+        trash: fc.boolean(),
+        pinned: fc.boolean(),
+        keyword: fc.string(),
+      },
       { requiredKeys: [] },
     )
     const legacyTabs = fc.oneof(
@@ -327,7 +333,8 @@ describe('document invariants', () => {
         const parsed = parsePersistedState(JSON.parse(JSON.stringify(stored)))
         const saved = serializeState(parsed.document, parsed.location, parsed.view)
 
-        expect(validatePersistedState(stored)).toBe(stored)
+        expect(validatePersistedState(stored)).toStrictEqual({ ...current, version: 9 })
+        expect(stored.view.workspaceTabs).toBe(workspaceTabs)
         expect(parsed).toEqual(current)
         expect(saved).toEqual(current)
         expect(saved.view).not.toHaveProperty('workspaceTabs')

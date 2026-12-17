@@ -144,29 +144,13 @@ it('detects named and system colors without treating references or strings as co
   ).toEqual([])
 })
 
-// @requirement PRODUCT.md §20.10
-it('draws the date-like underline as a 1px wavy muted-red line that the caret rule can hide', () => {
-  const light = /:root\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
-
-  expect(light).toMatch(/--color-date-like:\s*#b4554b/i)
-
-  const dark = /@media \(prefers-color-scheme: dark\)\s*\{[\s\S]*?:root\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
-
-  expect(dark).toMatch(/--color-date-like:\s*#cc9393/i)
-
-  const rule = /\.date-like-text:not\(\[data-caret\]\)\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
-
-  expect(rule).toMatch(/text-decoration:\s*underline wavy var\(--color-date-like\)/)
-  expect(rule).toMatch(/text-decoration-thickness:\s*1px/)
-})
-
 // @requirement PRODUCT.md §22.1
-it('gives date spans a font declaration that no other text uses, so each date is its own shaping run', () => {
-  const rule = /(?:^|\n)\.date-text\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
+it('gives links a font declaration that no other text uses, so each link is its own shaping run', () => {
+  const rule = /(?:^|\n)\.node-input a\s*\{([^}]*)\}/.exec(styles)?.[1] ?? ''
 
   expect(rule).toMatch(/font-feature-settings:\s*'kern' 0/)
 
-  // A rule that gave note text the same declaration would merge a row and its dates into one run again.
+  // A rule that gave note text the same declaration would merge a row and its links into one run again.
   const declarations = [styles, desktopStyles, grayStyles, browserStyles].flatMap((source) =>
     Array.from(source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/font-feature-settings\s*:/g)),
   )

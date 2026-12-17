@@ -10,14 +10,12 @@ import { attachmentImageCache } from '../infrastructure/renderer/electron-servic
 import type { VimFoldCommand } from './vim-keyboard-types'
 import { AlwaysOnTopToggle } from './AlwaysOnTopToggle'
 import { LocationBar } from './LocationBar'
-import { toggleKeywordAtCaret } from './application-commands'
 import { CompletionPopup } from './CompletionPopup'
 import { CommandPanel } from './CommandPanel'
 import { createOutlineStore } from '../application/read-only-outline'
 import { ReadOnlyNotice, ReadOnlyOutline, type ReadOnlyOutlineControls } from './ReadOnlyOutline'
 import { GlobalSearchPopup } from './GlobalSearchPopup'
 import { useCommandPanel } from './use-command-panel'
-import { localToday, treeDecorations } from './date-decorations'
 import { prepareVimCommand } from './vim-session-finish'
 import { deletedNodeCommands } from './deleted-node-commands'
 import { breadcrumbDropTargets } from '../application/drop-targets'
@@ -115,7 +113,6 @@ export function App({
   const shortcuts = shortcutProfile(shortcutPlatform)
   const { lineNumbers, applyLineNumbers } = useLineNumbers(initialLineNumbers, store)
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const treeToday = localToday()
   const sidebarView = useSyncExternalStore(store.subscribeTabColumn, store.getSidebarView)
   const markedItems = useStableMarkedNodeItems(state.status === 'ready' ? state.document : undefined)
   // The sidebar holds the marks pane on desktop; it hides itself while nothing is marked (`docs/PRODUCT.md` §27.4).
@@ -285,32 +282,20 @@ export function App({
     return focused instanceof HTMLElement && focused.matches('.node-input') ? getCaret(focused) : undefined
   }
   const paneReturn = useRef<() => void>(() => undefined)
-  // A command can replace a Visual selection or an Insert caret with a Normal block.
+  // Opening the panel can replace an Insert caret with a Normal block.
   // Let the editor project the result before lending focus back to the same list item.
-  const withTreeFocus = useCallback(<T,>(run: (fromPane: boolean) => T): T => {
+  const withTreeFocus = useCallback((run: () => void) => {
     const list = document.activeElement
-    if (!(list instanceof HTMLElement) || !marksPane.current?.hasFocus()) return run(false)
+    if (!(list instanceof HTMLElement) || !marksPane.current?.hasFocus()) return run()
 
     paneReturn.current()
     try {
-      return flushSync(() => run(true))
+      flushSync(run)
     } finally {
       paneReturn.current = captureFocusRestoration()
       list.focus({ preventScroll: true })
     }
   }, [])
-  const panelToggleKeyword = useCallback(
-    () =>
-      withTreeFocus((fromPane) => {
-        const vim = vimEnabled ? vimTextCommandState : undefined
-        const replacing = fromPane && vim?.mode === 'replace'
-        const message = toggleKeywordAtCaret(store, vim)
-        // Pane entry already committed the draft. The store's edit flush must not end Replace here.
-        if (replacing) vim.setMode('replace')
-        return message
-      }),
-    [store, vimEnabled, vimTextCommandState, withTreeFocus],
-  )
   const openGlobalSearch = useRef<(() => void) | undefined>(undefined)
   const showArchive = (): void => {
     if (!desktopWorkspace || state.status !== 'ready' || trashOpen) return
@@ -385,7 +370,6 @@ export function App({
         })
       }
     },
-    toggleKeyword: panelToggleKeyword,
   })
   const canChangeWorkspace = workspaceReady && !commandPanel.open
   // Dialogs are not React state here, so each workspace command also checks for an open one.
@@ -429,7 +413,7 @@ export function App({
       else {
         const input = active instanceof HTMLElement && active.matches('.node-input') ? active : undefined
         const prepare = () => prepareVimCommand(vimTextCommandState, 'search-open', input)
-        // Committing a date can replace the textarea. Capture the new editor after that handoff.
+        // Committing a link can replace the textarea. Capture the new editor after that handoff.
         if (vimTextCommandState.mode === 'replace') flushSync(prepare)
         else prepare()
       }
@@ -589,7 +573,6 @@ export function App({
           imageOnly={node.text.length === 0 && node.attachment !== undefined}
           node={node}
           label={label}
-          decorations={treeDecorations(node, treeToday)}
           {...nodeInputBindings(node)}
         />
         {node.attachment === undefined ? null : (
@@ -606,7 +589,7 @@ export function App({
         )}
       </>
     ),
-    [attachmentImages, nodeInputBindings, recordImageSize, treeToday],
+    [attachmentImages, nodeInputBindings, recordImageSize],
   )
   const commandList = commandPanel.open ? (
     <CommandPanel
@@ -874,7 +857,6 @@ export function App({
                 node={currentParent}
                 label="Current parent"
                 parent
-                decorations={treeDecorations(currentParent, treeToday)}
                 {...nodeInputBindings(currentParent)}
               />
               {currentParent.attachment === undefined ? null : (

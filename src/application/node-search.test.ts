@@ -232,8 +232,7 @@ it('judges a full match by the node own text, not by its ancestors', () => {
 })
 
 // @requirement PRODUCT.md §20.14.3
-// @requirement PRODUCT.md §20.16
-it('publishes flagged matches before ordinary matches in one list and lists no keyword', () => {
+it('publishes flagged matches before ordinary matches in one list', () => {
   const scheduled: (() => void)[] = []
   const publish = vi.fn()
 
@@ -244,7 +243,6 @@ it('publishes flagged matches before ordinary matches in one list and lists no k
         { id: 'star', text: 'Mass', starred: true, children: [] },
         { id: 'mark', text: 'Mass', marked: true, children: [] },
       ],
-      keywords: ['Zeta', 'Maſſ Project', 'Mass'],
     },
     'Mass',
     publish,

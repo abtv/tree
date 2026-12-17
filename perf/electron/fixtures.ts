@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { crc32 } from '../../src/application/notes-archive/crc32'
-import { formatCanonicalDate } from '../../src/domain/calendar-date'
 import { MAX_ATTACHMENT_BYTES } from '../../src/shared/attachment-limits'
 import { cleanupStaleElectronProcesses } from '../../e2e/electron/electron-process'
 
@@ -55,17 +54,6 @@ export const test = base.extend<{ userDataDir: string }>({
 })
 
 export { expect }
-
-/** Fix calendar dates without replacing the native timers, animation frames or performance clock being measured. */
-export async function setCalendarDate(window: Page, today: Date): Promise<void> {
-  await window.evaluate((timestamp) => {
-    globalThis.Date = new Proxy(Date, {
-      construct: (target, args) => Reflect.construct(target, args.length === 0 ? [timestamp] : args),
-      apply: (target) => new target(timestamp).toString(),
-      get: (target, key, receiver) => (key === 'now' ? () => timestamp : Reflect.get(target, key, receiver)),
-    })
-  }, today.getTime())
-}
 
 async function closeTrackedApps(): Promise<void> {
   await Promise.all(launchedApps.splice(0).map((app) => closeApp(app)))
@@ -248,6 +236,7 @@ export function seedDocument(userDataDir: string, seed: Seed): void {
 interface BuiltNode {
   id: string
   text: string
+  links?: { start: number; end: number; url: string }[]
   children: BuiltNode[]
 }
 
@@ -263,15 +252,15 @@ export function wideSeed(count: number): Seed {
   }
 }
 
-/** Top-level siblings with representative rich, wrapping text: each row holds two dates. */
-export function datedSeed(count: number, today = new Date()): Seed & { document: { roots: BuiltNode[] } } {
-  const later = new Date(today)
-  later.setDate(today.getDate() + (today.getDay() === 0 ? -1 : 1))
-  const canonical = (date: Date): string =>
-    formatCanonicalDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() })
+/** Top-level siblings with representative linked, wrapping text. */
+export function linkedSeed(count: number): Seed & { document: { roots: BuiltNode[] } } {
   const roots: BuiltNode[] = Array.from({ length: count }, (_, index) => ({
     id: `tree-${index}`,
-    text: `${canonical(today)} Item ${index} ${canonical(later)} ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
+    text: `https://ab Item ${index} https://cd ${'Review the synthetic rollout details. '.repeat(index % 3 === 0 ? 5 : 1)}`,
+    links: [
+      { start: 0, end: 10, url: 'https://ab' },
+      { start: 17 + String(index).length, end: 27 + String(index).length, url: 'https://cd' },
+    ],
     children: [],
   }))
   return {

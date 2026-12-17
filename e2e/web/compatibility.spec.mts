@@ -1,5 +1,5 @@
 // @editing-modes: independent
-import { test, expect } from './fixtures.mts'
+import { test, expect, pressPaste } from './fixtures.mts'
 import { onePixelPng } from '../../src/electron/main/png-test-utils.ts'
 
 // Clipboard checks use only headless Chrome's virtual clipboard.
@@ -22,7 +22,10 @@ test('preserves wrapping, undo and image clipboard contracts', async ({ newConte
 
   expect(sizing.height > 20 && sizing.content <= sizing.height + 1, 'Wrapped text must fit its editor').toBeTruthy()
 
-  await input.fill('Accent é, emoji 😀 and #2026-10-17')
+  await input.fill('Accent é, emoji 😀 and ')
+  await page.evaluate(() => navigator.clipboard.writeText('https://example.com'))
+  await pressPaste(page)
+  await expect(input.locator('a')).toHaveText('https://example.com')
   await page.locator('#tree-menu-button').click()
   await page.getByRole('dialog', { name: 'Tree menu' }).waitFor()
 

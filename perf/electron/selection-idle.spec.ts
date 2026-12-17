@@ -1,9 +1,9 @@
-import { datedSeed, expect, launchTree, seedDocument, test } from './fixtures'
+import { linkedSeed, expect, launchTree, seedDocument, test } from './fixtures'
 import { recordPerfResult } from '../results'
 
 // @requirement PRODUCT.md §22.2
 test('Normal mode stays idle without a selectionchange loop', async ({ userDataDir }) => {
-  seedDocument(userDataDir, datedSeed(100))
+  seedDocument(userDataDir, linkedSeed(100))
   const { window } = await launchTree(userDataDir, { initialMode: 'normal' })
   const input = window.locator('[data-node-id="tree-0"] .node-input')
   await input.focus()

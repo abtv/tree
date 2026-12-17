@@ -1,5 +1,4 @@
 import type { LinkRange, TreeNode } from '../domain/document'
-import { findDateLikeTokens } from '../domain/date-recognition'
 import { markedPieces, type CaretMark } from './row-caret'
 import { characterBoundaries, characterStart, moveCharacterOffset } from '../domain/text-characters'
 import { cellAtPoint, type CellBox } from './text-cell-hit'
@@ -314,51 +313,11 @@ export function setEditableText(input: HTMLElement, text: string): void {
   else input.textContent = text
 }
 
-export interface TextDecoration {
-  start: number
-  end: number
-  className: string
-}
-
-export const DATE_LIKE_CLASS = 'date-like-text'
-
-/** Decoration ranges for text that resembles a date without being one (docs/PRODUCT.md §20.10). */
-export function dateLikeDecorations(node: TreeNode): TextDecoration[] {
-  return findDateLikeTokens(node.text, node.links).map(({ start, end }) => ({ start, end, className: DATE_LIKE_CLASS }))
-}
-
-/**
- * Hides the date-like underline on every token the focused element's selection is in or directly
- * adjacent to, so intermediate typing states such as `2026-10-1` are never flagged. An element that
- * is not focused shows every underline. Toggles an attribute only, so no re-render is needed.
- */
-export function updateDateLikeUnderline(element: HTMLElement): void {
-  const spans = element.querySelectorAll<HTMLElement>(`.${DATE_LIKE_CLASS}`)
-  if (spans.length === 0) return
-  const range = element.ownerDocument.activeElement === element ? getSelectionRange(element) : undefined
-  // The Vim Normal block caret is a one-character selection that stands for the caret before that
-  // character, so it is treated as that collapsed caret.
-  const selection =
-    range !== undefined && range.end - range.start === 1 ? { start: range.start, end: range.start } : range
-  const measure = document.createRange()
-  for (const span of spans) {
-    measure.selectNodeContents(element)
-    measure.setEndBefore(span)
-    const start = measure.toString().length
-    const end = start + (span.textContent?.length ?? 0)
-    span.toggleAttribute('data-caret', selection !== undefined && selection.start <= end && selection.end >= start)
-  }
-}
-
-export function richTextHtml(
-  node: TreeNode,
-  decorations: readonly TextDecoration[] = [],
-  marks: readonly CaretMark[] = [],
-): string {
+export function richTextHtml(node: TreeNode, marks: readonly CaretMark[] = []): string {
   const links = node.links ?? []
   const parts: string[] = []
   let position = 0
-  // Marks nest inside links and decorations, so Tree's markup is unchanged when there are none.
+  // Marks nest inside links, so Tree's markup is unchanged when there are none.
   const markedHtml = (start: number, end: number, includeEnd: boolean): string =>
     markedPieces(node.text, start, end, marks, includeEnd)
       .map((piece) =>
@@ -367,54 +326,14 @@ export function richTextHtml(
           : `<span class="${piece.className}">${escapeHtml(piece.text)}</span>`,
       )
       .join('')
-  const events = decorations
-    .flatMap((range, id) => [
-      { offset: range.start, id, open: true, range },
-      { offset: range.end, id, open: false, range },
-    ])
-    .sort((a, b) => a.offset - b.offset)
-  const active = new Map<number, TextDecoration>()
-  let eventIndex = 0
-  const decoratedHtml = (start: number, end: number, includeEnd: boolean): string => {
-    const result: string[] = []
-    let cursor = start
-    while (cursor < end) {
-      while (eventIndex < events.length && events[eventIndex]!.offset <= cursor) {
-        const event = events[eventIndex++]!
-        if (event.open) active.set(event.id, event.range)
-        else active.delete(event.id)
-      }
-      const next = Math.min(end, events[eventIndex]?.offset ?? end)
-      const html = markedHtml(cursor, next, false)
-      let classes = ''
-      for (const range of active.values()) {
-        if (classes) classes += ' '
-        classes += range.className
-      }
-      result.push(classes ? `<span class="${escapeHtml(classes)}">${html}</span>` : html)
-      cursor = next
-    }
-    if (start === end && includeEnd) result.push(markedHtml(start, end, true))
-    return result.join('')
-  }
   for (const link of links) {
-    if (link.start > position) parts.push(decoratedHtml(position, link.start, false))
+    if (link.start > position) parts.push(markedHtml(position, link.start, false))
     parts.push(
-      `<a href="${escapeHtml(link.url)}" rel="noreferrer" target="_blank">${decoratedHtml(link.start, link.end, false)}</a>`,
+      `<a href="${escapeHtml(link.url)}" rel="noreferrer" target="_blank">${markedHtml(link.start, link.end, false)}</a>`,
     )
     position = link.end
   }
-  if (
-    position < node.text.length ||
-    parts.length === 0 ||
-    marks.some((mark) => mark.start === node.text.length && mark.end === node.text.length)
-  )
-    parts.push(decoratedHtml(position, node.text.length, true))
-  if (
-    position < node.text.length &&
-    marks.some((mark) => mark.start === node.text.length && mark.end === node.text.length)
-  )
-    parts.push(markedHtml(node.text.length, node.text.length, true))
+  parts.push(markedHtml(position, node.text.length, true))
   return parts.join('')
 }
 
@@ -668,11 +587,12 @@ export function updateSelectedLinks(element: HTMLElement): void {
   // document until garbage collection, slowing every later DOM removal; create one only when needed.
   if (links.length === 0) return
   const selection = globalThis.getSelection()
-  if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) {
-    for (const link of links) link.classList.remove('link-selected')
+  const range =
+    selection !== null && selection.rangeCount > 0 && !selection.isCollapsed ? selection.getRangeAt(0) : undefined
+  if (!range?.intersectsNode(element)) {
+    for (const link of links) if (link.classList.contains('link-selected')) link.classList.remove('link-selected')
     return
   }
-  const range = selection.getRangeAt(0)
   const linkRange = document.createRange()
   for (const link of links) {
     linkRange.selectNodeContents(link)

@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, launchTree, round, seedDocument, setCalendarDate, test, wideSeed } from './fixtures'
+import { expect, launchTree, round, seedDocument, test, wideSeed } from './fixtures'
 import { recordPerfResult } from '../results'
 
 async function caretOffset(input: Locator): Promise<number> {
@@ -14,18 +14,17 @@ async function caretOffset(input: Locator): Promise<number> {
 
 // @requirement PRODUCT.md §22.2
 test('vertical Vim motion stays responsive throughout a long row', async ({ userDataDir }, info) => {
-  const text = `2026-11-15 ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
-  const today = new Date(2026, 10, 15, 12)
+  const text = `https://ab ${'Synthetic pasted content with ordinary words. '.repeat(1200).slice(0, 50_000)}`
   const seed = wideSeed(100)
   const notes = seed.document as {
     roots: { id: string; text: string; children: { id: string; text: string; children: [] }[] }[]
   }
   const children = notes.roots[0]!.children
   children[0]!.text = text
-  children[1]!.text = '2026-11-15 Short neighbor'
+  children[1]!.text = 'https://ab Short neighbor'
+  for (const row of children.slice(0, 2)) Object.assign(row, { links: [{ start: 0, end: 10, url: 'https://ab' }] })
   seedDocument(userDataDir, seed)
   const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
-  await setCalendarDate(window, today)
 
   {
     const view = 'tree'

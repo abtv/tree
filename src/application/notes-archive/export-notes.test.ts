@@ -71,7 +71,11 @@ function source(head: unknown, images: Record<string, unknown>) {
 async function exportedState(head: PersistedEditorState) {
   const { writer, entries } = recordingWriter()
   await exportNotesArchive(source(head, {}), writer)
-  return validatePersistedState(JSON.parse(new TextDecoder().decode(entries[0]!.bytes)))
+  const raw: unknown = JSON.parse(new TextDecoder().decode(entries[0]!.bytes))
+  const validated = validatePersistedState(raw)
+  // Validation also removes retired fields. Verify that the ZIP writer already omitted them.
+  expect(raw).toStrictEqual(validated)
+  return validated
 }
 
 // @requirement PRODUCT.md §24.3
@@ -107,7 +111,12 @@ describe('notes archive export', () => {
   it('exports a document without images as a single entry', async () => {
     const { writer, entries } = recordingWriter()
 
-    const summary = await exportNotesArchive(source(stateWithImages([]), {}), writer)
+    const head = stateWithImages([])
+    const legacy = { ...head, document: { ...head.document, keywords: ['Old'] } }
+
+    const summary = await exportNotesArchive(source(legacy, {}), writer)
+
+    expect(JSON.parse(new TextDecoder().decode(entries[0]!.bytes))).toStrictEqual(head)
 
     expect(entries.map((entry) => entry.name)).toEqual(['document.json'])
     expect(summary.imageCount).toBe(0)

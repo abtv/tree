@@ -45,7 +45,7 @@ test(
 
 // @requirement PRODUCT.md §20.2.27
 test(
-  'keeps the IME editor through a new date decoration and restores focus on commit',
+  'keeps the IME editor through literal date input and restores focus on commit',
   { tag: ['@linux', '@input'] },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
@@ -68,12 +68,12 @@ test(
     await expect(editor).toBeFocused()
     await ime.send('Input.insertText', { text: '2026-10-08' })
 
-    await expect(editor).toHaveText('due 2026-10-08 later')
-    await expect(editor.locator('.date-text')).toHaveText('2026-10-08')
+    await expect(editor).toHaveValue('due 2026-10-08 later')
+    await expect(editor).toHaveJSProperty('tagName', 'TEXTAREA')
     await expect(editor).toBeFocused()
-    // After the commit the decorated editor takes Normal keys again.
+    // After the commit the editor takes Normal keys again.
     await keys(window, 'Escape', '0', 'x')
-    await expect(editor).toHaveText('ue 2026-10-08 later')
+    await expect(editor).toHaveValue('ue 2026-10-08 later')
     await keys(window, '/')
     await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
     await ime.detach()
@@ -86,7 +86,11 @@ test(
   { tag: '@input' },
   async ({ userDataDir }) => {
     seedDocument(userDataDir, {
-      document: { roots: [{ id: 'one', text: '2026-10-08 alpha', children: [] }] },
+      document: {
+        roots: [
+          { id: 'one', text: 'https://ab alpha', links: [{ start: 0, end: 10, url: 'https://ab' }], children: [] },
+        ],
+      },
       location: { currentParentId: null, selectedNodeId: 'one' },
     })
     const { app, window } = await launchTree(userDataDir, { initialMode: 'normal' })
@@ -95,7 +99,7 @@ test(
     await keys(window, 'A')
     const ime = await window.context().newCDPSession(window)
     await ime.send('Input.imeSetComposition', { text: '日本語', selectionStart: 3, selectionEnd: 3 })
-    await expect(editor).toHaveText('2026-10-08 alpha日本語')
+    await expect(editor).toHaveText('https://ab alpha日本語')
     await ime.send('Input.insertText', { text: '日本語' })
 
     await keys(window, 'ArrowLeft', 'ArrowLeft')
@@ -103,7 +107,7 @@ test(
     await expect(window.locator('html')).toHaveAttribute('data-appearance', 'white')
     await window.keyboard.insertText('X')
 
-    await expect(editor).toHaveText('2026-10-08 alpha日X本語')
+    await expect(editor).toHaveText('https://ab alpha日X本語')
     await keys(window, 'Escape', 'Meta+f')
     await expect(window.getByRole('searchbox', { name: 'Search query' })).toBeFocused()
     await ime.detach()

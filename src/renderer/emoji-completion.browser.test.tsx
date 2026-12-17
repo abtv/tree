@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import catalog from '../domain/emoji-catalog.json'
 import { nodeText, setCaret } from './editor-dom'
@@ -6,15 +6,7 @@ import { editorAt, renderApp } from './test/browser-harness'
 import './test/desktop-layout'
 import './test/block-native-history'
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 9, 8, 12))
-  return () => {
-    vi.useRealTimers()
-  }
-})
-
-const base = '2026-10-08 Plan '
+const base = 'https://ab Plan '
 const undo = '{Meta>}z{/Meta}'
 const redo = '{Meta>}{Shift>}z{/Shift}{/Meta}'
 const selectAll = '{Meta>}a{/Meta}'
@@ -40,7 +32,14 @@ function expectCatalogSize(size: number) {
 }
 
 async function mount(vimEnabled: boolean, text: string, offset: number, sibling = false) {
-  const roots = [{ id: 'n', text, children: [] }]
+  const roots = [
+    {
+      id: 'n',
+      text,
+      ...(text.startsWith(base) ? { links: [{ start: 0, end: 10, url: 'https://ab' }] } : {}),
+      children: [],
+    },
+  ]
   if (sibling) roots.unshift({ id: 'parent', text: '2026-10-08 Parent', children: [] })
   const { container } = await renderApp({
     vimEnabled,
@@ -65,7 +64,7 @@ it.each([false, true])('keeps suggestions above the status bar (Vim %s)', async 
   await userEvent.keyboard(':ma')
 
   await expect.element(popup()).toBeVisible()
-  const box = popup().element().closest('.date-popup')!.getBoundingClientRect()
+  const box = popup().element().closest('.emoji-popup')!.getBoundingClientRect()
   expect(box.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top)
 })
 
@@ -322,10 +321,10 @@ it('keeps every keyboard selection visible and accepts the last virtualized opti
     if (event.key !== 'ArrowDown' || !event.isTrusted) return
     const current = list.querySelector('[aria-selected="true"]')!
     const row = current.getBoundingClientRect()
-    const box = current.closest('.date-popup')!.getBoundingClientRect()
+    const box = current.closest('.emoji-popup')!.getBoundingClientRect()
     samples.push({
       position: current.getAttribute('aria-posinset'),
-      code: current.querySelector('.date-popup-description')!.textContent!,
+      code: current.querySelector('.emoji-popup-description')!.textContent!,
       top: row.top - box.top,
       bottom: box.bottom - row.bottom,
       spaceBelow: innerHeight - box.bottom,

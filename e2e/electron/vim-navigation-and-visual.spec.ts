@@ -451,7 +451,6 @@ test.describe('Vim editing: navigation and Visual modes', () => {
 
     // Chromium covers the character hit matrix in vim-pointer.browser.test.tsx.
     // Keep the native selection reversal before release in both Electron editors.
-    const richText = (rich: boolean, text: string): string => (rich ? `${text} 2026-10-09` : text)
     const expectEditorKind = (editor: Locator, rich: boolean): Promise<void> =>
       expect.poll(() => editor.evaluate((element) => element instanceof HTMLTextAreaElement)).toBe(!rich)
 
@@ -464,7 +463,16 @@ test.describe('Vim editing: navigation and Visual modes', () => {
         },
         async ({ userDataDir }) => {
           seedDocument(userDataDir, {
-            document: { roots: [{ id: 'first', text: richText(rich, 'alpha beta gamma'), children: [] }] },
+            document: {
+              roots: [
+                {
+                  id: 'first',
+                  text: rich ? 'alpha beta gamma https://ab' : 'alpha beta gamma',
+                  ...(rich ? { links: [{ start: 17, end: 27, url: 'https://ab' }] } : {}),
+                  children: [],
+                },
+              ],
+            },
             location: { currentParentId: null, selectedNodeId: 'first' },
           })
           const { window } = await launchTree(userDataDir)
