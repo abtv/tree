@@ -99,3 +99,23 @@ it('completes a keyword after two typed characters and inserts its stored spelli
 
   expect(ready(f).document.roots[1]!.text).toBe('Project Carol')
 })
+
+it('keeps the day after a keyword chosen from a combined date and keyword list', async () => {
+  const f = await createAppHarness({
+    vimEnabled: false,
+    document: { roots: [{ id: 'a', text: 'Se 15', children: [] }], keywords: ['September'] },
+  })
+  const editor = () => screen.getByRole('textbox', { name: 'Node 1' })
+  await f.focus(editor(), 2)
+  await f.input(editor(), 'Sep 15', 3)
+  const popup = screen.getByRole('listbox', { name: 'Date and keyword suggestions' })
+
+  fireEvent.mouseDown(within(popup).getByText('September'), { button: 0 })
+
+  expect(f.node('a').text).toBe('September 15')
+  expect(f.selection(editor())).toEqual({ start: 9, end: 9 })
+
+  await f.press(editor(), 'z', { metaKey: true })
+
+  expect(f.node('a').text).toBe('Sep 15')
+})

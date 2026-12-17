@@ -9,8 +9,9 @@ export interface CompletionSuggestion {
   readonly replacement: string
   readonly label: string
   readonly description: string
-  /** Where this suggestion's replacement starts when it differs from the popup range. */
+  /** Replacement bounds that differ from the popup range. */
   readonly start?: number
+  readonly end?: number
 }
 
 export interface CompletionMatch extends DateTextRange {
@@ -72,8 +73,7 @@ export function recognizeCompletion(
         }
   const dates = suggestDates(text, caret, today)
   if (dates === undefined) return keywordList()
-  // Dates come first; keywords that the same text begins follow in one list. A suggestion carries its
-  // own start only when it differs from the popup's.
+  // Dates can extend past the caret (Sep 15), while the keyword fragment ends at the caret.
   const start = Math.min(dates.start, keywordMatch?.start ?? dates.start)
   const ownStart = (from: number): { start?: number } => (from === start ? {} : { start: from })
   return {
@@ -95,7 +95,11 @@ export function recognizeCompletion(
             ...ownStart(dates.start),
           }
         }),
-      ...keywordSuggestions.map((suggestion) => ({ ...suggestion, ...ownStart(keywordMatch?.start ?? start) })),
+      ...keywordSuggestions.map((suggestion) => ({
+        ...suggestion,
+        ...ownStart(keywordMatch?.start ?? start),
+        ...(keywordMatch && keywordMatch.end !== dates.end ? { end: keywordMatch.end } : {}),
+      })),
     ],
   }
 }

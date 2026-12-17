@@ -134,7 +134,7 @@ export function useCompletion(
       close()
       const start = suggestion.start ?? popup.start
       scheduleCaret(popup.nodeId, start + suggestion.replacement.length)
-      store.replaceTextRange(popup.nodeId, start, popup.end, suggestion.replacement)
+      store.replaceTextRange(popup.nodeId, start, suggestion.end ?? popup.end, suggestion.replacement)
       if (suggestion.id.startsWith('emoji:')) store.emojiHistory.remember(suggestion.id.slice('emoji:'.length))
     },
     [observe, close, scheduleCaret, store],
