@@ -117,6 +117,7 @@ interface HeldTextPress {
 export interface NodeInputBindingsResult {
   shiftFocusedNode(id: string, direction: 'in' | 'out', selection: { start: number; end: number }, cursor: number): void
   setSelectAllNodeId(id: string): void
+  getSelectedEditor: () => HTMLElement | undefined
   /** The live caret of the selected node's editor. */
   readEditorCaret: () => number
   completionPopup: CompletionPopupPresentation | undefined
@@ -1403,18 +1404,21 @@ export function useNodeInputBindings({
 
   // Row callbacks depend on this reader, so it reads the selection when called. Depending on the selected
   // node instead would give every mounted row new props on each row move.
-  const readEditorCaret = useCallback(() => {
+  const getSelectedEditor = useCallback(() => {
     const state = store.getSnapshot()
-    const selected = state.status === 'ready' ? state.location.selectedNodeId : undefined
-    const input = selected === undefined ? undefined : inputs.current.get(selected)
+    return state.status === 'ready' ? inputs.current.get(state.location.selectedNodeId) : undefined
+  }, [store])
+  const readEditorCaret = useCallback(() => {
+    const input = getSelectedEditor()
     return caretProjection.current.mode === 'insert' && input !== undefined
       ? getCaret(input)
       : caretProjection.current.authority.caret.cursor
-  }, [store])
+  }, [getSelectedEditor])
 
   return {
     shiftFocusedNode,
     setSelectAllNodeId,
+    getSelectedEditor,
     readEditorCaret,
     bindings,
     dragFreeze,

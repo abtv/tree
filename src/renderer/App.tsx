@@ -214,6 +214,7 @@ export function App({
     vimTextCommandState,
     completionPopup,
     acceptCompletion,
+    getSelectedEditor,
     readEditorCaret,
   } = useNodeInputBindings({
     standardActions: standardEnabled,
@@ -268,13 +269,16 @@ export function App({
   // The marks pane takes keyboard focus through its control and gives it back to the tree (`docs/PRODUCT.md` §27.4).
   const marksPane = useRef<MarksPaneControl | null>(null)
   const returnFromPaneNow = useRef<() => void>(() => undefined)
+  const focusMainView = (): void => {
+    if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
+  }
   // The one preparation for every change of place (`docs/PRODUCT.md` §20.7): opening or leaving Archive, going to
   // the root, and a Search result or destination. It prepares the editor as a view change does. Returns the caret of
   // the place being left, read from the live editor, when one has focus.
   const prepareForPlaceChange = (): number | undefined => {
     // A change of place from the marks pane, such as a Search result, first gives the tree its focus back, so the
     // pending edit finishes and the place being left records its live caret.
-    if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
+    focusMainView()
     if (trashOpen) return undefined
     beforeViewChange()
     const focused = document.activeElement
@@ -401,13 +405,16 @@ export function App({
     returnFromPaneNow.current = () => {
       const restore = paneReturn.current
       paneReturn.current = () => undefined
+      // Archive owns its caret even when the pane took focus from a toolbar button.
+      if (trashOpen) {
+        outlineControls.current?.focusSelectedRow()
+        return
+      }
       restore()
-      const active = document.activeElement
-      if (active !== null && active !== document.body && !active.closest('.marks-pane')) return
-      // The editor the pane borrowed from is gone, so the selected node takes focus.
+      if (document.activeElement?.matches('.node-input')) return
+      // No live editor returned, so the selected node takes focus.
       const current = store.getSnapshot()
-      if (!trashOpen && current.status === 'ready')
-        store.selectNode(current.location.selectedNodeId, current.focus.cursor)
+      if (current.status === 'ready') store.selectNode(current.location.selectedNodeId, current.focus.cursor)
     }
     switchPaneNow.current = (fromPanel) => {
       if (marksPane.current?.hasFocus()) {
@@ -426,7 +433,8 @@ export function App({
         if (vimTextCommandState.mode === 'replace') flushSync(prepare)
         else prepare()
       }
-      paneReturn.current = captureFocusRestoration()
+      // A toolbar button can have focus while the selected editor still owns the live range.
+      paneReturn.current = captureFocusRestoration(trashOpen ? active : (getSelectedEditor() ?? null))
       marksPane.current?.focus()
     }
     openCommandPanelNow.current = commandPanel.openPanel
@@ -434,7 +442,7 @@ export function App({
       if (!workspaceChangeable() || globalSearchOpen) return
       // A key in the pane first gives the tree its focus back, as a Search result does, so leaving the place reads the
       // live editor.
-      if (marksPane.current?.hasFocus()) returnFromPaneNow.current()
+      focusMainView()
       // The node open already is no change of place, so the editor keeps its mode.
       if (store.isMarkedNodeOpen(nodeId)) return
       prepareForPlaceChange()
@@ -831,6 +839,8 @@ export function App({
         }}
         beforeVisit={prepareForPlaceChange}
         visitDestination={(destination) => {
+          // Even an already displayed destination takes focus without changing place or mode.
+          focusMainView()
           if (destination === 'trash') {
             showArchive()
             return

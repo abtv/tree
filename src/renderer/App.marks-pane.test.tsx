@@ -260,6 +260,74 @@ it.each([
 
 // @requirement PRODUCT.md §27.4
 // @requirement PRODUCT.md §20.14.7
+it.each(['Top level', 'Archive'])('returns focus from the pane when Search reopens %s', async (place) => {
+  const f = await createAppHarness({ vimEnabled: true, document: marked })
+  if (place === 'Archive') {
+    act(() => f.store.openArchive(0))
+    await settleApp()
+  } else {
+    await f.press(document.activeElement as HTMLElement, 'i')
+    await f.focus(document.activeElement as HTMLElement, 2)
+  }
+  const original = document.activeElement as HTMLElement
+  await f.press(original, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), '/')
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+  if (place === 'Archive') {
+    fireEvent.change(query, { target: { value: place } })
+    await settleApp()
+  }
+
+  await f.press(query, 'Enter')
+
+  expect(original).toHaveFocus()
+  expect(f.store.isArchiveOpen()).toBe(place === 'Archive')
+  if (place === 'Top level') {
+    expect(vimModeBadge()).toHaveTextContent('INSERT')
+    expect(f.selection(original)).toEqual({ start: 2, end: 2 })
+  }
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.14.7
+it('keeps the live text selection when Search returns from the pane via a toolbar button', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: marked })
+  const editor = document.activeElement as HTMLElement
+  setSelectionRange(editor, 1, 3)
+  const button = sidebarButton()
+  await f.focus(button)
+  const focus = f.snapshot().focus
+  await f.press(button, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), '/')
+
+  await f.press(screen.getByRole('searchbox', { name: 'Search query' }), 'Enter')
+
+  expect(editor).toHaveFocus()
+  expect(f.selection(editor)).toEqual({ start: 1, end: 3 })
+  expect(f.snapshot().focus).toBe(focus)
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.14.7
+it('focuses the empty Archive on re-entry from the pane when a toolbar button had focus', async () => {
+  const f = await createAppHarness({ vimEnabled: false, document: { roots: marked.roots } })
+  act(() => f.store.openArchive(0))
+  await settleApp()
+  const button = sidebarButton()
+  await f.focus(button)
+  await f.press(button, NEXT_PANE.key, NEXT_PANE)
+  await f.press(list(), '/')
+  const query = screen.getByRole('searchbox', { name: 'Search query' })
+  fireEvent.change(query, { target: { value: 'Archive' } })
+  await settleApp()
+
+  await f.press(query, 'Enter')
+
+  expect(screen.getByText('Archive is empty')).toHaveFocus()
+})
+
+// @requirement PRODUCT.md §27.4
+// @requirement PRODUCT.md §20.14.7
 it('opens a Search result from the pane in the main view and focuses the tree', async () => {
   const f = await createAppHarness({ vimEnabled: true, document: marked })
   await f.press(document.activeElement as HTMLElement, 'i')

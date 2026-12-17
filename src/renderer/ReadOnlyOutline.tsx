@@ -44,6 +44,7 @@ import type { VimTextCommandState } from './vim-session-finish'
 export interface ReadOnlyOutlineControls {
   vim: Pick<VimTextCommandState, 'mode' | 'commandState'>
   prepareOverlay(): void
+  focusSelectedRow(): void
   edit(command: 'copy' | 'selectAll' | 'undo' | 'redo'): void
   disableVim(): void
 }
@@ -176,6 +177,7 @@ function ReadyReadOnlyOutline({
     controlsRef.current = {
       vim: { mode: vimMode, commandState },
       prepareOverlay: resetAssembly,
+      focusSelectedRow: () => rowElement(selectedNodeId)?.focus({ preventScroll: true }),
       edit(command) {
         if (command === 'undo' || command === 'redo') {
           navigate()
