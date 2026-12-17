@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   createImport: vi.fn(),
   prepare: vi.fn(),
   importCommit: vi.fn(),
-  validate: vi.fn(),
+  validateArchive: vi.fn(),
   folderSource: vi.fn(),
   blobFile: vi.fn(),
   hold: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('../archive/export-job', () => ({ runExportJob: mocks.export }))
 vi.mock('../archive/import-job', () => ({ createImportJob: mocks.createImport }))
 vi.mock('../archive/blob-archive-file', () => ({ blobArchiveFile: mocks.blobFile }))
 vi.mock('../archive/folder-source', () => ({ folderSource: mocks.folderSource }))
-vi.mock('../attachment-validation', () => ({ validatePngAttachment: mocks.validate }))
+vi.mock('../archive/archive-image', () => ({ validateArchiveImage: mocks.validateArchive }))
 
 async function fixture() {
   const db = { close: vi.fn() }
@@ -85,6 +85,26 @@ describe('browser archive worker wiring', () => {
     )
     expect(mocks.export).not.toHaveBeenCalled()
     expect(mocks.createImport).not.toHaveBeenCalled()
+  })
+
+  it('skips only rejected PNGs and propagates decoder failures during export', async () => {
+    const f = await fixture()
+    const { InvalidPngError } = await import('../../shared/png-validation')
+    const image = new Uint8Array([1, 2, 3])
+    mocks.validateArchive
+      .mockRejectedValueOnce(new InvalidPngError('invalid PNG'))
+      .mockRejectedValueOnce(new DOMException('decode failed', 'InvalidStateError'))
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new TypeError('decoder unavailable'))
+
+    await f.send({ type: 'export' })
+
+    const [source] = mocks.export.mock.calls[0]!
+    await expect(source.isUsableImage(image)).resolves.toBe(false)
+    await expect(source.isUsableImage(image)).resolves.toBe(false)
+    await expect(source.isUsableImage(image)).resolves.toBe(true)
+    await expect(source.isUsableImage(image)).rejects.toThrow('decoder unavailable')
+    expect(mocks.validateArchive).toHaveBeenCalledWith(image)
   })
 
   it.each([false, true])('closes the export database on success or failure (failure=%s)', async (fails) => {
@@ -162,7 +182,7 @@ describe('browser archive worker wiring', () => {
     post({ type: 'committed' })
     await f.send({ type: 'commit-import' })
 
-    expect(validate).toBe(mocks.validate)
+    expect(validate).toBe(mocks.validateArchive)
     expect(mocks.read.mock.calls).toEqual([
       [f.db, 'document', 'head'],
       [f.db, 'blobs', 'id'],

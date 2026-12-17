@@ -23,6 +23,7 @@ async function run(head: unknown, images: Record<string, unknown>, failImage?: s
   await runExportJob(
     {
       readHead: async () => head,
+      isUsableImage: async () => true,
       readImage: async (id) => {
         if (id === failImage) throw new Error('The read was aborted.')
         return images[id]
@@ -127,6 +128,7 @@ describe('archive worker export job', () => {
     await runExportJob(
       {
         readHead: async () => headWithImages(['a', 'b']),
+        isUsableImage: async () => true,
         readImage: async (id) => buffer.fill(id === 'a' ? 1 : 2),
       },
       (message) => {
@@ -145,7 +147,7 @@ describe('archive worker export job', () => {
     const messages: ArchiveWorkerMessage[] = []
 
     await runExportJob(
-      { readHead: async () => headWithImages(['view']), readImage: async () => image },
+      { readHead: async () => headWithImages(['view']), readImage: async () => image, isUsableImage: async () => true },
       (message, transfer = []) => messages.push(structuredClone(message, { transfer })),
     )
 
@@ -213,6 +215,22 @@ describe('archive worker export job', () => {
     const posts = await run({ invalid: true }, {})
 
     expect(posts).toEqual([{ message: { type: 'error', message: INVALID_NOTES_MESSAGE }, transfer: [] }])
+  })
+
+  it('reports a stopped export when PNG validation fails after reading the image', async () => {
+    const messages: ArchiveWorkerMessage[] = []
+    const source = {
+      readHead: async () => headWithImages(['a']),
+      readImage: async () => new Uint8Array([1]),
+      isUsableImage: async () => {
+        throw new TypeError('decoder unavailable')
+      },
+    }
+
+    await runExportJob(source, (message) => messages.push(message))
+
+    expect(messages.at(-1)).toEqual({ type: 'error', message: 'The export stopped unexpectedly.' })
+    expect(messages.some((message) => message.type === 'done')).toBe(false)
   })
 
   it('reports an unexpected storage failure with its cause', async () => {

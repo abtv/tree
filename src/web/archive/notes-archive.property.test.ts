@@ -29,7 +29,11 @@ describe('notes archive export properties', () => {
           const chunks: Uint8Array[] = []
 
           const summary = await exportNotesArchive(
-            { readHead: async () => head, readImage: async (id) => stored.get(id)?.slice() },
+            {
+              readHead: async () => head,
+              readImage: async (id) => stored.get(id)?.slice(),
+              isUsableImage: async () => true,
+            },
             createZipWriter((chunk) => chunks.push(chunk.slice())),
           )
           const archive = concat(chunks)
@@ -72,7 +76,11 @@ describe('notes archive round-trip properties', () => {
           const chunks: Uint8Array[] = []
 
           await exportNotesArchive(
-            { readHead: async () => head, readImage: async (id) => stored.get(id)?.slice() },
+            {
+              readHead: async () => head,
+              readImage: async (id) => stored.get(id)?.slice(),
+              isUsableImage: async () => true,
+            },
             createZipWriter((chunk) => chunks.push(chunk.slice())),
           )
 

@@ -7,11 +7,12 @@ import { NotesArchiveError } from '../../../application/notes-archive/archive-po
 import {
   INVALID_NOTES_MESSAGE,
   exportNotesArchive,
-  type NotesArchiveSource,
+  type NotesExportSource,
 } from '../../../application/notes-archive/export-notes'
 import { createZipWriter } from '../../archive/zip-writer'
 import { findNewestValidDocument } from '../file-services'
 import type { ArchiveWorkerChannel, ArchiveWorkerTask } from './archive-worker-protocol'
+import { canDecodeImage } from './archive-image'
 
 type ExportTask = Extract<ArchiveWorkerTask, { type: 'export' }>
 
@@ -25,7 +26,7 @@ export async function runDesktopExport(task: ExportTask, channel: ArchiveWorkerC
   let output: FileHandle | undefined
   try {
     const newest = await findNewestValidDocument(task.snapshotDirectory)
-    const source: NotesArchiveSource = {
+    const source: NotesExportSource = {
       async readHead() {
         if (newest === null) return undefined
         if ('error' in newest) throw new NotesArchiveError(INVALID_NOTES_MESSAGE)
@@ -45,6 +46,7 @@ export async function runDesktopExport(task: ExportTask, channel: ArchiveWorkerC
         }
         return newest.value
       },
+      isUsableImage: canDecodeImage,
       async readImage(id) {
         try {
           return readFileSync(join(task.attachmentsDirectory, `${id}.png`))

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/
 import { openSync, closeSync, readSync, truncateSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { deflateSync } from 'fflate'
+import { deflateSync, zlibSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serializeState, type TreeNode } from '../../../domain/document'
 import { exportNotesArchive } from '../../../application/notes-archive/export-notes'
@@ -12,7 +12,7 @@ import {
   NOT_AN_ARCHIVE_MESSAGE,
   damagedEntryMessage,
 } from '../../../application/notes-archive/zip-reader'
-import { onePixelPng, transparentPng } from '../../../electron/main/png-test-utils'
+import { onePixelPng, pngIhdr, pngWith, transparentPng } from '../../../electron/main/png-test-utils'
 import { createZipWriter } from '../../archive/zip-writer'
 import { concat } from '../../archive/zip-test-utils'
 import type { ArchiveWorkerChannel, ArchiveWorkerMessage, ArchiveWorkerReply } from './archive-worker-protocol'
@@ -57,7 +57,7 @@ function headWithImages(ids: string[], text = 'Root') {
 async function browserArchive(head: unknown, images: Record<string, Uint8Array>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => head, readImage: async (id) => images[id] },
+    { readHead: async () => head, readImage: async (id) => images[id], isUsableImage: async () => true },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   return concat(chunks)
@@ -67,11 +67,10 @@ interface Setup {
   readonly archive: Uint8Array
   /** Files of the current notes in the snapshot that main takes after staging. */
   readonly current?: Record<string, string>
-  readonly decodable?: (bytes: Uint8Array) => boolean
   readonly replyOverride?: ArchiveWorkerReply
 }
 
-async function runImport({ archive, current = {}, decodable = () => true, replyOverride }: Setup) {
+async function runImport({ archive, current = {}, replyOverride }: Setup) {
   const directory = await temporaryDirectory()
   const archivePath = join(directory, 'Tree Notes 2026-10-20.zip')
   await writeFile(archivePath, archive)
@@ -81,28 +80,16 @@ async function runImport({ archive, current = {}, decodable = () => true, replyO
   await mkdir(snapshot)
   for (const [name, contents] of Object.entries(current)) await writeFile(join(snapshot, name), contents)
   const messages: ArchiveWorkerMessage[] = []
-  const decoded: Uint8Array[] = []
   const channel: ArchiveWorkerChannel = {
     post: (message) => messages.push(structuredClone(message)),
     async request(message) {
       messages.push(structuredClone(message))
-      let reply: ArchiveWorkerReply
-      if (message.type === 'validate-image') {
-        // A request carries exactly the image's bytes, not a larger buffer it views.
-        expect(message.bytes.byteLength).toBe(message.bytes.buffer.byteLength)
-
-        decoded.push(message.bytes)
-        reply = { type: 'image-validated', decodable: decodable(message.bytes) }
-      } else if (message.type === 'staged') {
-        reply = { type: 'count', snapshotDirectory: snapshot }
-      } else {
-        throw new Error(`Unexpected request ${message.type}`)
-      }
-      return replyOverride ?? reply
+      if (message.type !== 'staged') throw new Error(`Unexpected request ${message.type}`)
+      return replyOverride ?? { type: 'count', snapshotDirectory: snapshot }
     },
   }
   await runDesktopImport({ type: 'import', archivePath, stagingDirectory: staging }, channel)
-  return { messages, decoded, staging, archivePath }
+  return { messages, staging, archivePath }
 }
 
 const finalMessage = (messages: ArchiveWorkerMessage[]) => messages.at(-1)
@@ -134,16 +121,22 @@ describe('desktop import job', () => {
     expect(await readdir(staging)).toEqual(['attachments'])
   })
 
-  it('refuses a mismatched image-validation reply before marking notes prepared', async () => {
-    const archive = await browserArchive(headWithImages(['a']), { a: onePixelPng })
+  it('refuses truncated scanlines before staging an image or document', async () => {
+    const data = pngWith([
+      ['IHDR', pngIhdr(1, 2)],
+      ['IDAT', [...zlibSync(new Uint8Array(5))]],
+      ['IEND', []],
+    ])
+    const archive = await browserArchive(headWithImages(['a']), { a: data })
 
-    const { messages, staging } = await runImport({ archive, replyOverride: { type: 'pinned' } })
+    const { messages, staging } = await runImport({ archive })
 
     expect(finalMessage(messages)).toMatchObject({
       type: 'error',
       message: expect.stringContaining('Attachment data is not a decodable PNG image.'),
     })
     expect(await readdir(staging)).toEqual(['attachments'])
+    expect(await readdir(join(staging, 'attachments'))).toEqual([])
   })
 
   it('reports a document flush failure without announcing that staging is complete', async () => {
@@ -196,7 +189,7 @@ describe('desktop import job', () => {
     const archive = await browserArchive(incoming, { a: onePixelPng, b: transparentPng })
     const current = JSON.stringify(headWithImages(['old']))
 
-    const { messages, decoded, staging } = await runImport({ archive, current: { 'document.json': current } })
+    const { messages, staging } = await runImport({ archive, current: { 'document.json': current } })
 
     expect(finalMessage(messages)).toEqual({
       type: 'prepared',
@@ -204,7 +197,7 @@ describe('desktop import job', () => {
       incoming: { nodeCount: 4, imageCount: 2, missingImageCount: 1 },
       current: { nodeCount: 2, imageCount: 1 },
     })
-    expect(decoded).toEqual([onePixelPng, transparentPng])
+    expect(new Uint8Array(await readFile(join(staging, 'attachments', 'b.png')))).toEqual(transparentPng)
     expect(messages.filter((message) => message.type === 'staged')).toHaveLength(1)
     expect(JSON.parse(await readFile(join(staging, 'document.json'), 'utf8'))).toEqual(incoming)
     expect((await readdir(join(staging, 'attachments'))).sort()).toEqual(['a.png', 'b.png'])
@@ -226,10 +219,15 @@ describe('desktop import job', () => {
     }
   })
 
-  it('rejects an image that the platform decoder refuses, before staging the document', async () => {
-    const archive = await browserArchive(headWithImages(['a']), { a: onePixelPng })
+  it('rejects a corrupt image stream before staging the document', async () => {
+    const data = pngWith([
+      ['IHDR', pngIhdr(1, 1)],
+      ['IDAT', [1, 2, 3]],
+      ['IEND', []],
+    ])
+    const archive = await browserArchive(headWithImages(['a']), { a: data })
 
-    const { messages, staging } = await runImport({ archive, decodable: () => false })
+    const { messages, staging } = await runImport({ archive })
 
     expect(finalMessage(messages)).toEqual({
       type: 'error',
@@ -238,16 +236,19 @@ describe('desktop import job', () => {
     expect(await readdir(staging)).toEqual(['attachments'])
   })
 
-  it('rejects an image with an invalid PNG structure without asking the main process to decode it', async () => {
-    const archive = await browserArchive(headWithImages(['a']), { a: new Uint8Array([1, 2, 3]) })
+  it('rejects an image with an invalid PNG structure before staging', async () => {
+    const archive = buildZip([
+      { name: 'document.json', data: new TextEncoder().encode(JSON.stringify(headWithImages(['a']))) },
+      { name: 'attachments/a.png', data: new Uint8Array([1, 2, 3]) },
+    ])
 
-    const { messages, decoded } = await runImport({ archive })
+    const { messages, staging } = await runImport({ archive })
 
     expect(finalMessage(messages)).toEqual({
       type: 'error',
       message: '“attachments/a.png” is not a usable image. Attachment data is not a valid PNG image.',
     })
-    expect(decoded).toEqual([])
+    expect(await readdir(join(staging, 'attachments'))).toEqual([])
   })
 
   it('rejects hostile and unsupported archives with the browser reasons', async () => {

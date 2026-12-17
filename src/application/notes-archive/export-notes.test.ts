@@ -60,6 +60,7 @@ function source(head: unknown, images: Record<string, unknown>) {
   return {
     reads,
     readHead: async () => head,
+    isUsableImage: async () => true,
     readImage: async (id: string) => {
       reads.push(id)
       return images[id]
@@ -185,6 +186,18 @@ describe('notes archive export', () => {
     const head = { ...live, view: { expandedIds: [], workspaceTabs: 'broken' } } as unknown as PersistedEditorState
 
     expect(await exportedState(head)).toEqual(live)
+  })
+
+  it('skips an image refused by the decoder and continues with the next image', async () => {
+    const bad = new Uint8Array([1, 2, 3])
+    const good = png(10)
+    const images = source(stateWithImages(['bad', 'good']), { bad, good })
+    const { writer, entries } = recordingWriter()
+
+    const summary = await exportNotesArchive({ ...images, isUsableImage: async (bytes) => bytes === good }, writer)
+
+    expect(entries.map((entry) => entry.name)).toEqual(['document.json', 'attachments/good.png'])
+    expect(summary).toMatchObject({ imageCount: 1, missingImageCount: 1 })
   })
 
   it('skips and counts referenced images that are missing or unusable', async () => {

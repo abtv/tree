@@ -2,11 +2,24 @@
 // the page; nothing here changes production code.
 import { readFile, writeFile } from 'node:fs/promises'
 import type { BrowserContext, Download, Page } from '@playwright/test'
+import { zlibSync } from 'fflate'
+import { pngIhdr, pngWith } from '../../src/shared/png-test-utils.ts'
 import type { PersistedEditorState } from '../../src/domain/document.ts'
 import { exportNotesArchive } from '../../src/application/notes-archive/export-notes.ts'
 import { buildZip } from '../../src/application/test/zip-builder.ts'
 import { createZipWriter } from '../../src/infrastructure/archive/zip-writer.ts'
 import { concat, listCentralEntries, readArchive } from '../../src/infrastructure/archive/zip-test-utils.ts'
+
+// Chromium can display this pixel despite the invalid zlib checksum. Every PNG chunk has a valid CRC.
+export function badChecksumPng() {
+  const data = zlibSync(new Uint8Array(5))
+  data[data.length - 1] = data.at(-1)! ^ 1
+  return pngWith([
+    ['IHDR', pngIhdr(1, 1)],
+    ['IDAT', [...data]],
+    ['IEND', []],
+  ])
+}
 
 export const ready = (page: Page) => page.waitForFunction(() => window.prototypeStore?.getSnapshot().status === 'ready')
 
@@ -169,7 +182,7 @@ export function blobKeys(page: Page) {
 export async function writeExportedArchive(path: string, head: unknown, images: Record<string, Uint8Array>) {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => head, readImage: async (id) => images[id] },
+    { readHead: async () => head, readImage: async (id) => images[id], isUsableImage: async () => true },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   await writeFile(path, concat(chunks))

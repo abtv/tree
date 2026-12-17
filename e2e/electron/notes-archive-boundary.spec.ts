@@ -6,7 +6,7 @@ import { serializeState } from '../../src/domain/document'
 import { exportNotesArchive } from '../../src/application/notes-archive/export-notes'
 import { createZipWriter } from '../../src/infrastructure/archive/zip-writer'
 import { concat, readArchive } from '../../src/infrastructure/archive/zip-test-utils'
-import { onePixelPng } from '../../src/electron/main/png-test-utils'
+import { onePixelPng, pngIhdr, pngWith } from '../../src/electron/main/png-test-utils'
 import { ipcChannels, type TreeApi } from '../../src/shared/ipc'
 import {
   clickApplicationMenuQuit,
@@ -14,6 +14,7 @@ import {
   configureHiddenParallelTests,
   documentPath,
   expect,
+  fireIdleSave,
   launchTree,
   node,
   readPersisted,
@@ -99,7 +100,7 @@ const importedHead = serializeState(
 async function writeBrowserArchive(path: string, head = importedHead): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => head, readImage: async () => onePixelPng },
+    { readHead: async () => head, readImage: async () => onePixelPng, isUsableImage: async () => true },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   const archive = concat(chunks)
@@ -164,6 +165,65 @@ test.describe('desktop notes archive boundary', { tag: '@boundary' }, () => {
     expect(readFileSync(join(backup, 'document.json'))).toEqual(previous)
     expect(entries(join(backup, 'attachments'))).toEqual(['old.png'])
     expect(entries(join(userDataDir, 'data', 'attachments'))).toEqual(['new.png'])
+    await closeApp(app)
+  })
+
+  // @requirement PRODUCT.md §25.2
+  test('omits a damaged image and can prepare the exported notes for import', async ({ userDataDir }) => {
+    const roots = ['broken', 'stream', 'good'].map((id) => ({
+      id,
+      text: `Keep ${id}`,
+      attachment: { id, mimeType: 'image/png', width: 1, height: 1 },
+      children: [],
+    }))
+    seedDocument(userDataDir, {
+      document: { roots },
+      location: { currentParentId: null, selectedNodeId: 'broken' },
+    })
+    const directory = join(userDataDir, 'data', 'attachments')
+    mkdirSync(directory, { recursive: true })
+    const malformed = new Uint8Array([1, 2, 3])
+    const damaged = pngWith([
+      ['IHDR', pngIhdr(1, 1)],
+      ['IDAT', [1, 2, 3]],
+      ['IEND', []],
+    ])
+    writeFileSync(join(directory, 'broken.png'), malformed)
+    writeFileSync(join(directory, 'stream.png'), damaged)
+    writeFileSync(join(directory, 'good.png'), onePixelPng)
+    const destination = join(userDataDir, 'Notes.zip')
+    const { app, window } = await launchTree(userDataDir)
+    await window.clock.install()
+    const original = readPersisted(userDataDir)
+    await expect(window.locator('[data-node-id="broken"]').getByText('Image could not be loaded.')).toBeVisible()
+    await expect(window.locator('[data-node-id="good"]').getByAltText('Attached image')).toBeVisible()
+    await stubPanels(app, { save: destination, open: destination })
+
+    await expect(callNotes(window, 'chooseNotesExportDestination')).resolves.toMatchObject({ ok: true })
+    await expect(callNotes(window, 'startNotesExport')).resolves.toMatchObject({
+      ok: true,
+      summary: { imageCount: 1, missingImageCount: 2 },
+    })
+
+    const entries = readArchive(new Uint8Array(readFileSync(destination)))
+    expect([...entries.keys()]).toEqual(['document.json', 'attachments/good.png'])
+    expect(entries.get('attachments/good.png')).toEqual(onePixelPng)
+    await fireIdleSave(window)
+    await window.evaluate(() => (globalThis as typeof globalThis & { treeApi: TreeApi }).treeApi.load())
+    const saved = readPersisted(userDataDir)
+    expect(saved).toEqual(original)
+    expect(saved.document.roots).toMatchObject(roots)
+    expect(JSON.parse(new TextDecoder().decode(entries.get('document.json')))).toEqual(saved)
+    expect(new Uint8Array(readFileSync(join(directory, 'broken.png')))).toEqual(malformed)
+    expect(new Uint8Array(readFileSync(join(directory, 'stream.png')))).toEqual(damaged)
+    expect(new Uint8Array(readFileSync(join(directory, 'good.png')))).toEqual(onePixelPng)
+
+    await expect(callNotes(window, 'chooseNotesImportArchive')).resolves.toMatchObject({ ok: true })
+    await expect(callNotes(window, 'prepareNotesImport')).resolves.toMatchObject({
+      ok: true,
+      incoming: { nodeCount: 3, imageCount: 1, missingImageCount: 2 },
+    })
+    await callNotes(window, 'cancelNotesOperation')
     await closeApp(app)
   })
 

@@ -31,7 +31,7 @@ function headWithImages(ids: string[], text = 'Root') {
 async function exportArchive(head: unknown, images: Record<string, Uint8Array>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => head, readImage: async (id) => images[id] },
+    { readHead: async () => head, readImage: async (id) => images[id], isUsableImage: async () => true },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   return concat(chunks)

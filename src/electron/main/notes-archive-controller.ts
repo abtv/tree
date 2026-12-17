@@ -24,7 +24,6 @@ import type {
   NotesImportPreparation,
   NotesOperationCanceled,
 } from '../../shared/ipc'
-import type { PngDecoder } from './ipc-security'
 
 /** The part of a `worker_threads` Worker that the controller uses. */
 export interface ArchiveWorkerHandle {
@@ -67,7 +66,6 @@ export interface NotesArchiveControllerDependencies {
   readonly attachmentsDirectory: string
   readonly dialogs: NotesArchiveDialogs
   startWorker(task: ArchiveWorkerTask): ArchiveWorkerHandle
-  readonly decodePng: PngDecoder
   sendProgress(progress: NotesArchiveProgress): void
   showItemInFolder(path: string): void
   readonly homeDirectory: string
@@ -408,9 +406,6 @@ export function createNotesArchiveController(dependencies: NotesArchiveControlle
               switch (message.type) {
                 case 'progress':
                   dependencies.sendProgress({ imagesDone: message.imagesDone, imageCount: message.imageCount })
-                  return undefined
-                case 'validate-image':
-                  reply({ type: 'image-validated', decodable: dependencies.decodePng(message.bytes) })
                   return undefined
                 case 'staged':
                   snapshot = await fileServices.snapshotDocuments()

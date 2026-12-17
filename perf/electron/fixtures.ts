@@ -337,24 +337,29 @@ export function seedNotesArchiveProfile(userDataDir: string): {
   mkdirSync(directory, { recursive: true })
   const small = syntheticPng(128, 128)
   const nearLimit = syntheticPng(2496, 2496)
+  // A flat image reaches the pixel limit without approaching the file size limit.
+  const pixelLimit = syntheticPng(8192, 8192, 'flat16')
   expect(nearLimit.byteLength).toBeGreaterThan(MAX_ATTACHMENT_BYTES * 0.9)
   expect(nearLimit.byteLength).toBeLessThan(MAX_ATTACHMENT_BYTES)
+  expect(pixelLimit.byteLength).toBeLessThan(MAX_ATTACHMENT_BYTES)
   let imageBytes = 0
   for (let index = 0; index < 256; index += 1) {
-    const bytes = index >= 254 ? nearLimit : small
+    const bytes = index >= 254 ? nearLimit : index === 253 ? pixelLimit : small
     writeFileSync(join(directory, `child-image-${index}.png`), bytes)
     imageBytes += bytes.byteLength
   }
   return { nodeCount: 256 * 196, imageCount: 256, imageBytes }
 }
 
-/** Deterministic incompressible RGBA pixels; file size reflects decode work, without padding chunks. */
-function syntheticPng(width: number, height: number): Buffer {
-  const scanlines = Buffer.alloc((width * 4 + 1) * height)
+/** Deterministic RGBA pixels, without padding chunks. */
+function syntheticPng(width: number, height: number, pixels: 'noise' | 'flat16' = 'noise'): Buffer {
+  const depth = pixels === 'noise' ? 8 : 16
+  const stride = width * 4 * (depth / 8) + 1
+  const scanlines = Buffer.alloc(stride * height)
   let random = 0x12345678
-  for (let row = 0; row < height; row += 1) {
-    const start = row * (width * 4 + 1) + 1
-    for (let offset = start; offset < start + width * 4; offset += 1) {
+  for (let row = 0; pixels === 'noise' && row < height; row += 1) {
+    const start = row * stride + 1
+    for (let offset = start; offset < (row + 1) * stride; offset += 1) {
       random ^= random << 13
       random ^= random >>> 17
       random ^= random << 5
@@ -372,7 +377,7 @@ function syntheticPng(width: number, height: number): Buffer {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width)
   header.writeUInt32BE(height, 4)
-  header[8] = 8
+  header[8] = depth
   header[9] = 6
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'),

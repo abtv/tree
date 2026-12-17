@@ -138,7 +138,7 @@ While it runs, an activity in the bottom status bar shows `Exporting Notes…`, 
 
 On success the browser downloads the archive as `Tree Notes YYYY-MM-DD.zip`, named with the local date, to its usual download location. The bottom status bar shows `Exported “Tree Notes 2026-10-20.zip”.` without an **OK** button and closes after five seconds.
 
-A referenced image that is missing from browser storage, or stored there as empty or oversized data that an archive cannot hold, does not stop the export. The image is left out, the result adds `1 image could not be found and was not included.` (or the count of such images), and the panel stays until **OK**. This matches §16.1: a document opens with a missing image and shows the image error.
+Export skips a referenced image if it is missing, empty, above the attachment limits or cannot be decoded as a valid PNG (§17). The note and its image reference stay in the archive. The result adds `1 image could not be found and was not included.` (or the count of such images), and the panel stays until **OK**. Opening the notes shows the image error described in §16.1.
 
 Export produces no file and leaves the notes unchanged when:
 

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { onePixelPng } from '../../src/electron/main/png-test-utils.ts'
 import { serializeState } from '../../src/domain/document.ts'
 import {
+  badChecksumPng,
   blobKeys,
   chooseImportFile,
   chooseMenuItem,
@@ -280,6 +281,20 @@ test('cancel, rejected archives and a failed replacement leave the notes unchang
 
   await expect(activityText(page)).toHaveText('Import failed. “attachments/new-b.png” is damaged.')
 
+  await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
+  await unchanged()
+
+  const invalidImage = await writeZip(test.info().outputPath('bad-png.zip'), [
+    { name: 'document.json', data: json(archiveHead) },
+    { name: 'attachments/new-a.png', data: onePixelPng },
+    { name: 'attachments/new-b.png', data: badChecksumPng() },
+  ])
+
+  await chooseImportFile(page, invalidImage)
+
+  await expect(activityText(page)).toHaveText(
+    'Import failed. “attachments/new-b.png” is not a usable image. Attachment data is not a decodable PNG image.',
+  )
   await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
   await unchanged()
 

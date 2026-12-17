@@ -7,12 +7,13 @@ import { serializeState, type TreeNode } from '../../../domain/document'
 import { exportNotesArchive } from '../../../application/notes-archive/export-notes'
 import { prepareNotesImport } from '../../../application/notes-archive/import-notes'
 import { memoryFile } from '../../../application/test/zip-builder'
-import { onePixelPng } from '../../../electron/main/png-test-utils'
+import { onePixelPng, pngIhdr, pngWith } from '../../../electron/main/png-test-utils'
 import { createInflater } from '../../archive/zip-inflate'
 import { createZipWriter } from '../../archive/zip-writer'
-import { concat } from '../../archive/zip-test-utils'
+import { concat, readArchive } from '../../archive/zip-test-utils'
 import { createFileServices } from '../file-services'
 import type { ArchiveWorkerChannel, ArchiveWorkerMessage, ArchiveWorkerReply } from './archive-worker-protocol'
+import * as archiveImage from './archive-image'
 import { runDesktopExport } from './desktop-export-job'
 
 const directories: string[] = []
@@ -64,8 +65,7 @@ function recordingChannel(): ArchiveWorkerChannel & { messages: ArchiveWorkerMes
     },
     async request(message) {
       messages.push(structuredClone(message))
-      const reply: ArchiveWorkerReply = { type: 'pinned' }
-      return reply
+      return { type: 'pinned' }
     },
   }
 }
@@ -82,6 +82,60 @@ async function savedNotes(head: ReturnType<typeof headWithImages>, images: Recor
 
 // @requirement PRODUCT.md §24.3
 describe('desktop export job', () => {
+  it('reports a stopped export when PNG validation fails after reading the image', async () => {
+    const { userData, data, snapshot } = await savedNotes(headWithImages(['a']), { a: onePixelPng })
+    const temporaryPath = join(userData, '.archive.tmp')
+    const channel = recordingChannel()
+    const validate = vi.spyOn(archiveImage, 'canDecodeImage').mockRejectedValueOnce(new Error('decoder unavailable'))
+
+    try {
+      await runDesktopExport(
+        { type: 'export', snapshotDirectory: snapshot, attachmentsDirectory: join(data, 'attachments'), temporaryPath },
+        channel,
+      )
+
+      expect(channel.messages.at(-1)).toEqual({ type: 'error', message: 'The export stopped unexpectedly.' })
+      expect(channel.messages.some(({ type }) => type === 'written')).toBe(false)
+    } finally {
+      validate.mockRestore()
+    }
+  })
+
+  it('omits malformed and undecodable images while retaining a good PNG', async () => {
+    const { userData, data, snapshot } = await savedNotes(headWithImages(['bad', 'decode', 'good']), {
+      decode: onePixelPng,
+      good: onePixelPng,
+    })
+    const temporaryPath = join(userData, '.archive.tmp')
+    const attachmentsDirectory = join(data, 'attachments')
+    await writeFile(join(attachmentsDirectory, 'bad.png'), new Uint8Array([1, 2, 3]))
+    const channel = recordingChannel()
+    const damaged = pngWith([
+      ['IHDR', pngIhdr(1, 1)],
+      ['IDAT', [1, 2, 3]],
+      ['IEND', []],
+    ])
+    await writeFile(join(attachmentsDirectory, 'decode.png'), damaged)
+    const request = vi.spyOn(channel, 'request')
+
+    await runDesktopExport(
+      { type: 'export', snapshotDirectory: snapshot, attachmentsDirectory, temporaryPath },
+      channel,
+    )
+
+    const archive = readArchive(new Uint8Array(await readFile(temporaryPath)))
+    expect([...archive.keys()]).toEqual(['document.json', 'attachments/good.png'])
+    expect(archive.get('attachments/good.png')).toEqual(onePixelPng)
+    expect(request).toHaveBeenCalledExactlyOnceWith({
+      type: 'pin',
+      ids: expect.arrayContaining(['bad', 'decode', 'good']),
+    })
+    expect(channel.messages.at(-1)).toMatchObject({
+      type: 'written',
+      summary: { imageCount: 1, missingImageCount: 2 },
+    })
+  })
+
   it('waits for the main process to pin the images before opening the archive', async () => {
     const { userData, data, snapshot } = await savedNotes(headWithImages(['a']), { a: onePixelPng })
     const temporaryPath = join(userData, '.archive.tmp')
@@ -90,7 +144,7 @@ describe('desktop export job', () => {
     const reply = new Promise<ArchiveWorkerReply>((resolve) => {
       acknowledge = resolve
     })
-    const request = vi.spyOn(channel, 'request').mockReturnValue(reply)
+    const request = vi.spyOn(channel, 'request').mockReturnValueOnce(reply)
 
     const exporting = runDesktopExport(
       { type: 'export', snapshotDirectory: snapshot, attachmentsDirectory: join(data, 'attachments'), temporaryPath },
@@ -285,7 +339,11 @@ describe('desktop export job', () => {
     const browserChunks: Uint8Array[] = []
 
     await exportNotesArchive(
-      { readHead: async () => head, readImage: async (id) => (id === 'a' ? onePixelPng : undefined) },
+      {
+        readHead: async () => head,
+        readImage: async (id) => (id === 'a' ? onePixelPng : undefined),
+        isUsableImage: async () => true,
+      },
       createZipWriter((chunk) => browserChunks.push(chunk.slice())),
     )
 

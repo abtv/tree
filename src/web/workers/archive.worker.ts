@@ -1,9 +1,10 @@
 import { exportFailureMessage, importFailureMessage } from '../../application/notes-archive/archive-messages'
+import { InvalidPngError } from '../../shared/png-validation'
+import { validateArchiveImage } from '../archive/archive-image'
 import { runExportJob } from '../archive/export-job'
 import { createImportJob, type ImportJob } from '../archive/import-job'
 import { blobArchiveFile } from '../archive/blob-archive-file'
 import { folderSource } from '../archive/folder-source'
-import { validatePngAttachment } from '../attachment-validation'
 import {
   BLOB_STORE,
   DOCUMENT_STORE,
@@ -71,7 +72,7 @@ scope.onmessage = async (event) => {
         // The journal lists exactly the images this import wrote.
         removeImages: () => discardStagedImages(db),
       },
-      validatePngAttachment,
+      validateArchiveImage,
       post,
     )
     await importJob.prepare(request.type === 'import' ? blobArchiveFile(request.file) : folderSource(request.folder))
@@ -82,6 +83,16 @@ scope.onmessage = async (event) => {
       {
         readHead: () => readValue(db, DOCUMENT_STORE, HEAD_KEY),
         readImage: (id) => readValue(db, BLOB_STORE, id),
+        async isUsableImage(bytes) {
+          try {
+            await validateArchiveImage(bytes)
+            return true
+          } catch (error) {
+            if (error instanceof InvalidPngError) return false
+            if (error instanceof DOMException && error.name === 'InvalidStateError') return false
+            throw error
+          }
+        },
       },
       post,
     )

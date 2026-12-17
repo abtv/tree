@@ -27,8 +27,6 @@ export type ArchiveWorkerMessage =
   | { readonly type: 'progress'; readonly imagesDone: number; readonly imageCount: number }
   /** Request: keep these images from attachment cleanup until the export ends; replied by `pinned`. */
   | { readonly type: 'pin'; readonly ids: readonly string[] }
-  /** Request: decode one image with the platform decoder; replied by `image-validated`. */
-  | { readonly type: 'validate-image'; readonly bytes: Uint8Array }
   /** Request: the archive is staged; replied by `count` with a snapshot of the current notes. */
   | { readonly type: 'staged' }
   /** Export: the temporary file is complete and flushed. */
@@ -43,9 +41,7 @@ export type ArchiveWorkerMessage =
   | { readonly type: 'error'; readonly message: string }
 
 export type ArchiveWorkerReply =
-  | { readonly type: 'pinned' }
-  | { readonly type: 'image-validated'; readonly decodable: boolean }
-  | { readonly type: 'count'; readonly snapshotDirectory: string }
+  { readonly type: 'pinned' } | { readonly type: 'count'; readonly snapshotDirectory: string }
 
 /** Sends a message; a request's promise resolves with the main process's reply. */
 export interface ArchiveWorkerChannel {

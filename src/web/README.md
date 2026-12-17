@@ -251,7 +251,7 @@ stored data. Generated reports and synthetic profiles remain ignored runner
 artifacts. The server binds only to the local loopback address.
 
 The export spec parses each downloaded archive and compares it with IndexedDB. It
-covers pending-edit flushing, missing and unreferenced images, cancellation,
+covers pending-edit flushing, missing, damaged and unreferenced images, cancellation,
 refusal of an invalid stored document, typing during a large export and the
 locked save-failure state. It cancels deterministically by holding the worker
 script request with `page.route`, without a production test hook.

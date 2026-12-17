@@ -1,5 +1,5 @@
 import { exportFailureMessage } from '../../application/notes-archive/archive-messages'
-import { exportNotesArchive, type NotesArchiveSource } from '../../application/notes-archive/export-notes'
+import { exportNotesArchive, type NotesExportSource } from '../../application/notes-archive/export-notes'
 import { createZipWriter } from '../../infrastructure/archive/zip-writer'
 import type { ArchiveWorkerPost } from '../workers/archive-protocol'
 
@@ -7,7 +7,7 @@ import type { ArchiveWorkerPost } from '../workers/archive-protocol'
 export const CHUNK_FLUSH_BYTES = 1024 * 1024
 
 /** Runs one export inside the archive worker and reports it through `post`. */
-export async function runExportJob(source: NotesArchiveSource, post: ArchiveWorkerPost): Promise<void> {
+export async function runExportJob(source: NotesExportSource, post: ArchiveWorkerPost): Promise<void> {
   let pending: Uint8Array[] = []
   let pendingBytes = 0
   const send = (chunk: Uint8Array) => {

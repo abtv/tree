@@ -9,14 +9,12 @@ import {
   type NotesCounts,
 } from '../../../application/notes-archive/import-notes'
 import type { ArchiveFile } from '../../../application/notes-archive/zip-reader'
-import { validateAttachmentBytes } from '../../../electron/main/ipc-security'
 import { createInflater } from '../../archive/zip-inflate'
 import { findNewestValidDocument } from '../file-services'
 import type { ArchiveWorkerChannel, ArchiveWorkerTask } from './archive-worker-protocol'
+import { validateArchiveImage } from './archive-image'
 
 type ImportTask = Extract<ArchiveWorkerTask, { type: 'import' }>
-
-export const UNDECODABLE_IMAGE_MESSAGE = 'Attachment data is not a decodable PNG image.'
 
 /**
  * Runs one desktop import preparation inside the archive worker (PRODUCT §25.3): validates the
@@ -33,12 +31,7 @@ export async function runDesktopImport(task: ImportTask, channel: ArchiveWorkerC
     let reportedPercent = -1
     const prepared = await prepareNotesImport(file, {
       createInflater,
-      validateImage: async (bytes) => {
-        // Structure and size checks run here; only decoding needs the platform decoder.
-        validateAttachmentBytes(bytes, () => true)
-        const reply = await channel.request({ type: 'validate-image', bytes: ownedBytes(bytes) })
-        if (reply.type !== 'image-validated' || !reply.decodable) throw new Error(UNDECODABLE_IMAGE_MESSAGE)
-      },
+      validateImage: validateArchiveImage,
       images: stagingImageStore(join(task.stagingDirectory, 'attachments')),
       onProgress: ({ imagesDone, imageCount }) => {
         const percent = imageCount === 0 ? 100 : Math.floor((imagesDone * 100) / imageCount)
@@ -98,11 +91,6 @@ async function countStoredNotes(snapshotDirectory: string): Promise<NotesCounts 
   if (newest === null) return 'none'
   if ('error' in newest) return 'invalid'
   return summarizeStoredNotes(newest.value)
-}
-
-// A message clones a view's whole buffer, so a view is copied to its own bytes first.
-function ownedBytes(bytes: Uint8Array): Uint8Array {
-  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice()
 }
 
 async function writeDurableFile(path: string, bytes: Uint8Array): Promise<void> {

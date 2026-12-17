@@ -118,7 +118,11 @@ describe('ZIP writer', () => {
       },
       { currentParentId: null, selectedNodeId: 'a' },
     )
-    const source = { readHead: async () => head, readImage: async () => payloadWith([1, 2, 3, 4]) }
+    const source = {
+      readHead: async () => head,
+      readImage: async () => payloadWith([1, 2, 3, 4]),
+      isUsableImage: async () => true,
+    }
     const exportWith = async (archiveBytes: number) => {
       const chunks: Uint8Array[] = []
 

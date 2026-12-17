@@ -164,7 +164,6 @@ async function setup(
       }
       return new InProcessWorker(task)
     }),
-    decodePng: vi.fn((bytes: Uint8Array) => bytes.byteLength > 0),
     sendProgress: vi.fn(),
     showItemInFolder: vi.fn(),
     ...(options.onChoiceSettled === undefined ? {} : { onCanceledChoiceSettled: options.onChoiceSettled }),
@@ -178,7 +177,7 @@ async function setup(
 async function writeArchive(path: string, head: unknown, images: Record<string, Uint8Array>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   await exportNotesArchive(
-    { readHead: async () => head, readImage: async (id) => images[id] },
+    { readHead: async () => head, readImage: async (id) => images[id], isUsableImage: async () => true },
     createZipWriter((chunk) => chunks.push(chunk.slice())),
   )
   const archive = concat(chunks)
@@ -544,13 +543,17 @@ describe('notes archive controller: export', () => {
         (worker: ScriptedWorker) => worker.send({ type: 'error', message: 'Your notes are too large.' }),
         'Your notes are too large.',
       ],
+      [
+        (worker: ScriptedWorker) => worker.send({ type: 'error', message: 'The export stopped unexpectedly.' }),
+        'The export stopped unexpectedly.',
+      ],
       [(worker: ScriptedWorker) => worker.emit('error', new Error('boom')), 'The notes could not be read: boom'],
       [
         (worker: ScriptedWorker) => worker.emit('exit', 1),
         'The notes could not be read: The notes archive worker stopped unexpectedly.',
       ],
     ] as const) {
-      const { controller, destinations, scripted } = await setup({ worker: 'scripted' })
+      const { controller, destinations, scripted, userData } = await setup({ worker: 'scripted' })
 
       await controller.chooseExportDestination()
       const result = controller.startExport()
@@ -563,6 +566,8 @@ describe('notes archive controller: export', () => {
 
       await expect(result).resolves.toEqual({ ok: false, message })
       expect(await readdir(destinations)).toEqual([])
+      expect(await readdir(join(userData, '.notes-export'))).toEqual([])
+      expect(controller.isIdle!()).toBe(true)
     }
   })
 
@@ -735,18 +740,16 @@ describe('notes archive controller: import', () => {
     expect(controller.isIdle!()).toBe(true)
   })
 
-  it('discards staging after a decoder exception and exposes its cause', async () => {
-    const { controller, dependencies, scripted, userData } = await setup({ worker: 'scripted' })
-    dependencies.decodePng.mockImplementationOnce(() => {
-      throw new Error('decoder failed')
-    })
+  it('discards staging after an image validation error and exposes its cause', async () => {
+    const { controller, scripted, userData } = await setup({ worker: 'scripted' })
     await controller.chooseImportArchive()
     const result = controller.prepareImport()
     const worker = await waitForWorker(scripted)
+    const message = '“attachments/a.png” is not a usable image. Attachment data is not a decodable PNG image.'
 
-    worker.send({ type: 'validate-image', bytes: onePixelPng })
+    worker.send({ type: 'error', message })
 
-    await expect(result).resolves.toEqual({ ok: false, message: 'The archive could not be imported: decoder failed' })
+    await expect(result).resolves.toEqual({ ok: false, message })
     expect(worker.replies).toEqual([])
     expect(await readdir(join(userData, '.notes-import'))).toEqual([])
   })
@@ -902,7 +905,6 @@ describe('notes archive controller: import', () => {
       incoming: { nodeCount: 3, imageCount: 1, missingImageCount: 1 },
       current: { nodeCount: 2, imageCount: 1 },
     })
-    expect(dependencies.decodePng).toHaveBeenCalledExactlyOnceWith(onePixelPng)
     expect(await readdir(join(userData, '.notes-export'))).toEqual([])
     await expect(controller.commitImport()).resolves.toEqual({ ok: true })
 
@@ -965,12 +967,8 @@ describe('notes archive controller: import', () => {
     await controller.chooseImportArchive()
     const result = controller.prepareImport()
     const worker = await waitForWorker(scripted)
-
-    worker.send({ type: 'validate-image', bytes: onePixelPng })
-    await vi.waitFor(() => expect(worker.replies).toEqual([{ type: 'image-validated', decodable: true }]))
-
     worker.send({ type: 'staged' })
-    await vi.waitFor(() => expect(worker.replies).toHaveLength(2))
+    await vi.waitFor(() => expect(worker.replies).toHaveLength(1))
 
     await controller.cancel()
 
@@ -978,10 +976,10 @@ describe('notes archive controller: import', () => {
     expect(await readdir(join(userData, '.notes-import'))).toEqual([])
     expect(await readdir(join(userData, '.notes-export'))).toEqual([])
 
-    worker.send({ type: 'validate-image', bytes: onePixelPng })
+    worker.send({ type: 'progress', imagesDone: 1, imageCount: 1 })
     await new Promise((resolve) => setImmediate(resolve))
 
-    expect(dependencies.decodePng).toHaveBeenCalledOnce()
+    expect(dependencies.sendProgress).not.toHaveBeenCalled()
   })
 
   it('keeps the next export cancellable while an abandoned import worker finishes stopping', async () => {

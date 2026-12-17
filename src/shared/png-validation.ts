@@ -60,14 +60,17 @@ export function pngPresentation(bytes: Uint8Array): 'plain' | 'profiled' | 'orig
   return 'original'
 }
 
+/** A rejected image is skippable on export. Failures of the decoder itself are not. */
+export class InvalidPngError extends Error {}
+
 export function validateAttachmentBytes(value: unknown, decode: PngDecoder): Uint8Array {
   const bytes = toUint8Array(value)
-  if (bytes === undefined) throw new Error('Attachment data is invalid.')
-  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new Error('Attachment is too large.')
-  if (bytes.byteLength === 0) throw new Error('Attachment data is empty.')
-  if (!isPng(bytes)) throw new Error('Attachment data is not a valid PNG image.')
-  if (exceedsDecodeBudget(bytes)) throw new Error('Attachment image is too large.')
-  if (!decode(bytes)) throw new Error('Attachment data is not a decodable PNG image.')
+  if (bytes === undefined) throw new InvalidPngError('Attachment data is invalid.')
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw new InvalidPngError('Attachment is too large.')
+  if (bytes.byteLength === 0) throw new InvalidPngError('Attachment data is empty.')
+  if (!isPng(bytes)) throw new InvalidPngError('Attachment data is not a valid PNG image.')
+  if (exceedsDecodeBudget(bytes)) throw new InvalidPngError('Attachment image is too large.')
+  if (!decode(bytes)) throw new InvalidPngError('Attachment data is not a decodable PNG image.')
   return bytes
 }
 

@@ -42,6 +42,11 @@ export interface NotesArchiveSource {
   readImage(id: AttachmentId): Promise<unknown>
 }
 
+export interface NotesExportSource extends NotesArchiveSource {
+  /** Check the stored bytes with the same PNG validator as import. */
+  isUsableImage(bytes: Uint8Array): Promise<boolean>
+}
+
 /** Appends archive entries in order; implementations stream the produced bytes elsewhere. */
 export interface NotesArchiveWriter {
   /** Archive bytes produced so far. */
@@ -76,7 +81,7 @@ export const ARCHIVE_TOO_LARGE_MESSAGE = 'Your notes and images are too large to
  * exceed it, so a refused export never finishes an archive.
  */
 export async function exportNotesArchive(
-  source: NotesArchiveSource,
+  source: NotesExportSource,
   writer: NotesArchiveWriter,
   onProgress: (progress: NotesArchiveProgress) => void = () => {},
   limits: ArchiveLimits = ARCHIVE_LIMITS,
@@ -104,8 +109,12 @@ export async function exportNotesArchive(
   let missingImageCount = 0
   for (const [index, id] of ids.entries()) {
     const bytes = await source.readImage(id)
-    // Stored bytes were validated when written; this rejects only values an archive reader refuses.
-    if (bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= limits.imageBytes) {
+    if (
+      bytes instanceof Uint8Array &&
+      bytes.byteLength > 0 &&
+      bytes.byteLength <= limits.imageBytes &&
+      (await checkImage(source, bytes))
+    ) {
       const name = attachmentEntryName(id)
       if (!budget.fits(writer.bytesWritten, name, bytes.byteLength)) {
         throw new NotesArchiveError(ARCHIVE_TOO_LARGE_MESSAGE)
@@ -120,4 +129,13 @@ export async function exportNotesArchive(
   }
   writer.finish()
   return { imageCount, missingImageCount, archiveBytes: writer.bytesWritten }
+}
+
+async function checkImage(source: NotesExportSource, bytes: Uint8Array): Promise<boolean> {
+  try {
+    return await source.isUsableImage(bytes)
+  } catch {
+    // The bytes were read successfully. A validator failure must stop the export.
+    throw new NotesArchiveError('The export stopped unexpectedly.')
+  }
 }

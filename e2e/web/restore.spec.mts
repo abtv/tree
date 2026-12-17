@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 import { onePixelPng } from '../../src/electron/main/png-test-utils.ts'
 import { serializeState } from '../../src/domain/document.ts'
 import {
+  badChecksumPng,
   blobKeys,
   chooseMenuItem,
   installBackupPicker,
@@ -182,18 +183,20 @@ test('a cancelled or failed restore leaves the notes unchanged', async ({ newCon
   await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
   await unchanged()
 
-  // A damaged image after a stored one removes the stored image.
-  await writeFolder(page, 'Damaged Backup', {
-    'document.json': JSON.stringify(twoImageHead),
-    'attachments/new-a.png': [...onePixelPng],
-    'attachments/new-b.png': [1, 2, 3],
-  })
-  await restoreFrom('Damaged Backup')
+  // Both malformed files and invalid image streams must discard the first staged image.
+  for (const damaged of [[1, 2, 3], [...badChecksumPng()]]) {
+    await writeFolder(page, 'Damaged Backup', {
+      'document.json': JSON.stringify(twoImageHead),
+      'attachments/new-a.png': [...onePixelPng],
+      'attachments/new-b.png': damaged,
+    })
+    await restoreFrom('Damaged Backup')
 
-  await expect(activityText(page)).toHaveText(/^Restore failed\. “attachments\/new-b\.png” is not a usable image\. /)
+    await expect(activityText(page)).toHaveText(/^Restore failed\. “attachments\/new-b\.png” is not a usable image\. /)
 
-  await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
-  await unchanged()
+    await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
+    await unchanged()
+  }
 })
 
 test('restores a folder over invalid stored notes', async ({ newContext }) => {

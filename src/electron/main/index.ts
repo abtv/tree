@@ -510,7 +510,6 @@ bootstrapApplication({
           mainWindow === null ? dialog.showOpenDialog(options) : dialog.showOpenDialog(mainWindow, options),
       },
       startWorker: (task) => new Worker(join(__dirname, 'notes-archive-worker.js'), { workerData: task }),
-      decodePng,
       sendProgress: (progress) => {
         rendererState.send(ipcEvents.notesProgress, progress)
       },

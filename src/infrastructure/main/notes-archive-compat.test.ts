@@ -9,6 +9,7 @@ import { onePixelPng } from '../../electron/main/png-test-utils'
 import { createZipWriter } from '../archive/zip-writer'
 import { concat } from '../archive/zip-test-utils'
 import { createFileServices } from './file-services'
+import { canDecodeImage } from './notes-archive/archive-image'
 
 const directories: string[] = []
 
@@ -36,7 +37,7 @@ describe('notes archive compatibility with the desktop data directory', () => {
     const chunks: Uint8Array[] = []
 
     await exportNotesArchive(
-      { readHead: async () => head, readImage: async () => onePixelPng.slice() },
+      { readHead: async () => head, readImage: async () => onePixelPng.slice(), isUsableImage: canDecodeImage },
       createZipWriter((chunk) => chunks.push(chunk.slice())),
     )
     const archive = concat(chunks)

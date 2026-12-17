@@ -3,6 +3,7 @@ import { test, expect, capture, primaryKey } from './fixtures.mts'
 import type { Download, Page } from '@playwright/test'
 import { onePixelPng } from '../../src/electron/main/png-test-utils.ts'
 import {
+  badChecksumPng,
   chooseMenuItem,
   noisePng,
   openMenu,
@@ -72,7 +73,10 @@ test('exports the saved notes and referenced images from a worker', async ({ new
     { id: 'image-b', bytes: [...onePixelPng] },
     { id: 'image-a', bytes: noise },
     { id: 'image-missing' },
+    { id: 'image-broken' },
   ])
+  const damaged = badChecksumPng()
+  await writeStored(page, 'blobs', 'image-broken', damaged)
 
   await page.evaluate(
     (bytes) => window.treeApi.writeAttachment('image-unreferenced', new Uint8Array(bytes)),
@@ -144,7 +148,7 @@ test('exports the saved notes and referenced images from a worker', async ({ new
 
   expect([dayBefore, await pageDay(page)].map((day) => `Tree Notes ${day}.zip`)).toContain(fileName)
   await expect(activityText(page)).toHaveText(
-    `Exported “${fileName}”. 1 image could not be found and was not included.`,
+    `Exported “${fileName}”. 2 images could not be found and were not included.`,
   )
 
   const panelBox = (await activity(page).boundingBox())!
@@ -175,6 +179,7 @@ test('exports the saved notes and referenced images from a worker', async ({ new
   expect(documentJson).toBe(JSON.stringify(head))
   expect([...archive.entries.get('attachments/image-a.png')!]).toEqual(await readStored(page, 'blobs', 'image-a'))
   expect([...archive.entries.get('attachments/image-b.png')!]).toEqual([...onePixelPng])
+  expect(await readStored(page, 'blobs', 'image-broken')).toEqual([...damaged])
 
   await activity(page).getByRole('button', { name: 'OK', exact: true }).click()
 
