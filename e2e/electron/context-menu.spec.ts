@@ -70,6 +70,38 @@ describeForEachEditingMode('editable node context menu', () => {
   )
 })
 
+// The native menu borrows focus after the browser resolves a point inside a rich editor.
+// @requirement PRODUCT.md §13.2
+test(
+  'dismisses the standard menu with the insertion point in the clicked link',
+  { tag: '@boundary' },
+  async ({ userDataDir }) => {
+    const url = 'https://example.test'
+    const text = `See ${url}`
+    const links = [{ start: 4, end: text.length, url }]
+    seedDocument(userDataDir, {
+      document: { roots: [{ id: 'a', text, links, children: [] }] },
+      location: { currentParentId: null, selectedNodeId: 'a' },
+    })
+    const { app, window } = await launchTree(userDataDir, { vimPreference: false })
+    const editor = node(window, 1)
+    await setCursor(editor, 0)
+    await window.keyboard.press('Shift+ArrowRight')
+    await expect.poll(() => window.evaluate(() => getSelection()?.toString())).toBe('S')
+    await chooseEditorMenuItem(app, null)
+
+    await editor.getByRole('link', { name: url }).click({ button: 'right' })
+    await expect.poll(() => lastEditorMenuLabels(app)).toContain('Paste')
+    await window.keyboard.type('z')
+
+    const changed = (await editor.textContent())!
+    expect(changed.replace('z', '')).toBe(text)
+    expect(changed.indexOf('z')).toBeGreaterThan(4)
+    expect(changed.indexOf('z')).toBeLessThan(text.length)
+    await app.close()
+  },
+)
+
 // Secondary presses that must not change the document selection are owned by focused tests that assert the prevented
 // default and the cleared selection: NodeList.test.tsx (rows and the enter control), node-input-pointer-handlers.test.ts
 // and use-node-input-bindings.test.tsx (editors). The former Electron right-click cases did not detect those fixes
@@ -164,29 +196,29 @@ test.describe('editable node context menu (mode-independent)', { tag: '@boundary
     },
   )
 
-  test('bounds long selections in the native Look Up menu label', async ({ userDataDir }) => {
+  test('offers only editing commands for a long selection and keeps it on dismissal', async ({ userDataDir }) => {
     const { app, window } = await launchTree(userDataDir)
-
-    await lockSystemClipboard()
     const selection = 'long selection '.repeat(25)
     const editor = node(window, 1)
-
     await typeInto(editor, selection)
     await window.keyboard.press('Meta+a')
-    await chooseEditorMenuItem(app, 'Copy')
-    await editor.click({ button: 'right' })
+    await app.evaluate(() => {
+      globalThis.__treeIpc.wrap('tree:show-editor-context-menu', (original, event, request) => {
+        const probe = globalThis as typeof globalThis & { menuFields?: string[] }
+        probe.menuFields = Object.keys(request as object).sort()
+        return original(event, request)
+      })
+    })
+    await chooseEditorMenuItem(app, null)
 
-    const labels = await lastEditorMenuLabels(app)
+    await editor.click({ button: 'right', position: { x: 12, y: 8 } })
 
-    expect(labels).toEqual([
-      `Look Up “${'long selection '.repeat(17).slice(0, 255)}…”`,
-      'Search with Google',
-      '',
-      'Cut',
-      'Copy',
-      'Paste',
-      'Select All',
-    ])
+    await expect.poll(() => lastEditorMenuLabels(app)).toEqual(['Cut', 'Copy', 'Paste', 'Select All'])
+    const fields = await app.evaluate(() => (globalThis as typeof globalThis & { menuFields?: string[] }).menuFields)
+    expect(fields).toEqual(['canCopy', 'canCut', 'canPaste', 'canSelectAll', 'x', 'y'])
+    expect(await editor.evaluate((input: HTMLTextAreaElement) => input.selectionEnd - input.selectionStart)).toBe(
+      selection.length,
+    )
 
     await app.close()
   })

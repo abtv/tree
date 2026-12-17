@@ -572,14 +572,7 @@ bootstrapApplication({
       showEditorContextMenu: (sender, request) => {
         const window = BrowserWindow.fromWebContents(sender)
         if (window === null) return Promise.resolve(null)
-        return showEditorContextMenu(
-          Menu,
-          window,
-          sender,
-          (url) => shell.openExternal(url),
-          (error) => reportMainProcessError('Could not open Google search', error),
-          request,
-        )
+        return showEditorContextMenu(Menu, window, request)
       },
       getAlwaysOnTop: isAlwaysOnTop,
       setAlwaysOnTop: (value) => {

@@ -1258,12 +1258,11 @@ describe('desktop entry wiring', () => {
     expect(worker).toBe(mocks.archiveWorker.mock.instances[0])
   })
 
-  it('routes a context menu through the sender window and preserves its result and error callback', async () => {
+  it('routes a context menu through the sender window and preserves its result', async () => {
     const f = await setup()
     const request = {
       x: 10,
       y: 20,
-      selectionText: 'search',
       canCut: false,
       canCopy: true,
       canPaste: false,
@@ -1276,21 +1275,7 @@ describe('desktop entry wiring', () => {
     vi.mocked(f.electron.BrowserWindow.fromWebContents).mockReturnValue(f.window)
 
     await expect(f.ipc.showEditorContextMenu!(f.window.webContents, request)).resolves.toBe('copy')
-    const args = mocks.contextMenu.mock.lastCall as unknown as [
-      unknown,
-      unknown,
-      unknown,
-      (url: string) => Promise<void>,
-      (error: Error) => void,
-      unknown,
-    ]
-    expect(args.slice(0, 3)).toEqual([f.electron.Menu, f.window, f.window.webContents])
-    expect(args[5]).toBe(request)
-    await args[3]('https://www.google.com/search?q=search')
-    expect(f.electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://www.google.com/search?q=search')
-    const failure = new Error('browser unavailable')
-    args[4](failure)
-    expect(mocks.report).toHaveBeenCalledExactlyOnceWith('Could not open Google search', failure)
+    expect(mocks.contextMenu).toHaveBeenCalledExactlyOnceWith(f.electron.Menu, f.window, request)
   })
 
   it('reports archive cancellation failure when the renderer goes away', async () => {

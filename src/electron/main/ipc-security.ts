@@ -12,8 +12,6 @@ export {
   type PngDecoder,
 } from '../../shared/png-validation'
 
-export const MAX_CONTEXT_MENU_SELECTION_CODE_POINTS = 256
-
 export function isTrustedRendererUrl(value: string | undefined, expected: string): boolean {
   if (value === undefined) return false
   try {
@@ -55,7 +53,6 @@ export function validateEditorContextMenuRequest(value: unknown): EditorContextM
     !Number.isFinite(value.x) ||
     typeof value.y !== 'number' ||
     !Number.isFinite(value.y) ||
-    typeof value.selectionText !== 'string' ||
     typeof value.canCut !== 'boolean' ||
     typeof value.canCopy !== 'boolean' ||
     typeof value.canPaste !== 'boolean' ||
@@ -66,7 +63,6 @@ export function validateEditorContextMenuRequest(value: unknown): EditorContextM
   return {
     x: value.x,
     y: value.y,
-    selectionText: truncateContextMenuSelection(value.selectionText),
     canCut: value.canCut,
     canCopy: value.canCopy,
     canPaste: value.canPaste,
@@ -77,18 +73,6 @@ export function validateEditorContextMenuRequest(value: unknown): EditorContextM
 /** Notes export and import requests carry no arguments: paths come only from native panels. */
 export function requireNoArguments(args: readonly unknown[]): void {
   if (args.length > 0) throw new Error('This request takes no arguments.')
-}
-
-function truncateContextMenuSelection(value: string): string {
-  let index = 0
-  let codePoints = 0
-  const prefixLimit = MAX_CONTEXT_MENU_SELECTION_CODE_POINTS - 1
-  while (index < value.length && codePoints < prefixLimit) {
-    const codePoint = value.codePointAt(index)!
-    index += codePoint > 0xffff ? 2 : 1
-    codePoints += 1
-  }
-  return index < value.length ? value.slice(0, index) + '…' : value
 }
 
 export function validateAttachmentId(value: unknown): string {

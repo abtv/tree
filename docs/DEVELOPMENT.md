@@ -448,7 +448,7 @@ Playwright enables Chromium focus emulation, so a native window blur can leave `
 
 Playwright and Vitest must not run each other's tests. Vitest excludes `e2e/**`, `test-results/**` and `.scratch/**`. Each Playwright E2E target reads only its own directory under `e2e/`. See §16 for temporary diagnostic specs and reports.
 
-Native editor context-menu behavior is covered by renderer and IPC contract tests. The macOS popup itself must be product-verified on supported macOS hardware with a display because the Playwright Electron driver cannot reliably inspect or select native menu items; use `npm run test:e2e:visible -- <spec>` when the popup must be observed. The popup only captures a small selection snapshot and does not add persistence work, tree traversal, or retained state; disk writes, interactive CPU, and memory growth remain unchanged outside the selected editing command.
+Native editor context-menu behavior is covered by renderer and IPC contract tests. The macOS popup itself must be product-verified on supported macOS hardware with a display because the Playwright Electron driver cannot reliably inspect or select native menu items; use `npm run test:e2e:visible -- <spec>` when the popup must be observed. The editor sends pointer coordinates and command availability to the main process. Opening the menu transmits no selected text, adds no persistence work and retains no state after dismissal. Only the selected editing command can change the notes.
 
 ### Defect regression workflow
 

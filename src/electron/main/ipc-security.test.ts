@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENT_SIZE_BATCH,
-  MAX_CONTEXT_MENU_SELECTION_CODE_POINTS,
   isTrustedRendererUrl,
   validateAttachmentBytes,
   validateAttachmentId,
@@ -45,22 +44,6 @@ describe('IPC security validation', () => {
     expect(() => validateEditorContextMenuRequest(value)).toThrow('Editor context menu request is invalid.')
   })
 
-  it('counts U+FFFF as a single code point when bounding a context-menu selection', () => {
-    const selectionText = '\uffff'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS)
-
-    const result = validateEditorContextMenuRequest({
-      x: 0,
-      y: 0,
-      selectionText,
-      canCut: false,
-      canCopy: true,
-      canPaste: false,
-      canSelectAll: true,
-    })
-
-    expect(result.selectionText).toBe('\uffff'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS - 1) + '…')
-  })
-
   it.each([null, [], { text: 1, html: '<b>x</b>' }, { text: 'x', html: 1 }])(
     'rejects malformed rich clipboard value %j',
     (value) => {
@@ -87,13 +70,12 @@ describe('IPC security validation', () => {
     expect(() => validateClipboardContent({ kind: 'image', attachmentId: '../secret' })).toThrow('Attachment IDs')
   })
 
-  it.each(['x', 'y', 'selectionText', 'canCut', 'canCopy', 'canPaste', 'canSelectAll'] as const)(
+  it.each(['x', 'y', 'canCut', 'canCopy', 'canPaste', 'canSelectAll'] as const)(
     'rejects a context menu request whose %s has the wrong type',
     (field) => {
       const request = {
         x: 4,
         y: 8,
-        selectionText: 'label',
         canCut: true,
         canCopy: true,
         canPaste: false,
@@ -105,16 +87,6 @@ describe('IPC security validation', () => {
       )
     },
   )
-
-  it.each([254, 255, 256])('bounds a mixed Unicode context-menu selection of %i code points', (length) => {
-    const selectionText = 'x'.repeat(length - 1) + '😀'
-    const request = { x: 0, y: 0, selectionText, canCut: false, canCopy: false, canPaste: true, canSelectAll: false }
-
-    const result = validateEditorContextMenuRequest(request)
-
-    expect(result.selectionText).toBe(length <= 255 ? selectionText : 'x'.repeat(255) + '…')
-    expect(result).toMatchObject({ x: 0, y: 0, canCut: false, canCopy: false, canPaste: true, canSelectAll: false })
-  })
 
   it('does not trust a matching renderer host and path under another protocol or port', () => {
     expect(isTrustedRendererUrl('http://tree/index.html', 'app://tree/index.html')).toBe(false)
@@ -145,11 +117,10 @@ describe('IPC security validation', () => {
     expect(() => validateClipboardWritePayload({ text: 'text' })).toThrow('Clipboard payload')
   })
 
-  it('requires finite context-menu coordinates and bounds selected text', () => {
+  it('requires finite context-menu coordinates and discards extra fields', () => {
     const request = {
       x: 4,
       y: 8,
-      selectionText: 'ordinary selection',
       canCut: true,
       canCopy: true,
       canPaste: false,
@@ -165,14 +136,7 @@ describe('IPC security validation', () => {
       'Editor context menu request',
     )
 
-    const longSelection = '😀'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS + 20)
-    const bounded = validateEditorContextMenuRequest({ ...request, selectionText: longSelection }).selectionText
-
-    expect(Array.from(bounded)).toHaveLength(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS)
-    expect(bounded).toBe('😀'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS - 1) + '…')
-    expect(validateEditorContextMenuRequest({ ...request, selectionText: 'x'.repeat(100) }).selectionText).toBe(
-      'x'.repeat(100),
-    )
+    expect(validateEditorContextMenuRequest({ ...request, selectionText: 'private' })).toEqual(request)
   })
 
   it('validates attachment IDs and lists', () => {

@@ -43,7 +43,7 @@ The command panel keeps application commands and their shortcuts within reach. P
 * **Notes export and import.** Export live notes and their images to a ZIP archive, or import an archive from either the desktop or browser version. The ZIP excludes content kept only in Archive. Import replaces the current notes after confirmation. For large exports, check the [size limits](docs/product/browser.md#242-notes-archive). Tree can create a ZIP that fits the limit but exceeds it when unpacked. Neither version can import that ZIP.
 * **Appearances.** Choose Light, Dark, Gray, or White, or follow the system appearance.
 
-Tree has no cloud document service and sends no telemetry. The desktop updater and the hosted browser version download application updates without sending your notes. Opening external links, searching with Google and using macOS Look Up can contact external services at your request. Experimental Claude answers are available only in local desktop development and are off by default. See the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).
+Tree has no cloud document service and sends no telemetry. The desktop updater and the hosted browser version download application updates without sending your notes. Opening an external link can contact another service at your request. Experimental Claude answers are available only in local desktop development and are off by default. See the [Security Policy](docs/SECURITY.md#network-egress-and-content-disclosure).
 
 Detailed behavior and editing commands are described in [Product Requirements](docs/PRODUCT.md).
 

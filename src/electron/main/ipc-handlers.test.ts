@@ -3,7 +3,7 @@ import { ipcChannels, ipcEvents, outlineCommands, type AgentAnswer } from '../..
 import type { FileServices } from '../../infrastructure/main/file-services'
 import type { NativeClipboard } from '../../infrastructure/main/clipboard'
 import { registerIpcHandlers, type IpcHandlerDependencies, type IpcInvokeEvent } from './ipc-handlers'
-import { MAX_ATTACHMENT_SIZE_BATCH, MAX_CONTEXT_MENU_SELECTION_CODE_POINTS } from './ipc-security'
+import { MAX_ATTACHMENT_SIZE_BATCH } from './ipc-security'
 import { decodePngWithZlib, onePixelPng, pngIhdr, pngWith } from './png-test-utils'
 import emojiCatalog from '../../domain/emoji-catalog.json'
 import * as emoji from '../../domain/emoji-completion'
@@ -879,7 +879,6 @@ describe('main IPC handlers', () => {
     const request = {
       x: 12,
       y: 34,
-      selectionText: 'Test',
       canCut: true,
       canCopy: true,
       canPaste: true,
@@ -891,13 +890,10 @@ describe('main IPC handlers', () => {
 
     await handlers.get(ipcChannels.showEditorContextMenu)!(event, {
       ...request,
-      selectionText: 'x'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS + 10),
+      selectionText: 'private',
     })
 
-    expect(showEditorContextMenu).toHaveBeenLastCalledWith(sender, {
-      ...request,
-      selectionText: 'x'.repeat(MAX_CONTEXT_MENU_SELECTION_CODE_POINTS - 1) + '…',
-    })
+    expect(showEditorContextMenu).toHaveBeenLastCalledWith(sender, request)
 
     await expect(
       Promise.resolve().then(() =>

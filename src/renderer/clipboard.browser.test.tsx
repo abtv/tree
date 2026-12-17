@@ -27,6 +27,42 @@ async function startEditing() {
   return { container, editor, links, paste }
 }
 
+// @requirement PRODUCT.md §13.2
+it.each([
+  [0, 0.8, ''],
+  [1, 0.2, 'W'],
+  [1, 0.8, 'W'],
+  [2, 0.2, ''],
+] as const)('keeps only presses inside the selected character at %i + %f', async (index, fraction, expected) => {
+  const text = `WWW ${url}`
+  const links = [{ start: 4, end: text.length, url }]
+  const { container } = await renderApp({
+    vimEnabled: false,
+    document: { roots: [{ id: 'one', text, links, children: [] }] },
+  })
+  const editor = await editorAt(container, 1)
+  const label = editor.firstChild!
+  editor.focus()
+  window.getSelection()!.setBaseAndExtent(label, 1, label, 2)
+  window.treeApi.showEditorContextMenu = async () => null
+  const range = document.createRange()
+  range.setStart(label, index)
+  range.setEnd(label, index + 1)
+  const box = range.getBoundingClientRect()
+
+  editor.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+      clientX: box.left + box.width * fraction,
+      clientY: box.top + box.height / 2,
+    }),
+  )
+
+  expect(window.getSelection()?.toString()).toBe(expected)
+})
+
 it('pastes an HTTP URL as a clickable hyperlink', async () => {
   const { editor, paste } = await startEditing()
 

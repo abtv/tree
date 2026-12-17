@@ -3271,7 +3271,6 @@ describe('useNodeInputBindings', () => {
     expect(showEditorContextMenu).toHaveBeenCalledWith({
       x: 10,
       y: 20,
-      selectionText: 'ell',
       canCut: true,
       canCopy: true,
       canPaste: true,
@@ -3538,7 +3537,6 @@ describe('useNodeInputBindings', () => {
     expect(showEditorContextMenu).toHaveBeenCalledWith({
       x: 1,
       y: 2,
-      selectionText: url,
       canCut: true,
       canCopy: true,
       canPaste: true,

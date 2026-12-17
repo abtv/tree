@@ -276,7 +276,6 @@ describe('preload bridge', () => {
     const request = {
       x: 12,
       y: 34,
-      selectionText: 'selected',
       canCut: true,
       canCopy: true,
       canPaste: false,

@@ -1,4 +1,4 @@
-import type { BrowserWindow, MenuItemConstructorOptions, WebContents } from 'electron'
+import type { BrowserWindow, MenuItemConstructorOptions } from 'electron'
 import type { EditorContextMenuCommand, EditorContextMenuRequest } from '../../shared/ipc'
 
 export interface EditorContextMenuMenu {
@@ -12,9 +12,6 @@ export interface EditorContextMenuMenuHost {
 export function showEditorContextMenu(
   menuHost: EditorContextMenuMenuHost,
   window: BrowserWindow,
-  webContents: WebContents,
-  openExternal: (url: string) => Promise<void>,
-  reportError: (error: unknown) => void,
   request: EditorContextMenuRequest,
 ): Promise<EditorContextMenuCommand> {
   return new Promise((resolve) => {
@@ -23,21 +20,6 @@ export function showEditorContextMenu(
       command = value
     }
     const template: MenuItemConstructorOptions[] = [
-      {
-        label: 'Look Up “' + request.selectionText + '”',
-        enabled: request.selectionText.length > 0,
-        click: () => webContents.showDefinitionForSelection(),
-      },
-      {
-        label: 'Search with Google',
-        enabled: request.selectionText.length > 0,
-        click: () => {
-          void openExternal(`https://www.google.com/search?q=${encodeURIComponent(request.selectionText)}`).catch(
-            reportError,
-          )
-        },
-      },
-      { type: 'separator' },
       { label: 'Cut', enabled: request.canCut, click: () => choose('cut') },
       { label: 'Copy', enabled: request.canCopy, click: () => choose('copy') },
       { label: 'Paste', enabled: request.canPaste, click: () => choose('paste') },

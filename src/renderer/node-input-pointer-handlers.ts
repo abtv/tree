@@ -1,5 +1,13 @@
 import { reconcileInsertFocus, replaceClickMoved, takeReplaceClick, type VimEditSessionState } from './vim-edit-session'
-import { getCaret, getSelectionRange, isCollapsedSelection, readEditableContent, setNormalCaret } from './editor-dom'
+import {
+  contextMenuCaret,
+  getCaret,
+  getSelectionRange,
+  isCollapsedSelection,
+  readEditableContent,
+  setNormalCaret,
+  setSelectionRange,
+} from './editor-dom'
 import { executeEditorContextMenuCommand } from './editor-input-handlers'
 import {
   finishVimBlur,
@@ -103,21 +111,32 @@ export function createPointerHandlers(
       if (persistenceLocked) return
       event.preventDefault()
       const input = event.currentTarget
-      const selection = getSelectionRange(input)
+      if (window.treeApi.showEditorContextMenu === undefined) return
+      let selection = getSelectionRange(input)
+      // Row dragging suppresses the browser's default secondary press. In standard editing,
+      // move the caret only when the menu opens outside the current selection (§13.2).
+      if (deps.standardActions && (event.button === 2 || shortcuts.isContextMenuClick(event))) {
+        const state = store.getSnapshot()
+        const current = state.status === 'ready' && state.location.selectedNodeId === node.id
+        const offset = contextMenuCaret(input, event.clientX, event.clientY, current ? selection : undefined)
+        if (offset !== undefined) {
+          store.endTextSession()
+          setSelectAllNodeId(undefined)
+          setSelectionRange(input, offset, offset)
+        }
+        input.focus({ preventScroll: true })
+        selection = getSelectionRange(input)
+      }
+
       const request = {
         x: event.clientX,
         y: event.clientY,
-        selectionText:
-          input instanceof HTMLTextAreaElement
-            ? input.value.slice(selection.start, selection.end)
-            : (getSelection()?.toString() ?? ''),
         canCut: selection.start !== selection.end,
         canCopy: selection.start !== selection.end,
         canPaste: true,
         canSelectAll:
           input.textContent?.length !== 0 || (input instanceof HTMLTextAreaElement && input.value.length !== 0),
       }
-      if (window.treeApi.showEditorContextMenu === undefined) return
       void window.treeApi
         .showEditorContextMenu(request)
         .then((command) =>

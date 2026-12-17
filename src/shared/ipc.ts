@@ -250,7 +250,6 @@ export type ClipboardContent = { kind: 'text'; text: string } | { kind: 'image';
 export interface EditorContextMenuRequest {
   x: number
   y: number
-  selectionText: string
   canCut: boolean
   canCopy: boolean
   canPaste: boolean

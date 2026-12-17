@@ -299,8 +299,6 @@ telemetry of its own. User-invoked features can disclose content:
 * **Clipboard use.** Copying makes selected content available to other applications
   through the system clipboard. Browser clipboard access is subject to browser
   permissions; Electron accesses it through validated IPC.
-* **Search with Google (desktop).** `src/electron/main/editor-context-menu.ts` sends
-  selected text as a Google search query through the system browser.
 * **Claude answers (local desktop development only, off by default).** Production builds
   cannot start Claude Code, even with a saved opt-in or a direct IPC request.
   When enabled in development, `Cmd+P` sends the selected node's text to
@@ -313,8 +311,6 @@ telemetry of its own. User-invoked features can disclose content:
   user's operating-system authority and is not a sandbox boundary.
   `docs/PRODUCT.md` §28.4 owns the tool list and
   [ADR 0037](decisions/0037-fixed-allow-list-for-claude-answers.md) the remaining risks.
-* **macOS Look Up (desktop).** The native context menu passes selected text to the
-  macOS lookup service, which may consult network sources depending on OS settings.
 
 **Accepted risk: renderer-initiated external URLs (desktop).** The main process opens
 every HTTP(S) URL that the renderer passes to `window.open`. It does not check that a

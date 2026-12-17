@@ -10,7 +10,7 @@ import {
 } from './vim-edit-session'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TreeNode } from '../domain/document'
-import { getCaret, setCaret } from './editor-dom'
+import { getCaret, getSelectionRange, setCaret, setSelectionRange } from './editor-dom'
 import { createPointerHandlers } from './node-input-pointer-handlers'
 import { createRealStoreHarness } from './test/real-store-harness'
 import { createVimCommandState } from './vim-command-state'
@@ -899,6 +899,48 @@ describe('context menu', () => {
     expect((event as { preventDefault: () => void }).preventDefault).toHaveBeenCalledOnce()
   })
 
+  // @requirement PRODUCT.md §13.2
+  it.each(['plain', 'rich'])(
+    'targets the press outside the standard %s selection before offering Copy',
+    async (kind) => {
+      const f = await fixture()
+      const showEditorContextMenu = vi.fn(async () => null)
+      window.treeApi = { showEditorContextMenu } as never
+      const input = kind === 'plain' ? textarea('hello') : richInput('hello')
+      input.tabIndex = 0
+      input.focus()
+      expect(document.activeElement).toBe(input)
+      setSelectionRange(input, 1, 3)
+      if (kind === 'plain') input.blur()
+      const endSession = vi.spyOn(f.store, 'endTextSession')
+      const handlers = createPointerHandlers({ ...f.deps, standardActions: true }, f.node())
+      const event = { ...(menuEvent(input) as MouseEvent<HTMLElement>), button: 2 }
+      let offset = 2
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true,
+        value: () => ({ offsetNode: input.firstChild ?? input, offset }),
+      })
+
+      try {
+        handlers.onContextMenu(event)
+
+        expect(getSelectionRange(input)).toEqual({ start: 1, end: 3 })
+        expect(showEditorContextMenu).toHaveBeenLastCalledWith(expect.objectContaining({ canCopy: true, canCut: true }))
+
+        offset = 4
+        handlers.onContextMenu(event)
+
+        expect(endSession).toHaveBeenCalledOnce()
+        expect(getSelectionRange(input)).toEqual({ start: 4, end: 4 })
+        expect(showEditorContextMenu).toHaveBeenLastCalledWith(
+          expect.objectContaining({ canCopy: false, canCut: false }),
+        )
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint')
+      }
+    },
+  )
+
   it('replaces selected rich text on standard desktop context-menu paste', async () => {
     const f = await fixture()
     window.treeApi = { showEditorContextMenu: async () => 'paste' } as never
@@ -911,7 +953,7 @@ describe('context menu', () => {
     await vi.waitFor(() => expect(f.node().text).toBe('hXo'))
   })
 
-  it('requests a menu describing a textarea selection and runs the chosen command', async () => {
+  it('sends selection availability without the selected text and runs the chosen command', async () => {
     const f = await fixture()
     const showEditorContextMenu = vi.fn(async () => 'copy' as const)
     window.treeApi = { showEditorContextMenu } as never
@@ -924,7 +966,6 @@ describe('context menu', () => {
     expect(showEditorContextMenu).toHaveBeenCalledExactlyOnceWith({
       x: 10,
       y: 20,
-      selectionText: 'el',
       canCut: true,
       canCopy: true,
       canPaste: true,
@@ -945,7 +986,6 @@ describe('context menu', () => {
     expect(showEditorContextMenu).toHaveBeenCalledExactlyOnceWith({
       x: 10,
       y: 20,
-      selectionText: '',
       canCut: false,
       canCopy: false,
       canPaste: true,
@@ -953,7 +993,7 @@ describe('context menu', () => {
     })
   })
 
-  it('describes a rich input with the page selection text, or none when the page has no selection', async () => {
+  it('disables Cut and Copy when a rich editor has no selection', async () => {
     const f = await fixture()
     const showEditorContextMenu = vi.fn(async () => 'selectAll' as const)
     window.treeApi = { showEditorContextMenu } as never
@@ -962,7 +1002,7 @@ describe('context menu', () => {
 
     f.handlers().onContextMenu(menuEvent(input))
 
-    expect(showEditorContextMenu).toHaveBeenCalledWith(expect.objectContaining({ selectionText: '' }))
+    expect(showEditorContextMenu).toHaveBeenCalledWith(expect.objectContaining({ canCut: false, canCopy: false }))
   })
 
   it('reports a failing menu round trip through the store', async () => {

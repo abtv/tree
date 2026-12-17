@@ -498,6 +498,31 @@ export function getSelectionEndpoints(element: HTMLElement): { anchor: number; f
   }
 }
 
+/** Return a new caret only for a press outside the current editor selection (§13.2). */
+export function contextMenuCaret(
+  element: HTMLElement,
+  x: number,
+  y: number,
+  selection: { start: number; end: number } | undefined,
+): number | undefined {
+  const position = element.ownerDocument.caretPositionFromPoint?.(x, y)
+  if (!position || !element.contains(position.offsetNode)) return undefined
+  const offset =
+    element instanceof HTMLTextAreaElement
+      ? position.offset
+      : textOffsetAtBoundary(element, position.offsetNode, position.offset)
+  if (!selection || offset < selection.start || offset > selection.end) return offset
+  if (selection.start === selection.end) return undefined
+
+  // Both sides of a selection edge can share one insertion offset. Resolve only those
+  // ambiguous hits by the character under the pointer.
+  if (offset === selection.start || offset === selection.end) {
+    const cell = textCellAtPoint(element, x, y)
+    if (cell < selection.start || cell >= selection.end) return offset
+  }
+  return undefined
+}
+
 /** The text area offset nearest a viewport point, or undefined when the point hits other content. */
 export function textAreaOffsetAtPoint(element: HTMLTextAreaElement, x: number, y: number): number | undefined {
   const document = element.ownerDocument
