@@ -57,9 +57,11 @@ Node text is always edited inline. A node must not have a persistent input borde
 
 Pressing a node row places the caret, selects text, or starts node movement under the hold rules of §11. When hovering an unfocused node, the pointer uses the standard pointer cursor; a focused node uses the text cursor while it is being edited. Holding the left Command key while hovering a hyperlink changes only that hyperlink to the hand cursor and enables Cmd+click opening.
 
-Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node (§5.1). Long unbroken strings are broken so that text never overflows horizontally.
+Node text wraps and the whole text is always shown; a node grows in height to fit its text. Wrapping adds no stored line breaks. Each visual line occupies at most 120 times the width of the editor font's zero glyph, wrapping earlier when the window or indentation leaves less room. This limits displayed width, not the stored text length. In standard editing and Vim Insert, `Enter` creates or splits a node (§5.1). Long unbroken strings wrap within the available text width.
 
-The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, and the text editor has its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same width limit.
+**Known limitation.** In a narrow desktop window, deep indentation can leave no room for the text or caret. Widen the window or hide the sidebar to see more.
+
+The editor uses the window width without a fixed centered page cap. Rows retain 28px of trailing space, reduced to 12px in compact desktop Vim editing (§2.1.1). The text editor keeps its ordinary inner padding. The bullet remains aligned with the first text line, and an attached image remains beneath the full text. The editable current-parent heading wraps under the same width limit.
 
 While the node list contains keyboard focus, only its selected row has a subtle background tint extending from the leading to the trailing edge of the scrolling content area, including the number column, side margins and indentation. When the window loses focus, the current line keeps its tint so the user can still see their place. Moving keyboard focus to another control in the window still removes the tint. Its width does not shrink to the text-width limit. The tint mixes the ordinary text color at 8% over the document surface in either appearance.
 
@@ -108,16 +110,23 @@ controls, enter copied text, or change selection, caret, editing mode or pending
 Vim commands. Holding the shortcut does not repeatedly toggle. Modal dialogs,
 composition and command/search input keep their own keyboard handling.
 
-The list always reserves the number column, including when numbers are
-hidden. Its width fits the number of digits in the full visible list, with a
-two-digit minimum; virtualization does not size it from only the mounted rows.
-Changing the preference hides or shows numbers without moving text, disclosure
-controls or bullets, changing text width, or changing wrapping. Adding rows or
-changing location or folds may change the width when another digit is needed.
+The number column fits the digit count of the full visible list, with a
+two-digit minimum. Only counting mounted rows would make the column change
+width during scrolling. Before hierarchy indentation, text begins 40px after
+the column's right edge. Number, disclosure, bullet and text remain separate.
 
-The column begins 4px from the leading edge. Before hierarchy indentation, text
-begins 40px after its right edge. Number, disclosure, bullet and text remain
-separate; control sizes and the 20px indentation step stay unchanged in both states.
+* The usual indent is 20px per level. The number column starts 4px from the
+  leading edge and keeps its space when numbers are hidden. Toggling numbers
+  preserves wrapping and the positions of the controls and text.
+* Desktop windows up to and including 400px wide use a 14px indent in both
+  editing modes. Standard editing keeps space for the drag handle and branch
+  menu. Vim starts the column 2px from the leading edge with a minimum width
+  of 14px. Hiding numbers in compact Vim releases the entire column. Text then
+  starts at 42px before indentation and can rewrap. The caret stays at the same
+  text offset. The font, line height and outline control sizes stay the same.
+* Resizing the window across this threshold restores the corresponding layout.
+  Adding rows or changing location or folds may change the column width when
+  another digit is needed.
 
 This explicit Control shortcut follows the keyboard-first model (§1.3).
 Browsers may reserve Ctrl+L for their address bar; the command panel remains available.
@@ -141,6 +150,8 @@ When the user clicks an ancestor in the location path, Tree selects the direct c
 During a node drag, every ancestor segment accepts the dragged subtree as its last child. Below the root, the root control accepts it as the last root. The current-parent segment and the root destination at root level reject drops. Each path segment's hit region spans its width and the bar's full height. An accepting target shows the ordinary hover-surface color without animation or layout shift. The location bar takes precedence over row targets. Hovering it does not scroll the list. Whitespace rejects the drop. A successful drop displays the destination's children and selects the moved node.
 
 The location bar is confined to a single line. When space is limited, shorter segments are preserved and longer segments are truncated first. A truncated segment ends with an ellipsis; its full text remains available as a tooltip. The bar never causes the window to scroll horizontally, regardless of path depth or segment length.
+
+**Known limitation.** In a narrow desktop window, very long paths can leave individual segments too narrow to see or click. Widen the window to reach them.
 
 The location bar is sticky: it stays fixed at the top of the window while the content scrolls beneath it, and the content never shows through it. The scrollbar belongs to the content area below the bar and never overlaps it.
 

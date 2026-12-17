@@ -516,7 +516,7 @@ function NodeListFrame({
       style={
         {
           ...style,
-          '--row-indent': `${DROP_LEVEL_STEP_PX}px`,
+          '--row-indent': `var(--compact-row-indent, ${DROP_LEVEL_STEP_PX}px)`,
           '--line-number-digits': lineNumberDigits,
         } as CSSProperties
       }

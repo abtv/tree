@@ -120,7 +120,7 @@ export function dropZoneAtPoint(regions: readonly NodeDropRegion[], pointerY: nu
 
 /**
  * The level for a drop between rows. It starts from the dragged node's own level and changes by one
- * for each full `DROP_LEVEL_STEP_PX` the pointer has travelled horizontally from the press point,
+ * for each full row indent the pointer has travelled horizontally from the press point,
  * rightward for deeper, leftward for shallower, then clamps to the levels the gap offers. A straight
  * vertical drag therefore keeps the node's level whenever the gap allows it.
  */
@@ -129,8 +129,9 @@ export function dropLevelAtPoint(
   pressX: number,
   pointerX: number,
   levels: { readonly min: number; readonly max: number },
+  step = DROP_LEVEL_STEP_PX,
 ): number {
-  const steps = Math.trunc((pointerX - pressX) / DROP_LEVEL_STEP_PX)
+  const steps = Math.trunc((pointerX - pressX) / step)
   return Math.max(levels.min, Math.min(levels.max, sourceLevel + steps))
 }
 

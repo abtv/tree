@@ -332,6 +332,61 @@ test.describe('Standard editing', () => {
     await expect(feedback('Branch cut')).toHaveCount(0)
   })
 
+  // @requirement PRODUCT.md §16.1.4
+  // @requirement PRODUCT.md §2.2
+  // @requirement PRODUCT.md §20.2.28
+  test('keeps the path and commands usable at the minimum window size @render', async ({ userDataDir }) => {
+    seedDocument(userDataDir, {
+      version: 7,
+      document: {
+        roots: [
+          {
+            id: 'projects',
+            text: 'Projects',
+            marked: true,
+            children: [
+              {
+                id: 'research',
+                text: 'Research',
+                children: [{ id: 'studio', text: 'Studio', children: [leaf('lamp', 'Find a reading lamp')] }],
+              },
+            ],
+          },
+        ],
+      },
+      location: { currentParentId: 'studio', selectedNodeId: 'lamp' },
+      view: { expandedIds: [], tabColumnHidden: true },
+    })
+    const { app, window: w } = await launchTree(userDataDir, { appearance: 'light' })
+
+    await setMainWindowBounds(app, { width: 320, height: 320 })
+    await w.mouse.move(300, 290)
+
+    await expect
+      .poll(() => w.evaluate(() => [innerWidth, innerHeight, document.body.scrollWidth]))
+      .toEqual([320, 320, 320])
+    const ancestors = w.locator('.location-link')
+    await expect(ancestors).toHaveText(['Projects', 'Research'])
+    const tools = (await w.locator('.outline-tools').boundingBox())!
+    for (const link of await ancestors.all()) {
+      const path = (await link.boundingBox())!
+      expect(path.width).toBeGreaterThanOrEqual(13)
+      expect(path.x + path.width).toBeLessThanOrEqual(tools.x)
+    }
+    await expect(w.locator('.location-bar')).toHaveScreenshot('minimum-location.png')
+
+    await w.getByRole('button', { name: 'Command panel (⇧⌘P)' }).click()
+
+    const footer = w.locator('.action-palette footer')
+    await expect(footer).toBeVisible()
+    await expect(footer).toHaveScreenshot('minimum-command-hints.png')
+
+    await w.keyboard.press('Escape')
+    await ancestors.nth(1).click()
+
+    await expect(w.getByRole('textbox', { name: 'Current parent' })).toHaveValue('Research')
+  })
+
   test('toolbar icons and tooltips @render', async ({ userDataDir }) => {
     seed(userDataDir)
     const { app, window: w } = await launchTree(userDataDir)

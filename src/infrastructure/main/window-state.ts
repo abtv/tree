@@ -10,7 +10,7 @@ export interface WindowBounds {
   height: number
 }
 
-export const MIN_WINDOW_WIDTH = 480
+export const MIN_WINDOW_WIDTH = 320
 export const MIN_WINDOW_HEIGHT = 320
 
 export interface WindowBoundsStore {

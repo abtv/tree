@@ -100,6 +100,26 @@ body:not(.node-drag-active) .tree-app:has(> .outline-tools) > .sidebar-toggle:en
     padding-right: 150px;
   }
 }
+/* Reserve enough space for a truncated ancestor beside the home button. */
+@media (max-width: 360px) {
+  .outline-tools {
+    right: 48px;
+    gap: 0;
+  }
+  .outline-tools button {
+    padding-inline: 3px;
+  }
+  .tree-app:has(.outline-tools) .location-bar {
+    padding-right: 120px;
+  }
+  .tree-app:has(.outline-tools) .location-root {
+    width: 28px;
+    margin-inline-end: 4px;
+  }
+  .tree-app:has(.outline-tools) .location-separator {
+    flex-basis: 8px;
+  }
+}
 .branch-grip,
 .branch-more {
   position: absolute;

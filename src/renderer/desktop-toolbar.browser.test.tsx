@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { editorAt, renderApp } from './test/browser-harness'
+import { hold } from './test/drag-pointer'
 import './test/desktop-layout'
 
 const heading = 'An editable heading with enough words to wrap onto several lines in a narrow window'
@@ -90,4 +91,60 @@ it('finishes a buffered replacement before the house button leaves the current p
   await userEvent.keyboard('{Escape}u')
 
   expect(node('n0').text).toBe('Note 0')
+})
+
+// @requirement PRODUCT.md §11
+// @requirement PRODUCT.md §2.1.1
+it.each([
+  [400, 14],
+  [401, 20],
+])('uses the displayed indent as the drag step at %i px', async (width, step) => {
+  await page.viewport(width, 500)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: ['First', 'Second', 'Third'].map((text) => ({ id: text, text, children: [] })) },
+    location: { currentParentId: null, selectedNodeId: 'Third' },
+  })
+  const source = await editorAt(container, 3)
+  const target = container.querySelector('[data-node-id="Second"]')!
+  const y = target.getBoundingClientRect().top + 3
+  const from = await hold(source, 10)
+  const move = (dx: number) => userEvent.pointer({ coords: { x: from.x + dx, y } })
+  const level = () =>
+    container
+      .querySelector<HTMLElement>('.node-row-drop-before, .node-row-drop-after')
+      ?.style.getPropertyValue('--drop-level')
+
+  await move(step - 1)
+
+  await expect.poll(level).toBe('0')
+
+  await move(step)
+
+  await expect.poll(level).toBe('1')
+
+  await userEvent.pointer('[/MouseLeft]')
+
+  await expect.poll(() => container.querySelector('[data-node-id="Third"]')?.getAttribute('data-depth')).toBe('1')
+})
+
+// @requirement PRODUCT.md §27.4
+it('keeps the sidebar open at its minimum without losing the preferred width', async () => {
+  await page.viewport(700, 500)
+  const { container } = await renderApp({
+    vimEnabled: true,
+    document: { roots: [{ id: 'item', text: 'Ideas', marked: true, children: [] }] },
+  })
+  await editorAt(container, 1)
+  const contentLeft = () => container.querySelector('.scroll-viewport')!.getBoundingClientRect().left
+  expect(contentLeft()).toBe(200)
+
+  await page.viewport(320, 500)
+
+  await expect.poll(contentLeft).toBe(120)
+  expect(document.body.scrollWidth).toBe(320)
+
+  await page.viewport(700, 500)
+
+  await expect.poll(contentLeft).toBe(200)
 })

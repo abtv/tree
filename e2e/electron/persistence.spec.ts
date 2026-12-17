@@ -245,9 +245,10 @@ test.describe('persistence', { tag: '@boundary' }, () => {
     },
   )
 
-  test('restores the main window size and position after restart', async ({ userDataDir }) => {
+  // @requirement PRODUCT.md §16.1.4
+  test('restores the minimum window size and position after restart', async ({ userDataDir }) => {
     const first = await launchTree(userDataDir)
-    const requestedBounds = { x: 120, y: 140, width: 480, height: 320 }
+    const requestedBounds = { x: 120, y: 140, width: 320, height: 320 }
 
     await setMainWindowBounds(first.app, requestedBounds)
 

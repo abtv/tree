@@ -1354,7 +1354,7 @@ describe('desktop entry wiring', () => {
       show: false,
       width: 1000,
       height: 700,
-      minWidth: 480,
+      minWidth: 320,
       minHeight: 320,
       title: 'Tree',
       titleBarStyle: 'hidden',

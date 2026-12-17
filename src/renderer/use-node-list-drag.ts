@@ -13,6 +13,7 @@ import {
   type DropTarget,
 } from '../application/drop-targets'
 import {
+  DROP_LEVEL_STEP_PX,
   HOLD_ACTIVATION_MS,
   IDLE_NODE_DRAG,
   exceedsHoldTolerance,
@@ -73,6 +74,7 @@ export function useNodeListDrag({
   const [drop, setDrop] = useState<ResolvedDrop>()
   const pointerXRef = useRef<number | undefined>(undefined)
   const pointerYRef = useRef<number | undefined>(undefined)
+  const indentRef = useRef(DROP_LEVEL_STEP_PX)
   const pressPointRef = useRef<{ x: number; y: number } | undefined>(undefined)
   const suppressClickRef = useRef(false)
   const sourceCandidate = drag.source
@@ -129,7 +131,7 @@ export function useNodeListDrag({
       if (levels === undefined)
         return { kind: 'gap', gap: zone.gap, level: rows[block.start]!.depth, target: undefined }
       const origin = pressPointRef.current
-      const level = dropLevelAtPoint(rows[block.start]!.depth, origin?.x ?? clientX, clientX, levels)
+      const level = dropLevelAtPoint(rows[block.start]!.depth, origin?.x ?? clientX, clientX, levels, indentRef.current)
       return { kind: 'gap', gap: zone.gap, level, target: dropTargetAtGap(rows, block, zone.gap, level) }
     },
     [drag.source, observedElementsRef, rows, breadcrumbTargets],
@@ -162,7 +164,11 @@ export function useNodeListDrag({
     if (freeze === undefined) return undefined
     const pointerId = freeze.pointerId
     const list = listRef.current
-    if (list !== null) setCapture(list, pointerId)
+    if (list !== null) {
+      // Read once per drag so the pointer step matches the rendered hierarchy.
+      indentRef.current = parseFloat(getComputedStyle(list).getPropertyValue('--row-indent')) || DROP_LEVEL_STEP_PX
+      setCapture(list, pointerId)
+    }
     document.body.classList.add('node-drag-active')
     dragFreeze.begin(freeze.nodeId, pointerId)
     return () => {
